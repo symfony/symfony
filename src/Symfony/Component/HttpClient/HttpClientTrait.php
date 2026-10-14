@@ -131,6 +131,12 @@ trait HttpClientTrait
             throw new InvalidArgumentException('Option "crypto_method" must be one of "STREAM_CRYPTO_METHOD_TLSv1_*_CLIENT".');
         }
 
+        $options['follow_cross_origin_redirects'] ??= true;
+
+        if (!\is_bool($options['follow_cross_origin_redirects'])) {
+            throw new InvalidArgumentException(\sprintf('Option "follow_cross_origin_redirects" must be bool, "%s" given.', get_debug_type($options['follow_cross_origin_redirects'])));
+        }
+
         // Validate on_progress
         if (isset($options['on_progress']) && !\is_callable($onProgress = $options['on_progress'])) {
             throw new InvalidArgumentException(\sprintf('Option "on_progress" must be callable, "%s" given.', get_debug_type($onProgress)));
@@ -266,6 +272,11 @@ trait HttpClientTrait
             if (isset($options['extra']['pre_connect_max_redirects'])) {
                 $options['extra']['pre_connect_max_redirects'] = (int) $defaultOptions['max_redirects'];
             }
+        }
+
+        if (isset($options['extra']['on_default_follow_cross_origin_redirects']) && !($options['follow_cross_origin_redirects'] ?? $defaultOptions['follow_cross_origin_redirects'] ?? true)) {
+            // Set by NoPrivateNetworkHttpClient and DnsResolvingHttpClient, to apply the option that the client they decorate sets by default
+            $options['extra']['on_default_follow_cross_origin_redirects'](false);
         }
 
         if (isset($options['extra']['on_default_trace_content'], $defaultOptions['extra']['trace_content']) && !isset($options['extra']['trace_content'])) {

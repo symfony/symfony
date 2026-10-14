@@ -739,6 +739,40 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         $this->assertSame([[0, 3], [0, 0], [0, 0], [0, 0]], $requests);
     }
 
+    public function testDecoratedClientAppliesItsDefaultFollowCrossOriginRedirects()
+    {
+        $requests = [];
+        $mockClient = new MockHttpClient(static function (string $method, string $url) use (&$requests) {
+            $requests[] = $url;
+
+            return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.6/' === $url ? 'https://104.26.14.6/foo' : 'https://104.26.14.7/']);
+        });
+        $sameOriginClient = $mockClient->withOptions(['follow_cross_origin_redirects' => false]);
+
+        $client = new NoPrivateNetworkHttpClient($sameOriginClient);
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
+        $this->assertSame(['https://104.26.14.6/', 'https://104.26.14.6/foo'], $requests);
+
+        $requests = [];
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/', ['follow_cross_origin_redirects' => true, 'max_redirects' => 2])->getStatusCode());
+        $this->assertSame(['https://104.26.14.6/', 'https://104.26.14.6/foo', 'https://104.26.14.7/'], $requests);
+
+        $requests = [];
+        $client = new NoPrivateNetworkHttpClient(ScopingHttpClient::forBaseUri($mockClient, 'https://104.26.14.6/', ['follow_cross_origin_redirects' => false]));
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
+        $this->assertSame(['https://104.26.14.6/', 'https://104.26.14.6/foo'], $requests);
+
+        $requests = [];
+        $client = new NoPrivateNetworkHttpClient(ScopingHttpClient::forBaseUri($sameOriginClient, 'https://104.26.14.6/', ['follow_cross_origin_redirects' => true]));
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/', ['max_redirects' => 2])->getStatusCode());
+        $this->assertSame(['https://104.26.14.6/', 'https://104.26.14.6/foo', 'https://104.26.14.7/'], $requests);
+
+        $requests = [];
+        $client = new NoPrivateNetworkHttpClient(new ScopingHttpClient($mockClient, ['https://104.26.14.7/' => ['follow_cross_origin_redirects' => false]]));
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/', ['max_redirects' => 3])->getStatusCode());
+        $this->assertSame(['https://104.26.14.6/', 'https://104.26.14.6/foo', 'https://104.26.14.7/', 'https://104.26.14.7/'], $requests);
+    }
+
     #[RequiresPhpExtension('curl')]
     #[Group('dns-sensitive')]
     public function testPercentEncodedHostDoesNotReachPrivateAddress()

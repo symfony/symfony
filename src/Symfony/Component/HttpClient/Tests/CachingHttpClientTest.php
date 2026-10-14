@@ -1968,6 +1968,26 @@ class CachingHttpClientTest extends TestCase
         }
     }
 
+    public function testCrossOriginRedirectsThatAreNotFollowedAreCachedSeparately()
+    {
+        $client = new CachingHttpClient(new MockHttpClient(static fn (string $method, string $url, array $options): MockResponse => $options['follow_cross_origin_redirects']
+            ? new MockResponse('final', ['response_headers' => ['Cache-Control' => 'max-age=300']])
+            : new MockResponse('moved', ['http_code' => 301, 'response_headers' => ['Location' => 'http://example.org/', 'Cache-Control' => 'max-age=300']])
+        ), $this->cacheAdapter);
+
+        foreach ([[], ['max_redirects' => 0, 'extra' => ['pre_connect' => static function () {}, 'pre_connect_max_redirects' => 20]]] as $options) {
+            foreach (['stored', 'cached'] as $state) {
+                $response = $client->request('GET', 'http://example.com/moved', ['follow_cross_origin_redirects' => false] + $options);
+                $this->assertSame('moved', $response->getContent(false), $state);
+                $this->assertSame('cached' === $state, isset($response->getHeaders(false)['age']), $state);
+
+                $response = $client->request('GET', 'http://example.com/moved', $options);
+                $this->assertSame('final', $response->getContent(), $state);
+                $this->assertSame('cached' === $state, isset($response->getHeaders()['age']), $state);
+            }
+        }
+    }
+
     public function testRedirectsFollowedWithPreConnectAreCachedSeparately()
     {
         $client = new CachingHttpClient(new MockHttpClient(static fn (string $method, string $url, array $options): MockResponse => match (true) {

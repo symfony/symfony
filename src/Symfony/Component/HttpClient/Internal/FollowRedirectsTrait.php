@@ -81,7 +81,16 @@ trait FollowRedirectsTrait
             };
         }
 
-        return new AsyncResponse($this->client, $method, $url, $options, static function (ChunkInterface $chunk, AsyncContext $context) use (&$method, &$options, $maxRedirects, &$defaultMaxRedirects, &$redirectHeaders, $noAuthOptions, $onRedirect, $bodyOffset): \Generator {
+        $followCrossOrigin = $options['follow_cross_origin_redirects'] ?? null;
+
+        if (null === $followCrossOrigin) {
+            // The decorated client tells when it doesn't follow such redirects by default, so that they aren't followed here either
+            $options['extra']['on_default_follow_cross_origin_redirects'] = static function (bool $follow) use (&$followCrossOrigin): void {
+                $followCrossOrigin = $follow;
+            };
+        }
+
+        return new AsyncResponse($this->client, $method, $url, $options, static function (ChunkInterface $chunk, AsyncContext $context) use (&$method, &$options, $maxRedirects, &$defaultMaxRedirects, &$followCrossOrigin, &$redirectHeaders, $noAuthOptions, $onRedirect, $bodyOffset): \Generator {
             if (null !== $chunk->getError() || $chunk->isTimeout() || !$chunk->isFirst()) {
                 yield $chunk;
 
@@ -103,6 +112,17 @@ trait FollowRedirectsTrait
             // Redirect targets are not URI templates
             $url = strtr($url, ['{' => '%7B', '}' => '%7D']);
             $host = parse_url($url, \PHP_URL_HOST);
+            $port = parse_url($url, \PHP_URL_PORT);
+            $sameOrigin = parse_url($url, \PHP_URL_SCHEME) === $redirectHeaders['scheme'] && $redirectHeaders['host'] === $host && ($redirectHeaders['port'] ?? null) === $port;
+
+            if (!$sameOrigin && !($followCrossOrigin ?? true)) {
+                $context->passthru();
+
+                yield $chunk;
+
+                return;
+            }
+
             $onRedirect($host, $url, $options);
 
             // Do like curl and browsers: turn POST to GET on 301, 302 and 303
@@ -123,13 +143,11 @@ trait FollowRedirectsTrait
             }
 
             // Authorization and Cookie headers MUST NOT follow except for the initial scheme, host and port
-            $port = parse_url($url, \PHP_URL_PORT);
-            $sameOrigin = parse_url($url, \PHP_URL_SCHEME) === $redirectHeaders['scheme'] && $redirectHeaders['host'] === $host && ($redirectHeaders['port'] ?? null) === $port;
             $options['headers'] = $sameOrigin ? $redirectHeaders['with_auth'] : $redirectHeaders['no_auth'];
 
             // Once a redirect is followed here, the next ones are followed here too
             $options['extra']['pre_connect_max_redirects'] = 0;
-            unset($options['extra']['on_default_max_redirects']);
+            unset($options['extra']['on_default_max_redirects'], $options['extra']['on_default_follow_cross_origin_redirects']);
 
             static $redirectCount = 0;
             $context->setInfo('redirect_count', ++$redirectCount);

@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add support for the `follow_cross_origin_redirects` option
  * Add the `retry_skipped_reason` response info, set by `RetryableHttpClient` when the retry budget is exhausted or when the request body cannot be sent again
  * Allow an integer in the `extra.trace_content` option, to limit the bytes of each response content that `TraceableHttpClient` keeps
  * Add an optional `$retryBudget` limiter to `RetryableHttpClient` to limit retries across requests, configurable via `retry_failed.rate_limiter`

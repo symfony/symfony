@@ -235,6 +235,10 @@ class CachingHttpClient implements HttpClientInterface, LoggerAwareInterface, Re
             $redirects = ['pre_connect' => true];
         }
 
+        if (!($options['follow_cross_origin_redirects'] ?? true)) {
+            $redirects['follow_cross_origin_redirects'] = false;
+        }
+
         $requestHash = self::hash($method.$url.($isQuery ? \strlen($options['body'])."\0".$options['body'] : '').serialize(array_intersect_key($options['normalized_headers'], $influencingHeaders) + $credentials + $redirects));
         $varyKey = "vary_{$requestHash}";
         $varyFields = $this->cache->get($varyKey, static fn ($item, &$save): ?array => ($save = false) ?: null, 0);

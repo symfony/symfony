@@ -369,6 +369,10 @@ final class AmpResponse implements ResponseInterface, StreamableInterface
                 return $response;
             }
 
+            if (!$options['follow_cross_origin_redirects'] && ($location['scheme'] !== $previousUrl['scheme'] || $location['authority'] !== $previousUrl['authority'])) {
+                return $response;
+            }
+
             $logger?->info(\sprintf('Redirecting: "%s %s"', $status, UrlRedactor::redact($info['url'])));
 
             try {

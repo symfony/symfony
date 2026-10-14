@@ -1349,6 +1349,17 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         $client->request('GET', 'http://127.0.0.1:'.self::port().'/302?location=http://127.0.0.2:'.self::port().'/')->getStatusCode();
     }
 
+    public function testNoPrivateNetworkReturnsCrossOriginRedirectsThatAreNotFollowed()
+    {
+        $client = $this->getHttpClient(__FUNCTION__)->withOptions(['follow_cross_origin_redirects' => false]);
+        $client = new NoPrivateNetworkHttpClient($client, '10.0.0.0/8');
+
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/302?location=http://10.0.0.1/');
+
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame('http://10.0.0.1/', $response->getInfo('redirect_url'));
+    }
+
     public function testNoPrivateNetworkChecksHostNamesBehindAProxy()
     {
         $client = new NoPrivateNetworkHttpClient($this->getHttpClient(__FUNCTION__), '127.0.0.1/32');

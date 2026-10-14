@@ -409,8 +409,9 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
         }
 
         $preConnect = $options['extra']['pre_connect'] ?? null;
+        $followCrossOrigin = $options['follow_cross_origin_redirects'];
 
-        return static function (NativeClientState $multi, ?string $location, $context) use (&$redirectHeaders, $proxy, &$info, $maxRedirects, $onProgress, $preConnect): ?string {
+        return static function (NativeClientState $multi, ?string $location, $context) use (&$redirectHeaders, $proxy, &$info, $maxRedirects, $followCrossOrigin, $onProgress, $preConnect): ?string {
             if (null === $location || $info['http_code'] < 300 || 400 <= $info['http_code']) {
                 $info['redirect_url'] = null;
 
@@ -430,6 +431,10 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
             $info['redirect_url'] = implode('', $url);
 
             if ($info['redirect_count'] >= $maxRedirects || ('http:' === $url['scheme'] && 'https:' === $info['url']['scheme'])) {
+                return null;
+            }
+
+            if (!$followCrossOrigin && ($url['scheme'] !== $info['url']['scheme'] || $url['authority'] !== $info['url']['authority'])) {
                 return null;
             }
 

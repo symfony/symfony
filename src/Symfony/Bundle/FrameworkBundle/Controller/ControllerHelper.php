@@ -268,6 +268,8 @@ class ControllerHelper implements ServiceSubscriberInterface
      *
      * If an invalid form is found in the list of parameters, a 422 status code is returned.
      * Forms found in parameters are auto-cast to form views.
+     *
+     * @stable-parameter-names
      */
     public function render(string $view, array $parameters = [], ?Response $response = null): Response
     {

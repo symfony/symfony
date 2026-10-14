@@ -210,7 +210,7 @@ class GenericSchemaGeneratorTest extends TestCase
             $properties['Acme\\Schema\\Level'.$i] = ['next' => 69 === $i ? Type::generic(Type::object(Envelope::class), Type::int()) : Type::object('Acme\\Schema\\Level'.($i + 1))];
         }
         $generator = self::generatorForPropertyMap($properties);
-        $schema = $generator->generate(Type::object('Acme\\Schema\\Level0'), new Configuration(null, [], null, [], true, null, null, null, null, Direction::Output));
+        $schema = $generator->generate(Type::object('Acme\\Schema\\Level0'), new Configuration(direction: Direction::Output));
 
         $this->assertCount(71, $schema->getDefinitions());
         $this->assertSame(['type' => 'integer'], $schema->getDefinitions()['Envelope-of.int-output']['properties']['data']);
@@ -446,7 +446,11 @@ class GenericSchemaGeneratorTest extends TestCase
         $policy = new RecordingDefinitionPolicy();
         $resolver = new RecordingClassSchemaResolver();
         $processor = new RecordingDefinitionProcessor();
-        $generator = SchemaGenerator::create($policy, [$resolver], [], [], [$processor]);
+        $generator = SchemaGenerator::create(
+            definitionPolicy: $policy,
+            classSchemaResolvers: [$resolver],
+            definitionProcessors: [$processor],
+        );
         $document = new SchemaDocument();
         $raw = Type::object(Envelope::class);
         $first = $generator->generate(Type::generic($raw, Type::template('CallerT', Type::string())), new Configuration(), $document);
@@ -538,7 +542,11 @@ class GenericSchemaGeneratorTest extends TestCase
         $policy = new RecordingDefinitionPolicy();
         $resolver = new RecordingClassSchemaResolver();
         $processor = new RecordingDefinitionProcessor();
-        $generator = SchemaGenerator::create($policy, [$resolver], [], [], [$processor]);
+        $generator = SchemaGenerator::create(
+            definitionPolicy: $policy,
+            classSchemaResolvers: [$resolver],
+            definitionProcessors: [$processor],
+        );
         $document = new SchemaDocument();
         foreach ([Type::string(), Type::int()] as $argument) {
             $type = Type::generic(Type::object(Generic\Phantom::class), $argument);
@@ -563,7 +571,7 @@ class GenericSchemaGeneratorTest extends TestCase
                 return $type instanceof GenericType && Generic\Phantom::class === $type->getWrappedType()->getClassName() ? $document->describe(Type::generic(Type::object(Envelope::class), $type->getVariableTypes()[0]), $config, $parent) : null;
             }
         };
-        $schema = SchemaGenerator::create(null, [$resolver])->generate(Type::generic(Type::object(Generic\Phantom::class), Type::string()));
+        $schema = SchemaGenerator::create(classSchemaResolvers: [$resolver])->generate(Type::generic(Type::object(Generic\Phantom::class), Type::string()));
         $this->assertSame(['$ref' => '#/$defs/Envelope-of.string'], $schema->getRoot());
         $this->assertSame(['type' => 'string'], $schema->getDefinitions()['Envelope-of.string']['properties']['data']);
     }
@@ -585,14 +593,14 @@ class GenericSchemaGeneratorTest extends TestCase
                 return $definition;
             }
         };
-        $schema = SchemaGenerator::create(null, [], [], [], [$processor])->generate(Type::generic(Type::object(Generic\Phantom::class), Type::int()));
+        $schema = SchemaGenerator::create(definitionProcessors: [$processor])->generate(Type::generic(Type::object(Generic\Phantom::class), Type::int()));
         $this->assertSame(['$ref' => '#/$defs/Envelope-of.int'], $schema->getDefinitions()['Phantom-of.int']['properties']['data']);
         $this->assertSame(['type' => 'integer'], $schema->getDefinitions()['Envelope-of.int']['properties']['data']);
     }
 
     public function testCustomPolicyCollisionRollsBack()
     {
-        $generator = SchemaGenerator::create(new ConstantNameDefinitionPolicy('Same'));
+        $generator = SchemaGenerator::create(definitionPolicy: new ConstantNameDefinitionPolicy('Same'));
         $document = new SchemaDocument();
         $generator->generate(Type::generic(Type::object(Envelope::class), Type::string()), new Configuration(), $document);
         $before = $document->getDefinitions();
@@ -619,7 +627,10 @@ class GenericSchemaGeneratorTest extends TestCase
                 return $property;
             }
         };
-        $generator = SchemaGenerator::create(null, [], [new FixedPropertySchemaProvider(Envelope::class, 'data', ['type' => 'string', 'format' => 'custom'])], [$enricher]);
+        $generator = SchemaGenerator::create(
+            propertySchemaProviders: [new FixedPropertySchemaProvider(Envelope::class, 'data', ['type' => 'string', 'format' => 'custom'])],
+            propertySchemaEnrichers: [$enricher],
+        );
         $schema = $generator->generate(Type::generic(Type::object(Envelope::class), Type::int()));
         $this->assertEquals(Type::int(), $enricher->seen);
         $this->assertSame(['type' => 'string', 'format' => 'custom'], $schema->getDefinitions()['Envelope-of.int']['properties']['data']);
@@ -629,14 +640,19 @@ class GenericSchemaGeneratorTest extends TestCase
 
     public function testValidatorConstraintsUseSubstitutedPropertyTypes()
     {
-        $schema = SchemaGenerator::create()->generate(Type::generic(Type::object(Generic\ConstrainedEnvelope::class), Type::string()), new Configuration(null, ['public'], ['data'], [], true, null, null, null, null, Direction::Input))->flatten();
+        $config = new Configuration(
+            groups: ['public'],
+            attributes: ['data'],
+            direction: Direction::Input,
+        );
+        $schema = SchemaGenerator::create()->generate(Type::generic(Type::object(Generic\ConstrainedEnvelope::class), Type::string()), $config)->flatten();
         $this->assertSame(1, $schema->getRoot()['properties']['value']['minLength']);
     }
 
     #[DataProvider('provideDialects')]
     public function testGenericRecursionInEachDialect(Dialect $dialect)
     {
-        $schema = SchemaGenerator::create()->generate(Type::generic(Type::object(Generic\Node::class), Type::string()), new Configuration($dialect));
+        $schema = SchemaGenerator::create()->generate(Type::generic(Type::object(Generic\Node::class), Type::string()), new Configuration(dialect: $dialect));
         $this->assertCount(1, $schema->getDefinitions());
         $this->assertSame(['$ref' => $dialect->refPath.'Node-of.string'], $schema->getRoot());
         $this->assertStringContainsString($dialect->refPath.'Node-of.string', json_encode($schema->flatten(), \JSON_UNESCAPED_SLASHES));
@@ -794,7 +810,10 @@ class GenericSchemaGeneratorTest extends TestCase
                 return $definition;
             }
         };
-        $generator = SchemaGenerator::create($policy, [], [], [], [$processor]);
+        $generator = SchemaGenerator::create(
+            definitionPolicy: $policy,
+            definitionProcessors: [$processor],
+        );
         $document = new SchemaDocument();
         $generator->generate(Type::object('Foo'), new Configuration(), $document);
         $first = Type::generic(Type::object(Generic\Phantom::class), Type::object('A\\Foo'));
@@ -828,7 +847,7 @@ class GenericSchemaGeneratorTest extends TestCase
     #[DataProvider('provideParserCallOrders')]
     public function testInlineAndExcludedArgumentsDoNotClaimOrdinaryNames(bool $dtoFirst)
     {
-        foreach ([new Configuration(), new Configuration(null, [], ['status'])] as $config) {
+        foreach ([new Configuration(), new Configuration(attributes: ['status'])] as $config) {
             $generator = SchemaGenerator::create();
             $document = new SchemaDocument();
             if ($dtoFirst) {
@@ -886,7 +905,7 @@ class GenericSchemaGeneratorTest extends TestCase
     #[DataProvider('provideInlineArguments')]
     public function testOtherInlineArgumentsDoNotClaimOrdinaryNames(string $inlineClass, string $ordinaryClass, array $expected, ?ClassSchemaResolverInterface $resolver, bool $ordinaryFirst)
     {
-        $generator = SchemaGenerator::create(null, $resolver ? [$resolver] : []);
+        $generator = SchemaGenerator::create(classSchemaResolvers: $resolver ? [$resolver] : []);
         $document = new SchemaDocument();
         if ($ordinaryFirst) {
             $generator->generate(Type::object($ordinaryClass), new Configuration(), $document);

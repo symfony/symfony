@@ -184,6 +184,8 @@ function iterator(array $values): IteratorArgument
  * @param string|null     $indexAttribute The name of the attribute that defines the key referencing each service in the tagged collection
  * @param string|string[] $exclude        Services to exclude from the iterator
  * @param bool            $excludeSelf    Whether to automatically exclude the referencing service from the iterator
+ *
+ * @stable-parameter-names
  */
 function tagged_iterator(string $tag, ?string $indexAttribute = null, string|array|null $exclude = [], bool|string|null $excludeSelf = true, ...$_): TaggedIteratorArgument
 {

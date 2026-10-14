@@ -60,6 +60,8 @@ interface TranslatorInterface
      * @param string|null $locale     The locale or null to use the default
      *
      * @throws \InvalidArgumentException If the locale contains invalid characters
+     *
+     * @stable-parameter-names
      */
     public function trans(string $id, array $parameters = [], ?string $domain = null, ?string $locale = null): string;
 

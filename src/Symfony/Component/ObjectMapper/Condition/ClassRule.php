@@ -24,6 +24,8 @@ final class ClassRule implements ClassRuleConditionCallableInterface
     /**
      * @param array<class-string>|null $sources
      * @param array<class-string>|null $targets
+     *
+     * @stable-parameter-names
      */
     public function __construct(
         private array $sources = [],

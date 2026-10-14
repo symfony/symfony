@@ -27,6 +27,9 @@ use Symfony\Component\Serializer\Attribute\DiscriminatorMap;
 ], defaultType: 'event')]
 class RemoteEvent
 {
+    /**
+     * @stable-parameter-names
+     */
     public function __construct(
         private readonly string $name,
         private readonly string $id,

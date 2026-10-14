@@ -22,6 +22,8 @@ class RecoverableMessageHandlingException extends RuntimeException implements Re
      * @param bool $forceRetry When true (the default, preserving 8.0 semantics), the message will be retried regardless
      *                         of the configured max_retries on the transport, which can cause unbounded retries. Pass
      *                         false to let the configured retry strategy bound the number of attempts.
+     *
+     * @stable-parameter-names
      */
     public function __construct(
         string $message = '',

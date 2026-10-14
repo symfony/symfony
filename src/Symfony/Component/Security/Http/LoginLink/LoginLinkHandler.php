@@ -49,6 +49,8 @@ final class LoginLinkHandler implements LoginLinkHandlerInterface
 
     /**
      * @param array<string, \Stringable|scalar> $parameters Extra query parameters to add to the link and cover with its signature
+     *
+     * @stable-parameter-names
      */
     public function createLoginLink(UserInterface $user, ?Request $request = null, ?int $lifetime = null, array $parameters = []): LoginLinkDetails
     {

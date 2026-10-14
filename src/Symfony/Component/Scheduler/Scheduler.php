@@ -30,6 +30,8 @@ final class Scheduler
 
     /**
      * @param iterable<Schedule> $schedules
+     *
+     * @stable-parameter-names
      */
     public function __construct(
         private readonly array $handlers,

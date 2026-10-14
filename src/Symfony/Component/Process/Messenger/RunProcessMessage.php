@@ -18,6 +18,9 @@ class RunProcessMessage implements \Stringable
 {
     public ?string $commandLine = null;
 
+    /**
+     * @stable-parameter-names
+     */
     public function __construct(
         public readonly array $command,
         public readonly ?string $cwd = null,

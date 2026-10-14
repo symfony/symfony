@@ -44,6 +44,8 @@ class MockResponse implements ResponseInterface, StreamableInterface
      *                                                 throwing or yielding an exception yields an ErrorChunk
      *
      * @see ResponseInterface::getInfo() for possible info, e.g. "response_headers"
+     *
+     * @stable-parameter-names
      */
     public function __construct(string|iterable $body = '', array $info = [])
     {

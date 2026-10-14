@@ -179,6 +179,9 @@ class Link implements EvolvableLinkInterface
      */
     private array $attributes = [];
 
+    /**
+     * @stable-parameter-names
+     */
     public function __construct(
         ?string $rel = null,
         private string $href = '',

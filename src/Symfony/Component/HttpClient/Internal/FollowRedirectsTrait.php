@@ -65,8 +65,9 @@ trait FollowRedirectsTrait
         }
 
         $noAuthOptions = $this->noAuthOptions;
+        $followCrossOrigin = $options['follow_cross_origin_redirects'];
 
-        return new AsyncResponse($this->client, $method, $url, $options, static function (ChunkInterface $chunk, AsyncContext $context) use (&$method, &$options, $maxRedirects, &$redirectHeaders, $noAuthOptions, $onRedirect, $bodyOffset): \Generator {
+        return new AsyncResponse($this->client, $method, $url, $options, static function (ChunkInterface $chunk, AsyncContext $context) use (&$method, &$options, $maxRedirects, $followCrossOrigin, &$redirectHeaders, $noAuthOptions, $onRedirect, $bodyOffset): \Generator {
             if (null !== $chunk->getError() || $chunk->isTimeout() || !$chunk->isFirst()) {
                 yield $chunk;
 
@@ -84,6 +85,16 @@ trait FollowRedirectsTrait
             }
 
             $host = parse_url($url, \PHP_URL_HOST);
+            $isSameOrigin = parse_url($url, \PHP_URL_SCHEME) === $redirectHeaders['scheme'] && $redirectHeaders['host'] === $host && ($redirectHeaders['port'] ?? null) === parse_url($url, \PHP_URL_PORT);
+
+            if (!$followCrossOrigin && !$isSameOrigin) {
+                $context->passthru();
+
+                yield $chunk;
+
+                return;
+            }
+
             $onRedirect($host, $url, $options);
 
             // Do like curl and browsers: turn POST to GET on 301, 302 and 303
@@ -102,15 +113,13 @@ trait FollowRedirectsTrait
             }
 
             // Authorization and Cookie headers MUST NOT follow except for the initial scheme, host and port
-            $port = parse_url($url, \PHP_URL_PORT);
-            $sameOrigin = parse_url($url, \PHP_URL_SCHEME) === $redirectHeaders['scheme'] && $redirectHeaders['host'] === $host && ($redirectHeaders['port'] ?? null) === $port;
-            $options['headers'] = $sameOrigin ? $redirectHeaders['with_auth'] : $redirectHeaders['no_auth'];
+            $options['headers'] = $isSameOrigin ? $redirectHeaders['with_auth'] : $redirectHeaders['no_auth'];
 
             static $redirectCount = 0;
             $context->setInfo('redirect_count', ++$redirectCount);
 
             // The decorated client must not add its default credentials either
-            $context->replaceRequest($method, $url, $sameOrigin ? $options : [
+            $context->replaceRequest($method, $url, $isSameOrigin ? $options : [
                 'headers' => $options['headers'] + ['Authorization' => [], 'Cookie' => []],
                 'extra' => ['skip_default_credentials' => true] + ($options['extra'] ?? []),
             ] + $noAuthOptions + $options);

@@ -21,6 +21,9 @@ use Symfony\Component\Validator\Exception\InvalidArgumentException;
  */
 trait ZeroComparisonConstraintTrait
 {
+    /**
+     * @stable-parameter-names
+     */
     public function __construct(?array $options = null, ?string $message = null, ?array $groups = null, mixed $payload = null)
     {
         if (null !== $options) {

@@ -37,6 +37,8 @@ class AskChoice implements InteractiveAttributeInterface
      * @param int|null                                                   $maxAttempts  The maximum number of attempts allowed to answer the question.
      *                                                                                 Null means an unlimited number of attempts
      * @param bool|null                                                  $returnKeys   Whether to return keys instead of values (by default, only if any key is a string)
+     *
+     * @stable-parameter-names
      */
     public function __construct(
         public string $question,

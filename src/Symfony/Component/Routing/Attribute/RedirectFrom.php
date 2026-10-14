@@ -36,6 +36,8 @@ final class RedirectFrom
      * @param bool|array  $ignoreAttributes  Whether to ignore the route attributes, or the list of attributes to ignore
      * @param bool        $keepRequestMethod Whether the redirection keeps the HTTP request method
      * @param bool        $keepQueryParams   Whether the redirection keeps the query parameters
+     *
+     * @stable-parameter-names
      */
     public function __construct(
         public string $path,

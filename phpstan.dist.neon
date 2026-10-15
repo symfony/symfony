@@ -85,3 +85,10 @@ parameters:
         -
             message: '#^Call to function method_exists\(\) with .+ will always evaluate to true\.$#'
             path: src/Symfony/Component/KeyManagement/Bridge/Doctrine*
+        # getBlockSource() only exists in recent Twig versions
+        -
+            message: '#^Call to function method_exists\(\) with .+ and ''getBlockSource'' will always evaluate to (true|false)\.$#'
+            path: src/Symfony/Bundle/TwigBundle/DependencyInjection/Compiler/ExtensionPass.php
+        -
+            message: '#^Call to an undefined method Twig\\BlockChain::getBlockSource\(\)\.$#'
+            path: src/Symfony/Bridge/Twig/Form/TraceableTwigRendererEngine.php

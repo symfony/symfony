@@ -5,6 +5,8 @@ CHANGELOG
 ---
 
  * Allow closures in the options of the `#[AsFormType]` and `#[FormField]` attributes
+ * Add `FormDataCollectorInterface::collectRenderingTrace()` to store the form theme blocks rendered for a view
+ * Deprecate not implementing `collectRenderingTrace()` in a custom form data collector
 
 8.2
 ---

@@ -116,6 +116,11 @@ ErrorHandler
 
    In 8.x, this also disables PHP error loggers for fatal errors and severities that are converted to exceptions.
 
+Form
+----
+
+ * Deprecate not implementing `collectRenderingTrace()` in classes implementing `FormDataCollectorInterface`; the method will be added to the interface in 9.0
+
 HttpFoundation
 --------------
 

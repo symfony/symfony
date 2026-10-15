@@ -18,6 +18,8 @@ use Symfony\Bundle\TwigBundle\DependencyInjection\Compiler\ExtensionPass;
 use Symfony\Bundle\TwigBundle\TemplateIterator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\Form\Extension\DataCollector\FormDataCollector;
+use Twig\BlockChain;
 use Twig\Loader\FilesystemLoader;
 
 class ExtensionPassTest extends TestCase
@@ -73,5 +75,76 @@ class ExtensionPassTest extends TestCase
         $this->assertSame($viewDir.'/Form', $templateIterator->getArgument(4));
         $this->assertDirectoryExists($viewDir.'/Email');
         $this->assertDirectoryExists($viewDir.'/Form');
+    }
+
+    public function testFormRenderingIsTracedWhenTwigAndTheCollectorSupportIt()
+    {
+        if (!method_exists(BlockChain::class, 'getBlockSource')) {
+            $this->markTestSkipped('Twig cannot tell which template defines a block of a chain.');
+        }
+
+        $container = $this->createContainerWithTracedFormEngine(FormDataCollector::class);
+
+        (new ExtensionPass())->process($container);
+
+        $this->assertTrue($container->hasDefinition('debug.twig.form.engine'));
+    }
+
+    public function testFormRenderingIsNotTracedWhenTwigCannotTellWhereABlockIsDefined()
+    {
+        if (method_exists(BlockChain::class, 'getBlockSource')) {
+            $this->markTestSkipped('Twig can tell which template defines a block of a chain.');
+        }
+
+        $container = $this->createContainerWithTracedFormEngine(FormDataCollector::class);
+
+        (new ExtensionPass())->process($container);
+
+        $this->assertFalse($container->hasDefinition('debug.twig.form.engine'));
+    }
+
+    public function testFormRenderingIsNotTracedWhenTheCollectorCannotStoreTheTrace()
+    {
+        if (!method_exists(BlockChain::class, 'getBlockSource')) {
+            $this->markTestSkipped('Twig cannot tell which template defines a block of a chain.');
+        }
+
+        $container = $this->createContainerWithTracedFormEngine(\stdClass::class);
+
+        (new ExtensionPass())->process($container);
+
+        $this->assertFalse($container->hasDefinition('debug.twig.form.engine'));
+    }
+
+    public function testFormRenderingIsNotTracedWithoutTheFormDataCollector()
+    {
+        $container = $this->createContainerWithTracedFormEngine(null);
+
+        (new ExtensionPass())->process($container);
+
+        $this->assertFalse($container->hasDefinition('debug.twig.form.engine'));
+        $this->assertTrue($container->hasDefinition('twig.form.engine'));
+    }
+
+    private function createContainerWithTracedFormEngine(?string $collectorClass): ContainerBuilder
+    {
+        $container = new ContainerBuilder();
+        $container->setParameter('kernel.debug', false);
+
+        $container->register('twig.extension.yaml');
+        $container->register('twig.extension.debug.stopwatch');
+        $container->register('twig.extension.expression');
+        $container->register('twig.loader.native_filesystem', FilesystemLoader::class);
+        $container->register('twig.template_iterator', TemplateIterator::class)->setArguments([null, [], null, [], null, []]);
+
+        if (null !== $collectorClass) {
+            $container->setParameter('form_collector.class', $collectorClass);
+            $container->register('form_collector', '%form_collector.class%');
+            $container->setAlias('data_collector.form', 'form_collector');
+        }
+        $container->register('twig.form.engine');
+        $container->register('debug.twig.form.engine');
+
+        return $container;
     }
 }

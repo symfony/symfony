@@ -12,12 +12,14 @@
 namespace Symfony\Bundle\TwigBundle\DependencyInjection\Compiler;
 
 use Symfony\Bridge\Twig\Extension\FormExtension;
+use Symfony\Bridge\Twig\Form\TraceableTwigRendererEngine;
 use Symfony\Bundle\TwigBundle\Routing\TemplateRouteProcessor;
 use Symfony\Component\DependencyInjection\Alias;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\Stopwatch\Stopwatch;
+use Twig\BlockChain;
 use Twig\Loader\FilesystemLoader;
 
 /**
@@ -47,6 +49,10 @@ class ExtensionPass implements CompilerPassInterface
             $loader->addMethodCall('addPath', [$coreThemePath, FilesystemLoader::MAIN_NAMESPACE, false]);
             $templatePaths[$coreThemePath] = null;
             $templateIterator->replaceArgument(4, $coreThemePath);
+        }
+
+        if ($container->hasDefinition('debug.twig.form.engine') && !$this->canTraceFormRendering($container)) {
+            $container->removeDefinition('debug.twig.form.engine');
         }
 
         $templateIterator->replaceArgument(1, $templatePaths);
@@ -122,5 +128,17 @@ class ExtensionPass implements CompilerPassInterface
             $container->getDefinition('twig.runtime.serializer')->addTag('twig.runtime');
             $container->getDefinition('twig.extension.serializer')->addTag('twig.extension');
         }
+    }
+
+    private function canTraceFormRendering(ContainerBuilder $container): bool
+    {
+        if (!class_exists(TraceableTwigRendererEngine::class) || !method_exists(BlockChain::class, 'getBlockSource') || !$container->has('data_collector.form')) {
+            return false;
+        }
+
+        // the interface only declares collectRenderingTrace() with @method until 9.0, so the class of the collector decides
+        $class = $container->getParameterBag()->resolveValue($container->findDefinition('data_collector.form')->getClass());
+
+        return \is_string($class) && method_exists($class, 'collectRenderingTrace');
     }
 }

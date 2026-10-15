@@ -124,6 +124,7 @@ Form
 
  * Add `guessMinLength()` method to `FormTypeGuesserInterface`
  * The normalized data of `NumberType` and `MoneyType` is now a numeric string instead of a float when the `input` option is `string`, except for a `MoneyType` with a `divisor` other than 1. Listeners of the `SUBMIT` event must set a numeric string too
+ * Deprecate not implementing `collectRenderingTrace()` in classes implementing `FormDataCollectorInterface`; the method will be added to the interface in 9.0
 
 HttpFoundation
 --------------

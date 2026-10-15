@@ -11,6 +11,8 @@ CHANGELOG
  * Add `type_extensions` to the data returned by `FormDataExtractor::extractConfiguration()`
  * Add the `inherit_required` option to `CollectionType` and `PolymorphicCollectionType` to let entries and prototypes keep their own `required` state when the collection itself is not required
  * Keep the numbers that a float cannot hold in `NumberType` and `MoneyType` when the `input` option is `string`; their normalized data is now a numeric string
+ * Add `FormDataCollectorInterface::collectRenderingTrace()` to store the form theme blocks rendered for a view
+ * Deprecate not implementing `collectRenderingTrace()` in a custom form data collector
 
 8.2
 ---

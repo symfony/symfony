@@ -6,6 +6,8 @@ CHANGELOG
 
  * Show the type extensions applied to each form in the Form panel
  * Allow selecting multiple HTTP methods in the profiler search form
+ * Add a Theme tab to the Form panel, listing the candidate blocks of each form part, the block rendered and the template defining it
+ * Show the prototype of collections in the Form panel
 
 8.2
 ---

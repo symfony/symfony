@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Show the type extensions applied to each form in the Form panel
+
 8.2
 ---
 

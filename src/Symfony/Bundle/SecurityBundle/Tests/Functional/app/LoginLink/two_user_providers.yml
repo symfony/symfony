@@ -27,7 +27,7 @@ security:
                 signature_properties: ['password']
 
     access_control:
-        - { path: ^/admin/account, roles: ROLE_ADMIN }
+        - { path: ^/admin/account, is_granted: ROLE_ADMIN }
 
 services:
     login_link_handler:

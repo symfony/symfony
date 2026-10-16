@@ -5,6 +5,8 @@ CHANGELOG
 ---
 
  * Show in the profiler the access decisions a voter asks for under its own decision
+ * Add the `is_granted` option to access control rules and deprecate their `roles` option
+ * Add the `request_attributes` option to access control rules and deprecate their `attributes` option
 
 8.2
 ---

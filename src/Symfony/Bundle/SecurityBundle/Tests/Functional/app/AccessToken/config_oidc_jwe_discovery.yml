@@ -39,7 +39,7 @@ security:
                 realm: 'My API'
 
     access_control:
-        - { path: ^/foo, roles: ROLE_USER }
+        - { path: ^/foo, is_granted: ROLE_USER }
 
 services:
     Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\AccessTokenBundle\Security\Http\OidcDiscoveryResponseFactory: ~

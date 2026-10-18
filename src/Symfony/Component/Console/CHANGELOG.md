@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Degrade hexadecimal colors to the 4-bit color with the closest hue in `Ansi4` mode
+ * Add `JunitReporter` to emit reports in the JUnit XML format
 
 8.2
 ---

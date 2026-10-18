@@ -24,6 +24,8 @@ use Symfony\Component\Console\Output\OutputInterface;
  */
 class GitlabCiReporter
 {
+    use RepositoryPathTrait;
+
     /**
      * @var list<array{description: string, check_name: string, fingerprint: string, severity: string, location: array{path: string, lines: array{begin: int}}}>
      */
@@ -80,23 +82,5 @@ class GitlabCiReporter
                 ],
             ],
         ];
-    }
-
-    /**
-     * GitLab expects a path relative to the root of the repository, without any "./" prefix.
-     */
-    private function getRepositoryPath(string $file): string
-    {
-        if ('' === $file || false === $path = realpath($file)) {
-            return $file;
-        }
-
-        $rootDir = realpath(getenv('CI_PROJECT_DIR') ?: '.');
-
-        if (false === $rootDir || !str_starts_with($path, $rootDir.\DIRECTORY_SEPARATOR)) {
-            return $file;
-        }
-
-        return strtr(substr($path, \strlen($rootDir) + 1), \DIRECTORY_SEPARATOR, '/');
     }
 }

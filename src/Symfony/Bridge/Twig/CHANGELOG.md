@@ -10,6 +10,7 @@ CHANGELOG
  * Add the `field_attributes()` function to get the attributes rendered by a form theme block (`widget_attributes` by default) as an array
  * Add default blocks for the `FormFlow` navigator and buttons to all form themes
  * Add the `form_flow_stepper()` function to render the steps of a `FormFlow`
+ * Add the `junit` format to the `lint:twig` command
 
 8.2
 ---

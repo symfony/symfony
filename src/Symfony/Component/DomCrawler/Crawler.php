@@ -67,6 +67,11 @@ class Crawler implements \Countable, \IteratorAggregate
     private $nodes = [];
 
     /**
+     * @var array<int, true>
+     */
+    private $nodeIds = [];
+
+    /**
      * Whether the Crawler contains HTML or XML content (used when converting CSS to XPath).
      *
      * @var bool
@@ -117,6 +122,7 @@ class Crawler implements \Countable, \IteratorAggregate
     public function clear()
     {
         $this->nodes = [];
+        $this->nodeIds = [];
         $this->document = null;
         $this->cachedNamespaces = new \ArrayObject();
     }
@@ -313,10 +319,12 @@ class Crawler implements \Countable, \IteratorAggregate
         }
 
         // Don't add duplicate nodes in the Crawler
-        if (\in_array($node, $this->nodes, true)) {
+        $id = spl_object_id($node);
+        if (isset($this->nodeIds[$id])) {
             return;
         }
 
+        $this->nodeIds[$id] = true;
         $this->nodes[] = $node;
     }
 

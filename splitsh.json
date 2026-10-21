@@ -77,6 +77,7 @@
         "puffer-post-mailer": "src/Symfony/Component/Mailer/Bridge/PufferPost",
         "resend-mailer": "src/Symfony/Component/Mailer/Bridge/Resend",
         "scaleway-mailer": "src/Symfony/Component/Mailer/Bridge/Scaleway",
+        "send-pulse-mailer": "src/Symfony/Component/Mailer/Bridge/SendPulse",
         "sendgrid-mailer": "src/Symfony/Component/Mailer/Bridge/Sendgrid",
         "sweego-mailer": "src/Symfony/Component/Mailer/Bridge/Sweego",
         "turbo-smtp-mailer": "src/Symfony/Component/Mailer/Bridge/TurboSmtp",

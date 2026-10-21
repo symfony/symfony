@@ -25,6 +25,7 @@ use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Mailer\Bridge\Mailgun\Webhook\MailgunRequestParser;
+use Symfony\Component\Mailer\Bridge\SendPulse\Transport\SendPulseTransportFactory;
 use Symfony\Component\Mailer\Event\MessageEvent;
 use Symfony\Component\Mailer\EventListener\InMemoryPgpPublicKeyRepository;
 use Symfony\Component\Mailer\EventListener\InMemorySmimeCertificateRepository;
@@ -133,6 +134,14 @@ class MailerBundleTest extends TestCase
 
         $kernel->shutdown();
         $this->assertTrue($stream->isClosed());
+    }
+
+    public function testSendPulseTransportFactoryIsRegistered()
+    {
+        $container = $this->load(['dsn' => 'sendpulse+api://api-key@default']);
+
+        $this->assertTrue($container->hasDefinition('mailer.transport_factory.sendpulse'));
+        $this->assertSame(SendPulseTransportFactory::class, $container->getDefinition('mailer.transport_factory.sendpulse')->getClass());
     }
 
     public function testTheTransportsAreRegisteredFromTheDsn()

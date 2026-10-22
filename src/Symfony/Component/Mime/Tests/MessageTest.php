@@ -58,6 +58,11 @@ class MessageTest extends TestCase
         $this->assertSame($h, $m->getHeaders());
     }
 
+    public function testGetSizeIsUnknown()
+    {
+        $this->assertNull((new Message(null, new TextPart('content')))->getSize());
+    }
+
     public function testGetPreparedHeadersThrowsWhenNoFrom()
     {
         $this->expectException(\LogicException::class);

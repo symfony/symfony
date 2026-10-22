@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `RawMessage::getSize()`
+
 8.2
 ---
 

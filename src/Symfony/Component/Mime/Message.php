@@ -123,6 +123,11 @@ class Message extends RawMessage
         yield from $body->toIterable();
     }
 
+    public function getSize(): ?int
+    {
+        return null;
+    }
+
     public function ensureValidity(): void
     {
         if (!$this->headers->get('To')?->getBody() && !$this->headers->get('Cc')?->getBody() && !$this->headers->get('Bcc')?->getBody()) {

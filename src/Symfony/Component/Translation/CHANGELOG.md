@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Add `--format=json` and `--format=github` to `lint:translations`, with GitHub annotations enabled by default in GitHub Actions
+ * Add `--format=txt|json` to `debug:translation`
  * Include container-discovered PHP translation calls when passing a bundle or directory to `translation:extract` or `debug:translation`
  * Add `TranslatableMoney` to format an amount in a given currency with the locale of the translation
 

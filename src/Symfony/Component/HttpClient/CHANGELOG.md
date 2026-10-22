@@ -11,6 +11,7 @@ CHANGELOG
  * Deprecate setting the `Authorization` and `Cookie` headers in the `http_client.default_options` configuration
  * Mask the values of sensitive query parameters (`token`, `key`, `api_key`, `password`, etc.) in the URLs written to exception messages and logs
  * Add the query parameters of signed AWS S3, Google Cloud Storage and Azure SAS URLs (`X-Amz-Signature`, `X-Amz-Credential`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `Signature`, `sig`, `X-Goog-Signature`) to the ones `DefaultRedactor` masks
+ * Add `#[AutowireHttpClient]` to configure an HTTP client for a service argument
 
 8.2
 ---

@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Suggest matching services when a service subscriber requests a type without an alias
+ * Add `#[AutowireStack]` to inject a stack of decorators into an argument
 
 8.2
 ---

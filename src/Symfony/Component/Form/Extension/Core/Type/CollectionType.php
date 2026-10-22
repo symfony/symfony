@@ -70,12 +70,14 @@ class CollectionType extends AbstractType
 
     public function finishView(FormView $view, FormInterface $form, array $options): void
     {
+        $entryPrefixes = array_unique(['collection_entry', ...array_map(static fn (string $prefix): string => $prefix.'_entry', \array_slice($view->vars['block_prefixes'], 1, -1))]);
+
         foreach ($view as $name => $entryView) {
             if (!isset($form[$name])) {
                 continue;
             }
 
-            array_splice($entryView->vars['block_prefixes'], $form[$name]->getConfig()->getOption('block_prefix') ? -3 : -2, 0, 'collection_entry');
+            array_splice($entryView->vars['block_prefixes'], $form[$name]->getConfig()->getOption('block_prefix') ? -3 : -2, 0, array_diff($entryPrefixes, $entryView->vars['block_prefixes']));
         }
 
         /** @var FormInterface $prototype */
@@ -84,7 +86,7 @@ class CollectionType extends AbstractType
                 $view->vars['multipart'] = true;
             }
 
-            array_splice($view->vars['prototype']->vars['block_prefixes'], $prototype->getConfig()->getOption('block_prefix') ? -3 : -2, 0, 'collection_entry');
+            array_splice($view->vars['prototype']->vars['block_prefixes'], $prototype->getConfig()->getOption('block_prefix') ? -3 : -2, 0, array_diff($entryPrefixes, $view->vars['prototype']->vars['block_prefixes']));
         }
     }
 

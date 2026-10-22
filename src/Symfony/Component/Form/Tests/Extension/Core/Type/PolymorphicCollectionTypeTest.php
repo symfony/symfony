@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Form\Tests\Extension\Core\Type;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Form\EntryTypeProviderInterface;
 use Symfony\Component\Form\Extension\Core\Type\PolymorphicCollectionType;
 use Symfony\Component\Form\Extension\Csrf\CsrfExtension;
@@ -20,6 +21,7 @@ use Symfony\Component\Form\Tests\Fixtures\Author;
 use Symfony\Component\Form\Tests\Fixtures\AuthorEntryTypeProvider;
 use Symfony\Component\Form\Tests\Fixtures\AuthorType;
 use Symfony\Component\Form\Tests\Fixtures\BlockPrefixedFooTextType;
+use Symfony\Component\Form\Tests\Fixtures\CustomPolymorphicCollectionType;
 use Symfony\Component\Form\Tests\Fixtures\NumericEntryTypeProvider;
 use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
 use Symfony\Component\OptionsResolver\Exception\MissingOptionsException;
@@ -628,12 +630,14 @@ class PolymorphicCollectionTypeTest extends BaseTypeTestCase
         $expectedBlockPrefixesForText = [
             'form',
             'collection_entry',
+            'polymorphic_collection_entry',
             'text',
             '_fields_entry',
         ];
         $expectedBlockPrefixesForAuthor = [
             'form',
             'collection_entry',
+            'polymorphic_collection_entry',
             'author',
             '_fields_entry',
         ];
@@ -673,8 +677,9 @@ class PolymorphicCollectionTypeTest extends BaseTypeTestCase
                 }
             },
             'allow_add' => true,
+            'block_prefix' => 'custom',
             'entry_options' => [
-                'text' => ['block_prefix' => 'foo'],
+                'text' => ['block_prefix' => 'custom_entry'],
                 'author' => ['block_prefix' => 'bar'],
             ],
         ])
@@ -684,19 +689,24 @@ class PolymorphicCollectionTypeTest extends BaseTypeTestCase
         $expectedBlockPrefixesForText = [
             'form',
             'collection_entry',
+            'polymorphic_collection_entry',
             'text',
-            'foo',
+            'custom_entry',
             '_fields_entry',
         ];
         $expectedBlockPrefixesForNumber = [
             'form',
             'collection_entry',
+            'polymorphic_collection_entry',
+            'custom_entry',
             'number',
             '_fields_entry',
         ];
         $expectedBlockPrefixesForAuthor = [
             'form',
             'collection_entry',
+            'polymorphic_collection_entry',
+            'custom_entry',
             'author',
             'bar',
             '_fields_entry',
@@ -737,12 +747,14 @@ class PolymorphicCollectionTypeTest extends BaseTypeTestCase
         $expectedBlockPrefixesForNumber = [
             'form',
             'collection_entry',
+            'polymorphic_collection_entry',
             'number',
             '_fields_entry',
         ];
         $expectedBlockPrefixesForBlockPrefixedFooText = [
             'form',
             'collection_entry',
+            'polymorphic_collection_entry',
             'block_prefixed_foo_text',
             'foo',
             '_fields_entry',
@@ -773,12 +785,14 @@ class PolymorphicCollectionTypeTest extends BaseTypeTestCase
         $expectedBlockPrefixesForText = [
             'form',
             'collection_entry',
+            'polymorphic_collection_entry',
             'text',
             '_fields_entry',
         ];
         $expectedBlockPrefixesForAuthorText = [
             'form',
             'collection_entry',
+            'polymorphic_collection_entry',
             'author',
             'field',
             '_fields_entry',
@@ -787,6 +801,22 @@ class PolymorphicCollectionTypeTest extends BaseTypeTestCase
         $this->assertCount(0, $collectionView);
         $this->assertSame($expectedBlockPrefixesForText, $collectionView->vars['prototypes']['text']->vars['block_prefixes']);
         $this->assertSame($expectedBlockPrefixesForAuthorText, $collectionView->vars['prototypes']['author']->vars['block_prefixes']);
+    }
+
+    #[DataProvider('provideCollectionEntryBlockPrefixes')]
+    public function testEntriesInheritCollectionBlockPrefixes(string $type, array $options, array $prefixes)
+    {
+        $view = $this->factory->createNamed('fields', $type, ['foo'], $options + $this->getTestOptions() + ['allow_add' => true])->createView();
+
+        $this->assertSame(['form', ...$prefixes, 'text', '_fields_entry'], $view[0]->vars['block_prefixes']);
+        $this->assertSame(['form', ...$prefixes, 'text', '_fields_entry'], $view->vars['prototypes']['text']->vars['block_prefixes']);
+    }
+
+    public static function provideCollectionEntryBlockPrefixes(): iterable
+    {
+        yield 'inherited collection type' => [CustomPolymorphicCollectionType::class, [], ['collection_entry', 'polymorphic_collection_entry', 'custom_polymorphic_collection_entry']];
+        yield 'type and option' => [CustomPolymorphicCollectionType::class, ['block_prefix' => 'custom'], ['collection_entry', 'polymorphic_collection_entry', 'custom_polymorphic_collection_entry', 'custom_entry']];
+        yield 'duplicate collection block prefix' => [PolymorphicCollectionType::class, ['block_prefix' => 'collection'], ['collection_entry', 'polymorphic_collection_entry']];
     }
 
     public function testEntriesBlockPrefixesWithCsrfProtection()
@@ -799,8 +829,8 @@ class PolymorphicCollectionTypeTest extends BaseTypeTestCase
 
         $collectionView = $factory->createNamed('fields', static::TESTED_TYPE, ['foo', 1], $this->getTestOptions())->createView();
 
-        $this->assertSame(['form', 'collection_entry', 'text', '_fields_entry'], $collectionView[0]->vars['block_prefixes']);
-        $this->assertSame(['form', 'collection_entry', 'number', '_fields_entry'], $collectionView[1]->vars['block_prefixes']);
+        $this->assertSame(['form', 'collection_entry', 'polymorphic_collection_entry', 'text', '_fields_entry'], $collectionView[0]->vars['block_prefixes']);
+        $this->assertSame(['form', 'collection_entry', 'polymorphic_collection_entry', 'number', '_fields_entry'], $collectionView[1]->vars['block_prefixes']);
         $this->assertSame('token', $collectionView['_token']->vars['value']);
         $this->assertSame(['form', 'hidden', 'csrf_token', '_fields__token'], $collectionView['_token']->vars['block_prefixes']);
     }

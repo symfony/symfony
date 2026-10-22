@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add `<prefix>_entry` block prefixes to the entries and prototypes of `CollectionType` and `PolymorphicCollectionType`, one per block prefix of the collection
  * Allow closures in the options of the `#[AsFormType]` and `#[FormField]` attributes
  * Add `type_extensions` to the data returned by `FormDataExtractor::extractConfiguration()`
 

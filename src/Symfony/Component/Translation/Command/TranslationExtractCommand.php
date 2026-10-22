@@ -90,8 +90,9 @@ class TranslationExtractCommand extends Command
             ])
             ->setHelp(<<<'EOF'
                 The <info>%command.name%</info> command extracts translation strings from templates
-                of a given bundle or the default translations directory. It can display them or merge
-                the new ones into the translation files.
+                and PHP code. When you pass a bundle or directory, it searches its templates and the
+                PHP files within it that the container identified as using translations. The command
+                can display the extracted messages or merge them into translation files.
 
                 When new translation strings are found it can automatically add a prefix to the translation
                 message. However, if the <info>--no-fill</info> option is used, the <info>--prefix</info>
@@ -163,7 +164,10 @@ class TranslationExtractCommand extends Command
                 $foundBundle = $kernel->getBundle($input->getArgument('bundle'));
                 $bundleDir = $foundBundle->getPath();
                 $transPaths = [is_dir($bundleDir.'/Resources/translations') ? $bundleDir.'/Resources/translations' : $bundleDir.'/translations'];
-                $codePaths = [is_dir($bundleDir.'/Resources/views') ? $bundleDir.'/Resources/views' : $bundleDir.'/templates'];
+                $codePaths = [
+                    is_dir($bundleDir.'/Resources/views') ? $bundleDir.'/Resources/views' : $bundleDir.'/templates',
+                    ...TranslationSourcePaths::findCodeFiles($bundleDir, $this->codePaths),
+                ];
                 if ($this->defaultTransPath) {
                     $transPaths[] = $this->defaultTransPath;
                 }
@@ -176,7 +180,7 @@ class TranslationExtractCommand extends Command
                 $path = $input->getArgument('bundle');
 
                 $transPaths = [$path.'/translations'];
-                $codePaths = [$path.'/templates'];
+                $codePaths = [$path.'/templates', ...TranslationSourcePaths::findCodeFiles($path, $this->codePaths)];
 
                 if (!is_dir($transPaths[0])) {
                     throw new InvalidArgumentException(\sprintf('"%s" is neither an enabled bundle nor a directory.', $transPaths[0]));
@@ -187,7 +191,7 @@ class TranslationExtractCommand extends Command
         $io->title('Translation Messages Extractor and Dumper');
         $io->comment(\sprintf('Generating "<info>%s</info>" translation files for "<info>%s</info>"', $input->getArgument('locale'), $currentName));
 
-        $io->comment('Parsing templates...');
+        $io->comment('Parsing source files...');
         $prefix = $input->getOption('no-fill') ? self::NO_FILL_PREFIX : $input->getOption('prefix');
         $extractedCatalogue = $this->extractMessages($input->getArgument('locale'), $codePaths, $prefix);
 

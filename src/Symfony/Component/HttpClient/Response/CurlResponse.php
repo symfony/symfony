@@ -162,7 +162,11 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
         $checkProtocol = true;
         curl_setopt($ch, \CURLOPT_WRITEFUNCTION, static function ($ch, string $data) use ($multi, $id, &$checkProtocol, &$pendingSize): int {
             if ($checkProtocol) {
-                if ('H' === (curl_getinfo($ch, \CURLINFO_PRIVATE)[0] ?? null)) {
+                $waitFor = curl_getinfo($ch, \CURLINFO_PRIVATE);
+                if ('A' === $waitFor[0]) {
+                    $multi->handlesActivity[$id][] = new FirstChunk();
+                    curl_setopt($ch, \CURLOPT_PRIVATE, 'C'.$waitFor[1]);
+                } elseif ('H' === $waitFor[0]) {
                     $multi->handlesActivity[$id][] = null;
                     $multi->handlesActivity[$id][] = new TransportException(\sprintf('Unsupported protocol for "%s"', UrlRedactor::redact(curl_getinfo($ch, \CURLINFO_EFFECTIVE_URL))));
 
@@ -187,7 +191,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
         $this->initializer = static function (self $response) {
             $waitFor = curl_getinfo($response->handle, \CURLINFO_PRIVATE);
 
-            return 'H' === $waitFor[0];
+            return 'H' === $waitFor[0] || 'A' === $waitFor[0];
         };
 
         // Schedule the request in a non-blocking way
@@ -238,7 +242,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
             $this->info = array_merge($this->info, $info);
             $waitFor = curl_getinfo($this->handle, \CURLINFO_PRIVATE);
 
-            if ('H' !== $waitFor[0] && 'C' !== $waitFor[0]) {
+            if ('H' !== $waitFor[0] && 'A' !== $waitFor[0] && 'C' !== $waitFor[0]) {
                 curl_setopt($this->handle, \CURLOPT_VERBOSE, false);
                 $this->finalInfo = $info;
             }
@@ -368,7 +372,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
                     }
                 }
 
-                if (\CURLE_RECV_ERROR === $result && 'H' === $waitFor[0] && 400 <= ($responses[(int) $ch]->info['http_code'] ?? 0)) {
+                if ((\CURLE_OK === $result && 'A' === $waitFor[0]) || (\CURLE_RECV_ERROR === $result && 'H' === $waitFor[0] && 400 <= ($responses[(int) $ch]->info['http_code'] ?? 0))) {
                     $multi->handlesActivity[$id][] = new FirstChunk();
                     curl_setopt($ch, \CURLOPT_PRIVATE, 'C'.$waitFor[1]);
                 } elseif (\CURLE_OK === $result && 'H' === $waitFor[0] && (401 !== curl_getinfo($ch, \CURLINFO_RESPONSE_CODE) || !isset($multi->openHandles[$id][1]['auth_ntlm']))) {
@@ -452,6 +456,11 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
 
         $waitFor = @curl_getinfo($ch, \CURLINFO_PRIVATE) ?: '_0';
 
+        if ('A' === $waitFor[0] && str_starts_with($data, 'HTTP/')) {
+            $waitFor[0] = 'H';
+            curl_setopt($ch, \CURLOPT_PRIVATE, $waitFor);
+        }
+
         if ('H' !== $waitFor[0]) {
             // Header lines received after the body are trailer fields
             if ('C' === $waitFor[0] && false !== $i = strpos($data, ':')) {
@@ -531,6 +540,9 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
 
         if (401 === $statusCode && isset($options['auth_ntlm']) && 0 === strncasecmp($headers['www-authenticate'][0] ?? '', 'NTLM ', 5)) {
             // Continue with NTLM auth
+        } elseif (401 === $statusCode && isset($options['extra']['curl'][\CURLOPT_HTTPAUTH], $headers['www-authenticate'])) {
+            // libcurl hides the body of an intermediate challenge. Only a body or the end of the transfer confirms a final 401.
+            curl_setopt($ch, \CURLOPT_PRIVATE, 'A'.$waitFor[1]);
         } elseif ($statusCode < 300 || 400 <= $statusCode || null === $location || null === $options || curl_getinfo($ch, \CURLINFO_REDIRECT_COUNT) === $options['max_redirects']) {
             // Headers and redirects completed, time to get the response's content
             $multi->handlesActivity[$id][] = new FirstChunk();

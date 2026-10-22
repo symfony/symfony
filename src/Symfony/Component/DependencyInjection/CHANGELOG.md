@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Stop tracking the classes of the definitions tagged `container.excluded` for changes, unless a compiler pass reads them
+
 8.2
 ---
 

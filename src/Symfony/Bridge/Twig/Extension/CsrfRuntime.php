@@ -12,6 +12,8 @@
 namespace Symfony\Bridge\Twig\Extension;
 
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
+use Twig\Environment;
+use Twig\Runtime\EscaperRuntime;
 
 /**
  * @author Christian Flothmann <christian.flothmann@sensiolabs.de>
@@ -19,13 +21,22 @@ use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
  */
 final class CsrfRuntime
 {
+    /**
+     * @param array<string, mixed> $csrfFieldAttr The HTML attributes of the hidden field that contains the CSRF token
+     */
     public function __construct(
         private CsrfTokenManagerInterface $csrfTokenManager,
+        private array $csrfFieldAttr = [],
     ) {
     }
 
     public function getCsrfToken(string $tokenId): string
     {
         return $this->csrfTokenManager->getToken($tokenId)->getValue();
+    }
+
+    public function renderCsrfInputField(Environment $env, string $tokenId, string $fieldName = '_token'): string
+    {
+        return '<input'.PostFormRenderer::renderAttributes($env->getRuntime(EscaperRuntime::class), ['type' => 'hidden', 'name' => $fieldName, 'value' => $this->getCsrfToken($tokenId)] + $this->csrfFieldAttr).'>';
     }
 }

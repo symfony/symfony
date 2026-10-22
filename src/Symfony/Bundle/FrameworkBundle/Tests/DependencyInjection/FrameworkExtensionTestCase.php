@@ -1402,6 +1402,21 @@ abstract class FrameworkExtensionTestCase extends TestCase
             'data-bar' => 'baz',
         ];
         $this->assertSame($expected, $container->getParameter('form.type_extension.csrf.field_attr'));
+        $this->assertSame('%form.type_extension.csrf.field_attr%', $container->getDefinition('twig.runtime.security_csrf')->getArgument(1));
+    }
+
+    public function testCsrfRuntimeGetsTheDefaultCsrfFieldAttrWithoutFormCsrfProtection()
+    {
+        $container = $this->createContainerFromClosure(static function ($container) {
+            $container->loadFromExtension('framework', [
+                'csrf_protection' => true,
+                'form' => ['csrf_protection' => false],
+                'session' => ['storage_factory_id' => 'session.storage.factory.native'],
+            ]);
+        });
+
+        $this->assertFalse($container->hasParameter('form.type_extension.csrf.field_attr'));
+        $this->assertSame(['data-controller' => 'csrf-protection'], $container->getDefinition('twig.runtime.security_csrf')->getArgument(1));
     }
 
     public function testStopwatchEnabledWithDebugModeEnabled()

@@ -27,6 +27,8 @@ class Cookie
 
     private ?string $sameSite = null;
     private bool $secureDefault = false;
+    /** @var array<string, string> The invalid parts that fromString() received, which are sent back as they are */
+    private array $toleratedParts = [];
 
     private const RESERVED_CHARS_LIST = "=,; \t\r\n\v\f";
     private const RESERVED_CHARS_FROM = ['=', ',', ';', ' ', "\t", "\r", "\n", "\v", "\f"];
@@ -37,6 +39,8 @@ class Cookie
 
     /**
      * Creates cookie from raw header string.
+     *
+     * The parts of the header that contain invalid characters are kept as they are, so that cookies set by another server can be forwarded.
      */
     public static function fromString(string $cookie, bool $decode = false): static
     {
@@ -109,7 +113,10 @@ class Cookie
             }
         }
 
-        return new static($name, $value, $data['expires'], $data['path'], $data['domain'], $data['secure'], $data['httponly'], $data['raw'], $data['samesite'], $data['partitioned']);
+        $cookie = new static($name, $value, $data['expires'], $data['path'], $data['domain'], $data['secure'], $data['httponly'], $data['raw'], $data['samesite'], $data['partitioned']);
+        $cookie->toleratedParts = $cookie->getInvalidParts();
+
+        return $cookie;
     }
 
     /**
@@ -327,6 +334,12 @@ class Cookie
      */
     public function __toString(): string
     {
+        if ($invalidParts = array_diff_assoc($this->getInvalidParts(), $this->toleratedParts)) {
+            $part = array_key_first($invalidParts);
+
+            throw new \InvalidArgumentException('value' === $part ? \sprintf('The raw value of the cookie "%s" contains invalid characters.', $this->getName()) : \sprintf('The cookie %s "%s" contains invalid characters.', $part, $invalidParts[$part]));
+        }
+
         if ($this->isRaw()) {
             $str = $this->getName();
         } else {
@@ -476,6 +489,39 @@ class Cookie
     public function setSecureDefault(bool $default): void
     {
         $this->secureDefault = $default;
+    }
+
+    /**
+     * Returns the parts of the serialized cookie that don't follow the grammar that servers must respect.
+     *
+     * @see https://www.rfc-editor.org/rfc/rfc10025.html#section-4.1.1
+     *
+     * @return array<string, string>
+     */
+    private function getInvalidParts(): array
+    {
+        $parts = [];
+
+        if ($this->isRaw()) {
+            if (preg_match('/[^!#$%&\'*+\-.^_`|~0-9A-Za-z]/', $this->getName())) {
+                $parts['name'] = $this->getName();
+            }
+
+            if (!preg_match('/^("?)[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]*+\1$/D', $value = (string) $this->getValue())) {
+                $parts['value'] = $value;
+            }
+        }
+
+        if (preg_match('/[^\x21-\x2B\x2D-\x3A\x3C-\x7E]/', $this->getPath())) {
+            $parts['path'] = $this->getPath();
+        }
+
+        // the grammar doesn't allow underscores in domains, but browsers accept them
+        if ('' !== ($domain = (string) $this->getDomain()) && !preg_match('/^\.?(?=.{1,253}$)([a-z\d_](?:[a-z\d_-]{0,61}[a-z\d_])?)(?:\.(?1))*+$/Di', $domain)) {
+            $parts['domain'] = $domain;
+        }
+
+        return $parts;
     }
 
     /**

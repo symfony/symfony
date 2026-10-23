@@ -61,6 +61,146 @@ class CookieTest extends TestCase
         $this->assertInstanceOf(Cookie::class, Cookie::create($name));
     }
 
+    public function testNonRawCookieNameOnlyEncodesReservedCharacters()
+    {
+        $cookie = Cookie::create('a/b[é]=;', 'value');
+
+        $this->assertStringStartsWith('a/b[é]%3D%3B=value;', (string) $cookie);
+    }
+
+    public static function invalidRawNames()
+    {
+        return [['a/b'], ['a[b]'], ['a"b'], ['a\\b'], ["a\0b"], ["a\x7fb"], ['café']];
+    }
+
+    #[DataProvider('invalidRawNames')]
+    public function testSerializationRejectsInvalidRawNames($name)
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        (string) Cookie::create($name, 'value', 0, '/', null, false, true, true);
+    }
+
+    public static function invalidRawValues()
+    {
+        return [['a;b'], ['a,b'], ['a b'], ['a\\b'], ['a"b'], ['"a'], ["a\0b"], ["a\x7fb"], ['café']];
+    }
+
+    #[DataProvider('invalidRawValues')]
+    public function testSerializationRejectsInvalidRawValues($value)
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The raw value of the cookie "name" contains invalid characters.');
+        (string) Cookie::create('name', $value, 0, '/', null, false, true, true);
+    }
+
+    public function testRawCookieOctetsArePreserved()
+    {
+        foreach (["!#\$%&'()*+-./0123456789:<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~", '"value"', '""'] as $value) {
+            $this->assertStringStartsWith('name='.$value.';', (string) Cookie::create('name', $value, 0, '/', null, false, true, true));
+        }
+    }
+
+    public static function invalidAttributeBytes()
+    {
+        return [["\0"], ["\x01"], ["\x08"], ["\x0e"], ["\x1f"], ["\x7f"], ['é']];
+    }
+
+    #[DataProvider('invalidAttributeBytes')]
+    public function testSerializationRejectsInvalidPathBytes($byte)
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        (string) Cookie::create('name', 'value', 0, '/a'.$byte.'b');
+    }
+
+    public static function invalidDomains()
+    {
+        return [['/'], ['/foo'], ['/foo=bar'], ['/foo%20bar'], ['example.com/'], ['example.com=value'], ['example..com'], ['-example.com'], ['example-.com'], ['éxample.com'], ["exam\0ple.com"], [str_repeat('a', 64).'.com'], [str_repeat(str_repeat('a', 63).'.', 3).str_repeat('a', 62)]];
+    }
+
+    #[DataProvider('invalidDomains')]
+    public function testSerializationRejectsInvalidDomains($domain)
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        (string) Cookie::create('name', 'value', 0, '/', $domain);
+    }
+
+    public static function parsedCookiesOutsideTheGrammar()
+    {
+        return [
+            ['consent={"necessary":true,"stats":false}; path=/'],
+            ['name=a b; path=/'],
+            ['name=a,b; path=/'],
+            ['name="a; path=/'],
+            ['name=café; path=/'],
+            ['a/b[c]=value; path=/'],
+            ['name=value; path=/café'],
+            ['name=value; path=/; domain=example..com'],
+            ['name=value; path=/; domain=éxample.com'],
+        ];
+    }
+
+    #[DataProvider('parsedCookiesOutsideTheGrammar')]
+    public function testSerializationKeepsParsedCookies($header)
+    {
+        $cookie = Cookie::fromString($header);
+
+        $this->assertSame($header, (string) $cookie);
+        $this->assertSame($header.'; secure; httponly; samesite=lax', (string) $cookie->withSecure()->withHttpOnly()->withSameSite('lax'));
+        $this->assertSame($header, (string) $cookie->withRaw(false)->withRaw());
+    }
+
+    public function testSerializationKeepsOtherPartsOfParsedCookies()
+    {
+        $cookie = Cookie::fromString('a/b={"c":1}; path=/é; domain=a..com');
+
+        $this->assertSame('a/b=d; path=/é; domain=a..com', (string) $cookie->withValue('d'));
+        $this->assertSame('a/b={"c":1}; path=/; domain=a..com', (string) $cookie->withPath('/'));
+        $this->assertSame('a/b={"c":1}; path=/é; domain=example.com', (string) $cookie->withDomain('example.com'));
+    }
+
+    public static function replacedPartsOfCookies()
+    {
+        return [
+            [static fn (Cookie $cookie) => $cookie->withValue('d e'), 'The raw value of the cookie "a" contains invalid characters.'],
+            [static fn (Cookie $cookie) => $cookie->withValue("d\r\ne"), 'The raw value of the cookie "a" contains invalid characters.'],
+            [static fn (Cookie $cookie) => $cookie->withValue('d; e'), 'The raw value of the cookie "a" contains invalid characters.'],
+            [static fn (Cookie $cookie) => $cookie->withPath('/è'), 'The cookie path "/è" contains invalid characters.'],
+            [static fn (Cookie $cookie) => $cookie->withDomain('b..com'), 'The cookie domain "b..com" contains invalid characters.'],
+        ];
+    }
+
+    #[DataProvider('replacedPartsOfCookies')]
+    public function testSerializationChecksReplacedParts(\Closure $replace, string $message)
+    {
+        foreach ([Cookie::create('a', 'b', 0, '/', null, false, true, true), Cookie::fromString('a={"c":1}; path=/é; domain=a..com')] as $cookie) {
+            try {
+                (string) $replace($cookie);
+                $this->fail('An exception should have been thrown.');
+            } catch (\InvalidArgumentException $e) {
+                $this->assertSame($message, $e->getMessage());
+            }
+        }
+    }
+
+    public static function cookiesThatBecomeRaw()
+    {
+        return [
+            [Cookie::create('a/b', 'value')],
+            [Cookie::create('name', "a\r\nb")],
+            [Cookie::fromString('a%2Fb=value', true)],
+            [Cookie::fromString('name=a%0D%0Ab', true)],
+        ];
+    }
+
+    #[DataProvider('cookiesThatBecomeRaw')]
+    public function testSerializationChecksCookiesThatBecomeRaw(Cookie $cookie)
+    {
+        $cookie = $cookie->withRaw();
+
+        $this->expectException(\InvalidArgumentException::class);
+        (string) $cookie;
+    }
+
     public function testInstantiationThrowsExceptionIfCookieNameIsEmpty()
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -138,28 +278,31 @@ class CookieTest extends TestCase
     public static function validPathsAndDomains()
     {
         return [
-            ['/'],
-            ['/foo'],
-            ['/foo/bar'],
-            ['/foo=bar'],
-            ['/foo%20bar'],
-            ['.myfoodomain.com'],
-            ['myfoodomain.com'],
+            ['/', 'localhost'],
+            ['/foo', '127.0.0.1'],
+            ['/foo/bar', 'myfoodomain.com'],
+            ['/foo=bar', '.myfoodomain.com'],
+            ['/foo%20bar', 'xn--xample-9ua.com'],
+            ['/foo_bar', 'my_app.example.com'],
+            ['/_foo', '_foo._bar.example.com'],
+            ['.myfoodomain.com', 'MyFooDomain.com'],
+            ['myfoodomain.com', str_repeat(str_repeat('a', 63).'.', 3).str_repeat('a', 61)],
         ];
     }
 
     #[DataProvider('validPathsAndDomains')]
-    public function testOrdinaryPathsAndDomainsAreAccepted($value)
+    public function testOrdinaryPathsAndDomainsAreAccepted($path, $domain)
     {
-        $cookie = Cookie::create('MyCookie', 'MyValue', 0, $value, $value);
+        $cookie = Cookie::create('MyCookie', 'MyValue', 0, $path, $domain);
 
-        $this->assertSame($value, $cookie->getPath());
-        $this->assertSame($value, $cookie->getDomain());
+        $this->assertSame($path, $cookie->getPath());
+        $this->assertSame($domain, $cookie->getDomain());
 
-        $cookie = Cookie::create('MyCookie')->withPath($value)->withDomain($value);
+        $cookie = Cookie::create('MyCookie')->withPath($path)->withDomain($domain);
 
-        $this->assertSame($value, $cookie->getPath());
-        $this->assertSame($value, $cookie->getDomain());
+        $this->assertSame($path, $cookie->getPath());
+        $this->assertSame($domain, $cookie->getDomain());
+        $this->assertStringContainsString('; path='.$path.'; domain='.$domain.';', $cookie);
     }
 
     public function testNullAndEmptyPathsAndDomainsAreAccepted()

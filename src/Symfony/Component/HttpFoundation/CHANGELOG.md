@@ -6,6 +6,8 @@ CHANGELOG
 
  * Make `PdoSessionHandler` create the lifetime and time columns as 64-bit integers on MySQL, PostgreSQL and SQL Server, so that sessions can expire after January 2038
  * Reject a `Cookie` with a `__Http-` or `__Host-Http-` prefix unless its attributes satisfy the prefix requirements
+ * Add support for `mongodb://` and `mongodb+srv://` DSNs in `SessionHandlerFactory`
+ * Add `MongoDbSessionHandler::createFromDsn()`
 
 8.2
 ---

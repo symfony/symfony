@@ -57,12 +57,27 @@ class MongoDbStoreDsnTest extends TestCase
         }
     }
 
-    public function testMissingDatabaseRequiresAnOption()
+    public function testMissingDatabaseUsesTheDefault()
+    {
+        $store = new MongoDbStore('mongodb://localhost/?collection=locks');
+
+        $this->assertSame('app.locks', (new \ReflectionObject($store))->getProperty('namespace')->getValue($store));
+    }
+
+    public function testHostListWithoutLastPortIsRejectedWithAHint()
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('requires the "database" in the URI path or option');
+        $this->expectExceptionMessage('The given MongoDB Connection URI is invalid. When it lists several hosts, add the port of the last one too.');
 
-        new MongoDbStore('mongodb://localhost/?collection=locks');
+        new MongoDbStore('mongodb://host1:27017,host2/app');
+    }
+
+    public function testInvalidUriWithoutHostListHasNoHint()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/^The given MongoDB Connection URI is invalid\.$/');
+
+        new MongoDbStore('mongodb://user:p?ss@localhost/app');
     }
 
     public function testInvalidUriIsNotExposedInExceptionMessage()
@@ -86,9 +101,9 @@ class MongoDbStoreDsnTest extends TestCase
         $previous = ini_set('zend.exception_ignore_args', '0');
         try {
             foreach ([
-                ['mongodb://user:s3cr3t@localhost/?collection=locks', []],
+                ['mongodb://user:s3cr3t@localhost/?collection=', []],
                 ['mongodb://user:s3cr3t@localhost:999999/app?collection=locks', []],
-                ['mongodb://localhost/?collection=locks', ['uriOptions' => ['password' => 's3cr3t']]],
+                ['mongodb://localhost/?collection=locks', ['database' => '', 'uriOptions' => ['password' => 's3cr3t']]],
             ] as [$uri, $options]) {
                 try {
                     new MongoDbStore($uri, $options);

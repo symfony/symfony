@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Allow passing extensions to `ContainerBuilder::log()` and `Compiler::log()` and preserve compiler logs when merging containers
  * Suggest matching services when a service subscriber requests a type without an alias
 
 8.2

@@ -80,8 +80,8 @@ final class JsonStreamWriter implements StreamWriterInterface
     public function write(mixed $data, Type $type, array $options = []): \Traversable&\Stringable
     {
         $options += $this->defaultOptions;
-        $path = $this->streamWriterGenerator->generate($type, $options);
-        $chunks = ($this->streamWriters[$path] ??= require $path)($data, $this->transformers, $options);
+        $path = $this->streamWriterGenerator->getPath($type, $options);
+        $chunks = ($this->streamWriters[$path] ??= require $this->streamWriterGenerator->generate($type, $options))($data, $this->transformers, $options);
 
         return new
         /**

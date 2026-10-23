@@ -5,11 +5,11 @@ CHANGELOG
 ---
 
  * Make `DoctrineReceiver` and `DoctrineTransport` implement `ReleasableReceiverInterface`
+ * Add the `delete_after_ack` option to keep acknowledged messages in the transport table
 
 8.2
 ---
 
- * Add the `delete_after_ack` option to keep acknowledged messages in the transport table
 
  * Make `DoctrineSender` and `DoctrineTransport` implement `BatchSenderInterface`, inserting several messages per statement
  * Add `DoctrineInbox` to record the handled messages in a database table

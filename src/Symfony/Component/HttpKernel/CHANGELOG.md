@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Deprecate setting the `debug.error_handler.throw_at` parameter to a bit field that throws only some PHP errors
+ * Allow passing a `PolicyInterface` instead of a limiter name to `#[RateLimit]`, to configure a limiter that only its controller uses
 
 8.2
 ---

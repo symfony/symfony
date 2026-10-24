@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Show the type extensions applied to each form in the Form panel
+ * Allow selecting multiple HTTP methods in the profiler search form
 
 8.2
 ---

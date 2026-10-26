@@ -199,6 +199,82 @@ class ErrorHandlerConfigurationTest extends TestCase
         self::assertSame([[LogLevel::NOTICE, 'User Deprecated: deprecation']], array_map(static fn ($log) => [$log[0], $log[1]], $logger->cleanLogs()));
     }
 
+    #[DataProvider('provideLogDeprecationsOnce')]
+    public function testLogDeprecationsOnceWithoutDebug(bool $debug, array $expectedLogs)
+    {
+        $logger = new BufferingLogger();
+        $handler = new ErrorHandler();
+        $handler->configure($logger, null, $debug);
+
+        self::assertTrue($handler->handleError(\E_USER_DEPRECATED, 'foo', __FILE__, __LINE__));
+        self::assertTrue($handler->handleError(\E_USER_DEPRECATED, 'foo', __FILE__, __LINE__));
+        self::assertTrue($handler->handleError(\E_USER_DEPRECATED, 'bar', __FILE__, __LINE__));
+        self::assertTrue($handler->handleError(\E_DEPRECATED, 'foo', __FILE__, __LINE__));
+        self::assertTrue($handler->handleError(\E_DEPRECATED, 'foo', __FILE__, __LINE__));
+
+        self::assertSame($expectedLogs, array_column($logger->cleanLogs(), 1));
+    }
+
+    public static function provideLogDeprecationsOnce(): iterable
+    {
+        yield 'once without debug' => [false, ['User Deprecated: foo', 'User Deprecated: bar', 'Deprecated: foo']];
+        yield 'each time in debug' => [true, ['User Deprecated: foo', 'User Deprecated: foo', 'User Deprecated: bar', 'Deprecated: foo', 'Deprecated: foo']];
+    }
+
+    public function testLogDeprecationsOnceForgetsLoggedDeprecationsAfter100Messages()
+    {
+        $logger = new BufferingLogger();
+        $handler = new ErrorHandler();
+        $handler->configure($logger);
+
+        for ($i = 0; $i <= 100; ++$i) {
+            $handler->handleError(\E_USER_DEPRECATED, 'foo '.$i, __FILE__, __LINE__);
+        }
+        $handler->handleError(\E_USER_DEPRECATED, 'foo 100', __FILE__, __LINE__);
+        $handler->handleError(\E_USER_DEPRECATED, 'foo 0', __FILE__, __LINE__);
+
+        self::assertCount(102, $logs = $logger->cleanLogs());
+        self::assertSame('User Deprecated: foo 0', $logs[101][1]);
+    }
+
+    public function testLogDeprecationsOnceIgnoresDeprecationsTriggeredWhileLogging()
+    {
+        $handler = new ErrorHandler();
+        $logger = new class($handler) extends BufferingLogger {
+            public function __construct(
+                private ErrorHandler $handler,
+            ) {
+            }
+
+            public function log($level, $message, array $context = []): void
+            {
+                if ('User Deprecated: foo' === $message) {
+                    $this->handler->handleError(\E_USER_DEPRECATED, 'bar', __FILE__, __LINE__);
+                }
+                parent::log($level, $message, $context);
+            }
+        };
+        $handler->configure($logger);
+
+        $handler->handleError(\E_USER_DEPRECATED, 'foo', __FILE__, __LINE__);
+        $handler->handleError(\E_USER_DEPRECATED, 'bar', __FILE__, __LINE__);
+
+        self::assertSame(['User Deprecated: foo', 'User Deprecated: bar'], array_column($logger->cleanLogs(), 1));
+    }
+
+    public function testConfigureWithoutLoggersKeepsLoggingEachDeprecationInDebug()
+    {
+        $logger = new BufferingLogger();
+        $handler = new ErrorHandler();
+        $handler->configure($logger, null, true);
+        $handler->configure();
+
+        $handler->handleError(\E_USER_DEPRECATED, 'foo', __FILE__, __LINE__);
+        $handler->handleError(\E_USER_DEPRECATED, 'foo', __FILE__, __LINE__);
+
+        self::assertSame(['User Deprecated: foo', 'User Deprecated: foo'], array_column($logger->cleanLogs(), 1));
+    }
+
     #[DataProvider('provideThrowModes')]
     public function testConfigureControlsThrowing(?bool $throwErrors)
     {

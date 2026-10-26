@@ -4,7 +4,7 @@ CHANGELOG
 8.3
 ---
 
- * Add `ErrorHandler::configure()` to configure loggers, debug mode, error conversion and logging levels
+ * Add `ErrorHandler::configure()` to configure loggers, debug mode, error conversion and logging levels, and log each deprecation message only once when not in debug mode
  * Deprecate `ErrorHandler::setDefaultLogger()`, `setLoggers()`, `throwAt()`, `scopeAt()`, `traceAt()` and `screamAt()` in favor of `configure()`
  * Add argument `$log` to `ErrorHandler::setExceptionHandler()` to let a custom handler take care of exception logging
 

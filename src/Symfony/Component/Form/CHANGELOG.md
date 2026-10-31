@@ -6,6 +6,7 @@ CHANGELOG
 
  * Allow closures in the options of the `#[AsFormType]` and `#[FormField]` attributes
  * Add `type_extensions` to the data returned by `FormDataExtractor::extractConfiguration()`
+ * Add the `inherit_required` option to `CollectionType` and `PolymorphicCollectionType` to let entries and prototypes keep their own `required` state when the collection itself is not required
 
 8.2
 ---

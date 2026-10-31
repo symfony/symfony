@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `inherit_required` option to `CollectionType` and `PolymorphicCollectionType` to let entries and prototypes keep their own `required` state when the collection itself is not required
+
 8.2
 ---
 

@@ -204,7 +204,13 @@ class Form implements \IteratorAggregate, FormInterface, ClearableErrorsInterfac
 
     public function isRequired(): bool
     {
-        if (null === $this->parent || $this->parent->isRequired()) {
+        $parent = $this->parent;
+
+        if (null !== $parent && !$parent->getConfig()->getOption('inherit_required', true)) {
+            $parent = $parent->getParent();
+        }
+
+        if (null === $parent || $parent->isRequired()) {
             return $this->config->getRequired();
         }
 

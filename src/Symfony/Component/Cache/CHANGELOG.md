@@ -9,6 +9,8 @@ CHANGELOG
  * Make `DeflateMarshaller` skip compression for small values and keep uncompressed values when compression does not reduce their size
  * Add an optional `$compressionLevel` argument to `DeflateMarshaller`
  * Deprecate nesting `DeflateMarshaller` decorators
+ * Add phpser support to `DefaultMarshaller`, with a `$signingKey` argument for HMAC signing
+ * Add HMAC signing of `cache.default_marshaller` values when phpser is loaded and `kernel.secret` is defined
 
 8.2
 ---

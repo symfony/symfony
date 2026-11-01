@@ -12,6 +12,7 @@
 namespace Symfony\Component\HttpFoundation\Tests\Session\Storage;
 
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Session\Attribute\AttributeBag;
@@ -65,6 +66,19 @@ class NativeSessionStorageTest extends TestCase
         $storage->registerBag(new AttributeBag());
 
         return $storage;
+    }
+
+    #[RequiresPhpExtension('phpser')]
+    public function testPhpSerSession()
+    {
+        $storage = $this->getStorage(['serialize_handler' => 'phpser']);
+        $storage->start();
+        $storage->getBag('attributes')->set('foo', ['bar']);
+        $storage->save();
+
+        $storage = $this->getStorage(['serialize_handler' => 'phpser']);
+        $storage->start();
+        $this->assertSame(['bar'], $storage->getBag('attributes')->get('foo'));
     }
 
     public function testBag()

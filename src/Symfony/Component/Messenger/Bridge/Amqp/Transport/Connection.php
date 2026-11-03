@@ -233,6 +233,27 @@ class Connection
         parse_str($params['query'] ?? '', $parsedQuery);
         $port = $useAmqps ? 5671 : 5672;
 
+        if (isset($parsedQuery['host'])) {
+            if (!\is_array($hosts = $parsedQuery['host'])) {
+                throw new InvalidArgumentException('Invalid AMQP DSN: query parameter "host" must be an array.');
+            }
+            foreach ($hosts as $host => $value) {
+                if (\is_int($host)) {
+                    throw new InvalidArgumentException('Invalid AMQP DSN: query parameter "host" must list hosts as keys, like "host[hostname:port]".');
+                }
+                if ('' !== $value) {
+                    throw new InvalidArgumentException(\sprintf('Invalid AMQP DSN: query parameter "host[%s]" does not take a value.', $host));
+                }
+                if (false === $i = strrpos($host, ':')) {
+                    $hosts[$host] = ['host' => $host, 'port' => $params['port'] ?? $port];
+                } else {
+                    $hosts[$host] = ['host' => substr($host, 0, $i), 'port' => filter_var(substr($host, 1 + $i), \FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 65535]]) ?: throw new InvalidArgumentException(\sprintf('Invalid AMQP DSN: the port of query parameter "host[%s]" must be an integer between 1 and 65535.', $host))];
+                }
+            }
+            array_unshift($hosts, ['host' => $params['host'] ?? 'localhost', 'port' => $params['port'] ?? $port]);
+            $parsedQuery['host'] = array_values($hosts);
+        }
+
         $amqpOptions = array_replace_recursive([
             'host' => $params['host'] ?? 'localhost',
             'port' => $params['port'] ?? $port,
@@ -1026,12 +1047,20 @@ class Connection
 
     private function connect(bool $persistent): \AMQPChannel
     {
-        $connection = $this->amqpFactory->createConnection($this->connectionOptions);
+        $hostIndex = 0;
+        $hosts = \is_array($this->connectionOptions['host'] ?? null) ? $this->connectionOptions['host'] : [[]];
+        do {
+            $connection = $this->amqpFactory->createConnection($hosts[$hostIndex] + $this->connectionOptions);
 
-        try {
-            $persistent ? $connection->pconnect() : $connection->connect();
-        } catch (\AMQPConnectionException $e) {
-            throw new \AMQPException('Could not connect to the AMQP server. Please verify the provided DSN.', 0, $e);
+            try {
+                $persistent ? $connection->pconnect() : $connection->connect();
+            } catch (\AMQPConnectionException $amqpException) {
+                $connection = null;
+            }
+        } while (++$hostIndex < \count($hosts) && !$connection);
+
+        if (!$connection) {
+            throw new \AMQPException('Could not connect to the AMQP server. Please verify the provided DSN.', 0, $amqpException);
         }
 
         return $this->amqpFactory->createChannel($connection);

@@ -59,6 +59,11 @@ final class TypeInfoFormTypeGuesser implements FormTypeGuesserInterface
         return null !== $required ? new ValueGuess($required, Guess::LOW_CONFIDENCE) : null;
     }
 
+    public function guessMinLength(string $class, string $property): ?ValueGuess
+    {
+        return null;
+    }
+
     public function guessMaxLength(string $class, string $property): ?ValueGuess
     {
         return null;

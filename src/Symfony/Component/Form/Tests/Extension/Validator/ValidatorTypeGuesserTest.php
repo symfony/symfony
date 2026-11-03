@@ -117,6 +117,42 @@ class ValidatorTypeGuesserTest extends TestCase
         $this->assertEquals(new ValueGuess(false, Guess::LOW_CONFIDENCE), $this->guesser->guessRequired(self::TEST_CLASS, self::TEST_PROPERTY));
     }
 
+    public function testGuessMinLengthFromLengthConstraint()
+    {
+        $constraint = new Length(min: 3);
+
+        $this->assertEquals(new ValueGuess(3, Guess::HIGH_CONFIDENCE), $this->guesser->guessMinLengthForConstraint($constraint));
+        $this->assertNull($this->guesser->guessMinLengthForConstraint(new Length(max: 10)));
+
+        $this->metadata->addPropertyConstraint(self::TEST_PROPERTY, $constraint);
+        $this->assertEquals(new ValueGuess(3, Guess::HIGH_CONFIDENCE), $this->guesser->guessMinLength(self::TEST_CLASS, self::TEST_PROPERTY));
+    }
+
+    public function testGuessMinLengthIgnoresByteCounting()
+    {
+        $constraint = new Length(min: 3, countUnit: Length::COUNT_BYTES);
+        $this->metadata->addPropertyConstraint(self::TEST_PROPERTY, $constraint);
+
+        $this->assertNull($this->guesser->guessMinLengthForConstraint($constraint));
+        $this->assertNull($this->guesser->guessMinLength(self::TEST_CLASS, self::TEST_PROPERTY));
+    }
+
+    public function testGuessMinLengthIgnoresNonUtf8Charset()
+    {
+        $constraint = new Length(min: 3, charset: 'ISO-8859-1');
+        $this->metadata->addPropertyConstraint(self::TEST_PROPERTY, $constraint);
+
+        $this->assertNull($this->guesser->guessMinLengthForConstraint($constraint));
+        $this->assertNull($this->guesser->guessMinLength(self::TEST_CLASS, self::TEST_PROPERTY));
+    }
+
+    public function testGuessMinLengthAcceptsCaseInsensitiveUtf8Charset()
+    {
+        $this->assertEquals(new ValueGuess(3, Guess::HIGH_CONFIDENCE), $this->guesser->guessMinLengthForConstraint(new Length(min: 3, charset: 'utf-8')));
+        $this->assertEquals(new ValueGuess(3, Guess::HIGH_CONFIDENCE), $this->guesser->guessMinLengthForConstraint(new Length(min: 3, countUnit: Length::COUNT_GRAPHEMES)));
+        $this->assertEquals(new ValueGuess(0, Guess::HIGH_CONFIDENCE), $this->guesser->guessMinLengthForConstraint(new Length(min: 0)));
+    }
+
     public function testGuessMaxLengthForConstraintWithMaxValue()
     {
         $constraint = new Length(max: '2');

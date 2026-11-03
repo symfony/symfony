@@ -41,6 +41,11 @@ final class EnumFormTypeGuesser implements FormTypeGuesserInterface
         return new ValueGuess('?' !== $enum[0], Guess::HIGH_CONFIDENCE);
     }
 
+    public function guessMinLength(string $class, string $property): ?ValueGuess
+    {
+        return null;
+    }
+
     public function guessMaxLength(string $class, string $property): ?ValueGuess
     {
         return null;

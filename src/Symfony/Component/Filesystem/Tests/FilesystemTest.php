@@ -20,6 +20,7 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Symfony\Component\Filesystem\Exception\InvalidArgumentException;
 use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Path;
+use Symfony\Component\Filesystem\Tests\Fixtures\MockStream\TakenNamesStream;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
 
@@ -1861,6 +1862,75 @@ class FilesystemTest extends FilesystemTestCase
         $filename = $this->filesystem->tempnam($dirname, 'foo');
 
         $this->assertFileExists($filename);
+    }
+
+    public function testTempDir()
+    {
+        $dirname = $this->filesystem->tempDir($this->workspace, 'foo');
+
+        $this->assertDirectoryExists($dirname);
+        $this->assertStringStartsWith('foo', basename($dirname));
+        $this->assertSame([], array_values(array_diff(scandir($dirname), ['.', '..'])));
+    }
+
+    public function testTempDirIsUnique()
+    {
+        $dirname = $this->filesystem->tempDir($this->workspace, 'foo');
+        $otherDirname = $this->filesystem->tempDir($this->workspace, 'foo');
+
+        $this->assertNotSame($dirname, $otherDirname);
+    }
+
+    public function testTempDirSkipsTakenNames()
+    {
+        stream_wrapper_register('taken', TakenNamesStream::class);
+        TakenNamesStream::$takenNames = 2;
+        TakenNamesStream::$names = [];
+
+        try {
+            $dirname = $this->filesystem->tempDir('taken://tmp', 'foo');
+        } finally {
+            stream_wrapper_unregister('taken');
+        }
+
+        $this->assertCount(3, TakenNamesStream::$names);
+        $this->assertSame(TakenNamesStream::$names[2], $dirname);
+    }
+
+    public function testTempDirIsPrivate()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('This test cannot run on Windows.');
+        }
+
+        $oldUmask = umask(0o000);
+        try {
+            $dirname = $this->filesystem->tempDir($this->workspace, 'foo');
+
+            $this->assertSame(0o700, fileperms($dirname) & 0o777);
+            $this->assertSame(0o000, umask());
+        } finally {
+            umask($oldUmask);
+        }
+    }
+
+    public function testTempDirWithFileScheme()
+    {
+        $scheme = 'file://';
+
+        $dirname = $this->filesystem->tempDir($scheme.$this->workspace, 'foo');
+
+        $this->assertStringStartsWith($scheme, $dirname);
+        $this->assertDirectoryExists($dirname);
+        $this->assertDirectoryExists($this->workspace.'/'.basename($dirname));
+    }
+
+    public function testTempDirFailsIfTheParentDirectoryDoesNotExist()
+    {
+        $this->expectException(IOException::class);
+        $this->expectExceptionMessageMatches('/^A temporary directory could not be created/');
+
+        $this->filesystem->tempDir($this->workspace.'/does-not-exist', 'foo');
     }
 
     public function testTempnamWithSuffixIsPrivate()

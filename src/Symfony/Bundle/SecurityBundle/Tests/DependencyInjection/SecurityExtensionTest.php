@@ -3722,6 +3722,271 @@ class SecurityExtensionTest extends TestCase
         $container->compile();
     }
 
+    public function testNamedTokenHandlersCanBeSharedAcrossFirewallsWithTheirOwnAudienceAndDefaultResourceAudience()
+    {
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', [
+            'token_handlers' => [
+                'oidc' => [
+                    'oidc' => [
+                        'discovery' => [
+                            'base_uri' => 'https://accounts.example.com/',
+                            'check_issuer' => true,
+                        ],
+                        'issuers' => ['https://accounts.example.com'],
+                        'claim' => 'email',
+                        'enforce_at_jwt_type' => true,
+                    ],
+                ],
+            ],
+            'firewalls' => [
+                'api' => [
+                    'pattern' => '^/api/',
+                    'stateless' => true,
+                    'access_token' => [
+                        'token_handler' => [
+                            'id' => 'oidc',
+                            'audience' => 'showcase-api',
+                        ],
+                        'resource_metadata' => [
+                            'scopes_supported' => ['proposals:write'],
+                        ],
+                    ],
+                ],
+                'mcp' => [
+                    'pattern' => '^/mcp$',
+                    'stateless' => true,
+                    'access_token' => [
+                        'token_handler' => 'oidc',
+                        'resource_metadata' => [
+                            'resource' => 'https://example.com/mcp',
+                            'scopes_supported' => ['proposals:write', 'proposals:review'],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        $container->compile();
+
+        $this->assertSame('showcase-api', $container->getDefinition('security.access_token_handler.api')->getArgument(2));
+        $this->assertSame('https://example.com/mcp', $container->getDefinition('security.access_token_handler.mcp')->getArgument(2));
+
+        $metadata = $container->getDefinition('security.authenticator.access_token.protected_resource_metadata_controller')->getArgument(0);
+        $this->assertSame(['https://accounts.example.com'], $metadata['api']['authorization_servers']);
+        $this->assertSame(['https://accounts.example.com'], $metadata['mcp']['authorization_servers']);
+        $this->assertSame('https://example.com/mcp', $metadata['mcp']['resource']);
+    }
+
+    public function testNamedTokenHandlerWithDpopRejectsHandlersReadingNothingOfTheToken()
+    {
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', [
+            'token_handlers' => [
+                'corporate_cas' => [
+                    'cas' => ['validation_url' => 'https://www.example.com/cas/validate'],
+                ],
+            ],
+            'firewalls' => [
+                'api' => [
+                    'stateless' => true,
+                    'access_token' => [
+                        'token_handler' => 'corporate_cas',
+                        'dpop' => true,
+                    ],
+                ],
+            ],
+        ]);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('The "dpop" option of the "api" firewall cannot be used with the "cas" token handler');
+
+        $container->compile();
+    }
+
+    #[DataProvider('provideNamedTokenHandlersWithoutAudienceSupport')]
+    public function testNamedTokenHandlerRejectsAudienceOnHandlersThatDoNotCheckIt(array|string $handlerConfig)
+    {
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', [
+            'token_handlers' => [
+                'shared' => $handlerConfig,
+            ],
+            'firewalls' => [
+                'api' => [
+                    'stateless' => true,
+                    'access_token' => [
+                        'token_handler' => [
+                            'id' => 'shared',
+                            'audience' => 'showcase-api',
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('The "audience" option of the "api" firewall cannot be used with the "shared" token handler: only the "oidc" and "oauth2" token handlers check an audience.');
+
+        $container->compile();
+    }
+
+    public static function provideNamedTokenHandlersWithoutAudienceSupport(): iterable
+    {
+        yield 'cas' => [['cas' => ['validation_url' => 'https://www.example.com/cas/validate']]];
+        yield 'oidc_user_info' => [['oidc_user_info' => ['base_uri' => 'https://www.example.com/userinfo', 'client' => 'oidc.client']]];
+        yield 'service id' => ['custom_token_handler_service'];
+    }
+
+    public function testSettingAudienceOnAnUnknownTokenHandlerServiceIsRejected()
+    {
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', [
+            'firewalls' => [
+                'api' => [
+                    'stateless' => true,
+                    'access_token' => [
+                        'token_handler' => [
+                            'id' => 'custom_token_handler_service',
+                            'audience' => 'showcase-api',
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Invalid firewall "api": token handler "custom_token_handler_service" is not defined in "security.token_handlers", and a custom token handler service cannot configure an "audience".');
+
+        $container->compile();
+    }
+
+    #[DataProvider('provideReusableTokenHandlersWithAnAudience')]
+    public function testReusableTokenHandlerCannotSetAnAudience(array $handlerConfig)
+    {
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', [
+            'token_handlers' => [
+                'shared' => $handlerConfig,
+            ],
+            'firewalls' => [
+                'api' => [
+                    'stateless' => true,
+                    'access_token' => [
+                        'token_handler' => 'shared',
+                        'resource_metadata' => ['resource' => 'https://example.com/api'],
+                    ],
+                ],
+            ],
+        ]);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('The "audience" option cannot be set on a reusable token handler, because it would then win over the "resource" of every firewall referencing it.');
+
+        $container->compile();
+    }
+
+    public static function provideReusableTokenHandlersWithAnAudience(): iterable
+    {
+        yield 'oidc' => [['oidc' => ['keyset' => '{"keys":[]}', 'issuers' => ['https://accounts.example.com'], 'enforce_at_jwt_type' => true, 'audience' => 'showcase-api']]];
+        yield 'oauth2' => [['oauth2' => ['audience' => 'showcase-api']]];
+    }
+
+    #[DataProvider('provideNamedTokenHandlersRequiringAnAudience')]
+    public function testNamedTokenHandlerRequiresAudienceWhenNotSetOnTheFirewallOrResourceMetadata(array $handlerConfig, string $expectedMessage)
+    {
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', [
+            'token_handlers' => ['shared' => $handlerConfig],
+            'firewalls' => [
+                'api' => [
+                    'stateless' => true,
+                    'access_token' => [
+                        'token_handler' => 'shared',
+                        'resource_metadata' => ['resource' => '/api'],
+                    ],
+                ],
+            ],
+        ]);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $container->compile();
+    }
+
+    public static function provideNamedTokenHandlersRequiringAnAudience(): iterable
+    {
+        yield 'oidc' => [
+            ['oidc' => ['keyset' => '{"keys":[]}', 'issuers' => ['https://accounts.example.com'], 'enforce_at_jwt_type' => true]],
+            'Invalid firewall "api": You must set the "audience" of "token_handler" when the "resource" of "resource_metadata" is not a URL.',
+        ];
+        yield 'oauth2 with response_signature' => [
+            ['oauth2' => ['http_client' => 'my.client', 'issuer' => 'https://accounts.example.com', 'response_signature' => ['enabled' => true, 'keyset' => '{"keys":[]}']]],
+            'Invalid firewall "api": You must set the "audience" of "token_handler" when the "oauth2" token handler enables "response_signature": RFC 9701 §5 makes "aud" a mandatory claim of the response.',
+        ];
+    }
+
+    public function testNamedTokenHandlersAreMatchedAsTheyAreWritten()
+    {
+        $handler = static fn (string $issuer): array => ['oidc' => ['keyset' => '{"keys":[]}', 'issuers' => [$issuer], 'enforce_at_jwt_type' => true]];
+
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', [
+            'token_handlers' => [
+                'my-handler' => $handler('https://dash.example.com'),
+                'my_handler' => $handler('https://underscore.example.com'),
+            ],
+            'firewalls' => [
+                'dash' => [
+                    'pattern' => '^/dash',
+                    'stateless' => true,
+                    'access_token' => ['token_handler' => ['id' => 'my-handler', 'audience' => 'showcase-api']],
+                ],
+                'underscore' => [
+                    'pattern' => '^/underscore',
+                    'stateless' => true,
+                    'access_token' => ['token_handler' => ['id' => 'my_handler', 'audience' => 'showcase-api']],
+                ],
+            ],
+        ]);
+        $container->compile();
+
+        $this->assertSame(['https://dash.example.com'], $container->getDefinition('security.access_token_handler.dash')->getArgument(3));
+        $this->assertSame(['https://underscore.example.com'], $container->getDefinition('security.access_token_handler.underscore')->getArgument(3));
+    }
+
+    #[DataProvider('provideNamedTokenHandlersWithDiscovery')]
+    public function testFirewallsReferencingTheSameTokenHandlerShareItsDiscoveryCacheEntries(array $handlerConfig, string $method, int $argument, string $expectedKey)
+    {
+        $firewall = static fn (string $path): array => [
+            'pattern' => '^/'.$path,
+            'stateless' => true,
+            'access_token' => [
+                'token_handler' => 'shared',
+                'resource_metadata' => ['resource' => 'https://example.com/'.$path],
+            ],
+        ];
+
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', [
+            'token_handlers' => ['shared' => $handlerConfig],
+            'firewalls' => ['foo' => $firewall('foo'), 'bar' => $firewall('bar')],
+        ]);
+        $container->compile();
+
+        foreach (['foo', 'bar'] as $name) {
+            $calls = array_column($container->getDefinition('security.access_token_handler.'.$name)->getMethodCalls(), 1, 0);
+            $this->assertSame($expectedKey, $calls[$method][$argument]);
+        }
+    }
+
+    public static function provideNamedTokenHandlersWithDiscovery(): iterable
+    {
+        yield 'oidc' => [['oidc' => ['discovery' => ['base_uri' => 'https://accounts.example.com/'], 'enforce_at_jwt_type' => true]], 'enableDiscovery', 2, 'security.token_handlers.shared.oidc_configuration'];
+        yield 'oidc_user_info' => [['oidc_user_info' => ['base_uri' => 'https://accounts.example.com/', 'discovery' => ['cache' => ['id' => 'cache.app']]]], 'enableDiscovery', 1, 'security.token_handlers.shared.oidc_configuration'];
+        yield 'oauth2' => [['oauth2' => ['issuer' => 'https://accounts.example.com', 'response_signature' => ['enabled' => true, 'discovery' => true]]], 'enableSignedResponseDiscovery', 2, 'security.token_handlers.shared.authorization_server_metadata'];
+    }
+
     private function getPasswordHashersMap(array $frameworkConfigs, array $passwordHashers): array
     {
         $container = $this->getRawContainer();

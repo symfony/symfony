@@ -37,6 +37,7 @@ final class JavaScriptImportPathCompiler implements AssetCompilerInterface
 
     public function compile(string $content, MappedAsset $asset, AssetMapperInterface $assetMapper): string
     {
+        $content = $this->compileImportMetaResolve($content, $asset, $assetMapper);
         $shift = 0;
 
         foreach (JavaScriptImportScanner::scan($content) as [$offset, $importedModule, $isLazy]) {
@@ -97,6 +98,31 @@ final class JavaScriptImportPathCompiler implements AssetCompilerInterface
         return 'js' === $asset->publicExtension;
     }
 
+    private function compileImportMetaResolve(string $content, MappedAsset $asset, AssetMapperInterface $assetMapper): string
+    {
+        $shift = 0;
+
+        foreach (JavaScriptImportScanner::scanImportMetaResolve($content) as [$offset, $specifier, $isTemplate]) {
+            if ($isTemplate && str_contains($specifier, '${')) {
+                continue;
+            }
+
+            $pathLength = strcspn($specifier, '?#');
+            if (!$dependency = $this->findAssetForRelativeImport(substr($specifier, 0, $pathLength), $asset, $assetMapper, false)) {
+                continue;
+            }
+
+            $asset->addDependency($dependency);
+            $path = $this->makeRelativeForJavaScript(Path::makeRelative($dependency->publicPath, \dirname($asset->publicPathWithoutDigest)));
+            $replacement = json_encode($path.substr($specifier, $pathLength), \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR);
+            $length = \strlen($specifier) + 2;
+            $content = substr_replace($content, $replacement, $offset + $shift, $length);
+            $shift += \strlen($replacement) - $length;
+        }
+
+        return $content;
+    }
+
     private function makeRelativeForJavaScript(string $path): string
     {
         if (str_starts_with($path, '../')) {
@@ -143,7 +169,7 @@ final class JavaScriptImportPathCompiler implements AssetCompilerInterface
         }
     }
 
-    private function findAssetForRelativeImport(string $importedModule, MappedAsset $asset, AssetMapperInterface $assetMapper): ?MappedAsset
+    private function findAssetForRelativeImport(string $importedModule, MappedAsset $asset, AssetMapperInterface $assetMapper, bool $allowCircular = true): ?MappedAsset
     {
         try {
             $resolvedSourcePath = Path::join(\dirname($asset->sourcePath), $importedModule);
@@ -159,6 +185,10 @@ final class JavaScriptImportPathCompiler implements AssetCompilerInterface
         try {
             $dependentAsset = $assetMapper->getAssetFromSourcePath($resolvedSourcePath);
         } catch (CircularAssetsException $exception) {
+            if (!$allowCircular) {
+                throw $exception;
+            }
+
             $dependentAsset = $exception->getIncompleteMappedAsset();
         }
 

@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Add the `framework.secrets.algorithm` option and the `$algorithm` argument of `SodiumVault` to create post-quantum X-Wing keys
+ * Add `--resolve-env` to `debug:container --parameter` to resolve environment variables in parameter values
 
 8.2
 ---

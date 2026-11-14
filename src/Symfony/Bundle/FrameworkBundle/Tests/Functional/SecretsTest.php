@@ -13,6 +13,7 @@ namespace Symfony\Bundle\FrameworkBundle\Tests\Functional;
 
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Secrets\SodiumVault;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -67,6 +68,23 @@ class SecretsTest extends AbstractWebTestCase
         $this->assertTrue($container->has('secrets.env_var_loader'));
         $this->assertSame('bar', $container->getParameter('secrets_test.foo'));
         $this->assertSame(base64_encode(hash('sha256', $decryptionKey, true)), $container->getParameter('kernel.secret'));
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testDebugContainerResolvesSecretsOfTheVault(bool $debug)
+    {
+        $vaultDir = self::VAULTS_DIR.'/debug_vault';
+        $vault = new SodiumVault($vaultDir);
+        $vault->generateKeys();
+        $vault->seal('SECRETS_TEST_FOO', 'bar');
+        $_SERVER['SECRETS_TEST_DECRYPTION_SECRET'] = base64_encode(include $vaultDir.'/debug_vault.decrypt.private.php');
+
+        static::bootKernel(['test_case' => 'Secrets', 'environment' => 'debug_vault', 'debug' => $debug]);
+
+        $tester = new CommandTester(new Application(static::$kernel)->find('debug:container'));
+        $this->assertSame(0, $tester->execute(['--parameter' => 'secrets_test.foo', '--resolve-env' => true, '--format' => 'json']));
+        $this->assertSame(['secrets_test.foo' => 'bar'], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR));
     }
 
     public function testCreatingTheDirectoryOfTheVaultsRebuildsTheContainer()

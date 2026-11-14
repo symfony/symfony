@@ -12,9 +12,12 @@
 namespace Symfony\Component\Translation\Tests\Command;
 
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\InvalidArgumentException;
+use Symfony\Component\Console\Tester\CommandCompletionTester;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Translation\Command\TranslationLintCommand;
 use Symfony\Component\Translation\Loader\ArrayLoader;
@@ -22,6 +25,117 @@ use Symfony\Component\Translation\Translator;
 
 final class TranslationLintCommandTest extends TestCase
 {
+    public function testJsonValidTranslations()
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['hello' => 'Hello!'], 'en');
+        $tester = new CommandTester($this->createCommand($translator, ['en']));
+
+        $this->assertSame(0, $tester->execute(['--format' => 'json'], ['decorated' => true]));
+        $this->assertSame([['locale' => 'en', 'domain' => 'messages', 'valid' => true, 'messages' => []]], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR));
+    }
+
+    #[RequiresPhpExtension('intl')]
+    public function testJsonInvalidTranslations()
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['hello<error>name</error>' => 'Hello {name !', 'bye' => 'Bye'], 'en', 'messages+intl-icu');
+        $translator->addResource('array', ['hello' => 'Bonjour {name !'], 'fr', 'messages+intl-icu');
+        $translator->addResource('array', ['title' => 'Titre'], 'fr', 'admin');
+        $tester = new CommandTester($this->createCommand($translator, ['en', 'fr']));
+
+        $this->assertSame(1, $tester->execute(['--format' => 'json'], ['decorated' => true]));
+        $catalogues = json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR);
+        $this->assertSame([['en', 'messages', false], ['fr', 'messages', false], ['fr', 'admin', true]], array_map(static fn (array $catalogue) => [$catalogue['locale'], $catalogue['domain'], $catalogue['valid']], $catalogues));
+        $this->assertSame(['hello<error>name</error>'], array_column($catalogues[0]['messages'], 'id'));
+        $this->assertStringContainsString('Invalid message format', $catalogues[0]['messages'][0]['message']);
+        $this->assertSame(['hello'], array_column($catalogues[1]['messages'], 'id'));
+        $this->assertSame([], $catalogues[2]['messages']);
+
+        $this->assertSame(1, $tester->execute(['--format' => 'json', '--locale' => ['fr']]));
+        $catalogues = json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR);
+        $this->assertSame(['fr', 'fr'], array_column($catalogues, 'locale'));
+    }
+
+    #[RequiresPhpExtension('intl')]
+    public function testJsonMessageIdsAreStrings()
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['404' => 'Not found {code !', "b\xFFd" => 'Bad {request !'], 'en', 'messages+intl-icu');
+        $tester = new CommandTester($this->createCommand($translator, ['en']));
+
+        $this->assertSame(1, $tester->execute(['--format' => 'json']));
+        $this->assertSame(['404', "b\u{FFFD}d"], array_column(json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR)[0]['messages'], 'id'));
+    }
+
+    public function testJsonWithoutTranslations()
+    {
+        $tester = new CommandTester($this->createCommand(new Translator('en'), []));
+
+        $this->assertSame(0, $tester->execute(['--format' => 'json']));
+        $this->assertSame([], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR));
+    }
+
+    #[RequiresPhpExtension('intl')]
+    public function testGithubFormat()
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['hello' => 'Hello!'], 'en');
+        $translator->addResource('array', ["hello\n<info>" => 'Bonjour {name !'], 'fr', 'messages+intl-icu');
+        $tester = new CommandTester($this->createCommand($translator, ['en', 'fr']));
+
+        $this->assertSame(1, $tester->execute(['--format' => 'github'], ['decorated' => true]));
+        $this->assertStringContainsString('::error::Translation key "hello%0A<info>" is invalid for locale "fr" and domain "messages": Invalid message format', $tester->getDisplay());
+        $this->assertStringContainsString('Errors for locale "fr" and domain "messages"', $tester->getDisplay());
+
+        $this->assertSame(0, $tester->execute(['--format' => 'github', '--locale' => ['en']]));
+        $this->assertStringNotContainsString('::error::', $tester->getDisplay());
+        $this->assertStringContainsString('[OK] All translations are valid.', $tester->getDisplay());
+    }
+
+    #[RequiresPhpExtension('intl')]
+    #[TestWith(['true', null, true])]
+    #[TestWith(['true', 'txt', false])]
+    #[TestWith(['true', 'json', false])]
+    #[TestWith([null, null, false])]
+    public function testGithubFormatIsTheDefaultInGithubActions(?string $githubActions, ?string $format, bool $annotations)
+    {
+        $previous = getenv('GITHUB_ACTIONS');
+        putenv(null === $githubActions ? 'GITHUB_ACTIONS' : 'GITHUB_ACTIONS='.$githubActions);
+
+        try {
+            $translator = new Translator('en');
+            $translator->addLoader('array', new ArrayLoader());
+            $translator->addResource('array', ['hello' => 'Hello {name !'], 'en', 'messages+intl-icu');
+            $tester = new CommandTester($this->createCommand($translator, ['en']));
+
+            $this->assertSame(1, $tester->execute(null === $format ? [] : ['--format' => $format]));
+            $this->assertSame($annotations, str_contains($tester->getDisplay(), '::error::'));
+        } finally {
+            putenv(false === $previous ? 'GITHUB_ACTIONS' : 'GITHUB_ACTIONS='.$previous);
+        }
+    }
+
+    public function testUnsupportedFormat()
+    {
+        $tester = new CommandTester($this->createCommand(new Translator('en'), []));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Supported formats are "txt", "json" and "github".');
+        $tester->execute(['--format' => 'xml']);
+    }
+
+    public function testCompleteFormat()
+    {
+        $tester = new CommandCompletionTester($this->createCommand(new Translator('en'), []));
+
+        $this->assertSame(['txt', 'json', 'github'], $tester->complete(['--format', '']));
+    }
+
     #[RequiresPhpExtension('intl')]
     public function testLintCorrectTranslations()
     {

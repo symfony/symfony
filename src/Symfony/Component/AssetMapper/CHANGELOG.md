@@ -4,13 +4,13 @@ CHANGELOG
 8.3
 ---
 
+ * Add the `asset_mapper.importmap_download_licenses` option and the `$downloadLicenses` argument of `JsDelivrEsmResolver` to download root license files alongside importmap packages
  * Add the `importmap:export-remote` command and `PackageUrlResolverInterface` to export remote packages as HTML
  * Add the `asset_mapper.github_token` option and the `$githubToken` argument of `ImportMapAuditor` to authenticate the requests of `importmap:audit` to the GitHub advisory API
 
 8.2
 ---
 
- * Download root license files alongside importmap packages
  * Resolve env vars at compile time in bundle options used to build the container
  * Resolve the env vars of the `asset_mapper.server` option while the container is compiled
  * Add a `$cache` argument to `CompiledAssetMapperConfigReader` to keep the decoded compiled files in a cache pool

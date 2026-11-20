@@ -17,7 +17,7 @@ use Symfony\Component\Mime\Header\UnstructuredHeader;
 /**
  * Controls per-message open and click tracking; a null flag keeps the provider/transport default.
  *
- * Supported by the AhaSend, Infobip, Mailchimp (Mandrill), Mailgun, Mailjet, Postmark, Sendgrid and
+ * Supported by the AhaSend, Infobip, Mailchimp (Mandrill), Mailgun, Mailjet, Postmark, Sendgrid, Sendora and
  * Zoho CPaaS bridges on both their API and SMTP transports, and by the Azure, Brevo and MailerSend
  * bridges on their API transport. Azure and Brevo only expose a single combined toggle, so tracking is
  * disabled as soon as either flag is explicitly false, and enabled as soon as either is explicitly

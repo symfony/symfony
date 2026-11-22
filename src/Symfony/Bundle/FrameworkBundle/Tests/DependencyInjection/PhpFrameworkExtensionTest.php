@@ -22,6 +22,7 @@ use Symfony\Component\Mailer\Bridge\Brevo\Webhook\BrevoRequestParser;
 use Symfony\Component\Mailer\Bridge\Postmark\Webhook\PostmarkRequestParser;
 use Symfony\Component\RateLimiter\CompoundRateLimiterFactory;
 use Symfony\Component\RateLimiter\RateLimiterBuilder;
+use Symfony\Component\RateLimiter\RateLimiterBuilderInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Serializer\SerializerBundle;
 use Symfony\Component\Webhook\Client\AbstractRequestParser;
@@ -414,6 +415,11 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
         $this->assertNull($builder->getArgument(1));
 
         $this->assertSame('limiter_builder', (string) $container->getAlias(RateLimiterBuilder::class));
+
+        if (interface_exists(RateLimiterBuilderInterface::class)) {
+            $this->assertSame('limiter_builder', (string) $container->getAlias(RateLimiterBuilderInterface::class));
+            $this->assertTrue($container->getAlias(RateLimiterBuilder::class)->isDeprecated());
+        }
     }
 
     public function testRateLimiterBuilderDefaultWithLock()

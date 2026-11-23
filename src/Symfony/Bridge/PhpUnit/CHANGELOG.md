@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Treat Composer packages installed outside the vendor directory as vendor code when classifying deprecations
+
 8.2
 ---
 

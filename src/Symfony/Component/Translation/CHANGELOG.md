@@ -13,6 +13,7 @@ CHANGELOG
  * Add an `--exclude` option to `lint:xliff` to skip files and directories
  * Add support for dumping XLIFF 2.1 and 2.2 files
  * Add `xlf21` and `xlf22` formats to `translation:extract`, `translation:pull` and `translation:update-xliff-sources`
+ * Add the `--check-mixed-alphabets` option to the `lint:translations` command
 
 8.2
 ---

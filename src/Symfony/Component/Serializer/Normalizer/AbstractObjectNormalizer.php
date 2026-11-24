@@ -13,6 +13,8 @@ namespace Symfony\Component\Serializer\Normalizer;
 
 use Doctrine\Persistence\Proxy as DoctrineProxy;
 use PHPStan\PhpDocParser\Parser\PhpDocParser;
+use Symfony\Component\PropertyAccess\Exception\AccessException;
+use Symfony\Component\PropertyAccess\Exception\InvalidPropertyPathException;
 use Symfony\Component\PropertyAccess\Exception\NoSuchIndexException;
 use Symfony\Component\PropertyAccess\Exception\NoSuchPropertyException;
 use Symfony\Component\PropertyAccess\Exception\UninitializedPropertyException;
@@ -145,6 +147,10 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
     private array $typeCache = [];
     private array $attributesCache = [];
     private array $typePropertiesCache = [];
+    /**
+     * @var array<string, bool>
+     */
+    private array $propertyPathClassesCache = [];
     private ?TypeContextFactory $typeContextFactory = null;
     private ?PropertyAccessorInterface $nestedAttributesReader = null;
     private ?PropertyAccessor $serializedPathWriter = null;
@@ -499,7 +505,36 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         }
 
         $originalNormalizedData = $normalizedData;
-        $object = $this->instantiateObject($normalizedData, $mappedClass, $context, new \ReflectionClass($mappedClass), $allowedAttributes, $format);
+        $reflectionClass = new \ReflectionClass($mappedClass);
+        $synthesizedRoots = [];
+        if (isset($context['_property_path']['containers'][$context['deserialization_path'] ?? ''])) {
+            if ($this->nameConverter) {
+                $converted = [];
+                foreach ($normalizedData as $k => $v) {
+                    $converted[$this->nameConverter->normalize((string) $k, $mappedClass, $format, $context)] = $v;
+                }
+                $normalizedData = $originalNormalizedData = $converted;
+            }
+        } elseif ($this->serializer instanceof DenormalizerInterface && $this->hasPropertyPathAttributes($mappedClass)) {
+            $synthesizedRoots = $this->unflattenPropertyPaths($normalizedData, $originalNormalizedData, $mappedClass, $reflectionClass, $allowedAttributes, $format, $context);
+        }
+
+        if ($synthesizedRoots) {
+            $instantiateAllowedAttributes = false === $allowedAttributes ? false : array_values(array_unique([...$allowedAttributes, ...array_keys($synthesizedRoots)]));
+            $savedAttributes = \array_key_exists(self::ATTRIBUTES, $context) ? $context[self::ATTRIBUTES] : null;
+            if (\is_array($savedAttributes)) {
+                $context[self::ATTRIBUTES] = array_values(array_unique([...$savedAttributes, ...array_keys($synthesizedRoots)]));
+            }
+            try {
+                $object = $this->instantiateObject($normalizedData, $mappedClass, $context, $reflectionClass, $instantiateAllowedAttributes, $format);
+            } finally {
+                if (\is_array($savedAttributes)) {
+                    $context[self::ATTRIBUTES] = $savedAttributes;
+                }
+            }
+        } else {
+            $object = $this->instantiateObject($normalizedData, $mappedClass, $context, $reflectionClass, $allowedAttributes, $format);
+        }
         unset($context['template_types']);
         $resolvedClass = ($this->objectClassResolver)($object);
         $skipInvalidAttributes = $context[self::SKIP_INVALID_ATTRIBUTES] ?? $this->defaultContext[self::SKIP_INVALID_ATTRIBUTES] ?? false;
@@ -535,7 +570,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 }
             }
 
-            if ((false !== $allowedAttributes && !\in_array($attribute, $allowedAttributes, true)) || !$this->isAllowedAttribute($resolvedClass, $attribute, $format, $context)) {
+            if (!isset($synthesizedRoots[$attribute]) && ((false !== $allowedAttributes && !\in_array($attribute, $allowedAttributes, true)) || !$this->isAllowedAttribute($resolvedClass, $attribute, $format, $context))) {
                 if (!($context[self::ALLOW_EXTRA_ATTRIBUTES] ?? $this->defaultContext[self::ALLOW_EXTRA_ATTRIBUTES]) && !isset($excludedTypeProperties[$attribute])) {
                     $extraAttributes[] = $attribute;
                 }
@@ -548,15 +583,20 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             }
 
             $declaredAttribute = $this->getAttributeForMetadata($resolvedClass, $attribute, $context);
-            $attributeContext = $this->getAttributeDenormalizationContext($resolvedClass, $declaredAttribute, $context);
+            $callContext = $context;
+            if (isset($callContext['_property_path']) && $declaredAttribute !== $attribute) {
+                $callContext['_property_path']['attribute'] = $attribute;
+            }
+            $attributeContext = $this->getAttributeDenormalizationContext($resolvedClass, $declaredAttribute, $callContext);
             // errors report the key as it was sent
             $attributeContext['deserialization_path'] = ($context['deserialization_path'] ?? false) ? $context['deserialization_path'].'.'.$attribute : $attribute;
 
+            $isSynthesizedContainer = isset($synthesizedRoots[$attribute]) || isset($context['_property_path']['containers'][$attributeContext['deserialization_path']]);
             $type = $this->getType($resolvedClass, $attribute);
 
             // normalizers without a type extractor may resolve types themselves and use the current value;
             // ObjectNormalizer doesn't use it untyped, and reading it could call any method named after the attribute
-            if ((null !== $type || (null === $this->propertyTypeExtractor && !$this instanceof ObjectNormalizer)) && ($attributeContext[self::DEEP_OBJECT_TO_POPULATE] ?? $this->defaultContext[self::DEEP_OBJECT_TO_POPULATE] ?? false)) {
+            if ((null !== $type || $isSynthesizedContainer || (null === $this->propertyTypeExtractor && !$this instanceof ObjectNormalizer)) && ($attributeContext[self::DEEP_OBJECT_TO_POPULATE] ?? $this->defaultContext[self::DEEP_OBJECT_TO_POPULATE] ?? false)) {
                 $discriminatorMapping = $this->classDiscriminatorResolver?->getMappingForMappedObject($object);
 
                 try {
@@ -569,6 +609,11 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                         throw $e;
                     }
                 }
+            }
+
+            $existingValue = $attributeContext[self::OBJECT_TO_POPULATE] ?? null;
+            if ($isSynthesizedContainer && null === $type && \is_object($existingValue)) {
+                $type = Type::object(($this->objectClassResolver)($existingValue));
             }
 
             if (null !== $type) {
@@ -589,6 +634,14 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                         continue;
                     }
                     throw $exception;
+                }
+            }
+
+            if ($isSynthesizedContainer) {
+                if (\is_array($existingValue) && \is_array($value)) {
+                    $value += $existingValue;
+                } elseif (\array_key_exists(self::OBJECT_TO_POPULATE, $attributeContext) && (\is_object($existingValue) || null === $existingValue) && $value === $existingValue) {
+                    continue;
                 }
             }
 
@@ -1094,6 +1147,54 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         return $this->applyFilterBool($parameter, $parameterData, $context);
     }
 
+    protected function getAttributeDenormalizationContext(string $class, string $attribute, array $context): array
+    {
+        $sentPath = isset($context['_property_path']['attribute']) ? PropertyPath::append($context['deserialization_path'] ?? '', $context['_property_path']['attribute']) : null;
+        $context = parent::getAttributeDenormalizationContext($class, $attribute, $context);
+
+        if (!isset($context['_property_path'])) {
+            return $context;
+        }
+
+        $propertyPath = $context['_property_path'];
+        unset($context['_property_path']['attribute']);
+        $path = $sentPath ?? $context['deserialization_path'];
+
+        if (isset($propertyPath['containers'][$path])) {
+            unset($context[self::ATTRIBUTES], $context[self::OBJECT_TO_POPULATE], $context['cache_key']);
+            $context[self::GROUPS] = [];
+            $context[self::IGNORED_GROUPS] = [];
+            $context[self::ALLOW_EXTRA_ATTRIBUTES] = true;
+            $context[self::DEEP_OBJECT_TO_POPULATE] = true;
+
+            return $context;
+        }
+
+        unset($context['_property_path']);
+        foreach ([self::GROUPS, self::IGNORED_GROUPS, self::ATTRIBUTES, self::ALLOW_EXTRA_ATTRIBUTES, self::DEEP_OBJECT_TO_POPULATE] as $key) {
+            if (\array_key_exists($key, $propertyPath['outer'])) {
+                $context[$key] = $propertyPath['outer'][$key];
+            } else {
+                unset($context[$key]);
+            }
+        }
+
+        if (isset($propertyPath['leaves'][$path])) {
+            $leaf = $propertyPath['leaves'][$path];
+            if (isset($leaf[self::CALLBACKS])) {
+                if (isset($propertyPath['attribute'], $leaf[self::CALLBACKS][$propertyPath['attribute']])) {
+                    $leaf[self::CALLBACKS][$attribute] ??= $leaf[self::CALLBACKS][$propertyPath['attribute']];
+                }
+                if (isset($context[self::CALLBACKS])) {
+                    $leaf[self::CALLBACKS] = array_merge($context[self::CALLBACKS], $leaf[self::CALLBACKS]);
+                }
+            }
+            $context = array_merge($context, $leaf);
+        }
+
+        return $context;
+    }
+
     /**
      * Turns a collection class into a plain array of its elements when the attribute is written into a target that accepts an array, so that only targets rejecting arrays get the collection object.
      */
@@ -1589,6 +1690,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         unset($context['extra_attributes_exceptions']); // grows with every collected error
         unset($context['debug_trace_id']); // unique per call when the serializer is traced
         unset($context['deserialization_path']); // differs for each item of a collection
+        unset($context['_property_path']);
 
         try {
             return hash('xxh128', $format.serialize([
@@ -1675,5 +1777,235 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         }
 
         return $mappedClass;
+    }
+
+    private function hasPropertyPathAttributes(string $class): bool
+    {
+        if (isset($this->propertyPathClassesCache[$class])) {
+            return $this->propertyPathClassesCache[$class];
+        }
+
+        if (!$this->classMetadataFactory?->hasMetadataFor($class) || !class_exists(PropertyPath::class)) {
+            return $this->propertyPathClassesCache[$class] = false;
+        }
+
+        foreach ($this->classMetadataFactory->getMetadataFor($class)->getAttributesMetadata() as $name => $metadata) {
+            if (str_contains($name, '.') || str_contains($name, '[')) {
+                return $this->propertyPathClassesCache[$class] = true;
+            }
+        }
+
+        return $this->propertyPathClassesCache[$class] = false;
+    }
+
+    /**
+     * Unflattens allowed mapped property paths into nested payloads on $normalizedData
+     * so instantiation and denormalization handle them like nested data.
+     *
+     * @return array<string, true>
+     */
+    private function unflattenPropertyPaths(array &$normalizedData, array &$originalNormalizedData, string $mappedClass, \ReflectionClass $reflectionClass, array|bool $allowedAttributes, ?string $format, array &$context): array
+    {
+        if (!$this->classMetadataFactory?->hasMetadataFor($mappedClass)) {
+            return [];
+        }
+
+        $declaredAttributes = $this->classMetadataFactory->getMetadataFor($mappedClass)->getAttributesMetadata();
+        $groups = $this->getGroups($context);
+        $allowExtra = $context[self::ALLOW_EXTRA_ATTRIBUTES] ?? $this->defaultContext[self::ALLOW_EXTRA_ATTRIBUTES];
+        $grouped = [];
+
+        foreach ($normalizedData as $rawKey => $value) {
+            $attribute = $this->nameConverter ? $this->nameConverter->denormalize((string) $rawKey, $mappedClass, $format, $context) : (string) $rawKey;
+            if (!isset($declaredAttributes[$attribute]) || (!str_contains($attribute, '.') && !str_contains($attribute, '['))) {
+                continue;
+            }
+
+            $convertedKey = null;
+            if ($this->nameConverter && $attribute === $rawKey && ($normalizedAttribute = $this->nameConverter->normalize($attribute, $mappedClass, $format, $context)) !== $attribute) {
+                if (!$allowExtra && (false === $allowedAttributes || \in_array($attribute, $allowedAttributes, true))) {
+                    continue;
+                }
+                if (\array_key_exists($normalizedAttribute, $originalNormalizedData)) {
+                    continue;
+                }
+                $convertedKey = $normalizedAttribute;
+            }
+
+            if ((false !== $allowedAttributes && !\in_array($attribute, $allowedAttributes, true)) || !$this->isAllowedAttribute($mappedClass, $attribute, $format, $context)) {
+                continue;
+            }
+
+            try {
+                $propertyPath = new PropertyPath($attribute);
+            } catch (InvalidPropertyPathException) {
+                continue;
+            }
+
+            if ($propertyPath->getLength() > 1 && !$propertyPath->isIndex(0)) {
+                $grouped[$propertyPath->getElement(0)][] = [
+                    'rawKey' => $rawKey,
+                    'attribute' => $attribute,
+                    'convertedKey' => $convertedKey,
+                    'path' => $propertyPath,
+                    'value' => $value,
+                ];
+            }
+        }
+
+        if (!$grouped) {
+            return [];
+        }
+
+        $objectToPopulate = $this->extractObjectToPopulate($mappedClass, $context, self::OBJECT_TO_POPULATE);
+        $constructor = null === $objectToPopulate ? $this->getConstructor($normalizedData, $mappedClass, $context, $reflectionClass, $allowedAttributes) : null;
+        $constructorParams = [];
+        if ($constructor?->isPublic()) {
+            foreach ($constructor->getParameters() as $param) {
+                if (!$param->isVariadic()) {
+                    $constructorParams[$param->name] = $param;
+                }
+            }
+        }
+
+        $deserializationPrefix = $context['deserialization_path'] ?? '';
+        $synthesizedRoots = [];
+        $containers = [];
+        $leaves = [];
+
+        foreach ($grouped as $root => $entries) {
+            $rootKey = $this->nameConverter ? $this->nameConverter->normalize($root, $mappedClass, $format, $context) : $root;
+            if (\array_key_exists($rootKey, $normalizedData) || ($rootKey !== $root && \array_key_exists($root, $normalizedData))) {
+                continue;
+            }
+            if (isset($constructorParams[$root]) && (
+                \array_key_exists($rootKey, $context[self::DEFAULT_CONSTRUCTOR_ARGUMENTS][$mappedClass] ?? [])
+                || \array_key_exists($rootKey, $this->defaultContext[self::DEFAULT_CONSTRUCTOR_ARGUMENTS][$mappedClass] ?? [])
+            )) {
+                continue;
+            }
+
+            $rootType = $this->getType($mappedClass, $root);
+            $existingRoot = null !== $objectToPopulate ? $this->readPropertyPathValue($objectToPopulate, $root, $format, $context) : null;
+            if (null === $rootType && !\is_object($existingRoot) && !($constructorParams[$root] ?? null)?->hasType()) {
+                continue;
+            }
+
+            foreach ($entries as $entry) {
+                if (null !== $entry['convertedKey']) {
+                    trigger_deprecation('symfony/serializer', '8.2', 'Denormalizing the "%s" property of class "%s" from its PHP name is deprecated and the key will be ignored in 9.0, use the "%s" key instead.', $entry['attribute'], $mappedClass, $entry['convertedKey']);
+                }
+                unset($normalizedData[$entry['rawKey']]);
+
+                $leafContext = $declaredAttributes[$entry['attribute']]->getDenormalizationContextForGroups($groups);
+                $callback = $context[self::CALLBACKS][$entry['attribute']] ?? $this->defaultContext[self::CALLBACKS][$entry['attribute']] ?? null;
+                if ($leafContext || null !== $callback) {
+                    $path = $entry['path'];
+                    $leafPath = $deserializationPrefix;
+                    for ($i = 0, $len = $path->getLength(); $i < $len; ++$i) {
+                        $leafPath = PropertyPath::append($leafPath, $path->isIndex($i) ? '['.$path->getElement($i).']' : $path->getElement($i));
+                    }
+                    if (null !== $callback && !$path->isIndex($len - 1)) {
+                        $leafContext[self::CALLBACKS] = ($leafContext[self::CALLBACKS] ?? []) + [$path->getElement($len - 1) => $callback];
+                    }
+                    $leaves[$leafPath] = array_merge($leaves[$leafPath] ?? [], $leafContext);
+                }
+            }
+
+            $rootDeserializationPath = PropertyPath::append($deserializationPrefix, $root);
+            $synthesizedRoots[$root] = true;
+            $containers[$rootDeserializationPath] = true;
+
+            $rootAllowsNull = null !== $rootType ? $rootType->isNullable() : (($constructorParams[$root] ?? null)?->allowsNull() ?? true);
+            if (!\is_object($existingRoot) && $rootAllowsNull && $this->isNullSafeAllNull($entries, 0)) {
+                $normalizedData[$rootKey] = $originalNormalizedData[$rootKey] = null;
+                continue;
+            }
+
+            $normalizedData[$rootKey] = $originalNormalizedData[$rootKey] = $this->buildPropertyPathPayload(
+                $entries, 1, $objectToPopulate, $root, $rootDeserializationPath, $format, $context, $containers
+            );
+        }
+
+        if ($synthesizedRoots) {
+            $context['_property_path'] = [
+                'containers' => $containers,
+                'leaves' => $leaves,
+                'outer' => array_intersect_key($context, array_flip([self::GROUPS, self::IGNORED_GROUPS, self::ATTRIBUTES, self::ALLOW_EXTRA_ATTRIBUTES, self::DEEP_OBJECT_TO_POPULATE])),
+            ];
+        }
+
+        return $synthesizedRoots;
+    }
+
+    /**
+     * @param list<array{rawKey: int|string, attribute: string, convertedKey: ?string, path: PropertyPath, value: mixed}> $entries
+     * @param array<string, true>                                                                                         &$containers
+     */
+    private function buildPropertyPathPayload(array $entries, int $depth, ?object $objectToPopulate, string $pathPrefix, string $deserializationPrefix, ?string $format, array $context, array &$containers): array
+    {
+        $bySegment = [];
+        foreach ($entries as $entry) {
+            $segment = $entry['path']->getElement($depth);
+            $isIndex = $entry['path']->isIndex($depth);
+            $key = ($isIndex ? '[' : '.').$segment;
+            $bySegment[$key]['segment'] = $segment;
+            $bySegment[$key]['isIndex'] = $isIndex;
+            $bySegment[$key]['entries'][] = $entry;
+        }
+
+        $payload = [];
+        foreach ($bySegment as ['segment' => $segment, 'isIndex' => $isIndex, 'entries' => $groupEntries]) {
+            $deeper = [];
+            foreach ($groupEntries as $entry) {
+                if ($depth === $entry['path']->getLength() - 1) {
+                    $payload[$segment] = $entry['value'];
+                } else {
+                    $deeper[] = $entry;
+                }
+            }
+
+            if (!$deeper) {
+                continue;
+            }
+
+            $step = $isIndex ? '['.$segment.']' : $segment;
+            $nextPath = PropertyPath::append($pathPrefix, $step);
+            $nextDeserializationPath = PropertyPath::append($deserializationPrefix, $step);
+            $existing = null !== $objectToPopulate ? $this->readPropertyPathValue($objectToPopulate, $nextPath, $format, $context) : null;
+
+            if (!\is_object($existing) && $this->isNullSafeAllNull($deeper, $depth)) {
+                $payload[$segment] = null;
+                continue;
+            }
+
+            $containers[$nextDeserializationPath] = true;
+            $payload[$segment] = $this->buildPropertyPathPayload($deeper, $depth + 1, $objectToPopulate, $nextPath, $nextDeserializationPath, $format, $context, $containers);
+        }
+
+        return $payload;
+    }
+
+    /**
+     * @param list<array{rawKey: int|string, attribute: string, convertedKey: ?string, path: PropertyPath, value: mixed}> $entries
+     */
+    private function isNullSafeAllNull(array $entries, int $depth): bool
+    {
+        foreach ($entries as $entry) {
+            if (!$entry['path']->isNullSafe($depth) || null !== $entry['value']) {
+                return false;
+            }
+        }
+
+        return (bool) $entries;
+    }
+
+    private function readPropertyPathValue(object $object, string $path, ?string $format, array $context): mixed
+    {
+        try {
+            return $this->getAttributeValue($object, $path, $format, $context);
+        } catch (AccessException) {
+            return null;
+        }
     }
 }

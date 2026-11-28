@@ -23,6 +23,7 @@ use Symfony\Component\JsonStreamer\Exception\LogicException;
 use Symfony\Component\JsonStreamer\Exception\NotEncodableValueException;
 use Symfony\Component\JsonStreamer\Exception\RuntimeException;
 use Symfony\Component\JsonStreamer\Exception\UnexpectedValueException;
+use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\BuiltinType;
 use Symfony\Component\TypeInfo\Type\NullableType;
 use Symfony\Component\TypeInfo\Type\ObjectType;
@@ -213,6 +214,28 @@ final class PhpGenerator
 
                 ++$context['indentation_level'];
                 $php .= $this->generateCollectionLoop($dataModelNode, $options, $context)
+                    .$this->flushYieldBuffer($context);
+                --$context['indentation_level'];
+
+                return $php
+                    .$this->line('}', $context);
+            }
+
+            if (!$this->isList($dataModelNode) && !$this->isDict($dataModelNode) && $this->canItemsBeEncodedWithJsonEncode($dataModelNode, 0, false)) {
+                // write lists as JSON arrays, like json_encode() does for "int|string" keys
+                $collection = '$collection'.($context['depth'] + 1);
+                $php = $this->flushYieldBuffer($context)
+                    .$this->line("if (\\is_array($collection = $accessor) && \\array_is_list($collection)) {", $context);
+
+                ++$context['indentation_level'];
+                $php .= $this->generateCollectionLoop(new CollectionNode($collection, Type::list($dataModelNode->getType()->getCollectionValueType()), $dataModelNode->getItemNode(), $dataModelNode->getKeyNode()), $options, $context)
+                    .$this->flushYieldBuffer($context);
+                --$context['indentation_level'];
+
+                $php .= $this->line('} else {', $context);
+
+                ++$context['indentation_level'];
+                $php .= $this->generateCollectionLoop($dataModelNode->withAccessor($collection), $options, $context)
                     .$this->flushYieldBuffer($context);
                 --$context['indentation_level'];
 
@@ -562,16 +585,11 @@ final class PhpGenerator
 
     private function canItemsBeEncodedWithJsonEncode(CollectionNode $node, int $depth = 0, bool $splitDictLists = true): bool
     {
-        $keyType = $node->getType()->getCollectionKeyType();
-
-        if ($keyType instanceof BuiltinType && TypeIdentifier::INT === $keyType->getTypeIdentifier()) {
-            // dicts in a list are encoded one by one, so that "\JSON_FORCE_OBJECT" can be used for each of them
+        if (!$this->isDict($node)) {
+            // dicts in a list or in an "int|string" keyed array are encoded one by one, so that "\JSON_FORCE_OBJECT" can be used for each of them
             if ($splitDictLists && ($this->shouldForceObject($node->getItemNode()) || $this->shouldCastToObject($node->getItemNode()))) {
                 return false;
             }
-        } elseif (!$this->isDict($node)) {
-            // keep json_encode() for "int|string" keys, since it writes lists as JSON arrays while the generated loop writes a JSON object
-            $splitDictLists = false;
         } elseif ($depth > 0 && $splitDictLists && $this->shouldCastToObject($node)) {
             // only a dict encoded on its own can be cast to an object
             return false;
@@ -630,6 +648,13 @@ final class PhpGenerator
         }
 
         return $node instanceof ScalarNode && $node->getType()->isIdentifiedBy(TypeIdentifier::INT, TypeIdentifier::FLOAT, TypeIdentifier::STRING, TypeIdentifier::BOOL, TypeIdentifier::TRUE, TypeIdentifier::FALSE, TypeIdentifier::NULL);
+    }
+
+    private function isList(CollectionNode $node): bool
+    {
+        $keyType = $node->getType()->getCollectionKeyType();
+
+        return $keyType instanceof BuiltinType && TypeIdentifier::INT === $keyType->getTypeIdentifier();
     }
 
     private function isDict(CollectionNode $node): bool

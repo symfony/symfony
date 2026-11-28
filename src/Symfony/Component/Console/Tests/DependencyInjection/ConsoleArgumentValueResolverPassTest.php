@@ -13,7 +13,14 @@ namespace Symfony\Component\Console\Tests\DependencyInjection;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\ArgumentResolver\ArgumentResolver;
+use Symfony\Component\Console\ArgumentResolver\ValueResolver\BuiltinTypeValueResolver;
+use Symfony\Component\Console\ArgumentResolver\ValueResolver\DefaultValueResolver;
+use Symfony\Component\Console\Attribute\Argument;
+use Symfony\Component\Console\Attribute\ValueResolver;
 use Symfony\Component\Console\DependencyInjection\ConsoleArgumentValueResolverPass;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
@@ -88,5 +95,23 @@ class ConsoleArgumentValueResolverPassTest extends TestCase
         $this->assertTrue($container->hasDefinition('n1'));
         $this->assertTrue($container->hasDefinition('n2'));
         $this->assertTrue($container->hasDefinition('n3'));
+    }
+
+    public function testInDebugDisabledResolverIsSkipped()
+    {
+        $container = new ContainerBuilder();
+        $container->setParameter('kernel.debug', true);
+        $container->register('debug.stopwatch', Stopwatch::class);
+        $container->register('console.argument_resolver', ArgumentResolver::class)->setArguments([[], null])->setPublic(true);
+        $container->register('builtin', BuiltinTypeValueResolver::class)->addTag('console.argument_value_resolver', ['priority' => 100]);
+        $container->register('default', DefaultValueResolver::class)->addTag('console.argument_value_resolver', ['priority' => -100]);
+        $container->addCompilerPass(new ConsoleArgumentValueResolverPass());
+        $container->compile();
+
+        $input = new ArrayInput(['foo' => 'resolved'], new InputDefinition([new InputArgument('foo')]));
+
+        $arguments = $container->get('console.argument_resolver')->getArguments($input, static fn (#[Argument, ValueResolver(BuiltinTypeValueResolver::class, disabled: true)] string $foo = 'default') => $foo);
+
+        $this->assertSame(['default'], $arguments);
     }
 }

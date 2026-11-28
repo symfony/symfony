@@ -53,6 +53,9 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\ExtensibleTargetChild
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\ExtensibleTargetParent;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Invoice;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\InvoiceView;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Parcel;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\ParcelSummary;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\ParcelView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Payment;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\PaymentView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\PreMappedSource;
@@ -2062,6 +2065,31 @@ final class ObjectMapperTest extends TestCase
         ));
 
         $this->assertSame('lower', $mapper->map(new TargetInClassMapSource(), TargetInClassMapTarget::class)->label);
+    }
+
+    public function testClassMapDoesNotApplyToAnotherTargetOfItsSource()
+    {
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [Parcel::class => ParcelView::class]));
+
+        $this->assertSame('fragile', $mapper->map(new Parcel())->name);
+
+        $summary = $mapper->map(new Parcel(), ParcelSummary::class);
+
+        $this->assertTrue($summary->created);
+        $this->assertSame('fragile', $summary->title);
+    }
+
+    public function testClassMapDoesNotApplyWhenItsSourceIsTheTarget()
+    {
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [Parcel::class => ParcelView::class]));
+
+        $data = new \stdClass();
+        $data->label = 'urgent';
+
+        $parcel = $mapper->map($data, Parcel::class);
+
+        $this->assertInstanceOf(Parcel::class, $parcel);
+        $this->assertSame('urgent', $parcel->label);
     }
 
     public function testRecursionCacheIsNotReusedForADifferentTarget()

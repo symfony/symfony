@@ -2302,6 +2302,26 @@ class ParserTest extends TestCase
         $this->assertSame("foo bar\nbaz", $this->parser->parse("foo\nbar\n\nbaz"));
     }
 
+    #[DataProvider('multiLineStringWithFlagsProvider')]
+    public function testParseMultiLineStringWithFlags($expected, string $yaml, int $flags)
+    {
+        $this->assertSameData($expected, $this->parser->parse($yaml, $flags));
+    }
+
+    public static function multiLineStringWithFlagsProvider(): iterable
+    {
+        yield 'PARSE_DATETIME' => [new \DateTimeImmutable('2002-12-14 01:23:45', new \DateTimeZone('UTC')), "2002-12-14\n01:23:45", Yaml::PARSE_DATETIME];
+        yield 'PARSE_CUSTOM_TAGS' => [new TaggedValue('foo', 'bar baz'), "!foo bar\nbaz", Yaml::PARSE_CUSTOM_TAGS];
+        yield 'PARSE_OBJECT' => [(object) ['a' => 'foo bar'], "!php/object 'O:8:\"stdClass\":1:{s:1:\"a\";s:7:\"foo\nbar\";}'", Yaml::PARSE_OBJECT];
+    }
+
+    public function testParseMultiLineStringWithInvalidType()
+    {
+        $this->expectException(ParseException::class);
+
+        $this->parser->parse("!php/object 'O:8:\"stdClass\":1:{s:1:\"a\";s:7:\"foo\nbar\";}'", Yaml::PARSE_EXCEPTION_ON_INVALID_TYPE);
+    }
+
     #[DataProvider('multiLineDataProvider')]
     public function testParseMultiLineMappingValue($yaml, $expected, $parseError)
     {

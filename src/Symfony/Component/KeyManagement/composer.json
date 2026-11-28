@@ -34,7 +34,7 @@
         "symfony/config": "^8.2",
         "symfony/console": "^8.2",
         "symfony/dependency-injection": "^8.2",
-        "symfony/doctrine-bridge": "^8.0.10",
+        "symfony/doctrine-bridge": "~8.1.14|^8.2.1",
         "symfony/filesystem": "^7.4|^8.0",
         "symfony/http-kernel": "^7.4|^8.0",
         "symfony/process": "^7.4|^8.0",

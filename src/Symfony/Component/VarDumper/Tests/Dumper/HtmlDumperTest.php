@@ -206,7 +206,7 @@ class HtmlDumperTest extends TestCase
         $key = "\0~separator=<img src=x>&ellipsis=1&ellipsis-type=\"><img src=y>\0foo";
 
         $unserializeCallbackHandler = ini_set('unserialize_callback_func', null);
-        $incompleteObject = unserialize(sprintf('O:8:"Foo\Buzz":1:{s:%d:"%s";s:3:"bar";}', \strlen($key), $key));
+        $incompleteObject = unserialize(\sprintf('O:8:"Foo\Buzz":1:{s:%d:"%s";s:3:"bar";}', \strlen($key), $key));
         ini_set('unserialize_callback_func', $unserializeCallbackHandler);
 
         $dumper = new HtmlDumper();

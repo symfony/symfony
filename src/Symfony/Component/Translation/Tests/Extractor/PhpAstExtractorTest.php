@@ -219,6 +219,16 @@ final class PhpAstExtractorTest extends TestCase
         $this->assertSame(['message from the Symfony class' => 'message from the Symfony class'], $catalogue->all('messages'));
     }
 
+    public function testExtractionSkipsFilesWithSyntaxErrors()
+    {
+        $extractor = new PhpAstExtractor([new TransMethodVisitor()]);
+        $catalogue = new MessageCatalogue('en');
+
+        $extractor->extract(__DIR__.'/../Fixtures/extractor-ast-syntax-error/', $catalogue);
+
+        $this->assertSame(['message from a valid file' => 'message from a valid file'], $catalogue->all('messages'));
+    }
+
     public static function resourcesProvider(): array
     {
         $directory = __DIR__.'/../Fixtures/extractor-ast/';

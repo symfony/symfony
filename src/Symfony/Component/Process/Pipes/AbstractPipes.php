@@ -64,6 +64,15 @@ abstract class AbstractPipes implements PipesInterface
     }
 
     /**
+     * Returns the descriptor of the standard input: a pipe when an input is set, the null device otherwise.
+     */
+    protected function getInputDescriptor(): array
+    {
+        // proc_open() opens /dev/null itself, outside of the open_basedir restriction
+        return $this->hasInput ? ['pipe', 'r'] : ['null'];
+    }
+
+    /**
      * Returns true if a system call has been interrupted.
      *
      * stream_select() returns false when the `select` system call is interrupted by an incoming signal.

@@ -18,6 +18,8 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\DataCollector\DataCollector;
 use Symfony\Component\HttpKernel\DataCollector\LateDataCollectorInterface;
+use Symfony\Component\Routing\Exception\ExceptionInterface as RoutingExceptionInterface;
+use Symfony\Component\Routing\Matcher\UrlMatcherInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
 use Symfony\Component\Security\Core\Authorization\AccessDecisionManagerInterface;
@@ -51,6 +53,8 @@ class SecurityDataCollector extends DataCollector implements LateDataCollectorIn
         private ?TraceableFirewallListener $firewall = null,
         private ?ImpersonateUrlGenerator $impersonateUrlGenerator = null,
         private MermaidDumper $mermaidDumper = new MermaidDumper(),
+        private ?UrlMatcherInterface $urlMatcher = null,
+        private array $csrfFieldAttr = [],
     ) {
         $this->hasVarDumper = class_exists(ClassStub::class);
     }
@@ -82,9 +86,11 @@ class SecurityDataCollector extends DataCollector implements LateDataCollectorIn
                 'impersonated' => false,
                 'impersonator_user' => null,
                 'impersonation_exit_path' => null,
+                'impersonation_exit_form' => null,
                 'token' => null,
                 'token_class' => null,
                 'logout_url' => null,
+                'logout_form' => null,
                 'user' => '',
                 'roles' => [],
                 'inherited_roles' => [],
@@ -97,9 +103,11 @@ class SecurityDataCollector extends DataCollector implements LateDataCollectorIn
                 'impersonated' => false,
                 'impersonator_user' => null,
                 'impersonation_exit_path' => null,
+                'impersonation_exit_form' => null,
                 'token' => null,
                 'token_class' => null,
                 'logout_url' => null,
+                'logout_form' => null,
                 'user' => '',
                 'roles' => [],
                 'inherited_roles' => [],
@@ -124,9 +132,11 @@ class SecurityDataCollector extends DataCollector implements LateDataCollectorIn
             }
 
             $logoutUrl = null;
+            $logoutForm = null;
             if ($this->logoutUrlGenerator && method_exists($token, 'getFirewallName')) {
                 try {
                     $logoutUrl = $this->logoutUrlGenerator->getLogoutPath($token->getFirewallName());
+                    $logoutForm = $this->getFormIfOnlyPostIsAllowed($logoutUrl, $this->logoutUrlGenerator->getLogoutForm($token->getFirewallName()));
                 } catch (\Exception) {
                     // fail silently when the logout URL cannot be generated
                 }
@@ -138,9 +148,11 @@ class SecurityDataCollector extends DataCollector implements LateDataCollectorIn
                 'impersonated' => null !== $impersonatorUser,
                 'impersonator_user' => $impersonatorUser,
                 'impersonation_exit_path' => null,
+                'impersonation_exit_form' => null,
                 'token' => $token,
                 'token_class' => $token::class,
                 'logout_url' => $logoutUrl,
+                'logout_form' => $logoutForm,
                 'user' => $token->getUserIdentifier(),
                 'roles' => $assignedRoles,
                 'inherited_roles' => array_unique($inheritedRoles),
@@ -179,6 +191,7 @@ class SecurityDataCollector extends DataCollector implements LateDataCollectorIn
             if ($this->data['impersonated'] && null !== $firewallConfig->getSwitchUser()) {
                 try {
                     $this->data['impersonation_exit_path'] = $this->impersonateUrlGenerator?->generateExitPath();
+                    $this->data['impersonation_exit_form'] = $this->impersonateUrlGenerator ? $this->getFormIfOnlyPostIsAllowed($this->data['impersonation_exit_path'], $this->impersonateUrlGenerator->generateExitForm()) : null;
                 } catch (\Exception) {
                     // fail silently when the exit impersonation path cannot be generated
                 }
@@ -332,6 +345,16 @@ class SecurityDataCollector extends DataCollector implements LateDataCollectorIn
     }
 
     /**
+     * Returns the form exiting the impersonation when its path accepts POST but not GET requests.
+     *
+     * @return array{action: string, fields: array<string, string>, csrf_field: string|null, csrf_field_attr: array<string, mixed>}|null
+     */
+    public function getImpersonationExitForm(): ?array
+    {
+        return $this->getForm('impersonation_exit_form');
+    }
+
+    /**
      * Get the class name of the security token.
      */
     public function getTokenClass(): string|Data|null
@@ -353,6 +376,16 @@ class SecurityDataCollector extends DataCollector implements LateDataCollectorIn
     public function getLogoutUrl(): ?string
     {
         return $this->data['logout_url'];
+    }
+
+    /**
+     * Returns the logout form when the logout path accepts POST but not GET requests.
+     *
+     * @return array{action: string, fields: array<string, string>, csrf_field: string|null, csrf_field_attr: array<string, mixed>}|null
+     */
+    public function getLogoutForm(): ?array
+    {
+        return $this->getForm('logout_form');
     }
 
     /**
@@ -427,5 +460,68 @@ class SecurityDataCollector extends DataCollector implements LateDataCollectorIn
     public function getRolesDiagram(): ?string
     {
         return $this->data['roles_diagram'] ?? null;
+    }
+
+    private function getForm(string $key): ?array
+    {
+        $form = $this->data[$key] ?? null;
+
+        // the profile stores the form as a Data object, unwrap it so that the template gets scalar attribute values
+        if ($form instanceof Data) {
+            $form = $form->getValue(true);
+        }
+
+        return \is_array($form) ? $form : null;
+    }
+
+    /**
+     * Keeps the form only when the router rejects a GET request to the link and accepts a POST request to the form action, so that the toolbar keeps using the link everywhere else.
+     *
+     * @param array{action: string, fields: array<string, string>, csrf_field: string|null} $form
+     *
+     * @return array{action: string, fields: array<string, string>, csrf_field: string|null, csrf_field_attr: array<string, mixed>}|null
+     */
+    private function getFormIfOnlyPostIsAllowed(?string $url, array $form): ?array
+    {
+        if (null === $this->urlMatcher || null === $url || '' === $form['action'] || $this->matches($url, 'GET') || !$this->matches($form['action'], 'POST')) {
+            return null;
+        }
+
+        return $form + ['csrf_field_attr' => null !== $form['csrf_field'] ? $this->csrfFieldAttr : []];
+    }
+
+    private function matches(string $url, string $method): bool
+    {
+        $originalContext = $this->urlMatcher->getContext();
+        $context = (clone $originalContext)->setMethod($method);
+
+        // the generator returns an absolute or network path when the route requires another host or scheme
+        if (null !== $host = parse_url($url, \PHP_URL_HOST)) {
+            $scheme = parse_url($url, \PHP_URL_SCHEME) ?? $context->getScheme();
+            $context->setScheme($scheme)->setHost($host);
+        }
+
+        $pathInfo = parse_url($url, \PHP_URL_PATH) ?: '/';
+
+        if ('' !== $baseUrl = $context->getBaseUrl()) {
+            if ($pathInfo !== $baseUrl && !str_starts_with($pathInfo, $baseUrl.'/')) {
+                return false;
+            }
+
+            $pathInfo = substr($pathInfo, \strlen($baseUrl)) ?: '/';
+        }
+
+        $context->setPathInfo($pathInfo)->setQueryString(parse_url($url, \PHP_URL_QUERY) ?? '');
+        $this->urlMatcher->setContext($context);
+
+        try {
+            $this->urlMatcher->match($pathInfo);
+
+            return true;
+        } catch (RoutingExceptionInterface) {
+            return false;
+        } finally {
+            $this->urlMatcher->setContext($originalContext);
+        }
     }
 }

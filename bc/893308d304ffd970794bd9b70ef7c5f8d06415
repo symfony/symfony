@@ -1,0 +1,24 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-28T17:42:55Z
+
+What about just using the new API all the time on PHP 8.6+?
+
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-11-28T17:46:33Z
+
+Thanks, updated the PR to use native Io\Poll by default on Unix with PHP 8.6+
+
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-11-28T18:13:23Z
+
+In a Linux microbenchmark, the call time decreased from 4.22 to 1.30 µs.
+A direct `stream_select()` call in the same test took 0.57 µs.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-28T19:58:41Z
+
+I squashed and rebased the PR, and removed the CHANGELOG lines: this is a minor change. Checked on PHP 8.6: with 1100 open file descriptors, 8.3 returns an empty output without any error, while this PR returns it fine. Thanks @andreybolonin.

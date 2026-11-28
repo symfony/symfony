@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-28T15:53:15Z
+
+Thanks @b84330808, I pushed a commit to finish this. The prune filter and the final filter now use the same `VcsIgnoredFilterIterator`, without the by-reference closure. This fixes the memory leak and the PHPStan and Psalm errors. I kept the extra check per directory, since ignoring `vendor/` or `node_modules/` is the common case.

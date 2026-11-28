@@ -1,0 +1,19 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-28T15:09:38Z
+
+I added a test for unions like `array<string, mixed>|string`, and rebased on #68502.
+
+What about keeping a single `json_encode()` for lists of dicts, and casting only the list-like rows in a copy? On 10k rows of 5 keys, it costs 6% more than before this PR, while the loop costs 70% more:
+
+```php
+$rows = $data;
+foreach ($data as $k => $row) {
+    if (\array_is_list($row)) {
+        $rows[$k] = (object) $row;
+    }
+}
+yield \json_encode($rows, ...);
+```
+
+It only works for one level of nesting, so nested lists would still need the loop. A follow up on 7.4 would be welcome if you think it's worth it.

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-28T15:09:28Z
+
+I added a test with two consecutive `mixed` values written from a generator. On 8.2, it fails when `appendEncoded()` doesn't flush the buffer right after `$encoded`. I also completed the merge-up notes in the description.

@@ -81,6 +81,12 @@ trait CompiledUrlMatcherTrait
     {
         $allow = $allowSchemes = $trailingSlashSchemes = [];
         $pathinfo = '' === ($pathinfo = rawurldecode($pathinfo)) ? '/' : $pathinfo;
+
+        // browsers resolve "." and ".." segments before sending a request, and URLs that contain them cannot be generated
+        if (str_contains($pathinfo, '/.') && preg_match('#/\.\.?(?:/|$)#D', $pathinfo)) {
+            return [];
+        }
+
         $trimmedPathinfo = '' === ($trimmedPathinfo = rtrim($pathinfo, '/')) ? '/' : $trimmedPathinfo;
         $context = $this->context;
         $requestMethod = $canonicalMethod = $context->getMethod();

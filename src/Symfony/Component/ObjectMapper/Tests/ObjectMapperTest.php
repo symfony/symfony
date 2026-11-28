@@ -103,6 +103,9 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ExplicitTargetPriority\ChildSo
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ExplicitTargetPriority\ConditionalSource as ExplicitTargetPriorityConditionalSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ExplicitTargetPriority\ReversedSource as ExplicitTargetPriorityReversedSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ExplicitTargetPriority\Source as ExplicitTargetPrioritySource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\FalseCondition\DisabledSource as FalseConditionDisabledSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\FalseCondition\OtherTarget as FalseConditionOtherTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\FalseCondition\Source as FalseConditionSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Flatten\TargetUser;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Flatten\User;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Flatten\UserProfile;
@@ -1379,6 +1382,22 @@ final class ObjectMapperTest extends TestCase
         $source = new MultipleTargetPropertyA();
         $mapper = new ObjectMapper();
         $mapper->map($source);
+    }
+
+    public function testClassMappingWithFalseConditionIsSkipped()
+    {
+        $target = (new ObjectMapper())->map(new FalseConditionSource());
+
+        $this->assertInstanceOf(FalseConditionOtherTarget::class, $target);
+        $this->assertSame('test', $target->name);
+    }
+
+    public function testClassMappingWithFalseConditionIsNotATarget()
+    {
+        $this->expectException(MappingException::class);
+        $this->expectExceptionMessage(\sprintf('Mapping target not found for source "%s".', FalseConditionDisabledSource::class));
+
+        (new ObjectMapper())->map(new FalseConditionDisabledSource());
     }
 
     public function testExplicitTargetIsNotMappedWithTheTransformOfAnotherTarget()

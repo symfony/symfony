@@ -273,6 +273,26 @@ b'])]
         self::parseUrl($url);
     }
 
+    public static function provideInvalidUrlsWithUserInfo()
+    {
+        yield ["https://user:secret\n@example.com/", [], 'Malformed URL: CR/LF/TAB characters are not allowed.'];
+        yield ['https://user:sec\ret@example.com/', [], 'Malformed URL: backslashes are not allowed.'];
+        yield ['https://user:secret@example.com/ ', [], 'Malformed URL: leading/trailing ASCII control characters or spaces are not allowed.'];
+        yield ['https://user:secret@/', [], 'Malformed URL.'];
+        yield ['ftp://user:secret@example.com/', [], 'Unsupported scheme: "http" or "https" expected.'];
+        yield ['//user:secret@example.com/', [], 'Invalid URL: scheme is missing. Did you forget to add "http(s)://"?'];
+        yield ['/foo', ['base_uri' => "https://user:secret\n@example.com/"], 'Malformed URL: CR/LF/TAB characters are not allowed.'];
+        yield ['/foo', ['base_uri' => '//user:secret@example.com/'], 'Invalid URL: scheme is missing. Did you forget to add "http(s)://"?'];
+    }
+
+    #[DataProvider('provideInvalidUrlsWithUserInfo')]
+    public function testInvalidUrlWithUserInfo(string $url, array $options, string $expectedMessage)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($expectedMessage);
+        self::prepareRequest('GET', $url, $options, HttpClientInterface::OPTIONS_DEFAULTS);
+    }
+
     #[DataProvider('provideParseUrl')]
     public function testParseUrl(array $expected, string $url, array $query = [])
     {
@@ -339,8 +359,30 @@ b'])]
     public function testInvalidAuthBearerValue()
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid character found in option "auth_bearer": "a\nb".');
+        $this->expectExceptionMessage('Invalid character found in option "auth_bearer".');
         self::prepareRequest('POST', 'http://example.com', ['auth_bearer' => "a\nb"], HttpClientInterface::OPTIONS_DEFAULTS);
+    }
+
+    public static function provideInvalidHeaderValues()
+    {
+        yield [['Authorization' => "Bearer secret\n"]];
+        yield [['Authorization' => ["Bearer secret\r"]]];
+        yield [["Authorization: Bearer secret\0"]];
+    }
+
+    #[DataProvider('provideInvalidHeaderValues')]
+    public function testInvalidHeaderValue(array $headers)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid value for header "Authorization": CR/LF/NUL found.');
+        self::prepareRequest('GET', 'http://example.com', ['headers' => $headers], HttpClientInterface::OPTIONS_DEFAULTS);
+    }
+
+    public function testInvalidHeaderName()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid header name: CR/LF/NUL found.');
+        self::prepareRequest('GET', 'http://example.com', ['headers' => ["X-Foo\nsecret" => 'bar']], HttpClientInterface::OPTIONS_DEFAULTS);
     }
 
     public function testSetAuthBasicAndBearerOptions()

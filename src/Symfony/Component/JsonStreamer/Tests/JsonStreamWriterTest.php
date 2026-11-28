@@ -24,6 +24,7 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\ClassicDummy;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\ClassicDummyChild;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyInterface;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithArray;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithArrayOfDictsValueTransformer;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithConcreteInheritedGenerics;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDateIntervals;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDateTimes;
@@ -171,6 +172,21 @@ class JsonStreamWriterTest extends TestCase
         $this->assertWritten('{"\u0000a":1}', ["\0a" => 1], Type::dict());
     }
 
+    public function testWriteEmptyOrNumericKeyedDictionaryInArrayAsObject()
+    {
+        $this->assertWritten('[{}]', [[]], Type::array(Type::dict()));
+        $this->assertWritten('[{}]', [[]], Type::nullable(Type::array(Type::dict())));
+        $this->assertWritten('{"a":{}}', ['a' => []], Type::array(Type::dict(Type::int())));
+        $this->assertWritten('[{"0":1},{}]', [['0' => 1], []], Type::array(Type::dict(Type::int())));
+        $this->assertWritten('{"1":{},"a":{"0":[1]}}', [1 => [], 'a' => ['0' => [1]]], Type::array(Type::dict(Type::list(Type::int()))));
+        $this->assertWritten('[[{}]]', [[[]]], Type::array(Type::array(Type::dict())));
+        $this->assertWritten('[[{}]]', [[[]]], Type::array(Type::list(Type::dict())));
+        $this->assertWritten('[{},1]', [[], 1], Type::array(Type::union(Type::dict(Type::int()), Type::int())));
+        $this->assertWritten('[{}]', [[]], Type::iterable(Type::dict(Type::int())));
+        $this->assertWritten('{"0":{}}', new \ArrayObject([[]]), Type::iterable(Type::dict(Type::int())));
+        $this->assertWritten('[]', [], Type::array(Type::dict()));
+    }
+
     public function testWriteUnionOfListAndDictionaryOfMixedValues()
     {
         $this->assertWritten('[1,2]', [1, 2], Type::union(Type::list(Type::int()), Type::dict()));
@@ -185,6 +201,14 @@ class JsonStreamWriterTest extends TestCase
 
         $this->assertWritten('{"id":{"0":1}}', new DummyWithDictValueTransformer(), Type::object(DummyWithDictValueTransformer::class));
         $this->assertSame(1, DummyWithDictValueTransformer::$calls);
+    }
+
+    public function testWriteArrayOfDictionariesFromValueTransformerOnce()
+    {
+        DummyWithArrayOfDictsValueTransformer::$calls = 0;
+
+        $this->assertWritten('{"id":[{"0":1}]}', new DummyWithArrayOfDictsValueTransformer(), Type::object(DummyWithArrayOfDictsValueTransformer::class));
+        $this->assertSame(1, DummyWithArrayOfDictsValueTransformer::$calls);
     }
 
     public function testWrittenEmptyDictionaryCanBeReadFromStream()

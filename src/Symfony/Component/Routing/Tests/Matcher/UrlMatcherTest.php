@@ -440,6 +440,52 @@ class UrlMatcherTest extends TestCase
         $matcher->match('/do.t.html');
     }
 
+    #[DataProvider('provideDotSegments')]
+    public function testDotSegmentsDoNotMatch(string $pathinfo)
+    {
+        $coll = new RouteCollection();
+        $coll->add('foo', new Route('/{path}', [], ['path' => '.+']));
+        $matcher = $this->getUrlMatcher($coll);
+
+        $this->expectException(ResourceNotFoundException::class);
+
+        $matcher->match($pathinfo);
+    }
+
+    public static function provideDotSegments(): iterable
+    {
+        yield ['/foo/../bar'];
+        yield ['/foo/./bar'];
+        yield ['/foo/..'];
+        yield ['/foo/.'];
+        yield ['/foo/../'];
+        yield ['/../foo'];
+        yield ['/..'];
+        yield ['/.'];
+        yield ['/foo/%2E%2E/bar'];
+        yield ['/foo/%2e/bar'];
+        yield ['/foo%2F..%2Fbar'];
+    }
+
+    #[DataProvider('provideDotsThatAreNotDotSegments')]
+    public function testDotsThatAreNotDotSegmentsMatch(string $pathinfo, string $path)
+    {
+        $coll = new RouteCollection();
+        $coll->add('foo', new Route('/{path}', [], ['path' => '.+']));
+        $matcher = $this->getUrlMatcher($coll);
+
+        $this->assertEquals(['_route' => 'foo', 'path' => $path], $matcher->match($pathinfo));
+    }
+
+    public static function provideDotsThatAreNotDotSegments(): iterable
+    {
+        yield ['/.well-known/foo', '.well-known/foo'];
+        yield ['/foo/...', 'foo/...'];
+        yield ['/foo/..bar', 'foo/..bar'];
+        yield ['/foo/bar.', 'foo/bar.'];
+        yield ['/foo/%252E%252E/bar', 'foo/%2E%2E/bar'];
+    }
+
     public function testMissingTrailingSlash()
     {
         $coll = new RouteCollection();

@@ -80,6 +80,11 @@ class UrlMatcher implements UrlMatcherInterface, RequestMatcherInterface
         $this->allow = $this->allowSchemes = $this->trailingSlashSchemes = [];
         $pathinfo = '' === ($pathinfo = rawurldecode($pathinfo)) ? '/' : $pathinfo;
 
+        // browsers resolve "." and ".." segments before sending a request, and URLs that contain them cannot be generated
+        if (str_contains($pathinfo, '/.') && preg_match('#/\.\.?(?:/|$)#D', $pathinfo)) {
+            throw new ResourceNotFoundException(\sprintf('No routes found for "%s".', $pathinfo));
+        }
+
         if ($ret = $this->matchCollection($pathinfo, $this->routes)) {
             return $ret;
         }

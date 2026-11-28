@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-28T19:28:18Z
+
+Thank you @MohannadElemary. I pushed a functional test that checks the router wiring, since dropping `service('router')` from collectors.php kept every test green. I also removed the port override in `matches()`. The generator takes the port from the same request context, so setting it again changed nothing.

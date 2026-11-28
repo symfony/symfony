@@ -95,6 +95,34 @@ class ProcessTest extends TestCase
         $this->assertEquals(\E_USER_NOTICE, $actualError['type']);
     }
 
+    public function testPipesWithHighFileDescriptors()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR || \PHP_VERSION_ID < 80600 || !class_exists(\Io\Poll\Context::class)) {
+            $this->markTestSkipped('Native polling on Unix requires PHP 8.6 or later.');
+        }
+
+        $files = [];
+        try {
+            for ($i = 0; $i < 1100; ++$i) {
+                if (false === $file = @fopen('/dev/null', 'r')) {
+                    $this->markTestSkipped('The open file limit is too low to allocate high file descriptors.');
+                }
+                $files[] = $file;
+            }
+
+            $input = str_repeat('hello', 30000);
+            $process = new Process([self::$phpBin, '-r', 'stream_copy_to_stream(STDIN, STDOUT); fwrite(STDERR, str_repeat("e", 131072));'], null, null, $input, 3);
+
+            $this->assertSame(0, $process->run());
+            $this->assertSame($input, $process->getOutput());
+            $this->assertSame(str_repeat('e', 131072), $process->getErrorOutput());
+        } finally {
+            foreach ($files as $file) {
+                fclose($file);
+            }
+        }
+    }
+
     public function testNegativeTimeoutFromConstructor()
     {
         $this->expectException(InvalidArgumentException::class);

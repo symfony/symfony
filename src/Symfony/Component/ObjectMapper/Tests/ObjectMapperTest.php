@@ -61,6 +61,9 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\ExtensibleTargetChild
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\ExtensibleTargetParent;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Invoice;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\InvoiceView;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Parcel;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\ParcelSummary;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\ParcelView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Payment;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\PaymentView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\PreMappedSource;
@@ -109,6 +112,9 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ExplicitTargetPriority\ChildSo
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ExplicitTargetPriority\ConditionalSource as ExplicitTargetPriorityConditionalSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ExplicitTargetPriority\ReversedSource as ExplicitTargetPriorityReversedSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ExplicitTargetPriority\Source as ExplicitTargetPrioritySource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\FalseCondition\DisabledSource as FalseConditionDisabledSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\FalseCondition\OtherTarget as FalseConditionOtherTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\FalseCondition\Source as FalseConditionSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Flatten\TargetUser;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Flatten\User;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Flatten\UserProfile;
@@ -300,6 +306,8 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\TransformCollection\TransformC
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TransformCollection\TransformCollectionD;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TransformSourceProperty\Source as TransformSourcePropertySource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TransformSourceProperty\Target as TransformSourcePropertyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TrueCondition\Source as TrueConditionSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TrueCondition\Target as TrueConditionTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Uninitialized\Draft;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Uninitialized\DraftView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Uninitialized\Post;
@@ -1470,6 +1478,22 @@ final class ObjectMapperTest extends TestCase
         $mapper->map($source);
     }
 
+    public function testClassMappingWithFalseConditionIsSkipped()
+    {
+        $target = (new ObjectMapper())->map(new FalseConditionSource());
+
+        $this->assertInstanceOf(FalseConditionOtherTarget::class, $target);
+        $this->assertSame('test', $target->name);
+    }
+
+    public function testClassMappingWithFalseConditionIsNotATarget()
+    {
+        $this->expectException(MappingException::class);
+        $this->expectExceptionMessage(\sprintf('Mapping target not found for source "%s".', FalseConditionDisabledSource::class));
+
+        (new ObjectMapper())->map(new FalseConditionDisabledSource());
+    }
+
     public function testExplicitTargetIsNotMappedWithTheTransformOfAnotherTarget()
     {
         $mapper = new ObjectMapper();
@@ -1954,6 +1978,14 @@ final class ObjectMapperTest extends TestCase
         $this->assertTrue($target->childWithBothTransformers->classTransformed);
     }
 
+    public function testTrueConditionMapsUnconditionally()
+    {
+        $target = (new ObjectMapper())->map(new TrueConditionSource());
+
+        $this->assertInstanceOf(TrueConditionTarget::class, $target);
+        $this->assertSame('test', $target->name);
+    }
+
     public function testIsNotNullConditionSkipsNullProperties()
     {
         $mapper = new ObjectMapper();
@@ -2236,6 +2268,31 @@ final class ObjectMapperTest extends TestCase
         ));
 
         $this->assertSame('lower', $mapper->map(new TargetInClassMapSource(), TargetInClassMapTarget::class)->label);
+    }
+
+    public function testClassMapDoesNotApplyToAnotherTargetOfItsSource()
+    {
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [Parcel::class => ParcelView::class]));
+
+        $this->assertSame('fragile', $mapper->map(new Parcel())->name);
+
+        $summary = $mapper->map(new Parcel(), ParcelSummary::class);
+
+        $this->assertTrue($summary->created);
+        $this->assertSame('fragile', $summary->title);
+    }
+
+    public function testClassMapDoesNotApplyWhenItsSourceIsTheTarget()
+    {
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [Parcel::class => ParcelView::class]));
+
+        $data = new \stdClass();
+        $data->label = 'urgent';
+
+        $parcel = $mapper->map($data, Parcel::class);
+
+        $this->assertInstanceOf(Parcel::class, $parcel);
+        $this->assertSame('urgent', $parcel->label);
     }
 
     public function testRecursionCacheIsNotReusedForADifferentTarget()

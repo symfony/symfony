@@ -76,13 +76,17 @@ class RegisterCsrfFeaturesPass implements CompilerPassInterface
             return;
         }
 
-        // the logout and impersonation buttons render their CSRF field with the same attributes as forms
+        // the logout and impersonation buttons, also in the web debug toolbar, render their CSRF field with the same attributes as forms
         if ($container->hasDefinition('twig.extension.logout_url')) {
             $container->getDefinition('twig.extension.logout_url')->replaceArgument(1, new Parameter('form.type_extension.csrf.field_attr'));
         }
 
         if ($container->hasDefinition('twig.extension.security')) {
             $container->getDefinition('twig.extension.security')->replaceArgument(2, new Parameter('form.type_extension.csrf.field_attr'));
+        }
+
+        if ($container->hasDefinition('data_collector.security')) {
+            $container->getDefinition('data_collector.security')->replaceArgument(9, new Parameter('form.type_extension.csrf.field_attr'));
         }
     }
 }

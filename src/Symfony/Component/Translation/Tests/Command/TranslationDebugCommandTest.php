@@ -24,6 +24,8 @@ use Symfony\Component\HttpKernel\Bundle\BundleInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\Translation\Command\TranslationDebugCommand;
 use Symfony\Component\Translation\Extractor\ExtractorInterface;
+use Symfony\Component\Translation\Extractor\PhpAstExtractor;
+use Symfony\Component\Translation\Extractor\Visitor\TransMethodVisitor;
 use Symfony\Component\Translation\Reader\TranslationReader;
 use Symfony\Component\Translation\Translator;
 
@@ -159,6 +161,41 @@ class TranslationDebugCommandTest extends TestCase
         $this->assertStringContainsString('<info>key.extracted</info></error>', $display);
         $this->assertStringContainsString('<info>key.loaded</info></error>', $display);
         $this->assertSame(2, substr_count($display, '<info>loaded</info></error>'));
+    }
+
+    #[DataProvider('provideBundleArguments')]
+    public function testDebugPhpMessagesFromBundle(bool $useDirectory)
+    {
+        $bundlePath = $this->translationDir.'/bundle';
+        $this->fs->dumpFile($bundlePath.'/src/Service.php', '<?php $translator->trans("bundle.used");');
+        $this->fs->dumpFile($bundlePath.'/tests/fixtures/invalid.php', '<?php function');
+        $this->fs->dumpFile($bundlePath.'-sibling/Service.php', '<?php $translator->trans("bundle.sibling");');
+
+        $kernel = $this->createStub(KernelInterface::class);
+        if ($useDirectory) {
+            $this->fs->mkdir($bundlePath.'/translations');
+            $kernel->method('getBundle')->willThrowException(new \InvalidArgumentException());
+        } else {
+            $kernel->method('getBundle')->willReturn($this->getBundle($bundlePath));
+        }
+        $kernel->method('getProjectDir')->willReturn($this->translationDir);
+        $command = $this->createCommand([], ['bundle.used' => 'Used message'], $kernel, [], [
+            $bundlePath.'/src/Service.php',
+            $bundlePath.'-sibling/Service.php',
+        ], new PhpAstExtractor([new TransMethodVisitor()]));
+        $tester = new CommandTester($command);
+
+        $exitCode = $tester->execute(['locale' => 'en', 'bundle' => $useDirectory ? $bundlePath : 'foo']);
+        $this->assertSame(0, $exitCode & TranslationDebugCommand::EXIT_CODE_UNUSED);
+        $this->assertSame(0, $exitCode & TranslationDebugCommand::EXIT_CODE_MISSING);
+        $this->assertStringContainsString('bundle.used', $tester->getDisplay());
+        $this->assertStringNotContainsString('bundle.sibling', $tester->getDisplay());
+    }
+
+    public static function provideBundleArguments(): iterable
+    {
+        yield 'registered bundle' => [false];
+        yield 'explicit directory' => [true];
     }
 
     protected function setUp(): void

@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Include container-discovered PHP translation calls when passing a bundle or directory to `translation:extract` or `debug:translation`
  * Add `TranslatableMoney` to format an amount in a given currency with the locale of the translation
 
 8.2

@@ -80,8 +80,9 @@ class TranslationDebugCommand extends Command
             ])
             ->setHelp(<<<'EOF'
                 The <info>%command.name%</info> command helps finding unused or missing translation
-                messages and comparing them with the fallback ones by inspecting the
-                templates and translation files of a given bundle or the default translations directory.
+                messages and comparing them with the fallback ones. When you pass a bundle or directory,
+                it checks its templates and the PHP files within it that the container identified as
+                using translations.
 
                 You can display information about bundle translations in a specific locale:
 
@@ -134,7 +135,10 @@ class TranslationDebugCommand extends Command
                 $bundle = $kernel->getBundle($input->getArgument('bundle'));
                 $bundleDir = $bundle->getPath();
                 $transPaths = [is_dir($bundleDir.'/Resources/translations') ? $bundleDir.'/Resources/translations' : $bundleDir.'/translations'];
-                $codePaths = [is_dir($bundleDir.'/Resources/views') ? $bundleDir.'/Resources/views' : $bundleDir.'/templates'];
+                $codePaths = [
+                    is_dir($bundleDir.'/Resources/views') ? $bundleDir.'/Resources/views' : $bundleDir.'/templates',
+                    ...TranslationSourcePaths::findCodeFiles($bundleDir, $this->codePaths),
+                ];
                 if ($this->defaultTransPath) {
                     $transPaths[] = $this->defaultTransPath;
                 }
@@ -146,7 +150,7 @@ class TranslationDebugCommand extends Command
                 $path = $input->getArgument('bundle');
 
                 $transPaths = [$path.'/translations'];
-                $codePaths = [$path.'/templates'];
+                $codePaths = [$path.'/templates', ...TranslationSourcePaths::findCodeFiles($path, $this->codePaths)];
 
                 if (!is_dir($transPaths[0])) {
                     throw new InvalidArgumentException(\sprintf('"%s" is neither an enabled bundle nor a directory.', $transPaths[0]));

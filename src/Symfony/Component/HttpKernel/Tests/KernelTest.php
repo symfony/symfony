@@ -849,6 +849,49 @@ class KernelTest extends TestCase
         $this->assertSame($kernelBuildTime, $container->getParameter('container.build_time'));
     }
 
+    #[Group('time-sensitive')]
+    public function testStartTimeIsRefreshedForTheFirstRequestOfAKernelBootedAheadOfIt()
+    {
+        $kernel = null;
+        $startTimes = [];
+        $httpKernel = $this->createStub(HttpKernelInterface::class);
+        $httpKernel->method('handle')->willReturnCallback(static function (Request $request, int $type) use (&$kernel, &$startTimes) {
+            $startTimes[] = $kernel->getStartTime();
+            if (HttpKernelInterface::MAIN_REQUEST === $type) {
+                sleep(10);
+                $kernel->handle(new Request(), HttpKernelInterface::SUB_REQUEST);
+            }
+
+            return new Response();
+        });
+        $kernel = new CustomProjectDirKernel(null, $httpKernel);
+        $kernel->boot();
+        $bootTime = $kernel->getStartTime();
+
+        sleep(10);
+        $kernel->handle(new Request());
+
+        $this->assertGreaterThan($bootTime, $startTimes[0]);
+        $this->assertSame($startTimes[0], $startTimes[1]);
+    }
+
+    #[Group('time-sensitive')]
+    public function testStartTimeIncludesBootingForTheFirstRequestOfAKernelBootedByIt()
+    {
+        $httpKernel = $this->createStub(HttpKernelInterface::class);
+        $httpKernel->method('handle')->willReturnCallback(static function () {
+            sleep(10);
+
+            return new Response();
+        });
+        $kernel = new CustomProjectDirKernel(null, $httpKernel);
+        $before = microtime(true);
+
+        $kernel->handle(new Request());
+
+        $this->assertLessThan($before + 10, $kernel->getStartTime());
+    }
+
     #[DataProvider('provideRemoteAddrAtBoot')]
     public function testRemoteAddrTrustedProxyIsResolvedForEachMainRequest(bool $bootAhead, ?string $remoteAddr)
     {

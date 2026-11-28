@@ -146,6 +146,11 @@ abstract class Kernel extends AbstractKernel implements KernelInterface, Reboota
             }
         }
 
+        if (!$this->requestStackSize && !$this->handlingHttpCache && HttpKernelInterface::MAIN_REQUEST === $type && $this->debug && $this->booted && !$this->resetServices) {
+            // The kernel was booted ahead of this request, by a worker runtime for instance
+            $this->startTime = microtime(true);
+        }
+
         if (HttpKernelInterface::MAIN_REQUEST === $type && !$this->handlingHttpCache && $this->container->has('http_cache')) {
             $this->handlingHttpCache = true;
 

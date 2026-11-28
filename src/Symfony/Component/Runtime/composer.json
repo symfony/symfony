@@ -28,7 +28,8 @@
         "symfony/http-kernel": "^7.4|^8.0"
     },
     "conflict": {
-        "symfony/error-handler": "<7.4"
+        "symfony/error-handler": "<7.4",
+        "symfony/http-kernel": "<7.4.26|>=8.0,<8.1.14|>=8.2,<8.2.1"
     },
     "autoload": {
         "psr-4": {

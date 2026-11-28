@@ -33,6 +33,10 @@ class MessengerTransportDoctrineSchemaListener extends AbstractSchemaListener
 
     public function postGenerateSchema(GenerateSchemaEventArgs $event): void
     {
+        if ($this->isPartialSchemaOperation($event)) {
+            return;
+        }
+
         $connection = $event->getEntityManager()->getConnection();
         $schema = $event->getSchema();
 

@@ -74,7 +74,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
     private function doMap(object $source, object|string|null $target, \WeakMap $objectMap, bool $constructTarget = false): object
     {
-        $metadata = $this->metadataFactory->create($source);
+        $metadata = $this->filterMetadataByTargetClass($this->metadataFactory->create($source), $target);
         $map = $this->getMapTarget($this->filterMetadataByTarget($metadata, $target), null, $source, null, null === $target);
         $target ??= $map?->target;
         $mappingToObject = \is_object($target);
@@ -95,7 +95,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
         $mappedTarget = $mappingToObject ? $target : $targetRefl->newInstanceWithoutConstructor();
 
-        if (!$metadata && $targetMetadata = $this->metadataFactory->create($mappedTarget)) {
+        if (!$metadata && $targetMetadata = $this->filterMetadataByTargetClass($this->metadataFactory->create($mappedTarget), $targetRefl->name)) {
             $metadata = $targetMetadata;
             $map = $this->getMapTarget($metadata, null, $source, null, false);
         }
@@ -136,7 +136,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         }
 
         $readMetadataFrom = $source;
-        $refl = $this->getSourceReflectionClass($source) ?? $targetRefl;
+        $refl = $this->getSourceReflectionClass($source, $targetRefl->name) ?? $targetRefl;
 
         // When source contains no metadata, we read metadata on the target instead
         if ($readMetadataFromTarget = $refl === $targetRefl) {
@@ -503,6 +503,22 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
     }
 
     /**
+     * Removes the mappings that the metadata factory created for another target class.
+     *
+     * @param Mapping[] $metadata
+     *
+     * @return Mapping[]
+     */
+    private function filterMetadataByTargetClass(array $metadata, object|string|null $target): array
+    {
+        if (null === $target) {
+            return $metadata;
+        }
+
+        return array_filter($metadata, static fn (Mapping $m): bool => !$m->targetClass || is_a($target, $m->targetClass, true));
+    }
+
+    /**
      * Narrows the mappings of a nested object to the one matching the declared type of the property it is mapped into.
      *
      * A nested class declaring several #[Map] targets yields one Mapping per target. When the
@@ -596,9 +612,9 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
     /**
      * @return ?\ReflectionClass<object|T>
      */
-    private function getSourceReflectionClass(object $source): ?\ReflectionClass
+    private function getSourceReflectionClass(object $source, string $target): ?\ReflectionClass
     {
-        $metadata = $this->metadataFactory->create($source);
+        $metadata = $this->filterMetadataByTargetClass($this->metadataFactory->create($source), $target);
         try {
             $refl = new \ReflectionClass($source);
         } catch (\ReflectionException $e) {
@@ -616,7 +632,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         }
 
         foreach ($this->getAllProperties($refl) as $property) {
-            if ($this->metadataFactory->create($source, $property->getName())) {
+            if ($this->filterMetadataByTargetClass($this->metadataFactory->create($source, $property->getName()), $target)) {
                 return $refl;
             }
         }

@@ -64,12 +64,12 @@ final class ReverseClassObjectMapperMetadataFactory implements ObjectMapperMetad
                     $map = $attribute->newInstance();
                     if ($map->source && is_a($class, $map->source, true)) {
                         $matched = true;
-                        $mappings[] = new Mapping($targetClass, null, $map->if, $map->transform);
+                        $mappings[] = new Mapping($targetClass, null, $map->if, $map->transform, $targetClass);
                     }
                 }
 
                 if (!$matched) {
-                    $mappings[] = new Mapping($targetClass);
+                    $mappings[] = new Mapping($targetClass, null, null, null, $targetClass);
                 }
             }
 

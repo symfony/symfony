@@ -37,7 +37,9 @@
         "symfony/doctrine-bridge": "^8.0.10",
         "symfony/filesystem": "^7.4|^8.0",
         "symfony/http-kernel": "^7.4|^8.0",
+        "symfony/messenger": "^8.2",
         "symfony/process": "^7.4|^8.0",
+        "symfony/property-access": "^7.4|^8.0",
         "symfony/serializer": "^7.4|^8.0",
         "symfony/service-contracts": "^2.5|^3.0",
         "symfony/uid": "^7.4|^8.0",
@@ -47,6 +49,7 @@
         "symfony/config": "<8.2",
         "symfony/console": "<8.2",
         "symfony/dependency-injection": "<8.2",
+        "symfony/messenger": "<8.2",
         "symfony/serializer": "<7.4",
         "symfony/service-contracts": "<2.5",
         "symfony/web-profiler-bundle": "<8.2"

@@ -63,12 +63,12 @@ final class ReflectionClassMetadataFactory implements ClassMetadataFactoryInterf
             $readOnlyProperties[$property->name] = true;
         }
 
-        $classMappings = array_values($this->metadataFactory->create($source));
+        $classMappings = $this->filterMetadataByTargetClass($this->metadataFactory->create($source), $target);
 
         return [
-            'readMetadataFromTarget' => !$classMappings && !$this->sourceCarriesPropertyMetadata($source),
+            'readMetadataFromTarget' => !$classMappings && !$this->sourceCarriesPropertyMetadata($source, $target),
             'classMappings' => $classMappings,
-            'classMappingsFromTarget' => $classMappings ? [] : array_values($this->metadataFactory->create($target)),
+            'classMappingsFromTarget' => $classMappings ? [] : $this->filterMetadataByTargetClass($this->metadataFactory->create($target), $target),
             'hasConstructor' => null !== $constructor,
             'constructorParameters' => $parameters,
             'requiredConstructorParameters' => $constructor?->getNumberOfRequiredParameters() ?? 0,
@@ -76,14 +76,26 @@ final class ReflectionClassMetadataFactory implements ClassMetadataFactoryInterf
         ];
     }
 
-    private function sourceCarriesPropertyMetadata(object $source): bool
+    private function sourceCarriesPropertyMetadata(object $source, object $target): bool
     {
         foreach ($this->getAllProperties(new \ReflectionClass($source)) as $property) {
-            if ($this->metadataFactory->create($source, $property->getName())) {
+            if ($this->filterMetadataByTargetClass($this->metadataFactory->create($source, $property->getName()), $target)) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Removes the mappings that the metadata factory created for another target class.
+     *
+     * @param Mapping[] $metadata
+     *
+     * @return list<Mapping>
+     */
+    private function filterMetadataByTargetClass(array $metadata, object $target): array
+    {
+        return array_values(array_filter($metadata, static fn (Mapping $m): bool => !$m->targetClass || $target instanceof $m->targetClass));
     }
 }

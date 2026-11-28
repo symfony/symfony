@@ -27,7 +27,7 @@ final class PdoSessionHandlerSchemaListener extends AbstractSchemaListener
 
     public function postGenerateSchema(GenerateSchemaEventArgs $event): void
     {
-        if (!isset($this->sessionHandler)) {
+        if (!isset($this->sessionHandler) || $this->isPartialSchemaOperation($event)) {
             return;
         }
 

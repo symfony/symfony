@@ -350,6 +350,16 @@ final class PhpAstExtractorTest extends TestCase
         $this->assertEquals(['sources' => [$filename.':11', $filename.':12', $filename.':13']], $catalogue->getMetadata('method-return-variable-draft'));
     }
 
+    public function testExtractionSkipsFilesWithSyntaxErrors()
+    {
+        $extractor = new PhpAstExtractor([new TransMethodVisitor()]);
+        $catalogue = new MessageCatalogue('en');
+
+        $extractor->extract(__DIR__.'/../Fixtures/extractor-ast-syntax-error/', $catalogue);
+
+        $this->assertSame(['message from a valid file' => 'message from a valid file'], $catalogue->all('messages'));
+    }
+
     public static function resourcesProvider(): array
     {
         $directory = __DIR__.'/../Fixtures/extractor-ast/';

@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Translation\Extractor;
 
+use PhpParser\Error;
 use PhpParser\Node;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor;
@@ -111,6 +112,13 @@ final class PhpAstExtractor extends AbstractFileExtractor implements ExtractorIn
      */
     private function parse(string $file): array
     {
+        try {
+            $nodes = $this->parser->parse(file_get_contents($file));
+        } catch (Error) {
+            // ignore files with syntax errors, these should be fixed by using a linter
+            return [];
+        }
+
         return (new NodeTraverser(
             // This is needed to resolve namespaces in class methods/constants.
             new NodeVisitor\NameResolver(),
@@ -118,7 +126,7 @@ final class PhpAstExtractor extends AbstractFileExtractor implements ExtractorIn
             new VariableResolver(),
             // This is needed to extract messages returned by methods.
             new CallResolver($this->parseDeclaringFile(...)),
-        ))->traverse($this->parser->parse(file_get_contents($file)));
+        ))->traverse($nodes);
     }
 
     /**

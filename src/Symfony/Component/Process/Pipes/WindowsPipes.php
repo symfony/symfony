@@ -113,7 +113,7 @@ class WindowsPipes extends AbstractPipes
             $nullstream = fopen('NUL', 'c');
 
             return [
-                ['pipe', 'r'],
+                $this->getInputDescriptor(),
                 $nullstream,
                 $nullstream,
             ];
@@ -123,7 +123,7 @@ class WindowsPipes extends AbstractPipes
         // We're not using file handles as it can produce corrupted output https://bugs.php.net/65650
         // So we redirect output within the commandline and pass the nul device to the process
         return [
-            ['pipe', 'r'],
+            $this->getInputDescriptor(),
             ['file', 'NUL', 'w'],
             ['file', 'NUL', 'w'],
         ];
@@ -186,5 +186,13 @@ class WindowsPipes extends AbstractPipes
             fclose($this->lockHandles[$type]);
         }
         $this->fileHandles = $this->lockHandles = [];
+    }
+
+    protected function getInputDescriptor(): array
+    {
+        $descriptor = parent::getInputDescriptor();
+
+        // Before PHP 8.4.28 and 8.5.13, the process cannot inherit the handle that proc_open() opens for the "null" descriptor
+        return ['null'] === $descriptor ? ['file', 'NUL', 'r'] : $descriptor;
     }
 }

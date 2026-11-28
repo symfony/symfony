@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Give the null device as standard input to processes that have no input, instead of a pipe that is closed right away
+
 8.2
 ---
 

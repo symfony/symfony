@@ -24,4 +24,6 @@ class SelfReferencingDummyWithCollections
      * @var list<list<ClassicDummy>>|null
      */
     public ?array $listsOfObjects = null;
+
+    public ?\stdClass $object = null;
 }

@@ -170,7 +170,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
                 $fn = null;
                 $isClassRule = false;
-                if ($if) {
+                if ($if && true !== $if) {
                     $fn = $this->getCallable($if, $this->conditionCallableLocator, ConditionCallableInterface::class);
                     $isClassRule = $fn instanceof ClassRuleConditionCallableInterface;
                     if ($isClassRule && !$this->call($fn, null, $source, $mappedTarget)) {
@@ -467,7 +467,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
     {
         $mapTo = null;
         foreach ($metadata as $mapAttribute) {
-            if (($if = $mapAttribute->if) && ($fn = $this->getCallable($if, $this->conditionCallableLocator, ConditionCallableInterface::class)) && !$this->call($fn, $value, $source, $target)) {
+            if (($if = $mapAttribute->if) && true !== $if && ($fn = $this->getCallable($if, $this->conditionCallableLocator, ConditionCallableInterface::class)) && !$this->call($fn, $value, $source, $target)) {
                 continue;
             }
 

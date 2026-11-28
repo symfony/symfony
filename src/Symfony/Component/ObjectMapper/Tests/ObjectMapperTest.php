@@ -255,6 +255,8 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\TransformCollection\TransformC
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TransformCollection\TransformCollectionD;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TransformSourceProperty\Source as TransformSourcePropertySource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TransformSourceProperty\Target as TransformSourcePropertyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TrueCondition\Source as TrueConditionSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TrueCondition\Target as TrueConditionTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Uninitialized\Draft;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Uninitialized\DraftView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Uninitialized\Post;
@@ -1768,6 +1770,14 @@ final class ObjectMapperTest extends TestCase
         $this->assertInstanceOf(ChildWithClassTransformTarget::class, $target->childWithBothTransformers);
         $this->assertSame('both', $target->childWithBothTransformers->name);
         $this->assertTrue($target->childWithBothTransformers->classTransformed);
+    }
+
+    public function testTrueConditionMapsUnconditionally()
+    {
+        $target = (new ObjectMapper())->map(new TrueConditionSource());
+
+        $this->assertInstanceOf(TrueConditionTarget::class, $target);
+        $this->assertSame('test', $target->name);
     }
 
     public function testIsNotNullConditionSkipsNullProperties()

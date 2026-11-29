@@ -587,7 +587,7 @@ class Parser
                     }
 
                     try {
-                        return Inline::parse(trim($value), 0, $this->refs, $this->state);
+                        return Inline::parse(trim($value), $flags, $this->refs, $this->state);
                     } catch (ParseException) {
                         // fall-through to the ParseException thrown below
                     }

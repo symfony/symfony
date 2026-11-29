@@ -523,6 +523,9 @@ Security
  * `AccessTokenAuthenticator` now implements `FallbackAuthenticationEntryPointInterface`, so it becomes the
    entry point of a firewall that declares no other one: an unauthenticated request now gets a 401 carrying
    the RFC 6750 `WWW-Authenticate: Bearer` challenge, where it used to get a 401 with no such header
+ * The 401 responses of `AccessTokenAuthenticator` now carry a `text/plain` body naming the failure, such as
+   `Invalid credentials.` for a rejected token, where their body used to be empty. A client or a test that
+   expects an empty body, or a custom entry point that mirrors these responses, should account for the message
  * The `oauth2` access token handler now refuses an introspection response reporting an `exp` in the
    past, or an `nbf` or an `iat` in the future, and one whose `exp`, `nbf` or `iat` is not a number it can read as
    a timestamp

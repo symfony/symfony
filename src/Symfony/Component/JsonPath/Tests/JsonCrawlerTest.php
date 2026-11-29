@@ -402,6 +402,77 @@ class JsonCrawlerTest extends TestCase
         $this->assertSame([['s' => 'abc'], ['s' => 'xy']], $crawler->find('$.o[?match(@.s, "a.*"),1]'));
     }
 
+    #[DataProvider('provideFiltersAfterOtherSelectors')]
+    public function testFilterAfterOtherSelectors(string $path, array $expected)
+    {
+        $crawler = new JsonCrawler('{"a": [1, 2, 3], "b": {"c": 1, "d": 2}}');
+
+        $this->assertSame($expected, $crawler->find($path));
+    }
+
+    public static function provideFiltersAfterOtherSelectors(): iterable
+    {
+        yield 'index' => ['$.a[0,?@>1]', [1, 2, 3]];
+        yield 'index after a name selector' => ['$["a"][0,?@>1]', [1, 2, 3]];
+        yield 'index and whitespace' => ['$.a[0 , ?@>1]', [1, 2, 3]];
+        yield 'slice' => ['$.a[1:,?@==1]', [2, 3, 1]];
+        yield 'name' => ['$.b["c",?@==2]', [1, 2]];
+        yield 'name with a question mark' => ['$.b["?",?@==2]', [2]];
+        yield 'two filters' => ['$.a[0,?@>2,?@<2]', [1, 3, 1]];
+        yield 'index after the filter' => ['$.a[0,?@>2,1]', [1, 3, 2]];
+    }
+
+    #[DataProvider('provideInvalidFiltersAfterOtherSelectors')]
+    public function testInvalidFilterAfterOtherSelectorsThrows(string $path, string $message)
+    {
+        $crawler = new JsonCrawler('{"a": [1, 2, 3]}');
+
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage($message);
+
+        $crawler->find($path);
+    }
+
+    public static function provideInvalidFiltersAfterOtherSelectors(): iterable
+    {
+        yield 'capitalized literal' => ['$.a[0,?@==True]', 'Incorrectly capitalized literal in filter expression.'];
+        yield 'non-singular query' => ['$.a[0,?@.*==1]', 'Non-singular query is not comparable.'];
+        yield 'function arguments' => ['$.a[0,?length(@, @)==1]', 'Function requires exactly one argument.'];
+        yield 'missing comma' => ['$.a[0 ?@>1]', 'unexpected characters before filter expression.'];
+        yield 'root' => ['$[0,?@.*==1]', 'Non-singular query is not comparable.'];
+        yield 'root, filter first' => ['$[?@.*==1,0]', 'Non-singular query is not comparable.'];
+    }
+
+    #[DataProvider('provideInvalidFunctionCallsAfterValidOnes')]
+    public function testEveryFunctionCallIsValidated(string $path, string $message)
+    {
+        $crawler = new JsonCrawler('{"o": [{"s": "abc", "t": "x"}, {"s": "xy"}]}');
+
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage($message);
+
+        $crawler->find($path);
+    }
+
+    public static function provideInvalidFunctionCallsAfterValidOnes(): iterable
+    {
+        yield 'second length()' => ['$.o[?length(@.s) == 3 && length(@.s, @.t) == 3]', 'Function requires exactly one argument.'];
+        yield 'count() after length()' => ['$.o[?length(@.s) == 3 && count(@.s, @.t) == 1]', 'Function requires exactly one argument.'];
+        yield 'count() of a literal after count()' => ['$.o[?count(@.s) == 1 && count(1) == 1]', 'count() function requires a query argument, not a literal.'];
+        yield 'second match()' => ['$.o[?match(@.s, "a.*") && match(@.t,)]', 'Function cannot have an empty argument.'];
+        yield 'match() after search()' => ['$.o[?search(@.s, "a") || match(@.s)]', 'Function requires exactly two arguments.'];
+        yield 'nested value()' => ['$.o[?length(value(@.s, )) == 3]', 'Function requires exactly one argument.'];
+        yield 'nested value() after length()' => ['$.o[?length(@.s) == 3 && length(value(@.s, @.t)) == 3]', 'Function requires exactly one argument.'];
+    }
+
+    public function testFunctionCallsInStringLiteralsAreNotValidated()
+    {
+        $crawler = new JsonCrawler('{"o": [{"s": "length(a, b)"}, {"s": "match(a)"}]}');
+
+        $this->assertSame([['s' => 'length(a, b)']], $crawler->find('$.o[?@.s == "length(a, b)"]'));
+        $this->assertSame([['s' => 'match(a)']], $crawler->find('$.o[?@.s == \'match(a)\']'));
+    }
+
     public function testBoundaryConditions()
     {
         $crawler = new JsonCrawler(<<<JSON
@@ -880,6 +951,24 @@ class JsonCrawlerTest extends TestCase
         self::getBookstoreCrawler()->find('$.store.book[?unknown(@.extra) != 0]');
     }
 
+    #[DataProvider('provideLiteralArgumentsOfFunctionsExpectingNodes')]
+    public function testLiteralArgumentOfFunctionExpectingNodesThrows(string $path, string $message)
+    {
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage($message);
+
+        self::getBookstoreCrawler()->find($path);
+    }
+
+    public static function provideLiteralArgumentsOfFunctionsExpectingNodes(): iterable
+    {
+        yield 'count() of a number' => ['$.store.book[?count(1) == 1]', 'count() function requires a query argument, not a literal.'];
+        yield 'value() of a number' => ['$.store.book[?value(1) == 1]', 'value() function requires a query argument, not a literal.'];
+        yield 'value() of zero' => ['$.store.book[?value(0) == 0]', 'value() function requires a query argument, not a literal.'];
+        yield 'value() of a string' => ['$.store.book[?value("a") == "a"]', 'value() function requires a query argument, not a literal.'];
+        yield 'value() of null' => ['$.store.book[?value(null) == null]', 'value() function requires a query argument, not a literal.'];
+    }
+
     #[DataProvider('provideNonSingularComparisonOperands')]
     public function testNonSingularQueryInComparisonThrows(string $jsonPath)
     {
@@ -996,6 +1085,22 @@ class JsonCrawlerTest extends TestCase
         $this->expectExceptionMessage('Error while crawling JSON with JSON path "$..id": non-singular query is not comparable.');
 
         (new JsonCrawler('{"items": [{"id": 1}, {"id": 2}]}'))->find('$.items[?@.id == $..id, 0]');
+    }
+
+    #[DataProvider('provideNonSingularAbsoluteQueriesAsFunctionArguments')]
+    public function testNonSingularAbsoluteQueryAsFunctionArgumentThrows(string $path, string $function)
+    {
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage(\sprintf('non-singular query is not allowed as argument to "%s" function', $function));
+
+        (new JsonCrawler('{"o": [{"s": "abc"}, {"s": "xy"}]}'))->find($path);
+    }
+
+    public static function provideNonSingularAbsoluteQueriesAsFunctionArguments(): iterable
+    {
+        yield 'length()' => ['$.o[?length($..s) == 3]', 'length'];
+        yield 'match()' => ['$.o[?match($.o[*].s, "a.*")]', 'match'];
+        yield 'search()' => ['$.o[?search($..s, "a")]', 'search'];
     }
 
     public function testAbsoluteQueryInFilterIsEvaluatedByEachFind()
@@ -1441,6 +1546,9 @@ class JsonCrawlerTest extends TestCase
         yield 'absent member equals zero' => ['$[?@.missing == 0].id', []];
         yield 'length of a value without one equals zero' => ['$[?length(@.a) == 0].id', []];
         yield 'length of a value without one does not equal zero' => ['$[?length(@.a) != 0].id', [1, 2, 3, 4, 5, 6]];
+        yield 'length of zero equals one' => ['$[?length(0) == 1].id', []];
+        yield 'length of zero does not equal one' => ['$[?length( 0 ) != 1].id', [1, 2, 3, 4, 5, 6]];
+        yield 'length of zero equals the length of a number' => ['$[?length(0) == length(@.id)].id', [1, 2, 3, 4, 5, 6]];
     }
 
     public function testEmptyLengthFunction()

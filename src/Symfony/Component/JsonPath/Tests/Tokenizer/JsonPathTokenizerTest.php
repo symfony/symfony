@@ -139,6 +139,14 @@ class JsonPathTokenizerTest extends TestCase
                     [TokenType::Bracket, '?(@.authors[0] == "John Smith")'],
                 ],
             ],
+            'filter after other selectors' => [
+                '$.store.book[0, "a", ?(@.price < 10)]',
+                [
+                    [TokenType::Name, 'store'],
+                    [TokenType::Name, 'book'],
+                    [TokenType::Bracket, '0, "a",?(@.price < 10)'],
+                ],
+            ],
         ];
     }
 

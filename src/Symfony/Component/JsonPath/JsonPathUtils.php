@@ -189,7 +189,7 @@ final class JsonPathUtils
         $current = '';
         $inQuotes = false;
         $quoteChar = null;
-        $bracketDepth = 0;
+        $depth = 0;
         $i = -1;
 
         while (null !== $char = $expr[++$i] ?? null) {
@@ -207,11 +207,11 @@ final class JsonPathUtils
                     $quoteChar = null;
                 }
             } elseif (!$inQuotes) {
-                if ('[' === $char) {
-                    ++$bracketDepth;
-                } elseif (']' === $char) {
-                    --$bracketDepth;
-                } elseif (0 === $bracketDepth && ',' === $char) {
+                if ('[' === $char || '(' === $char) {
+                    ++$depth;
+                } elseif (']' === $char || ')' === $char) {
+                    --$depth;
+                } elseif (0 === $depth && ',' === $char) {
                     $parts[] = trim($current);
                     $current = '';
 
@@ -222,7 +222,7 @@ final class JsonPathUtils
             $current .= $char;
         }
 
-        if ('' !== $current) {
+        if ('' !== $current || [] !== $parts) {
             $parts[] = trim($current);
         }
 

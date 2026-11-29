@@ -44,7 +44,7 @@ class HarFileResponseFactory
              * @var array{status: int, headers: array, content: array}  $response
              * @var array{method: string, url: string, postData: array} $request
              */
-            ['response' => $response, 'request' => $request, 'startedDateTime' => $startedDateTime] = $entry;
+            ['response' => $response, 'request' => $request] = $entry;
 
             $body = $this->getContent($response['content']);
             $entryMethod = $request['method'];
@@ -63,7 +63,6 @@ class HarFileResponseFactory
                 'http_code' => $response['status'],
                 'http_method' => $entryMethod,
                 'response_headers' => [],
-                'start_time' => strtotime($startedDateTime),
                 'url' => $entryUrl,
             ];
 

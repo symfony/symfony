@@ -27,6 +27,7 @@ use Symfony\Component\HttpKernel\Controller\ArgumentResolver\DefaultValueResolve
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\QueryParameterValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\RequestAttributeValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\RequestHeaderValueResolver;
+use Symfony\Component\HttpKernel\Controller\ArgumentResolver\TraceableSourceValueResolver;
 use Symfony\Component\HttpKernel\Controller\ValueResolverInterface;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadataFactory;
@@ -37,6 +38,7 @@ use Symfony\Component\HttpKernel\Tests\Fixtures\Controller\ExtendingRequest;
 use Symfony\Component\HttpKernel\Tests\Fixtures\Controller\ExtendingSession;
 use Symfony\Component\HttpKernel\Tests\Fixtures\Controller\NullableController;
 use Symfony\Component\HttpKernel\Tests\Fixtures\Controller\VariadicController;
+use Symfony\Component\Stopwatch\Stopwatch;
 
 class ArgumentResolverTest extends TestCase
 {
@@ -338,6 +340,23 @@ class ArgumentResolverTest extends TestCase
         $resolver = self::getResolver(
             [new DateTimeValueResolver(), new RequestAttributeValueResolver(), new DefaultValueResolver()],
             [QueryParameterValueResolver::class => new QueryParameterValueResolver()],
+        );
+
+        $request = Request::create('/?from=2026-01-15');
+        $controller = (new ArgumentResolverTestController())->controllerWithQueryDateTime(...);
+
+        $arguments = $resolver->getArguments($request, $controller);
+
+        $this->assertCount(1, $arguments);
+        $this->assertInstanceOf(\DateTimeImmutable::class, $arguments[0]);
+        $this->assertSame('2026-01-15', $arguments[0]->format('Y-m-d'));
+    }
+
+    public function testTracedSourceResolverStagesTheValueForATypeResolver()
+    {
+        $resolver = self::getResolver(
+            [new DateTimeValueResolver(), new RequestAttributeValueResolver(), new DefaultValueResolver()],
+            [QueryParameterValueResolver::class => new TraceableSourceValueResolver(new QueryParameterValueResolver(), new Stopwatch())],
         );
 
         $request = Request::create('/?from=2026-01-15');

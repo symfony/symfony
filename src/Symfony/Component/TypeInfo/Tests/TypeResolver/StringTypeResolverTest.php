@@ -17,6 +17,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\TypeInfo\Exception\InvalidArgumentException;
 use Symfony\Component\TypeInfo\Exception\LogicException;
 use Symfony\Component\TypeInfo\Exception\UnsupportedException;
+use Symfony\Component\TypeInfo\StringRefinement;
 use Symfony\Component\TypeInfo\Tests\Fixtures\AbstractDummy;
 use Symfony\Component\TypeInfo\Tests\Fixtures\Dummy;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyBackedEnum;
@@ -300,6 +301,115 @@ class StringTypeResolverTest extends TestCase
         yield [Type::int(), 'CustomInt', $typeContextFactory->createFromClassName(DummyWithTypeAliases::class)];
         yield [Type::string(), 'CustomString', $typeContextFactory->createFromClassName(DummyWithTypeAliases::class)];
         yield [Type::template('T'), 'AliasWithTemplate', $typeContextFactory->createFromClassName(DummyWithTemplateTypeAlias::class)];
+    }
+
+    #[DataProvider('resolveRefinementsDataProvider')]
+    public function testResolveRefinements(Type $expectedType, string $string, ?TypeContext $typeContext = null)
+    {
+        $this->assertEquals($expectedType, (new StringTypeResolver(null, null, [], true))->resolve($string, $typeContext));
+    }
+
+    /**
+     * @return iterable<array{0: Type, 1: string, 2?: TypeContext}>
+     */
+    public static function resolveRefinementsDataProvider(): iterable
+    {
+        $typeContext = (new TypeContextFactory())->createFromClassName(DummyWithConstants::class);
+
+        // integer ranges
+        yield [Type::intRange(1), 'positive-int'];
+        yield [Type::intRange(null, -1), 'negative-int'];
+        yield [Type::intRange(null, 0), 'non-positive-int'];
+        yield [Type::intRange(0), 'non-negative-int'];
+        yield [Type::union(Type::intRange(null, -1), Type::intRange(1)), 'non-zero-int'];
+        yield [Type::intRange(1), 'Positive-Int'];
+        yield [Type::intRange(0, 100), 'int<0, 100>'];
+        yield [Type::intRange(-5, 5), 'int<-5, 5>'];
+        yield [Type::intRange(1), 'int<1, max>'];
+        yield [Type::intRange(null, 1), 'int<min, 1>'];
+        yield [Type::intRange(16, 255), 'int<0x10, 0xff>'];
+        yield [Type::intRange(1000), 'int<1_000, max>'];
+        yield [Type::intRange(9, 10), 'int<09, 10>'];
+
+        // "int<min, max>" and bounds that are open ends are plain integers
+        yield [Type::int(), 'int<min, max>'];
+        yield [Type::int(), 'int<-9223372036854775808, 9223372036854775807>'];
+        yield [Type::intRange(0), 'int<0, PHP_INT_MAX>'];
+        yield [Type::intRange(null, 0), 'int<PHP_INT_MIN, 0>'];
+
+        // constant bounds
+        yield [Type::intRange(0, 1), 'int<0, self::DUMMY_INT_A>', $typeContext];
+        yield [Type::intRange(0, 1), \sprintf('int<0, %s::DUMMY_INT_A>', DummyWithConstants::class)];
+
+        // malformed ranges are plain integers, as they are without refinements
+        yield [Type::int(), 'int<0>'];
+        yield [Type::int(), 'int<0, 5, 9>'];
+        yield [Type::int(), 'int<0, string>'];
+        yield [Type::int(), 'int<5, 1>'];
+        yield [Type::int(), 'int<max, 5>'];
+        yield [Type::int(), 'int<0, 99999999999999999999>'];
+        yield [Type::int(), 'int<0, self::DUMMY_INT_A>'];
+        yield [Type::int(), 'int<0, self::DUMMY_STRING_A>', $typeContext];
+        yield [Type::int(), 'int<0, self::MISSING>', $typeContext];
+        yield [Type::int(), 'int<0, self::DUMMY_*>', $typeContext];
+        yield [Type::int(), 'int<0, UNDEFINED_CONSTANT>'];
+        yield [Type::int(), 'int<0, PHP_EOL>'];
+
+        // literals
+        yield [Type::literal(42), '42'];
+        yield [Type::literal(-1), '-1'];
+        yield [Type::literal(26), '0x1A'];
+        yield [Type::literal(15), '017'];
+        // a leading "0" makes an octal number only if all its digits are octal, as phpdoc-parser 2.4.2+ reads it
+        yield [Type::literal(9), '09'];
+        yield [Type::literal(-129), '-0129'];
+        yield [Type::literal(1.5), '1.5'];
+        yield [Type::literal('draft'), "'draft'"];
+        yield [Type::literal('draft'), '"draft"'];
+        yield [Type::union(Type::literal('draft'), Type::literal('live')), "'draft'|'live'"];
+        yield [Type::union(Type::literal('10'), Type::literal('1e1')), "'10'|'1e1'"];
+        yield [Type::nullable(Type::literal(1)), '?1'];
+        yield [Type::float(), '1e400'];
+
+        // trailing tokens are ignored by the parser, so what they follow is its builtin type
+        yield [Type::int(), '0o9'];
+        yield [Type::int(), '0b2'];
+        yield [Type::string(), "'a' b"];
+
+        // a refinement is absorbed by its builtin type
+        yield [Type::int(), '1|int'];
+        yield [Type::int(), 'int|positive-int'];
+        yield [Type::int(), 'non-zero-int|int'];
+        yield [Type::string(), "'a'|string"];
+        yield [Type::string(), 'non-empty-string|string'];
+        yield [Type::float(), '1.5|float'];
+        yield [Type::union(Type::int(), Type::literal('a')), "'a'|int"];
+        yield [Type::intRange(1), 'positive-int|positive-int'];
+        yield [Type::union(Type::intRange(0), Type::intRange(null, 0)), 'non-negative-int|int<min, 0>'];
+
+        // string pseudo-types
+        yield [Type::stringRefinement(StringRefinement::NonEmptyString), 'non-empty-string'];
+        yield [Type::stringRefinement(StringRefinement::NumericString), 'numeric-string'];
+        yield [Type::stringRefinement(StringRefinement::ClassString), 'class-string'];
+        yield [Type::classString(StringRefinement::ClassString, Type::object(Dummy::class)), \sprintf('class-string<%s>', Dummy::class)];
+        yield [Type::classString(StringRefinement::InterfaceString, Type::object(\Countable::class)), 'interface-string<Countable>'];
+        yield [Type::stringRefinement(StringRefinement::ClassString), 'class-string<int>'];
+        yield [Type::stringRefinement(StringRefinement::ClassString), 'class-string<T>', new TypeContext(Dummy::class, Dummy::class, null, [], ['T' => Type::object(Dummy::class)])];
+
+        // refinements inside other types
+        yield [Type::list(Type::intRange(1)), 'list<positive-int>'];
+        yield [Type::array(Type::string(), Type::intRange(1)), 'array<positive-int, string>'];
+        yield [Type::nullable(Type::intRange(1)), '?positive-int'];
+        yield [Type::arrayShape(['status' => Type::union(Type::literal('draft'), Type::literal('live'))]), "array{status: 'draft'|'live'}"];
+    }
+
+    public function testRefinementsAreOffByDefault()
+    {
+        $this->assertEquals(Type::int(), $this->resolver->resolve('positive-int'));
+        $this->assertEquals(Type::int(), $this->resolver->resolve('int<0, 100>'));
+        $this->assertEquals(Type::string(), $this->resolver->resolve("'draft'|'live'"));
+        $this->assertEquals(Type::string(), $this->resolver->resolve('non-empty-string'));
+        $this->assertEquals(Type::string(), $this->resolver->resolve(\sprintf('class-string<%s>', Dummy::class)));
     }
 
     public function testResolveWithExtraTypeAlias()

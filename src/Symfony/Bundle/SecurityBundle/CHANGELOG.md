@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Show in the profiler the access decisions a voter asks for under its own decision
+ * Accept the `form_post` responses of an `oidc_login` provider on another site with the default `SameSite=Lax` session cookie
 
 8.2
 ---

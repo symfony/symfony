@@ -401,6 +401,10 @@ final class JsonPathTokenizer
             if (2 !== \count($argParts)) {
                 throw new InvalidJsonPathException('Function requires exactly two arguments.', $position);
             }
+
+            if (\in_array('', $argParts, true)) {
+                throw new InvalidJsonPathException('Function cannot have an empty argument.', $position);
+            }
         }
 
         if (preg_match('/^'.self::BARE_LITERAL_REGEX.'$/', $filterExpr)) {

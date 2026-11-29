@@ -31,6 +31,61 @@ class EsmtpTransportFactoryTest extends AbstractTransportFactoryTestCase
         return new EsmtpTransportFactory(null, new MockHttpClient(), new NullLogger());
     }
 
+    public function testConnectsToUnixSocket()
+    {
+        if (!\in_array('unix', stream_get_transports(), true)) {
+            $this->markTestSkipped('The Unix socket transport is not available.');
+        }
+
+        $path = tempnam(sys_get_temp_dir(), 'smtp');
+        unlink($path);
+        $listener = stream_socket_server('unix://'.$path);
+        $peer = $stream = null;
+
+        try {
+            $dsn = 'smtp://localhost?unix_socket='.rawurlencode($path);
+            $transport = $this->getFactory()->create(Dsn::fromString($dsn.'&timeout=1'));
+            $stream = $transport->getStream();
+            $stream->initialize();
+            $peer = stream_socket_accept($listener, 1);
+            $this->assertIsResource($peer);
+            stream_set_timeout($peer, 1);
+
+            fwrite($peer, "220 ready\r\n");
+            $this->assertSame("220 ready\r\n", $stream->readLine());
+            $stream->write("EHLO localhost\r\n");
+            $this->assertSame("EHLO localhost\r\n", fgets($peer));
+            $this->assertFalse($transport->isAutoTls());
+            $this->assertFalse($stream->isTLS());
+            $this->assertSame($dsn, (string) $transport);
+        } finally {
+            $stream?->terminate();
+            if (\is_resource($peer)) {
+                fclose($peer);
+            }
+            fclose($listener);
+            unlink($path);
+        }
+    }
+
+    #[DataProvider('provideInvalidUnixSocketDsns')]
+    public function testRejectsInvalidUnixSocketDsns(string $dsn, string $message)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->getFactory()->create(Dsn::fromString($dsn));
+    }
+
+    public static function provideInvalidUnixSocketDsns(): iterable
+    {
+        yield 'empty path' => ['smtp://localhost?unix_socket=', 'The "unix_socket" option must be a non-empty socket path.'];
+        yield 'array path' => ['smtp://localhost?unix_socket[]=/var/run/smtp.sock', 'The "unix_socket" option must be a non-empty socket path.'];
+        yield 'null byte' => ['smtp://localhost?unix_socket=/var/run/smtp%00.sock', 'The "unix_socket" option must be a non-empty socket path.'];
+        yield 'implicit TLS' => ['smtps://localhost?unix_socket=/var/run/smtp.sock', 'The "unix_socket" option cannot be used with "smtps" or "require_tls".'];
+        yield 'required TLS' => ['smtp://localhost?unix_socket=/var/run/smtp.sock&require_tls=true', 'The "unix_socket" option cannot be used with "smtps" or "require_tls".'];
+    }
+
     public static function supportsProvider(): iterable
     {
         yield [

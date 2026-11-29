@@ -159,12 +159,6 @@ final class JsonCrawler implements JsonCrawlerInterface
     private function evaluate(JsonPath $query, bool $wholeDocument = false): array
     {
         try {
-            if ($this->isComplexBracketExpression($query)) {
-                preg_match('/^\$\[([^\[\]]+)]$/', $query, $matches);
-
-                return $this->evaluateBracket($matches[1], $this->getDocument());
-            }
-
             $tokens = JsonPathTokenizer::tokenize($query);
 
             if ($wholeDocument || !\is_resource($this->raw)) {
@@ -265,20 +259,6 @@ final class JsonCrawler implements JsonCrawlerInterface
         }
 
         return $count;
-    }
-
-    private function isComplexBracketExpression(JsonPath $query): bool
-    {
-        if (!preg_match('/^\$\[([^\[\]]+)]$/', (string) $query, $matches)) {
-            return false;
-        }
-
-        $bracketContent = $matches[1];
-        if (!str_contains($bracketContent, ',') || !str_contains($bracketContent, '?')) {
-            return false;
-        }
-
-        return $this->isValidMixedBracketExpression($bracketContent);
     }
 
     private function evaluateTokensOnDecodedData(array $tokens, mixed $data): array
@@ -943,7 +923,7 @@ final class JsonCrawler implements JsonCrawlerInterface
 
     private function evaluateFunction(string $name, string $args, mixed $context): mixed
     {
-        $argStrings = ($args = trim($args)) ? JsonPathUtils::parseCommaSeparatedValues($args) : [];
+        $argStrings = '' !== ($args = trim($args)) ? JsonPathUtils::parseCommaSeparatedValues($args) : [];
         $expectedArgCount = JsonPathTokenizer::RFC9535_FUNCTION_ARITY[$name] ?? $this->functionsMetadata[$name]['arity'] ?? null;
 
         if (null !== $expectedArgCount && \count($argStrings) !== $expectedArgCount) {

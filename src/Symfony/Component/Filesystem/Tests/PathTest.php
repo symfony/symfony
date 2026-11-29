@@ -813,6 +813,11 @@ class PathTest extends TestCase
         yield [['/base/path/foo', '/', '/base/path/bar'], '/'];
         yield [['phar:///base/path/foo', 'phar:///', 'phar:///base/path/bar'], 'phar:///'];
 
+        // different roots
+        yield [['/', 'phar:///base/path'], null];
+        yield [['phar:///base/path', '/'], null];
+        yield [['/first', '/second', 'phar:///base/path'], null];
+
         // only one path
         yield [['/base/path'], '/base/path'];
         yield [['phar:///base/path'], 'phar:///base/path'];

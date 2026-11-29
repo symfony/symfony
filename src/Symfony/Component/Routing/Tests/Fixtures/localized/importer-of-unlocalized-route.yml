@@ -1,0 +1,5 @@
+site:
+  resource: unlocalized-route-with-localized-prefix.yml
+  prefix:
+    en: /site
+    fr: /site

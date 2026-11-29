@@ -1,0 +1,18 @@
+routes:
+  resource: yaml-unlocalized-routes.yml
+  prefix:
+    en: /en
+    fr: /fr
+  host:
+    en: www.example.com
+    fr: www.example.fr
+
+unlocalized_import:
+  resource: yaml-unlocalized-import.yml
+  name_prefix: imported_
+  prefix:
+    en: /en
+    fr: /fr
+  host:
+    en: www.example.com
+    fr: www.example.fr

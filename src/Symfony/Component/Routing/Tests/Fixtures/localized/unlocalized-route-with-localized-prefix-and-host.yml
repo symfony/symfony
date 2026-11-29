@@ -1,0 +1,9 @@
+controllers:
+  resource: Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\UnlocalizedActionController
+  type: attribute
+  prefix:
+    en: /en
+    fr: /fr
+  host:
+    en: www.example.com
+    fr: www.example.fr

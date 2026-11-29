@@ -30,9 +30,9 @@ final class EsmtpTransportFactory extends AbstractTransportFactory
         }
 
         $requireTls = $dsn->getBooleanOption('require_tls');
-        $unixSocket = $dsn->getOption('unix_socket');
-        if (null !== $unixSocket) {
-            if (!\is_string($unixSocket) || '' === $unixSocket || str_contains($unixSocket, "\0")) {
+        $unixSocket = $dsn->getOption('unix_socket', '');
+        if ('' !== $unixSocket) {
+            if (!\is_string($unixSocket) || str_contains($unixSocket, "\0")) {
                 throw new InvalidArgumentException('The "unix_socket" option must be a non-empty socket path.');
             }
 
@@ -41,7 +41,7 @@ final class EsmtpTransportFactory extends AbstractTransportFactory
             }
         }
 
-        $autoTls = null === $unixSocket && ('' === $dsn->getOption('auto_tls') || $dsn->getBooleanOption('auto_tls', true));
+        $autoTls = '' === $unixSocket && ('' === $dsn->getOption('auto_tls') || $dsn->getBooleanOption('auto_tls', true));
         $tls = 'smtps' === $dsn->getScheme() ? true : ($autoTls ? null : false);
         $port = $dsn->getPort(0);
         $host = $dsn->getHost();
@@ -52,7 +52,7 @@ final class EsmtpTransportFactory extends AbstractTransportFactory
 
         /** @var SocketStream $stream */
         $stream = $transport->getStream();
-        if (null !== $unixSocket) {
+        if ('' !== $unixSocket) {
             $stream->setUnixSocket($unixSocket);
         }
         if ('' !== $sourceIp = $dsn->getOption('source_ip', '')) {

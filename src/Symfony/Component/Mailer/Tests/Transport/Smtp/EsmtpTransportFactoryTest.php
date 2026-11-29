@@ -57,7 +57,7 @@ class EsmtpTransportFactoryTest extends AbstractTransportFactoryTestCase
             $this->assertSame("EHLO localhost\r\n", fgets($peer));
             $this->assertFalse($transport->isAutoTls());
             $this->assertFalse($stream->isTLS());
-            $this->assertSame($dsn, (string) $transport);
+            $this->assertSame('smtp://localhost?unix_socket='.$path, (string) $transport);
         } finally {
             $stream?->terminate();
             if (\is_resource($peer)) {
@@ -79,7 +79,6 @@ class EsmtpTransportFactoryTest extends AbstractTransportFactoryTestCase
 
     public static function provideInvalidUnixSocketDsns(): iterable
     {
-        yield 'empty path' => ['smtp://localhost?unix_socket=', 'The "unix_socket" option must be a non-empty socket path.'];
         yield 'array path' => ['smtp://localhost?unix_socket[]=/var/run/smtp.sock', 'The "unix_socket" option must be a non-empty socket path.'];
         yield 'null byte' => ['smtp://localhost?unix_socket=/var/run/smtp%00.sock', 'The "unix_socket" option must be a non-empty socket path.'];
         yield 'implicit TLS' => ['smtps://localhost?unix_socket=/var/run/smtp.sock', 'The "unix_socket" option cannot be used with "smtps" or "require_tls".'];
@@ -109,6 +108,11 @@ class EsmtpTransportFactoryTest extends AbstractTransportFactoryTestCase
         $logger = new NullLogger();
 
         $transport = new EsmtpTransport('localhost', 25, false, null, $logger);
+
+        yield 'empty Unix socket' => [
+            Dsn::fromString('smtp://localhost?unix_socket='),
+            $transport,
+        ];
 
         yield [
             new Dsn('smtp', 'localhost'),

@@ -18,6 +18,7 @@ use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Security\Core\User\InMemoryUser;
+use Symfony\Component\Security\Http\SecurityRequestAttributes;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 class OidcLoginRouteLoaderTest extends AbstractWebTestCase
@@ -277,6 +278,72 @@ class OidcLoginRouteLoaderTest extends AbstractWebTestCase
 
         $token = unserialize($client->getRequest()->getSession()->get('_security_oidc'));
         $this->assertSame('access-123', $token->getAttribute('oauth2_access_token'));
+    }
+
+    public function testAFormPostResponseWithoutTheSessionCookieIsPostedAgainFromTheApplication()
+    {
+        $client = $this->createClient(['test_case' => 'OidcLoginRouteLoader', 'root_config' => 'config_oidc_form_post.yml']);
+        $client->disableReboot();
+        $httpClient = new MockHttpClient($this->mockProvider([]));
+        $client->getContainer()->set(HttpClientInterface::class, $httpClient);
+
+        $client->request('GET', '/oidc/start');
+        parse_str(parse_url($client->getResponse()->headers->get('Location'), \PHP_URL_QUERY), $query);
+        $httpClient->setResponseFactory($this->mockProvider(['access_token' => 'access-123', 'id_token' => self::idToken($query['nonce'])]));
+
+        // a provider on another site posts the response cross-site, without the SameSite=Lax session cookie
+        $cookies = $client->getCookieJar()->all();
+        $client->getCookieJar()->clear();
+        $crawler = $client->request('POST', '/oidc/callback', ['state' => $query['state'], 'code' => 'the-code']);
+
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertSame([], $client->getResponse()->headers->getCookies());
+
+        foreach ($cookies as $cookie) {
+            $client->getCookieJar()->set($cookie);
+        }
+        $client->submit($crawler->filter('form')->form());
+
+        $this->assertResponseRedirects('http://localhost/');
+        $this->assertSame('john', $client->getContainer()->get('security.token_storage')->getToken()?->getUserIdentifier());
+    }
+
+    public function testAForgedFormPostResponseFailsOnTheStateOncePostedAgainWithTheSessionCookie()
+    {
+        $client = $this->createClient(['test_case' => 'OidcLoginRouteLoader', 'root_config' => 'config_oidc_form_post.yml']);
+        $client->disableReboot();
+        $client->getContainer()->set(HttpClientInterface::class, new MockHttpClient($this->mockProvider([])));
+
+        $client->request('GET', '/oidc/start');
+
+        $cookies = $client->getCookieJar()->all();
+        $client->getCookieJar()->clear();
+        $crawler = $client->request('POST', '/oidc/callback', ['state' => 'forged-state', 'code' => 'forged-code']);
+
+        $this->assertResponseStatusCodeSame(200);
+
+        foreach ($cookies as $cookie) {
+            $client->getCookieJar()->set($cookie);
+        }
+        $client->submit($crawler->filter('form')->form());
+
+        $this->assertResponseRedirects('http://localhost/login');
+        $this->assertSame('Invalid OIDC state parameter.', $client->getRequest()->getSession()->get(SecurityRequestAttributes::AUTHENTICATION_ERROR)?->getMessage());
+        $this->assertNull($client->getContainer()->get('security.token_storage')->getToken());
+    }
+
+    private static function idToken(string $nonce): string
+    {
+        $encode = static fn (array $data): string => rtrim(strtr(base64_encode(json_encode($data)), '+/', '-_'), '=');
+
+        return $encode(['alg' => 'RS256', 'typ' => 'JWT']).'.'.$encode([
+            'iss' => 'https://accounts.example.com',
+            'aud' => 'client_id',
+            'sub' => 'john',
+            'iat' => time(),
+            'exp' => time() + 300,
+            'nonce' => $nonce,
+        ]).'.c2lnbmF0dXJl';
     }
 
     private static function dpopKey(): JWK

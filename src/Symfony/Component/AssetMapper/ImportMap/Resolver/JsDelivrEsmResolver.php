@@ -185,6 +185,7 @@ final class JsDelivrEsmResolver implements PackageResolverInterface, PackageUrlR
         $errors = [];
         $contents = [];
         $extraFileResponses = [];
+        $requestedExtraFiles = [];
         foreach ($responses as $package => [$response, $entry]) {
             if (200 !== $response->getStatusCode()) {
                 $errors[] = [$package, $response];
@@ -203,9 +204,17 @@ final class JsDelivrEsmResolver implements PackageResolverInterface, PackageUrlR
                 'extraFiles' => [],
             ];
 
+            if ('' !== $packagePath = $entry->getPackagePathString()) {
+                $requestedExtraFiles[$package][$packagePath] = true;
+            }
+
             if ($extraFiles) {
-                $extraFileResponses[$package] = [];
                 foreach ($extraFiles as $extraFile) {
+                    if (isset($requestedExtraFiles[$package][$extraFile])) {
+                        continue;
+                    }
+
+                    $requestedExtraFiles[$package][$extraFile] = true;
                     $extraFileResponses[$package][] = [$this->httpClient->request('GET', \sprintf(self::URL_PATTERN_DIST_CSS, $entry->getPackageName(), $entry->version, $extraFile)), $extraFile, $entry->getPackageName(), $entry->version];
                 }
             }
@@ -248,8 +257,12 @@ final class JsDelivrEsmResolver implements PackageResolverInterface, PackageUrlR
                 $contents[$package]['extraFiles'][$extraFile] = $content;
 
                 if ($extraFiles) {
-                    $extraFileResponses[$package] = [];
                     foreach ($extraFiles as $newExtraFile) {
+                        if (isset($requestedExtraFiles[$package][$newExtraFile])) {
+                            continue;
+                        }
+
+                        $requestedExtraFiles[$package][$newExtraFile] = true;
                         $extraFileResponses[$package][] = [$this->httpClient->request('GET', \sprintf(self::URL_PATTERN_DIST_CSS, $packageName, $version, $newExtraFile)), $newExtraFile, $packageName, $version];
                     }
                 }

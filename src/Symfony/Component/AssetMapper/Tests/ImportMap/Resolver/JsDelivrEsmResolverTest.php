@@ -383,6 +383,77 @@ class JsDelivrEsmResolverTest extends TestCase
             ],
         ];
 
+        yield 'files referenced by every extra css file are downloaded' => [
+            ['jquery-ui/themes/base/all.css' => self::createRemoteEntry('jquery-ui/themes/base/all.css', '1.14.1', ImportMapType::CSS)],
+            [
+                [
+                    'url' => '/jquery-ui@1.14.1/themes/base/all.css',
+                    'body' => '@import "base.css"; @import "theme.css";',
+                ],
+                [
+                    'url' => '/jquery-ui@1.14.1/themes/base/base.css',
+                    'body' => '@import url("core.css");',
+                ],
+                [
+                    'url' => '/jquery-ui@1.14.1/themes/base/theme.css',
+                    'body' => '.ui-icon{background-image:url("images/ui-icons.png")}',
+                ],
+                [
+                    'url' => '/jquery-ui@1.14.1/themes/base/core.css',
+                    'body' => '.ui-helper-hidden{display:none}',
+                ],
+                [
+                    'url' => '/jquery-ui@1.14.1/themes/base/images/ui-icons.png',
+                    'body' => 'png contents',
+                ],
+            ],
+            [
+                'jquery-ui/themes/base/all.css' => [
+                    'content' => '@import "base.css"; @import "theme.css";',
+                    'dependencies' => [],
+                    'extraFiles' => [
+                        '/themes/base/base.css' => '@import url("core.css");',
+                        '/themes/base/theme.css' => '.ui-icon{background-image:url("images/ui-icons.png")}',
+                        '/themes/base/core.css' => '.ui-helper-hidden{display:none}',
+                        '/themes/base/images/ui-icons.png' => 'png contents',
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'css files referenced several times are downloaded once' => [
+            ['some-css-package/dist/main.css' => self::createRemoteEntry('some-css-package/dist/main.css', '1.0.0', ImportMapType::CSS)],
+            [
+                [
+                    'url' => '/some-css-package@1.0.0/dist/main.css',
+                    'body' => '@import "a.css"; @import "b.css"; .x{background:url("icon.svg")} .y{background:url("icon.svg")}',
+                ],
+                [
+                    'url' => '/some-css-package@1.0.0/dist/a.css',
+                    'body' => '@import "b.css"; @import "main.css";',
+                ],
+                [
+                    'url' => '/some-css-package@1.0.0/dist/b.css',
+                    'body' => '@import "a.css";',
+                ],
+                [
+                    'url' => '/some-css-package@1.0.0/dist/icon.svg',
+                    'body' => '<svg></svg>',
+                ],
+            ],
+            [
+                'some-css-package/dist/main.css' => [
+                    'content' => '@import "a.css"; @import "b.css"; .x{background:url("icon.svg")} .y{background:url("icon.svg")}',
+                    'dependencies' => [],
+                    'extraFiles' => [
+                        '/dist/a.css' => '@import "b.css"; @import "main.css";',
+                        '/dist/b.css' => '@import "a.css";',
+                        '/dist/icon.svg' => '<svg></svg>',
+                    ],
+                ],
+            ],
+        ];
+
         yield 'multiple files' => [
             [
                 'lodash' => self::createRemoteEntry('lodash', version: '1.2.3'),

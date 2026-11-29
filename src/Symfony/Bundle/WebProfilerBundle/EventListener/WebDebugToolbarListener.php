@@ -107,9 +107,13 @@ class WebDebugToolbarListener implements EventSubscriberInterface
         }
 
         if ($response->headers->has('X-Debug-Token') && $response->isRedirect() && $this->interceptRedirects && 'html' === $request->getRequestFormat() && $response->headers->has('Location')) {
-            if ($request->hasSession() && ($session = $request->getSession())->isStarted() && $session->getFlashBag() instanceof AutoExpireFlashBag) {
+            if ($request->hasSession() && ($session = $request->getSession())->isStarted() && ($flashBag = $session->getFlashBag()) instanceof AutoExpireFlashBag) {
                 // keep current flashes for one more request if using AutoExpireFlashBag
-                $session->getFlashBag()->setAll($session->getFlashBag()->peekAll());
+                foreach ($flashBag->peekAll() as $type => $messages) {
+                    foreach ($messages as $message) {
+                        $flashBag->add($type, $message);
+                    }
+                }
             }
 
             $response->setContent($this->twig->render('@WebProfiler/Profiler/toolbar_redirect.html.twig', ['location' => $response->headers->get('Location'), 'host' => $request->getSchemeAndHttpHost()]));

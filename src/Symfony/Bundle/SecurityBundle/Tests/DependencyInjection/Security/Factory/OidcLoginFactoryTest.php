@@ -1651,8 +1651,27 @@ class OidcLoginFactoryTest extends TestCase
         ], $factory);
         $factory->createAuthenticator($container, 'main', $config, 'userprovider');
 
-        $this->assertSame([], $factory->createListeners($container, 'main', $config));
+        $this->assertSame(['security.authenticator.oidc_login.callback_relay_listener.main'], $factory->createListeners($container, 'main', $config));
         $this->assertFalse($container->hasDefinition('security.authenticator.oidc_login.token_refresh_listener.main'));
+    }
+
+    public function testCallbackRelayListenerWatchesTheCheckPath()
+    {
+        $container = new ContainerBuilder();
+        $factory = new OidcLoginFactory();
+
+        $config = $this->processConfig([
+            'provider_uri' => 'https://provider.example.com',
+            'client_id' => 'my-client-id',
+            'client_authentication' => 'app.client_authentication',
+            'check_path' => '/login/oidc',
+        ], $factory);
+        $factory->createAuthenticator($container, 'main', $config, 'userprovider');
+        $factory->createListeners($container, 'main', $config);
+
+        $listener = $container->getDefinition('security.authenticator.oidc_login.callback_relay_listener.main');
+        $this->assertSame('security.authenticator.oidc_login.callback_relay_listener', $listener->getParent());
+        $this->assertSame('/login/oidc', $listener->getArgument(1));
     }
 
     public function testTokenRefreshListenerIsRegisteredWhenEnabled()
@@ -1668,7 +1687,7 @@ class OidcLoginFactoryTest extends TestCase
         ], $factory);
         $factory->createAuthenticator($container, 'main', $config, 'userprovider');
 
-        $this->assertSame(['security.authenticator.oidc_login.token_refresh_listener.main'], $factory->createListeners($container, 'main', $config));
+        $this->assertSame(['security.authenticator.oidc_login.callback_relay_listener.main', 'security.authenticator.oidc_login.token_refresh_listener.main'], $factory->createListeners($container, 'main', $config));
 
         $listener = $container->getDefinition('security.authenticator.oidc_login.token_refresh_listener.main');
         $this->assertEquals(new Reference('security.authenticator.oidc_login.token_refresher.main'), $listener->getArgument(1));

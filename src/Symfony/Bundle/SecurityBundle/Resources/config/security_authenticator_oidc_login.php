@@ -21,6 +21,7 @@ use Symfony\Component\Security\Http\Authenticator\Oidc\OidcTokenRefresher;
 use Symfony\Component\Security\Http\Authenticator\OidcLoginAuthenticator;
 use Symfony\Component\Security\Http\EventListener\OidcBackChannelLogoutListener;
 use Symfony\Component\Security\Http\EventListener\OidcEndSessionListener;
+use Symfony\Component\Security\Http\Firewall\OidcCallbackRelayListener;
 use Symfony\Component\Security\Http\Firewall\OidcTokenRefreshListener;
 use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretBasic;
 use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretJwt;
@@ -230,6 +231,13 @@ return static function (ContainerConfigurator $container) {
                 null,
                 abstract_arg('leeway'),
                 service('clock'),
+            ])
+
+        ->set('security.authenticator.oidc_login.callback_relay_listener', OidcCallbackRelayListener::class)
+            ->abstract()
+            ->args([
+                service('security.http_utils'),
+                abstract_arg('check path'),
             ])
 
         ->set('security.authenticator.oidc_login.token_refresh_listener', OidcTokenRefreshListener::class)

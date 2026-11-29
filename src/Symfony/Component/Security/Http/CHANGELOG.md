@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `OidcCallbackRelayListener`, which has the browser post again from the application an OIDC authorization response that arrived without the session cookie
+
 8.2
 ---
 

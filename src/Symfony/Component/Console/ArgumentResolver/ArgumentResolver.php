@@ -105,7 +105,7 @@ final class ArgumentResolver implements ArgumentResolverInterface
 
             $valueResolverExceptions = [];
             foreach ($argumentValueResolvers as $name => $resolver) {
-                if (isset($disabledResolvers[\is_int($name) ? $resolver::class : $name])) {
+                if (isset($disabledResolvers[\is_int($name) ? ($resolver instanceof Resolver\TraceableValueResolver ? $resolver->getDecoratedResolver() : $resolver)::class : $name])) {
                     continue;
                 }
 

@@ -228,9 +228,8 @@ class ConsumeMessagesCommand extends Command implements SignalableCommandInterfa
         } else {
             $receiverNames = [];
             foreach ($input->getArgument('receivers') as $receiver) {
-                $receiverNames = array_merge($receiverNames, preg_grep(\sprintf('{^%s$}', $receiver), $this->receiverNames));
+                $receiverNames = array_merge($receiverNames, preg_grep(\sprintf('{^%s$}', $receiver), $this->receiverNames) ?: [$receiver]);
             }
-            $receiverNames = $receiverNames ?: $input->getArgument('receivers');
             $receiverNames = array_unique($receiverNames);
         }
 

@@ -38,4 +38,9 @@ final class TraceableSourceValueResolver implements ValueResolverInterface, Sour
     {
         return $this->resolver->resolve($request, $argument);
     }
+
+    public function getDecoratedResolver(): ValueResolverInterface
+    {
+        return $this->resolver->getDecoratedResolver();
+    }
 }

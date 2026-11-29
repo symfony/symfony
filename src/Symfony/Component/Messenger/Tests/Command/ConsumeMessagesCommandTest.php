@@ -905,6 +905,68 @@ class ConsumeMessagesCommandTest extends TestCase
         $tester->assertCommandIsSuccessful();
     }
 
+    #[DataProvider('provideReceiversThatDoNotExist')]
+    public function testRunWithReceiversThatDoNotExist(array $receivers, string $unknownReceiver)
+    {
+        $receiverLocator = new Container();
+        $receiverLocator->set('one', $this->createStub(ReceiverInterface::class));
+        $receiverLocator->set('two', $this->createStub(ReceiverInterface::class));
+
+        $eventDispatcher = new EventDispatcher();
+        $eventDispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+            $event->getWorker()->stop();
+        });
+
+        $command = new ConsumeMessagesCommand(new RoutableMessageBus(new Container()), $receiverLocator, $eventDispatcher, null, ['one', 'two']);
+
+        $application = new Application();
+        $application->addCommand($command);
+        $tester = new CommandTester($application->get('messenger:consume'));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage(\sprintf('The receiver "%s" does not exist. Valid receivers are: one, two.', $unknownReceiver));
+
+        $tester->execute(['receivers' => $receivers]);
+    }
+
+    public static function provideReceiversThatDoNotExist(): iterable
+    {
+        yield [['typo'], 'typo'];
+        yield [['one', 'typo'], 'typo'];
+        yield [['typo', 'one'], 'typo'];
+        yield [['o.*', 'typo'], 'typo'];
+        yield [['one', 'three.*'], 'three.*'];
+    }
+
+    public function testRunWithReceiversThatAreNotInTheReceiverNames()
+    {
+        $envelope = new Envelope(new \stdClass(), [new BusNameStamp('dummy-bus')]);
+
+        $receiver = $this->createStub(ReceiverInterface::class);
+        $receiver->method('get')->willReturn([$envelope]);
+
+        $receiverLocator = new Container();
+        $receiverLocator->set('one', $receiver);
+        $receiverLocator->set('two', $receiver);
+        $receiverLocator->set('other', $receiver);
+
+        $busLocator = new Container();
+        $busLocator->set('dummy-bus', $this->createStub(MessageBusInterface::class));
+
+        $command = new ConsumeMessagesCommand(new RoutableMessageBus($busLocator), $receiverLocator, new EventDispatcher(), null, ['one', 'two']);
+
+        $application = new Application();
+        $application->addCommand($command);
+        $tester = new CommandTester($application->get('messenger:consume'));
+        $tester->execute([
+            'receivers' => ['other', 't.*', 'one'],
+            '--limit' => 1,
+        ]);
+
+        $tester->assertCommandIsSuccessful();
+        $this->assertStringContainsString('[OK] Consuming messages from transports "other, two, one"', $tester->getDisplay());
+    }
+
     private function createSignalableCommandTester(callable $onMessage): CommandTester
     {
         $command = null;

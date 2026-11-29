@@ -17,8 +17,10 @@ use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
+use Symfony\Component\HttpKernel\Attribute\ValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\DateTimeValueResolver;
+use Symfony\Component\HttpKernel\Controller\ArgumentResolver\DefaultValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\QueryParameterValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\RequestAttributeValueResolver;
 use Symfony\Component\HttpKernel\DependencyInjection\ControllerArgumentValueResolverPass;
@@ -149,5 +151,24 @@ class ControllerArgumentValueResolverPassTest extends TestCase
         (new ControllerArgumentValueResolverPass())->process($container);
 
         $this->assertFalse($container->hasDefinition('argument_resolver'));
+    }
+
+    public function testInDebugDisabledResolverIsSkipped()
+    {
+        $container = new ContainerBuilder();
+        $container->setParameter('kernel.debug', true);
+        $container->register('debug.stopwatch', Stopwatch::class);
+        $container->register('argument_resolver', ArgumentResolver::class)->setArguments([null, []])->setPublic(true);
+        $container->register('attribute', RequestAttributeValueResolver::class)->addTag('controller.argument_value_resolver', ['priority' => 100]);
+        $container->register('default', DefaultValueResolver::class)->addTag('controller.argument_value_resolver', ['priority' => -100]);
+        $container->addCompilerPass(new ControllerArgumentValueResolverPass());
+        $container->compile();
+
+        $request = Request::create('/');
+        $request->attributes->set('foo', 2);
+
+        $arguments = $container->get('argument_resolver')->getArguments($request, static fn (#[ValueResolver(RequestAttributeValueResolver::class, disabled: true)] int $foo = 1) => $foo);
+
+        $this->assertSame([1], $arguments);
     }
 }

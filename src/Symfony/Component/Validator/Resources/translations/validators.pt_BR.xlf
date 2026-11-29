@@ -236,7 +236,7 @@
             </trans-unit>
             <trans-unit id="62">
                 <source>This value is neither a valid ISBN-10 nor a valid ISBN-13.</source>
-                <target>Este valor não é um ISBN-10 e nem um ISBN-13 válido.</target>
+                <target>Este valor não é um ISBN-10 válido nem um ISBN-13 válido.</target>
             </trans-unit>
             <trans-unit id="63">
                 <source>This value is not a valid ISSN.</source>
@@ -308,7 +308,7 @@
             </trans-unit>
             <trans-unit id="80">
                 <source>This value does not match the expected {{ charset }} charset.</source>
-                <target>Este valor não corresponde ao charset {{ charset }} esperado.</target>
+                <target>Este valor não corresponde ao conjunto de caracteres {{ charset }} esperado.</target>
             </trans-unit>
             <trans-unit id="81" resname="This is not a valid Business Identifier Code (BIC).">
                 <source>This value is not a valid Business Identifier Code (BIC).</source>
@@ -356,7 +356,7 @@
             </trans-unit>
             <trans-unit id="92">
                 <source>This value is not a valid timezone.</source>
-                <target>Este valor não representa um fuso horário válido.</target>
+                <target>Este valor não é um fuso horário válido.</target>
             </trans-unit>
             <trans-unit id="93">
                 <source>This password has been leaked in a data breach, it must not be used. Please use another password.</source>
@@ -380,7 +380,7 @@
             </trans-unit>
             <trans-unit id="98">
                 <source>Each element of this collection should satisfy its own set of constraints.</source>
-                <target>Cada elemento desta coleção deve satisfazer seu próprio grupo de restrições.</target>
+                <target>Cada elemento desta coleção deve satisfazer seu próprio conjunto de restrições.</target>
             </trans-unit>
             <trans-unit id="99">
                 <source>This value is not a valid International Securities Identification Number (ISIN).</source>
@@ -496,11 +496,11 @@
             </trans-unit>
             <trans-unit id="128">
                 <source>The video has too few pixels ({{ pixels }} pixels). Minimum amount expected is {{ min_pixels }} pixels.</source>
-                <target>O vídeo tem poucos pixels ({{ pixels }}). A quantidade mínima esperada é {{ min_pixels }}.</target>
+                <target>O vídeo tem poucos pixels ({{ pixels }} pixels). A quantidade mínima esperada é {{ min_pixels }} pixels.</target>
             </trans-unit>
             <trans-unit id="129">
                 <source>The video has too many pixels ({{ pixels }} pixels). Maximum amount expected is {{ max_pixels }} pixels.</source>
-                <target>O vídeo tem pixels demais ({{ pixels }}). A quantidade máxima esperada é {{ max_pixels }}.</target>
+                <target>O vídeo tem pixels demais ({{ pixels }} pixels). A quantidade máxima esperada é {{ max_pixels }} pixels.</target>
             </trans-unit>
             <trans-unit id="130">
                 <source>The video ratio is too big ({{ ratio }}). Allowed maximum ratio is {{ max_ratio }}.</source>
@@ -544,11 +544,11 @@
             </trans-unit>
             <trans-unit id="140">
                 <source>The image has too few pixels ({{ pixels }} pixels). Minimum amount expected is {{ min_pixels }} pixels.</source>
-                <target>A imagem tem poucos pixels ({{ pixels }}). A quantidade mínima esperada é {{ min_pixels }}.</target>
+                <target>A imagem tem poucos pixels ({{ pixels }} pixels). A quantidade mínima esperada é {{ min_pixels }} pixels.</target>
             </trans-unit>
             <trans-unit id="141">
                 <source>The image has too many pixels ({{ pixels }} pixels). Maximum amount expected is {{ max_pixels }} pixels.</source>
-                <target>A imagem tem pixels demais ({{ pixels }}). A quantidade máxima esperada é {{ max_pixels }}.</target>
+                <target>A imagem tem pixels demais ({{ pixels }} pixels). A quantidade máxima esperada é {{ max_pixels }} pixels.</target>
             </trans-unit>
             <trans-unit id="142">
                 <source>This filename does not match the expected charset.</source>

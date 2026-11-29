@@ -395,6 +395,34 @@ class JsonCrawlerTest extends TestCase
         yield 'root object' => ['$[1::01]', 'slice selector numbers cannot have leading zeros'];
     }
 
+    #[DataProvider('provideEmptySelectorsAndArguments')]
+    public function testEmptySelectorsAndArgumentsThrow(string $path, string $message)
+    {
+        $crawler = new JsonCrawler('{"a": [1, 2, 3], "b": {"c": 1, "d": 2}}');
+
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage($message);
+
+        $crawler->find($path);
+    }
+
+    public static function provideEmptySelectorsAndArguments(): iterable
+    {
+        yield 'empty index selector' => ['$.a[0,,1]', 'Expression cannot have empty selectors'];
+        yield 'empty index selector with whitespace' => ['$.a[0, ,1]', 'Expression cannot have empty selectors'];
+        yield 'empty name selector' => ['$.b["c",,"d"]', 'Expression cannot have empty selectors'];
+        yield 'empty selector after a filter selector' => ['$.a[?@>1,,0]', 'Expression cannot have empty selectors'];
+        yield 'trailing comma in function arguments' => ['$.a[?length("abc", )==3]', 'the JsonPath function "length" requires exactly 1 argument(s).'];
+        yield 'empty function argument' => ['$.a[?match("a", )]', 'the JsonPath function "match" cannot have an empty argument.'];
+    }
+
+    public function testFilterWithFunctionCallAndIndexSelectors()
+    {
+        $crawler = new JsonCrawler('{"o": [{"s": "abc"}, {"s": "xy"}]}');
+
+        $this->assertSame([['s' => 'abc'], ['s' => 'xy']], $crawler->find('$.o[?match(@.s, "a.*"),1]'));
+    }
+
     public function testBoundaryConditions()
     {
         $crawler = new JsonCrawler(<<<JSON

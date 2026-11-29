@@ -36,6 +36,7 @@ final class JsonPathTokenizer
         $inBracket = false;
         $bracketDepth = 0;
         $inFilter = false;
+        $filterStart = 0;
         $inQuote = false;
         $quoteChar = '';
         $filterParenthesisDepth = 0;
@@ -162,7 +163,7 @@ final class JsonPathTokenizer
                     }
 
                     // validate filter expressions
-                    if (str_starts_with($current, '?')) {
+                    if ($inFilter) {
                         if ($filterParenthesisDepth > 0) {
                             throw new InvalidJsonPathException('unclosed parenthesis.', $position);
                         }
@@ -171,7 +172,7 @@ final class JsonPathTokenizer
                             throw new InvalidJsonPathException('unclosed bracket.', $position);
                         }
 
-                        self::validateFilterExpression($current, $position);
+                        self::validateFilterExpression(substr($current, $filterStart), $position);
                     }
 
                     $tokens[] = new JsonPathToken(TokenType::Bracket, $current);
@@ -185,11 +186,12 @@ final class JsonPathTokenizer
             }
 
             if ('?' === $char && $inBracket && !$inFilter) {
-                if ('' !== trim($current)) {
+                if ('' !== ($selectors = trim($current)) && !str_ends_with($selectors, ',')) {
                     throw new InvalidJsonPathException('unexpected characters before filter expression.', $position);
                 }
 
-                $current = '?';
+                $filterStart = \strlen($selectors);
+                $current = $selectors.'?';
                 $inFilter = true;
                 $filterParenthesisDepth = 0;
                 $filterBracketDepth = 0;
@@ -368,43 +370,8 @@ final class JsonPathTokenizer
             throw new InvalidJsonPathException('Function result must be compared.', $position);
         }
 
-        if (preg_match('/\b(length|count|value)\s*\(([^)]*)\)/', $filterExpr, $matches)) {
-            $functionName = $matches[1];
-            $args = trim($matches[2]);
-            if (!$args) {
-                throw new InvalidJsonPathException('Function requires exactly one argument.', $position);
-            }
-
-            $argParts = JsonPathUtils::parseCommaSeparatedValues($args);
-            if (1 !== \count($argParts)) {
-                throw new InvalidJsonPathException('Function requires exactly one argument.', $position);
-            }
-
-            $arg = trim($argParts[0]);
-
-            if ('count' === $functionName && preg_match('/^'.self::BARE_LITERAL_REGEX.'$/', $arg)) {
-                throw new InvalidJsonPathException('count() function requires a query argument, not a literal.', $position);
-            }
-
-            if ('length' === $functionName && preg_match('/@\.\*/', $arg)) {
-                throw new InvalidJsonPathException('Function argument must be a singular query.', $position);
-            }
-        }
-
-        if (preg_match('/\b(match|search)\s*\(([^)]*)\)/', $filterExpr, $matches)) {
-            $args = trim($matches[2]);
-            if (!$args) {
-                throw new InvalidJsonPathException('Function requires exactly two arguments.', $position);
-            }
-
-            $argParts = JsonPathUtils::parseCommaSeparatedValues($args);
-            if (2 !== \count($argParts)) {
-                throw new InvalidJsonPathException('Function requires exactly two arguments.', $position);
-            }
-
-            if (\in_array('', $argParts, true)) {
-                throw new InvalidJsonPathException('Function cannot have an empty argument.', $position);
-            }
+        foreach (self::parseFunctionCalls($filterExpr) as [$functionName, $args]) {
+            self::validateFunctionArguments($functionName, $args, $position);
         }
 
         if (preg_match('/^'.self::BARE_LITERAL_REGEX.'$/', $filterExpr)) {
@@ -442,6 +409,164 @@ final class JsonPathTokenizer
         }
 
         return false;
+    }
+
+    private static function validateFunctionArguments(string $functionName, string $args, int $position): void
+    {
+        if ('match' === $functionName || 'search' === $functionName) {
+            if ('' === $args) {
+                throw new InvalidJsonPathException('Function requires exactly two arguments.', $position);
+            }
+
+            $argParts = JsonPathUtils::parseCommaSeparatedValues($args);
+            if (2 !== \count($argParts)) {
+                throw new InvalidJsonPathException('Function requires exactly two arguments.', $position);
+            }
+
+            if (\in_array('', $argParts, true)) {
+                throw new InvalidJsonPathException('Function cannot have an empty argument.', $position);
+            }
+
+            return;
+        }
+
+        if ('length' !== $functionName && 'count' !== $functionName && 'value' !== $functionName) {
+            return;
+        }
+
+        if ('' === $args) {
+            throw new InvalidJsonPathException('Function requires exactly one argument.', $position);
+        }
+
+        $argParts = JsonPathUtils::parseCommaSeparatedValues($args);
+        if (1 !== \count($argParts)) {
+            throw new InvalidJsonPathException('Function requires exactly one argument.', $position);
+        }
+
+        $arg = trim($argParts[0]);
+
+        if (('count' === $functionName || 'value' === $functionName) && preg_match('/^'.self::BARE_LITERAL_REGEX.'$/', $arg)) {
+            throw new InvalidJsonPathException(\sprintf('%s() function requires a query argument, not a literal.', $functionName), $position);
+        }
+
+        if ('length' === $functionName && preg_match('/@\.\*/', $arg)) {
+            throw new InvalidJsonPathException('Function argument must be a singular query.', $position);
+        }
+    }
+
+    /**
+     * @return list<array{0: string, 1: string}>
+     */
+    private static function parseFunctionCalls(string $expr): array
+    {
+        $calls = [];
+        $length = \strlen($expr);
+        $inQuote = false;
+        $quoteChar = '';
+
+        for ($i = 0; $i < $length; ++$i) {
+            $char = $expr[$i];
+
+            if ('\\' === $char && $inQuote && isset($expr[$i + 1])) {
+                ++$i;
+                continue;
+            }
+
+            if ('"' === $char || "'" === $char) {
+                if (!$inQuote) {
+                    $inQuote = true;
+                    $quoteChar = $char;
+                } elseif ($quoteChar === $char) {
+                    $inQuote = false;
+                    $quoteChar = '';
+                }
+
+                continue;
+            }
+
+            if ($inQuote || !(ctype_alnum($char) || '_' === $char)) {
+                continue;
+            }
+
+            $start = $i;
+            while (isset($expr[$i + 1]) && (ctype_alnum($expr[$i + 1]) || '_' === $expr[$i + 1])) {
+                ++$i;
+            }
+
+            $functionName = substr($expr, $start, $i - $start + 1);
+
+            if (\in_array($functionName, ['true', 'false', 'null'], true)) {
+                continue;
+            }
+
+            $openParenPos = $i + 1;
+            while (isset($expr[$openParenPos]) && ctype_space($expr[$openParenPos])) {
+                ++$openParenPos;
+            }
+
+            if (!isset($expr[$openParenPos]) || '(' !== $expr[$openParenPos]) {
+                continue;
+            }
+
+            $args = self::extractParenthesizedExpression($expr, $openParenPos);
+            if (null === $args) {
+                continue;
+            }
+
+            $calls[] = [$functionName, trim($args)];
+            array_push($calls, ...self::parseFunctionCalls($args));
+            $i = $openParenPos + \strlen($args) + 1;
+        }
+
+        return $calls;
+    }
+
+    private static function extractParenthesizedExpression(string $expr, int $openParenPos): ?string
+    {
+        if (!isset($expr[$openParenPos]) || '(' !== $expr[$openParenPos]) {
+            return null;
+        }
+
+        $depth = 0;
+        $length = \strlen($expr);
+        $inQuote = false;
+        $quoteChar = '';
+
+        for ($i = $openParenPos; $i < $length; ++$i) {
+            $char = $expr[$i];
+
+            if ('\\' === $char && $inQuote && isset($expr[$i + 1])) {
+                ++$i;
+                continue;
+            }
+
+            if ('"' === $char || "'" === $char) {
+                if (!$inQuote) {
+                    $inQuote = true;
+                    $quoteChar = $char;
+                } elseif ($quoteChar === $char) {
+                    $inQuote = false;
+                    $quoteChar = '';
+                }
+
+                continue;
+            }
+
+            if ($inQuote) {
+                continue;
+            }
+
+            if ('(' === $char) {
+                ++$depth;
+            } elseif (')' === $char) {
+                --$depth;
+                if (0 === $depth) {
+                    return substr($expr, $openParenPos + 1, $i - $openParenPos - 1);
+                }
+            }
+        }
+
+        return null;
     }
 
     private static function validateUnicodeEscape(array $chars, int $index, int $position): void

@@ -163,12 +163,6 @@ final class JsonCrawler implements JsonCrawlerInterface
     private function evaluate(JsonPath $query, bool $wholeDocument = false): array
     {
         try {
-            if ($this->isComplexBracketExpression($query)) {
-                preg_match('/^\$\[([^\[\]]+)]$/', $query, $matches);
-
-                return $this->evaluateBracket($matches[1], $this->getDocument());
-            }
-
             $tokens = JsonPathTokenizer::tokenize($query);
 
             if ($wholeDocument || !\is_resource($this->raw)) {
@@ -269,20 +263,6 @@ final class JsonCrawler implements JsonCrawlerInterface
         }
 
         return $count;
-    }
-
-    private function isComplexBracketExpression(JsonPath $query): bool
-    {
-        if (!preg_match('/^\$\[([^\[\]]+)]$/', (string) $query, $matches)) {
-            return false;
-        }
-
-        $bracketContent = $matches[1];
-        if (!str_contains($bracketContent, ',') || !str_contains($bracketContent, '?')) {
-            return false;
-        }
-
-        return $this->isValidMixedBracketExpression($bracketContent);
     }
 
     private function evaluateTokensOnDecodedData(array $tokens, mixed $data): array
@@ -946,9 +926,8 @@ final class JsonCrawler implements JsonCrawlerInterface
     {
         $argList = [];
         $nodelistSizes = [];
-        if ($args = trim($args)) {
-            $args = JsonPathUtils::parseCommaSeparatedValues($args);
-            foreach ($args as $arg) {
+        if ('' !== $args = trim($args)) {
+            foreach (JsonPathUtils::parseCommaSeparatedValues($args) as $arg) {
                 $arg = trim($arg);
                 if (str_starts_with($arg, '$')) { // special handling for absolute paths
                     [$argList[], $nodelistSizes[]] = $this->evaluateAbsoluteQuery($arg);

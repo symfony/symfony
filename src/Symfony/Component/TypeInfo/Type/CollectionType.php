@@ -54,7 +54,8 @@ class CollectionType extends Type implements WrappingTypeInterface
 
             $keyType = $this->getCollectionKeyType();
 
-            if (!$keyType instanceof BuiltinType || TypeIdentifier::INT !== $keyType->getTypeIdentifier()) {
+            // a refined integer, such as "int<0, 1>", would go unchecked, as lists skip their key checks
+            if (!$keyType instanceof BuiltinType || BuiltinType::class !== $keyType::class || TypeIdentifier::INT !== $keyType->getTypeIdentifier()) {
                 throw new InvalidArgumentException(\sprintf('"%s" is not a valid list key type.', (string) $keyType));
             }
         } elseif ($type instanceof GenericType && $type->getWrappedType() instanceof BuiltinType && TypeIdentifier::ARRAY === $type->getWrappedType()->getTypeIdentifier()) {

@@ -40,6 +40,14 @@ class CollectionTypeTest extends TestCase
         new CollectionType(Type::generic(Type::builtin(TypeIdentifier::ARRAY), Type::string(), Type::bool()), isList: true);
     }
 
+    public function testCannotConstructListWithIntRangeKeyType()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('"int<0, 1>" is not a valid list key type.');
+
+        new CollectionType(Type::generic(Type::builtin(TypeIdentifier::ARRAY), Type::intRange(0, 1), Type::string()), true);
+    }
+
     public function testIsList()
     {
         $type = new CollectionType(Type::generic(Type::builtin(TypeIdentifier::ARRAY), Type::bool()));

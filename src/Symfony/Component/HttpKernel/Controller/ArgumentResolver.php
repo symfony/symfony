@@ -18,6 +18,7 @@ use Symfony\Component\HttpKernel\Controller\ArgumentResolver\DefaultValueResolve
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\RequestAttributeValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\RequestValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\SessionValueResolver;
+use Symfony\Component\HttpKernel\Controller\ArgumentResolver\TraceableValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\VariadicValueResolver;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadataFactory;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadataFactoryInterface;
@@ -82,7 +83,7 @@ final class ArgumentResolver implements ArgumentResolverInterface
 
             $valueResolverExceptions = [];
             foreach ($argumentValueResolvers as $name => $resolver) {
-                if (isset($disabledResolvers[\is_int($name) ? $resolver::class : $name])) {
+                if (isset($disabledResolvers[\is_int($name) ? ($resolver instanceof TraceableValueResolver ? $resolver->getDecoratedResolver() : $resolver)::class : $name])) {
                     continue;
                 }
 

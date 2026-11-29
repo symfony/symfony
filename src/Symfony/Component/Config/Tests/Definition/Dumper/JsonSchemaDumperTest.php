@@ -583,6 +583,10 @@ class JsonSchemaDumperTest extends TestCase
         $types = (new JsonSchemaDumper(parameterSchemas: [$param]))->getAllDefs()['types'];
         $this->assertSame(['anyOf' => [['type' => 'boolean'], $param]], $types['boolean']);
         $this->assertSame(['anyOf' => [['type' => 'integer'], $param]], $types['integer']);
+        $this->assertSame(['anyOf' => [['type' => 'array'], $param]], $types['array']);
+        $this->assertSame(['anyOf' => [['type' => ['array', 'null']], $param]], $types['array_null']);
+        $this->assertSame(['anyOf' => [['type' => ['object', 'array'], 'maxItems' => 0], $param]], $types['object']);
+        $this->assertSame(['anyOf' => [['type' => ['object', 'array', 'null'], 'maxItems' => 0], $param]], $types['object_null']);
     }
 
     public function testExampleConfiguration()

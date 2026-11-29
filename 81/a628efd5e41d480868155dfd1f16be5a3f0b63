@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-29T17:37:36Z
+
+Thanks for the PR. The same bug exists on 7.4, so I retargeted the PR to 7.4 and pushed the fix rebased on that branch.
+
+I also extended the fix to commas inside parentheses. This way, `$.a[?@>1,,0]` is rejected too, and `$.o[?match(@.s, "a.*"),1]` returns the matching item and index 1 instead of nothing.

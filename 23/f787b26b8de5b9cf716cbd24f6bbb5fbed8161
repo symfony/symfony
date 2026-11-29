@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-29T17:29:22Z
+
+Thank you @cestercian. The same reset exists on 7.4 for CSS files: `importmap:require jquery-ui/themes/base/all.css` misses the 19 stylesheets imported by `base.css`, because the images of `theme.css` reset the queue. Two CSS files that import each other also make the command loop forever there. So I moved the PR to 7.4 with CSS-based tests. Your JS tests will come back when merging up to 8.2.

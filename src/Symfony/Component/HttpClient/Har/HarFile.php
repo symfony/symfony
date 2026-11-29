@@ -190,7 +190,6 @@ final class HarFile
             'http_code' => $entry['response']['status'],
             'http_method' => $entry['request']['method'],
             'response_headers' => [],
-            'start_time' => strtotime($entry['startedDateTime']),
             'url' => $entry['request']['url'],
         ];
 

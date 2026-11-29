@@ -542,6 +542,10 @@ final class JsonCrawler implements JsonCrawlerInterface
         if (str_contains($expr, ',')) {
             $parts = JsonPathUtils::parseCommaSeparatedValues($expr);
 
+            if (\in_array('', $parts, true)) {
+                throw new JsonCrawlerException($expr, 'Expression cannot have empty selectors');
+            }
+
             $result = [];
 
             $allStringKeys = true;
@@ -944,6 +948,10 @@ final class JsonCrawler implements JsonCrawlerInterface
 
         if (null !== $expectedArgCount && \count($argStrings) !== $expectedArgCount) {
             throw new JsonCrawlerException($args, \sprintf('the JsonPath function "%s" requires exactly %d argument(s).', $name, $expectedArgCount));
+        }
+
+        if (\in_array('', $argStrings, true)) {
+            throw new JsonCrawlerException($args, \sprintf('the JsonPath function "%s" cannot have an empty argument.', $name));
         }
 
         // Parse and evaluate arguments
@@ -1540,6 +1548,10 @@ final class JsonCrawler implements JsonCrawlerInterface
 
         foreach ($parts as $part) {
             $part = trim($part);
+            if ('' === $part) {
+                throw new JsonCrawlerException($expr, 'Expression cannot have empty selectors');
+            }
+
             if (preg_match('/^\?/', $part)) {
                 $hasFilter = true;
                 // complete filter expression and not part of a comparison?

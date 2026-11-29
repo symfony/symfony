@@ -439,6 +439,10 @@ final class JsonPathTokenizer
             throw new InvalidJsonPathException(\sprintf('the JsonPath function "%s" requires exactly %d argument(s).', $functionName, $expectedArgCount), $position);
         }
 
+        if (\in_array('', $argStrings, true)) {
+            throw new InvalidJsonPathException(\sprintf('the JsonPath function "%s" cannot have an empty argument.', $functionName), $position);
+        }
+
         if ('count' === $functionName && isset($argStrings[0])) {
             $arg = trim($argStrings[0]);
             if (preg_match('/^(true|false|null|\d+(\.\d+)?([eE][+-]?\d+)?|\'[^\']*\'|"[^"]*")$/', $arg)) {

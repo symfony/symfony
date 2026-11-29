@@ -64,10 +64,14 @@ final class SocketStream extends AbstractStream
         return $this->host;
     }
 
-    public function setUnixSocket(string $path): void
+    /**
+     * @return $this
+     */
+    public function setUnixSocket(string $path): static
     {
         $this->unixSocket = $path;
-        $this->disableTls();
+
+        return $this->disableTls();
     }
 
     public function getUnixSocket(): ?string

@@ -100,6 +100,56 @@ class MemcachedSessionHandlerTest extends TestCase
         $this->assertTrue($this->storage->write('id', 'data'));
     }
 
+    public function testWriteSessionThatWasRead()
+    {
+        $this->memcached
+            ->expects($this->once())
+            ->method('get')
+            ->with(self::PREFIX.'id')
+            ->willReturn('data')
+        ;
+        $this->memcached
+            ->expects($this->never())
+            ->method('set')
+        ;
+        $this->memcached
+            ->expects($this->once())
+            ->method('replace')
+            ->with(self::PREFIX.'id', 'new data', $this->equalTo(self::TTL, 2))
+            ->willReturn(true)
+        ;
+
+        $this->assertSame('data', $this->storage->read('id'));
+        $this->assertTrue($this->storage->write('id', 'new data'));
+    }
+
+    public function testWriteDoesNotRecreateSessionDestroyedSinceRead()
+    {
+        $this->memcached
+            ->expects($this->once())
+            ->method('get')
+            ->with(self::PREFIX.'id')
+            ->willReturn('data')
+        ;
+        $this->memcached
+            ->expects($this->never())
+            ->method('set')
+        ;
+        $this->memcached
+            ->expects($this->once())
+            ->method('replace')
+            ->willReturn(false)
+        ;
+        $this->memcached
+            ->expects($this->once())
+            ->method('getResultCode')
+            ->willReturn(\Memcached::RES_NOTSTORED)
+        ;
+
+        $this->assertSame('data', $this->storage->read('id'));
+        $this->assertTrue($this->storage->write('id', 'new data'));
+    }
+
     public function testWriteSessionWithLargeTTL()
     {
         $this->memcached

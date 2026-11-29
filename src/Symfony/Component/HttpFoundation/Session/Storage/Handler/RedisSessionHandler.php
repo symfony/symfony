@@ -36,6 +36,11 @@ class RedisSessionHandler extends AbstractSessionHandler
     private $ttl;
 
     /**
+     * @var string|null The id of the session that existed when it was read
+     */
+    private $existingSessionId;
+
+    /**
      * List of available options:
      *  * prefix: The prefix to use for the keys in order to avoid collision on the Redis server
      *  * ttl: The time to live in seconds.
@@ -71,7 +76,10 @@ class RedisSessionHandler extends AbstractSessionHandler
      */
     protected function doRead(string $sessionId): string
     {
-        return $this->redis->get($this->prefix.$sessionId) ?: '';
+        $data = $this->redis->get($this->prefix.$sessionId) ?: '';
+        $this->existingSessionId = '' !== $data ? $sessionId : null;
+
+        return $data;
     }
 
     /**
@@ -79,9 +87,22 @@ class RedisSessionHandler extends AbstractSessionHandler
      */
     protected function doWrite(string $sessionId, string $data): bool
     {
-        $result = $this->redis->setEx($this->prefix.$sessionId, (int) ($this->ttl ?? \ini_get('session.gc_maxlifetime')), $data);
+        $ttl = (int) ($this->ttl ?? \ini_get('session.gc_maxlifetime'));
 
-        return $result && !$result instanceof ErrorInterface;
+        if ($sessionId !== $this->existingSessionId) {
+            $result = $this->redis->setEx($this->prefix.$sessionId, $ttl, $data);
+
+            return $result && !$result instanceof ErrorInterface;
+        }
+
+        // A session destroyed after it was read, for example by a concurrent logout, must not be recreated
+        if ($this->redis instanceof \Predis\ClientInterface) {
+            $result = $this->redis->set($this->prefix.$sessionId, $data, 'EX', $ttl, 'XX');
+        } else {
+            $result = $this->redis->set($this->prefix.$sessionId, $data, ['xx', 'ex' => $ttl]);
+        }
+
+        return !$result instanceof ErrorInterface;
     }
 
     /**
@@ -90,6 +111,10 @@ class RedisSessionHandler extends AbstractSessionHandler
     protected function doDestroy(string $sessionId): bool
     {
         static $unlink = true;
+
+        if ($sessionId === $this->existingSessionId) {
+            $this->existingSessionId = null;
+        }
 
         if ($unlink) {
             try {

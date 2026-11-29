@@ -140,6 +140,37 @@ class MongoDbSessionHandlerTest extends TestCase
         $this->assertTrue($this->storage->write('foo', 'bar'));
     }
 
+    public function testWriteDoesNotRecreateSessionThatWasRead()
+    {
+        $collection = $this->createMongoCollectionMock();
+
+        $this->mongo->expects($this->once())
+            ->method('selectCollection')
+            ->with($this->options['database'], $this->options['collection'])
+            ->willReturn($collection);
+
+        $collection->expects($this->once())
+            ->method('findOne')
+            ->willReturn([
+                $this->options['id_field'] => 'foo',
+                $this->options['expiry_field'] => new \MongoDB\BSON\UTCDateTime(),
+                $this->options['data_field'] => new \MongoDB\BSON\Binary('bar', \MongoDB\BSON\Binary::TYPE_OLD_BINARY),
+            ]);
+
+        $collection->expects($this->once())
+            ->method('updateOne')
+            ->willReturnCallback(function ($criteria, $updateData, $options) {
+                $this->assertEquals([$this->options['id_field'] => 'foo'], $criteria);
+                $this->assertEquals(['upsert' => false], $options);
+                $this->assertEquals('baz', $updateData['$set'][$this->options['data_field']]->getData());
+
+                return $this->createMock(\MongoDB\UpdateResult::class);
+            });
+
+        $this->assertSame('bar', $this->storage->read('foo'));
+        $this->assertTrue($this->storage->write('foo', 'baz'));
+    }
+
     public function testReplaceSessionData()
     {
         $collection = $this->createMongoCollectionMock();

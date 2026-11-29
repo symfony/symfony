@@ -152,6 +152,11 @@ class PdoSessionHandler extends AbstractSessionHandler
     private $sessionExpired = false;
 
     /**
+     * @var string|null The id of the session that existed when it was read
+     */
+    private $existingSessionId;
+
+    /**
      * Whether a transaction is active.
      *
      * @var bool
@@ -323,6 +328,10 @@ class PdoSessionHandler extends AbstractSessionHandler
      */
     protected function doDestroy(string $sessionId)
     {
+        if ($sessionId === $this->existingSessionId) {
+            $this->existingSessionId = null;
+        }
+
         // delete the record associated with this id
         $sql = "DELETE FROM $this->table WHERE $this->idCol = :id";
 
@@ -347,6 +356,13 @@ class PdoSessionHandler extends AbstractSessionHandler
         $maxlifetime = (int) \ini_get('session.gc_maxlifetime');
 
         try {
+            // A session destroyed after it was read, for example by a concurrent logout, must not be recreated
+            if ($sessionId === $this->existingSessionId) {
+                $this->getUpdateStatement($sessionId, $data, $maxlifetime)->execute();
+
+                return true;
+            }
+
             // We use a single MERGE SQL query when supported by the database.
             $mergeStmt = $this->getMergeStatement($sessionId, $data, $maxlifetime);
             if (null !== $mergeStmt) {
@@ -658,6 +674,7 @@ class PdoSessionHandler extends AbstractSessionHandler
             $this->unlockStatements[] = $this->doAdvisoryLock($sessionId);
         }
 
+        $this->existingSessionId = null;
         $selectSql = $this->getSelectSql();
         $selectStmt = $this->pdo->prepare($selectSql);
         $selectStmt->bindParam(':id', $sessionId, \PDO::PARAM_STR);
@@ -679,7 +696,10 @@ class PdoSessionHandler extends AbstractSessionHandler
                     return '';
                 }
 
-                return \is_resource($sessionRows[0][0]) ? stream_get_contents($sessionRows[0][0]) : $sessionRows[0][0];
+                $data = \is_resource($sessionRows[0][0]) ? stream_get_contents($sessionRows[0][0]) : $sessionRows[0][0];
+                $this->existingSessionId = '' !== $data ? $sessionId : null;
+
+                return $data;
             }
 
             if (null !== $insertStmt) {

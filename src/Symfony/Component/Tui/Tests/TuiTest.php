@@ -76,7 +76,7 @@ class TuiTest extends TestCase
 
     public function testAllReturnsTheWidgetsAddedToTheRoot()
     {
-        $tui = new Tui(terminal: new VirtualTerminal());
+        $tui = new Tui(null, new VirtualTerminal());
 
         $this->assertSame([], $tui->all());
 

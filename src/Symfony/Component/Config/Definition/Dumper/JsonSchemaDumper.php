@@ -56,7 +56,7 @@ final class JsonSchemaDumper
     private bool $inListItem = false;
 
     /**
-     * @param array<array<string, mixed>>             $parameterSchemas additional JSON Schema fragments included as anyOf options for scalar nodes
+     * @param array<array<string, mixed>>             $parameterSchemas additional JSON Schema fragments included as anyOf options for scalar and structural nodes
      * @param (\Closure(string $alias): ?string)|null $resolveAlias     returns the "$ref" pointer to the schema of the configuration rooted at the given name, or null when unknown
      */
     public function __construct(
@@ -471,6 +471,8 @@ final class JsonSchemaDumper
             return self::PARAMETERIZABLE_DEFS;
         }
 
-        return array_map(fn ($def) => ['anyOf' => [$def, ...$this->parameterSchemas]], self::PARAMETERIZABLE_DEFS);
+        $structuralDefs = array_intersect_key(self::STRUCTURAL_DEFS, array_flip(['array', 'array_null', 'object', 'object_null']));
+
+        return array_map(fn ($def) => ['anyOf' => [$def, ...$this->parameterSchemas]], [...self::PARAMETERIZABLE_DEFS, ...$structuralDefs]);
     }
 }

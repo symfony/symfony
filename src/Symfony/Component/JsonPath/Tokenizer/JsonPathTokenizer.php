@@ -44,6 +44,7 @@ final class JsonPathTokenizer
         $inBracket = false;
         $bracketDepth = 0;
         $inFilter = false;
+        $filterStart = 0;
         $inQuote = false;
         $quoteChar = '';
         $filterParenthesisDepth = 0;
@@ -170,7 +171,7 @@ final class JsonPathTokenizer
                     }
 
                     // validate filter expressions
-                    if (str_starts_with($current, '?')) {
+                    if ($inFilter) {
                         if ($filterParenthesisDepth > 0) {
                             throw new InvalidJsonPathException('unclosed parenthesis.', $position);
                         }
@@ -179,7 +180,7 @@ final class JsonPathTokenizer
                             throw new InvalidJsonPathException('unclosed bracket.', $position);
                         }
 
-                        self::validateFilterExpression($current, $position);
+                        self::validateFilterExpression(substr($current, $filterStart), $position);
                     }
 
                     $tokens[] = new JsonPathToken(TokenType::Bracket, $current);
@@ -193,11 +194,12 @@ final class JsonPathTokenizer
             }
 
             if ('?' === $char && $inBracket && !$inFilter) {
-                if ('' !== trim($current)) {
+                if ('' !== ($selectors = trim($current)) && !str_ends_with($selectors, ',')) {
                     throw new InvalidJsonPathException('unexpected characters before filter expression.', $position);
                 }
 
-                $current = '?';
+                $filterStart = \strlen($selectors);
+                $current = $selectors.'?';
                 $inFilter = true;
                 $filterParenthesisDepth = 0;
                 $filterBracketDepth = 0;
@@ -432,7 +434,7 @@ final class JsonPathTokenizer
             return;
         }
 
-        $argStrings = ($args = trim($args)) ? JsonPathUtils::parseCommaSeparatedValues($args) : [];
+        $argStrings = '' !== ($args = trim($args)) ? JsonPathUtils::parseCommaSeparatedValues($args) : [];
         $expectedArgCount = self::RFC9535_FUNCTION_ARITY[$functionName];
 
         if (\count($argStrings) !== $expectedArgCount) {
@@ -443,7 +445,7 @@ final class JsonPathTokenizer
             throw new InvalidJsonPathException(\sprintf('the JsonPath function "%s" cannot have an empty argument.', $functionName), $position);
         }
 
-        if ('count' === $functionName && isset($argStrings[0])) {
+        if (('count' === $functionName || 'value' === $functionName) && isset($argStrings[0])) {
             $arg = trim($argStrings[0]);
             if (preg_match('/^(true|false|null|\d+(\.\d+)?([eE][+-]?\d+)?|\'[^\']*\'|"[^"]*")$/', $arg)) {
                 throw new InvalidJsonPathException(\sprintf('the JsonPath function "%s" requires a query argument, not a literal.', $functionName), $position);

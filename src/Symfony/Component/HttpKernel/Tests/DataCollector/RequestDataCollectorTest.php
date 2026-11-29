@@ -29,8 +29,13 @@ use Symfony\Component\HttpKernel\Controller\ControllerResolverInterface;
 use Symfony\Component\HttpKernel\DataCollector\RequestDataCollector;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Component\HttpKernel\EventListener\ProfilerListener;
+use Symfony\Component\HttpKernel\EventListener\SessionListener;
 use Symfony\Component\HttpKernel\HttpKernel;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\HttpKernel\Profiler\Profiler;
+use Symfony\Component\HttpKernel\Profiler\ProfilerStorageInterface;
 use Symfony\Component\HttpKernel\Tests\Fixtures\DataCollector\DummyController;
 
 class RequestDataCollectorTest extends TestCase
@@ -300,6 +305,45 @@ class RequestDataCollectorTest extends TestCase
         $this->assertSame(self::class, $class = $trace[1]['class']);
 
         $this->assertSame(\sprintf('%s:%s', $class, $line), $usages[0]['name']);
+    }
+
+    public function testItCollectsTheSessionSavedBeforeTheProfiler()
+    {
+        $collector = new RequestDataCollector();
+        $profiler = new Profiler($this->createStub(ProfilerStorageInterface::class));
+        $profiler->add($collector);
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber($collector);
+        $dispatcher->addSubscriber(new SessionListener());
+        $dispatcher->addSubscriber(new ProfilerListener($profiler, new RequestStack()));
+        $dispatcher->addListener(KernelEvents::RESPONSE, static fn (ResponseEvent $event) => $event->getRequest()->getSession()->getFlashBag()->add('notice', 'baz'), -998);
+
+        $request = $this->createRequestWithSession();
+        $request->getSession()->set('foo', 'bar');
+
+        $dispatcher->dispatch(new ResponseEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST, $this->createResponse()), KernelEvents::RESPONSE);
+        $collector->lateCollect();
+
+        $this->assertFalse($request->getSession()->isStarted());
+        $this->assertSame('bar', $collector->getSessionAttributes()['foo']->getValue());
+        $this->assertSame(['baz'], $collector->getFlashes()['notice']->getValue(true));
+        $this->assertArrayHasKey('Created', $collector->getSessionMetadata());
+    }
+
+    public function testItDoesNotReportItsOwnSessionReadsAsUsages()
+    {
+        $collector = new RequestDataCollector();
+        $request = $this->createRequest();
+        $request->setSession(new Session(new MockArraySessionStorage(), null, null, $collector->collectSessionUsage(...)));
+        $request->getSession()->start();
+        $collector->reset();
+
+        $collector->onKernelResponse(new ResponseEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST, $this->createResponse()));
+        $collector->collect($request, $this->createResponse());
+        $collector->lateCollect();
+
+        $this->assertCount(0, $collector->getSessionUsages());
     }
 
     public function testStatelessCheck()

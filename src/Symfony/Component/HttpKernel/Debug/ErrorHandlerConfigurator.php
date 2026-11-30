@@ -55,11 +55,18 @@ class ErrorHandlerConfigurator
     public function configure(ErrorHandler $handler): void
     {
         if (method_exists($handler, 'configure')) {
-            $throwErrors = match ($this->throwAt) {
-                -1, \E_ALL => true,
-                0 => false,
-                default => null,
-            };
+            $throwErrors = null;
+            if (null !== $this->throwAt) {
+                $all = \E_ALL & ~(\E_DEPRECATED | \E_USER_DEPRECATED | \E_ERROR | \E_PARSE | \E_CORE_ERROR | \E_COMPILE_ERROR);
+                $throwErrors = match (($this->throwAt | \E_RECOVERABLE_ERROR | \E_USER_ERROR) & $all) {
+                    \E_RECOVERABLE_ERROR | \E_USER_ERROR => false,
+                    $all => true,
+                    default => null,
+                };
+                if (null === $throwErrors) {
+                    trigger_deprecation('symfony/http-kernel', '8.3', 'Setting the "debug.error_handler.throw_at" parameter to a bit field that throws only some PHP errors is deprecated, use the "framework.php_errors.throw" option instead.');
+                }
+            }
             $previousScream = ($this->logger || $this->deprecationLogger) && $this->scope && !$this->scream ? $handler->screamAt(0) : null;
             $handler->configure($this->logger, $this->deprecationLogger, $this->scope, $throwErrors, $this->levels);
             if ($this->logger || $this->deprecationLogger) {

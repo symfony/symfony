@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Deprecate setting the `debug.error_handler.throw_at` parameter to a bit field that throws only some PHP errors
+
 8.2
 ---
 

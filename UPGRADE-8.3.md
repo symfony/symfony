@@ -75,3 +75,10 @@ ErrorHandler
    Configure logging before installing this callback.
 
    In 8.x, this also disables PHP error loggers for fatal errors and severities that are converted to exceptions.
+
+Process
+-------
+
+ * A process that has no input now gets the null device as standard input, instead of a pipe that is closed right away.
+   Commands that check whether their standard input is a pipe can behave differently.
+   Call `setInput('')` to keep the pipe

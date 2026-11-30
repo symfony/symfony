@@ -1269,6 +1269,7 @@ class Process implements \IteratorAggregate
      * Sets the input.
      *
      * This content will be passed to the underlying process standard input.
+     * Without input, the standard input of the process is the null device.
      *
      * @param string|resource|\Traversable|self|null $input The content
      *

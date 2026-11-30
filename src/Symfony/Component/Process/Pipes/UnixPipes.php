@@ -73,7 +73,7 @@ class UnixPipes extends AbstractPipes
             $nullstream = fopen('/dev/null', 'c');
 
             return [
-                ['pipe', 'r'],
+                $this->getInputDescriptor(),
                 $nullstream,
                 $nullstream,
             ];
@@ -96,7 +96,7 @@ class UnixPipes extends AbstractPipes
         }
 
         return [
-            ['pipe', 'r'],
+            $this->getInputDescriptor(),
             ['pipe', 'w'], // stdout
             ['pipe', 'w'], // stderr
         ];

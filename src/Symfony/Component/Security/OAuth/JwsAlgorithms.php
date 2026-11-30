@@ -42,7 +42,7 @@ use Symfony\Component\Security\OAuth\Exception\InvalidArgumentException;
 final class JwsAlgorithms
 {
     /**
-     * The asymmetric algorithms, the ones the OIDC signature verifier accepts on the way in.
+     * The asymmetric algorithms.
      *
      * A DPoP proof is signed with one of them, RFC 9449, Section 4.2 excluding symmetric
      * algorithms, and so is a "private_key_jwt" client assertion.

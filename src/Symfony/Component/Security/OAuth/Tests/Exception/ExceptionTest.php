@@ -15,7 +15,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Security\OAuth\Exception\ExceptionInterface;
 use Symfony\Component\Security\OAuth\Exception\InvalidArgumentException;
-use Symfony\Component\Security\OAuth\Exception\InvalidTokenResponseException;
 use Symfony\Component\Security\OAuth\Exception\LogicException;
 
 class ExceptionTest extends TestCase
@@ -34,6 +33,5 @@ class ExceptionTest extends TestCase
     {
         yield [InvalidArgumentException::class, \InvalidArgumentException::class];
         yield [LogicException::class, \LogicException::class];
-        yield [InvalidTokenResponseException::class, \RuntimeException::class];
     }
 }

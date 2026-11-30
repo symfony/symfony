@@ -147,6 +147,57 @@ class ErrorHandlerConfiguratorTest extends TestCase
         $handler->handleError(\E_WARNING, 'Warning', __FILE__, __LINE__);
     }
 
+    public function testConfigureEquivalentThrownErrorsDoNotUseLegacyConfiguration()
+    {
+        if (!method_exists(ErrorHandler::class, 'configure')) {
+            $this->markTestSkipped('The error handler does not support configure().');
+        }
+
+        $handler = new class extends ErrorHandler {
+            public function throwAt(int $levels, bool $replace = false): int
+            {
+                throw new \LogicException('Legacy thrown-error configuration was called.');
+            }
+        };
+        $fatalErrors = \E_ERROR | \E_PARSE | \E_CORE_ERROR | \E_COMPILE_ERROR | \E_USER_ERROR | \E_RECOVERABLE_ERROR;
+
+        (new ErrorHandlerConfigurator(null, \E_ALL, $fatalErrors))->configure($handler);
+
+        $this->assertFalse($handler->handleError(\E_WARNING, 'Warning', __FILE__, __LINE__));
+    }
+
+    public function testConfigureMasksThatThrowEveryErrorDoNotUseLegacyConfiguration()
+    {
+        if (!method_exists(ErrorHandler::class, 'configure')) {
+            $this->markTestSkipped('The error handler does not support configure().');
+        }
+
+        $handler = new class extends ErrorHandler {
+            public function throwAt(int $levels, bool $replace = false): int
+            {
+                throw new \LogicException('Legacy thrown-error configuration was called.');
+            }
+        };
+
+        (new ErrorHandlerConfigurator(null, \E_ALL, \E_ALL & ~\E_DEPRECATED))->configure($handler);
+
+        $this->expectException(\ErrorException::class);
+        $handler->handleError(\E_WARNING, 'Warning', __FILE__, __LINE__);
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testConfigurePartialThrownErrorsIsDeprecated()
+    {
+        if (!method_exists(ErrorHandler::class, 'configure')) {
+            $this->markTestSkipped('The error handler does not support configure().');
+        }
+
+        $this->expectUserDeprecationMessage('Since symfony/http-kernel 8.3: Setting the "debug.error_handler.throw_at" parameter to a bit field that throws only some PHP errors is deprecated, use the "framework.php_errors.throw" option instead.');
+
+        (new ErrorHandlerConfigurator(null, \E_ALL, \E_ALL & ~\E_NOTICE))->configure(new ErrorHandler());
+    }
+
     #[Group('legacy')]
     #[IgnoreDeprecations]
     public function testConfigureKeepsTheLoggersSetOnTheHandler()

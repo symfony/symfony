@@ -210,7 +210,8 @@ class ErrorHandler
      * Diagnostic collection is configured only when a logger is provided.
      * Previously enabled silenced-error collection is preserved in 8.x.
      *
-     * @param array|int|null $levels An array map of E_* to LogLevel::* or an integer bit field of E_* constants
+     * @param bool|null      $throwErrors Whether PHP errors throw exceptions
+     * @param array|int|null $levels      An array map of E_* to LogLevel::* or an integer bit field of E_* constants
      */
     public function configure(?LoggerInterface $logger = null, ?LoggerInterface $deprecationLogger = null, bool $debug = false, ?bool $throwErrors = null, array|int|null $levels = \E_ALL): void
     {

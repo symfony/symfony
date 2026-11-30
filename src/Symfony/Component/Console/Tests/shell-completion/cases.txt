@@ -98,12 +98,14 @@ all|app demo:file 'fi|file a.txt;file_b.yaml
 # bash-completion quotes the word before listing the paths. bash only removes
 # these quotes while readline completes a line, which the driver does not do.
 zsh,fish|app demo:file |dir one/;dir2/;file a.txt;file_b.yaml
+zsh,fish|app demo:file --template |default;dir one/;dir2/;file_b.yaml
 zsh,fish|app demo:file "fi|file a.txt;file_b.yaml
 all|app demo:file --dir |dir one/;dir2/
 all|app demo:file --dir d|dir one/;dir2/
 all|app demo:file -d d|dir one/;dir2/
 all|app demo:file --dir f|
-all|app demo:file --template |default;dir one/;dir2/;file_b.yaml
+all|app demo:file --template d|default;dir one/;dir2/
+all|app demo:file --template fi|file_b.yaml
 all|app demo:file --template dir2/|dir2/x.twig
 all|app demo:file --template dir2/x|dir2/x.twig
 all|app demo:file --template dir2/no|

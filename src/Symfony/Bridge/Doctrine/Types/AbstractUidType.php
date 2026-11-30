@@ -90,11 +90,11 @@ abstract class AbstractUidType extends Type
 
     private function throwInvalidType(mixed $value): never
     {
-        throw InvalidType::new($value, $this->getName(), ['null', 'string', AbstractUid::class]);
+        throw InvalidType::new($value, static::class, ['null', 'string', AbstractUid::class]);
     }
 
     private function throwValueNotConvertible(mixed $value, \Throwable $previous): never
     {
-        throw ValueNotConvertible::new($value, $this->getName(), null, $previous);
+        throw ValueNotConvertible::new($value, static::class, null, $previous);
     }
 }

@@ -257,7 +257,8 @@ class BinaryFileResponse extends Response
                     }
                 }
             } else {
-                $this->headers->set($type, $path);
+                // mod_xsendfile and lighttpd URL-decode the path
+                $this->headers->set($type, strtr(rawurlencode($path), ['%2F' => '/', '%5C' => '\\']));
                 $this->maxlen = 0;
             }
         } elseif ($request->headers->has('Range') && $request->isMethod('GET')) {

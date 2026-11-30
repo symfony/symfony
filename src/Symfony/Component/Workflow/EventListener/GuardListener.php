@@ -85,10 +85,16 @@ class GuardListener
             ];
         }
 
+        $roleNames = $token->getRoleNames();
+
+        if (null !== $this->roleHierarchy) {
+            $roleNames = $this->roleHierarchy->getReachableRoleNames($roleNames);
+        }
+
         return $variables + [
             'token' => $token,
             'user' => $token->getUser(),
-            'role_names' => $this->roleHierarchy->getReachableRoleNames($token->getRoleNames()),
+            'role_names' => $roleNames,
         ];
     }
 }

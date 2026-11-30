@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-30T20:12:40Z
+
+I removed the `[BC BREAK]` prefix, since the `@return` type of `getSubscribedEvents()` already allowed this shape.

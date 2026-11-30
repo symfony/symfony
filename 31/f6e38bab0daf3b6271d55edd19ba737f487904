@@ -1,0 +1,76 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-29T21:15:32Z
+
+Genuine question: who needs this? Please tell now or never :)
+
+---------------------------------------------------------------------------
+
+by whoalin1 at 2026-11-29T21:24:30Z
+
+Applications that already configure a custom error threshold through `framework.php_errors.throw` / `debug.error_handler.throw_at` need this, for example `E_ALL & ~E_DEPRECATED` to keep most errors exceptional while excluding deprecations.
+
+With the current 8.3 code, the framework itself calls the deprecated `throwAt()` on every boot for that supported configuration. The application cannot avoid that deprecation without dropping the custom threshold or suppressing deprecation notices. Accepting the bitmask in `configure()` preserves the documented configuration through the non-deprecated API.
+
+If you prefer keeping `configure()` boolean-only, the alternative would be a non-deprecated internal path for the configurator, but that would leave no public replacement for custom thresholds.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-29T21:30:49Z
+
+Deprecation are never thrown - if they are in 8.3 that's a bug. My question is not asking for a generic answer: what are the actual use cases people have today?
+
+---------------------------------------------------------------------------
+
+by whoalin1 at 2026-11-29T21:35:48Z
+
+I do not have a verified real-world application using a custom bitmask today, and I do not want to invent demand.
+
+The concrete case I can point to is the existing documented configuration surface itself: `framework.php_errors.throw` accepts an `error_reporting` bitmask, and in 8.3 any value other than `-1`/`E_ALL`/`0` makes the framework call the deprecated `throwAt()` internally. If arbitrary bitmasks are not a use case Symfony wants to keep, then I agree `configure()` should stay boolean-only. The narrower compatibility fix would then be either a non-deprecated internal path for the existing config parameter or an explicit deprecation/narrowing of that configuration, rather than expanding the public API.
+
+---------------------------------------------------------------------------
+
+by whoalin1 at 2026-11-29T23:28:36Z
+
+I found one concrete public use case: [GLPI sets `debug.error_handler.throw_at` to `ErrorHandler::FATAL_ERRORS`](https://github.com/glpi-project/glpi/blob/master/dependency_injection/services.php) specifically “to prevent low level errors (e.g. warning) to be converted to exception in dev environment”.
+
+A small public-code sample I checked mostly uses `-1`/`0`, so I cannot claim this is common, but GLPI is a real application relying on a custom bitmask through the documented configuration surface.
+
+---------------------------------------------------------------------------
+
+by whoalin1 at 2026-11-30T01:58:25Z
+
+Retriggered CI with a tree-identical amend (`a009c463e9f9e95ba42679a223f3f218d880fb57`). There is no code change; the only failing check was the Windows Chocolatey/memurai installation failing externally with a 504 Gateway Timeout.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-30T12:50:55Z
+
+Thanks for digging! I checked what GLPI's mask does: `false` gives the same result.
+
+`doThrowAt()` always adds `E_USER_ERROR` and `E_RECOVERABLE_ERROR`, and removes the deprecations. The other levels of `FATAL_ERRORS` (`E_ERROR`, `E_PARSE`, `E_CORE_ERROR`, `E_COMPILE_ERROR`) never reach an error handler: `handleFatalError()` deals with them at shutdown, whatever the setting. So `FATAL_ERRORS` throws the same two levels as `0`. It's the same for your first example: `E_ALL & ~E_DEPRECATED` behaves like `E_ALL`.
+
+So I'd rather keep `configure()` boolean, and turn the bitmask into what it does in `ErrorHandlerConfigurator`:
+
+```php
+$all = \E_ALL & ~(\E_DEPRECATED | \E_USER_DEPRECATED | \E_ERROR | \E_PARSE | \E_CORE_ERROR | \E_COMPILE_ERROR);
+$throwErrors = match (($this->throwAt | \E_RECOVERABLE_ERROR | \E_USER_ERROR) & $all) {
+    \E_RECOVERABLE_ERROR | \E_USER_ERROR => false,
+    $all => true,
+    default => null,
+};
+```
+
+Only a mask that is really partial would then need a deprecation, with a message about the `debug.error_handler.throw_at` parameter. WDYT?
+
+---------------------------------------------------------------------------
+
+by whoalin1 at 2026-11-30T16:35:58Z
+
+Implemented the suggested boolean normalization in `82b01470`: `configure()` is boolean-only again, masks equivalent to `true`/`false` are translated in `ErrorHandlerConfigurator`, and genuinely partial masks keep legacy behavior with a deprecation naming `debug.error_handler.throw_at`. Validation: PHP 8.3 harness covering fatal-only, zero, all, and partial masks passed; syntax checks passed. Full PHPUnit is left to CI because the sparse local checkout lacks the root dependency set.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-30T17:03:26Z
+
+Thanks! I squashed the commits and pointed the deprecation to `framework.php_errors.throw`, since the parameter is an integer. I also added the CHANGELOG and UPGRADE notes, and tests for a mask that throws everything and for the deprecation.

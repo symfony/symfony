@@ -231,7 +231,7 @@ final class JsonSchemaDumper
             }
 
             if ($node->hasDefaultValue() && !($node instanceof ArrayNode && [] === $node->getDefaultValue())) {
-                $schema['default'] = $node->getDefaultValue();
+                $schema['default'] = $this->dumpDefaultValue($node->getDefaultValue());
             }
 
             if ($node->getInfo()) {
@@ -462,6 +462,19 @@ final class JsonSchemaDumper
         }
 
         return $schema;
+    }
+
+    private function dumpDefaultValue(mixed $value): mixed
+    {
+        if (\is_array($value)) {
+            return array_map($this->dumpDefaultValue(...), $value);
+        }
+
+        if ($value instanceof \UnitEnum && !$value instanceof \BackedEnum) {
+            return \sprintf('!php/enum %s::%s', $value::class, $value->name);
+        }
+
+        return $value;
     }
 
     /** @return array<string, mixed> */

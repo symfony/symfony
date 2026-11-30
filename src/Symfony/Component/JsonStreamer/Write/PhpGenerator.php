@@ -183,12 +183,26 @@ final class PhpGenerator
         }
 
         if ($dataModelNode instanceof CompositeNode) {
+            $isUnionOfCollections = $this->isUnionOfCollections($dataModelNode);
+            $nodes = $dataModelNode->getNodes();
+
+            // int-keyed arrays are told apart from the other collections by being lists, so they are checked first
+            $checkLists = $isUnionOfCollections && array_filter($nodes, fn (DataModelNodeInterface $n): bool => $n instanceof CollectionNode && !$this->isList($n));
+            if ($checkLists) {
+                usort($nodes, fn (DataModelNodeInterface $a, DataModelNodeInterface $b): int => $this->isIntKeyedArray($b) <=> $this->isIntKeyedArray($a));
+            }
+
             $php = $this->flushYieldBuffer($context);
-            foreach ($dataModelNode->getNodes() as $i => $node) {
-                $php .= $this->line((0 === $i ? 'if' : '} elseif').' ('.$this->generateCompositeNodeItemCondition($node).') {', $context);
+            foreach ($nodes as $i => $node) {
+                $condition = $this->generateCompositeNodeItemCondition($node);
+                if ($checkLists && $this->isIntKeyedArray($node)) {
+                    $condition .= " && \\array_is_list({$node->getAccessor()})";
+                }
+
+                $php .= $this->line((0 === $i ? 'if' : '} elseif').' ('.$condition.') {', $context);
 
                 ++$context['indentation_level'];
-                $php .= $this->generateYields($node, $options, ['union_of_collections' => $this->isUnionOfCollections($dataModelNode)] + $context)
+                $php .= $this->generateYields($node, $options, ['union_of_collections' => $isUnionOfCollections] + $context)
                     .$this->flushYieldBuffer($context);
                 --$context['indentation_level'];
             }
@@ -601,6 +615,11 @@ final class PhpGenerator
     private function shouldCastToObject(DataModelNodeInterface $node): bool
     {
         return $node instanceof CollectionNode && $this->isDict($node) && !$this->canBeEncodedAsObject($node);
+    }
+
+    private function isIntKeyedArray(DataModelNodeInterface $node): bool
+    {
+        return $node instanceof CollectionNode && $node->getType()->isIdentifiedBy(TypeIdentifier::ARRAY) && $this->isList($node);
     }
 
     private function isUnionOfCollections(CompositeNode $node): bool

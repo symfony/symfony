@@ -131,6 +131,14 @@ class Command implements SignalableCommandInterface
         $this->ignoreValidationErrors = true;
     }
 
+    /**
+     * @internal
+     */
+    public function isIgnoringValidationErrors(): bool
+    {
+        return $this->ignoreValidationErrors;
+    }
+
     public function setApplication(?Application $application): void
     {
         $this->application = $application;

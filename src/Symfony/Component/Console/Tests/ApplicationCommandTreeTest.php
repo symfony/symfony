@@ -150,6 +150,50 @@ class ApplicationCommandTreeTest extends TestCase
         $this->assertTrue($this->runs['docker:compose:up']->getOption('detach'));
     }
 
+    public function testIgnoreValidationErrorsBypassesTreeOptionValidation()
+    {
+        $application = new Application();
+        $application->setAutoExit(false);
+        $application->setCatchExceptions(false);
+
+        $foo = new Command('foo');
+        $foo->ignoreValidationErrors();
+        $foo->setCode(function () {
+            $this->runs['foo'] = true;
+
+            return 0;
+        });
+        $application->addCommand($foo);
+        $application->addCommand((new Command('foo:bar'))->setCode(static fn () => 0));
+
+        $exitCode = $application->run(new ArgvInput(['cli.php', 'foo', '--filter', 'x']), new NullOutput());
+
+        $this->assertSame(0, $exitCode);
+        $this->assertTrue($this->runs['foo'] ?? false);
+    }
+
+    public function testIgnoreValidationErrorsBypassesTreeArgumentValidation()
+    {
+        $application = new Application();
+        $application->setAutoExit(false);
+        $application->setCatchExceptions(false);
+
+        $foo = new Command('foo');
+        $foo->ignoreValidationErrors();
+        $foo->setCode(function () {
+            $this->runs['foo'] = true;
+
+            return 0;
+        });
+        $application->addCommand($foo);
+        $application->addCommand((new Command('foo:bar'))->setCode(static fn () => 0));
+
+        $exitCode = $application->run(new ArgvInput(['cli.php', 'foo', 'tests/Browser']), new NullOutput());
+
+        $this->assertSame(0, $exitCode);
+        $this->assertTrue($this->runs['foo'] ?? false);
+    }
+
     public function testEachLevelParsesItsOwnOptions()
     {
         $application = $this->createTreeApplication();

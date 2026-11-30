@@ -1525,7 +1525,16 @@ class Application implements ResetInterface
             $definition->setIgnoreExtraArguments(true);
 
             $levelInput = null === $tokens ? clone $input : new ArgvInput(['', ...$tokens]);
-            $levelInput->bind($definition);
+            try {
+                $levelInput->bind($definition);
+            } catch (ExceptionInterface $e) {
+                if (!$node?->isIgnoringValidationErrors()) {
+                    throw $e;
+                }
+
+                // the node accepts invalid input: leave it to the regular, flat pipeline
+                break;
+            }
             $unparsed = $levelInput->getUnparsedTokens();
             $consumed = null === $tokens ? [] : \array_slice($tokens, 0, \count($tokens) - \count($unparsed));
 
@@ -1541,6 +1550,11 @@ class Application implements ResetInterface
 
             if (!$has && !$this->getTreeDescendants($childPath)) {
                 if (!$node?->getNativeDefinition()->getArguments()) {
+                    if ($node?->isIgnoringValidationErrors()) {
+                        // the node accepts invalid input: leave it to the regular, flat pipeline
+                        break;
+                    }
+
                     throw $this->createUnknownSegmentException($segment, $path);
                 }
 

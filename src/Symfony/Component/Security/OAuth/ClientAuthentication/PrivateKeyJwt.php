@@ -67,3 +67,7 @@ final class PrivateKeyJwt extends AbstractClientAssertion
         return 'private_key_jwt';
     }
 }
+
+if (!class_exists('Symfony\Component\Security\Http\OAuth2\ClientAuthentication\PrivateKeyJwt', false)) {
+    class_alias(PrivateKeyJwt::class, 'Symfony\Component\Security\Http\OAuth2\ClientAuthentication\PrivateKeyJwt');
+}

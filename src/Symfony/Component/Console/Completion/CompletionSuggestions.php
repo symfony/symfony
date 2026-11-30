@@ -23,6 +23,7 @@ final class CompletionSuggestions
     private array $valueSuggestions = [];
     private array $optionSuggestions = [];
     private ?string $pathSuggestion = null;
+    private array $pathExtensions = [];
 
     /**
      * Add a suggested value for an input option or argument.
@@ -85,13 +86,30 @@ final class CompletionSuggestions
     /**
      * Lets the shell complete file system paths, in addition to the suggested values.
      *
-     * Completion scripts installed by older versions of Symfony ignore it.
+     * Pass suffix patterns such as "*.twig" or "*.html.twig" to filter files.
+     * Directories are always suggested. Other patterns keep all paths available.
+     * Completion API version 2 suggests all paths and version 1 ignores path suggestions.
      *
      * @return $this
      */
-    public function suggestPaths(): static
+    public function suggestPaths(string ...$patterns): static
     {
+        if ('paths' === $this->pathSuggestion && !$this->pathExtensions) {
+            return $this;
+        }
+
         $this->pathSuggestion = 'paths';
+        $extensions = [];
+        foreach ($patterns as $pattern) {
+            // Only literal suffixes can be passed to the native completion of every shell.
+            if (!preg_match('/^\*\.([a-zA-Z0-9][a-zA-Z0-9_.+-]*)$/D', $pattern, $match)) {
+                $this->pathExtensions = [];
+
+                return $this;
+            }
+            $extensions[] = $match[1];
+        }
+        $this->pathExtensions = $extensions ? array_values(array_unique(array_merge($this->pathExtensions, $extensions))) : [];
 
         return $this;
     }
@@ -134,5 +152,13 @@ final class CompletionSuggestions
     public function getPathSuggestion(): ?string
     {
         return $this->pathSuggestion;
+    }
+
+    /**
+     * @return list<string> The file extensions to suggest, or an empty list for unrestricted paths
+     */
+    public function getPathExtensions(): array
+    {
+        return $this->pathExtensions;
     }
 }

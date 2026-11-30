@@ -30,8 +30,15 @@ function _sf_{{ COMMAND_NAME }}
 
     # the first line can ask to complete the paths or the directories along with the values
     set paths ""
+    set file_pattern ""
     if contains -- "$sfcomplete[1]" :paths :directories
         set paths $sfcomplete[1]
+        set -e sfcomplete[1]
+    else if string match -q ':files:*' -- "$sfcomplete[1]"
+        set paths :paths
+        set -l extensions (string split '|' -- (string sub -s 8 -- "$sfcomplete[1]"))
+        set -l alternatives (string join '|' -- (string escape --style=regex -- $extensions))
+        set file_pattern "(/|\\.($alternatives))\$"
         set -e sfcomplete[1]
     end
 
@@ -45,7 +52,9 @@ function _sf_{{ COMMAND_NAME }}
     set token (string sub -s (math (string length -- "$flag_prefix") + 1) -- "$token")
     if [ "$paths" = ":paths" ]
         for i in (complete -C"'' $token")
-            echo "$flag_prefix$i"
+            if test -z "$file_pattern"; or string match -qr -- "$file_pattern" (string split -f1 \t -- "$i")
+                echo "$flag_prefix$i"
+            end
         end
     else if [ "$paths" = ":directories" ]
         for i in (__fish_complete_directories "$token")

@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Allow `CompletionSuggestions::suggestPaths()` to filter files by suffix patterns such as `*.twig`
+
 8.2
 ---
 

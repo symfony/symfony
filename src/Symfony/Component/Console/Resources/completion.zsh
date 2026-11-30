@@ -79,6 +79,14 @@ _sf_{{ COMMAND_NAME }}() {
             files=(_directories)
             out="${out#:directories}"
             ;;
+        :files:*)
+            local header="${out%%$'\n'*}" extension
+            files=(_path_files -/)
+            for extension in "${(@s:|:)${header#:files:}}"; do
+                files+=(-g "*.${(b)extension}")
+            done
+            out="${out#"$header"}"
+            ;;
     esac
 
     while IFS='\n' read -r comp; do

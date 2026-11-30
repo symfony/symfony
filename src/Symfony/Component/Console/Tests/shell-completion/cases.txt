@@ -89,10 +89,10 @@ all|app demo:special 'x|x/y;x$y;x y;x"y;x'y;x`y;x*y;x&y;x\y;x(y);x!y;x#y;x=y
 all|app demo:special "x|x/y;x$y;x y;x"y;x'y;x`y;x*y;x&y;x\y;x(y);x!y;x#y;x=y
 
 # paths and directories completed by the shell. The cases run in a directory
-# containing "dir one/inner.txt", "dir2/x.twig", "file a.txt" and "file_b.yaml".
+# containing "dir one/inner.txt", "dir2/x.twig", "dir2/no.TWIG", "file a.txt" and "file_b.yaml".
 all|app demo:file fi|file a.txt;file_b.yaml
 all|app demo:file d|dir one/;dir2/
-all|app demo:file dir2/|dir2/x.twig
+all|app demo:file dir2/|dir2/no.TWIG;dir2/x.twig
 all|app demo:file file_b.yaml fi|file a.txt;file_b.yaml
 all|app demo:file 'fi|file a.txt;file_b.yaml
 # bash-completion quotes the word before listing the paths. bash only removes
@@ -103,6 +103,11 @@ all|app demo:file --dir |dir one/;dir2/
 all|app demo:file --dir d|dir one/;dir2/
 all|app demo:file -d d|dir one/;dir2/
 all|app demo:file --dir f|
+all|app demo:file --template |default;dir one/;dir2/;file_b.yaml
+all|app demo:file --template dir2/|dir2/x.twig
+all|app demo:file --template dir2/x|dir2/x.twig
+all|app demo:file --template dir2/no|
+all|app demo:file --template "file a|
 bash,fish|app demo:file --dir=d|--dir=dir one/;--dir=dir2/
 zsh|app demo:file --dir=d|dir one/;dir2/
 

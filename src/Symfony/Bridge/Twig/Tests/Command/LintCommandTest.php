@@ -228,14 +228,25 @@ class LintCommandTest extends TestCase
     }
 
     #[RequiresMethod(CompletionSuggestions::class, 'suggestPaths')]
-    public function testCompleteFilenames()
+    #[DataProvider('provideFilenamePatterns')]
+    public function testCompleteFilenames(array $patterns, array $extensions)
     {
-        $command = $this->createCommand();
+        $command = $this->createCommand($patterns);
         $input = CompletionInput::fromTokens(['lint:twig'], 1);
         $input->bind($command->getDefinition());
         $command->complete($input, $suggestions = new CompletionSuggestions());
 
         $this->assertSame('paths', $suggestions->getPathSuggestion());
+        if (method_exists($suggestions, 'getPathExtensions')) {
+            $this->assertSame($extensions, $suggestions->getPathExtensions());
+        }
+    }
+
+    public static function provideFilenamePatterns(): iterable
+    {
+        yield 'twig templates' => [['*.twig'], ['twig']];
+        yield 'custom suffixes' => [['template' => '*.html.twig', '*.tpl'], ['html.twig', 'tpl']];
+        yield 'regular expression' => [['/^template[0-9]/'], []];
     }
 
     private function createCommandTester(): CommandTester
@@ -243,13 +254,13 @@ class LintCommandTest extends TestCase
         return new CommandTester($this->createCommand());
     }
 
-    private function createCommand(): Command
+    private function createCommand(array $patterns = ['*.twig']): Command
     {
         $environment = new Environment(new FilesystemLoader(\dirname(__DIR__).'/Fixtures/templates/'));
         $options = ['deprecation_info' => new DeprecatedCallableInfo('foo/bar', '1.1')];
         $environment->addFilter(new TwigFilter('deprecated_filter', static fn ($v) => $v, $options));
 
-        $command = new LintCommand($environment);
+        $command = new LintCommand($environment, $patterns);
 
         $application = new Application();
         $application->addCommand($command);

@@ -193,6 +193,23 @@ class JsonStreamReaderTest extends TestCase
             $this->assertIsIterable($read);
             $this->assertSame([true, false], iterator_to_array($read));
         }, '[true, false]', Type::iterable(Type::bool(), Type::int()));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertSame([3 => true, 7 => false], $read);
+        }, '{"3": true, "7": false}', Type::array(Type::bool(), Type::int()));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertSame([true, false], $read);
+        }, '[true, false]', Type::array(Type::bool(), Type::int()));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertIsIterable($read);
+            $this->assertSame([3 => true, 7 => false], iterator_to_array($read));
+        }, '{"3": true, "7": false}', Type::iterable(Type::bool(), Type::int()));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertSame([5 => ['a', 'b'], 9 => [3 => 'c']], $read);
+        }, '{"5": ["a", "b"], "9": {"3": "c"}}', Type::array(Type::array(Type::string(), Type::int()), Type::int()));
     }
 
     public function testReadArrayShapeWithQuotedKey()
@@ -1060,6 +1077,7 @@ class JsonStreamReaderTest extends TestCase
         yield ['[{"dummies":[{"id":1,"id":2}]}]', Type::list(Type::object(DummyWithDummiesAndDummy::class))];
         yield ['[[{"id":1,"id":2}]]', Type::list(Type::list(Type::object(ClassicDummy::class)))];
         yield ['[{"left":{"id":1},"left":{"id":2}}]', Type::list(Type::dict(Type::object(ClassicDummy::class)))];
+        yield ['[{"3":{"id":1,"id":2}}]', Type::list(Type::array(Type::object(ClassicDummy::class), Type::int()))];
         yield ['[{"id":1,"id":2}]', Type::list(Type::nullable(Type::object(ClassicDummy::class)))];
         yield ['[{"dummies":{"first":{"id":1,"id":2}}}]', Type::list(Type::object(DummyWithGenericDummies::class))];
         yield ['[{"items":{"a":{"items":{"b":{"items":{},"items":{}}}}}}]', Type::list(Type::object(SelfReferencingDummyList::class))];

@@ -34,6 +34,69 @@ class PdoAdapterTest extends AbstractPdoAdapterTestCase
         $this->assertSame($pdo, (new \ReflectionMethod($cache, 'getConnection'))->invoke($cache));
     }
 
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
+    public function testLifetimeEndingAfter2038WithPostgreSQL()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $dsn = 'pgsql:host='.$host.';user=postgres;password=password';
+        $pdo = new \PDO($dsn);
+
+        try {
+            $pool = new PdoAdapter($dsn);
+            $pool->save($pool->getItem('long')->set('value')->expiresAfter(86400 * 365 * 20));
+            $pool->save($pool->getItem('short')->set('value')->expiresAfter(1));
+
+            sleep(2);
+
+            $this->assertTrue($pool->getItem('long')->isHit());
+            $this->assertTrue($pool->hasItem('long'));
+            $this->assertTrue($pool->prune());
+            $this->assertSame(1, (int) $pdo->query('SELECT COUNT(*) FROM cache_items')->fetchColumn());
+        } finally {
+            $pdo->exec('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    public function testLifetimeIsNotAddedToTimeOnPostgreSQL()
+    {
+        $pdo = new class('sqlite::memory:') extends \PDO {
+            public array $queries = [];
+
+            public function getAttribute(int $attribute): mixed
+            {
+                return \PDO::ATTR_DRIVER_NAME === $attribute ? 'pgsql' : parent::getAttribute($attribute);
+            }
+
+            public function prepare(string $query, array $options = []): \PDOStatement|false
+            {
+                $this->queries[] = $query;
+
+                return parent::prepare($query, $options);
+            }
+        };
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+
+        $pool = new PdoAdapter($pdo);
+        $pool->createTable();
+        $pool->save($pool->getItem('key')->set('value')->expiresAfter(1));
+
+        sleep(2);
+        $pdo->queries = [];
+
+        $this->assertFalse($pool->hasItem('key'));
+        $this->assertFalse($pool->getItem('key')->isHit());
+        $this->assertTrue($pool->prune());
+
+        $this->assertCount(4, $pdo->queries);
+        foreach ($pdo->queries as $query) {
+            $this->assertStringNotContainsString('item_lifetime + item_time', $query);
+        }
+    }
+
     public function testOptionsAreNotExposedInTrace()
     {
         if (!class_exists(\SensitiveParameterValue::class)) {

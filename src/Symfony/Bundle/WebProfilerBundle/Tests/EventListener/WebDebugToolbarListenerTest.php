@@ -17,16 +17,22 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\WebProfilerBundle\Csp\ContentSecurityPolicyHandler;
 use Symfony\Bundle\WebProfilerBundle\Csp\NonceGenerator;
 use Symfony\Bundle\WebProfilerBundle\EventListener\WebDebugToolbarListener;
+use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\EventStreamResponse;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\ServerEvent;
+use Symfony\Component\HttpFoundation\Session\Flash\AutoExpireFlashBag;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\HttpKernel\DataCollector\DumpDataCollector;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\EventListener\ProfilerListener;
+use Symfony\Component\HttpKernel\EventListener\SessionListener;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\HttpKernel\KernelInterface;
@@ -132,6 +138,43 @@ class WebDebugToolbarListenerTest extends TestCase
 
         $this->assertEquals(301, $response->getStatusCode());
         $this->assertEquals('Some content', $response->getContent());
+    }
+
+    #[DataProvider('provideRedirectsWithFlashes')]
+    public function testFlashesAreKeptForOneMoreRequestOnlyWhenTheRedirectIsIntercepted(bool $interceptRedirects, bool $isXmlHttpRequest, string $format, array $expectedFlashes)
+    {
+        $storage = new MockArraySessionStorage();
+        $storage->setSessionData(['_symfony_flashes' => ['new' => ['info' => ['added by the previous request']]]]);
+        $session = new Session($storage, null, new AutoExpireFlashBag());
+        $session->getFlashBag()->add('success', 'added by the redirecting request');
+
+        $request = new Request([], [], ['_format' => $format]);
+        $request->setSession($session);
+        if ($isXmlHttpRequest) {
+            $request->headers->set('X-Requested-With', 'XMLHttpRequest');
+        }
+
+        $requestStack = new RequestStack();
+        $requestStack->push($request);
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new SessionListener(new Container()));
+        $dispatcher->addSubscriber(new ProfilerListener(new Profiler($this->createStub(ProfilerStorageInterface::class)), $requestStack));
+        $dispatcher->addSubscriber(new WebDebugToolbarListener($this->getTwigMock('Redirection'), $interceptRedirects));
+
+        $response = new RedirectResponse('https://example.com/');
+        $dispatcher->dispatch(new ResponseEvent($this->createStub(KernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST, $response), KernelEvents::RESPONSE);
+
+        $this->assertFalse($session->isStarted());
+        $this->assertSame($expectedFlashes, $session->getFlashBag()->peekAll());
+    }
+
+    public static function provideRedirectsWithFlashes(): iterable
+    {
+        yield 'intercepted' => [true, false, 'html', ['success' => ['added by the redirecting request'], 'info' => ['added by the previous request']]];
+        yield 'not intercepted' => [false, false, 'html', ['success' => ['added by the redirecting request']]];
+        yield 'XMLHttpRequest' => [true, true, 'html', ['success' => ['added by the redirecting request']]];
+        yield 'non-HTML request' => [true, false, 'json', ['success' => ['added by the redirecting request']]];
     }
 
     public function testToolbarIsInjected()

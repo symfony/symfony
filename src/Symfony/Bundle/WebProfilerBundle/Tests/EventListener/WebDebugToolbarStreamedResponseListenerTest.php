@@ -18,6 +18,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\EventListener\ProfilerListener;
+use Symfony\Component\HttpKernel\EventListener\SessionListener;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -185,7 +186,7 @@ class WebDebugToolbarStreamedResponseListenerTest extends TestCase
         $events = WebDebugToolbarListener::getSubscribedEvents();
 
         $this->assertArrayHasKey(KernelEvents::RESPONSE, $events);
-        $this->assertSame([['method' => 'applyCspNoncesToDumps', 'priority' => -1023, 'before' => ProfilerListener::class], ['method' => 'onKernelResponse', 'priority' => -2048, 'after' => ProfilerListener::class]], $events[KernelEvents::RESPONSE]);
+        $this->assertSame([['method' => 'keepFlashesOfInterceptedRedirects', 'priority' => -999, 'before' => SessionListener::class], ['method' => 'applyCspNoncesToDumps', 'priority' => -1023, 'before' => ProfilerListener::class], ['method' => 'onKernelResponse', 'priority' => -2048, 'after' => ProfilerListener::class]], $events[KernelEvents::RESPONSE]);
     }
 
     private function getTwigStub(string $render = 'WDT'): Environment

@@ -109,6 +109,10 @@ class UuidV7 extends Uuid implements TimeOrderedUidInterface
 
         if ($time > self::$time || (null !== $mtime && $time !== self::$time)) {
             randomize:
+            if ($time > '281474976710655') {
+                throw new InvalidArgumentException('The timestamp must fit in 48 bits.');
+            }
+
             self::$rand = unpack(\PHP_INT_SIZE >= 8 ? 'L*' : 'S*', isset(self::$seed) ? random_bytes(8) : self::$seed = random_bytes(16));
             self::$time = $time;
         } else {

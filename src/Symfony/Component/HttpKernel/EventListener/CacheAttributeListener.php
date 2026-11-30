@@ -230,7 +230,7 @@ class CacheAttributeListener implements EventSubscriberInterface
         }
 
         if (null !== $cache->expires && !$response->headers->has('Expires')) {
-            $response->setExpires(new \DateTimeImmutable('@'.strtotime($cache->expires, time())));
+            $response->setExpires($this->toDate($cache->expires));
         }
 
         if (!$hasVary && $cache->vary) {
@@ -332,5 +332,17 @@ class CacheAttributeListener implements EventSubscriberInterface
         }
 
         return $time;
+    }
+
+    private function toDate(string $date): \DateTimeImmutable
+    {
+        $parsed = date_parse($date);
+
+        if (!$parsed['error_count'] && !isset($parsed['zone_type']) && false === $parsed['year'] && false === $parsed['month'] && false === $parsed['day']) {
+            // unlike strtotime(), modify() keeps the DST offset of the current time during the repeated hour of a DST change
+            return (new \DateTimeImmutable('@'.time()))->setTimezone(new \DateTimeZone(date_default_timezone_get()))->modify($date);
+        }
+
+        return new \DateTimeImmutable('@'.strtotime($date, time()));
     }
 }

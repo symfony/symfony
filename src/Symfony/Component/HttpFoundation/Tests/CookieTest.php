@@ -13,7 +13,9 @@ namespace Symfony\Component\HttpFoundation\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\HttpFoundation\Cookie;
 
 /**
@@ -379,6 +381,25 @@ class CookieTest extends TestCase
         $cookie = Cookie::create('foo')->withValue('bar')->withExpires($value);
 
         $this->assertEqualsWithDelta($expire, $cookie->getExpiresTime(), 1, '->getExpiresTime() returns the expire date');
+    }
+
+    #[TestWith(['Europe/Paris', '2026-10-25 02:30:00 +02:00', '+30 seconds', '2026-10-25 00:30:30'])]
+    #[TestWith(['America/Los_Angeles', '2026-11-01 01:10:00 -08:00', '+30 minutes', '2026-11-01 09:40:00'])]
+    #[TestWith(['Europe/Paris', '2026-10-25 02:30:00 +02:00', 'tomorrow', '2026-10-25 23:00:00'])]
+    #[TestWith(['Europe/Paris', '2026-10-25 02:30:00 +02:00', '2026-12-01', '2026-11-30 23:00:00'])]
+    #[TestWith(['Europe/Paris', '2026-10-25 02:30:00 +02:00', 'Fri, 24 Aug 2029 00:00:00 GMT', '2029-08-24 00:00:00'])]
+    public function testGetExpiresTimeDuringTheRepeatedHourOfADaylightSavingTimeChange(string $timezone, string $now, string $value, string $expected)
+    {
+        $defaultTimezone = date_default_timezone_get();
+        date_default_timezone_set($timezone);
+        ClockMock::withClockMock((new \DateTimeImmutable($now))->getTimestamp());
+
+        try {
+            $this->assertSame($expected, gmdate('Y-m-d H:i:s', Cookie::create('foo', 'bar', $value)->getExpiresTime()));
+            $this->assertSame($expected, gmdate('Y-m-d H:i:s', Cookie::create('foo')->withExpires($value)->getExpiresTime()));
+        } finally {
+            date_default_timezone_set($defaultTimezone);
+        }
     }
 
     public function testGetDomain()

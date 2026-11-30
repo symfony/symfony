@@ -95,11 +95,11 @@ return static function (ContainerConfigurator $container) {
                     'request_stack' => service('request_stack'),
                 ]),
             ])
-            ->tag('kernel.reset', ['method' => 'disableUsageTracking'])
-            ->tag('kernel.reset', ['method' => 'setToken'])
+            ->tag('kernel.reset', ['method' => '?disableUsageTracking'])
         ->alias(TokenStorageInterface::class, 'security.token_storage')
 
         ->set('security.untracked_token_storage', TokenStorage::class)
+            ->tag('kernel.reset', ['method' => 'reset'])
 
         ->set('security.helper', Security::class)
             ->args([

@@ -967,4 +967,106 @@ class ApplicationCommandTreeTest extends TestCase
 
         $this->assertSame([['ns:sub'], null], $observed);
     }
+
+    public function testANodeIgnoringValidationErrorsTakesAnUnknownOption()
+    {
+        $application = $this->createIgnoringValidationErrorsApplication();
+
+        $exitCode = $application->run(new ArgvInput(['cli.php', 'docker', '--nope', 'value']), new NullOutput());
+
+        $this->assertSame(0, $exitCode);
+        $this->assertSame(['--nope', 'value'], $this->runs['docker']->getRawTokens(true));
+    }
+
+    public function testANodeIgnoringValidationErrorsTakesATokenNamingNoSubCommand()
+    {
+        $application = $this->createIgnoringValidationErrorsApplication();
+
+        $exitCode = $application->run(new ArgvInput(['cli.php', 'docker', 'stray']), new NullOutput());
+
+        $this->assertSame(0, $exitCode);
+        $this->assertSame(['stray'], $this->runs['docker']->getRawTokens(true));
+    }
+
+    public function testALazyNodeIgnoringValidationErrorsBelowTheRootTakesAnUnknownOption()
+    {
+        $application = $this->createIgnoringValidationErrorsApplication();
+
+        $exitCode = $application->run(new ArgvInput(['cli.php', 'docker', 'image', '--nope', 'value']), new NullOutput());
+
+        $this->assertSame(0, $exitCode);
+        $this->assertSame(['--nope', 'value'], $this->runs['docker:image']->getRawTokens(true));
+        $this->assertArrayNotHasKey('docker', $this->runs);
+    }
+
+    public function testALazyNodeIgnoringValidationErrorsBelowTheRootTakesATokenNamingNoSubCommand()
+    {
+        $application = $this->createIgnoringValidationErrorsApplication();
+
+        $exitCode = $application->run(new ArgvInput(['cli.php', 'docker', 'image', 'stray']), new NullOutput());
+
+        $this->assertSame(0, $exitCode);
+        $this->assertSame(['stray'], $this->runs['docker:image']->getRawTokens(true));
+        $this->assertArrayNotHasKey('docker', $this->runs);
+    }
+
+    public function testANodeIgnoringValidationErrorsStillRoutesToItsSubCommands()
+    {
+        $application = $this->createIgnoringValidationErrorsApplication();
+
+        $exitCode = $application->run(new ArgvInput(['cli.php', 'docker', 'image', 'prune']), new NullOutput());
+
+        $this->assertSame(0, $exitCode);
+        $this->assertArrayHasKey('docker:image:prune', $this->runs);
+        $this->assertArrayNotHasKey('docker', $this->runs);
+        $this->assertArrayNotHasKey('docker:image', $this->runs);
+    }
+
+    public function testAStrictNodeBelowANodeIgnoringValidationErrorsRejectsAnUnknownSegment()
+    {
+        $application = $this->createIgnoringValidationErrorsApplication();
+
+        $this->expectException(CommandNotFoundException::class);
+        $this->expectExceptionMessage('There is no command "nope" under "docker volume".');
+
+        $application->run(new ArgvInput(['cli.php', 'docker', 'volume', 'nope']), new NullOutput());
+    }
+
+    private function createIgnoringValidationErrorsApplication(): Application
+    {
+        $application = $this->createTreeApplication();
+
+        $docker = $application->get('docker');
+        $docker->ignoreValidationErrors();
+        $docker->setCode(function (InputInterface $input) {
+            $this->runs['docker'] = $input;
+
+            return 0;
+        });
+
+        $application->addCommand(new LazyCommand('docker:image', [], '', false, function () {
+            $image = new Command('docker:image');
+            $image->ignoreValidationErrors();
+            $image->setCode(function (InputInterface $input) {
+                $this->runs['docker:image'] = $input;
+
+                return 0;
+            });
+
+            return $image;
+        }));
+
+        $prune = new Command('docker:image:prune');
+        $prune->setCode(function (InputInterface $input) {
+            $this->runs['docker:image:prune'] = $input;
+
+            return 0;
+        });
+        $application->addCommand($prune);
+
+        $application->addCommand(new Command('docker:volume'));
+        $application->addCommand((new Command('docker:volume:rm'))->setCode(static fn () => 0));
+
+        return $application;
+    }
 }

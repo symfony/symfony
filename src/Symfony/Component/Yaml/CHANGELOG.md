@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `Yaml::PARSE_DATETIME_AS_STRING` flag to parse unquoted dates as strings
+
 8.2
 ---
 

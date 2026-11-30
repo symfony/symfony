@@ -196,6 +196,7 @@
         "security-core": "src/Symfony/Component/Security/Core",
         "security-csrf": "src/Symfony/Component/Security/Csrf",
         "security-http": "src/Symfony/Component/Security/Http",
+        "security-oauth": "src/Symfony/Component/Security/OAuth",
         "semaphore": "src/Symfony/Component/Semaphore",
         "serializer": "src/Symfony/Component/Serializer",
         "stopwatch": "src/Symfony/Component/Stopwatch",

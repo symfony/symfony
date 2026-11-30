@@ -144,6 +144,12 @@ Lock
 
    Tables on MySQL, Oracle and SQLite can be kept as they are, since their column can store timestamps until 2106 at least.
 
+Security
+--------
+
+ * Deprecate `ClientAuthenticationInterface`, `ClientSecretBasic`, `ClientSecretPost`, `ClientSecretJwt`, `PrivateKeyJwt`, `NoClientAuthentication`, `TlsClientAuth`, `SelfSignedTlsClientAuth` and `DpopProofFactory` from the `Symfony\Component\Security\Http\OAuth2` namespace, use their counterparts from the `Symfony\Component\Security\OAuth` namespace of the `symfony/security-oauth` package instead.
+   The new `PrivateKeyJwt` and `ClientSecretJwt` take an `IssuerProviderInterface` as their fifth argument instead of an `OidcDiscovery`, which implements it, so the call does not change.
+
 Validator
 ---------
 

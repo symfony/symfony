@@ -23,6 +23,7 @@
         "symfony/polyfill-mbstring": "^1.0",
         "symfony/property-access": "^7.4|^8.0",
         "symfony/security-core": "^8.2",
+        "symfony/security-oauth": "^8.3",
         "symfony/service-contracts": "^2.5|^3"
     },
     "require-dev": {

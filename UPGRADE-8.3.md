@@ -75,3 +75,9 @@ ErrorHandler
    Configure logging before installing this callback.
 
    In 8.x, this also disables PHP error loggers for fatal errors and severities that are converted to exceptions.
+
+Validator
+---------
+
+ * Deprecate using `*` as a validation group name, in the `groups` option of constraints, in group sequences and in the groups passed to the validator.
+   The name is reserved for future use, rename the group

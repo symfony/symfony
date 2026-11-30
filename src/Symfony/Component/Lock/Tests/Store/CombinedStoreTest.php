@@ -277,6 +277,33 @@ class CombinedStoreTest extends AbstractStoreTestCase
         $store->putOffExpiration($key, $ttl);
     }
 
+    public function testPutOffExpirationDoesNotPassATtlBelowOneSecond()
+    {
+        $key = new Key(__METHOD__);
+        $ttls = [];
+
+        $store1 = $this->createMock(PersistingStoreInterface::class);
+        $store1
+            ->expects($this->once())
+            ->method('putOffExpiration')
+            ->willReturnCallback(static function (Key $key, float $ttl) use (&$ttls) {
+                $ttls[] = $ttl;
+                usleep(1000);
+            });
+        $store2 = $this->createMock(PersistingStoreInterface::class);
+        $store2
+            ->expects($this->once())
+            ->method('putOffExpiration')
+            ->willReturnCallback(static function (Key $key, float $ttl) use (&$ttls) {
+                $ttls[] = $ttl;
+            });
+
+        $store = new CombinedStore([$store1, $store2], new UnanimousStrategy());
+        $store->putOffExpiration($key, 1);
+
+        $this->assertSame([1.0, 1.0], $ttls);
+    }
+
     public function testExistsDontAskToEveryBody()
     {
         $key = new Key(__METHOD__);

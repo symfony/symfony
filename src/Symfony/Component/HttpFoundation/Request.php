@@ -2164,8 +2164,10 @@ class Request
 
         if (($trustedHeaderSet & self::HEADER_FORWARDED) && (isset(self::FORWARDED_PARAMS[$type])) && $this->headers->has(self::TRUSTED_HEADERS[self::HEADER_FORWARDED])) {
             $forwarded = implode(',', $this->headers->all(self::TRUSTED_HEADERS[self::HEADER_FORWARDED]));
-            $parts = HeaderUtils::split($forwarded, ',;=');
-            $forwardedValues = [];
+            // a quoted-string that isn't closed would take in the values that the next proxies appended
+            $parts = str_contains($forwarded, '"') && 1 !== preg_match('/^(?:[^"]++|"(?:[^"\\\\]++|\\\\.)*+")*+$/', $forwarded) ? [] : HeaderUtils::split($forwarded, ',;=');
+            // a header that can't be parsed must not let another trusted header stand in for it
+            $forwardedValues = $parts || '' === trim($forwarded) ? [] : null;
             $param = self::FORWARDED_PARAMS[$type];
             foreach ($parts as $subParts) {
                 if (null === $v = HeaderUtils::combine($subParts)[$param] ?? null) {
@@ -2183,14 +2185,14 @@ class Request
 
         if (null !== $ip) {
             $clientValues = $this->normalizeAndFilterClientIps($clientValues, $ip);
-            $forwardedValues = $this->normalizeAndFilterClientIps($forwardedValues, $ip);
+            $forwardedValues = null !== $forwardedValues ? $this->normalizeAndFilterClientIps($forwardedValues, $ip) : null;
         }
 
-        if ($forwardedValues === $clientValues || !$clientValues) {
+        if (null !== $forwardedValues && ($forwardedValues === $clientValues || !$clientValues)) {
             return $forwardedValues;
         }
 
-        if (!$forwardedValues) {
+        if ([] === $forwardedValues) {
             return $clientValues;
         }
 
@@ -2198,6 +2200,10 @@ class Request
             return null !== $ip ? ['0.0.0.0', $ip] : [];
         }
         $this->isForwardedValid = false;
+
+        if (null === $forwardedValues) {
+            throw new ConflictingHeadersException(sprintf('The request has a trusted "%s" header that cannot be parsed.', self::TRUSTED_HEADERS[self::HEADER_FORWARDED]));
+        }
 
         throw new ConflictingHeadersException(sprintf('The request has both a trusted "%s" header and a trusted "%s" header, conflicting with each other. You should either configure your proxy to remove one of them, or configure your project to distrust the offending one.', self::TRUSTED_HEADERS[self::HEADER_FORWARDED], self::TRUSTED_HEADERS[$type]));
     }

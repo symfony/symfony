@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-30T12:58:41Z
+
+I dropped the `1 === preg_match()` commit. The pattern is static, and PHP turns the result into the declared `bool`, so we don't add such comparisons.

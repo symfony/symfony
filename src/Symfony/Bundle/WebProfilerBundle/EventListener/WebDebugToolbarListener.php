@@ -81,6 +81,28 @@ class WebDebugToolbarListener implements EventSubscriberInterface
         }
     }
 
+    /**
+     * @internal
+     */
+    public function keepFlashesOfInterceptedRedirects(ResponseEvent $event): void
+    {
+        $response = $event->getResponse();
+        $request = $event->getRequest();
+
+        if (!$event->isMainRequest() || !$this->interceptRedirects || $request->isXmlHttpRequest() || !$response->isRedirect() || !$response->headers->has('Location') || 'html' !== $request->getRequestFormat()) {
+            return;
+        }
+
+        if ($request->hasSession(true) && ($session = $request->getSession())->isStarted() && ($flashBag = $session->getFlashBag()) instanceof AutoExpireFlashBag) {
+            // keep current flashes for one more request if using AutoExpireFlashBag
+            foreach ($flashBag->peekAll() as $type => $messages) {
+                foreach ($messages as $message) {
+                    $flashBag->add($type, $message);
+                }
+            }
+        }
+    }
+
     public function onKernelResponse(ResponseEvent $event): void
     {
         $response = $event->getResponse();
@@ -123,11 +145,6 @@ class WebDebugToolbarListener implements EventSubscriberInterface
         }
 
         if ($response->headers->has('X-Debug-Token') && $response->isRedirect() && $this->interceptRedirects && 'html' === $request->getRequestFormat() && $response->headers->has('Location')) {
-            if ($request->hasSession() && ($session = $request->getSession())->isStarted() && $session->getFlashBag() instanceof AutoExpireFlashBag) {
-                // keep current flashes for one more request if using AutoExpireFlashBag
-                $session->getFlashBag()->setAll($session->getFlashBag()->peekAll());
-            }
-
             $content = $this->twig->render('@WebProfiler/Profiler/toolbar_redirect.html.twig', ['location' => $response->headers->get('Location'), 'host' => $request->getSchemeAndHttpHost()]);
 
             if ($response instanceof StreamedResponse) {
@@ -227,6 +244,8 @@ class WebDebugToolbarListener implements EventSubscriberInterface
     {
         return [
             KernelEvents::RESPONSE => [
+                // Run before AbstractSessionListener::onKernelResponse since it saves the session
+                ['keepFlashesOfInterceptedRedirects', -999],
                 // Run before ProfilerListener::onKernelResponse since the dump collector can write dumps to the output there
                 ['applyCspNoncesToDumps', -1023],
                 // Run after ProfilerListener::onKernelResponse since we need the X-Debug-Token header

@@ -1,0 +1,31 @@
+---------------------------------------------------------------------------
+
+by xabbuh at 2026-11-30T11:44:47Z
+
+#68589 is using a slightly different approach to this issue
+
+---------------------------------------------------------------------------
+
+by MizouziE at 2026-11-30T11:52:58Z
+
+> #68589 is using a slightly different approach to this issue
+
+Thanks for linking them. I actually started with the getter and backed out of it, for two reasons.
+
+The practical one is `LazyCommand`. Its `ignoreValidationErrors()` forwards to the wrapped command, so the wrapper's own flag stays `false`, and a getter called on the wrapper says no. The root is unwrapped in `doRun()` before the walk, so the reported case is fine, but nodes further down come straight from `$this->get($childPath)`, and `AddConsoleCommandPass` registers anything with a description as a `LazyCommand`. With the flag read off the wrapper, `testALazyNodeIgnoringValidationErrorsBelowTheRootTakesAnUnknownOption` and its stray argument twin here both fail. Forwarding the getter from `LazyCommand` would sort that.
+
+The other is the API. It's `@internal`, but it's still a new public method on `Command`, which gets extended an awful lot, so a subclass that already has an `isIgnoringValidationErrors()` either fatals on a patch upgrade or quietly overrides it. There's precedent for `@internal` additions in patch releases, so it's not a hard no, it just didn't seem worth it when `Application` can read the property through reflection with no new API at all. I first did that with `\Closure::bind()` the way `TraceableCommand` does, but Psalm can't follow the rebound `$this`. Reflection it is.
+
+Happy to go with whichever you prefer though. #68589 was up first, so if the getter wins I'm glad to close this one in its favour, as long as the `LazyCommand` forward goes in with it.
+
+---------------------------------------------------------------------------
+
+by xabbuh at 2026-11-30T12:05:32Z
+
+I tend to favour the implementation in this PR actually
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-30T12:58:12Z
+
+Thanks @MizouziE, let's go with this one. Reading the property with reflection adds no API on a patch branch, and it works for lazy nodes.

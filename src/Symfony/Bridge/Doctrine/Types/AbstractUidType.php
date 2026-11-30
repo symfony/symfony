@@ -94,7 +94,7 @@ abstract class AbstractUidType extends Type
             throw ConversionException::conversionFailedInvalidType($value, $this->getName(), ['null', 'string', AbstractUid::class]);
         }
 
-        throw InvalidType::new($value, $this->getName(), ['null', 'string', AbstractUid::class]);
+        throw InvalidType::new($value, static::class, ['null', 'string', AbstractUid::class]);
     }
 
     private function throwValueNotConvertible(mixed $value, \Throwable $previous): never
@@ -103,6 +103,6 @@ abstract class AbstractUidType extends Type
             throw ConversionException::conversionFailed($value, $this->getName(), $previous);
         }
 
-        throw ValueNotConvertible::new($value, $this->getName(), null, $previous);
+        throw ValueNotConvertible::new($value, static::class, null, $previous);
     }
 }

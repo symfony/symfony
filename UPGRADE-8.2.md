@@ -122,6 +122,9 @@ EventDispatcher
    A test that adds a listener to the `event_dispatcher` service is the most likely place to meet this deprecation; register a listener service in the test container instead
  * `TraceableEventDispatcher` calls the listeners itself instead of calling `dispatch()` on the dispatcher it decorates, so the dispatching logic of a custom dispatcher is bypassed in debug mode
  * [BC BREAK] `AsEventListener::$priority` and the `$priority` of the Workflow `As*Listener` attributes are now `?int` and default to `null`, which means "no priority declared"; the `kernel.event_listener` tags they produce carry `null` too, and code that read the property as an `int` should read `$attribute->priority ?? 0`
+ * `EventSubscriberInterface::getSubscribedEvents()` can return a listener as an array with named keys: `['method' => 'onEvent', 'priority' => 10]`.
+   Several subscribers of Symfony components return this shape, so code that reads the returned array itself, instead of passing the subscriber to `EventDispatcher::addSubscriber()`, must read `$params['method'] ?? $params[0]` and `$params['priority'] ?? $params[1] ?? 0`.
+   The `@return` type of `getSubscribedEvents()` describes all the shapes.
 
 ExpressionLanguage
 ------------------

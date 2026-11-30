@@ -12,9 +12,11 @@
 namespace Symfony\Component\HttpKernel\Tests\EventListener;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -638,6 +640,35 @@ class SessionListenerTest extends TestCase
         $this->assertTrue($response->headers->hasCacheControlDirective('private'));
         $this->assertTrue($response->headers->hasCacheControlDirective('must-revalidate'));
         $this->assertFalse($response->headers->has(AbstractSessionListener::NO_AUTO_CACHE_CONTROL_HEADER));
+    }
+
+    #[Group('time-sensitive')]
+    public function testResponseHeadersExpiresDuringTheRepeatedHourOfADaylightSavingTimeChange()
+    {
+        $defaultTimezone = date_default_timezone_get();
+        date_default_timezone_set('America/Los_Angeles');
+        // 2026-11-01 01:38:00 PST, the second 01:38:00 of that day
+        ClockMock::withClockMock(1793525880);
+
+        try {
+            $session = $this->createMock(Session::class);
+            $session->expects($this->once())->method('getUsageIndex')->willReturn(1);
+
+            $listener = new SessionListener(new Container());
+            $kernel = $this->createStub(HttpKernelInterface::class);
+
+            $request = new Request();
+            $request->setSession($session);
+            $listener->onKernelRequest(new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST));
+
+            $response = new Response();
+            $response->setMaxAge(600);
+            $listener->onKernelResponse(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, $response));
+
+            $this->assertSame('Sun, 01 Nov 2026 09:48:00 GMT', $response->headers->get('expires'));
+        } finally {
+            date_default_timezone_set($defaultTimezone);
+        }
     }
 
     public function testPrivateResponseMaxAgeIsRespectedIfSessionStarted()

@@ -12,6 +12,7 @@
 namespace Symfony\Component\Scheduler\Tests\DependencyInjection;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -24,8 +25,12 @@ use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Message\RedispatchMessage;
 use Symfony\Component\Messenger\Stamp\StampInterface;
+use Symfony\Component\Process\Messenger\RunProcessMessage;
+use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Scheduler\DependencyInjection\AddScheduleMessengerPass;
+use Symfony\Component\Scheduler\Generator\MessageContext;
 use Symfony\Component\Scheduler\Messenger\ServiceCallMessage;
+use Symfony\Component\Scheduler\RecurringMessage;
 
 class AddScheduleMessengerPassTest extends TestCase
 {
@@ -543,6 +548,100 @@ class AddScheduleMessengerPassTest extends TestCase
         $this->assertSame('anything', $message->getArgument(1));
     }
 
+    public function testIsolatedCommandIsScheduledAsAProcess()
+    {
+        $message = self::messageOfTaskWithTags(['isolated' => true, 'timeout' => 30.0, 'arguments' => '--force']);
+
+        $this->assertSame(RunProcessMessage::class, $message->getClass());
+        $this->assertSame(30.0, $message->getArgument('$timeout'));
+
+        $command = $message->getArgument('$command');
+
+        $this->assertSame(['%kernel.project_dir%/bin/console', 'schedulable', '--force'], \array_slice($command, 1));
+        $this->assertSame(PhpExecutableFinder::class, $command[0]->getFactory()[0]->getClass());
+    }
+
+    public function testIsolatedCommandWithoutTimeoutRunsToCompletion()
+    {
+        $this->assertNull(self::messageOfTaskWithTags(['isolated' => true])->getArgument('$timeout'));
+    }
+
+    public function testCommandThatIsNotIsolatedKeepsItsMessageUntouched()
+    {
+        $message = self::messageOfTaskWithTags([]);
+
+        $this->assertSame(RunCommandMessage::class, $message->getClass());
+        $this->assertSame(['schedulable'], $message->getArguments());
+    }
+
+    public function testIsolatedCommandRunsTheConsoleOfTheProjectWithThePhpBinaryOfTheWorker()
+    {
+        $task = self::compiledTask(['trigger' => 'every', 'frequency' => '1 hour', 'isolated' => true, 'timeout' => 30.0]);
+        $context = new MessageContext('default', $task->getId(), $task->getTrigger(), new \DateTimeImmutable());
+
+        $expected = new RunProcessMessage([(new PhpExecutableFinder())->find(false), '/app/bin/console', 'schedulable'], null, null, null, 30.0);
+
+        $this->assertEquals([$expected], iterator_to_array($task->getMessages($context), false));
+    }
+
+    public function testParametersInTheArgumentsOfAnIsolatedCommandAreResolvedBeforeSplitting()
+    {
+        $task = self::compiledTask(['trigger' => 'every', 'frequency' => '1 hour', 'isolated' => true, 'arguments' => '%app.args% --rate=5%%']);
+        $context = new MessageContext('default', $task->getId(), $task->getTrigger(), new \DateTimeImmutable());
+
+        $message = iterator_to_array($task->getMessages($context), false)[0];
+
+        $this->assertSame(['/app/bin/console', 'schedulable', 'foo bar', '--ratio=10%', '--rate=5%'], \array_slice($message->command, 1));
+    }
+
+    #[TestWith([[]])]
+    #[TestWith([['transports' => 'async']])]
+    #[TestWith([['stamps' => [SomeStamp::class], 'transports' => ['async', 'other']]])]
+    public function testIsolatingACommandKeepsItsHashedCronExpression(array $options)
+    {
+        $options += ['trigger' => 'cron', 'expression' => '#annually', 'timezone' => 'Asia/Tokyo'];
+        $trigger = self::compiledTask($options)->getTrigger();
+        $isolatedTrigger = self::compiledTask($options + ['isolated' => true])->getTrigger();
+
+        $this->assertEquals($trigger, $isolatedTrigger);
+    }
+
+    #[TestWith([['trigger' => 'every', 'frequency' => '1 hour']])]
+    #[TestWith([['trigger' => 'cron', 'expression' => '#daily', 'transports' => 'async', 'jitter' => 10]])]
+    public function testIdOfAnIsolatedCommandDoesNotDependOnTheProjectDir(array $options)
+    {
+        $task = self::compiledTask($options + ['isolated' => true], '/releases/1');
+
+        $this->assertSame($task->getId(), self::compiledTask($options + ['isolated' => true], '/releases/2')->getId());
+        $this->assertNotSame($task->getId(), self::compiledTask($options)->getId());
+        $this->assertNotSame($task->getId(), self::compiledTask($options + ['isolated' => true, 'arguments' => '--force'], '/releases/1')->getId());
+        $this->assertStringContainsString('/releases/1/bin/console schedulable', (string) $task->getProvider());
+    }
+
+    public function testTimeoutWithoutIsolationIsRejected()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid task service "some.task": option "timeout" requires option "isolated" to be true, as a command cannot be interrupted while it runs in the worker consuming the schedule.');
+
+        self::messageOfTaskWithTags(['timeout' => 30.0]);
+    }
+
+    public function testNonPositiveTimeoutIsRejected()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid task service "some.task": option "timeout" must be a positive number of seconds, or null to let the command run to completion.');
+
+        self::messageOfTaskWithTags(['isolated' => true, 'timeout' => 0.0]);
+    }
+
+    public function testIsolatingAServiceCallIsRejected()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid task service "some.task": option "isolated" is only supported on console commands, as a service call has no process of its own to run in.');
+
+        self::messageOfTaskWithTags(['isolated' => true], []);
+    }
+
     /**
      * @param array<string, mixed> $taskAttributes
      * @param string[]             $tags
@@ -562,7 +661,29 @@ class AddScheduleMessengerPassTest extends TestCase
 
         (new AddScheduleMessengerPass())->process($container);
 
-        return $container->getDefinition('scheduler.provider.default')->getMethodCalls()[0][1][0]->getArgument('$message');
+        $task = $container->getDefinition('scheduler.provider.default')->getMethodCalls()[0][1][0];
+
+        return $task->getMethodCalls()[0][1][0] ?? $task->getArgument('$message');
+    }
+
+    /**
+     * @param array<string, mixed> $taskAttributes
+     */
+    private static function compiledTask(array $taskAttributes, string $projectDir = '/app'): RecurringMessage
+    {
+        $container = new ContainerBuilder();
+        $container->setParameter('kernel.project_dir', $projectDir);
+        $container->setParameter('app.args', '"foo bar" --ratio=10%%');
+        $container->register('some.task', SchedulableCommand::class)
+            ->addTag('console.command')
+            ->addTag('scheduler.task', $taskAttributes);
+
+        (new AddScheduleMessengerPass())->process($container);
+
+        $container->getDefinition('scheduler.provider.default')->setPublic(true);
+        $container->compile();
+
+        return $container->get('scheduler.provider.default')->getRecurringMessages()[0];
     }
 }
 

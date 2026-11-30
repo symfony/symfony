@@ -6,6 +6,7 @@ CHANGELOG
 
  * Add `--next` and `--until` to `debug:scheduler` to preview upcoming runs in chronological order
  * Add `--format=json` to `debug:scheduler`
+ * Add `isolated` and `timeout` options to `#[AsCronTask]` and `#[AsPeriodicTask]` to run a console command in a separate PHP process
 
 8.2
 ---

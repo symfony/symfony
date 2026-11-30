@@ -250,6 +250,23 @@ class CacheAttributeListenerTest extends TestCase
         $this->assertSame('86400', $this->response->headers->getCacheControlDirective('stale-if-error'));
     }
 
+    #[TestWith(['Europe/Paris', '2026-10-25 02:30:00 +02:00', '+30 seconds', 'Sun, 25 Oct 2026 00:30:30 GMT'])]
+    #[TestWith(['America/Los_Angeles', '2026-11-01 01:10:00 -08:00', '+30 minutes', 'Sun, 01 Nov 2026 09:40:00 GMT'])]
+    #[TestWith(['Europe/Paris', '2026-10-25 02:30:00 +02:00', 'tomorrow', 'Sun, 25 Oct 2026 23:00:00 GMT'])]
+    #[TestWith(['Europe/Paris', '2026-10-25 02:30:00 +02:00', '2026-12-01', 'Mon, 30 Nov 2026 23:00:00 GMT'])]
+    #[TestWith(['Europe/Paris', '2026-10-25 02:30:00 +02:00', 'Fri, 24 Aug 2029 00:00:00 GMT', 'Fri, 24 Aug 2029 00:00:00 GMT'])]
+    public function testExpiresDuringTheRepeatedHourOfADaylightSavingTimeChange(string $timezone, string $now, string $expires, string $expected)
+    {
+        date_default_timezone_set($timezone);
+        ClockMock::withClockMock((new \DateTimeImmutable($now))->getTimestamp());
+
+        $this->request->attributes->set('_cache', [new Cache(expires: $expires)]);
+
+        $this->listener->onKernelResponse($this->event);
+
+        $this->assertSame($expected, $this->response->headers->get('Expires'));
+    }
+
     #[TestWith(['test.getDate()'])]
     #[TestWith(['date'])]
     public function testLastModifiedNotModifiedResponse(string $expression)

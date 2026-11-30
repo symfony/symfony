@@ -208,9 +208,12 @@ class Cookie
         if ($expire instanceof \DateTimeInterface) {
             $expire = $expire->format('U');
         } elseif (!is_numeric($expire)) {
-            $expire = strtotime($expire);
+            $parsed = date_parse($expire);
 
-            if (false === $expire) {
+            if (!$parsed['error_count'] && !isset($parsed['zone_type']) && false === $parsed['year'] && false === $parsed['month'] && false === $parsed['day']) {
+                // unlike strtotime(), modify() keeps the DST offset of the current time during the repeated hour of a DST change
+                $expire = (new \DateTimeImmutable('@'.time()))->setTimezone(new \DateTimeZone(date_default_timezone_get()))->modify($expire)->getTimestamp();
+            } elseif (false === $expire = strtotime($expire)) {
                 throw new \InvalidArgumentException('The cookie expiration time is not valid.');
             }
         }

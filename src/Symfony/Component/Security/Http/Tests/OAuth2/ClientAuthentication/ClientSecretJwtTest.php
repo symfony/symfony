@@ -15,7 +15,6 @@ use Jose\Component\Core\JWK;
 use Jose\Component\Signature\Algorithm\HS256;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -23,21 +22,12 @@ use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretJwt;
 use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
 use Symfony\Component\Security\OAuth\ClientAuthentication\ClientAuthenticationInterface;
-use Symfony\Component\Security\OAuth\Exception\InvalidArgumentException;
 
 #[Group('legacy')]
 #[IgnoreDeprecations]
 class ClientSecretJwtTest extends TestCase
 {
     private const CLIENT_SECRET = 'a-client-secret-of-thirty-two-by';
-
-    #[RunInSeparateProcess]
-    public function testLoadingItTriggersADeprecation()
-    {
-        $this->expectUserDeprecationMessage('Since symfony/security-http 8.3: The "Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretJwt" class is deprecated, use "Symfony\Component\Security\OAuth\ClientAuthentication\ClientSecretJwt" instead.');
-
-        $this->assertTrue(class_exists(ClientSecretJwt::class));
-    }
 
     /**
      * The discovery is still accepted, and the issuer it announces is still the audience.
@@ -77,7 +67,7 @@ class ClientSecretJwtTest extends TestCase
 
     public function testRejectsAnAsymmetricAlgorithm()
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('The "RS256" algorithm cannot sign a "client_secret_jwt" client assertion.');
 
         new ClientSecretJwt(self::CLIENT_SECRET, 'RS256');

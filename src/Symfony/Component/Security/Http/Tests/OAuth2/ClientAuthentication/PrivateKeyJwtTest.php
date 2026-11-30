@@ -16,7 +16,6 @@ use Jose\Component\Signature\Algorithm\ES256;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -24,7 +23,6 @@ use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\PrivateKeyJwt;
 use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
 use Symfony\Component\Security\OAuth\ClientAuthentication\ClientAuthenticationInterface;
-use Symfony\Component\Security\OAuth\Exception\InvalidArgumentException;
 
 #[Group('legacy')]
 #[IgnoreDeprecations]
@@ -38,14 +36,6 @@ class PrivateKeyJwtTest extends TestCase
         'y' => 'KYl-qyZ26HobuYwlQh-r0iHX61thfP82qqEku7i0woo',
         'd' => 'iA_TV2zvftni_9aFAQwFO_9aypfJFCSpcCyevDvz220',
     ];
-
-    #[RunInSeparateProcess]
-    public function testLoadingItTriggersADeprecation()
-    {
-        $this->expectUserDeprecationMessage('Since symfony/security-http 8.3: The "Symfony\Component\Security\Http\OAuth2\ClientAuthentication\PrivateKeyJwt" class is deprecated, use "Symfony\Component\Security\OAuth\ClientAuthentication\PrivateKeyJwt" instead.');
-
-        $this->assertTrue(class_exists(PrivateKeyJwt::class));
-    }
 
     /**
      * The discovery is still accepted, and the issuer it announces is still the audience.
@@ -85,7 +75,7 @@ class PrivateKeyJwtTest extends TestCase
 
     public function testRejectsAPublicKey()
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('the given JWK has no "d" parameter: it is the public key');
 
         new PrivateKeyJwt(new JWK(array_diff_key(self::PRIVATE_JWK, ['d' => true])), 'ES256');

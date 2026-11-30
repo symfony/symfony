@@ -77,3 +77,7 @@ final class ClientSecretJwt extends AbstractClientAssertion
         return 'client_secret_jwt';
     }
 }
+
+if (!class_exists('Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretJwt', false)) {
+    class_alias(ClientSecretJwt::class, 'Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretJwt');
+}

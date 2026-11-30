@@ -31,6 +31,10 @@ parameters:
         -
             message: '#^Negated boolean expression is always true\.$#'
             path: src/Symfony/Component/Messenger/Worker.php
+        # the deprecated OAuth2 classes are declared in an "if (false)" block, for the class map only
+        -
+            message: '#^If condition is always false\.$#'
+            path: src/Symfony/Component/Security/Http/OAuth2/*
         # @implements binds the transformer to one class, but the generated code calls transform()
         # with whatever the property holds, so each guard is reachable
         -

@@ -24,6 +24,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Authorization\AuthorizationChecker;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
@@ -69,6 +70,18 @@ class SecurityTest extends AbstractWebTestCase
         $this->assertFalse($security->isGranted('ROLE_BAR'));
         $this->assertTrue($security->isGrantedForUser($offlineUser, 'ROLE_BAR'));
         $this->assertFalse($security->isGrantedForUser($offlineUser, 'ROLE_FOO'));
+    }
+
+    public function testTokenStorageCanBeReplacedByOneWithoutUsageTracking()
+    {
+        static::bootKernel(['test_case' => 'SecurityHelper', 'root_config' => 'config.yml']);
+        $container = static::getContainer();
+        $container->get('security.untracked_token_storage')->setToken(new UsernamePasswordToken(new InMemoryUser('foo', 'pass'), 'provider'));
+        $container->set('security.token_storage', new TokenStorage());
+
+        $container->get('services_resetter')->reset();
+
+        $this->assertNull($container->get('security.untracked_token_storage')->getToken());
     }
 
     #[DataProvider('userWillBeMarkedAsChangedIfRolesHasChangedProvider')]

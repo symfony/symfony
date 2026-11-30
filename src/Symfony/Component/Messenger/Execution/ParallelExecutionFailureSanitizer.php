@@ -49,19 +49,39 @@ final class ParallelExecutionFailureSanitizer
             $error = new ValidationFailedException($error->getViolatingMessage(), $error->getViolations(), $envelope);
         }
 
-        try {
-            serialize($error);
-        } catch (\Throwable) {
-            $previous = $error->getPrevious() ? self::sanitizeError($error->getPrevious(), $envelope) : null;
+        $previous = $error->getPrevious();
+        $sanitizedPrevious = null === $previous ? null : self::sanitizeError($previous, $envelope);
 
-            return match (true) {
-                $error instanceof RecoverableExceptionInterface => new RecoverableMessageHandlingException($error->getMessage(), (int) $error->getCode(), $previous, $error->getRetryDelay(), !method_exists($error, 'forceRetry') || $error->forceRetry()),
-                $error instanceof UnrecoverableExceptionInterface => new UnrecoverableMessageHandlingException($error->getMessage(), (int) $error->getCode(), $previous),
-                default => new RuntimeException($error->getMessage(), (int) $error->getCode(), $previous),
-            };
+        // unserialize() drops a $code that is not an integer (e.g. the SQLSTATE string of a \PDOException) and
+        // getCode() then fails in the consuming process: such an error cannot be sent as is, even if serialize() works
+        if (\is_int($error->getCode())) {
+            // keep the error and its class, only replace the part of its chain that cannot be sent
+            $relink = $sanitizedPrevious !== $previous;
+            if ($relink) {
+                self::setPrevious($error, $sanitizedPrevious);
+            }
+
+            try {
+                serialize($error);
+
+                return $error;
+            } catch (\Throwable) {
+                if ($relink) {
+                    self::setPrevious($error, $previous);
+                }
+            }
         }
 
-        return $error;
+        return match (true) {
+            $error instanceof RecoverableExceptionInterface => new RecoverableMessageHandlingException($error->getMessage(), (int) $error->getCode(), $sanitizedPrevious, $error->getRetryDelay(), !method_exists($error, 'forceRetry') || $error->forceRetry()),
+            $error instanceof UnrecoverableExceptionInterface => new UnrecoverableMessageHandlingException($error->getMessage(), (int) $error->getCode(), $sanitizedPrevious),
+            default => new RuntimeException($error->getMessage(), (int) $error->getCode(), $sanitizedPrevious),
+        };
+    }
+
+    private static function setPrevious(\Throwable $error, ?\Throwable $previous): void
+    {
+        (new \ReflectionProperty($error instanceof \Exception ? \Exception::class : \Error::class, 'previous'))->setValue($error, $previous);
     }
 
     private static function sanitizeWrappedExceptions(array $exceptions, Envelope $envelope): array

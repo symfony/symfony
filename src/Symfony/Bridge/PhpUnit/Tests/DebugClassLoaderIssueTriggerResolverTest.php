@@ -203,15 +203,16 @@ final class DebugClassLoaderIssueTriggerResolverTest extends TestCase
         $this->assertSame(__FILE__, $resolution->caller());
     }
 
-    public function testReturnsAResolutionWithoutCalleeFileForInternalClass()
+    public function testUsesLoadedClassAsCalleeForPhpInternalCallee()
     {
         class_exists(Caller::class);
-        $message = \sprintf('The "%s" interface is considered internal. It may change without further notice. You should not use it from "%s".', \IteratorAggregate::class, Caller::class);
+        $message = \sprintf('Method "%s::count()" might add "int" as a native return type declaration in the future. Do the same in implementation "%s" now to avoid errors or add an explicit @return annotation to suppress this message.', \Countable::class, Caller::class);
 
         $resolution = (new DebugClassLoaderIssueTriggerResolver())->resolve($this->trace($message), $message);
 
         $this->assertNotNull($resolution);
-        $this->assertFalse($resolution->hasCallee());
+        $this->assertTrue($resolution->hasCallee());
+        $this->assertSame((new \ReflectionClass(Caller::class))->getFileName(), $resolution->callee());
         $this->assertSame((new \ReflectionClass(Caller::class))->getFileName(), $resolution->caller());
     }
 

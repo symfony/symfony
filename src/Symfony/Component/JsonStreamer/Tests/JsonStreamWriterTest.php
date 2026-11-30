@@ -253,6 +253,22 @@ class JsonStreamWriterTest extends TestCase
         $this->assertWritten('{}', $dummy, Type::object(DummyWithUnionProperties::class));
     }
 
+    public function testWriteUnionOfListAndDict()
+    {
+        $type = Type::union(Type::list(Type::object(ClassicDummy::class)), Type::dict(Type::object(ClassicDummy::class)));
+
+        $this->assertWritten('[{"id":1,"name":"dummy"}]', [new ClassicDummy()], $type);
+        $this->assertWritten('{"a":{"id":1,"name":"dummy"}}', ['a' => new ClassicDummy()], $type);
+        $this->assertWritten('[]', [], $type);
+        $this->assertWritten('[{"id":1,"name":"dummy"}]', [new ClassicDummy()], Type::nullable(Type::union(Type::list(Type::object(ClassicDummy::class)), Type::dict(Type::int()))));
+
+        $type = Type::union(Type::array(Type::object(ClassicDummy::class), Type::int()), Type::dict(Type::object(ClassicDummy::class)));
+        $this->assertWritten('[{"id":1,"name":"dummy"}]', [new ClassicDummy()], $type);
+        $this->assertWritten('{"a":{"id":1,"name":"dummy"}}', ['a' => new ClassicDummy()], $type);
+
+        $this->assertWritten('[{"id":1,"name":"dummy"}]', [1 => new ClassicDummy()], Type::nullable(Type::union(Type::list(Type::object(ClassicDummy::class)), Type::list(Type::int()))));
+    }
+
     public function testWriteUnionOfClassAndSubclass()
     {
         $type = Type::union(Type::object(ClassicDummy::class), Type::object(ClassicDummyChild::class), Type::int());

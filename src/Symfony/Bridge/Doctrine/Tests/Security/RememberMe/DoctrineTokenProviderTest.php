@@ -24,6 +24,20 @@ use Symfony\Component\Security\Core\Exception\TokenNotFoundException;
 #[RequiresPhpExtension('pdo_sqlite')]
 class DoctrineTokenProviderTest extends TestCase
 {
+    private string $defaultTimezone;
+
+    protected function setUp(): void
+    {
+        // the lastUsed column has no timezone: in a timezone with DST, its value is ambiguous during the repeated hour
+        $this->defaultTimezone = date_default_timezone_get();
+        date_default_timezone_set('UTC');
+    }
+
+    protected function tearDown(): void
+    {
+        date_default_timezone_set($this->defaultTimezone);
+    }
+
     public function testCreateNewToken()
     {
         $provider = $this->bootstrapProvider();

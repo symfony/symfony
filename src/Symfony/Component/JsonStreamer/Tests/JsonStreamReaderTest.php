@@ -131,6 +131,23 @@ class JsonStreamReaderTest extends TestCase
             $this->assertIsIterable($read);
             $this->assertSame([true, false], iterator_to_array($read));
         }, '[true, false]', Type::iterable(Type::bool(), Type::int()));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertSame([3 => true, 7 => false], $read);
+        }, '{"3": true, "7": false}', Type::array(Type::bool(), Type::int()));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertSame([true, false], $read);
+        }, '[true, false]', Type::array(Type::bool(), Type::int()));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertIsIterable($read);
+            $this->assertSame([3 => true, 7 => false], iterator_to_array($read));
+        }, '{"3": true, "7": false}', Type::iterable(Type::bool(), Type::int()));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertSame([5 => ['a', 'b'], 9 => [3 => 'c']], $read);
+        }, '{"5": ["a", "b"], "9": {"3": "c"}}', Type::array(Type::array(Type::string(), Type::int()), Type::int()));
     }
 
     public function testReadArrayShapeWithQuotedKey()

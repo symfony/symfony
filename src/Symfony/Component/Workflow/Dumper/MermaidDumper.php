@@ -99,22 +99,31 @@ class MermaidDumper implements DumperInterface
                         $from = $placeNameMap[$fromArc->place];
                         $to = $placeNameMap[$toArc->place];
 
-                        $transitionOutput = $this->styleStateMachineTransition($from, $to, $transitionLabel, $transitionMeta);
+                        [$nodeLines, $linkLines] = $this->styleStateMachineTransition($from, $to, $transitionLabel);
                     } else {
-                        $transitionOutput = $this->styleWorkflowTransition($placeNameMap, $fromArc, $toArc, $transitionId, $transitionLabel, $transitionMeta);
+                        [$nodeLines, $linkLines] = $this->styleWorkflowTransition($placeNameMap, $fromArc, $toArc, $transitionId, $transitionLabel, $transitionMeta);
                     }
 
-                    foreach ($transitionOutput as $line) {
-                        if (\in_array($line, $output)) {
-                            // additional links must be decremented again to align the styling
-                            if (0 < strpos($line, '-->')) {
-                                --$this->linkCount;
-                            }
+                    foreach ($nodeLines as $line) {
+                        if (!\in_array($line, $output)) {
+                            $output[] = $line;
+                        }
+                    }
 
+                    foreach ($linkLines as $line) {
+                        // links already drawn are skipped, so they must not be counted to align the styling
+                        if (\in_array($line, $output)) {
                             continue;
                         }
 
                         $output[] = $line;
+
+                        $linkStyle = $this->styleLink($transitionMeta);
+                        if ('' !== $linkStyle) {
+                            $output[] = $linkStyle;
+                        }
+
+                        ++$this->linkCount;
                     }
                 }
             }
@@ -194,23 +203,21 @@ class MermaidDumper implements DumperInterface
         }
     }
 
-    private function styleStateMachineTransition(string $from, string $to, string $transitionLabel, array $transitionMeta): array
+    /**
+     * @return array{list<string>, list<string>} The node lines and the link lines
+     */
+    private function styleStateMachineTransition(string $from, string $to, string $transitionLabel): array
     {
-        $transitionOutput = [\sprintf('%s-->|%s|%s', $from, str_replace("\n", ' ', $this->escape($transitionLabel)), $to)];
-
-        $linkStyle = $this->styleLink($transitionMeta);
-        if ('' !== $linkStyle) {
-            $transitionOutput[] = $linkStyle;
-        }
-
-        ++$this->linkCount;
-
-        return $transitionOutput;
+        return [[], [\sprintf('%s-->|%s|%s', $from, str_replace("\n", ' ', $this->escape($transitionLabel)), $to)]];
     }
 
+    /**
+     * @return array{list<string>, list<string>} The node lines and the link lines
+     */
     private function styleWorkflowTransition(array $placeNameMap, Arc $from, Arc $to, int $transitionId, string $transitionLabel, array $transitionMeta): array
     {
         $transitionOutput = [];
+        $linkOutput = [];
 
         $transitionLabel = $this->escape($transitionLabel);
         $transitionNodeName = 'transition'.$transitionId;
@@ -223,32 +230,18 @@ class MermaidDumper implements DumperInterface
         }
 
         if ($from->weight > 1) {
-            $transitionOutput[] = \sprintf('%s-->|%d|%s', $placeNameMap[$from->place], $from->weight, $transitionNodeName);
+            $linkOutput[] = \sprintf('%s-->|%d|%s', $placeNameMap[$from->place], $from->weight, $transitionNodeName);
         } else {
-            $transitionOutput[] = \sprintf('%s-->%s', $placeNameMap[$from->place], $transitionNodeName);
+            $linkOutput[] = \sprintf('%s-->%s', $placeNameMap[$from->place], $transitionNodeName);
         }
-
-        $linkStyle = $this->styleLink($transitionMeta);
-        if ('' !== $linkStyle) {
-            $transitionOutput[] = $linkStyle;
-        }
-
-        ++$this->linkCount;
 
         if ($to->weight > 1) {
-            $transitionOutput[] = \sprintf('%s-->|%d|%s', $transitionNodeName, $to->weight, $placeNameMap[$to->place]);
+            $linkOutput[] = \sprintf('%s-->|%d|%s', $transitionNodeName, $to->weight, $placeNameMap[$to->place]);
         } else {
-            $transitionOutput[] = \sprintf('%s-->%s', $transitionNodeName, $placeNameMap[$to->place]);
+            $linkOutput[] = \sprintf('%s-->%s', $transitionNodeName, $placeNameMap[$to->place]);
         }
 
-        $linkStyle = $this->styleLink($transitionMeta);
-        if ('' !== $linkStyle) {
-            $transitionOutput[] = $linkStyle;
-        }
-
-        ++$this->linkCount;
-
-        return $transitionOutput;
+        return [$transitionOutput, $linkOutput];
     }
 
     private function styleLink(array $transitionMeta): string

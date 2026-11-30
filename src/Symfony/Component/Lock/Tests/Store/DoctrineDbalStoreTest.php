@@ -15,10 +15,13 @@ use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\TableNotFoundException;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\OraclePlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Platforms\SQLServerPlatform;
+use Doctrine\DBAL\Result;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -404,17 +407,108 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
         $this->assertSame([], $table->getColumns(), 'The table was not overwritten');
     }
 
+    /**
+     * @param class-string<AbstractPlatform> $platform
+     */
+    #[DataProvider('provideIntegerExpirationPlatforms')]
+    public function testExpirationIsRoundedUpToTheNextSecond(string $platform, string $expiration)
+    {
+        $result = $this->createStub(Result::class);
+        $result->method('rowCount')->willReturn(1);
+
+        $queries = [];
+        $conn = $this->createStub(Connection::class);
+        $conn->method('getDatabasePlatform')->willReturn($this->createStub($platform));
+        $conn->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$queries) {
+            $queries[] = $sql;
+
+            return 1;
+        });
+        $conn->method('executeQuery')->willReturnCallback(static function (string $sql) use (&$queries, $result) {
+            $queries[] = $sql;
+
+            return $result;
+        });
+
+        $store = new DoctrineDbalStore($conn, [], 0);
+        $key = new Key(__METHOD__);
+        $store->save($key);
+        $store->putOffExpiration($key, 300);
+
+        $this->assertCount(2, $queries);
+        $this->assertStringContainsString("VALUES (?, ?, $expiration + 300)", $queries[0]);
+        $this->assertStringContainsString("SET key_expiration = $expiration + ", $queries[1]);
+    }
+
+    public static function provideIntegerExpirationPlatforms(): iterable
+    {
+        yield 'MySQL' => [AbstractMySQLPlatform::class, 'CEIL(UNIX_TIMESTAMP() + MICROSECOND(NOW(6)) / 1e6'];
+        yield 'PostgreSQL' => [PostgreSQLPlatform::class, 'CEIL(CAST(EXTRACT(epoch FROM statement_timestamp()) AS DOUBLE PRECISION)'];
+        yield 'Oracle' => [OraclePlatform::class, "CEIL((TRUNC(systimestamp AT TIME ZONE 'UTC', 'MI') - DATE '1970-01-01') * 86400 + EXTRACT(SECOND FROM systimestamp)"];
+        yield 'SQL Server' => [SQLServerPlatform::class, "CEILING(CAST(DATEDIFF_BIG(ms, '1970-01-01', SYSUTCDATETIME()) AS FLOAT) / 1000.0"];
+    }
+
+    public function testPostgreSqlClockIsTheTimeOfTheStatement()
+    {
+        $result = $this->createStub(Result::class);
+        $result->method('rowCount')->willReturn(1);
+
+        $queries = [];
+        $conn = $this->createStub(Connection::class);
+        $conn->method('getDatabasePlatform')->willReturn($this->createStub(PostgreSQLPlatform::class));
+        $conn->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$queries) {
+            $queries[] = $sql;
+
+            return 1;
+        });
+        $conn->method('executeQuery')->willReturnCallback(static function (string $sql) use (&$queries, $result) {
+            $queries[] = $sql;
+
+            return $result;
+        });
+        $conn->method('fetchOne')->willReturnCallback(static function (string $sql) use (&$queries) {
+            $queries[] = $sql;
+
+            return 1;
+        });
+
+        $store = new DoctrineDbalStore($conn, [], 1);
+        $key = new Key(__METHOD__);
+        $store->save($key);
+        $store->putOffExpiration($key, 300);
+        $store->exists($key);
+
+        $this->assertCount(4, $queries);
+        foreach ($queries as $sql) {
+            $this->assertStringContainsString('EXTRACT(epoch FROM statement_timestamp())', $sql);
+            $this->assertStringNotContainsStringIgnoringCase('now()', $sql);
+        }
+    }
+
     public function testOracleClockCountsTheTimeOfDayOnce()
     {
         $conn = $this->createMock(Connection::class);
         $conn->method('getDatabasePlatform')
-            ->willReturn($this->createStub(\Doctrine\DBAL\Platforms\OraclePlatform::class));
+            ->willReturn($this->createStub(OraclePlatform::class));
         $conn->expects($this->once())
             ->method('executeStatement')
-            ->with($this->stringContains("VALUES (?, ?, (TRUNC(systimestamp AT TIME ZONE 'UTC', 'MI') - DATE '1970-01-01') * 86400 + EXTRACT(SECOND FROM systimestamp) + 300)"))
+            ->with($this->stringContains("VALUES (?, ?, CEIL((TRUNC(systimestamp AT TIME ZONE 'UTC', 'MI') - DATE '1970-01-01') * 86400 + EXTRACT(SECOND FROM systimestamp) + 300)"))
             ->willReturn(1);
 
         $store = new DoctrineDbalStore($conn, [], 0);
         $store->save(new Key(__METHOD__));
+    }
+
+    public function testPutOffExpirationKeepsTheFractionalPartOfTheTtl()
+    {
+        $key = new Key(__METHOD__);
+        $store = $this->getStore();
+
+        $store->save($key);
+        $store->putOffExpiration($key, 1.9);
+
+        usleep(1200000);
+
+        $this->assertTrue($store->exists($key));
     }
 }

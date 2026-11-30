@@ -120,6 +120,51 @@ class DateIntervalTypeTest extends BaseTypeTestCase
         $this->assertDateIntervalEquals(new \DateInterval('P30W'), $form->getData());
     }
 
+    public function testSubmitStringWithWeeks()
+    {
+        $form = $this->factory->create(static::TESTED_TYPE, null, [
+            'input' => 'string',
+            'with_years' => false,
+            'with_months' => false,
+            'with_weeks' => true,
+            'with_days' => false,
+        ]);
+
+        $form->submit([
+            'weeks' => '2',
+        ]);
+
+        $this->assertSame('P2W', $form->getData());
+    }
+
+    #[DataProvider('provideWeekIntervals')]
+    public function testSingleTextWithWeeks(string $duration)
+    {
+        $interval = new \DateInterval($duration);
+        $form = $this->factory->create(static::TESTED_TYPE, $interval, [
+            'widget' => 'single_text',
+            'with_years' => false,
+            'with_months' => false,
+            'with_weeks' => true,
+            'with_days' => false,
+        ]);
+
+        $this->assertSame($duration, $form->getViewData());
+
+        $form->submit($form->getViewData());
+
+        $this->assertTrue($form->isSynchronized());
+        $this->assertDateIntervalEquals($interval, $form->getData());
+    }
+
+    public static function provideWeekIntervals(): array
+    {
+        return [
+            ['P0W'],
+            ['P2W'],
+        ];
+    }
+
     public function testSubmitWithInvert()
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, [

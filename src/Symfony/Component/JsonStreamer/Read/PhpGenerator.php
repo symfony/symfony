@@ -157,7 +157,7 @@ final class PhpGenerator
 
             $arguments = $decodeFromStream ? '$stream, $data' : '$data';
             $splitMethod = match (true) {
-                $collectionKeyType instanceof BuiltinType && TypeIdentifier::INT === $collectionKeyType->getTypeIdentifier() => 'splitList',
+                $node->getType()->isList() => 'splitList',
                 $collectionKeyType instanceof BuiltinType && TypeIdentifier::STRING === $collectionKeyType->getTypeIdentifier() => 'splitDict',
                 default => 'splitCollection',
             };

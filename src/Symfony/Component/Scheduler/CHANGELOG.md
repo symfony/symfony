@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `isolated` and `timeout` options to `#[AsCronTask]` and `#[AsPeriodicTask]` to run a console command in a separate PHP process
+
 8.2
 ---
 

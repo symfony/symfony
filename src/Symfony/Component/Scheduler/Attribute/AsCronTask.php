@@ -32,6 +32,8 @@ class AsCronTask
      * @param string[]|string|null     $transports One or many transports through which the message scheduling the task will go
      * @param string[]|string          $env        One or many environments the task is scheduled in; all of them when empty
      * @param array<mixed>|string      $stamps     One or many Messenger stamps to add to the message scheduling the task, as class names, each optionally mapped to the arguments its constructor takes
+     * @param bool                     $isolated   Whether to run the console command in a separate PHP process
+     * @param float|null               $timeout    The number of seconds after which the isolated command is killed, or null for no limit
      */
     public function __construct(
         public readonly string $expression,
@@ -43,6 +45,8 @@ class AsCronTask
         public readonly array|string|null $transports = null,
         public readonly array|string $env = [],
         public readonly array|string $stamps = [],
+        public readonly bool $isolated = false,
+        public readonly ?float $timeout = null,
     ) {
     }
 }

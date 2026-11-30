@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-30T12:57:58Z
+
+Thanks. I added `%W` (padded weeks), since `reverseTransform()` already accepted it. I also added a test for `'input' => 'string'`. With any widget, that option stored `P%wW` as the model data before.

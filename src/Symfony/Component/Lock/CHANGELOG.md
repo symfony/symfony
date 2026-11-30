@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Make `DoctrineDbalStore` and `PdoStore` create the expiration column as a 64-bit integer, so that it can store timestamps after January 2038
+
 8.2
 ---
 

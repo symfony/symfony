@@ -16,6 +16,8 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
+use Doctrine\DBAL\Platforms\OraclePlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Platforms\SQLServerPlatform;
@@ -438,7 +440,7 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
     {
         $conn = $this->createMock(Connection::class);
         $conn->method('getDatabasePlatform')
-            ->willReturn($this->createStub(\Doctrine\DBAL\Platforms\OraclePlatform::class));
+            ->willReturn($this->createStub(OraclePlatform::class));
         $conn->expects($this->once())
             ->method('executeStatement')
             ->with($this->stringContains("VALUES (?, ?, (TRUNC(systimestamp AT TIME ZONE 'UTC', 'MI') - DATE '1970-01-01') * 86400 + EXTRACT(SECOND FROM systimestamp) + 300)"))
@@ -446,5 +448,35 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
 
         $store = new DoctrineDbalStore($conn, [], 0);
         $store->save(new Key(__METHOD__));
+    }
+
+    /**
+     * @param class-string<AbstractPlatform> $platform
+     */
+    #[DataProvider('provideExpirationColumns')]
+    public function testCreateTableUsesA64BitExpirationColumn(string $platform, string $column)
+    {
+        $queries = [];
+        $conn = $this->createStub(Connection::class);
+        $conn->method('getDatabasePlatform')->willReturn(new $platform());
+        $conn->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$queries) {
+            $queries[] = $sql;
+
+            return 0;
+        });
+
+        (new DoctrineDbalStore($conn))->createTable();
+
+        $this->assertCount(1, $queries);
+        $this->assertStringContainsString($column, $queries[0]);
+    }
+
+    public static function provideExpirationColumns(): iterable
+    {
+        yield 'MySQL' => [MySQLPlatform::class, 'key_expiration BIGINT UNSIGNED NOT NULL'];
+        yield 'PostgreSQL' => [PostgreSQLPlatform::class, 'key_expiration BIGINT NOT NULL'];
+        yield 'SQL Server' => [SQLServerPlatform::class, 'key_expiration BIGINT NOT NULL'];
+        yield 'Oracle' => [OraclePlatform::class, 'key_expiration NUMBER(20) NOT NULL'];
+        yield 'SQLite' => [SQLitePlatform::class, 'key_expiration BIGINT UNSIGNED NOT NULL'];
     }
 }

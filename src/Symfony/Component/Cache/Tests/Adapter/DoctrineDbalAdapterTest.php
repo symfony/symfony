@@ -18,6 +18,11 @@ use Doctrine\DBAL\Driver\Middleware;
 use Doctrine\DBAL\Driver\Middleware\AbstractDriverMiddleware;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
+use Doctrine\DBAL\Platforms\OraclePlatform;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -249,6 +254,36 @@ class DoctrineDbalAdapterTest extends AdapterTestCase
         $schema = $adapter->configureSchema($schema, $connection, static fn () => true);
         $table = $schema->getTable('cache_items');
         $this->assertSame([], $table->getColumns(), 'The table was not overwritten');
+    }
+
+    /**
+     * @param class-string<AbstractPlatform> $platform
+     */
+    #[DataProvider('provideLifetimeAndTimeColumns')]
+    public function testCreateTableUses64BitLifetimeAndTimeColumns(string $platform, string $columns)
+    {
+        $queries = [];
+        $conn = $this->createStub(Connection::class);
+        $conn->method('getDatabasePlatform')->willReturn(new $platform());
+        $conn->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$queries) {
+            $queries[] = $sql;
+
+            return 0;
+        });
+
+        (new DoctrineDbalAdapter($conn))->createTable();
+
+        $this->assertCount(1, $queries);
+        $this->assertStringContainsString($columns, $queries[0]);
+    }
+
+    public static function provideLifetimeAndTimeColumns(): iterable
+    {
+        yield 'MySQL' => [MySQLPlatform::class, 'item_lifetime BIGINT UNSIGNED DEFAULT NULL, item_time BIGINT UNSIGNED NOT NULL'];
+        yield 'PostgreSQL' => [PostgreSQLPlatform::class, 'item_lifetime BIGINT DEFAULT NULL, item_time BIGINT NOT NULL'];
+        yield 'SQL Server' => [SQLServerPlatform::class, 'item_lifetime BIGINT, item_time BIGINT NOT NULL'];
+        yield 'Oracle' => [OraclePlatform::class, 'item_lifetime NUMBER(20) DEFAULT NULL NULL, item_time NUMBER(20) NOT NULL'];
+        yield 'SQLite' => [SQLitePlatform::class, 'item_lifetime BIGINT UNSIGNED DEFAULT NULL, item_time BIGINT UNSIGNED NOT NULL'];
     }
 
     #[DataProvider('provideDsnWithSQLite')]

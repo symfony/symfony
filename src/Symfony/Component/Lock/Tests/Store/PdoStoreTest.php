@@ -243,4 +243,35 @@ class PdoStoreTest extends AbstractStoreTestCase
         $store = new PdoStore($pdo, [], 0);
         $store->save(new Key(__METHOD__));
     }
+
+    #[DataProvider('provideExpirationColumns')]
+    public function testCreateTableUsesA64BitExpirationColumn(string $driver, string $column)
+    {
+        $queries = [];
+        $pdo = $this->createStub(\PDO::class);
+        $pdo->method('getAttribute')
+            ->willReturnMap([
+                [\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION],
+                [\PDO::ATTR_DRIVER_NAME, $driver],
+            ]);
+        $pdo->method('exec')->willReturnCallback(static function (string $sql) use (&$queries) {
+            $queries[] = $sql;
+
+            return 0;
+        });
+
+        (new PdoStore($pdo))->createTable();
+
+        $this->assertCount(1, $queries);
+        $this->assertStringContainsString($column, $queries[0]);
+    }
+
+    public static function provideExpirationColumns(): iterable
+    {
+        yield 'MySQL' => ['mysql', 'key_expiration BIGINT UNSIGNED NOT NULL'];
+        yield 'PostgreSQL' => ['pgsql', 'key_expiration BIGINT)'];
+        yield 'SQL Server' => ['sqlsrv', 'key_expiration BIGINT)'];
+        yield 'Oracle' => ['oci', 'key_expiration INTEGER)'];
+        yield 'SQLite' => ['sqlite', 'key_expiration INTEGER)'];
+    }
 }

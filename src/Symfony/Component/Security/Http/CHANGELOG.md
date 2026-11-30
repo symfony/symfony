@@ -5,6 +5,8 @@ CHANGELOG
 ---
 
  * Deprecate denying access to a request that matches an `access_control` rule requiring only `PUBLIC_ACCESS`, such requests will always be granted in 9.0
+ * Deprecate `ClientAuthenticationInterface`, `ClientSecretBasic`, `ClientSecretPost`, `ClientSecretJwt`, `PrivateKeyJwt`, `NoClientAuthentication`, `TlsClientAuth`, `SelfSignedTlsClientAuth` and `DpopProofFactory` from the `OAuth2` namespace, use their counterparts from the `symfony/security-oauth` package instead
+ * Make `OidcDiscovery` implement `IssuerProviderInterface`
 
 8.2
 ---

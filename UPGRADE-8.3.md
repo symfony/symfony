@@ -253,6 +253,8 @@ Security
  * Deprecate denying access to a request that matches an `access_control` rule requiring only `PUBLIC_ACCESS`.
    Such requests are already granted without calling the voters on lazy firewalls; in 9.0 they will always be granted.
    Use a request listener to block them instead
+ * Deprecate `ClientAuthenticationInterface`, `ClientSecretBasic`, `ClientSecretPost`, `ClientSecretJwt`, `PrivateKeyJwt`, `NoClientAuthentication`, `TlsClientAuth`, `SelfSignedTlsClientAuth` and `DpopProofFactory` from the `Symfony\Component\Security\Http\OAuth2` namespace, use their counterparts from the `Symfony\Component\Security\OAuth` namespace of the `symfony/security-oauth` package instead.
+   The new `PrivateKeyJwt` and `ClientSecretJwt` take an `IssuerProviderInterface` as their fifth argument instead of an `OidcDiscovery`, which implements it, so the call does not change.
 
 Validator
 ---------

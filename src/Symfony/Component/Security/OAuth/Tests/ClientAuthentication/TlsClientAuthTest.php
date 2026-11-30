@@ -9,10 +9,10 @@
  * file that was distributed with this source code.
  */
 
-namespace Symfony\Component\Security\Http\Tests\OAuth2\ClientAuthentication;
+namespace Symfony\Component\Security\OAuth\Tests\ClientAuthentication;
 
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\TlsClientAuth;
+use Symfony\Component\Security\OAuth\ClientAuthentication\TlsClientAuth;
 
 class TlsClientAuthTest extends TestCase
 {

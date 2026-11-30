@@ -11,19 +11,17 @@
 
 namespace Symfony\Component\Security\Http\OAuth2\ClientAuthentication;
 
-/**
- * Authenticates the client with a certificate a certificate authority issued to it.
- *
- * This is the "tls_client_auth" method of RFC 8705, Section 2.1: the provider validates the certificate chain, then matches the subject the client registered.
- *
- * @see https://datatracker.ietf.org/doc/html/rfc8705#section-2.1
- *
- * @author Florent Morselli <florent.morselli@spomky-labs.com>
- */
-final class TlsClientAuth extends AbstractTlsClientAuth
-{
-    public function getMethod(): string
+use Symfony\Component\Security\OAuth\ClientAuthentication\TlsClientAuth as BaseTlsClientAuth;
+
+trigger_deprecation('symfony/security-http', '8.3', 'The "%s" class is deprecated, use "%s" instead.', 'Symfony\Component\Security\Http\OAuth2\ClientAuthentication\TlsClientAuth', BaseTlsClientAuth::class);
+
+class_exists(BaseTlsClientAuth::class);
+
+if (false) {
+    /**
+     * @deprecated since Symfony 8.3, use Symfony\Component\Security\OAuth\ClientAuthentication\TlsClientAuth instead
+     */
+    class TlsClientAuth
     {
-        return 'tls_client_auth';
     }
 }

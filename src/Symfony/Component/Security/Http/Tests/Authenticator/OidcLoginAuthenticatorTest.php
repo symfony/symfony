@@ -45,6 +45,7 @@ use Symfony\Component\Security\Core\User\UserProviderInterface;
 use Symfony\Component\Security\Http\Authentication\AuthenticationFailureHandlerInterface;
 use Symfony\Component\Security\Http\Authentication\AuthenticationSuccessHandlerInterface;
 use Symfony\Component\Security\Http\Authenticator\Debug\UnsupportedReasons;
+use Symfony\Component\Security\Http\Authenticator\Oidc\OidcClient;
 use Symfony\Component\Security\Http\Authenticator\Oidc\OidcClientInterface;
 use Symfony\Component\Security\Http\Authenticator\Oidc\OidcIdToken;
 use Symfony\Component\Security\Http\Authenticator\Oidc\OidcSignatureVerifier;
@@ -54,9 +55,11 @@ use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport;
 use Symfony\Component\Security\Http\Event\OidcAuthorizationRequestEvent;
 use Symfony\Component\Security\Http\HttpUtils;
-use Symfony\Component\Security\Http\OAuth2\Dpop\DpopProofFactory;
 use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
 use Symfony\Component\Security\Http\SecurityRequestAttributes;
+use Symfony\Component\Security\OAuth\ClientAuthentication\ClientSecretPost;
+use Symfony\Component\Security\OAuth\Dpop\DpopProofFactory;
+use Symfony\Component\Security\OAuth\Exception\InvalidTokenResponseException;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[AllowMockObjectsWithoutExpectations]
@@ -160,6 +163,24 @@ class OidcLoginAuthenticatorTest extends TestCase
         $this->expectExceptionMessage('Invalid OIDC state');
 
         $authenticator->authenticate($request);
+    }
+
+    /**
+     * The access token type refuses the token response in the OAuth component, and the authenticator still reports it as an authentication failure.
+     */
+    public function testAuthenticateReportsATokenOfAnotherTypeAsAnAuthenticationFailure()
+    {
+        $mockResponse = new JsonMockResponse(['access_token' => 'access-123', 'token_type' => 'DPoP']);
+        $this->oidcClient = new OidcClient(new MockHttpClient($mockResponse), $this->discovery, 'test-client-id', new ClientSecretPost('test-client-secret'));
+        $authenticator = $this->createAuthenticator();
+
+        try {
+            $authenticator->authenticate($this->createCallbackRequest(bin2hex(random_bytes(16)), bin2hex(random_bytes(16))));
+            $this->fail(\sprintf('Expected an "%s" to be thrown.', AuthenticationException::class));
+        } catch (AuthenticationException $e) {
+            $this->assertStringContainsString('issued an access token of the "DPoP" type, which this client cannot use', $e->getMessage());
+            $this->assertInstanceOf(InvalidTokenResponseException::class, $e->getPrevious());
+        }
     }
 
     public function testAuthenticateRequiresASession()

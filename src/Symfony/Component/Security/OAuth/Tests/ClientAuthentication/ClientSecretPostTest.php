@@ -9,10 +9,11 @@
  * file that was distributed with this source code.
  */
 
-namespace Symfony\Component\Security\Http\Tests\OAuth2\ClientAuthentication;
+namespace Symfony\Component\Security\OAuth\Tests\ClientAuthentication;
 
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretPost;
+use Symfony\Component\Security\OAuth\ClientAuthentication\ClientSecretPost;
+use Symfony\Component\Security\OAuth\Exception\InvalidArgumentException;
 
 class ClientSecretPostTest extends TestCase
 {
@@ -39,7 +40,7 @@ class ClientSecretPostTest extends TestCase
 
     public function testRejectsAnEmptySecret()
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The OAuth2 client secret cannot be empty.');
 
         new ClientSecretPost('');

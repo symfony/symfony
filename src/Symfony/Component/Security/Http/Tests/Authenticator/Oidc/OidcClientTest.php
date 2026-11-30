@@ -25,14 +25,15 @@ use Symfony\Component\HttpClient\ScopingHttpClient;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Http\Authenticator\Oidc\OidcClient;
 use Symfony\Component\Security\Http\Exception\OidcInvalidGrantException;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientAuthenticationInterface;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretJwt;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretPost;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\NoClientAuthentication;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\SelfSignedTlsClientAuth;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\TlsClientAuth;
-use Symfony\Component\Security\Http\OAuth2\Dpop\DpopProofFactory;
 use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
+use Symfony\Component\Security\OAuth\ClientAuthentication\ClientAuthenticationInterface;
+use Symfony\Component\Security\OAuth\ClientAuthentication\ClientSecretJwt;
+use Symfony\Component\Security\OAuth\ClientAuthentication\ClientSecretPost;
+use Symfony\Component\Security\OAuth\ClientAuthentication\NoClientAuthentication;
+use Symfony\Component\Security\OAuth\ClientAuthentication\SelfSignedTlsClientAuth;
+use Symfony\Component\Security\OAuth\ClientAuthentication\TlsClientAuth;
+use Symfony\Component\Security\OAuth\Dpop\DpopProofFactory;
+use Symfony\Component\Security\OAuth\Exception\InvalidTokenResponseException;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
@@ -787,6 +788,36 @@ class OidcClientTest extends TestCase
         $tokens = $client->exchangeCode('auth-code', 'https://app.example.com/callback', 'a-code-verifier');
 
         $this->assertSame('access-123', $tokens['access_token']);
+    }
+
+    /**
+     * The access token type refuses the response with an exception of the OAuth component, which the client reports as an authentication failure.
+     */
+    public function testATokenTypeRefusalIsReportedAsAnAuthenticationFailure()
+    {
+        $client = $this->createDpopClient(new JsonMockResponse(['access_token' => 'access-123', 'token_type' => 'Bearer']));
+
+        try {
+            $client->exchangeCode('auth-code', 'https://app.example.com/callback', 'a-code-verifier');
+            $this->fail(\sprintf('Expected an "%s" to be thrown.', AuthenticationException::class));
+        } catch (AuthenticationException $e) {
+            $this->assertInstanceOf(InvalidTokenResponseException::class, $e->getPrevious());
+            $this->assertSame($e->getPrevious()->getMessage(), $e->getMessage());
+        }
+    }
+
+    public function testARefreshedTokenTypeRefusalIsReportedAsAnAuthenticationFailure()
+    {
+        $mockResponse = new JsonMockResponse(['access_token' => 'access-456', 'token_type' => 'DPoP']);
+        $client = new OidcClient(new MockHttpClient($mockResponse), $this->discovery, 'client-id', new ClientSecretPost('client-secret'));
+
+        try {
+            $client->refreshToken('refresh-123');
+            $this->fail(\sprintf('Expected an "%s" to be thrown.', AuthenticationException::class));
+        } catch (AuthenticationException $e) {
+            $this->assertInstanceOf(InvalidTokenResponseException::class, $e->getPrevious());
+            $this->assertStringContainsString('issued an access token of the "DPoP" type, which this client cannot use', $e->getMessage());
+        }
     }
 
     /**

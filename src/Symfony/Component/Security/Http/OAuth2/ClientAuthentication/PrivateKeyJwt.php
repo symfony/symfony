@@ -12,29 +12,31 @@
 namespace Symfony\Component\Security\Http\OAuth2\ClientAuthentication;
 
 use Jose\Component\Core\JWK;
-use Jose\Component\Signature\JWSBuilder;
 use Psr\Clock\ClockInterface;
-use Symfony\Component\Security\Http\OAuth2\JwsAlgorithms;
 use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
+use Symfony\Component\Security\OAuth\ClientAuthentication\AbstractClientAssertion;
+use Symfony\Component\Security\OAuth\ClientAuthentication\ClientAuthenticationInterface;
+use Symfony\Component\Security\OAuth\ClientAuthentication\PrivateKeyJwt as BasePrivateKeyJwt;
+
+trigger_deprecation('symfony/security-http', '8.3', 'The "%s" class is deprecated, use "%s" instead.', 'Symfony\Component\Security\Http\OAuth2\ClientAuthentication\PrivateKeyJwt', BasePrivateKeyJwt::class);
 
 /**
  * Authenticates the client with an assertion signed by its private key.
  *
- * This is the "private_key_jwt" method of OIDC Core 1.0, Section 9, the one FAPI 2.0 asks
- * for: the provider only ever holds the public half of the key, registered as the client
- * "jwks" or fetched from its "jwks_uri", so a provider that is compromised, or one the
- * client was tricked into talking to, learns nothing it could authenticate as the client with.
- *
- * @see https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication
- *
  * @author Florent Morselli <florent.morselli@spomky-labs.com>
+ *
+ * @deprecated since Symfony 8.3, use Symfony\Component\Security\OAuth\ClientAuthentication\PrivateKeyJwt instead
  */
-final class PrivateKeyJwt extends AbstractClientAssertion
+final class PrivateKeyJwt implements ClientAuthenticationInterface
 {
+    public const ASSERTION_TYPE = AbstractClientAssertion::ASSERTION_TYPE;
+    public const EXPLICIT_TYPE = AbstractClientAssertion::EXPLICIT_TYPE;
+
+    private readonly BasePrivateKeyJwt $clientAuthentication;
+
     /**
      * @param JWK             $signingKey The private key of the client, whose public half is registered at the provider
-     * @param string          $algorithm  The JWA name of the signature algorithm, which must be one the provider lists
-     *                                    in the "token_endpoint_auth_signing_alg_values_supported" of its metadata
+     * @param string          $algorithm  The JWA name of the signature algorithm
      * @param int             $lifetime   How long the assertion is valid, in seconds
      * @param ?ClockInterface $clock      The clock the assertion is dated with
      * @param ?OidcDiscovery  $discovery  The discovery of the provider, built with its expected issuer, whose issuer identifier the assertion names as its audience, or null to name the endpoint the request is made to
@@ -46,22 +48,16 @@ final class PrivateKeyJwt extends AbstractClientAssertion
         ?ClockInterface $clock = null,
         ?OidcDiscovery $discovery = null,
     ) {
-        if (!class_exists(JWSBuilder::class)) {
-            throw new \LogicException('You cannot authenticate an OAuth2 client with the "private_key_jwt" method since the "web-token/jwt-library" package is not installed. Try running "composer require web-token/jwt-library".');
-        }
+        $this->clientAuthentication = new BasePrivateKeyJwt($signingKey, $algorithm, $lifetime, $clock, $discovery);
+    }
 
-        $signatureAlgorithm = self::createAlgorithm($algorithm, JwsAlgorithms::ASYMMETRIC, 'private_key_jwt');
-        JwsAlgorithms::checkKey($signingKey, $signatureAlgorithm);
-
-        if (!$signingKey->has('d')) {
-            throw new \InvalidArgumentException('The "private_key_jwt" client assertion must be signed with the private key of the client, and the given JWK has no "d" parameter: it is the public key. Register that public key at the provider, and sign with the private one.');
-        }
-
-        parent::__construct($signingKey, $signatureAlgorithm, $lifetime, $clock, $discovery);
+    public function authenticate(string $clientId, string $tokenEndpoint, array $options): array
+    {
+        return $this->clientAuthentication->authenticate($clientId, $tokenEndpoint, $options);
     }
 
     public function getMethod(): string
     {
-        return 'private_key_jwt';
+        return $this->clientAuthentication->getMethod();
     }
 }

@@ -47,8 +47,10 @@ if (interface_exists(Resolver::class) && class_exists(Resolution::class)) {
                 return null;
             }
 
+            // PHP-internal classes and interfaces have no file name. Use the
+            // loaded class instead: it is the implementation that must be adjusted.
             return new Resolution(
-                (new \ReflectionClass($calleeClass))->getFileName() ?: null,
+                (new \ReflectionClass($calleeClass))->getFileName() ?: $callerFile,
                 $callerFile,
             );
         }

@@ -15,6 +15,7 @@ use Ds\Set;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Exception\InvalidArgumentException;
@@ -169,6 +170,21 @@ class UuidTest extends TestCase
         $uuid = Uuid::fromString($uuid);
         $this->assertInstanceOf(UuidV7::class, $uuid);
         $this->assertSame($now, $uuid->getDateTime()->format('Y-m-d H:i'));
+    }
+
+    #[RunInSeparateProcess]
+    public function testV7GenerateWithTimestampOverflow()
+    {
+        $time = \DateTimeImmutable::createFromFormat('U.u', '281474976710.655000');
+        $uid = UuidV7::generate($time);
+
+        $this->assertTrue(UuidV7::isValid($uid));
+        $this->assertSame('281474976710655', UuidV7::fromString($uid)->getDateTime()->format('Uv'));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The timestamp must fit in 48 bits.');
+
+        UuidV7::generate(\DateTimeImmutable::createFromFormat('U.u', '281474976710.656000'));
     }
 
     #[Group('time-sensitive')]

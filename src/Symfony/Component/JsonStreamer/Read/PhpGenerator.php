@@ -180,9 +180,8 @@ final class PhpGenerator
             ++$context['indentation_level'];
 
             $collectionKeyType = $node->getType()->getCollectionKeyType();
-            $hasIntKeys = $this->hasIntKeys($node->getType());
             $splitMethod = match (true) {
-                $hasIntKeys => 'splitList',
+                $node->getType()->isList() => 'splitList',
                 $collectionKeyType instanceof BuiltinType && TypeIdentifier::STRING === $collectionKeyType->getTypeIdentifier() => 'splitDict',
                 default => 'splitCollection',
             };
@@ -487,7 +486,7 @@ final class PhpGenerator
         $keyType = $type->getCollectionKeyType();
 
         return match (true) {
-            $this->hasIntKeys($type) => "\\is_array($accessor)",
+            $type->isList() => "\\is_array($accessor)",
             $keyType instanceof BuiltinType && TypeIdentifier::STRING === $keyType->getTypeIdentifier() => "$accessor instanceof \\stdClass",
             default => "\\is_array($accessor) || $accessor instanceof \\stdClass",
         };
@@ -556,7 +555,7 @@ final class PhpGenerator
         } elseif ($node instanceof CollectionNode) {
             $keyType = $node->getType()->getCollectionKeyType();
             $splitMethod = match (true) {
-                $this->hasIntKeys($node->getType()) => 'splitList',
+                $node->getType()->isList() => 'splitList',
                 $keyType instanceof BuiltinType && TypeIdentifier::STRING === $keyType->getTypeIdentifier() => 'splitDict',
                 default => 'splitCollection',
             };
@@ -596,13 +595,6 @@ final class PhpGenerator
         }
 
         return $php;
-    }
-
-    private function hasIntKeys(CollectionType $type): bool
-    {
-        $keyType = $type->getCollectionKeyType();
-
-        return $keyType instanceof BuiltinType && TypeIdentifier::INT === $keyType->getTypeIdentifier();
     }
 
     /**

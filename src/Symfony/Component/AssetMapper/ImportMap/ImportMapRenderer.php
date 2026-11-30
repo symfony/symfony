@@ -34,7 +34,7 @@ class ImportMapRenderer
 
     private const LOADER_JSON = 'export default (async()=>await(await fetch(`%s`)).json())()';
     private const LOADER_CSS = 'document.head.appendChild(Object.assign(document.createElement(`link`),{rel:`stylesheet`,href:`%s`}))';
-    private const LOADER_CSS_WITH_INTEGRITY = 'document.head.appendChild(Object.assign(document.createElement(`link`),{rel:`stylesheet`,href:`%s`,integrity:`%s`}))';
+    private const LOADER_CSS_WITH_INTEGRITY = 'document.head.appendChild(Object.assign(document.createElement(`link`),{rel:`stylesheet`,href:`%s`,integrity:`%s`,crossOrigin:`anonymous`}))';
 
     private array $rendered = [];
 
@@ -112,7 +112,7 @@ class ImportMapRenderer
 
         if (($this->rendered[$renderKey][0] ?? null) === $inputs) {
             if (class_exists(AddLinkHeaderListener::class) && $request = $this->requestStack?->getCurrentRequest()) {
-                $this->addWebLinkPreloads($request, $webLinks);
+                $this->addWebLinkPreloads($request, $webLinks, $styleIntegrity);
             }
 
             return $this->rendered[$renderKey][1];
@@ -121,13 +121,13 @@ class ImportMapRenderer
         $output = '';
         foreach ($webLinks as $url => $as) {
             if ('style' === $as) {
-                $styleAttributes = isset($styleIntegrity[$url]) ? " integrity=\"{$this->escapeAttributeValue($styleIntegrity[$url])}\"" : '';
+                $styleAttributes = isset($styleIntegrity[$url]) ? " integrity=\"{$this->escapeAttributeValue($styleIntegrity[$url])}\" crossorigin=\"anonymous\"" : '';
                 $output .= "\n<link rel=\"stylesheet\" href=\"{$this->escapeAttributeValue($url)}\"$styleAttributes>";
             }
         }
 
         if (class_exists(AddLinkHeaderListener::class) && $request = $this->requestStack?->getCurrentRequest()) {
-            $this->addWebLinkPreloads($request, $webLinks);
+            $this->addWebLinkPreloads($request, $webLinks, $styleIntegrity);
         }
 
         $scriptAttributes = $attributes || $this->scriptAttributes ? ' '.$this->createAttributesString($attributes) : '';
@@ -159,7 +159,7 @@ class ImportMapRenderer
 
             // Add security attributes for the default polyfill hosted on jspm.io
             if (null !== $polyfillIntegrity) {
-                $polyfillAttributes = ['integrity' => $polyfillIntegrity] + $polyfillAttributes;
+                $polyfillAttributes = ['crossorigin' => $polyfillAttributes['crossorigin'] ?? 'anonymous', 'integrity' => $polyfillIntegrity] + $polyfillAttributes;
             }
 
             if (self::DEFAULT_ES_MODULE_SHIMS_POLYFILL_URL === $polyfillPath) {
@@ -249,12 +249,14 @@ class ImportMapRenderer
         return $attributeString;
     }
 
-    private function addWebLinkPreloads(Request $request, array $links): void
+    private function addWebLinkPreloads(Request $request, array $links, array $styleIntegrity): void
     {
         foreach ($links as $url => $as) {
             $links[$url] = (new Link('preload', $url))->withAttribute('as', $as);
             if ('fetch' === $as) {
                 $links[$url] = $links[$url]->withAttribute('crossorigin', 'anonymous');
+            } elseif (isset($styleIntegrity[$url])) {
+                $links[$url] = $links[$url]->withAttribute('crossorigin', 'anonymous')->withAttribute('integrity', $styleIntegrity[$url]);
             }
         }
 

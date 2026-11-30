@@ -110,7 +110,7 @@ class TraceableWorkflow implements WorkflowInterface
         $previousMarking = null;
         if ('apply' === $method) {
             try {
-                $previousMarking = $this->workflow->getMarking($args[0]);
+                $previousMarking = $this->workflow->getMarking($args[0], $args[2] ?? []);
             } catch (\Throwable) {
             }
         }

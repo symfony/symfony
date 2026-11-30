@@ -17,6 +17,7 @@ use Symfony\Component\Workflow\Definition;
 use Symfony\Component\Workflow\DefinitionBuilder;
 use Symfony\Component\Workflow\Dumper\MermaidDumper;
 use Symfony\Component\Workflow\Marking;
+use Symfony\Component\Workflow\Metadata\InMemoryMetadataStore;
 use Symfony\Component\Workflow\Tests\WorkflowBuilderTrait;
 use Symfony\Component\Workflow\Transition;
 
@@ -131,6 +132,27 @@ class MermaidDumperTest extends TestCase
             ."linkStyle 0 stroke:Grey\n"
             ."transition0-->place1\n"
             ."linkStyle 1 stroke:Grey\n"
+            ."transition1[\"t2\"]\n"
+            ."place1-->transition1\n"
+            .'transition1-->place2',
+        ];
+
+        $coloredTransition = new Transition('t1', 'a', ['b', 'c']);
+        $transitionsMetadata = new \SplObjectStorage();
+        $transitionsMetadata[$coloredTransition] = ['color' => 'Red'];
+        yield [
+            new Definition(['a', 'b', 'c'], [$coloredTransition, new Transition('t2', 'b', 'c')], null, new InMemoryMetadataStore([], [], $transitionsMetadata)),
+            "graph LR\n"
+            ."place0([\"a\"])\n"
+            ."place1((\"b\"))\n"
+            ."place2((\"c\"))\n"
+            ."transition0[\"t1\"]\n"
+            ."place0-->transition0\n"
+            ."linkStyle 0 stroke:Red\n"
+            ."transition0-->place1\n"
+            ."linkStyle 1 stroke:Red\n"
+            ."transition0-->place2\n"
+            ."linkStyle 2 stroke:Red\n"
             ."transition1[\"t2\"]\n"
             ."place1-->transition1\n"
             .'transition1-->place2',

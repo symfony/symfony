@@ -24,6 +24,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\DataCollector\DumpDataCollector;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\EventListener\ProfilerListener;
+use Symfony\Component\HttpKernel\EventListener\SessionListener;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Twig\Environment;
@@ -82,6 +83,28 @@ class WebDebugToolbarListener implements EventSubscriberInterface
         }
     }
 
+    /**
+     * @internal
+     */
+    public function keepFlashesOfInterceptedRedirects(ResponseEvent $event): void
+    {
+        $response = $event->getResponse();
+        $request = $event->getRequest();
+
+        if (!$event->isMainRequest() || !$this->interceptRedirects || $request->isXmlHttpRequest() || !$response->isRedirect() || !$response->headers->has('Location') || 'html' !== $request->getRequestFormat()) {
+            return;
+        }
+
+        if ($request->hasSession(true) && ($session = $request->getSession())->isStarted() && ($flashBag = $session->getFlashBag()) instanceof AutoExpireFlashBag) {
+            // keep current flashes for one more request if using AutoExpireFlashBag
+            foreach ($flashBag->peekAll() as $type => $messages) {
+                foreach ($messages as $message) {
+                    $flashBag->add($type, $message);
+                }
+            }
+        }
+    }
+
     public function onKernelResponse(ResponseEvent $event): void
     {
         $response = $event->getResponse();
@@ -124,11 +147,6 @@ class WebDebugToolbarListener implements EventSubscriberInterface
         }
 
         if ($response->headers->has('X-Debug-Token') && $response->isRedirect() && $this->interceptRedirects && 'html' === $request->getRequestFormat() && $response->headers->has('Location')) {
-            if ($request->hasSession() && ($session = $request->getSession())->isStarted() && $session->getFlashBag() instanceof AutoExpireFlashBag) {
-                // keep current flashes for one more request if using AutoExpireFlashBag
-                $session->getFlashBag()->setAll($session->getFlashBag()->peekAll());
-            }
-
             $content = $this->twig->render('@WebProfiler/Profiler/toolbar_redirect.html.twig', ['location' => $response->headers->get('Location'), 'host' => $request->getSchemeAndHttpHost()]);
 
             if ($response instanceof StreamedResponse) {
@@ -235,6 +253,8 @@ class WebDebugToolbarListener implements EventSubscriberInterface
     {
         return [
             KernelEvents::RESPONSE => [
+                // the session listener saves the session
+                ['method' => 'keepFlashesOfInterceptedRedirects', 'priority' => -999, 'before' => SessionListener::class],
                 // the dump collector can write dumps to the output
                 ['method' => 'applyCspNoncesToDumps', 'priority' => -1023, 'before' => ProfilerListener::class],
                 // needs the X-Debug-Token header

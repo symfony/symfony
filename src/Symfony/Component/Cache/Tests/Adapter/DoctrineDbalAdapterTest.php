@@ -23,6 +23,7 @@ use Doctrine\DBAL\Platforms\OraclePlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Platforms\SQLServerPlatform;
+use Doctrine\DBAL\Result;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -327,6 +328,63 @@ class DoctrineDbalAdapterTest extends AdapterTestCase
         } finally {
             $pdo = new \PDO('pgsql:host='.$host.';user=postgres;password=password');
             $pdo->exec('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
+    public function testLifetimeEndingAfter2038WithPostgreSQL()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $pdo = new \PDO('pgsql:host='.$host.';user=postgres;password=password');
+
+        try {
+            $pool = new DoctrineDbalAdapter('pgsql://postgres:password@'.$host);
+            $pool->save($pool->getItem('long')->set('value')->expiresAfter(86400 * 365 * 20));
+            $pool->save($pool->getItem('short')->set('value')->expiresAfter(1));
+
+            sleep(2);
+
+            $this->assertTrue($pool->getItem('long')->isHit());
+            $this->assertTrue($pool->hasItem('long'));
+            $this->assertTrue($pool->prune());
+            $this->assertSame(1, (int) $pdo->query('SELECT COUNT(*) FROM cache_items')->fetchColumn());
+        } finally {
+            $pdo->exec('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    public function testLifetimeIsNotAddedToTimeOnPostgreSQL()
+    {
+        $queries = [];
+        $result = $this->createStub(Result::class);
+        $result->method('iterateNumeric')->willReturn(new \ArrayIterator([['key', null]]));
+
+        $conn = $this->createStub(Connection::class);
+        $conn->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
+        $conn->method('executeQuery')->willReturnCallback(static function (string $sql) use (&$queries, $result) {
+            $queries[] = $sql;
+
+            return $result;
+        });
+        $conn->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$queries) {
+            $queries[] = $sql;
+
+            return 1;
+        });
+
+        $pool = new DoctrineDbalAdapter($conn);
+
+        $this->assertFalse($pool->hasItem('key'));
+        $this->assertFalse($pool->getItem('key')->isHit());
+        $this->assertTrue($pool->prune());
+
+        $this->assertCount(4, $queries);
+        foreach ($queries as $query) {
+            $this->assertStringNotContainsString('item_lifetime + item_time', $query);
         }
     }
 

@@ -15,6 +15,7 @@ use Ds\Set;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\PhpUnit\ClockMock;
@@ -190,6 +191,7 @@ class UuidTest extends TestCase
     }
 
     #[RequiresPhpExtension('pcntl')]
+    #[RequiresPhpExtension('posix')]
     public function testV1AndV6NodesAreNotSharedWithForks()
     {
         $node = Uuid::v1()->getNode();
@@ -197,7 +199,7 @@ class UuidTest extends TestCase
 
         if (!$pid = pcntl_fork()) {
             fwrite($childSocket, Uuid::v1()->getNode());
-            exit(0);
+            posix_kill(posix_getpid(), \SIGKILL);
         }
 
         fclose($childSocket);
@@ -209,6 +211,7 @@ class UuidTest extends TestCase
 
     #[Group('time-sensitive')]
     #[RequiresPhpExtension('pcntl')]
+    #[RequiresPhpExtension('posix')]
     public function testV1AndV6NodesAreNotSharedWithForksAfterTheClockWentBackwards()
     {
         Uuid::v1();
@@ -220,7 +223,7 @@ class UuidTest extends TestCase
             // the fork takes as long as the clock went backwards, so the clock is back to the last timestamp
             usleep(100);
             fwrite($childSocket, Uuid::v1()->getNode());
-            exit(0);
+            posix_kill(posix_getpid(), \SIGKILL);
         }
 
         fclose($childSocket);
@@ -250,6 +253,21 @@ class UuidTest extends TestCase
         $uuid = Uuid::fromString($uuid);
         $this->assertInstanceOf(UuidV7::class, $uuid);
         $this->assertSame($now, $uuid->getDateTime()->format('Y-m-d H:i'));
+    }
+
+    #[RunInSeparateProcess]
+    public function testV7GenerateWithTimestampOverflow()
+    {
+        $time = \DateTimeImmutable::createFromFormat('U.u', '281474976710.655000');
+        $uid = UuidV7::generate($time);
+
+        $this->assertTrue(UuidV7::isValid($uid));
+        $this->assertSame('281474976710655', UuidV7::fromString($uid)->getDateTime()->format('Uv'));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The timestamp must fit in 48 bits.');
+
+        UuidV7::generate(\DateTimeImmutable::createFromFormat('U.u', '281474976710.656000'));
     }
 
     #[Group('time-sensitive')]

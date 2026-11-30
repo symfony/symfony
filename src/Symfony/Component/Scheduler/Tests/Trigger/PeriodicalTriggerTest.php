@@ -44,6 +44,18 @@ class PeriodicalTriggerTest extends TestCase
         $this->assertSame('2026-03-01 09:00:00+01:00', (new PeriodicalTrigger('P1M', $from))->getNextRunDate($from)->format('Y-m-d H:i:sP'));
     }
 
+    public function testMultiUnitIntervalDoesNotDriftAcrossDstChange()
+    {
+        $from = new \DateTimeImmutable('2026-10-25 00:00:00', new \DateTimeZone('Europe/Paris'));
+        $trigger = new PeriodicalTrigger('1 hour 30 minutes', $from);
+
+        $run = $trigger->getNextRunDate($from);
+        $this->assertSame('2026-10-25 01:30:00+02:00', $run->format('Y-m-d H:i:sP'));
+
+        $run = $trigger->getNextRunDate($run);
+        $this->assertSame('2026-10-25 02:00:00+01:00', $run->format('Y-m-d H:i:sP'));
+    }
+
     public static function provideForConstructor(): iterable
     {
         $from = new \DateTimeImmutable($now = '2022-02-22 13:34:00+01:00');
@@ -59,6 +71,7 @@ class PeriodicalTriggerTest extends TestCase
         yield [new PeriodicalTrigger('24hours', $from, $until)];
         yield [new PeriodicalTrigger('1440minutes', $from, $until)];
         yield [new PeriodicalTrigger('86400seconds', $from, $until)];
+        yield [new PeriodicalTrigger('23 hours 59 minutes 60 seconds', $from, $until)];
         yield [new PeriodicalTrigger('P1D', $from, $until), false];
         yield [new PeriodicalTrigger('PT24H', $from, $until)];
         yield [new PeriodicalTrigger('PT1440M', $from, $until)];

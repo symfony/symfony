@@ -30,6 +30,8 @@ class DateIntervalToStringTransformerTest extends DateIntervalTestCase
             ['P%yY%mM%dDT%hH%iM', 'P10Y2M3DT16H5M', 'P10Y2M3DT16H5M'],
             ['P%yY%mM%dDT%hH', 'P10Y2M3DT16H', 'P10Y2M3DT16H'],
             ['P%yY%mM%dD', 'P10Y2M3D', 'P10Y2M3DT0H'],
+            ['P%wW', 'P2W', 'P2W'],
+            ['P%WW', 'P02W', 'P2W'],
         ];
     }
 
@@ -59,6 +61,13 @@ class DateIntervalToStringTransformerTest extends DateIntervalTestCase
         $transformer = new DateIntervalToStringTransformer($format);
         $input = new \DateInterval($input);
         $this->assertEquals($output, $transformer->transform($input));
+    }
+
+    public function testTransformWeeksWithEscapedPercent()
+    {
+        $transformer = new DateIntervalToStringTransformer('%%w = %w');
+
+        $this->assertSame('%w = 2', $transformer->transform(new \DateInterval('P16D')));
     }
 
     public function testTransformEmpty()

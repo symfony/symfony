@@ -86,6 +86,55 @@ class JsonSchemaDumperTest extends TestCase
                 '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Ccc',
             ],
         ]];
+
+        $enumWithDefault = new EnumNode('node', values: TestEnum::cases());
+        $enumWithDefault->setDefaultValue(TestEnum::Bar);
+        yield 'enum with a non-backed enum default' => [$enumWithDefault, [
+            'enum' => [
+                '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Foo',
+                '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Bar',
+                '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Ccc',
+            ],
+            'default' => '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Bar',
+        ]];
+
+        $nestedEnumDefaults = (new ArrayNodeDefinition('root'))
+            ->addDefaultsIfNotSet()
+            ->children()
+                ->enumNode('enum')->values(TestEnum::cases())->defaultValue(TestEnum::Bar)->end()
+                ->arrayNode('list')->enumPrototype()->values(TestEnum::cases())->end()->defaultValue([TestEnum::Foo])->end()
+            ->end()
+            ->getNode();
+        yield 'array with non-backed enum defaults in its children' => [$nestedEnumDefaults, [
+            '$ref' => '#/$defs/types/object_null',
+            'properties' => [
+                'enum' => [
+                    'enum' => [
+                        '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Foo',
+                        '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Bar',
+                        '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Ccc',
+                    ],
+                    'default' => '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Bar',
+                ],
+                'list' => [
+                    '$ref' => '#/$defs/types/array_null',
+                    'items' => [
+                        'enum' => [
+                            '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Foo',
+                            '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Bar',
+                            '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Ccc',
+                        ],
+                    ],
+                    'default' => ['!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Foo'],
+                ],
+            ],
+            'additionalProperties' => false,
+            'default' => [
+                'enum' => '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Bar',
+                'list' => ['!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Foo'],
+            ],
+        ]];
+
         yield [new EnumNode('node', values: StringBackedTestEnum::cases()), [
             'enum' => [
                 '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\StringBackedTestEnum::Foo',

@@ -169,7 +169,7 @@ class DoctrineDbalAdapter extends AbstractAdapter implements PruneableInterface
 
     public function prune(): bool
     {
-        $deleteSql = "DELETE FROM $this->table WHERE $this->lifetimeCol + $this->timeCol <= ?";
+        $deleteSql = "DELETE FROM $this->table WHERE ".$this->compareLifetime('<=');
         $params = [time()];
         $paramTypes = [ParameterType::INTEGER];
 
@@ -204,7 +204,7 @@ class DoctrineDbalAdapter extends AbstractAdapter implements PruneableInterface
         $now = time();
         $expired = [];
 
-        $sql = "SELECT $this->idCol, CASE WHEN $this->lifetimeCol IS NULL OR $this->lifetimeCol + $this->timeCol > ? THEN $this->dataCol ELSE NULL END FROM $this->table WHERE $this->idCol IN (?)";
+        $sql = "SELECT $this->idCol, CASE WHEN $this->lifetimeCol IS NULL OR ".$this->compareLifetime('>')." THEN $this->dataCol ELSE NULL END FROM $this->table WHERE $this->idCol IN (?)";
         $result = $this->getConnection()->executeQuery($sql, [
             $now,
             $ids,
@@ -222,7 +222,7 @@ class DoctrineDbalAdapter extends AbstractAdapter implements PruneableInterface
         }
 
         if ($expired) {
-            $sql = "DELETE FROM $this->table WHERE $this->lifetimeCol + $this->timeCol <= ? AND $this->idCol IN (?)";
+            $sql = "DELETE FROM $this->table WHERE ".$this->compareLifetime('<=')." AND $this->idCol IN (?)";
             $this->conn->executeStatement($sql, [
                 $now,
                 $expired,
@@ -235,7 +235,7 @@ class DoctrineDbalAdapter extends AbstractAdapter implements PruneableInterface
 
     protected function doHave(string $id): bool
     {
-        $sql = "SELECT 1 FROM $this->table WHERE $this->idCol = ? AND ($this->lifetimeCol IS NULL OR $this->lifetimeCol + $this->timeCol > ?)";
+        $sql = "SELECT 1 FROM $this->table WHERE $this->idCol = ? AND ($this->lifetimeCol IS NULL OR ".$this->compareLifetime('>').')';
         $result = $this->getConnection()->executeQuery($sql, [
             $id,
             time(),
@@ -449,6 +449,18 @@ class DoctrineDbalAdapter extends AbstractAdapter implements PruneableInterface
             $platform instanceof SQLServerPlatform => 'sqlsrv',
             default => $platform::class,
         };
+    }
+
+    /**
+     * Subtracting avoids overflowing 32-bit integer columns, but MySQL fails when an unsigned subtraction is negative.
+     */
+    private function compareLifetime(string $operator): string
+    {
+        if ('mysql' === $this->getPlatformName()) {
+            return "$this->lifetimeCol + $this->timeCol $operator ?";
+        }
+
+        return "$this->lifetimeCol $operator ? - $this->timeCol";
     }
 
     private function addTableToSchema(Schema $schema): Schema

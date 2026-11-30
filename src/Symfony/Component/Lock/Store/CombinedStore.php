@@ -133,6 +133,11 @@ class CombinedStore implements SharedLockStoreInterface, LoggerAwareInterface
                     break;
                 }
 
+                // Some stores reject TTLs below 1 second: don't let the time spent so far push a valid TTL under that limit
+                if ($ttl >= 1 && $adjustedTtl < 1) {
+                    $adjustedTtl = 1.0;
+                }
+
                 $store->putOffExpiration($key, $adjustedTtl);
                 ++$successCount;
             } catch (\Exception $e) {

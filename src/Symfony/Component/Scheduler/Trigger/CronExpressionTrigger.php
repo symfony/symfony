@@ -83,8 +83,9 @@ final class CronExpressionTrigger implements TriggerInterface
 
     private static function parseHashed(string $expression, string $context): string
     {
+        $expression = trim($expression);
         $expression = self::HASH_ALIAS_MAP[$expression] ?? $expression;
-        $parts = explode(' ', $expression);
+        $parts = preg_split('/\s+/', $expression);
 
         if (5 !== \count($parts)) {
             return $expression;

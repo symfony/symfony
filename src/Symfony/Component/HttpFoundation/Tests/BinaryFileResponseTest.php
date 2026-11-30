@@ -317,6 +317,36 @@ class BinaryFileResponseTest extends ResponseTestCase
         ];
     }
 
+    #[DataProvider('provideUrlDecodingXSendfileTypes')]
+    public function testXSendfileUrlEncodesThePath(string $type)
+    {
+        $dir = sys_get_temp_dir().'/sf_xsendfile_'.bin2hex(random_bytes(4));
+        mkdir($dir);
+        $path = $dir.'/percent%2Fspace name.txt';
+        touch($path);
+
+        try {
+            $request = Request::create('/');
+            $request->headers->set('X-Sendfile-Type', $type);
+
+            BinaryFileResponse::trustXSendfileTypeHeader();
+            $response = new BinaryFileResponse($path, 200, ['Content-Type' => 'application/octet-stream']);
+            $response->prepare($request);
+
+            $this->assertStringEndsWith('percent%252Fspace%20name.txt', $response->headers->get($type));
+            $this->assertSame(realpath($path), rawurldecode($response->headers->get($type)));
+        } finally {
+            unlink($path);
+            rmdir($dir);
+        }
+    }
+
+    public static function provideUrlDecodingXSendfileTypes(): iterable
+    {
+        yield ['X-Sendfile'];
+        yield ['X-LIGHTTPD-send-file'];
+    }
+
     #[DataProvider('provideSupportedXSendfileTypes')]
     public function testSupportedXSendfileTypes(string $type, string $header)
     {

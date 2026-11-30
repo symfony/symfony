@@ -1,0 +1,8 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-30T20:12:17Z
+
+Thanks! I pushed two changes:
+
+- lighttpd decodes `X-LIGHTTPD-send-file` the same way, so the path is now encoded for both headers.
+- On Windows, `getRealPath()` returns backslashes, and Apache rejects `%5C` there like `%2F`. So both separators are kept as is.

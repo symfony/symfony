@@ -45,7 +45,14 @@ class DateIntervalToStringTransformer implements DataTransformerInterface
             throw new UnexpectedTypeException($value, \DateInterval::class);
         }
 
-        return $value->format($this->format);
+        $format = $this->format;
+        if (false !== stripos($format, '%w')) {
+            // DateInterval stores weeks as days and has no week format character.
+            $weeks = intdiv($value->d, 7);
+            $format = strtr($format, ['%%' => '%%', '%w' => (string) $weeks, '%W' => \sprintf('%02d', $weeks)]);
+        }
+
+        return $value->format($format);
     }
 
     public function reverseTransform(mixed $value): ?\DateInterval

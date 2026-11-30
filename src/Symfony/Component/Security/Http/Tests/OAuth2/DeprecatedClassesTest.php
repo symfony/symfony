@@ -23,8 +23,10 @@ use Symfony\Component\Security\OAuth\ClientAuthentication\AbstractClientAssertio
 use Symfony\Component\Security\OAuth\ClientAuthentication\AbstractTlsClientAuth;
 use Symfony\Component\Security\OAuth\ClientAuthentication\ClientAuthenticationInterface;
 use Symfony\Component\Security\OAuth\ClientAuthentication\ClientSecretBasic;
+use Symfony\Component\Security\OAuth\ClientAuthentication\ClientSecretJwt;
 use Symfony\Component\Security\OAuth\ClientAuthentication\ClientSecretPost;
 use Symfony\Component\Security\OAuth\ClientAuthentication\NoClientAuthentication;
+use Symfony\Component\Security\OAuth\ClientAuthentication\PrivateKeyJwt;
 use Symfony\Component\Security\OAuth\ClientAuthentication\SelfSignedTlsClientAuth;
 use Symfony\Component\Security\OAuth\ClientAuthentication\TlsClientAuth;
 use Symfony\Component\Security\OAuth\Dpop\DpopProofFactory;
@@ -61,7 +63,9 @@ class DeprecatedClassesTest extends TestCase
         yield ['Symfony\Component\Security\Http\OAuth2\ClientAuthentication\AbstractTlsClientAuth', AbstractTlsClientAuth::class];
         yield ['Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientAuthenticationInterface', ClientAuthenticationInterface::class];
         yield ['Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretBasic', ClientSecretBasic::class];
+        yield ['Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretJwt', ClientSecretJwt::class];
         yield ['Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretPost', ClientSecretPost::class];
+        yield ['Symfony\Component\Security\Http\OAuth2\ClientAuthentication\PrivateKeyJwt', PrivateKeyJwt::class];
         yield ['Symfony\Component\Security\Http\OAuth2\ClientAuthentication\NoClientAuthentication', NoClientAuthentication::class];
         yield ['Symfony\Component\Security\Http\OAuth2\ClientAuthentication\SelfSignedTlsClientAuth', SelfSignedTlsClientAuth::class];
         yield ['Symfony\Component\Security\Http\OAuth2\ClientAuthentication\TlsClientAuth', TlsClientAuth::class];

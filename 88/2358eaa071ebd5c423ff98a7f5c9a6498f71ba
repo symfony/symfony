@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------
+
+by lazerg at 2026-11-30T12:26:14Z
+
+The failure in the x86 minimal-exts job is a timeout in HttpClient AsyncDecoratorTraitTest::testTimeoutOnDestruct. It is not related to this change.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-30T12:58:27Z
+
+I pushed two changes. The self-hosted polyfill now keeps a `crossorigin` set in `importmap_script_attributes`, instead of replacing it with `anonymous`. And style preloads now get the `integrity` too. Per the HTML spec, a stylesheet with an integrity only uses a preload that has the same integrity.
+
+What about using the configured `crossorigin` for the stylesheets as well? Imported modules are already fetched with the `crossorigin` of the `<script type="module">` tag.

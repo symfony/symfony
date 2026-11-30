@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-30T12:59:24Z
+
+I rebased on 7.4 after #68581, which rounds the deadline up. The `UPDATE` now uses `getExpirationStatement($ttl)` with your float TTL.

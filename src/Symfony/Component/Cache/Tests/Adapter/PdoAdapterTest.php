@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Cache\Tests\Adapter;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use Psr\Cache\CacheItemPoolInterface;
@@ -141,6 +142,37 @@ class PdoAdapterTest extends AbstractPdoAdapterTestCase
             unset($connection, $cache);
             @unlink($file);
         }
+    }
+
+    #[DataProvider('provideLifetimeAndTimeColumns')]
+    public function testCreateTableUses64BitLifetimeAndTimeColumns(string $driver, string $columns)
+    {
+        $queries = [];
+        $pdo = $this->createStub(\PDO::class);
+        $pdo->method('getAttribute')
+            ->willReturnMap([
+                [\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION],
+                [\PDO::ATTR_DRIVER_NAME, $driver],
+            ]);
+        $pdo->method('exec')->willReturnCallback(static function (string $sql) use (&$queries) {
+            $queries[] = $sql;
+
+            return 0;
+        });
+
+        (new PdoAdapter($pdo))->createTable();
+
+        $this->assertCount(1, $queries);
+        $this->assertStringContainsString($columns, $queries[0]);
+    }
+
+    public static function provideLifetimeAndTimeColumns(): iterable
+    {
+        yield 'MySQL' => ['mysql', 'item_lifetime BIGINT UNSIGNED, item_time BIGINT UNSIGNED NOT NULL'];
+        yield 'PostgreSQL' => ['pgsql', 'item_lifetime BIGINT, item_time BIGINT NOT NULL'];
+        yield 'SQL Server' => ['sqlsrv', 'item_lifetime BIGINT, item_time BIGINT NOT NULL'];
+        yield 'Oracle' => ['oci', 'item_lifetime INTEGER, item_time INTEGER NOT NULL'];
+        yield 'SQLite' => ['sqlite', 'item_lifetime INTEGER, item_time INTEGER NOT NULL'];
     }
 
     public function testShutdownResetKeepsAConnectionPassedToTheConstructor()

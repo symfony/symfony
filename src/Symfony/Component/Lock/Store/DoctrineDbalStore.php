@@ -307,7 +307,7 @@ class DoctrineDbalStore implements PersistingStoreInterface
             ->setUnquotedName($this->table)
             ->addColumn(Column::editor()->setUnquotedName($this->idCol)->setTypeName('string')->setLength(64)->create())
             ->addColumn(Column::editor()->setUnquotedName($this->tokenCol)->setTypeName('string')->setLength(44)->create())
-            ->addColumn(Column::editor()->setUnquotedName($this->expirationCol)->setTypeName('integer')->setUnsigned(true)->create())
+            ->addColumn(Column::editor()->setUnquotedName($this->expirationCol)->setTypeName('bigint')->setUnsigned(true)->create())
             ->addPrimaryKeyConstraint(new PrimaryKeyConstraint(null, [new UnqualifiedName(Identifier::unquoted($this->idCol))], true))
             ->create();
     }
@@ -319,7 +319,7 @@ class DoctrineDbalStore implements PersistingStoreInterface
     {
         $table->addColumn($this->idCol, 'string', ['length' => 64]);
         $table->addColumn($this->tokenCol, 'string', ['length' => 44]);
-        $table->addColumn($this->expirationCol, 'integer', ['unsigned' => true]);
+        $table->addColumn($this->expirationCol, 'bigint', ['unsigned' => true]);
 
         $table->addPrimaryKeyConstraint(new PrimaryKeyConstraint(null, [new UnqualifiedName(Identifier::unquoted($this->idCol))], true));
     }

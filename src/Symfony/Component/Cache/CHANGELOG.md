@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Allow enabling SQLite WAL mode with `?wal=1` in PDO and Doctrine DBAL cache DSNs
+ * Make `DoctrineDbalAdapter`, `PdoAdapter` and `PdoTagAwareAdapter` create the lifetime and time columns as 64-bit integers, so that items can be saved after January 2038
 
 8.2
 ---

@@ -131,7 +131,7 @@ class PdoAdapter extends AbstractAdapter implements PruneableInterface
 
     public function prune(): bool
     {
-        $deleteSql = "DELETE FROM $this->table WHERE $this->lifetimeCol + $this->timeCol <= :time";
+        $deleteSql = "DELETE FROM $this->table WHERE ".$this->compareLifetime('<=', ':time');
 
         if ('' !== $this->namespace) {
             $deleteSql .= " AND $this->idCol LIKE :namespace";
@@ -164,7 +164,7 @@ class PdoAdapter extends AbstractAdapter implements PruneableInterface
         $expired = [];
 
         $sql = str_pad('', (\count($ids) << 1) - 1, '?,');
-        $sql = "SELECT $this->idCol, CASE WHEN $this->lifetimeCol IS NULL OR $this->lifetimeCol + $this->timeCol > ? THEN $this->dataCol ELSE NULL END FROM $this->table WHERE $this->idCol IN ($sql)";
+        $sql = "SELECT $this->idCol, CASE WHEN $this->lifetimeCol IS NULL OR ".$this->compareLifetime('>', '?')." THEN $this->dataCol ELSE NULL END FROM $this->table WHERE $this->idCol IN ($sql)";
         $stmt = $connection->prepare($sql);
         $stmt->bindValue($i = 1, $now, \PDO::PARAM_INT);
         foreach ($ids as $id) {
@@ -189,7 +189,7 @@ class PdoAdapter extends AbstractAdapter implements PruneableInterface
 
         if ($expired) {
             $sql = str_pad('', (\count($expired) << 1) - 1, '?,');
-            $sql = "DELETE FROM $this->table WHERE $this->lifetimeCol + $this->timeCol <= ? AND $this->idCol IN ($sql)";
+            $sql = "DELETE FROM $this->table WHERE ".$this->compareLifetime('<=', '?')." AND $this->idCol IN ($sql)";
             $stmt = $connection->prepare($sql);
             $stmt->bindValue($i = 1, $now, \PDO::PARAM_INT);
             foreach ($expired as $id) {
@@ -203,7 +203,7 @@ class PdoAdapter extends AbstractAdapter implements PruneableInterface
     {
         $connection = $this->getConnection();
 
-        $sql = "SELECT 1 FROM $this->table WHERE $this->idCol = :id AND ($this->lifetimeCol IS NULL OR $this->lifetimeCol + $this->timeCol > :time)";
+        $sql = "SELECT 1 FROM $this->table WHERE $this->idCol = :id AND ($this->lifetimeCol IS NULL OR ".$this->compareLifetime('>', ':time').')';
         $stmt = $connection->prepare($sql);
 
         $stmt->bindValue(':id', $id);
@@ -397,6 +397,18 @@ class PdoAdapter extends AbstractAdapter implements PruneableInterface
     private function getServerVersion(): string
     {
         return $this->serverVersion ??= $this->getConnection()->getAttribute(\PDO::ATTR_SERVER_VERSION);
+    }
+
+    /**
+     * Subtracting avoids overflowing 32-bit integer columns, but MySQL fails when an unsigned subtraction is negative.
+     */
+    private function compareLifetime(string $operator, string $now): string
+    {
+        if ('mysql' === $this->getDriver()) {
+            return "$this->lifetimeCol + $this->timeCol $operator $now";
+        }
+
+        return "$this->lifetimeCol $operator $now - $this->timeCol";
     }
 
     private function isTableMissing(\PDOException $exception): bool

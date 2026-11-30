@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by wadakatu at 2026-11-30T02:58:13Z
+
+Yes, I'll open it once this one is merged: `lint:yaml` will pass `PARSE_DATETIME_AS_STRING` when it checks a schema, so dates reach the validator as written.

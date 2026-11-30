@@ -140,6 +140,56 @@ class ParallelExecutionFailureSanitizerTest extends TestCase
         $this->assertSame(RuntimeException::class, $error::class);
         $this->assertSame(\sprintf('Message of type "%s" failed validation.', DummyMessage::class), $error->getMessage());
     }
+
+    public function testNonIntegerCodesInThePreviousChainAreReplaced()
+    {
+        $envelope = new Envelope(new DummyMessage('Hello'));
+        $exception = new \LogicException('query failed', 1, new \DomainException('driver', 2, self::createPdoException()));
+
+        $error = ParallelExecutionFailureSanitizer::sanitizeError(new HandlerFailedException($envelope, ['handler' => $exception]), $envelope);
+        $error = unserialize(serialize($error));
+
+        $wrapped = $error->getWrappedExceptions()['handler'];
+        $this->assertSame(\LogicException::class, $wrapped::class);
+        $this->assertSame(1, $wrapped->getCode());
+        $this->assertSame(\DomainException::class, $wrapped->getPrevious()::class);
+        $this->assertSame(2, $wrapped->getPrevious()->getCode());
+        $cause = $wrapped->getPrevious()->getPrevious();
+        $this->assertSame(RuntimeException::class, $cause::class);
+        $this->assertSame('SQLSTATE[HY000]: General error: 1 no such table: foo', $cause->getMessage());
+        $this->assertSame(0, $cause->getCode());
+    }
+
+    public function testErrorsKeepTheirClassWhenOnlyTheirPreviousIsReplaced()
+    {
+        $envelope = new Envelope(new DummyMessage('Hello'));
+        $exception = new \LogicException('flush failed', 1, self::createPdoException());
+
+        $error = unserialize(serialize(ParallelExecutionFailureSanitizer::sanitizeError($exception, $envelope)));
+
+        $this->assertSame(\LogicException::class, $error::class);
+        $this->assertSame(RuntimeException::class, $error->getPrevious()::class);
+    }
+
+    public function testPreviousOfReplacedErrorsIsRestored()
+    {
+        $envelope = new Envelope(new DummyMessage('Hello'));
+        $inner = new NotSerializableException('inner');
+        $exception = new NotSerializableException('boom', 0, $inner);
+
+        ParallelExecutionFailureSanitizer::sanitizeError($exception, $envelope);
+
+        $this->assertSame($inner, $exception->getPrevious());
+    }
+
+    private static function createPdoException(): \PDOException
+    {
+        $exception = new \PDOException('SQLSTATE[HY000]: General error: 1 no such table: foo');
+        // PDO stores the SQLSTATE as string code, unserialize() drops non-integer codes
+        (new \ReflectionProperty(\Exception::class, 'code'))->setValue($exception, 'HY000');
+
+        return $exception;
+    }
 }
 
 class NotSerializableException extends \RuntimeException

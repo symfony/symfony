@@ -520,6 +520,19 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
         $store = new DoctrineDbalStore($conn, [], 0);
         $store->save(new Key(__METHOD__));
     }
+
+    public function testPutOffExpirationKeepsTheFractionalPartOfTheTtl()
+    {
+        $key = new Key(__METHOD__);
+        $store = $this->getStore();
+
+        $store->save($key);
+        $store->putOffExpiration($key, 1.9);
+
+        usleep(1200000);
+
+        $this->assertTrue($store->exists($key));
+    }
 }
 
 // @php-cs-fixer-ignore fully_qualified_strict_types

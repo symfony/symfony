@@ -194,16 +194,15 @@ class DoctrineDbalStore implements PersistingStoreInterface
 
         $key->reduceLifetime($ttl);
 
-        $sql = "UPDATE $this->table SET $this->expirationCol = {$this->getExpirationStatement('?')}, $this->tokenCol = ? WHERE $this->idCol = ? AND ($this->tokenCol = ? OR $this->expirationCol <= {$this->getCurrentTimestampStatement()})";
+        $ttl = (float) $ttl;
+        $sql = "UPDATE $this->table SET $this->expirationCol = {$this->getExpirationStatement($ttl)}, $this->tokenCol = ? WHERE $this->idCol = ? AND ($this->tokenCol = ? OR $this->expirationCol <= {$this->getCurrentTimestampStatement()})";
         $uniqueToken = $this->getUniqueToken($key);
 
         $result = $this->conn->executeQuery($sql, [
-            $ttl,
             $uniqueToken,
             $this->getHashedKey($key),
             $uniqueToken,
         ], [
-            ParameterType::INTEGER,
             ParameterType::STRING,
             ParameterType::STRING,
             ParameterType::STRING,

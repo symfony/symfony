@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-30T13:56:57Z
+
+@GromNaN FYI, I added the same change for the Cache and session tables after your review, with their UPGRADE notes.

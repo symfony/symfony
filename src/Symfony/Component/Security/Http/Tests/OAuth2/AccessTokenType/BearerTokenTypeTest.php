@@ -9,14 +9,14 @@
  * file that was distributed with this source code.
  */
 
-namespace Symfony\Component\Security\OAuth\Tests\AccessTokenType;
+namespace Symfony\Component\Security\Http\Tests\OAuth2\AccessTokenType;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
-use Symfony\Component\Security\OAuth\AccessTokenType\BearerTokenType;
-use Symfony\Component\Security\OAuth\Exception\InvalidTokenResponseException;
+use Symfony\Component\Security\Core\Exception\AuthenticationException;
+use Symfony\Component\Security\Http\OAuth2\AccessTokenType\BearerTokenType;
 
 class BearerTokenTypeTest extends TestCase
 {
@@ -74,7 +74,7 @@ class BearerTokenTypeTest extends TestCase
      */
     public function testRefusesATokenOfAnotherType()
     {
-        $this->expectException(InvalidTokenResponseException::class);
+        $this->expectException(AuthenticationException::class);
         $this->expectExceptionMessage('issued an access token of the "DPoP" type, which this client cannot use');
 
         (new BearerTokenType())->checkTokenResponse(['access_token' => 'access-123', 'token_type' => 'DPoP']);
@@ -82,7 +82,7 @@ class BearerTokenTypeTest extends TestCase
 
     public function testRefusesATokenTypeThatIsNoString()
     {
-        $this->expectException(InvalidTokenResponseException::class);
+        $this->expectException(AuthenticationException::class);
         $this->expectExceptionMessage('of the "array" type, which this client cannot use');
 
         (new BearerTokenType())->checkTokenResponse(['access_token' => 'access-123', 'token_type' => ['Bearer']]);
@@ -90,9 +90,6 @@ class BearerTokenTypeTest extends TestCase
 
     /**
      * Nothing a server answers asks a bearer token client to send its request again.
-     *
-     * The refusal is the caller's to report, and reading it here is what keeps the response
-     * from throwing when nothing else looks at it.
      */
     public function testNeverRepeatsARequest()
     {
@@ -100,6 +97,8 @@ class BearerTokenTypeTest extends TestCase
             'http_code' => 401,
             'response_headers' => ['WWW-Authenticate' => 'DPoP error="use_dpop_nonce"', 'DPoP-Nonce' => 'nonce-1'],
         ])))->request('POST', 'https://provider.example.com/token');
+        // the refusal is the caller's to report, and reading it here is what keeps the
+        // response from throwing when nothing else looks at it
         $response->getContent(false);
 
         $this->assertFalse((new BearerTokenType())->onResponse($response, 'https://provider.example.com/token'));

@@ -241,11 +241,28 @@ class ImportMapRendererTest extends TestCase
         $html = (new ImportMapRenderer($importMapGenerator, polyfillImportName: 'es-module-shims'))->render(['app']);
 
         // a preloaded stylesheet is rendered as a link tag
-        $this->assertStringContainsString('<link rel="stylesheet" href="/assets/preloaded-d1g35t.css" integrity="sha384-css-preload">', $html);
+        $this->assertStringContainsString('<link rel="stylesheet" href="/assets/preloaded-d1g35t.css" integrity="sha384-css-preload" crossorigin="anonymous">', $html);
         // a non preloaded one is injected by the loader
-        $this->assertStringContainsString('integrity:`sha384-css-loaded`', $html);
+        $this->assertStringContainsString('integrity:`sha384-css-loaded`,crossOrigin:`anonymous`', $html);
         // and a self hosted polyfill carries its own
-        $this->assertStringContainsString("script.setAttribute('integrity', 'sha384-polyfill');", $html);
+        $this->assertStringContainsString("script.setAttribute('crossorigin', 'anonymous');\n    script.setAttribute('integrity', 'sha384-polyfill');", $html);
+    }
+
+    public function testPolyfillWithIntegrityKeepsTheConfiguredCrossOrigin()
+    {
+        $importMapGenerator = $this->createStub(ImportMapGenerator::class);
+        $importMapGenerator->method('getImportMapData')->willReturn([
+            'es-module-shims' => [
+                'path' => '/assets/es-module-shims-d1g35t.js',
+                'type' => 'js',
+                'integrity' => 'sha384-polyfill',
+            ],
+        ]);
+
+        $html = (new ImportMapRenderer($importMapGenerator, null, 'UTF-8', 'es-module-shims', ['crossorigin' => 'use-credentials']))->render(['app']);
+
+        $this->assertStringContainsString("script.setAttribute('crossorigin', 'use-credentials');\n    script.setAttribute('integrity', 'sha384-polyfill');", $html);
+        $this->assertStringNotContainsString('anonymous', $html);
     }
 
     public function testCssLoaderEscapesTheIntegrity()
@@ -279,6 +296,8 @@ class ImportMapRendererTest extends TestCase
 
         $this->assertStringContainsString('<link rel="stylesheet" href="/assets/preloaded-d1g35t.css">', $html);
         $this->assertStringNotContainsString('integrity', $html);
+        $this->assertStringNotContainsString('crossorigin', $html);
+        $this->assertStringNotContainsString('crossOrigin', $html);
     }
 
     private function createBasicImportMapGenerator(): ImportMapGenerator
@@ -336,6 +355,26 @@ class ImportMapRendererTest extends TestCase
         $this->assertSame(['preload'], $linkProvider->getLinks()[0]->getRels());
         $this->assertSame(['as' => 'style'], $linkProvider->getLinks()[0]->getAttributes());
         $this->assertSame('/assets/styles/app-preload-d1g35t.css', $linkProvider->getLinks()[0]->getHref());
+    }
+
+    public function testStylePreloadLinkMatchesTheStylesheetWhenIntegrityIsSet()
+    {
+        $importMapGenerator = $this->createStub(ImportMapGenerator::class);
+        $importMapGenerator->method('getImportMapData')->willReturn([
+            'app_css_preload' => ['path' => '/assets/styles/app-preload-d1g35t.css', 'type' => 'css', 'preload' => true, 'integrity' => 'sha384-css'],
+        ]);
+
+        $requestStack = new RequestStack();
+        $renderer = new ImportMapRenderer($importMapGenerator, null, 'UTF-8', false, [], $requestStack);
+
+        foreach ([Request::create('/foo'), Request::create('/bar')] as $request) {
+            $requestStack->push($request);
+            $renderer->render(['app']);
+
+            $links = $request->attributes->get('_links')->getLinks();
+            $this->assertCount(1, $links);
+            $this->assertSame(['as' => 'style', 'crossorigin' => 'anonymous', 'integrity' => 'sha384-css'], $links[0]->getAttributes());
+        }
     }
 
     public function testItAddsPreloadLinksOnEachRender()

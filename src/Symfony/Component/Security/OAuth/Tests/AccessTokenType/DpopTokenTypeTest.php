@@ -9,16 +9,16 @@
  * file that was distributed with this source code.
  */
 
-namespace Symfony\Component\Security\Http\Tests\OAuth2\AccessTokenType;
+namespace Symfony\Component\Security\OAuth\Tests\AccessTokenType;
 
 use Jose\Component\Core\JWK;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
-use Symfony\Component\Security\Core\Exception\AuthenticationException;
-use Symfony\Component\Security\Http\OAuth2\AccessTokenType\DpopTokenType;
-use Symfony\Component\Security\Http\OAuth2\Dpop\DpopProofFactory;
+use Symfony\Component\Security\OAuth\AccessTokenType\DpopTokenType;
+use Symfony\Component\Security\OAuth\Dpop\DpopProofFactory;
+use Symfony\Component\Security\OAuth\Exception\InvalidTokenResponseException;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 class DpopTokenTypeTest extends TestCase
@@ -91,7 +91,7 @@ class DpopTokenTypeTest extends TestCase
     #[DataProvider('provideUnboundTokenResponses')]
     public function testRefusesATokenTheProviderDidNotBind(array $tokenResponse)
     {
-        $this->expectException(AuthenticationException::class);
+        $this->expectException(InvalidTokenResponseException::class);
         $this->expectExceptionMessage('it did not bind the access token to the key of this client (RFC 9449, Section 5)');
 
         $this->createTokenType()->checkTokenResponse($tokenResponse);

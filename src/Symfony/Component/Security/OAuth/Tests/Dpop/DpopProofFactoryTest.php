@@ -9,7 +9,7 @@
  * file that was distributed with this source code.
  */
 
-namespace Symfony\Component\Security\Http\Tests\OAuth2\Dpop;
+namespace Symfony\Component\Security\OAuth\Tests\Dpop;
 
 use Jose\Component\Core\JWK;
 use Jose\Component\Signature\Algorithm\ES256;
@@ -19,7 +19,8 @@ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\Clock\MockClock;
-use Symfony\Component\Security\Http\OAuth2\Dpop\DpopProofFactory;
+use Symfony\Component\Security\OAuth\Dpop\DpopProofFactory;
+use Symfony\Component\Security\OAuth\Exception\InvalidArgumentException;
 
 #[RequiresPhpExtension('openssl')]
 class DpopProofFactoryTest extends TestCase
@@ -99,9 +100,11 @@ class DpopProofFactoryTest extends TestCase
         $this->assertStringNotContainsString(self::PRIVATE_JWK['d'], $proof);
     }
 
+    /**
+     * "oth" holds the other primes of a multi-prime RSA key (RFC 7518, Section 6.3.2.7) and "toPublic()" keeps it, like any member it does not know.
+     */
     public function testCarriesNoOtherMemberOfTheKey()
     {
-        // "oth" holds the other primes of a multi-prime RSA key (RFC 7518, Section 6.3.2.7) and "toPublic()" keeps it, like any member it does not know
         $key = new JWK(self::PRIVATE_JWK + ['kid' => 'key-1', 'oth' => [['r' => 'AQAB', 'd' => 'AQAB', 't' => 'AQAB']], 'x-secret' => 'hidden']);
         $proof = (new DpopProofFactory($key, 'ES256', new MockClock('2026-09-23 10:00:00')))->createProof('POST', 'https://provider.example.com/token');
 
@@ -181,7 +184,7 @@ class DpopProofFactoryTest extends TestCase
      */
     public function testRejectsAMacAlgorithm()
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The "HS256" algorithm cannot sign a DPoP proof. Use one of "RS256", "RS384", "RS512", "ES256", "ES384", "ES512", "PS256", "PS384", "PS512".');
 
         new DpopProofFactory(new JWK(self::PRIVATE_JWK), 'HS256');
@@ -191,7 +194,7 @@ class DpopProofFactoryTest extends TestCase
     {
         $publicKey = new JWK(array_diff_key(self::PRIVATE_JWK, ['d' => null]));
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('A DPoP proof must be signed with the private key of the client, and the given JWK has no "d" parameter: it is the public key.');
 
         new DpopProofFactory($publicKey);
@@ -208,7 +211,7 @@ class DpopProofFactoryTest extends TestCase
     {
         $rsaKey = new JWK(['kty' => 'RSA', 'n' => 'xGkQ', 'e' => 'AQAB', 'd' => 'Vh6-Q']);
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The "ES256" algorithm signs with a key of the "EC" type, and the given JWK is of the "RSA" type.');
 
         new DpopProofFactory($rsaKey, 'ES256');
@@ -218,7 +221,7 @@ class DpopProofFactoryTest extends TestCase
     {
         $secret = new JWK(['kty' => 'oct', 'k' => 'c2VjcmV0']);
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The "ES256" algorithm signs with a key of the "EC" type, and the given JWK is of the "oct" type.');
 
         new DpopProofFactory($secret, 'ES256');
@@ -233,7 +236,7 @@ class DpopProofFactoryTest extends TestCase
     {
         $onP384 = new JWK(['kty' => 'EC', 'crv' => 'P-384'] + array_diff_key(self::PRIVATE_JWK, ['kty' => null, 'crv' => null]));
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The "ES256" algorithm signs with a key on the "P-256" curve (RFC 7518, Section 3.4), and the given JWK is on the "P-384" curve.');
 
         new DpopProofFactory($onP384, 'ES256');

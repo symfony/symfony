@@ -21,7 +21,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\Security\Http\Authenticator\Oidc\OidcClientInterface;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\NoClientAuthentication;
+use Symfony\Component\Security\OAuth\ClientAuthentication\NoClientAuthentication;
 
 class OidcLoginFactoryTest extends TestCase
 {

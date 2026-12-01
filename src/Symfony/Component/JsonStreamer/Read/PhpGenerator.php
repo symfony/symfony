@@ -503,8 +503,9 @@ final class PhpGenerator
         }
         $context['readers'][$node->getIdentifier()] = true;
         $php = $this->line('$readers['.$identifier.'] = static function ($stream, $offset, $length) use (&$providers, &$denormalizers, &$validators) {', $context)
+            .$this->line('    $contents = \\'.Decoder::class.'::readStream($stream, $offset, $length);', $context)
             .$this->line('    try {', $context)
-            .$this->line('        $data = \\'.Decoder::class.'::decodeStream($stream, $offset, $length, false);', $context)
+            .$this->line('        $data = \\'.Decoder::class.'::decodeContents($contents, false);', $context)
             .$this->line('    } catch (\\'.InvalidStreamException::class.' $e) {', $context)
             .$this->line('        if (\\JSON_ERROR_INVALID_PROPERTY_NAME !== $e->getPrevious()?->getCode()) {', $context)
             .$this->line('            throw $e;', $context)
@@ -512,7 +513,7 @@ final class PhpGenerator
             .$this->line('        return $providers['.$identifier.']($stream, $offset, $length);', $context)
             .$this->line('    }', $context)
             // duplicated keys are tolerated inside the values of unmapped keys, so the validators decide
-            .$this->line('    if (\\'.Decoder::class.'::hasDuplicateKeys($stream, $offset, $length, $data)) {', $context)
+            .$this->line('    if (\\'.Decoder::class.'::hasDuplicateKeys($contents, $data)) {', $context)
             .$this->line('        $validators['.$identifier.']($stream, $offset, $length, $data);', $context)
             .$this->line('    }', $context)
             .$this->line('    return $denormalizers['.$identifier.']($data);', $context)

@@ -103,6 +103,11 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
             throw new NotEncodableValueException('Invalid XML data, it cannot be empty.');
         }
 
+        $decoderIgnoredNodeTypes = $context[self::DECODER_IGNORED_NODE_TYPES] ?? $this->defaultContext[self::DECODER_IGNORED_NODE_TYPES];
+        if (!\in_array(\XML_DOCUMENT_TYPE_NODE, $decoderIgnoredNodeTypes, true) && self::hasDocumentType($data)) {
+            throw new NotEncodableValueException('Document types are not allowed.');
+        }
+
         $internalErrors = libxml_use_internal_errors(true);
         if (\LIBXML_VERSION < 20900) {
             $disableEntities = libxml_disable_entity_loader(true);
@@ -124,7 +129,6 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
         }
 
         $rootNode = null;
-        $decoderIgnoredNodeTypes = $context[self::DECODER_IGNORED_NODE_TYPES] ?? $this->defaultContext[self::DECODER_IGNORED_NODE_TYPES];
         foreach ($dom->childNodes as $child) {
             if (\in_array($child->nodeType, $decoderIgnoredNodeTypes, true)) {
                 continue;
@@ -494,6 +498,52 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
         }
 
         return true;
+    }
+
+    /**
+     * Tells whether libxml could parse a document type in the document, since it processes its internal subset before it can be refused.
+     */
+    private static function hasDocumentType(string $data): bool
+    {
+        // in UTF-16 and UCS-4, ASCII characters become single bytes once NUL bytes are removed, and some decoders skip byte order marks anywhere
+        $text = ($wide = str_contains($data, "\0")) ? str_replace(["\0", "\xFE", "\xFF"], '', $data) : $data;
+        $text = preg_replace('/^(?:\xEF\xBB\xBF|\xFE\xFF|\xFF\xFE)/', '', $text);
+
+        if (!preg_match('/^[ \t\r\n]*+</', $text)) {
+            return str_starts_with($text, "\x4C\x6F\xA7\x94"); // EBCDIC
+        }
+
+        $offset = 0;
+        $factor = 1;
+        if (preg_match('/^<\?xml[ \t\r\n]/', $text)) {
+            // libxml also reads the encoding of declarations that it reports as malformed
+            if (!preg_match('/^<\?xml[ \t\r\n]++version[ \t\r\n]*+=[ \t\r\n]*+(["\'])1\.\d++\1(?:[ \t\r\n]++encoding[ \t\r\n]*+=[ \t\r\n]*+(["\'])([A-Za-z][A-Za-z0-9._-]*+)\2)?(?:[ \t\r\n]*+standalone[ \t\r\n]*+=[ \t\r\n]*+(["\'])(?:yes|no)\4)?[ \t\r\n]*+\?>/', $text, $m)) {
+                return true;
+            }
+            $offset = \strlen($m[0]);
+
+            if ('' !== ($m[3] ?? '') && !preg_match('/^(?:utf-?(?:8|16(?:[bl]e)?)|(?:us-)?ascii|iso-8859-\d++|windows-125\d)$/i', $m[3])) {
+                // libxml reads what follows the declaration with the declared encoding
+                if ($wide || !\function_exists('iconv') || false === $decoded = @iconv($m[3], 'UTF-8', $text)) {
+                    return true;
+                }
+                $text .= "\n".$decoded;
+                $wide = true;
+            }
+
+            if (!preg_match('/^(?:utf-?8|(?:us-)?ascii)?$/i', $m[3] ?? '')) {
+                // libxml applies its limits to the decoded content, where a byte of the document can take three
+                $factor = 3;
+            }
+        }
+
+        if (!str_contains($text, '<!DOCTYPE')) {
+            return false;
+        }
+
+        // a document type can only follow the XML declaration, comments, processing instructions and white space;
+        // libxml gives up the ones that exceed its limits and reads their content as markup, hence the limit on their length
+        return $wide || !preg_match('/\G(?:[ \t\r\n]++|<!--(?:[^-\0-\x08\x0B\x0C\x0E-\x1F]++|-[^-\0-\x08\x0B\x0C\x0E-\x1F])*+-->|<\?(?![xX][mM][lL][ \t\r\n?])[A-Za-z_:\x80-\xFF][\w.:\x80-\xFF-]*+(?:[ \t\r\n](?:[^?\0-\x08\x0B\x0C\x0E-\x1F]++|\?(?!>))*+)?\?>)*+<[A-Za-z_:\x80-\xFF]/', $text, $m, 0, $offset) || 50000 < $factor * \strlen($m[0]);
     }
 
     /**

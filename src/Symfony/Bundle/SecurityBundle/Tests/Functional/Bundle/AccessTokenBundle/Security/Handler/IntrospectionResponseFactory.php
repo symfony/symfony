@@ -53,6 +53,16 @@ final class IntrospectionResponseFactory
             ]);
         }
 
+        if ('UNKNOWN_USER_ACCESS_TOKEN' === ($body['token'] ?? null)) {
+            return new JsonMockResponse([
+                'active' => true,
+                'sub' => 'unknown',
+                'iss' => 'https://authorization-server.example.com/',
+                'aud' => ['https://protected.example.net/resource'],
+                'exp' => time() + 3600,
+            ]);
+        }
+
         if ('VALID_ACCESS_TOKEN' !== ($body['token'] ?? null)) {
             return new JsonMockResponse(['active' => false]);
         }

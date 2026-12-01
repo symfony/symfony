@@ -92,6 +92,19 @@ class JsonStreamerBundleTest extends TestCase
         $this->assertCount(2, glob($streamWritersDir.'/*.php'));
     }
 
+    public function testTheStreamableClassesAreWarmedUpWithTheDefaultOptions()
+    {
+        $container = $this->boot(['default_options' => ['cache_variant' => 'api']]);
+        $cacheDir = $container->getParameter('kernel.cache_dir');
+
+        $container->get('test.cache_warmer')->warmUp($cacheDir);
+
+        $this->assertCount(2, $writers = glob($cacheDir.'/json_streamer/stream_writer/*.php'));
+        $this->assertCount(2, preg_grep('/\.api\.php$/', $writers));
+        $this->assertCount(4, $readers = glob($cacheDir.'/json_streamer/stream_reader/*.php'));
+        $this->assertCount(4, preg_grep('/\.api(\.stream)?\.php$/', $readers));
+    }
+
     public function testTypeInfoIsReportedAsRequired()
     {
         $kernel = new TestJsonStreamerKernel('no_type_info', true, $this->varDir.'/no_type_info', withTypeInfo: false);

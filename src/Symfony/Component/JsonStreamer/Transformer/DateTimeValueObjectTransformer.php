@@ -108,7 +108,15 @@ final class DateTimeValueObjectTransformer implements ValueObjectTransformerInte
             return null;
         }
 
-        return $dateTimeZone instanceof \DateTimeZone ? $dateTimeZone : new \DateTimeZone($dateTimeZone);
+        if ($dateTimeZone instanceof \DateTimeZone) {
+            return $dateTimeZone;
+        }
+
+        try {
+            return new \DateTimeZone($dateTimeZone);
+        } catch (\Throwable $e) {
+            throw new InvalidArgumentException(\sprintf('The "%s" option must be a valid timezone, "%s" given.', self::TIMEZONE_KEY, \is_string($dateTimeZone) ? $dateTimeZone : get_debug_type($dateTimeZone)), 0, $e);
+        }
     }
 
     /**

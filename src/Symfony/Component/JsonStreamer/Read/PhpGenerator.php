@@ -200,8 +200,12 @@ final class PhpGenerator
             ++$context['indentation_level'];
 
             if ($valueObjectTransformerId = $this->getValueObjectTransformerId($node->getType()->getClassName())) {
-                $data = $this->generateNullGuard($node, $decodeFromStream ? '\\'.Decoder::class.'::decodeStream($stream, $offset, $length)' : '$data');
-                $php .= $this->line('return $transformers->get('.var_export($valueObjectTransformerId, true).")->reverseTransform($data, \$options);", $context);
+                $php .= $this->line('$data = '.$this->generateNullGuard($node, $decodeFromStream ? '\\'.Decoder::class.'::decodeStream($stream, $offset, $length)' : '$data').';', $context)
+                    // value object transformers only get scalars
+                    .$this->line('if (\\is_array($data)) {', $context)
+                    .$this->line('    throw new \\'.UnexpectedValueException::class.'(\\sprintf(\'Unexpected "%s" value for "%s".\', \\get_debug_type($data), '.var_export($node->getIdentifier(), true).'));', $context)
+                    .$this->line('}', $context)
+                    .$this->line('return $transformers->get('.var_export($valueObjectTransformerId, true).')->reverseTransform($data, $options);', $context);
 
                 --$context['indentation_level'];
 

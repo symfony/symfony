@@ -38,10 +38,18 @@ return static function (string|\Stringable $string, \Psr\Container\ContainerInte
         return $object;
     };
     $providers['DateTimeInterface'] = static function ($data) use ($options, $transformers, $instantiator, &$providers) {
-        return $transformers->get('DateTimeInterface')->reverseTransform(($data ?? throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException('Unexpected "null" value for "DateTimeInterface".')), $options);
+        $data = ($data ?? throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException('Unexpected "null" value for "DateTimeInterface".'));
+        if (\is_array($data)) {
+            throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value for "%s".', \get_debug_type($data), 'DateTimeInterface'));
+        }
+        return $transformers->get('DateTimeInterface')->reverseTransform($data, $options);
     };
     $providers['DateTimeImmutable'] = static function ($data) use ($options, $transformers, $instantiator, &$providers) {
-        return $transformers->get('DateTimeInterface')->reverseTransform(($data ?? throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException('Unexpected "null" value for "DateTimeImmutable".')), $options);
+        $data = ($data ?? throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException('Unexpected "null" value for "DateTimeImmutable".'));
+        if (\is_array($data)) {
+            throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value for "%s".', \get_debug_type($data), 'DateTimeImmutable'));
+        }
+        return $transformers->get('DateTimeInterface')->reverseTransform($data, $options);
     };
     $providers['DateTimeImmutable|int'] = static function ($data) use ($options, $transformers, $instantiator, &$providers) {
         if (\is_string($data)) {

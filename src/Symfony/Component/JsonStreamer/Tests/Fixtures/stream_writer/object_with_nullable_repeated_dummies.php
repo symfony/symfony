@@ -18,22 +18,24 @@ return static function (mixed $data, \Psr\Container\ContainerInterface $valueTra
     };
     try {
         $prefix1 = '';
+        $property1 = $data->first;
         yield "{";
-        if (null === $data->first && ($options['include_null_properties'] ?? false)) {
+        if (null === $property1 && ($options['include_null_properties'] ?? false)) {
             yield "{$prefix1}\"first\":null";
             $prefix1 = ',';
         }
-        if (null !== $data->first) {
+        if (null !== $property1) {
             yield "{$prefix1}\"first\":";
-            yield from $generators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy']($data->first, 1);
+            yield from $generators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy']($property1, 1);
             $prefix1 = ',';
         }
-        if (null === $data->second && ($options['include_null_properties'] ?? false)) {
+        $property1 = $data->second;
+        if (null === $property1 && ($options['include_null_properties'] ?? false)) {
             yield "{$prefix1}\"second\":null";
         }
-        if (null !== $data->second) {
+        if (null !== $property1) {
             yield "{$prefix1}\"second\":";
-            yield from $generators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy']($data->second, 1);
+            yield from $generators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy']($property1, 1);
         }
         yield "}";
     } catch (\JsonException $e) {

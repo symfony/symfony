@@ -47,6 +47,7 @@
         "symfony/config": "<8.2",
         "symfony/console": "<8.2",
         "symfony/dependency-injection": "<8.2",
+        "symfony/doctrine-dbal-key-management": "<8.2.1",
         "symfony/serializer": "<7.4",
         "symfony/service-contracts": "<2.5",
         "symfony/web-profiler-bundle": "<8.2"

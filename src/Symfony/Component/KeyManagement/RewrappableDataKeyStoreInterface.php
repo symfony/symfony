@@ -45,10 +45,12 @@ interface RewrappableDataKeyStoreInterface extends DataKeyStoreInterface
      * Otherwise, the store computes the binding again, which is how it moves rows to a new secret.
      * The reference and the scope stay the same, so payloads referring to the key keep resolving.
      *
+     * @param bool $acceptV1Binding Whether the binding 8.2.0 stored is accepted too, {@see StoredDataKey::v1BindingFor()}
+     *
      * @throws DataKeyNotFoundException  If no stored key matches `$row`
      * @throws DecryptionFailedException If `$rewrapped` doesn't contain the data key `$row` is bound to
      */
-    public function rewrap(StoredDataKey $row, DataKey $rewrapped, string $client): void;
+    public function rewrap(StoredDataKey $row, DataKey $rewrapped, string $client, bool $acceptV1Binding = false): void;
 
     /**
      * The authenticated data this store wraps `$row` with, empty when its backend authenticates nothing.

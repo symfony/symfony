@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\KeyManagement\Tests;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\KeyManagement\Ciphertext;
 use Symfony\Component\KeyManagement\StoredDataKey;
@@ -86,7 +87,40 @@ class StoredDataKeyTest extends TestCase
         $key = str_repeat('k', 32);
 
         $this->assertSame(
+            hash_hmac('sha256', pack('n', 16).self::REFERENCE.'user.email', hash_hkdf('sha256', $key, 32, 'symfony/key-management/data-key-binding/v2', hash_hkdf('sha256', self::SECRET, 32, 'symfony/key-management/data-key-binding-salt/v1')), true),
+            StoredDataKey::bindingFor(self::REFERENCE, 'user.email', $key, self::SECRET),
+        );
+    }
+
+    /**
+     * The rows 8.2.0 wrote carry this binding, so it stays what 8.2.0 computed until they are moved.
+     */
+    public function testTheV1DerivationIsTheOne820Stored()
+    {
+        $key = str_repeat('k', 32);
+
+        $this->assertSame(
             hash_hmac('sha256', pack('n', 16).self::REFERENCE.'user.email', hash_hkdf('sha256', $key, 32, 'symfony/key-management/data-key-binding/v1', self::SECRET), true),
+            StoredDataKey::v1BindingFor(self::REFERENCE, 'user.email', $key, self::SECRET),
+        );
+        $this->assertNotSame(StoredDataKey::v1BindingFor(self::REFERENCE, 'user.email', $key, self::SECRET), StoredDataKey::bindingFor(self::REFERENCE, 'user.email', $key, self::SECRET));
+    }
+
+    /**
+     * The secret of a store is often the secret of the application, which other features key their HMACs with.
+     * The binding is salted with a key of its own, whatever the length of the data key, so it never starts with one of them.
+     */
+    #[TestWith([32, 'symfony/key-management/data-key-binding/v1'])]
+    #[TestWith([32, 'symfony/key-management/data-key-binding/v2'])]
+    #[TestWith([56, 'symfony/key-management/data-key-binding/v1'])]
+    #[TestWith([56, 'symfony/key-management/data-key-binding/v2'])]
+    public function testTheBindingIsNotDerivedFromAnHmacOfTheKeyUnderTheSecret(int $keyBytes, string $info)
+    {
+        $key = str_repeat('k', $keyBytes);
+        $hmac = hash_hmac('sha256', $key, self::SECRET, true);
+
+        $this->assertNotSame(
+            hash_hmac('sha256', pack('n', 16).self::REFERENCE.'user.email', hash_hmac('sha256', $info."\x01", $hmac, true), true),
             StoredDataKey::bindingFor(self::REFERENCE, 'user.email', $key, self::SECRET),
         );
     }

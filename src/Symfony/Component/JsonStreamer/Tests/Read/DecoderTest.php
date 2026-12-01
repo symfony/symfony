@@ -52,10 +52,7 @@ class DecoderTest extends TestCase
     #[DataProvider('hasDuplicateKeysDataProvider')]
     public function testHasDuplicateKeys(bool $hasDuplicateKeys, string $encoded)
     {
-        $resource = fopen('php://temp', 'w');
-        fwrite($resource, '  '.$encoded);
-
-        $this->assertSame($hasDuplicateKeys, Decoder::hasDuplicateKeys($resource, 2, \strlen($encoded), json_decode($encoded)));
+        $this->assertSame($hasDuplicateKeys, Decoder::hasDuplicateKeys($encoded, json_decode($encoded)));
     }
 
     public static function hasDuplicateKeysDataProvider(): iterable
@@ -84,13 +81,10 @@ class DecoderTest extends TestCase
 
     public function testHasDuplicateKeysOnRegexFailure()
     {
-        $resource = fopen('php://temp', 'w');
-        fwrite($resource, '{"id":1}');
-
         $backtrackLimit = ini_set('pcre.backtrack_limit', '1');
 
         try {
-            $this->assertTrue(Decoder::hasDuplicateKeys($resource, 0, 8, json_decode('{"id":1}')));
+            $this->assertTrue(Decoder::hasDuplicateKeys('{"id":1}', json_decode('{"id":1}')));
         } finally {
             ini_set('pcre.backtrack_limit', $backtrackLimit);
         }

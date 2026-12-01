@@ -71,6 +71,8 @@ use Symfony\Component\Serializer\Tests\Fixtures\NormalizableTraversableDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\Php74Full;
 use Symfony\Component\Serializer\Tests\Fixtures\Php80WithOptionalConstructorParameter;
 use Symfony\Component\Serializer\Tests\Fixtures\Php80WithPromotedTypedConstructor;
+use Symfony\Component\Serializer\Tests\Fixtures\RecursiveConstructorDummy;
+use Symfony\Component\Serializer\Tests\Fixtures\RecursiveVariadicConstructorDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\TraversableDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\WithTypedConstructor;
 use Symfony\Component\Serializer\Tests\Normalizer\TestDenormalizer;
@@ -1557,6 +1559,59 @@ class SerializerTest extends TestCase
         ];
 
         $this->assertSame($expected, $exceptionsAsArray);
+    }
+
+    /**
+     * @dataProvider provideRecursiveConstructorClasses
+     */
+    public function testPartialDenormalizationDoesNotDenormalizeConstructorArgumentsTwice(string $class, string $leaf, string $node, array $expectedPaths)
+    {
+        $json = $leaf;
+        for ($i = 0; $i < 10; ++$i) {
+            $json = sprintf($node, $json);
+        }
+
+        $extractor = new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(null, null, null, $extractor)], ['json' => new JsonEncoder()]);
+
+        $class::$constructed = 0;
+        try {
+            $serializer->deserialize($json, $class, 'json', [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+            ]);
+
+            $this->fail();
+        } catch (PartialDenormalizationException $e) {
+        }
+
+        $this->assertSame(1, $class::$constructed);
+
+        $object = $e->getData();
+        for ($i = 0; $i < 10; ++$i) {
+            $this->assertInstanceOf($class, $object);
+            $this->assertCount(1, $object->children);
+            $object = $object->children[0];
+        }
+        $this->assertSame('leaf', $object->name);
+
+        $this->assertSame($expectedPaths, array_map(function (NotNormalizableValueException $e) {
+            return $e->getPath();
+        }, $e->getErrors()));
+    }
+
+    public static function provideRecursiveConstructorClasses(): iterable
+    {
+        $paths = [];
+        for ($i = 0; $i < 10; ++$i) {
+            $paths[] = str_repeat('children[0].', $i).'name';
+        }
+        yield [RecursiveConstructorDummy::class, '{"children":[],"name":"leaf"}', '{"children":[%s],"name":[]}', array_reverse($paths)];
+
+        $paths = [];
+        for ($i = 0; $i < 10; ++$i) {
+            $paths[] = str_repeat('children.', $i).'name';
+        }
+        yield [RecursiveVariadicConstructorDummy::class, '{"name":"leaf","children":[]}', '{"name":[],"children":[%s]}', $paths];
     }
 }
 

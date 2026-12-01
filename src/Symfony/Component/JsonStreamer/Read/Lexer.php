@@ -42,13 +42,15 @@ final class Lexer
     private const SCALAR_REGEX = '/^(?:(?>-?(?>0|[1-9][0-9]*)(?>\.[0-9]+)?(?>[eE][+-]?[0-9]+)?)|true|false|null)$/u';
 
     /**
-     * @param resource $stream
+     * @param resource                   $stream
+     * @param array{0: int, 1: int}|null $skip   the offset and the length of a collection that was validated already,
+     *                                           which is returned as an empty one instead of being read again
      *
      * @return \Iterator<array{0: string, 1: int}>
      *
      * @throws InvalidStreamException
      */
-    public function getTokens($stream, int $offset, ?int $length): \Iterator
+    public function getTokens($stream, int $offset, ?int $length, ?array $skip = null): \Iterator
     {
         /**
          * @var array{expected_token: int-mask-of<self::TOKEN_*>, pointer: int, structures: array<int, 'list'|'dict'>, keys: list<array<string, true>>} $context
@@ -64,7 +66,18 @@ final class Lexer
         $token = '';
         $inString = $escaping = false;
 
-        foreach ($this->getChunks($stream, $offset, $length) as $chunk) {
+        foreach (null === $skip ? $this->getChunks($stream, $offset, $length) : $this->getChunksAround($stream, $offset, $length, $skip) as $chunk) {
+            if (null === $chunk) {
+                // the skipped collection follows a structure or a whitespace character, so no token is pending
+                foreach ($this->getSkippedCollectionTokens($stream, $skip, $context) as $chunk) {
+                    yield $chunk;
+                }
+
+                $currentTokenPosition = $skip[0] + $skip[1];
+
+                continue;
+            }
+
             foreach (str_split($chunk) as $byte) {
                 if ($escaping) {
                     $escaping = false;
@@ -125,6 +138,38 @@ final class Lexer
         if (!(self::TOKEN_END & $context['expected_token'])) {
             throw new InvalidStreamException('Unterminated JSON.');
         }
+    }
+
+    /**
+     * @param resource              $stream
+     * @param array{0: int, 1: int} $skip
+     *
+     * @return \Iterator<string|null> the chunks, and null where the skipped collection is
+     */
+    private function getChunksAround($stream, int $offset, ?int $length, array $skip): \Iterator
+    {
+        yield from $this->getChunks($stream, $offset, $skip[0] - $offset);
+        yield null;
+        yield from $this->getChunks($stream, $skip[0] + $skip[1], null === $length ? null : $offset + $length - $skip[0] - $skip[1]);
+    }
+
+    /**
+     * Returns a skipped collection as an empty one.
+     *
+     * @param resource              $stream
+     * @param array{0: int, 1: int} $skip
+     *
+     * @return \Iterator<array{0: string, 1: int}>
+     */
+    private function getSkippedCollectionTokens($stream, array $skip, array &$context): \Iterator
+    {
+        $start = stream_get_contents($stream, 1, $skip[0]);
+
+        $this->validateToken($start, $context);
+        yield [$start, $skip[0]];
+
+        $this->validateToken($end = '{' === $start ? '}' : ']', $context);
+        yield [$end, $skip[0] + $skip[1] - 1];
     }
 
     /**

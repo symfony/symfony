@@ -108,6 +108,9 @@ class JsonStreamWriterTest extends TestCase
         $this->assertWritten('[{"foo":1,"bar":2},{"foo":3}]', [['foo' => 1, 'bar' => 2], ['foo' => 3]], Type::list());
         $this->assertWritten('{"foo":"bar"}', (object) ['foo' => 'bar'], Type::object());
         $this->assertWritten('1', DummyBackedEnum::ONE, Type::enum(DummyBackedEnum::class));
+        $this->assertWritten('[1,2]', [DummyBackedEnum::ONE, DummyBackedEnum::TWO], Type::list(Type::enum(DummyBackedEnum::class)));
+        $this->assertWritten('{"a":"one"}', ['a' => DummyBackedEnumWithInterface::ONE], Type::dict(Type::enum(DummyBackedEnumWithInterface::class)));
+        $this->assertWritten('[{"a":"one"}]', [['a' => DummyBackedEnumWithInterface::ONE]], Type::list(Type::dict(Type::enum(DummyBackedEnumWithInterface::class))));
     }
 
     public function testWriteReadableJsonByDefault()

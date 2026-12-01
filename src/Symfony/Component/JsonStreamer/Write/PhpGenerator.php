@@ -200,10 +200,6 @@ final class PhpGenerator
             };
         }
 
-        if ($dataModelNode instanceof BackedEnumNode) {
-            return $this->append($this->encode("{$accessor}->value", $context), $context);
-        }
-
         if ($dataModelNode instanceof CompositeNode) {
             $isUnionOfCollections = $this->isUnionOfCollections($dataModelNode);
             $nodes = $dataModelNode->getNodes();
@@ -622,7 +618,7 @@ final class PhpGenerator
             return true;
         }
 
-        return $node instanceof ScalarNode && $node->getType()->isIdentifiedBy(TypeIdentifier::INT, TypeIdentifier::FLOAT, TypeIdentifier::STRING, TypeIdentifier::BOOL, TypeIdentifier::TRUE, TypeIdentifier::FALSE, TypeIdentifier::NULL);
+        return $node instanceof BackedEnumNode || $node instanceof ScalarNode && $node->getType()->isIdentifiedBy(TypeIdentifier::INT, TypeIdentifier::FLOAT, TypeIdentifier::STRING, TypeIdentifier::BOOL, TypeIdentifier::TRUE, TypeIdentifier::FALSE, TypeIdentifier::NULL);
     }
 
     /**
@@ -647,7 +643,7 @@ final class PhpGenerator
         }
 
         if (!$node instanceof ScalarNode) {
-            return false;
+            return $node instanceof BackedEnumNode;
         }
 
         $type = $node->getType();

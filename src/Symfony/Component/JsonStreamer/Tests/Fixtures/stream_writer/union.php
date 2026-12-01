@@ -7,17 +7,7 @@ return static function (mixed $data, \Psr\Container\ContainerInterface $transfor
     try {
         $buffer = '';
         if (\is_array($data)) {
-            $buffer .= "[";
-            $prefix1 = '';
-            foreach ($data as $value1) {
-                $buffer .= "{$prefix1}".\json_encode($value1->value, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 511);
-                $prefix1 = ',';
-                if (\strlen($buffer) >= 8192) {
-                    yield $buffer;
-                    $buffer = '';
-                }
-            }
-            $buffer .= "]";
+            $buffer .= \json_encode($data, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 512);
         } elseif ($data instanceof \Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithNameAttributes) {
             $buffer .= "{\"@id\":".\json_encode($data->id, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 511).",\"name\":".\json_encode($data->name, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 511)."}";
         } elseif (\is_int($data)) {

@@ -588,6 +588,7 @@ class HttpUtilsTest extends TestCase
         $router->method('getGenerator')->willReturn($generator);
         $router->method('generate')->willReturnCallback($generator->generate(...));
         $router->method('getRouteCollection')->willReturn($this->getRoutesWithRequirements());
+        $router->method('getContext')->willReturn($generator->getContext());
 
         $utils = new HttpUtils($router);
 

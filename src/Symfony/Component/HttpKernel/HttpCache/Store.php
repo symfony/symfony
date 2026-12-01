@@ -255,7 +255,8 @@ class Store implements StoreInterface
      */
     protected function generateContentDigest(Response $response): string
     {
-        return 'en'.hash('xxh128', $response->getContent());
+        // all the entries with the same digest share one body file, so the hash must resist collisions
+        return 'en'.hash('sha256', $response->getContent());
     }
 
     /**

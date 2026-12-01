@@ -100,12 +100,29 @@ final class PhpGenerator
             return '';
         }
 
-        if ($node instanceof ScalarNode || $node instanceof BackedEnumNode) {
+        if ($node instanceof ScalarNode) {
             $accessor = $decodeFromStream ? '\\'.Decoder::class.'::decodeStream($stream, $offset, $length)' : '$data';
             $arguments = $decodeFromStream ? '$stream, $offset, $length' : '$data';
 
             return $this->line('$providers['.var_export($node->getIdentifier(), true)."] = static function ($arguments) {", $context)
                 .$this->line('    return '.$this->generateValueFormat($node, $this->generateNullGuard($node, $accessor)).';', $context)
+                .$this->line('};', $context);
+        }
+
+        if ($node instanceof BackedEnumNode) {
+            /** @var BackedEnumType $type */
+            $type = $node->getType();
+            $accessor = $decodeFromStream ? '\\'.Decoder::class.'::decodeStream($stream, $offset, $length)' : '$data';
+            $arguments = $decodeFromStream ? '$stream, $offset, $length' : '$data';
+
+            return $this->line('$providers['.var_export($node->getIdentifier(), true)."] = static function ($arguments) {", $context)
+                .$this->line('    $data = '.$this->generateNullGuard($node, $accessor).';', $context)
+                .$this->line('    try {', $context)
+                .$this->line('        $value = \\'.$type->getClassName().'::tryFrom($data);', $context)
+                .$this->line('    } catch (\\TypeError) {', $context)
+                .$this->line('        throw new \\'.UnexpectedValueException::class.'(\\sprintf(\'Unexpected "%s" value for "%s".\', \\get_debug_type($data), '.var_export($type->getClassName(), true).'));', $context)
+                .$this->line('    }', $context)
+                .$this->line('    return $value ?? throw new \\'.UnexpectedValueException::class.'(\\sprintf(\'"%s" is not a valid backing value for "%s".\', $data, '.var_export($type->getClassName(), true).'));', $context)
                 .$this->line('};', $context);
         }
 
@@ -134,9 +151,18 @@ final class PhpGenerator
 
             $php .= $decodeFromStream ? $this->line('$data = \\'.Decoder::class.'::decodeStream($stream, $offset, $length);', $context) : '';
 
-            foreach ($node->getNodes() as $n) {
+            $conditions = array_map(fn (DataModelNodeInterface $n): string => $this->generateCompositeNodeItemCondition($n, '$data'), $node->getNodes());
+            foreach ($node->getNodes() as $i => $n) {
+                $condition = $conditions[$i];
                 $value = $this->canBeDecodedWithJsonDecode($n, $decodeFromStream) ? $this->generateValueFormat($n, '$data') : '$providers['.var_export($n->getIdentifier(), true)."]($arguments)";
-                $php .= $this->line('if ('.$this->generateCompositeNodeItemCondition($n, '$data').') {', $context)
+
+                // the enum branch must not take the values of another type that has the same check
+                if ($n instanceof BackedEnumNode && \count(array_keys($conditions, $condition, true)) > 1) {
+                    $condition .= ' && null !== $value = \\'.$n->getType()->getClassName().'::tryFrom($data)';
+                    $value = '$value';
+                }
+
+                $php .= $this->line('if ('.$condition.') {', $context)
                     .$this->line("    return $value;", $context)
                     .$this->line('}', $context);
             }
@@ -277,13 +303,6 @@ final class PhpGenerator
     {
         if ($node instanceof DateTimeNode) {
             return "\$valueTransformers->get('json_streamer.value_transformer.string_to_date_time')->transform($accessor, \$options)";
-        }
-
-        if ($node instanceof BackedEnumNode) {
-            /** @var ObjectType $type */
-            $type = $node->getType();
-
-            return '\\'.$type->getClassName()."::from($accessor)";
         }
 
         if ($node instanceof ScalarNode) {

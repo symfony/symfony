@@ -19,6 +19,8 @@ use Symfony\Component\JsonStreamer\Exception\InvalidStreamException;
 use Symfony\Component\JsonStreamer\Exception\UnexpectedValueException;
 use Symfony\Component\JsonStreamer\JsonStreamReader;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Enum\DummyBackedEnum;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Enum\DummyBackedEnumWithInterface;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Enum\DummyOtherBackedEnum;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Mapping\SyntheticPropertyMetadataLoader;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\ClassicDummy;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithBackedEnumValueTransformer;
@@ -665,6 +667,58 @@ class JsonStreamReaderTest extends TestCase
         $this->assertRead($reader, function (DummyWithIterable $read) {
             $this->assertEquals(2, iterator_count($read->dummies));
         }, $json, Type::object(DummyWithIterable::class));
+    }
+
+    #[DataProvider('throwWhenReadingInvalidBackedEnumValueDataProvider')]
+    public function testThrowWhenReadingInvalidBackedEnumValue(string $json, Type $type)
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $resource = fopen('php://temp', 'w');
+        fwrite($resource, $json);
+        rewind($resource);
+
+        foreach ([$json, $resource] as $input) {
+            try {
+                $read = $reader->read($input, $type);
+
+                // collections and objects are read lazily from streams
+                match (true) {
+                    $read instanceof \Traversable => iterator_to_array($read),
+                    \is_object($read) && property_exists($read, 'enum') => $read->enum,
+                    default => $read,
+                };
+
+                $this->fail('An exception should have been thrown.');
+            } catch (UnexpectedValueException $e) {
+                $this->assertStringContainsString(DummyBackedEnum::class, $e->getMessage());
+            }
+        }
+    }
+
+    /**
+     * @return iterable<array{0: string, 1: Type}>
+     */
+    public static function throwWhenReadingInvalidBackedEnumValueDataProvider(): iterable
+    {
+        yield ['5', Type::enum(DummyBackedEnum::class)];
+        yield ['"1"', Type::enum(DummyBackedEnum::class)];
+        yield ['[5]', Type::list(Type::enum(DummyBackedEnum::class))];
+        yield ['{"enum": 5}', Type::object(DummyWithNullableProperties::class)];
+        yield ['{"enum": "1"}', Type::object(DummyWithNonNullableProperties::class)];
+        yield ['1.0', Type::enum(DummyBackedEnum::class)];
+        yield ['5', Type::union(Type::enum(DummyBackedEnum::class), Type::enum(DummyOtherBackedEnum::class))];
+    }
+
+    public function testReadUnionOfBackedEnumAndBackingTypeWithInvalidBackingValue()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $this->assertRead($reader, DummyBackedEnum::ONE, '1', Type::union(Type::enum(DummyBackedEnum::class), Type::int()));
+        $this->assertRead($reader, 5, '5', Type::union(Type::enum(DummyBackedEnum::class), Type::int()));
+        $this->assertRead($reader, [DummyBackedEnum::ONE, 5], '[1, 5]', Type::list(Type::union(Type::enum(DummyBackedEnum::class), Type::int())));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame('zz', $read), '"zz"', Type::union(Type::enum(DummyBackedEnumWithInterface::class), Type::string()));
+        $this->assertRead($reader, DummyOtherBackedEnum::THREE, '3', Type::union(Type::enum(DummyBackedEnum::class), Type::enum(DummyOtherBackedEnum::class)));
     }
 
     private function assertRead(JsonStreamReader $reader, mixed $readOrAssert, string $json, Type $type, array $options = []): void

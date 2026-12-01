@@ -57,6 +57,7 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithUids;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithValueObjects;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithValueTransformerAttributes;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithVirtualProperties;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithVirtualPropertiesSharingStreamedName;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyList;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Transformer\DivideStringAndCastToIntValueTransformer;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Transformer\HeightValueObjectTransformer;
@@ -800,6 +801,16 @@ class JsonStreamReaderTest extends TestCase
             $this->assertInstanceOf(DummyWithVirtualProperties::class, $read);
             $this->assertSame('Bob', $read->name);
         }, '{"upperName":"ALICE","writeOnlyName":"Bob"}', Type::object(DummyWithVirtualProperties::class));
+    }
+
+    public function testReadVirtualPropertiesSharingStreamedName()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertInstanceOf(DummyWithVirtualPropertiesSharingStreamedName::class, $read);
+            $this->assertSame('Bob', $read->name);
+        }, '{"displayName":"Bob"}', Type::object(DummyWithVirtualPropertiesSharingStreamedName::class));
     }
 
     public function testCreateStreamReaderFile()

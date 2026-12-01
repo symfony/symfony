@@ -768,6 +768,35 @@ class RegisterListenersPassTest extends TestCase
         $this->assertSame([['event', 'subscriber', 0], ['event', 'a', 0]], $this->getListenerCalls($container));
     }
 
+    public function testAConstraintCanTargetAnAliasOfAListener()
+    {
+        $container = new ContainerBuilder();
+        $container->register('event_dispatcher', \stdClass::class);
+        $container->register('debug.a', InvokableListenerService::class)->addTag('kernel.event_listener', ['event' => 'event', 'method' => 'onEvent', 'priority' => 8]);
+        $container->setAlias('alias_of_a', 'debug.a');
+        $container->setAlias('a', 'alias_of_a');
+        $container->register('b', InvokableListenerService::class)->addTag('kernel.event_listener', ['event' => 'event', 'method' => 'onEvent', 'before' => 'a']);
+        $container->register('c', InvokableListenerService::class)->addTag('kernel.event_listener', ['event' => 'event', 'method' => 'onEvent', 'priority' => 8, 'before' => 'a::onEvent']);
+
+        (new RegisterListenersPass())->process($container);
+
+        $this->assertSame([['event', 'c', 8], ['event', 'b', 8], ['event', 'debug.a', 8]], $this->getListenerCalls($container));
+    }
+
+    public function testAConstraintTargetingAnAliasOfAListenerWithAnUnknownMethodIsReported()
+    {
+        $container = new ContainerBuilder();
+        $container->register('event_dispatcher', \stdClass::class);
+        $container->register('debug.a', InvokableListenerService::class)->addTag('kernel.event_listener', ['event' => 'event', 'method' => 'onEvent']);
+        $container->setAlias('a', 'debug.a');
+        $container->register('b', InvokableListenerService::class)->addTag('kernel.event_listener', ['event' => 'event', 'method' => 'onEvent', 'before' => 'a::onOtherEvent']);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid "before" constraint on listener "b": "a" does not listen to event "event" with method "onOtherEvent".');
+
+        (new RegisterListenersPass())->process($container);
+    }
+
     public function testSeveralRegistrationsOfTheSameServiceKeepTheirOwnPlace()
     {
         $container = new ContainerBuilder();

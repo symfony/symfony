@@ -54,4 +54,18 @@ class ExpiredSignatureStorageTest extends TestCase
 
         $this->assertSame(2, $storage->incrementUsages('hash+more'));
     }
+
+    public function testIncrementUsagesKeepsTheCounterForTheGivenLifetime()
+    {
+        $item = $this->createMock(CacheItemInterface::class);
+        $item->expects($this->once())->method('expiresAfter')->with(86400);
+
+        $cache = $this->createMock(CacheItemPoolInterface::class);
+        $cache->method('getItem')->willReturn($item);
+        $cache->expects($this->once())->method('save')->with($item);
+
+        $storage = new ExpiredSignatureStorage($cache, 600);
+
+        $this->assertSame(1, $storage->incrementUsages('hash+more', 86400));
+    }
 }

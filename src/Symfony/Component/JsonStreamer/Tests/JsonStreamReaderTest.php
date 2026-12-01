@@ -569,6 +569,15 @@ class JsonStreamReaderTest extends TestCase
         $this->assertRead($reader, [DummyBackedEnum::ONE, DummyBackedEnum::TWO], '[1, 2]', Type::union(Type::int(), Type::list(Type::enum(DummyBackedEnum::class)), Type::object(DummyWithNameAttributes::class)));
     }
 
+    public function testReadIntIntoUnionWithFloat()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir, $this->lazyGhostsDir);
+
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(1.0, $read), '1', Type::union(Type::float(), Type::object(ClassicDummy::class)));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(1, $read), '1', Type::union(Type::float(), Type::int(), Type::object(ClassicDummy::class)));
+        $this->assertRead($reader, DummyBackedEnum::ONE, '1', Type::union(Type::float(), Type::enum(DummyBackedEnum::class)));
+    }
+
     public function testReadUnionWithRepeatedObjectListType()
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir, $this->lazyGhostsDir);

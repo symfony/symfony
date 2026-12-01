@@ -49,6 +49,7 @@ final class JsonCrawler implements JsonCrawlerInterface
     private const NODE_BUDGET = 100_000;
     private const NODE_BUDGET_PER_VALUE = 32;
     private const QUERY_BYTES_PER_NODE = 4;
+    private const NODES_PER_ARRAY_COPY = 8;
 
     private const MAX_QUERY_LENGTH = 100_000;
     private const MAX_FILTER_EXPRESSION_LENGTH = 10000;
@@ -1010,17 +1011,16 @@ final class JsonCrawler implements JsonCrawlerInterface
 
     private function compareObjectsDeep(\stdClass $left, \stdClass $right): bool
     {
-        $leftVars = get_object_vars($left);
-        $rightVars = get_object_vars($right);
+        foreach ($left as $key => $value) {
+            $this->chargeNodeBudget(1);
 
-        if (\count($leftVars) !== \count($rightVars)) {
-            return false;
+            if (!property_exists($right, $key) || !$this->compareEquality($value, $right->$key)) {
+                return false;
+            }
         }
 
-        $this->chargeNodeBudget(\count($leftVars));
-
-        foreach ($leftVars as $key => $value) {
-            if (!property_exists($right, $key) || !$this->compareEquality($value, $rightVars[$key])) {
+        foreach ($right as $key => $value) {
+            if (!property_exists($left, $key)) {
                 return false;
             }
         }
@@ -1456,19 +1456,51 @@ final class JsonCrawler implements JsonCrawlerInterface
     }
 
     /**
-     * @param array<int, array> $normalized The objects converted so far by id, to share their conversion between the nodes that hold them
+     * Converts the objects a node holds to arrays, sharing the conversion of the objects, and of the arrays that hold
+     * them, between the nodes that hold them. As the document is a tree, the first object an array holds and the depth
+     * of this object tell which array of the document it is.
+     *
+     * @param array<int, array>             $normalized  The objects converted so far, by id
+     * @param array<int, array<int, array>> $lists       The arrays of the document converted so far, by the id of the first object they hold and its depth
+     * @param array{int, int}|null          $firstObject The id of the first object $data holds and its depth, if any, as an array holding none is not copied
+     * @param bool                          $shared      Whether $data is an array of the document
      */
-    private function normalizeStorage(\stdClass|array $data, array &$normalized = []): array
+    private function normalizeStorage(\stdClass|array $data, array &$normalized = [], array &$lists = [], ?array &$firstObject = null, bool $shared = false): array
     {
         $result = (array) $data;
+        $firstObject = null;
         $this->chargeNodeBudget(\count($result));
 
         foreach ($result as $key => $value) {
             if ($value instanceof \stdClass) {
-                $result[$key] = $normalized[spl_object_id($value)] ??= $this->normalizeStorage($value, $normalized);
+                $value = $normalized[$id = spl_object_id($value)] ??= $this->normalizeStorage($value, $normalized, $lists);
+                $valueFirstObject = [$id, 0];
             } elseif ($value && \is_array($value)) {
-                $result[$key] = $this->normalizeStorage($value, $normalized);
+                $value = $this->normalizeStorage($value, $normalized, $lists, $valueFirstObject, true);
+            } else {
+                continue;
             }
+
+            if (null === $valueFirstObject) {
+                continue;
+            }
+
+            if (null === $firstObject) {
+                $firstObject = [$valueFirstObject[0], 1 + $valueFirstObject[1]];
+
+                if ($shared && isset($lists[$firstObject[0]][$firstObject[1]])) {
+                    return $lists[$firstObject[0]][$firstObject[1]];
+                }
+
+                // a copy takes the room of 8 values at least
+                $this->chargeNodeBudget(self::NODES_PER_ARRAY_COPY);
+            }
+
+            $result[$key] = $value;
+        }
+
+        if ($shared && null !== $firstObject) {
+            $lists[$firstObject[0]][$firstObject[1]] = $result;
         }
 
         return $result;

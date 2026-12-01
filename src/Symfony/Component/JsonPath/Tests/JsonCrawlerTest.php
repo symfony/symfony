@@ -1526,6 +1526,41 @@ class JsonCrawlerTest extends TestCase
         yield 'value() of a query with several selectors' => ['$.items[?@.a == value($[?@.missing, "object"])].id', [1]];
     }
 
+    #[DataProvider('provideObjectsToCompare')]
+    public function testObjectsAreEqualWhenTheyHaveTheSameMembers(string $object, bool $equal)
+    {
+        $json = '{"ref": {"a": 1, "": null, "10": {"b": [1, {}]}}, "items": ['.$object.']}';
+
+        $this->assertCount((int) $equal, (new JsonCrawler($json))->find('$.items[?@ == $.ref]'));
+        $this->assertCount((int) $equal, (new JsonCrawler($json))->find('$.items[?$.ref == @]'));
+        $this->assertCount((int) !$equal, (new JsonCrawler($json))->find('$.items[?@ != $.ref]'));
+    }
+
+    public static function provideObjectsToCompare(): iterable
+    {
+        yield 'same members' => ['{"a": 1, "": null, "10": {"b": [1, {}]}}', true];
+        yield 'same members in another order' => ['{"10": {"b": [1, {}]}, "": null, "a": 1}', true];
+        yield 'one member less' => ['{"a": 1, "": null}', false];
+        yield 'one member more' => ['{"a": 1, "": null, "10": {"b": [1, {}]}, "c": 1}', false];
+        yield 'no members' => ['{}', false];
+        yield 'another name' => ['{"a": 1, "": null, "010": {"b": [1, {}]}}', false];
+        yield 'another value' => ['{"a": 1, "": 0, "10": {"b": [1, {}]}}', false];
+        yield 'another nested value' => ['{"a": 1, "": null, "10": {"b": [1, {"c": 1}]}}', false];
+    }
+
+    public function testComparingObjectsOfDifferentSizesDoesNotCostTheSizeOfTheLargestOne()
+    {
+        // these names become integer keys that share a hash bucket when an object is converted to an array
+        $ref = array_fill_keys(array_map(static fn (int $i) => $i * 65536, range(1, 1500)), 0);
+        $crawler = new JsonCrawler(json_encode(['ref' => $ref, 'items' => array_fill(0, 3000, new \stdClass())]));
+
+        $start = microtime(true);
+
+        $this->assertSame([], $crawler->find('$.items[?@ == $.ref]'));
+        $this->assertSame([], $crawler->find('$.items[?$.ref == @]'));
+        $this->assertLessThan(1, microtime(true) - $start);
+    }
+
     public function testNonSingularAbsoluteQueryInComparisonThrows()
     {
         $this->expectException(JsonCrawlerException::class);
@@ -1662,6 +1697,50 @@ class JsonCrawlerTest extends TestCase
         $this->expectExceptionMessage('the query visits more nodes than allowed');
 
         (new JsonCrawler('1'))->find('$'.str_repeat('[?@', 2400).str_repeat(']', 2400));
+    }
+
+    public function testListsHoldingNoObjectAreNotCopied()
+    {
+        // a descent selects each of these lists by itself and within each of its ancestors
+        $crawler = new JsonCrawler('['.str_repeat('[', 500).'0'.str_repeat(']', 500).','.implode(',', array_fill(0, 5000, '0')).']');
+
+        memory_reset_peak_usage();
+        $memory = memory_get_usage();
+
+        $this->assertCount(5501, $crawler->find('$..*'));
+        $this->assertLessThan(8 * 1024 * 1024, memory_get_peak_usage() - $memory);
+    }
+
+    public function testListsHoldingObjectsAreCopiedOnce()
+    {
+        // a descent selects each of these lists by itself and within each of its ancestors
+        $crawler = new JsonCrawler('['.implode(',', array_fill(0, 50, str_repeat('[', 500).'{}'.str_repeat(']', 500))).']');
+
+        memory_reset_peak_usage();
+        $memory = memory_get_usage();
+
+        try {
+            $crawler->find('$..*');
+            $this->fail('The query should visit more nodes than allowed.');
+        } catch (JsonCrawlerException $e) {
+            $this->assertStringContainsString('the query visits more nodes than allowed', $e->getMessage());
+        }
+
+        $this->assertLessThan(16 * 1024 * 1024, memory_get_peak_usage() - $memory);
+    }
+
+    public function testListsHoldingObjectsAreConverted()
+    {
+        $json = '[[[1, [2]], [[{"a": [{"b": []}, [3]]}], []]], {"c": [[4], [{}]]}]';
+        $crawler = new JsonCrawler($json);
+
+        $this->assertSame([json_decode($json, true)], $crawler->find('$'));
+        $this->assertSame([[[4], [[]]], [4], [[]], 4, []], $crawler->find('$[1]..*'));
+
+        $crawler = new JsonCrawler('[[[{"a": [1]}], [{"a": [2]}]], [[{"a": [1]}, []]]]');
+        $expected = '[[{"a":[1]}],[{"a":[2]}],{"a":[1]},[1],1,{"a":[2]},[2],2,[{"a":[1]}],[{"a":[2]}],{"a":[1]},[1],1,{"a":[2]},[2],2,[{"a":[1]},[]],{"a":[1]},[],[1],1]';
+
+        $this->assertSame(json_decode($expected, true), $crawler->find('$[0,0,1]..*'));
     }
 
     public function testRegularExpressionsTakenFromTheDocumentAreBounded()

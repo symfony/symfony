@@ -63,7 +63,8 @@ class CamelCaseToSnakeCaseNameConverter implements NameConverterInterface
             throw new UnexpectedPropertyException($propertyName);
         }
 
-        $camelCasedName = preg_replace_callback('/(^|_|\.)++(.)/', static fn ($match) => ('.' === $match[1] ? '_' : '').strtoupper($match[2]), $propertyName);
+        // (*SKIP) resumes after a run of separators that nothing follows, instead of scanning it again from each separator
+        $camelCasedName = preg_replace_callback('/(^|_|\.)++(*SKIP)(.)/', static fn ($match) => ('.' === $match[1] ? '_' : '').strtoupper($match[2]), $propertyName);
 
         if ($this->lowerCamelCase) {
             $camelCasedName = lcfirst($camelCasedName);

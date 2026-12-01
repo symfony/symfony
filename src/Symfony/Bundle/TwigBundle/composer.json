@@ -21,7 +21,7 @@
         "symfony/config": "^7.4|^8.0",
         "symfony/dependency-injection": "^6.4|^7.0|^8.0",
         "symfony/deprecation-contracts": "^2.5|^3",
-        "symfony/twig-bridge": "^7.3|^8.0",
+        "symfony/twig-bridge": "^7.4.26|~8.1.14|^8.2.1",
         "symfony/http-foundation": "^6.4|^7.0|^8.0",
         "symfony/http-kernel": "^6.4.13|^7.1.6|^8.0",
         "twig/twig": "^3.12|^4.0"

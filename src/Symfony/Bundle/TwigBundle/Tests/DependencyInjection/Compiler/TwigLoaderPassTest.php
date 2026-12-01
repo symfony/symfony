@@ -11,11 +11,20 @@
 
 namespace Symfony\Bundle\TwigBundle\Tests\DependencyInjection\Compiler;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\TwigBundle\DependencyInjection\Compiler\TwigLoaderPass;
+use Symfony\Component\Config\FileLocator;
+use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Exception\LogicException;
+use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
+use Symfony\Component\DependencyInjection\Reference;
+use Twig\Environment;
+use Twig\Loader\ArrayLoader;
+use Twig\Loader\ChainLoader;
+use Twig\Loader\FilesystemLoader;
 
 class TwigLoaderPassTest extends TestCase
 {
@@ -83,5 +92,49 @@ class TwigLoaderPassTest extends TestCase
     {
         $this->expectException(LogicException::class);
         $this->pass->process($this->builder);
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testDebugCommandFindsFilesystemLoaders(bool $decorateLoader)
+    {
+        if (!class_exists(CommandTester::class)) {
+            $this->markTestSkipped('The debug command requires the Console component.');
+        }
+
+        $projectDir = \dirname(__DIR__, 2).\DIRECTORY_SEPARATOR.'Fixtures';
+        $this->builder->setParameter('kernel.project_dir', $projectDir);
+        $this->builder->setParameter('kernel.bundles_metadata', []);
+        $this->builder->setParameter('twig.default_path', null);
+        $this->builder->register('twig', Environment::class)
+            ->setArguments([new Reference('twig.loader')]);
+        $this->builder->register('twig.loader.chain', ChainLoader::class);
+        $this->builder->register('filesystem_loader', FilesystemLoader::class)
+            ->setArguments([['templates/Foo'], $projectDir])
+            ->addTag('twig.loader');
+        $this->builder->register('priority_filesystem_loader', FilesystemLoader::class)
+            ->setArguments([['templates/BarBundle/Resources/views'], $projectDir])
+            ->addTag('twig.loader', ['priority' => 100]);
+        $this->builder->register('array_loader', ArrayLoader::class)
+            ->addTag('twig.loader');
+
+        if ($decorateLoader) {
+            $this->builder->register('decorated_loader', ChainLoader::class)
+                ->setDecoratedService('twig.loader')
+                ->setArguments([[new Reference('decorated_loader.inner')]]);
+        }
+
+        $loader = new PhpFileLoader($this->builder, new FileLocator(__DIR__.'/../../../Resources/config'));
+        $loader->load('console.php');
+        $this->builder->getDefinition('twig.command.debug')->setPublic(true);
+        $this->pass->process($this->builder);
+        $this->builder->compile();
+
+        $tester = new CommandTester($this->builder->get('twig.command.debug'));
+
+        $this->assertSame(0, $tester->execute(['name' => 'index.html.twig'], ['decorated' => false]));
+        $display = str_replace('\\', '/', $tester->getDisplay());
+        $this->assertStringContainsString('[OK] templates/BarBundle/Resources/views/index.html.twig', $display);
+        $this->assertStringContainsString('* templates/Foo/index.html.twig', $display);
     }
 }

@@ -23,6 +23,7 @@ return static function (ContainerConfigurator $container) {
                 param('kernel.bundles_metadata'),
                 param('twig.default_path'),
                 service('debug.file_link_formatter')->nullOnInvalid(),
+                tagged_iterator('twig.loader'),
             ])
             ->tag('console.command')
 

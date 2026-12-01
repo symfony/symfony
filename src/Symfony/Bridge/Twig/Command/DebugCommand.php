@@ -27,6 +27,7 @@ use Symfony\Component\Finder\Finder;
 use Twig\Environment;
 use Twig\Loader\ChainLoader;
 use Twig\Loader\FilesystemLoader;
+use Twig\Loader\LoaderInterface;
 
 /**
  * Lists twig functions, filters, globals and tests present in the current project.
@@ -41,12 +42,16 @@ class DebugCommand extends Command
      */
     private array $filesystemLoaders;
 
+    /**
+     * @param iterable<LoaderInterface>|null $loaders
+     */
     public function __construct(
         private Environment $twig,
         private ?string $projectDir = null,
         private array $bundlesMetadata = [],
         private ?string $twigDefaultPath = null,
         private ?FileLinkFormatter $fileLinkFormatter = null,
+        private ?iterable $loaders = null,
     ) {
         parent::__construct();
     }
@@ -563,13 +568,10 @@ class DebugCommand extends Command
         }
         $this->filesystemLoaders = [];
 
-        $loader = $this->twig->getLoader();
-        if ($loader instanceof FilesystemLoader) {
-            $this->filesystemLoaders[] = $loader;
-        } elseif ($loader instanceof ChainLoader) {
-            foreach ($loader->getLoaders() as $l) {
-                if ($l instanceof FilesystemLoader) {
-                    $this->filesystemLoaders[] = $l;
+        foreach ($this->loaders ?? [$this->twig->getLoader()] as $loader) {
+            foreach ($loader instanceof ChainLoader ? $loader->getLoaders() : [$loader] as $nestedLoader) {
+                if ($nestedLoader instanceof FilesystemLoader) {
+                    $this->filesystemLoaders[] = $nestedLoader;
                 }
             }
         }

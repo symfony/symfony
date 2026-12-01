@@ -185,21 +185,25 @@ abstract class AbstractHeader implements HeaderInterface
             $tokens[] = $encodedToken;
         }
 
+        $mergedTokens = $tokens;
+        // neighbours are read at the positions they would have if the merged tokens had been removed from the list
+        $offset = 0;
         foreach ($tokens as $i => $token) {
             // whitespace(s) between 2 encoded tokens
             if (
                 0 < $i
-                && isset($tokens[$i + 1])
+                && isset($tokens[$i + $offset + 1])
                 && preg_match('~^[\t ]+$~', $token)
-                && $this->tokenNeedsEncoding($tokens[$i - 1])
-                && $this->tokenNeedsEncoding($tokens[$i + 1])
+                && $this->tokenNeedsEncoding($tokens[$i + $offset - 1])
+                && $this->tokenNeedsEncoding($tokens[$i + $offset + 1])
             ) {
-                $tokens[$i - 1] .= $token.$tokens[$i + 1];
-                array_splice($tokens, $i, 2);
+                $mergedTokens[$i + $offset - 1] .= $token.$tokens[$i + $offset + 1];
+                unset($mergedTokens[$i + $offset], $mergedTokens[$i + $offset + 1]);
+                $offset += 2;
             }
         }
 
-        return $tokens;
+        return array_values($mergedTokens);
     }
 
     /**

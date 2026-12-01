@@ -1176,6 +1176,57 @@ class UrlMatcherTest extends TestCase
         $this->assertEquals(['_route' => 'a', '_' => '/'], $matcher->match('/hello/'));
     }
 
+    public function testMoreThanOneTrailingSlashWithTrailingVar()
+    {
+        $coll = new RouteCollection();
+        $coll->add('a', new Route('/{slug}/', [], ['slug' => '.+']));
+
+        $matcher = $this->getUrlMatcher($coll);
+
+        $this->assertEquals(['_route' => 'a', 'slug' => 'members'], $matcher->match('/members/'));
+        $this->assertEquals(['_route' => 'a', 'slug' => 'members//'], $matcher->match('/members//'));
+        $this->assertEquals(['_route' => 'a', 'slug' => 'members///'], $matcher->match('/members///'));
+        $this->assertEquals(['_route' => 'a', 'slug' => 'members/join'], $matcher->match('/members/join/'));
+        $this->assertEquals(['_route' => 'a', 'slug' => 'members/join//'], $matcher->match('/members/join//'));
+    }
+
+    public function testMoreThanOneTrailingSlashWithSeveralTrailingVars()
+    {
+        $coll = new RouteCollection();
+        $coll->add('a', new Route('/{a}/{b}/', [], ['b' => '.+']));
+
+        $matcher = $this->getUrlMatcher($coll);
+
+        $this->assertEquals(['_route' => 'a', 'a' => 'x', 'b' => 'y'], $matcher->match('/x/y/'));
+        $this->assertEquals(['_route' => 'a', 'a' => 'x', 'b' => 'y//'], $matcher->match('/x/y//'));
+    }
+
+    public function testMoreThanOneTrailingSlashWithEmptiableTrailingVar()
+    {
+        $coll = new RouteCollection();
+        $coll->add('a', new Route('/{v}/', [], ['v' => '.*']));
+
+        $matcher = $this->getUrlMatcher($coll);
+
+        $this->assertEquals(['_route' => 'a', 'v' => ''], $matcher->match('/'));
+        $this->assertEquals(['_route' => 'a', 'v' => '/'], $matcher->match('//'));
+        $this->assertEquals(['_route' => 'a', 'v' => '//'], $matcher->match('///'));
+        $this->assertEquals(['_route' => 'a', 'v' => 'a'], $matcher->match('/a/'));
+        $this->assertEquals(['_route' => 'a', 'v' => 'a//'], $matcher->match('/a//'));
+    }
+
+    public function testTrailingSlashRouteWithEmptiableTrailingVarAfterAStaticPart()
+    {
+        $coll = new RouteCollection();
+        $coll->add('a', new Route('/docs/{path}/', [], ['path' => '.*']));
+
+        $matcher = $this->getUrlMatcher($coll);
+
+        $this->assertEquals(['_route' => 'a', 'path' => ''], $matcher->match('/docs/'));
+        $this->assertEquals(['_route' => 'a', 'path' => '/'], $matcher->match('/docs//'));
+        $this->assertEquals(['_route' => 'a', 'path' => '//'], $matcher->match('/docs///'));
+    }
+
     protected function getUrlMatcher(RouteCollection $routes, ?RequestContext $context = null)
     {
         return new UrlMatcher($routes, $context ?? new RequestContext());

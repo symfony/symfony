@@ -69,7 +69,7 @@ class RouteCompiler implements RouteCompilerInterface
             $requirements = $route->getRequirements();
             unset($requirements['_locale']);
             $route->setRequirements($requirements);
-            $route->setPath(str_replace('{_locale}', $locale, $route->getPath()));
+            $route->setPath(str_replace(['{_locale}', '{!_locale}'], $locale, $route->getPath()));
         }
 
         $path = $route->getPath();

@@ -76,6 +76,40 @@ class AddressTest extends TestCase
     }
 
     /**
+     * @dataProvider provideAddrSpecsWithSpecials
+     */
+    public function testConstructorWithSpecialsInQuotedStringsCommentsAndDomainLiterals(string $address)
+    {
+        $a = new Address($address);
+
+        $this->assertSame($address, $a->getAddress());
+    }
+
+    public static function provideAddrSpecsWithSpecials(): iterable
+    {
+        yield 'quoted string' => ['"a,b:c;<d>"@example.com'];
+        yield 'quoted pair' => ['"a\\"b(c"@example.com'];
+        yield 'comment in the domain' => ['user@example(a,b;c).test'];
+        yield 'domain-literal' => ['user@[127.0.0.1]'];
+    }
+
+    /**
+     * @dataProvider provideMoreThanOneAddrSpec
+     */
+    public function testConstructorWithMoreThanOneAddrSpec(string $address)
+    {
+        $this->expectException(RfcComplianceException::class);
+
+        new Address($address);
+    }
+
+    public static function provideMoreThanOneAddrSpec(): iterable
+    {
+        yield 'list after a quoted at sign' => ['"a@b"@example.com,c'];
+        yield 'list in the domain' => ['a@example.com,b'];
+    }
+
+    /**
      * @dataProvider provideAddressesWithControlCharacters
      */
     public function testConstructorRejectsControlCharactersInAddress(string $address)

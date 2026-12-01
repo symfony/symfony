@@ -128,7 +128,7 @@ final class CharacterStream
             for (; $this->currentPos < $end; ++$this->currentPos) {
                 if (isset($this->map['i'][$this->currentPos])) {
                     $ret .= substr($this->data, $start, $to - $start).'?';
-                    $start = $this->map['p'][$this->currentPos];
+                    $start = $to = $this->map['p'][$this->currentPos];
                 } else {
                     $to = $this->map['p'][$this->currentPos];
                 }

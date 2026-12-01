@@ -18,6 +18,7 @@ use Symfony\Component\PropertyInfo\Extractor\PhpDocExtractor;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
 use Symfony\Component\PropertyInfo\PropertyInfoExtractor;
 use Symfony\Component\PropertyInfo\Type;
+use Symfony\Component\Serializer\Annotation\Context;
 use Symfony\Component\Serializer\Annotation\DiscriminatorMap;
 use Symfony\Component\Serializer\Annotation\Groups;
 use Symfony\Component\Serializer\Annotation\Ignore;
@@ -951,6 +952,36 @@ class AbstractObjectNormalizerTest extends TestCase
         $this->assertFalse($normalizer->childContextCacheKey);
     }
 
+    /**
+     * @dataProvider provideNormalizersWithMetadata
+     */
+    public function testAttributeContextIsPartOfTheCacheKeyOfChildren(string $normalizerClass)
+    {
+        $classMetadataFactory = new ClassMetadataFactory(new AnnotationLoader(new AnnotationReader()));
+        $widening = new ParentWideningChildGroups(new ChildWithGroups('Alice', 'alice@example.com'));
+        $plain = new ParentKeepingChildGroups(new ChildWithGroups('Bob', 'bob@example.com'));
+        $context = ['groups' => ['public']];
+
+        $serializer = new Serializer([new $normalizerClass($classMetadataFactory)]);
+        $this->assertSame([
+            ['child' => ['name' => 'Alice', 'email' => 'alice@example.com']],
+            ['child' => ['name' => 'Bob']],
+        ], $serializer->normalize([$widening, $plain], null, $context));
+
+        $serializer = new Serializer([new $normalizerClass($classMetadataFactory)]);
+        $this->assertSame([
+            ['child' => ['name' => 'Bob']],
+            ['child' => ['name' => 'Alice', 'email' => 'alice@example.com']],
+        ], $serializer->normalize([$plain, $widening], null, $context));
+    }
+
+    public static function provideNormalizersWithMetadata(): iterable
+    {
+        yield [ObjectNormalizer::class];
+        yield [PropertyNormalizer::class];
+        yield [GetSetMethodNormalizer::class];
+    }
+
     public function testCollectionItemsShareTheSameCacheKey()
     {
         $nameConverter = new class() implements NameConverterInterface {
@@ -1693,5 +1724,71 @@ class ConcreteRestrictedDiscriminatorOther
     public function setRole(string $role): void
     {
         $this->role = $role;
+    }
+}
+
+class ChildWithGroups
+{
+    /**
+     * @Groups({"public", "owner"})
+     */
+    private $name;
+
+    /**
+     * @Groups({"owner"})
+     */
+    private $email;
+
+    public function __construct(string $name, string $email)
+    {
+        $this->name = $name;
+        $this->email = $email;
+    }
+
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
+    public function getEmail(): string
+    {
+        return $this->email;
+    }
+}
+
+class ParentWideningChildGroups
+{
+    /**
+     * @Groups({"public"})
+     * @Context(normalizationContext={"groups"={"owner"}})
+     */
+    private $child;
+
+    public function __construct(ChildWithGroups $child)
+    {
+        $this->child = $child;
+    }
+
+    public function getChild(): ChildWithGroups
+    {
+        return $this->child;
+    }
+}
+
+class ParentKeepingChildGroups
+{
+    /**
+     * @Groups({"public"})
+     */
+    private $child;
+
+    public function __construct(ChildWithGroups $child)
+    {
+        $this->child = $child;
+    }
+
+    public function getChild(): ChildWithGroups
+    {
+        return $this->child;
     }
 }

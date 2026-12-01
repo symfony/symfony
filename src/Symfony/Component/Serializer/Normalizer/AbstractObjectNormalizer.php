@@ -244,7 +244,16 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             return $context;
         }
 
-        return array_merge($context, $metadata->getNormalizationContextForGroups($this->getGroups($context)));
+        if (!$metadataContext = $metadata->getNormalizationContextForGroups($this->getGroups($context))) {
+            return $context;
+        }
+
+        // the attributes cached for the children depend on the options that the metadata changes
+        if ($context['cache_key'] ?? false) {
+            $context['cache_key'] = false === ($metadataKey = $this->getCacheKey(null, $metadataContext)) ? false : $context['cache_key'].'-'.$metadataKey;
+        }
+
+        return array_merge($context, $metadataContext);
     }
 
     /**

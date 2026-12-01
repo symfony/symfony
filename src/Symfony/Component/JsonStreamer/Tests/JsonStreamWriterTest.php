@@ -23,6 +23,7 @@ use Symfony\Component\JsonStreamer\JsonStreamWriter;
 use Symfony\Component\JsonStreamer\StreamerDumper;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Enum\DummyBackedEnum;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Enum\DummyBackedEnumWithInterface;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Enum\DummyJsonSerializableBackedEnum;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Mapping\SyntheticPropertyMetadataLoader;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\ClassicDummy;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\ClassicDummyChild;
@@ -130,6 +131,16 @@ class JsonStreamWriterTest extends TestCase
         $this->assertWritten('[{"foo":1,"bar":2},{"foo":3}]', [['foo' => 1, 'bar' => 2], ['foo' => 3]], Type::list());
         $this->assertWritten('{"foo":"bar"}', (object) ['foo' => 'bar'], Type::object());
         $this->assertWritten('1', DummyBackedEnum::ONE, Type::enum(DummyBackedEnum::class));
+        $this->assertWritten('[1,2]', [DummyBackedEnum::ONE, DummyBackedEnum::TWO], Type::list(Type::enum(DummyBackedEnum::class)));
+        $this->assertWritten('{"a":"one"}', ['a' => DummyBackedEnumWithInterface::ONE], Type::dict(Type::enum(DummyBackedEnumWithInterface::class)));
+        $this->assertWritten('[{"a":"one"}]', [['a' => DummyBackedEnumWithInterface::ONE]], Type::list(Type::dict(Type::enum(DummyBackedEnumWithInterface::class))));
+    }
+
+    public function testWriteJsonSerializableBackedEnumAsItsValue()
+    {
+        $this->assertWritten('"one"', DummyJsonSerializableBackedEnum::ONE, Type::enum(DummyJsonSerializableBackedEnum::class));
+        $this->assertWritten('["one"]', [DummyJsonSerializableBackedEnum::ONE], Type::list(Type::enum(DummyJsonSerializableBackedEnum::class)));
+        $this->assertWritten('{"a":"one"}', ['a' => DummyJsonSerializableBackedEnum::ONE], Type::dict(Type::enum(DummyJsonSerializableBackedEnum::class)));
     }
 
     public function testWriteReadableJsonByDefault()

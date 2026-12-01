@@ -116,6 +116,7 @@ class StreamWriterGeneratorTest extends TestCase
         yield ['mixed', Type::mixed()];
         yield ['backed_enum', Type::enum(DummyBackedEnum::class, Type::string())];
         yield ['nullable_backed_enum', Type::nullable(Type::enum(DummyBackedEnum::class, Type::string()))];
+        yield ['backed_enum_list', Type::list(Type::enum(DummyBackedEnum::class))];
 
         yield ['list', Type::list()];
         yield ['bool_list', Type::list(Type::bool())];

@@ -677,7 +677,7 @@ final class PhpGenerator
             return true;
         }
 
-        return $node instanceof ScalarNode && $node->getType()->isIdentifiedBy(TypeIdentifier::INT, TypeIdentifier::FLOAT, TypeIdentifier::STRING, TypeIdentifier::BOOL, TypeIdentifier::TRUE, TypeIdentifier::FALSE, TypeIdentifier::NULL);
+        return $node instanceof BackedEnumNode || $node instanceof ScalarNode && $node->getType()->isIdentifiedBy(TypeIdentifier::INT, TypeIdentifier::FLOAT, TypeIdentifier::STRING, TypeIdentifier::BOOL, TypeIdentifier::TRUE, TypeIdentifier::FALSE, TypeIdentifier::NULL);
     }
 
     /**
@@ -702,7 +702,8 @@ final class PhpGenerator
         }
 
         if (!$node instanceof ScalarNode) {
-            return false;
+            // json_encode() writes what jsonSerialize() returns instead of the backing value
+            return $node instanceof BackedEnumNode && !is_a($node->getType()->getClassName(), \JsonSerializable::class, true);
         }
 
         $type = $node->getType();

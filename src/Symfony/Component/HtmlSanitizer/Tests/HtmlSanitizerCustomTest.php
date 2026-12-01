@@ -769,6 +769,31 @@ class HtmlSanitizerCustomTest extends TestCase
         );
     }
 
+    /**
+     * @dataProvider provideSrcsetCandidatesWhoseUrlIsRebuiltWithATrailingComma
+     */
+    public function testSrcsetCandidateWhoseUrlIsRebuiltWithATrailingCommaIsDropped(HtmlSanitizerConfig $config, string $input, string $expected)
+    {
+        $sanitizer = new HtmlSanitizer($config);
+
+        $output = $sanitizer->sanitize($input);
+
+        $this->assertSame($expected, $output);
+    }
+
+    public static function provideSrcsetCandidatesWhoseUrlIsRebuiltWithATrailingComma(): iterable
+    {
+        $config = (new HtmlSanitizerConfig())->allowElement('img', ['srcset']);
+        $restrictedConfig = $config->allowMediaHosts(['trusted.com']);
+
+        yield 'empty port' => [$config, '<img srcset="https://trusted.com,: /a.png 2x" />', '<img />'];
+        yield 'empty port before a valid candidate' => [$config, '<img srcset="https://trusted.com,: /a.png 2x, https://trusted.com/b.png 1x" />', '<img srcset="https://trusted.com/b.png 1x" />'];
+        yield 'empty port in a nested URL' => [$config->allowMediaSchemes(['https', 'view-source']), '<img srcset="view-source:https://trusted.com,: /a.png 2x" />', '<img />'];
+        yield 'empty port without descriptors' => [$config, '<img srcset="https://trusted.com,:, https://trusted.com/b.png 1x" />', '<img srcset="https://trusted.com/b.png 1x" />'];
+        yield 'hostless scheme with a host list' => [$restrictedConfig, '<img srcset="data://x,: https://evil.com/x.png 2x" />', '<img />'];
+        yield 'descriptors in parentheses' => [$restrictedConfig, '<img srcset="data://x,: (a, https://evil.com/x.png 1x, https://evil.com/y.png 2x" />', '<img />'];
+    }
+
     public function testSrcsetDescriptorWhitespaceIsNormalized()
     {
         $config = (new HtmlSanitizerConfig())

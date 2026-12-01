@@ -37,6 +37,7 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithPhpDoc;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithQuotes;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithScalarProperties;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithSyntheticProperties;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithTypedValueTransformers;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithValueTransformerAttributes;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithVirtualProperties;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\ValueTransformer\DivideStringAndCastToIntValueTransformer;
@@ -665,6 +666,61 @@ class JsonStreamReaderTest extends TestCase
         $this->assertRead($reader, function (DummyWithIterable $read) {
             $this->assertEquals(2, iterator_count($read->dummies));
         }, $json, Type::object(DummyWithIterable::class));
+    }
+
+    public function testReadValueTransformerInput()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $this->assertRead($reader, function (DummyWithTypedValueTransformers $read) {
+            $this->assertSame('FOO', $read->name);
+            $this->assertSame('1', $read->id);
+            $this->assertSame(2.0, $read->ratio);
+            $this->assertSame('1', $read->code);
+            $this->assertSame('false', $read->flag);
+            $this->assertSame(-1, $read->count);
+        }, '{"name": "foo", "id": 1, "ratio": 2, "code": 1, "flag": false, "count": null}', Type::object(DummyWithTypedValueTransformers::class));
+
+        // values decoded from streams cannot be passed by reference
+        $this->assertSame('a', $reader->read('{"reference": "a"}', Type::object(DummyWithTypedValueTransformers::class))->reference);
+
+        $this->assertRead($reader, function (DummyWithTypedValueTransformers $read) {
+            $this->assertSame(0.0, $read->ratio);
+        }, '{"ratio": null}', Type::object(DummyWithTypedValueTransformers::class));
+    }
+
+    #[DataProvider('throwWhenValueTransformerInputHasWrongTypeDataProvider')]
+    public function testThrowWhenValueTransformerInputHasWrongType(string $json, string $message)
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $resource = fopen('php://temp', 'w');
+        fwrite($resource, $json);
+        rewind($resource);
+
+        foreach ([$json, $resource] as $input) {
+            try {
+                // objects are read lazily from streams
+                $reader->read($input, Type::object(DummyWithTypedValueTransformers::class))->name;
+
+                $this->fail('An exception should have been thrown.');
+            } catch (UnexpectedValueException $e) {
+                $this->assertSame($message, $e->getMessage());
+            }
+        }
+    }
+
+    /**
+     * @return iterable<array{0: string, 1: string}>
+     */
+    public static function throwWhenValueTransformerInputHasWrongTypeDataProvider(): iterable
+    {
+        yield ['{"name": 1}', \sprintf('Unexpected "int" value for "%s::$name".', DummyWithTypedValueTransformers::class)];
+        yield ['{"id": "1"}', \sprintf('Unexpected "string" value for "%s::$id".', DummyWithTypedValueTransformers::class)];
+        yield ['{"ratio": "1"}', \sprintf('Unexpected "string" value for "%s::$ratio".', DummyWithTypedValueTransformers::class)];
+        yield ['{"code": true}', \sprintf('Unexpected "bool" value for "%s::$code".', DummyWithTypedValueTransformers::class)];
+        yield ['{"flag": true}', \sprintf('Unexpected "bool" value for "%s::$flag".', DummyWithTypedValueTransformers::class)];
+        yield ['{"count": "1"}', \sprintf('Unexpected "string" value for "%s::$count".', DummyWithTypedValueTransformers::class)];
     }
 
     private function assertRead(JsonStreamReader $reader, mixed $readOrAssert, string $json, Type $type, array $options = []): void

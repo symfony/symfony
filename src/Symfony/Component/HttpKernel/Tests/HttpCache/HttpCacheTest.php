@@ -1942,6 +1942,44 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->assertTrue($this->response->headers->hasCacheControlDirective('no-cache'));
     }
 
+    public function testEsiCacheRestrictsTargetedFieldsWhenEmbeddedResponseIsPrivate()
+    {
+        $responses = [
+            [
+                'status' => 200,
+                'body' => '<esi:include src="/foo" /> Catalogue',
+                'headers' => [
+                    'Cache-Control' => 'public, s-maxage=300',
+                    'CDN-Cache-Control' => 'max-age=3600',
+                    'Surrogate-Control' => 'content="ESI/1.0"',
+                ],
+            ],
+            [
+                'status' => 200,
+                'body' => 'Signed in as alice.',
+                'headers' => ['Cache-Control' => 'private'],
+            ],
+            [
+                'status' => 200,
+                'body' => 'Signed in as bob.',
+                'headers' => ['Cache-Control' => 'private'],
+            ],
+        ];
+
+        $this->setNextResponses($responses);
+
+        $this->request('GET', '/', [], [], true);
+        $this->assertSame('Signed in as alice. Catalogue', $this->response->getContent());
+        $this->assertTrue($this->response->headers->hasCacheControlDirective('private'));
+        $this->assertSame($this->response->headers->get('Cache-Control'), $this->response->headers->get('CDN-Cache-Control'));
+
+        $this->request('GET', '/', [], [], true);
+        $this->assertSame('Signed in as bob. Catalogue', $this->response->getContent());
+        $this->assertSame(['fresh'], $this->cache->getTraces()['GET /']);
+        $this->assertTrue($this->response->headers->hasCacheControlDirective('private'));
+        $this->assertSame($this->response->headers->get('Cache-Control'), $this->response->headers->get('CDN-Cache-Control'));
+    }
+
     public function testEsiRecalculateContentLengthHeader()
     {
         $responses = [

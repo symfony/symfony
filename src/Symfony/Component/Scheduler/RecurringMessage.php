@@ -114,6 +114,7 @@ final class RecurringMessage implements MessageProviderInterface
             $this->trigger::class,
             (string) $this->trigger,
             $trigger instanceof CronExpressionTrigger ? $trigger->getTimezone() : '',
+            $trigger instanceof PeriodicalTrigger ? $trigger->getScheduleBounds() : '',
         ]));
     }
 

@@ -65,6 +65,33 @@ class RecurringMessageTest extends TestCase
         $this->assertSame([$envelope], [...$message->getMessages($context)]);
     }
 
+    public function testPeriodicMessageIdUsesConfiguredBounds()
+    {
+        $message = new \stdClass();
+        $this->assertSame('9f927b4f', RecurringMessage::every(86400, $message)->getId());
+        $this->assertSame(RecurringMessage::every(86400, $message, 'now')->getId(), RecurringMessage::every(86400, $message, 'now')->getId());
+
+        $from = new \DateTimeImmutable('2024-08-01 12:00:00.123456 Europe/London');
+        $id = RecurringMessage::every('1 day', $message, $from)->getId();
+        $this->assertNotSame($id, RecurringMessage::every('1 day', $message, $from->modify('+1 microsecond'))->getId());
+        $this->assertNotSame($id, RecurringMessage::every('1 day', $message, $from->setTimezone(new \DateTimeZone('Africa/Lagos')))->getId());
+    }
+
+    public function testPeriodicMessageIdDoesNotDependOnTheDefaultTimezone()
+    {
+        $timezone = date_default_timezone_get();
+
+        try {
+            date_default_timezone_set('UTC');
+            $id = RecurringMessage::every('1 day', new \stdClass(), '09:00 UTC')->getId();
+
+            date_default_timezone_set('Europe/Paris');
+            $this->assertSame($id, RecurringMessage::every('1 day', new \stdClass(), '09:00 UTC')->getId());
+        } finally {
+            date_default_timezone_set($timezone);
+        }
+    }
+
     public function testUniqueId()
     {
         $message1 = RecurringMessage::cron('* * * * *', new \stdClass());

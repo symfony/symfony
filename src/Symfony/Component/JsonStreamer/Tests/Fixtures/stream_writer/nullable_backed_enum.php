@@ -7,7 +7,7 @@ return static function (mixed $data, \Psr\Container\ContainerInterface $transfor
     try {
         $buffer = '';
         if ($data instanceof \Symfony\Component\JsonStreamer\Tests\Fixtures\Enum\DummyBackedEnum) {
-            $buffer .= \json_encode($data->value, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 512);
+            $buffer .= \json_encode($data, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 512);
         } elseif (null === $data) {
             $buffer .= "null";
         } else {

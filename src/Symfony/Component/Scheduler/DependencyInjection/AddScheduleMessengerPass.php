@@ -12,6 +12,7 @@
 namespace Symfony\Component\Scheduler\DependencyInjection;
 
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Messenger\RunCommandMessage;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
@@ -64,9 +65,13 @@ class AddScheduleMessengerPass implements CompilerPassInterface
                 if ($commandTags = $serviceDefinition->getTag('console.command')) {
                     /** @var AsCommand|null $attribute */
                     $attribute = ($container->getReflectionClass($serviceDefinition->getClass())->getAttributes(AsCommand::class)[0] ?? null)?->newInstance();
-                    $aliases = explode('|', $commandTags[0]['command'] ?? $attribute?->name ?? $serviceDefinition->getClass()::getDefaultName() ?? '');
+                    $aliases = explode('|', $commandTags[0]['command'] ?? $attribute?->name ?? (is_subclass_of($serviceDefinition->getClass(), Command::class) ? $serviceDefinition->getClass()::getDefaultName() : null) ?? '');
                     if ('' === $commandName = array_shift($aliases)) {
                         $commandName = array_shift($aliases) ?? '';
+                    }
+                    // a name set in configure() or in the constructor is only known once the command is instantiated
+                    if ('' === $commandName) {
+                        throw new InvalidArgumentException(\sprintf('Tag "scheduler.task" on service "%s" cannot resolve the name of the command to run: add a "command" attribute to its "console.command" tag, or an #[AsCommand] attribute to "%s".', $serviceId, $serviceDefinition->getClass()));
                     }
                     if (\is_array($arguments = $tagAttributes['arguments'] ?? '')) {
                         $input = (string) new ArrayInput(['command' => $commandName, ...$arguments]);

@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
+use Symfony\Component\ObjectMapper\Attribute\Map;
 use Symfony\Component\ObjectMapper\Exception\MappingException;
 use Symfony\Component\ObjectMapper\Exception\MappingTransformException;
 use Symfony\Component\ObjectMapper\Exception\NoSuchPropertyException;
@@ -68,6 +69,7 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\InitializedConstructor\A as In
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InitializedConstructor\B as InitializedConstructorB;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InitializedConstructor\C as InitializedConstructorC;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InitializedConstructor\D as InitializedConstructorD;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\InitializedConstructor\VariadicTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InstanceCallback\A as InstanceCallbackA;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InstanceCallback\B as InstanceCallbackB;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InstanceCallbackWithArguments\A as InstanceCallbackWithArgumentsA;
@@ -342,6 +344,29 @@ final class ObjectMapperTest extends TestCase
 
         $this->assertInstanceOf(InitializedConstructorD::class, $actual);
         $this->assertStringContainsStringIgnoringCase($expected, $actual->barUpperCase);
+    }
+
+    public function testMissingVariadicConstructorArgument()
+    {
+        $mapper = new ObjectMapper();
+        $source = (object) ['name' => 'first'];
+
+        $target = $mapper->map($source, VariadicTarget::class);
+        $this->assertSame('first', $target->name);
+        $this->assertSame([], $target->values);
+    }
+
+    public function testExplicitMappingToVariadicConstructorArgument()
+    {
+        $source = new class {
+            public string $name = 'first';
+
+            #[Map(target: 'tags')]
+            public ?string $tag = null;
+        };
+
+        $target = (new ObjectMapper())->map($source, VariadicTarget::class);
+        $this->assertSame(['tags' => null], $target->values);
     }
 
     public function testMapToWithInstanceHook()

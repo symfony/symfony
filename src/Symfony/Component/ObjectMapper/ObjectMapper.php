@@ -130,6 +130,9 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                     $ctorArguments[$parameterName] = $this->getRawValue($source, $parameterName);
                 } else {
                     $ctorArguments[$parameterName] = $parameter->isDefaultValueAvailable() ? $parameter->getDefaultValue() : null;
+                    if ($parameter->isVariadic()) {
+                        $unmappedVariadic = $parameterName;
+                    }
                 }
             }
         }
@@ -217,6 +220,10 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             if (!isset($explicitTargets[$propertyName])) {
                 $this->storeValue($propertyName, $mapToProperties, $ctorArguments, $value);
             }
+        }
+
+        if (isset($unmappedVariadic) && !isset($explicitTargets[$unmappedVariadic])) {
+            unset($ctorArguments[$unmappedVariadic]);
         }
 
         if ((!$mappingToObject || $constructTarget) && !$map?->transform && $targetConstructor

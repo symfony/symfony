@@ -129,6 +129,12 @@ HttpKernel
    Values that throw all errors or none, like `E_ALL & ~E_DEPRECATED` or a mask of fatal errors, keep working.
    Use the `framework.php_errors.throw` option to turn the conversion of PHP errors into exceptions on or off.
 
+JsonStreamer
+------------
+
+ * Deprecate writing a union whose types cannot be told apart at runtime, such as `Box<A>|Box<B>` (`Box` being a generic class) or `list<A>|list<int>`.
+   Use a single type instead, such as `Box<A|B>` or `list<A|int>`.
+
 Lock
 ----
 

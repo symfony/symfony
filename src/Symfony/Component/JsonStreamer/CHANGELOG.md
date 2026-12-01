@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Deprecate writing a union whose types cannot be told apart at runtime, such as `Box<A>|Box<B>` or `list<A>|list<int>`
+
 8.2
 ---
 

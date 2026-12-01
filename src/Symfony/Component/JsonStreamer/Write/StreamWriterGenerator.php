@@ -85,7 +85,7 @@ final class StreamWriterGenerator
         $variant = $options['cache_variant'] ?? 'json';
 
         // the value ends up in the cache file name, so it must not reach the filesystem unchecked
-        if (!\is_string($variant) || !preg_match('/^[a-zA-Z0-9_-]++$/', $variant)) {
+        if (!\is_string($variant) || !preg_match('/^[a-zA-Z0-9_-]++$/D', $variant)) {
             throw new InvalidArgumentException(\sprintf('The "cache_variant" option must match "[a-zA-Z0-9_-]+", "%s" given.', \is_string($variant) ? $variant : get_debug_type($variant)));
         }
 

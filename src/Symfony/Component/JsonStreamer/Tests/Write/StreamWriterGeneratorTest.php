@@ -335,6 +335,7 @@ class StreamWriterGeneratorTest extends TestCase
         yield 'dot' => ['json.stream'];
         yield 'null byte' => ["json\0evil"];
         yield 'newline' => ["json\nld"];
+        yield 'trailing newline' => ["jsonld\n"];
         yield 'non-ascii' => ['jsonld✓'];
         yield 'array' => [['a']];
         yield 'true' => [true];

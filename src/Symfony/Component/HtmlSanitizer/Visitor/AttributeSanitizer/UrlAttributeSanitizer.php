@@ -29,7 +29,7 @@ final class UrlAttributeSanitizer implements AttributeSanitizerInterface
 
     public function getSupportedAttributes(): ?array
     {
-        return ['src', 'srcset', 'imagesrcset', 'href', 'lowsrc', 'background', 'ping', 'action', 'formaction', 'poster', 'cite', 'data', 'codebase', 'archive', 'longdesc'];
+        return ['src', 'srcset', 'imagesrcset', 'href', 'xlink:href', 'lowsrc', 'background', 'ping', 'action', 'formaction', 'poster', 'cite', 'data', 'codebase', 'archive', 'longdesc'];
     }
 
     public function sanitizeAttribute(string $element, string $attribute, string $value, HtmlSanitizerConfig $config): ?string

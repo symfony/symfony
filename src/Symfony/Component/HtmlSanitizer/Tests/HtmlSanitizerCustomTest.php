@@ -12,10 +12,12 @@
 namespace Symfony\Component\HtmlSanitizer\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
+use Symfony\Component\HtmlSanitizer\Parser\NativeParser;
 use Symfony\Component\HtmlSanitizer\Visitor\AttributeSanitizer\AttributeSanitizerInterface;
 
 class HtmlSanitizerCustomTest extends TestCase
@@ -1051,6 +1053,54 @@ class HtmlSanitizerCustomTest extends TestCase
             '<q cite="https://symfony.com">Hello world</q>',
             $this->sanitize($config, '<q cite="https://symfony.com">Hello world</q>')
         );
+    }
+
+    #[RequiresPhp('>=8.4.0')]
+    #[DataProvider('provideXlinkHrefAttributes')]
+    public function testXlinkHrefAttributeIsSanitized(string $input, string $expected)
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->allowElement('svg')
+            ->allowElement('a')
+            ->allowElement('image')
+            ->allowElement('text', ['y'])
+            ->allowAttribute('xlink:href', '*')
+            ->allowLinkHosts(['trusted.com'])
+            ->allowMediaHosts(['trusted.com'])
+        ;
+        $sanitizer = new HtmlSanitizer($config, new NativeParser());
+
+        $output = $sanitizer->sanitize($input);
+
+        $this->assertSame($expected, $output);
+    }
+
+    public static function provideXlinkHrefAttributes(): iterable
+    {
+        yield 'javascript: link' => [
+            '<svg><a xlink:href="javascript:alert(1)"><text y="20">x</text></a></svg>',
+            '<svg><a><text y="20">x</text></a></svg>',
+        ];
+        yield 'upper case javascript: link' => [
+            '<svg><a XLINK:HREF="javascript:alert(1)"><text y="20">x</text></a></svg>',
+            '<svg><a><text y="20">x</text></a></svg>',
+        ];
+        yield 'link to another host' => [
+            '<svg><a xlink:href="https://evil.com/"><text y="20">x</text></a></svg>',
+            '<svg><a><text y="20">x</text></a></svg>',
+        ];
+        yield 'link to an allowed host' => [
+            '<svg><a xlink:href="https://trusted.com/"><text y="20">x</text></a></svg>',
+            '<svg><a xlink:href="https://trusted.com/"><text y="20">x</text></a></svg>',
+        ];
+        yield 'image from another host' => [
+            '<svg><image xlink:href="https://evil.com/a.png" /></svg>',
+            '<svg><image></image></svg>',
+        ];
+        yield 'image from an allowed host' => [
+            '<svg><image xlink:href="https://trusted.com/a.png" /></svg>',
+            '<svg><image xlink:href="https://trusted.com/a.png"></image></svg>',
+        ];
     }
 
     #[DataProvider('provideUrlAttributesSanitizedAcrossEmbeddingElements')]

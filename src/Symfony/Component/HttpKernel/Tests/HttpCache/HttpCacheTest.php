@@ -2598,6 +2598,39 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->assertSame(200, $this->response->getStatusCode());
         $this->assertTrue($this->response->headers->has('Age'));
     }
+
+    #[DataProvider('provideQueryRequestsWithAParsedBody')]
+    public function testQueryMethodWithAParsedBodyIsNotCached(string $method, array $parameters, array $files, array $server)
+    {
+        $this->setNextResponse(200, ['Cache-Control' => 'public, max-age=10000'], '', static function (Request $request, Response $response) {
+            $response->setContent(json_encode($request->getPayload()->all()));
+        });
+        $this->store = $this->createStore();
+        $this->cacheConfig['debug'] = true;
+        $this->cache = new HttpCache($this->kernel, $this->store, null, $this->cacheConfig);
+
+        // PHP parses multipart/form-data bodies and leaves no raw content
+        $request = Request::create('/', $method, $parameters, [], $files, $server + ['CONTENT_TYPE' => 'multipart/form-data; boundary=b'], '');
+        $this->response = $this->cache->handle($request, HttpKernelInterface::MAIN_REQUEST, $this->catch);
+
+        $this->assertHttpKernelIsCalled();
+        $this->assertTraceContains('pass');
+        $this->assertTraceNotContains('store');
+
+        $this->kernel->reset();
+        $this->response = $this->cache->handle(Request::create('/', 'QUERY', [], [], [], [], ''), HttpKernelInterface::MAIN_REQUEST, $this->catch);
+
+        $this->assertHttpKernelIsCalled();
+        $this->assertTraceContains('miss');
+        $this->assertSame('[]', $this->response->getContent());
+    }
+
+    public static function provideQueryRequestsWithAParsedBody(): iterable
+    {
+        yield 'fields' => ['QUERY', ['q' => 'foo'], [], []];
+        yield 'files' => ['QUERY', [], ['q' => ['name' => 'q.txt', 'type' => 'text/plain', 'tmp_name' => __FILE__, 'error' => \UPLOAD_ERR_OK, 'size' => 1]], []];
+        yield 'POST overridden to QUERY' => ['POST', ['q' => 'foo'], [], ['HTTP_X_HTTP_METHOD_OVERRIDE' => 'QUERY']];
+    }
 }
 
 class TestKernel implements HttpKernelInterface

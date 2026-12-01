@@ -602,6 +602,19 @@ class StoreTest extends TestCase
         $this->assertNotNull($this->store->lookup($request3));
     }
 
+    public function testQueryMethodCacheKeyIncludesContentType()
+    {
+        $response = new Response('test', 200, ['Cache-Control' => 'max-age=420']);
+
+        $jsonRequest = Request::create('/', 'QUERY', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{"query": "users"}');
+        $formRequest = Request::create('/', 'QUERY', [], [], [], ['CONTENT_TYPE' => 'application/x-www-form-urlencoded'], '{"query": "users"}');
+
+        $this->store->write($formRequest, $response);
+
+        $this->assertNull($this->store->lookup($jsonRequest));
+        $this->assertNotNull($this->store->lookup($formRequest));
+    }
+
     public function testQueryMethodCacheKeyDiffersFromGet()
     {
         $response = new Response('test', 200, ['Cache-Control' => 'max-age=420']);

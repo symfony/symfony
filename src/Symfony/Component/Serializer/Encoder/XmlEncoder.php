@@ -342,6 +342,18 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
 
     private function addXmlNamespaces(array $data, \DOMNode $node, \DOMDocument $document): array
     {
+        if (\extension_loaded('simplexml')) {
+            // the "namespace::*" XPath query takes quadratic time in the number of declarations
+            foreach (array_reverse(simplexml_import_dom($node)->getDocNamespaces(false, false), true) as $prefix => $uri) {
+                // older versions of libxml keep "&" as "&#38;" in namespace URIs
+                $data['' === $prefix ? '@xmlns' : '@xmlns:'.$prefix] = '' === $uri ? null : str_replace('&#38;', '&', $uri);
+            }
+
+            unset($data['@xmlns:xml']);
+
+            return $data;
+        }
+
         $xpath = new \DOMXPath($document);
 
         foreach ($xpath->query('namespace::*', $node) as $nsNode) {

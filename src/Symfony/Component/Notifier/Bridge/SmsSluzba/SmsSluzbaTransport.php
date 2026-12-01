@@ -78,13 +78,18 @@ final class SmsSluzbaTransport extends AbstractTransport
         ]);
 
         try {
-            $response->getStatusCode();
+            $statusCode = $response->getStatusCode();
+            $content = $response->getContent(false);
         } catch (TransportExceptionInterface $e) {
-            throw new TransportException('Could not reach the remote sms-sluzba.cz server.', $response, 0, $e);
+            throw new TransportException('Could not reach the remote sms-sluzba.cz server.', $response);
+        }
+
+        if (200 !== $statusCode) {
+            throw new TransportException(\sprintf('Unable to send the SMS: error %d.', $statusCode), $response);
         }
 
         $xmlEncoder = new XmlEncoder();
-        $responseXml = $xmlEncoder->decode($response->getContent(), 'xml');
+        $responseXml = $xmlEncoder->decode($content, 'xml');
 
         if (isset($responseXml['message']) && \is_string($responseXml['message'])) {
             throw new TransportException(\sprintf('Unable to send the SMS: "%s" (%s).', $responseXml['message'], (int) substr($responseXml['id'], 0, 3)), $response);

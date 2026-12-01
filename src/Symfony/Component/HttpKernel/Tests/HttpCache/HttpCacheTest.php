@@ -1328,6 +1328,24 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->assertEquals(12, $this->response->headers->get('Content-Length'));
     }
 
+    public function testEsiIncludesStopAtMaxDepth()
+    {
+        $responses = [];
+        for ($i = 0; $i < 17; ++$i) {
+            $responses[] = [
+                'status' => 200,
+                'body' => $i.'<esi:include src="/'.($i + 1).'" onerror="continue" />',
+                'headers' => ['Surrogate-Control' => 'content="ESI/1.0"'],
+            ];
+        }
+        $responses[] = ['status' => 200, 'body' => '17', 'headers' => []];
+
+        $this->setNextResponses($responses);
+
+        $this->request('GET', '/', [], [], true);
+        $this->assertSame(implode('', range(0, 15)), $this->response->getContent());
+    }
+
     public function testEsiRecalculateContentLengthHeaderForHeadRequest()
     {
         $responses = [

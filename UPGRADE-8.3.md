@@ -174,3 +174,10 @@ Validator
 
  * Deprecate using `*` as a validation group name, in the `groups` option of constraints, in group sequences and in the groups passed to the validator.
    The name is reserved for future use, rename the group
+ * The `Cascade` constraint now also validates the objects stored in properties typed with an interface, for example `Doctrine\Common\Collections\Collection`.
+   This can add violations, and it initializes lazy Doctrine collections during validation.
+   To keep the previous behavior, add these properties to the `exclude` option of the constraint:
+
+   ```php
+   #[Assert\Cascade(exclude: ['comments'])]
+   ```

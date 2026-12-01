@@ -1215,6 +1215,42 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->assertEquals(100, $this->response->getTtl());
     }
 
+    public function testEsiCacheSendsTheVaryOfEmbeddedResponses()
+    {
+        $responses = [
+            [
+                'status' => 200,
+                'body' => '<esi:include src="/foo" /> <esi:include src="/bar" />',
+                'headers' => [
+                    'Cache-Control' => 'public, s-maxage=300',
+                    'Vary' => 'Accept-Language',
+                    'Surrogate-Control' => 'content="ESI/1.0"',
+                ],
+            ],
+            [
+                'status' => 200,
+                'body' => 'Hello World!',
+                'headers' => ['Cache-Control' => 'public, s-maxage=300', 'Vary' => 'Cookie'],
+            ],
+            [
+                'status' => 200,
+                'body' => 'My name is Bobby.',
+                'headers' => ['Cache-Control' => 'public, s-maxage=300', 'Vary' => 'accept-language'],
+            ],
+        ];
+
+        $this->setNextResponses($responses);
+
+        $this->request('GET', '/', [], [], true);
+        $this->assertEquals('Hello World! My name is Bobby.', $this->response->getContent());
+        $this->assertSame(['Accept-Language', 'Cookie'], $this->response->getVary());
+
+        $this->request('GET', '/', [], [], true);
+        $this->assertTraceContains('fresh');
+        $this->assertEquals('Hello World! My name is Bobby.', $this->response->getContent());
+        $this->assertSame(['Accept-Language', 'Cookie'], $this->response->getVary());
+    }
+
     public function testEsiCacheSendsTheLowestTtlForHeadRequests()
     {
         $responses = [

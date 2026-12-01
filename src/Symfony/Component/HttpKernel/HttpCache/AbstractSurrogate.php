@@ -104,7 +104,8 @@ abstract class AbstractSurrogate implements SurrogateInterface
             }
         }
 
-        $subRequest = Request::create($uri, Request::METHOD_GET, [], $request->cookies->all(), [], $server);
+        // an empty content keeps the sub-request from reading the body of the main request from php://input
+        $subRequest = Request::create($uri, Request::METHOD_GET, [], $request->cookies->all(), [], $server, '');
 
         try {
             $response = $cache->handle($subRequest, HttpKernelInterface::SUB_REQUEST, true);

@@ -162,7 +162,127 @@ abstract class AbstractCrawlerTestCase extends TestCase
             .'<r>&xxe;</r>'
         );
 
-        $this->assertSame('', $crawler->text());
+        $this->assertSame('', $crawler->text(''));
+    }
+
+    /**
+     * @dataProvider provideXmlContentWithMarkupDeclarations
+     */
+    public function testAddXmlContentIgnoresDocumentsWithMarkupDeclarationsBeforeLibxml212(string $content)
+    {
+        if (\LIBXML_VERSION >= 21200) {
+            $this->markTestSkipped('libxml 2.12+ limits the cost of entities and attribute defaults.');
+        }
+
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent($content);
+
+        $this->assertCount(0, $crawler);
+    }
+
+    public static function provideXmlContentWithMarkupDeclarations(): iterable
+    {
+        yield 'internal entity' => ['<!DOCTYPE a [<!ENTITY x "xx">]><a>&x;</a>'];
+        yield 'parameter entity' => ['<!DOCTYPE a [<!ENTITY % x "<!-- c -->"> %x;]><a/>'];
+        yield 'attribute defaults' => ['<!DOCTYPE a [<!ATTLIST b c CDATA "d">]><a><b/></a>'];
+        yield 'UTF-16' => [mb_convert_encoding('<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE a [<!ENTITY x "xx">]><a>&x;</a>', 'UTF-16LE', 'UTF-8')];
+        yield 'UTF-16 after the encoding declaration' => ['<?xml version="1.0" encoding="UTF-16LE"'.mb_convert_encoding('?><!DOCTYPE a [<!ENTITY x "xx">]><a>&x;</a>', 'UTF-16LE', 'UTF-8')];
+        yield 'UTF-32' => [mb_convert_encoding('<?xml version="1.0"?><!DOCTYPE a [<!ENTITY x "xx">]><a>&x;</a>', 'UTF-32BE', 'UTF-8')];
+        yield 'ISO-2022-JP' => ['<?xml version="1.0" encoding="ISO-2022-JP"?><!DOCTYPE a [<!ATT'."\e(B".'LIST b c CDATA "d">]><a><b/></a>'];
+        yield 'ISO-2022-JP after a byte order mark' => ["\xEF\xBB\xBF".'<?xml version="1.0" encoding="ISO-2022-JP"?><!DOCTYPE a [<!ENT'."\e(B".'ITY x "xx">]><a>&x;</a>'];
+        yield 'ISO-2022-KR' => ['<?xml version="1.0" encoding="ISO-2022-KR"?>'."\e$)C".'<!DOCTYPE a [<!ENT'."\x0F".'ITY x "xx">]><a>&x;</a>'];
+        yield 'UTF-7' => ['<?xml version="1.0" encoding="UTF-7"?>+ADwAIQ-DOCTYPE a +AFsAPAAh-ENTITY x +ACI-xx+ACIAPgBdAD4APA-a+AD4AJg-x+ADsAPA-/a+AD4-'];
+        yield 'EBCDIC after the encoding declaration' => ['<?xml version="1.0" encoding="IBM037"'."\x6F\x6E\x4C\x5A\xC4\xD6\xC3\xE3\xE8\xD7\xC5\x40\x81\x40\xBA\x4C\x5A\xC5\xD5\xE3\xC9\xE3\xE8\x40\xA7\x40\x7F\xA7\x7F\x6E\xBB\x6E\x4C\x81\x6E\x50\xA7\x5E\x4C\x61\x81\x6E"];
+        yield 'EBCDIC' => ["\x4C\x6F\xA7\x94\x93\x40\xA5\x85\x99\xA2\x89\x96\x95\x7E\x7F\xF1\x4B\xF0\x7F\x6F\x6E\x4C\x81\x61\x6E"];
+        yield 'contradicting encodings' => ["\xFF\xFE".mb_convert_encoding('<?xml version="1.0" encoding="UTF-16BE"?><a/>', 'UTF-16LE', 'UTF-8')];
+    }
+
+    /**
+     * @dataProvider provideXmlContentWithByteOrderMarksInKeywords
+     */
+    public function testAddXmlContentDoesNotParseDocumentsWithByteOrderMarksInKeywordsBeforeLibxml212(string $content)
+    {
+        if (\LIBXML_VERSION >= 21200) {
+            $this->markTestSkipped('libxml 2.12+ limits the cost of entities and attribute defaults.');
+        }
+
+        $internalErrors = libxml_use_internal_errors(true);
+        libxml_clear_errors();
+
+        try {
+            $crawler = $this->createCrawler();
+            $crawler->addXmlContent($content);
+
+            $this->assertCount(0, $crawler);
+            $this->assertSame([], libxml_get_errors());
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($internalErrors);
+        }
+    }
+
+    public static function provideXmlContentWithByteOrderMarksInKeywords(): iterable
+    {
+        $utf32 = static function (string $content): string {
+            return mb_convert_encoding($content, 'UTF-32BE', 'UTF-8');
+        };
+
+        yield 'document type' => [$utf32('<!')."\0\0\xFE\xFF".$utf32('DOCTYPE a [<!ENTITY x "xx">]><a>&x;</a>')];
+        yield 'attribute list' => [$utf32('<!DOCTYPE a [<!')."\0\0\xFE\xFF".$utf32('ATTLIST b c CDATA "d">]><a><b/></a>')];
+        yield 'entity' => [$utf32('<?xml version="1.0"?><!DOCTYPE a [<!ENT')."\0\0\xFE\xFF".$utf32('ITY x "xx">]><a>&x;</a>')];
+    }
+
+    public function testAddXmlContentLoadsDocumentsWithMarkupDeclarationsSinceLibxml212()
+    {
+        if (\LIBXML_VERSION < 21200) {
+            $this->markTestSkipped('Requires libxml 2.12+.');
+        }
+
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent('<!DOCTYPE a [<!ENTITY x "xx"><!ATTLIST b c CDATA "d">]><a>&x;<b/></a>');
+
+        $this->assertSame('xx', $crawler->text());
+    }
+
+    /**
+     * @dataProvider provideAmplifyingXmlContent
+     */
+    public function testAddXmlContentIgnoresAmplifyingDocuments(string $content)
+    {
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent($content);
+
+        $this->assertCount(0, $crawler);
+    }
+
+    public static function provideAmplifyingXmlContent(): iterable
+    {
+        yield 'parameter entity' => ['<!DOCTYPE r [<!ENTITY % a "'.str_repeat('<!--c-->', 800).'">'.str_repeat('%a;', 2000).']><r/>'];
+        yield 'attribute defaults' => ['<!DOCTYPE r ['.implode('', array_map(static function ($i) { return '<!ATTLIST e a'.$i.' CDATA "v">'; }, range(1, 500))).']><r>'.str_repeat('<e/>', 500).'</r>'];
+    }
+
+    /**
+     * @requires extension iconv
+     *
+     * @dataProvider provideXmlContentWithoutMarkupDeclarations
+     */
+    public function testAddXmlContentLoadsDocumentsWithoutMarkupDeclarations(string $content)
+    {
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent($content);
+
+        $this->assertSame('ok', $crawler->filterXPath('//a')->attr('b'));
+    }
+
+    public static function provideXmlContentWithoutMarkupDeclarations(): iterable
+    {
+        yield 'document type without internal subset' => ['<!DOCTYPE a SYSTEM "a.dtd"><a b="ok"/>'];
+        yield 'declarations without document type' => ['<a b="ok"><![CDATA[<!ENTITY x "xx">]]></a>'];
+        yield 'ISO-8859-1' => ['<?xml version="1.0" encoding="ISO-8859-1"?><!DOCTYPE a SYSTEM "a.dtd"><a b="ok"/>'];
+        yield 'Shift_JIS' => ['<?xml version="1.0" encoding="Shift_JIS"?><a b="ok"/>'];
+        yield 'UTF-16' => [mb_convert_encoding('<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE a SYSTEM "a.dtd"><a b="ok"/>', 'UTF-16LE', 'UTF-8')];
+        yield 'UTF-8 with a byte order mark' => ["\xEF\xBB\xBF".'<?xml version="1.0" encoding="UTF-8"?><a b="ok"/>'];
+        yield 'ISO-2022-JP' => ['<?xml version="1.0" encoding="ISO-2022-JP"?><a b="ok">'."\e\$B\x46\x7C\x4B\x5C\e(B".'</a>'];
     }
 
     public function testAddXmlContentCharset()

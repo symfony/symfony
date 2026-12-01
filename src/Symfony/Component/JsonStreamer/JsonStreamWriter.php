@@ -93,7 +93,7 @@ final class JsonStreamWriter implements StreamWriterInterface
      */
     public static function create(array $valueTransformers = [], ?string $streamWritersDir = null): self
     {
-        $streamWritersDir ??= sys_get_temp_dir().'/json_streamer/write';
+        $streamWritersDir ??= sys_get_temp_dir().'/json_streamer_'.hash('xxh128', __DIR__).'/write';
         $valueTransformers += [
             'json_streamer.value_transformer.date_time_to_string' => new DateTimeToStringValueTransformer(),
         ];

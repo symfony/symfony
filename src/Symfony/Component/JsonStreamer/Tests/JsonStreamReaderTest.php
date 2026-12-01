@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Container;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\JsonStreamer\Exception\InvalidStreamException;
 use Symfony\Component\JsonStreamer\Exception\UnexpectedValueException;
 use Symfony\Component\JsonStreamer\JsonStreamReader;
@@ -64,6 +65,21 @@ class JsonStreamReaderTest extends TestCase
         if (is_dir($this->lazyGhostsDir)) {
             array_map('unlink', glob($this->lazyGhostsDir.'/*'));
             rmdir($this->lazyGhostsDir);
+        }
+    }
+
+    public function testCreateUsesADirectorySpecificToTheInstallationByDefault()
+    {
+        $dir = sys_get_temp_dir().'/json_streamer_'.hash('xxh128', \dirname(__DIR__)).'/read';
+        $filesystem = new Filesystem();
+        $filesystem->remove($dir);
+
+        try {
+            JsonStreamReader::create()->read('1', Type::int());
+
+            $this->assertNotEmpty(glob($dir.'/*.php'));
+        } finally {
+            $filesystem->remove($dir);
         }
     }
 

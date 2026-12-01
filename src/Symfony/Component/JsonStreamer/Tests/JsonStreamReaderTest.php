@@ -1480,8 +1480,8 @@ class JsonStreamReaderTest extends TestCase
     {
         yield 'duplicated key' => [InvalidStreamException::class, 'Got "@self" dict key twice.', '{"@self": {"@self": {"@self": null, "@self": {}}}}', Type::object(SelfReferencingDummy::class)];
         yield 'duplicated key under a nullable root' => [InvalidStreamException::class, 'Got "@self" dict key twice.', '{"@self": {"@self": {"@self": null, "@self": {}}}}', Type::nullable(Type::object(SelfReferencingDummy::class))];
-        yield 'empty object decoded as a list' => [UnexpectedValueException::class, 'JSON is not valid.', '{"value": {"value": {}}}', Type::object(SelfReferencingDummyWithUnion::class)];
-        yield 'object with duplicated keys decoded as a list' => [UnexpectedValueException::class, 'JSON is not valid.', '{"value": {"value": {"0": null, "0": null}}}', Type::object(SelfReferencingDummyWithUnion::class)];
+        yield 'empty object decoded as a list' => [UnexpectedValueException::class, 'Unexpected JSON object, expected a JSON array.', '{"value": {"value": {}}}', Type::object(SelfReferencingDummyWithUnion::class)];
+        yield 'object with duplicated keys decoded as a list' => [UnexpectedValueException::class, 'Unexpected JSON object, expected a JSON array.', '{"value": {"value": {"0": null, "0": null}}}', Type::object(SelfReferencingDummyWithUnion::class)];
         yield 'invalid value nested in a nullable property' => [InvalidStreamException::class, 'JSON is not valid: Syntax error', '{"@self": {"@self": {"@self": {"a" 1}}}}', Type::object(SelfReferencingDummy::class)];
         yield 'nested too deep' => [InvalidStreamException::class, 'Maximum stack depth of 512 exceeded.', str_repeat('{"@self":', 520).'{}'.str_repeat('}', 520), Type::object(SelfReferencingDummy::class)];
     }

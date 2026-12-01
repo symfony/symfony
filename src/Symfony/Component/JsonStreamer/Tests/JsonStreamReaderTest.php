@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Container;
+use Symfony\Component\JsonStreamer\Exception\ExceptionInterface;
 use Symfony\Component\JsonStreamer\Exception\InvalidStreamException;
 use Symfony\Component\JsonStreamer\Exception\UnexpectedValueException;
 use Symfony\Component\JsonStreamer\JsonStreamReader;
@@ -25,6 +26,8 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithBackedEnumValue
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithConcreteInheritedGenerics;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDateTimes;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithGenerics;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithInvalidGenerics;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithInvalidTypeAliasImport;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithIterable;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithNameAttributes;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithNestedGenerics;
@@ -37,6 +40,8 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithPhpDoc;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithQuotes;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithScalarProperties;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithSyntheticProperties;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithUnresolvableType;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithUnresolvableValueTransformerType;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithValueTransformerAttributes;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithVirtualProperties;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\ValueTransformer\DivideStringAndCastToIntValueTransformer;
@@ -665,6 +670,29 @@ class JsonStreamReaderTest extends TestCase
         $this->assertRead($reader, function (DummyWithIterable $read) {
             $this->assertEquals(2, iterator_count($read->dummies));
         }, $json, Type::object(DummyWithIterable::class));
+    }
+
+    /**
+     * @param class-string $className
+     */
+    #[DataProvider('throwWhenTypesCannotBeResolvedDataProvider')]
+    public function testThrowWhenTypesCannotBeResolvedOnRead(string $className, string $message)
+    {
+        $this->expectException(ExceptionInterface::class);
+        $this->expectExceptionMessage($message);
+
+        JsonStreamReader::create([], $this->streamReadersDir)->read('{}', Type::object($className));
+    }
+
+    /**
+     * @return iterable<array{0: class-string, 1: string}>
+     */
+    public static function throwWhenTypesCannotBeResolvedDataProvider(): iterable
+    {
+        yield [DummyWithUnresolvableType::class, \sprintf('"%s::$value"', DummyWithUnresolvableType::class)];
+        yield [DummyWithInvalidGenerics::class, \sprintf('but 0 templates are defined in "%s"', ClassicDummy::class)];
+        yield [DummyWithUnresolvableValueTransformerType::class, \sprintf('"%s::$value"', DummyWithUnresolvableValueTransformerType::class)];
+        yield [DummyWithInvalidTypeAliasImport::class, \sprintf('"%s"', DummyWithInvalidTypeAliasImport::class)];
     }
 
     private function assertRead(JsonStreamReader $reader, mixed $readOrAssert, string $json, Type $type, array $options = []): void

@@ -16,8 +16,10 @@ use Symfony\Component\JsonStreamer\Attribute\StreamedName;
 use Symfony\Component\JsonStreamer\Attribute\ValueTransformer;
 use Symfony\Component\JsonStreamer\Exception\InvalidArgumentException;
 use Symfony\Component\JsonStreamer\Exception\RuntimeException;
+use Symfony\Component\JsonStreamer\Exception\UnsupportedException;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoaderInterface;
 use Symfony\Component\JsonStreamer\ValueTransformer\ValueTransformerInterface;
+use Symfony\Component\TypeInfo\Exception\ExceptionInterface as TypeInfoExceptionInterface;
 use Symfony\Component\TypeInfo\TypeResolver\TypeResolverInterface;
 
 /**
@@ -81,8 +83,14 @@ final class AttributePropertyMetadataLoader implements PropertyMetadataLoaderInt
                 throw new InvalidArgumentException(\sprintf('"%s" property\'s streamToNative callable has no parameter.', $initialStreamedName));
             }
 
+            try {
+                $type = $this->typeResolver->resolve($parameterReflection);
+            } catch (TypeInfoExceptionInterface $e) {
+                throw new UnsupportedException(\sprintf('Cannot resolve the type of "%s::$%s" from its streamToNative callable: %s', $className, $initialName, $e->getMessage()), 0, $e);
+            }
+
             $result[$streamedName] = $initialMetadata
-                ->withType($this->typeResolver->resolve($parameterReflection))
+                ->withType($type)
                 ->withAdditionalValueTransformer($valueTransformer);
         }
 

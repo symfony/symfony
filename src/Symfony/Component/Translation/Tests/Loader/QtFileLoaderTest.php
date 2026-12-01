@@ -34,6 +34,14 @@ class QtFileLoaderTest extends TestCase
         $this->assertEquals([new FileResource($resource)], $catalogue->getResources());
     }
 
+    public function testLoadsOnlyMessagesFromTheRequestedContext()
+    {
+        $domain = 'Customer "messages"';
+        $catalogue = (new QtFileLoader())->load(__DIR__.'/../Fixtures/contexts.ts', 'en', $domain);
+
+        $this->assertSame(['title' => 'Welcome'], $catalogue->all($domain));
+    }
+
     public function testLoadNonExistingResource()
     {
         $this->expectException(NotFoundResourceException::class);

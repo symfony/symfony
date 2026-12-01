@@ -49,11 +49,16 @@ class QtFileLoader implements LoaderInterface
         libxml_clear_errors();
 
         $xpath = new \DOMXPath($dom);
-        $nodes = $xpath->evaluate('//TS/context/name[text()="'.$domain.'"]');
+        $contexts = [];
+        foreach ($xpath->query('//TS/context/name') as $name) {
+            if ($name->textContent === $domain) {
+                $contexts[] = $name->parentNode;
+            }
+        }
 
         $catalogue = new MessageCatalogue($locale);
-        if (1 == $nodes->length) {
-            $translations = $nodes->item(0)->nextSibling->parentNode->parentNode->getElementsByTagName('message');
+        if (1 === \count($contexts)) {
+            $translations = $xpath->query('message', $contexts[0]);
             foreach ($translations as $translation) {
                 $translationValue = (string) $translation->getElementsByTagName('translation')->item(0)->nodeValue;
 

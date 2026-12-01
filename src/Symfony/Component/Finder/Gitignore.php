@@ -113,8 +113,9 @@ class Gitignore
             $regex .= $i % 2 ? \sprintf('\x%02X', \ord($part)) : preg_quote($part, '~');
         }
         $regex = preg_replace_callback('~\\\\\[((?:\\\\[!^])?+)((?:\\\\\])?+[^\]]*)\\\\\]~', static fn (array $matches): string => ('' !== $matches[1] ? '(?!/)[^' : '[').self::rangesToRegex($matches[2]).']', $regex);
-        $regex = preg_replace('~(?:(?:\\\\\*){2,}(/?))+~', '(?:(?:(?!//).(?<!//))+$1)?', $regex);
-        $regex = preg_replace('~\\\\\*~', '[^/]*', $regex);
+        // consecutive asterisks only match slashes when they form a whole path segment
+        $regex = preg_replace('~(?<=^|/|\\\\x2F)(?:(?:\\\\\*){2,}(/|$|(?=\\\\x2F)))+~', '(?:(?:(?!//).(?<!//))+$1)?', $regex);
+        $regex = preg_replace('~(?:\\\\\*)+~', '[^/]*', $regex);
         $regex = preg_replace('~\\\\\?~', '[^/]', $regex);
 
         return ($isAbsolute ? '' : '(?:[^/]+/)*')

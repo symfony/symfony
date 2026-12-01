@@ -99,7 +99,7 @@ class JsonCrawlerTest extends TestCase
             {"a": {"b\\"c": 42}, "b": {"c": 43}}
             JSON);
 
-        $result = $crawler->find("$['a', 'b', 3]");
+        $result = $crawler->find("$['a', -1, 'b', 3]");
 
         $this->assertSame([
             ['b"c' => 42],
@@ -115,11 +115,18 @@ class JsonCrawlerTest extends TestCase
 
         $result = $crawler->find("$[0, 2, 'a,b,c', -1]");
 
-        $this->assertCount(4, $result);
-        $this->assertSame(['a' => 1], $result[0]);
-        $this->assertSame(['c' => 3], $result[1]);
-        $this->assertSame(['a,b,c' => 5], $result[2]);
-        $this->assertSame(['d' => 4], $result[3]);
+        $this->assertSame([
+            ['a' => 1],
+            ['c' => 3],
+            ['d' => 4],
+        ], $result);
+    }
+
+    public function testNameSelectorsOnNestedArrays()
+    {
+        $crawler = new JsonCrawler('[["a", "b"]]');
+
+        $this->assertSame([], $crawler->find('$["0","1"]'));
     }
 
     public function testBasicNameSelector()

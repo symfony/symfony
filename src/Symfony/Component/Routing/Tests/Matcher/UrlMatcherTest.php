@@ -166,6 +166,35 @@ class UrlMatcherTest extends TestCase
         $this->assertEquals(['_route' => 'bar', 'foo' => 'foo', 'bar' => 'bar'], $matcher->match('/'));
         $this->assertEquals(['_route' => 'bar', 'foo' => 'a', 'bar' => 'bar'], $matcher->match('/a'));
         $this->assertEquals(['_route' => 'bar', 'foo' => 'a', 'bar' => 'b'], $matcher->match('/a/b'));
+
+        $collection = new RouteCollection();
+        $collection->add('bar', new Route('/{foo}/{bar}/{baz}', ['foo' => 'foo', 'bar' => 'bar', 'baz' => 'baz'], []));
+        $matcher = $this->getUrlMatcher($collection);
+        $this->assertEquals(['_route' => 'bar', 'foo' => 'foo', 'bar' => 'bar', 'baz' => 'baz'], $matcher->match('/'));
+        $this->assertEquals(['_route' => 'bar', 'foo' => 'a', 'bar' => 'bar', 'baz' => 'baz'], $matcher->match('/a'));
+        $this->assertEquals(['_route' => 'bar', 'foo' => 'a', 'bar' => 'b', 'baz' => 'baz'], $matcher->match('/a/b'));
+        $this->assertEquals(['_route' => 'bar', 'foo' => 'a', 'bar' => 'b', 'baz' => 'c'], $matcher->match('/a/b/c'));
+    }
+
+    /**
+     * @dataProvider providePathsSkippingTheFirstOptionalVariable
+     */
+    public function testRouteWithOnlyOptionalVariablesCannotSkipTheFirstOne(string $path, array $defaults, string $pathinfo)
+    {
+        $collection = new RouteCollection();
+        $collection->add('bar', new Route($path, $defaults, ['foo' => 'a|foo']));
+        $matcher = $this->getUrlMatcher($collection);
+
+        $this->expectException(ResourceNotFoundException::class);
+        $matcher->match($pathinfo);
+    }
+
+    public function providePathsSkippingTheFirstOptionalVariable()
+    {
+        yield ['/{foo}/{bar}', ['foo' => 'foo', 'bar' => 'bar'], '//b'];
+        yield ['/{foo}/{bar}/{baz}', ['foo' => 'foo', 'bar' => 'bar', 'baz' => 'baz'], '//b'];
+        yield ['/{foo}/{bar}/{baz}', ['foo' => 'foo', 'bar' => 'bar', 'baz' => 'baz'], '//b/c'];
+        yield ['/{foo}.{_format}', ['foo' => 'foo', '_format' => 'html'], '/.json'];
     }
 
     public function testMatchWithPrefixes()

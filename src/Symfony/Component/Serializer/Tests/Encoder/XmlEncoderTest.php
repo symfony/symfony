@@ -902,6 +902,29 @@ XML;
         $this->assertEquals($expected, $this->encoder->encode($data, 'xml'));
     }
 
+    public function testEncodeCommentWithHyphens()
+    {
+        $this->assertSame('<?xml version="1.0"?>'."\n".'<response><!-- - foo-bar > --></response>'."\n", $this->encoder->encode(['#comment' => ' - foo-bar > '], 'xml'));
+    }
+
+    /**
+     * @dataProvider provideCommentsThatAreNotWellFormed
+     */
+    public function testEncodeCommentThatIsNotWellFormed(string $comment)
+    {
+        $this->expectException(NotEncodableValueException::class);
+        $this->expectExceptionMessage('An XML comment cannot contain "--" nor end with "-".');
+
+        $this->encoder->encode(['metadata' => ['#comment' => $comment], 'role' => 'user'], 'xml');
+    }
+
+    public static function provideCommentsThatAreNotWellFormed(): iterable
+    {
+        yield 'end of comment' => [' --></metadata><role>admin</role><metadata><!--'];
+        yield 'double hyphen' => ['foo--bar'];
+        yield 'trailing hyphen' => ['foo-'];
+    }
+
     public function testEncodeWithoutPi()
     {
         $encoder = new XmlEncoder([

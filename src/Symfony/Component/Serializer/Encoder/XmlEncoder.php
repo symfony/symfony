@@ -219,6 +219,11 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
 
     final protected function appendComment(\DOMNode $node, string $data): bool
     {
+        // comments are written as is: "-->" would end the comment and turn what follows into markup
+        if (str_contains($data, '--') || str_ends_with($data, '-')) {
+            throw new NotEncodableValueException('An XML comment cannot contain "--" nor end with "-".');
+        }
+
         $node->appendChild($node->ownerDocument->createComment($data));
 
         return true;

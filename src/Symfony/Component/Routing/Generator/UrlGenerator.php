@@ -153,7 +153,7 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
         if (isset($defaults['_canonical_route']) && isset($defaults['_locale'])) {
             if (!\in_array('_locale', $variables, true)) {
                 unset($parameters['_locale']);
-            } elseif (!isset($parameters['_locale'])) {
+            } else {
                 $parameters['_locale'] = $defaults['_locale'];
             }
         }

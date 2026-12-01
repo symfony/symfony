@@ -14,6 +14,7 @@ namespace Symfony\Component\Form\Tests\Extension\Core\Type;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Form\Extension\Core\Type\WeekType;
 use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\FormInterface;
 
 class WeekTypeTest extends BaseTypeTestCase
 {
@@ -306,6 +307,7 @@ class WeekTypeTest extends BaseTypeTestCase
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, [
             'widget' => $widget,
+            'years' => [2019],
             'empty_data' => $emptyData,
         ]);
         $form->submit(null);
@@ -315,9 +317,16 @@ class WeekTypeTest extends BaseTypeTestCase
 
     public static function provideEmptyData(): array
     {
+        $lazyEmptyData = static fn (FormInterface $form) => [
+            'year' => (string) $form->getConfig()->getOption('years')[0],
+            'week' => '1',
+        ];
+
         return [
             'Compound text field' => ['text', ['year' => '2019', 'week' => '1'], ['year' => 2019, 'week' => 1]],
             'Compound choice field' => ['choice', ['year' => '2019', 'week' => '1'], ['year' => 2019, 'week' => 1]],
+            'Compound text field with lazy empty data' => ['text', $lazyEmptyData, ['year' => 2019, 'week' => 1]],
+            'Compound choice field with lazy empty data' => ['choice', $lazyEmptyData, ['year' => 2019, 'week' => 1]],
         ];
     }
 }

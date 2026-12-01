@@ -702,4 +702,52 @@ class HtmlSanitizerAllTest extends TestCase
         $sanitizer = new HtmlSanitizer($config);
         self::assertSame('a<p>b</p>d', $sanitizer->sanitize('a<!-- secret --><p>b<?php echo 1 ?></p><![CDATA[c]]>d'));
     }
+
+    #[DataProvider('provideDroppedElementsOfTheOtherContext')]
+    public function testDroppedElementsOfTheOtherContext(HtmlSanitizerAction $defaultAction, string $expectedBody)
+    {
+        $sanitizer = new HtmlSanitizer((new HtmlSanitizerConfig())
+            ->defaultAction($defaultAction)
+            ->allowElement('p')
+            ->dropElement('script')
+            ->dropElement('style')
+            ->dropElement('title'));
+
+        $body = $sanitizer->sanitize('<title>Foo</title><style>p{color:red}</style><p>Hello<script>alert(1)</script></p><svg><style>p{color:red}</style></svg>');
+        $head = $sanitizer->sanitizeFor('head', '<title>Foo</title><style>p{color:red}</style><script>alert(1)</script>');
+
+        $this->assertSame($expectedBody, $body);
+        $this->assertSame('', $head);
+    }
+
+    public static function provideDroppedElementsOfTheOtherContext(): iterable
+    {
+        yield 'Drop' => [HtmlSanitizerAction::Drop, '<p>Hello</p>'];
+        yield 'Block' => [HtmlSanitizerAction::Block, '<p>Hello</p>'];
+        yield 'Allow' => [HtmlSanitizerAction::Allow, '<p>Hello</p><svg></svg>'];
+    }
+
+    #[DataProvider('provideBlockedElementsOfTheOtherContext')]
+    public function testBlockedElementsOfTheOtherContext(HtmlSanitizerAction $defaultAction, string $expectedBody, string $expectedHead)
+    {
+        $sanitizer = new HtmlSanitizer((new HtmlSanitizerConfig())
+            ->defaultAction($defaultAction)
+            ->allowElement('p')
+            ->allowElement('title')
+            ->blockElement('script')
+            ->blockElement('style'));
+
+        $body = $sanitizer->sanitize('<style>p{color:red}</style><p>Hello</p>');
+        $head = $sanitizer->sanitizeFor('head', '<script>alert(1)</script><title>Foo</title>');
+
+        $this->assertSame($expectedBody, $body);
+        $this->assertSame($expectedHead, $head);
+    }
+
+    public static function provideBlockedElementsOfTheOtherContext(): iterable
+    {
+        yield 'Drop' => [HtmlSanitizerAction::Drop, '<p>Hello</p>', '<title>Foo</title>'];
+        yield 'Block' => [HtmlSanitizerAction::Block, 'p{color:red}<p>Hello</p>', 'alert(1)<title>Foo</title>'];
+        yield 'Allow' => [HtmlSanitizerAction::Allow, 'p{color:red}<p>Hello</p>', 'alert(1)<title>Foo</title>'];
+    }
 }

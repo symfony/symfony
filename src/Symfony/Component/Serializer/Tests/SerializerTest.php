@@ -1860,6 +1860,40 @@ class SerializerTest extends TestCase
         $this->assertSame($nameConverter->cacheKeys[0], $nameConverter->cacheKeys[1]);
     }
 
+    public function testCollectExtraAttributesErrorsDoNotAffectCacheKey()
+    {
+        $nameConverter = new class implements NameConverterInterface {
+            public array $cacheKeys = [];
+
+            public function normalize(string $propertyName, ?string $class = null, ?string $format = null, array $context = []): string
+            {
+                return $propertyName;
+            }
+
+            public function denormalize(string $propertyName, ?string $class = null, ?string $format = null, array $context = []): string
+            {
+                $this->cacheKeys[] = $context['cache_key'];
+
+                return $propertyName;
+            }
+        };
+
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()), $nameConverter, null, new ReflectionExtractor())], ['json' => new JsonEncoder()]);
+
+        try {
+            $serializer->deserialize('[{"foo": 1}, {"foo": 2}]', DummyNullableInt::class.'[]', 'json', [
+                AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false,
+                DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS => true,
+            ]);
+            $this->fail();
+        } catch (PartialDenormalizationException $e) {
+            $this->assertNotNull($e->getExtraAttributesError());
+        }
+
+        $this->assertCount(2, $nameConverter->cacheKeys);
+        $this->assertSame($nameConverter->cacheKeys[0], $nameConverter->cacheKeys[1]);
+    }
+
     public function testGroupsOnClassSerialization()
     {
         $obj = new GroupClassDummy();

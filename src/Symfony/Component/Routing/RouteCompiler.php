@@ -40,9 +40,20 @@ class RouteCompiler implements RouteCompilerInterface
     public const VARIABLE_MAXIMUM_LENGTH = 32;
 
     /**
+     * The controllers that redirect, and the default that holds the target of the redirection for each of them.
+     */
+    private const REDIRECT_TARGETS = [
+        'Symfony\Bundle\FrameworkBundle\Controller\RedirectController::urlRedirectAction' => 'path',
+        'Symfony\Bundle\FrameworkBundle\Controller\RedirectController::redirectAction' => 'route',
+        'Symfony\Component\Routing\Controller\RedirectController::urlRedirectAction' => 'path',
+        'Symfony\Component\Routing\Controller\RedirectController::redirectAction' => 'route',
+    ];
+
+    /**
      * {@inheritdoc}
      *
-     * @throws \InvalidArgumentException if a path variable is named _fragment
+     * @throws \InvalidArgumentException if a path variable is named _fragment, or if a host or path variable is named
+     *                                   like the default that holds the target of a redirection
      * @throws \LogicException           if a variable is referenced more than once
      * @throws \DomainException          if a variable name starts with a digit or if it is too long to be successfully used as
      *                                   a PCRE subpattern
@@ -53,12 +64,20 @@ class RouteCompiler implements RouteCompilerInterface
         $variables = [];
         $hostRegex = null;
         $hostTokens = [];
+        $redirectTarget = self::getRedirectTarget($route);
 
         if ('' !== $host = $route->getHost()) {
             $result = self::compilePattern($route, $host, true);
 
             $hostVariables = $result['variables'];
             $variables = $hostVariables;
+
+            foreach ($hostVariables as $hostParam) {
+                // a matched parameter replaces the default of the same name; as a host parameter it would let the Host header choose where the route redirects to
+                if ($redirectTarget === $hostParam) {
+                    throw new \InvalidArgumentException(sprintf('Route host "%s" cannot contain "%s" as a host parameter: it would override the target of the redirection.', $host, $hostParam));
+                }
+            }
 
             $hostTokens = $result['tokens'];
             $hostRegex = $result['regex'];
@@ -84,6 +103,10 @@ class RouteCompiler implements RouteCompilerInterface
             if ('_fragment' === $pathParam) {
                 throw new \InvalidArgumentException(sprintf('Route pattern "%s" cannot contain "_fragment" as a path parameter.', $route->getPath()));
             }
+            // a matched parameter replaces the default of the same name; as a path parameter it would let the URL choose where the route redirects to
+            if ($redirectTarget === $pathParam) {
+                throw new \InvalidArgumentException(sprintf('Route pattern "%s" cannot contain "%s" as a path parameter: it would override the target of the redirection.', $route->getPath(), $pathParam));
+            }
         }
 
         $variables = array_merge($variables, $pathVariables);
@@ -101,6 +124,17 @@ class RouteCompiler implements RouteCompilerInterface
             $hostVariables,
             array_unique($variables)
         );
+    }
+
+    /**
+     * Returns the name of the default that holds the target of the redirection of the route, if it redirects.
+     */
+    private static function getRedirectTarget(Route $route): ?string
+    {
+        $controller = $route->getDefault('_controller');
+        $target = \is_string($controller) && isset(self::REDIRECT_TARGETS[$controller]) ? self::REDIRECT_TARGETS[$controller] : null;
+
+        return null !== $target && $route->hasDefault($target) ? $target : null;
     }
 
     private static function compilePattern(Route $route, string $pattern, bool $isHost): array

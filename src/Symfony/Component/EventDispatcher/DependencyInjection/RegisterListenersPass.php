@@ -322,6 +322,32 @@ class RegisterListenersPass implements CompilerPassInterface
         // a service id always designates its own registrations, whatever class it shares a name with
         $aliases = $keysById + $aliases;
 
+        // a container alias designates the registrations of the service it points to
+        foreach ($constraints as $constraint) {
+            foreach ($constraint as $targets) {
+                foreach ($targets as $target) {
+                    $service = false === ($i = strrpos($target, '::')) ? $target : substr($target, 0, $i);
+
+                    $id = $service;
+                    $seen = [];
+                    while ($container->hasAlias($id) && !isset($seen[$id])) {
+                        $seen[$id] = true;
+                        $id = (string) $container->getAlias($id);
+                    }
+
+                    if ($id === $service || !isset($keysById[$id])) {
+                        continue;
+                    }
+
+                    $aliases[$service] = $keysById[$id];
+
+                    if (false !== $i && isset($keysById[$id.substr($target, $i)])) {
+                        $aliases[$target] = $keysById[$id.substr($target, $i)];
+                    }
+                }
+            }
+        }
+
         $this->checkTargetMethods($constraints, $aliases, $event);
 
         try {

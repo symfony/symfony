@@ -768,6 +768,64 @@ class RegisterListenersPassTest extends TestCase
         $this->assertSame([['event', 'subscriber', 0], ['event', 'a', 0]], $this->getListenerCalls($container));
     }
 
+    public function testAConstraintCanTargetAnAliasOfAListener()
+    {
+        $container = new ContainerBuilder();
+        $container->register('event_dispatcher', \stdClass::class);
+        $container->register('debug.firewall', InvokableListenerService::class)->addTag('kernel.event_listener', ['event' => 'event', 'method' => 'onEvent', 'priority' => 8]);
+        $container->setAlias('firewall', 'debug.firewall');
+        $container->setAlias('app.firewall', 'firewall');
+        $container->register('a', InvokableListenerService::class)->addTag('kernel.event_listener', ['event' => 'event', 'method' => 'onEvent', 'before' => 'firewall']);
+        $container->register('b', InvokableListenerService::class)->addTag('kernel.event_listener', ['event' => 'event', 'method' => 'onEvent', 'before' => 'app.firewall']);
+
+        (new RegisterListenersPass())->process($container);
+
+        $this->assertSame([['event', 'a', 8], ['event', 'b', 8], ['event', 'debug.firewall', 8]], $this->getListenerCalls($container));
+    }
+
+    public function testAMethodTargetCanUseAnAliasOfAListener()
+    {
+        $container = new ContainerBuilder();
+        $container->register('event_dispatcher', \stdClass::class);
+        $container->register('debug.firewall', InvokableListenerService::class)->addTag('kernel.event_listener', ['event' => 'event', 'method' => 'onEvent', 'priority' => 8]);
+        $container->setAlias('firewall', 'debug.firewall');
+        $container->register('a', InvokableListenerService::class)->addTag('kernel.event_listener', ['event' => 'event', 'method' => 'onEvent', 'before' => 'firewall::onEvent']);
+
+        (new RegisterListenersPass())->process($container);
+
+        $this->assertSame([['event', 'a', 8], ['event', 'debug.firewall', 8]], $this->getListenerCalls($container));
+    }
+
+    public function testAMethodTargetOnAnAliasOfAKnownListenerMustExist()
+    {
+        $container = new ContainerBuilder();
+        $container->register('event_dispatcher', \stdClass::class);
+        $container->register('debug.firewall', InvokableListenerService::class)->addTag('kernel.event_listener', ['event' => 'event', 'method' => 'onEvent']);
+        $container->setAlias('firewall', 'debug.firewall');
+        $container->register('a', InvokableListenerService::class)->addTag('kernel.event_listener', ['event' => 'event', 'method' => 'onEvent', 'before' => 'firewall::onRequest']);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid "before" constraint on listener "a": "firewall" does not listen to event "event" with method "onRequest".');
+
+        (new RegisterListenersPass())->process($container);
+    }
+
+    #[RequiresMethod(ServicesBundle::class, 'build')]
+    public function testAConstraintCanTargetADecoratedListener()
+    {
+        $container = new ContainerBuilder();
+        new ServicesBundle()->build($container);
+
+        $container->register('event_dispatcher', EventDispatcher::class)->setPublic(true);
+        $container->register('listener', InvokableListenerService::class)->addTag('kernel.event_listener', ['event' => 'event', 'method' => 'onEvent', 'priority' => 8]);
+        $container->register('decorator', InvokableListenerService::class)->setPublic(true)->setDecoratedService('listener');
+        $container->register('a', InvokableListenerService::class)->setPublic(true)->addTag('kernel.event_listener', ['event' => 'event', 'method' => 'onEvent', 'before' => 'listener']);
+
+        $container->compile();
+
+        $this->assertSame([['event', 'a', 8], ['event', 'decorator', 8]], $this->getListenerCalls($container));
+    }
+
     public function testSeveralRegistrationsOfTheSameServiceKeepTheirOwnPlace()
     {
         $container = new ContainerBuilder();

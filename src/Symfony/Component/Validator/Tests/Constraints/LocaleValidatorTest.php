@@ -91,6 +91,21 @@ class LocaleValidatorTest extends ConstraintValidatorTestCase
         ];
     }
 
+    public function testTooLongLocale()
+    {
+        $constraint = new Locale([
+            'message' => 'myMessage',
+        ]);
+
+        $locale = str_repeat('a', (\defined('INTL_MAX_LOCALE_LEN') ? \INTL_MAX_LOCALE_LEN : 85) + 1);
+        $this->validator->validate($locale, $constraint);
+
+        $this->buildViolation('myMessage')
+            ->setParameter('{{ value }}', '"'.$locale.'"')
+            ->setCode(Locale::NO_SUCH_LOCALE_ERROR)
+            ->assertRaised();
+    }
+
     /**
      * @dataProvider getUncanonicalizedLocales
      */
@@ -160,6 +175,38 @@ class LocaleValidatorTest extends ConstraintValidatorTestCase
             ['en-US'],
             ['es-AR'],
             ['fr_FR.utf8'],
+            ['FR-fr.utf8'],
+            ['en_US.ISO-8859-1'],
+            ['zh-hans-cn'],
+        ];
+    }
+
+    /**
+     * @dataProvider getInvalidUncanonicalizedLocales
+     */
+    public function testInvalidLocalesWithCanonicalization(string $locale)
+    {
+        $constraint = new Locale([
+            'message' => 'myMessage',
+        ]);
+
+        $this->validator->validate($locale, $constraint);
+
+        $this->buildViolation('myMessage')
+            ->setParameter('{{ value }}', '"'.$locale.'"')
+            ->setCode(Locale::NO_SUCH_LOCALE_ERROR)
+            ->assertRaised();
+    }
+
+    public static function getInvalidUncanonicalizedLocales(): iterable
+    {
+        return [
+            ['en_US.UTF-8/x'],
+            ["en_US.UTF-8\n"],
+            ["en\0US"],
+            ['en-u-<x>'],
+            ['en@x;y=z'],
+            ['.UTF-8'],
         ];
     }
 }

@@ -160,6 +160,10 @@ class ObjectNormalizer extends AbstractObjectNormalizer
             return;
         }
 
+        if (is_iterable($value) && $this->isAdderOfExcludedCollection($this->objectClassResolver ? ($this->objectClassResolver)($object) : \get_class($object), $attribute, $format, $context)) {
+            return;
+        }
+
         try {
             $this->propertyAccessor->setValue($object, $attribute, $value);
         } catch (NoSuchPropertyException $exception) {
@@ -252,6 +256,46 @@ class ObjectNormalizer extends AbstractObjectNormalizer
         }
 
         return PropertyWriteInfo::TYPE_ADDER_AND_REMOVER === $writeInfo->getType();
+    }
+
+    /**
+     * An adder is shared by the names of its collection, like addRole() for "roles" and "role":
+     * it must not write to a collection that is excluded under another of these names.
+     */
+    private function isAdderOfExcludedCollection(string $class, string $attribute, ?string $format, array $context): bool
+    {
+        $writeInfo = $this->writeInfoExtractor->getWriteInfo($class, $attribute, ['enable_constructor_extraction' => false]);
+
+        if (!$writeInfo || PropertyWriteInfo::TYPE_ADDER_AND_REMOVER !== $writeInfo->getType()) {
+            return false;
+        }
+
+        $adder = $writeInfo->getAdderInfo()->getName();
+        $allowedAttributes = $this->getAllowedAttributes($class, $context, true);
+        $names = array_merge($this->propertyInfoExtractor->getProperties($class) ?? [], $context[self::IGNORED_ATTRIBUTES] ?? $this->defaultContext[self::IGNORED_ATTRIBUTES]);
+
+        if ($this->classMetadataFactory) {
+            $names = array_merge($names, array_keys($this->classMetadataFactory->getMetadataFor($class)->getAttributesMetadata()));
+        }
+
+        foreach (array_unique($names) as $name) {
+            // the name the adder is made of, like "role" for addRole(), doesn't own the collection
+            if ($name === $attribute || !strcasecmp($name, substr($adder, 3))) {
+                continue;
+            }
+
+            if (parent::isAllowedAttribute($class, $name, $format, $context) && (false === $allowedAttributes || \in_array($name, $allowedAttributes, true))) {
+                continue;
+            }
+
+            $nameWriteInfo = $this->writeInfoExtractor->getWriteInfo($class, $name, ['enable_constructor_extraction' => false]);
+
+            if ($nameWriteInfo && PropertyWriteInfo::TYPE_ADDER_AND_REMOVER === $nameWriteInfo->getType() && !strcasecmp($adder, $nameWriteInfo->getAdderInfo()->getName())) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function hasAttributeAccessorMethod(string $class, string $attribute): bool

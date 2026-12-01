@@ -49,15 +49,15 @@ final class JsonPathUtils
 
             if (TokenType::Name === $token->type) {
                 foreach (Splitter::splitDict($json, $currentOffset, $currentLength) as $key => $bound) {
-                    $boundaries[$key] = $bound;
                     if ($key === $token->value) {
+                        $boundaries[$key] = $bound;
                         break;
                     }
                 }
             } elseif (TokenType::Bracket === $token->type && preg_match('/^\d+$/', $token->value)) {
                 foreach (Splitter::splitList($json, $currentOffset, $currentLength) as $key => $bound) {
-                    $boundaries[$key] = $bound;
-                    if ($key === $token->value) {
+                    if ((string) $key === $token->value) {
+                        $boundaries[$key] = $bound;
                         break;
                     }
                 }

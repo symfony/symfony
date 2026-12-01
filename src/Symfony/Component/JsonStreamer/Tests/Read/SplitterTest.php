@@ -146,6 +146,28 @@ class SplitterTest extends TestCase
         $this->assertSame($retainedAfterFirstBatch, $countRetainedValues());
     }
 
+    public function testSplitDictTimeDoesNotDependOnKeyCollisions()
+    {
+        $splitSeconds = static function (array $keys): float {
+            $resource = fopen('php://temp', 'w+');
+            fwrite($resource, '{'.implode(',', array_map(static fn ($key) => '"'.$key.'":0', $keys)).'}');
+            rewind($resource);
+
+            $start = hrtime(true);
+            iterator_count(Splitter::splitDict($resource));
+
+            return (hrtime(true) - $start) / 1e9;
+        };
+
+        // "Ez" and "FY" have the same hash, and so do all the strings made of as many of them
+        $keys = [''];
+        for ($i = 0; $i < 15; ++$i) {
+            $keys = [...array_map(static fn ($key) => $key.'Ez', $keys), ...array_map(static fn ($key) => $key.'FY', $keys)];
+        }
+
+        $this->assertLessThan(5 * $splitSeconds(array_map(static fn ($i) => \sprintf('%030d', $i), range(1, 32768))) + 0.5, $splitSeconds($keys));
+    }
+
     #[DataProvider('splitDictInvalidDataProvider')]
     public function testSplitDictInvalidThrowException(string $expectedMessage, string $content)
     {
@@ -176,6 +198,7 @@ class SplitterTest extends TestCase
         yield ['Expected scalar value, but got "_".', '{"foo":_'];
         yield ['Expected dict key, but got "100".', '{100'];
         yield ['Got "foo" dict key twice.', '{"foo":1,"foo"'];
+        yield 'integer-like duplicate' => ['Got "1" dict key twice.', '{"1":1,"1":2}'];
         yield ['Expected end, but got ""x"".', '{"a": true} "x"'];
     }
 

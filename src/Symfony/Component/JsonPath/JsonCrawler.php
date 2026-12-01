@@ -160,6 +160,10 @@ final class JsonCrawler implements JsonCrawlerInterface
         } finally {
             $this->document = $this->absoluteQueries = $this->relativeQueries = $this->uncountedData = $this->operandResults = $this->scalarResults = [];
             $this->valueResults = ['lengths' => [], 'sizes' => [], 'match' => [], 'search' => [], 'invalid' => []];
+
+            if (self::MAX_PARSED_FILTER_EXPRESSIONS < \count($this->parsedFilterExpressions)) {
+                $this->parsedFilterExpressions = [];
+            }
         }
     }
 
@@ -537,6 +541,7 @@ final class JsonCrawler implements JsonCrawlerInterface
                 $part = trim($part);
 
                 if ('*' === $part) {
+                    $this->chargeNodeBudget(\count((array) $value));
                     array_push($result, ...array_values((array) $value));
                 } elseif (preg_match('/^([\'"])((?:(?!\1)[^\\\\]|\\\\.)*+)\1$/', $part, $matches)) {
                     $key = JsonPathUtils::unescapeString($matches[2], $matches[1]);
@@ -607,10 +612,6 @@ final class JsonCrawler implements JsonCrawlerInterface
     private function getParsedFilterExpression(string $expr): array
     {
         if (!isset($this->parsedFilterExpressions[$expr])) {
-            if (self::MAX_PARSED_FILTER_EXPRESSIONS <= \count($this->parsedFilterExpressions)) {
-                $this->parsedFilterExpressions = [];
-            }
-
             $this->validateFilterExpression($expr);
             $this->parsedFilterExpressions[$expr] = $this->parseFilterExpression($expr);
         }
@@ -654,6 +655,8 @@ final class JsonCrawler implements JsonCrawlerInterface
      */
     private function evaluateFilterExpression(array $expr, mixed $context): bool
     {
+        $this->chargeNodeBudget(1);
+
         return match ($expr['type']) {
             'and' => $this->evaluateFilterExpression($expr['left'], $context) && $this->evaluateFilterExpression($expr['right'], $context),
             'or' => $this->evaluateFilterExpression($expr['left'], $context) || $this->evaluateFilterExpression($expr['right'], $context),

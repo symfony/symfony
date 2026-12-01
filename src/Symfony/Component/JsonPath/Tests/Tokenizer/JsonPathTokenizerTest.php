@@ -460,6 +460,78 @@ class JsonPathTokenizerTest extends TestCase
         $this->assertSame([$filter], array_map(static fn ($token) => $token->value, JsonPathTokenizer::tokenize(new JsonPath('$['.$filter.']'))));
     }
 
+    #[DataProvider('provideTooDeeplyNestedFilterExpressions')]
+    public function testTokenizeThrowsExceptionForTooDeeplyNestedFilterExpression(string $filter, int $position)
+    {
+        $this->expectException(InvalidJsonPathException::class);
+        $this->expectExceptionMessage(\sprintf('JSONPath syntax error at position %d: filter expression is too deeply nested.', $position));
+
+        JsonPathTokenizer::tokenize(new JsonPath('$['.$filter.']'));
+    }
+
+    public static function provideTooDeeplyNestedFilterExpressions(): iterable
+    {
+        yield 'parentheses' => ['?'.str_repeat('(', 101).'@'.str_repeat(')', 101), 103];
+        yield 'function calls' => ['?'.str_repeat('value(', 101).'@'.str_repeat(')', 101).' == 1', 608];
+        yield 'function calls in nested filters' => ['?'.str_repeat('count(@[?', 101).'@'.str_repeat(']) > 0', 101), 908];
+    }
+
+    #[DataProvider('provideFilterExpressionsOfMaximumDepth')]
+    public function testTokenizeAcceptsFilterExpressionOfMaximumDepth(string $filter)
+    {
+        $this->assertSame([$filter], array_map(static fn ($token) => $token->value, JsonPathTokenizer::tokenize(new JsonPath('$['.$filter.']'))));
+    }
+
+    public static function provideFilterExpressionsOfMaximumDepth(): iterable
+    {
+        yield 'parentheses' => ['?'.str_repeat('(', 100).'@'.str_repeat(')', 100)];
+        yield 'function calls' => ['?'.str_repeat('value(', 100).'@'.str_repeat(')', 100).' == 1'];
+        yield 'sibling groups' => ['?'.implode(' || ', array_fill(0, 40, str_repeat('(', 100).'@.a == 1'.str_repeat(')', 100)))];
+        yield 'parentheses in a string' => ['?@.a == "'.str_repeat('(', 200).'"'];
+    }
+
+    #[DataProvider('provideLongFilterExpressions')]
+    public function testTokenizeLongFilterExpressionUnderLowBacktrackLimit(string $filter)
+    {
+        // a pattern that backtracks over the whole filter exceeds this limit
+        $backtrackLimit = ini_set('pcre.backtrack_limit', '1000');
+
+        try {
+            $this->assertSame([$filter], array_map(static fn ($token) => $token->value, JsonPathTokenizer::tokenize(new JsonPath('$['.$filter.']'))));
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+        }
+    }
+
+    public static function provideLongFilterExpressions(): iterable
+    {
+        yield 'literal compared after a run of spaces' => ['?@.a'.str_repeat(' ', 2000).'&&!@.b&&@.c==1&&@.d'];
+        yield 'parenthesis after a run of spaces' => ['?@.a'.str_repeat(' ', 2000).'==1 && (@.b)'];
+        yield 'long singular query compared' => ['?@.a'.str_repeat('[0]', 3000).'==1'];
+    }
+
+    #[DataProvider('provideInvalidLongFilterExpressions')]
+    public function testTokenizeThrowsExceptionForInvalidLongFilterExpressionUnderLowBacktrackLimit(string $filter, string $message)
+    {
+        $backtrackLimit = ini_set('pcre.backtrack_limit', '1000');
+
+        try {
+            $this->expectException(InvalidJsonPathException::class);
+            $this->expectExceptionMessage($message);
+
+            JsonPathTokenizer::tokenize(new JsonPath('$['.$filter.']'));
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+        }
+    }
+
+    public static function provideInvalidLongFilterExpressions(): iterable
+    {
+        yield 'bare literal after a run of spaces' => ['?@.a'.str_repeat(' ', 2000).'&&1', 'Bare literals in logical expression - literals must be compared.'];
+        yield 'function name and parenthesis apart after a run of spaces' => ['?@.a'.str_repeat(' ', 2000).'==1 && length (@.b)==1', 'whitespace is not allowed between function name and parenthesis.'];
+        yield 'long non-singular query compared' => ['?@.a[0:1]'.str_repeat('[0]', 3000).'==1', 'Non-singular query is not comparable.'];
+    }
+
     public function testTokenizeThrowsExceptionForConsecutiveDotsWithoutRecursive()
     {
         $this->expectException(InvalidJsonPathException::class);

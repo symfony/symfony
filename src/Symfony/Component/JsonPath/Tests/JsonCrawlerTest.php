@@ -1232,9 +1232,53 @@ class JsonCrawlerTest extends TestCase
         // a hostile query of nested logical-NOT operators would otherwise drive
         // unbounded recursion while validating the filter and exhaust memory (CWE-674)
         $this->expectException(JsonCrawlerException::class);
-        $this->expectExceptionMessage('filter expression is too long or too deeply nested');
+        $this->expectExceptionMessage('filter expression is too deeply nested');
 
         (new JsonCrawler('[1]'))->find('$[?'.str_repeat('!(', 1000).'@.a'.str_repeat(')', 1000).']');
+    }
+
+    #[DataProvider('provideFiltersWithTooDeeplyNestedParentheses')]
+    public function testFilterWithTooDeeplyNestedParenthesesIsRejectedWhileParsing(string $json, string $query)
+    {
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage('filter expression is too deeply nested.');
+
+        (new JsonCrawler($json))->find($query);
+    }
+
+    public static function provideFiltersWithTooDeeplyNestedParentheses(): iterable
+    {
+        yield 'function calls' => ['[0]', '$.x[?'.str_repeat('length(', 1000).'@'.str_repeat(')', 1000).' == 1]'];
+        yield 'function calls in a relative query' => ['[[], []]', '$[?@.x[?'.str_repeat('value(', 1400).'@'.str_repeat(')', 1400).' == 1]]'];
+        yield 'wrapping parentheses' => ['[0]', '$[?'.str_repeat('(', 4990).'@'.str_repeat(')', 4990).']'];
+        yield 'wrapping parentheses in a union' => ['[0]', '$[?'.str_repeat('(', 4990).'@'.str_repeat(')', 4990).',0]'];
+    }
+
+    #[DataProvider('provideQueriesInFilterOperands')]
+    public function testQueriesInFilterOperandsAreTokenizedOncePerQuery(string $query)
+    {
+        $cpuTimeOfFind = static function (int $items) use ($query): float {
+            $crawler = new JsonCrawler(json_encode(array_fill(0, $items, ['a' => 1])));
+            $start = getrusage();
+            $crawler->find($query);
+            $end = getrusage();
+
+            return $end['ru_utime.tv_sec'] - $start['ru_utime.tv_sec'] + ($end['ru_utime.tv_usec'] - $start['ru_utime.tv_usec']) / 1e6;
+        };
+
+        $oneItemTime = $cpuTimeOfFind(1);
+        $time = $cpuTimeOfFind(20);
+
+        $this->assertLessThan(2 * $oneItemTime + 0.1, $time, \sprintf('Filtering 20 items took %.2fs, against %.2fs for 1 item.', $time, $oneItemTime));
+    }
+
+    public static function provideQueriesInFilterOperands(): iterable
+    {
+        // calls nested about as deeply as allowed, in a query that selects nothing
+        $filter = '[?('.implode(' || ', array_fill(0, 6, str_repeat('value(', 98).'@'.str_repeat(')', 98).' == 1')).')]';
+
+        yield 'existence test' => ['$[?@.x'.$filter.']'];
+        yield 'function argument' => ['$[?count(@.x'.$filter.') > 0]'];
     }
 
     public function testTooLongFilterExpressionIsRejectedWhileParsing()
@@ -1284,6 +1328,49 @@ class JsonCrawlerTest extends TestCase
         yield 'negated conjunction' => ['$.items[?'.$chain('!(@.x == 1)', ' && ').']', [['x' => 2], ['x' => 3]]];
         yield 'parenthesized conjunction' => ['$.items[?'.$chain('(@.x < 3)', ' && ').']', [['x' => 1], ['x' => 2]]];
         yield 'function calls' => ['$.items[?'.$chain('length(@) == 1', ' && ').']', [['x' => 1], ['x' => 2], ['x' => 3]]];
+    }
+
+    #[DataProvider('provideQueriesWithManyDistinctFilters')]
+    public function testManyDistinctFiltersAreEvaluatedCorrectly(string $json, string $path)
+    {
+        $crawler = new JsonCrawler($json);
+        $expected = json_decode($json, true);
+
+        $this->assertSame($expected, $crawler->find($path));
+        $this->assertSame($expected, $crawler->find($path));
+        $this->assertSame([$expected[0]], $crawler->find('$[?@ == 1 || @[?@ == 1]]'));
+        $this->assertSame([$expected[0]], $crawler->find('$[?@ == 1 || @[?@ == 1]]'));
+    }
+
+    public static function provideQueriesWithManyDistinctFilters(): iterable
+    {
+        $filters = static fn (string $filter) => array_map(static fn (int $i) => \sprintf($filter, $i), range(1, 100));
+
+        yield 'union' => [json_encode(range(1, 100)), '$['.implode(',', $filters('?@ == %d')).']'];
+        yield 'nested filters' => [json_encode(array_map(static fn (int $i) => [$i], range(1, 100))), '$[?'.implode(' || ', $filters('@[?@ == %d]')).']'];
+    }
+
+    public function testFiltersAreParsedOncePerQueryWhateverTheirNumber()
+    {
+        $cpuTimeOfFind = static function (string $query): float {
+            $crawler = new JsonCrawler(json_encode(array_fill(0, 40, [])));
+            $start = getrusage();
+            $crawler->find($query);
+            $end = getrusage();
+
+            return $end['ru_utime.tv_sec'] - $start['ru_utime.tv_sec'] + ($end['ru_utime.tv_usec'] - $start['ru_utime.tv_usec']) / 1e6;
+        };
+
+        // a filter about as slow to parse as a filter can be, next to 64 short ones
+        $filters = array_map(static fn (int $i) => '?@.b'.$i, range(1, 64));
+        $filters[] = '?'.implode(' && ', array_fill(0, 99, '@.'.str_repeat('a', 85)));
+        $query = '$[*]['.implode(',', $filters).']';
+        $filters[0] = $filters[1];
+
+        $fewerFiltersTime = $cpuTimeOfFind('$[*]['.implode(',', $filters).']');
+        $time = $cpuTimeOfFind($query);
+
+        $this->assertLessThan(3 * $fewerFiltersTime + 0.1, $time, \sprintf('Evaluating 65 distinct filters took %.2fs, against %.2fs for 64 of them.', $time, $fewerFiltersTime));
     }
 
     public function testDeepExpressionInFilter()
@@ -1665,6 +1752,23 @@ class JsonCrawlerTest extends TestCase
         yield 'second argument of match()' => ['$.o[?match(@.s, $..s)]', 'match'];
     }
 
+    public function testLongFunctionArgumentUnderLowBacktrackLimit()
+    {
+        // a pattern that backtracks over the whole argument exceeds this limit
+        $backtrackLimit = ini_set('pcre.backtrack_limit', '1000');
+
+        try {
+            $this->assertSame([], (new JsonCrawler('[{"a": 1}]'))->find('$[?length(@.a'.str_repeat('[0]', 3000).') == 1]'));
+
+            $this->expectException(JsonCrawlerException::class);
+            $this->expectExceptionMessageMatches('/singular query/');
+
+            (new JsonCrawler('[{"a": 1}]'))->find('$[?length(@[0:1]'.str_repeat('[0]', 3000).') == 1]');
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+        }
+    }
+
     public function testAbsoluteQueryInFilterIsEvaluatedByEachFind()
     {
         $resource = self::createStream('{"target": 1, "items": [{"id": 1}, {"id": 2}]}');
@@ -1775,7 +1879,7 @@ class JsonCrawlerTest extends TestCase
         yield 'long union after descents' => ['$..*..*['.implode(',', array_fill(0, 2500, "'x'")).']'];
         yield 'long filter after descents' => ['$..*..*[?@'.str_repeat('.x', 2000).']'];
         yield 'deep comparisons after a descent' => ['$..*[?'.implode(' && ', array_fill(0, 100, '@ == value(@)')).']'];
-        yield 'nested function calls' => ['$[?'.str_repeat('length(', 400).'@.a'.str_repeat(')', 400).' == 1]'];
+        yield 'nested function calls' => ['$..*[?'.str_repeat('length(', 100).'@.a'.str_repeat(')', 100).' == 1]'];
     }
 
     public function testConversionOfTheNodesToArraysIsBounded()
@@ -1820,6 +1924,12 @@ class JsonCrawlerTest extends TestCase
     {
         yield 'long name' => [json_encode(array_fill(0, 16000, ['a' => 1])), '$[*][\''.str_repeat('x', 10000).'\']'];
         yield 'repeated indexes' => ['[[[[[[[[[[0]]]]]]]]]]', '$'.str_repeat('[0,0,0,0,0]', 8)];
+
+        $zeros = json_encode(array_fill(0, 2000, 0));
+
+        yield 'wildcards in a union' => ['['.$zeros.']', '$[?@['.implode(',', array_fill(0, 100, '*')).']]'];
+        yield 'filters in a union' => [$zeros, '$['.implode(',', array_fill(0, 200, '?1==2')).']'];
+        yield 'operands that do not depend on the node' => [$zeros, '$[?'.implode('||', array_fill(0, 10, '('.implode('||', array_fill(0, 10, '$.a')).')')).']'];
     }
 
     #[DataProvider('provideOperandsThatDoNotDependOnTheNode')]
@@ -1905,6 +2015,8 @@ class JsonCrawlerTest extends TestCase
         yield 'descent from all nodes' => ['$..*..name', 20000];
         yield 'filter' => ['$..book[?@.price < 10 && @.author.born >= 1950].title', 500];
         yield 'existence tests' => ['$.store.book[?@..name && $..bicycle].title', 5000];
+        yield 'union of wildcards' => ['$.store.book[*,*]', 10000];
+        yield 'union of filters' => ['$.store.book[?@.price < 10, ?@.price >= 40]', 2000];
     }
 
     public function testAcceptsJsonPath()

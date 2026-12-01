@@ -80,6 +80,30 @@ class ArrayAdapterTest extends AdapterTestCase
         $this->assertNull($values['bar']);
     }
 
+    public function testClearKeepsLiveSubNamespaces()
+    {
+        $cache = new ArrayAdapter();
+        $child = $cache->withSubNamespace('parent')->withSubNamespace('child');
+        $child->save($child->getItem('before'));
+
+        $cache->clear();
+
+        $this->assertFalse($child->hasItem('before'));
+        $child->save($child->getItem('after'));
+        unset($child);
+        $this->assertTrue($cache->withSubNamespace('parent')->withSubNamespace('child')->hasItem('after'));
+    }
+
+    public function testClearReleasesUnusedSubNamespaces()
+    {
+        $cache = new ArrayAdapter();
+        $child = \WeakReference::create($cache->withSubNamespace('parent')->withSubNamespace('child'));
+
+        $cache->clear();
+
+        $this->assertNull($child->get());
+    }
+
     public function testMaxLifetime()
     {
         $cache = new ArrayAdapter(0, false, 1);

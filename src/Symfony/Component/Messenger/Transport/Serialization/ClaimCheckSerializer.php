@@ -85,12 +85,17 @@ final class ClaimCheckSerializer implements SerializerInterface, MessageTypeAwar
             return $this->inner->decode($encodedEnvelope);
         }
 
+        // nothing signs the reference: its failure keeps only what encode() writes in one, as a failure transport
+        // signs the failure and reads back the stamps of its headers or the message of its body
+        $reference = ['body' => 'null', 'headers' => array_filter(array_intersect_key($encodedEnvelope['headers'], [self::HEADER => true, self::TYPE_HEADER => true, self::BUS_HEADER => true]), 'is_string')] + $encodedEnvelope;
+
         try {
             $claim = json_decode($encodedEnvelope['body'], true, flags: \JSON_THROW_ON_ERROR);
             if (!\is_array($claim) || !\is_string($claim['id'] ?? null) || !\is_string($claim['digest'] ?? null)) {
                 throw new ClaimCheckStorageException('The claim check reference is invalid.');
             }
 
+            $reference['body'] = json_encode(['id' => $claim['id'], 'digest' => $claim['digest']], \JSON_THROW_ON_ERROR);
             $data = $this->retrieveClaim($claim['id']);
             if (!hash_equals(hash('sha256', $data), $claim['digest'])) {
                 throw new ClaimCheckStorageException('The claim check integrity check failed.');
@@ -98,7 +103,7 @@ final class ClaimCheckSerializer implements SerializerInterface, MessageTypeAwar
 
             $claimedEnvelope = $this->decodeClaim($data);
         } catch (\Throwable $e) {
-            $failure = MessageDecodingFailedException::wrap($encodedEnvelope, $e->getMessage(), (int) $e->getCode(), $e);
+            $failure = MessageDecodingFailedException::wrap($reference, $e->getMessage(), (int) $e->getCode(), $e);
 
             return \is_string($busName = $encodedEnvelope['headers'][self::BUS_HEADER] ?? null) ? $failure->with(new BusNameStamp($busName)) : $failure;
         }
@@ -111,7 +116,7 @@ final class ClaimCheckSerializer implements SerializerInterface, MessageTypeAwar
 
         // nothing signs the reference: the bus it names must be the one of the claimed envelope
         if (\is_string($busName = $encodedEnvelope['headers'][self::BUS_HEADER] ?? null) && $busName !== ($envelope->last(BusNameStamp::class)?->getBusName() ?? $busName)) {
-            return MessageDecodingFailedException::wrap($encodedEnvelope, 'The claim check integrity check failed: the reference names another bus than the claimed envelope.');
+            return MessageDecodingFailedException::wrap($reference, 'The claim check integrity check failed: the reference names another bus than the claimed envelope.');
         }
 
         return $envelope;

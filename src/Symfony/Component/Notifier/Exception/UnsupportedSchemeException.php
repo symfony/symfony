@@ -96,6 +96,10 @@ class UnsupportedSchemeException extends LogicException
             'class' => Bridge\GatewayApi\GatewayApiTransportFactory::class,
             'package' => 'symfony/gateway-api-notifier',
         ],
+        'github-discussions' => [
+            'class' => Bridge\GithubDiscussions\GithubDiscussionsTransportFactory::class,
+            'package' => 'symfony/github-discussions-notifier',
+        ],
         'goip' => [
             'class' => Bridge\GoIp\GoIpTransportFactory::class,
             'package' => 'symfony/go-ip-notifier',

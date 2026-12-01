@@ -58,7 +58,7 @@ final class GithubOptionsTest extends TestCase
     }
 
     #[TestWith(['Foo', 'Bar'])]
-    #[TestWith([1, 2])]
+    #[TestWith([0, 2])]
     public function testUnionTypeOptions(string|int $title, string|int $milestone)
     {
         $options = (new GithubOptions())
@@ -66,7 +66,7 @@ final class GithubOptionsTest extends TestCase
             ->setMilestone($milestone);
 
         $expectedOptions = [
-            'title' => $title,
+            'title' => (string) $title,
             'milestone' => $milestone,
         ];
 

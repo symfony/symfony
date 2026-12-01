@@ -21,7 +21,7 @@ use Symfony\Component\Notifier\Message\MessageOptionsInterface;
 final class GithubOptions implements MessageOptionsInterface
 {
     private ?string $repository = null;
-    private string|int|null $title = null;
+    private ?string $title = null;
     private ?string $body = null;
     private ?string $status = null;
     private string|int|null $milestone = null;
@@ -62,7 +62,7 @@ final class GithubOptions implements MessageOptionsInterface
 
     public function setTitle(string|int $title): static
     {
-        $this->title = $title;
+        $this->title = (string) $title;
 
         return $this;
     }

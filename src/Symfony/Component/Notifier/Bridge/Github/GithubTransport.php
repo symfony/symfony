@@ -83,8 +83,8 @@ final class GithubTransport extends AbstractTransport
         $payload = $message->getOptions()?->toArray() ?? [];
         $payload['title'] ??= $message->getSubject();
 
-        if (!$payload['title']) {
-            throw new InvalidArgumentException(\sprintf('The "%s" transport requires the "%s" message "subject" or the "%s" message options "title" to be a non-empty string.', self::class, ChatMessage::class, GithubOptions::class));
+        if (!is_numeric($payload['title']) && !$payload['title']) {
+            throw new InvalidArgumentException(\sprintf('The "%s" transport requires either the "%s" message "subject" to be a non-empty string or the "%s" message options "title" to be an integer or a non-empty string.', self::class, ChatMessage::class, GithubOptions::class));
         }
 
         if (!isset($payload['body']) && '' !== $content = $message->getNotification()?->getContent() ?? '') {

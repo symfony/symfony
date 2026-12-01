@@ -130,6 +130,18 @@ final class GithubTransportTest extends TransportTestCase
             ],
         ];
 
+        yield 'Title as an integer and repository set from the message options.' => [
+            new ChatMessage('Baz', (new GithubOptions()
+                ->setRepository('foo/bar'))
+                ->setTitle(0)
+            ),
+            'bar/foo',
+            [
+                'repository' => 'foo/bar',
+                'title' => '0'
+            ],
+        ];
+
         yield 'Title set from the message. Repository set from the message options.' => [
             new ChatMessage('Baz', new GithubOptions()->setRepository('foo/bar')),
             'bar/foo',
@@ -202,6 +214,18 @@ final class GithubTransportTest extends TransportTestCase
         $transport->send(new ChatMessage('Baz', $options));
     }
 
+    public static function errorProvider(): iterable
+    {
+        yield 'Bad Request.' => [400];
+        yield 'Unauthorized.' => [401];
+        yield 'Forbidden.' => [403];
+        yield 'Resource not found.' => [404];
+        yield 'Issues are disabled in the repository.' => [410];
+        yield 'Validation failed, or the endpoint has been spammed.' => [422];
+        yield 'Validation failed with multiple errors.' => [422, [['value' => 1, 'resource' => 'Issue', 'field' => 'type', 'code' => 'invalid']]];
+        yield 'Service unavailable.' => [503];
+    }
+
     #[DataProvider('invalidRepositoryProvider')]
     public function testSendWithInvalidRepositoryThrows(string $repository)
     {
@@ -223,15 +247,22 @@ final class GithubTransportTest extends TransportTestCase
         yield ['foo bar/baz'];
     }
 
-    public static function errorProvider(): iterable
+    #[DataProvider('invalidMessageProvider')]
+    public function testSendWithNoTitleThrows(ChatMessage $message)
     {
-        yield 'Bad Request.' => [400];
-        yield 'Unauthorized.' => [401];
-        yield 'Forbidden.' => [403];
-        yield 'Resource not found.' => [404];
-        yield 'Issues are disabled in the repository.' => [410];
-        yield 'Validation failed, or the endpoint has been spammed.' => [422];
-        yield 'Validation failed with multiple errors.' => [422, [['value' => 1, 'resource' => 'Issue', 'field' => 'type', 'code' => 'invalid']]];
-        yield 'Service unavailable.' => [503];
+        $transport = $this->createTransport(new MockHttpClient(), null, 'foo/bar');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs(\sprintf('The "%s" transport requires either the "%s" message "subject" to be a non-empty string or the "%s" message options "title" to be an integer or a non-empty string.', GithubTransport::class, ChatMessage::class, GithubOptions::class));
+
+        $transport->send($message);
+    }
+
+    public static function invalidMessageProvider(): iterable
+    {
+        yield [new ChatMessage('')];
+        yield [new ChatMessage('', new GithubOptions())];
+        yield [new ChatMessage('', new GithubOptions()->setTitle(''))];
+        yield [ChatMessage::fromNotification(new Notification())];
     }
 }

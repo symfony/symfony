@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Deprecate using `*` as a validation group name
+ * Make the `Cascade` constraint also cascade to properties typed with an interface
 
 8.2
 ---

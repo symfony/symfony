@@ -27,6 +27,11 @@ use Symfony\Component\JsonStreamer\Read\Splitter;
 final class JsonPathUtils
 {
     /**
+     * Reducing the stream by one more token scans again what is left of it.
+     */
+    private const MAX_REDUCED_TOKENS = 16;
+
+    /**
      * @param JsonPathToken[] $tokens
      * @param resource        $json
      *
@@ -44,7 +49,7 @@ final class JsonPathUtils
         $remainingTokens = $tokens;
         rewind($json);
 
-        foreach ($tokens as $token) {
+        foreach (\array_slice($tokens, 0, self::MAX_REDUCED_TOKENS) as $token) {
             $boundaries = [];
 
             if (TokenType::Name === $token->type) {

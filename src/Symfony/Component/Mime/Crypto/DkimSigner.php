@@ -76,20 +76,30 @@ final class DkimSigner
         $signedHeaderNames = [];
         $headerCanonData = '';
         $headers = $message->getPreparedHeaders();
-        foreach ($headers->getNames() as $name) {
-            foreach ($headers->all($name) as $header) {
-                if (isset($headersToIgnore[strtolower($header->getName())])) {
-                    continue;
-                }
+        $body = $message->getBody();
+        foreach ([$headers, $body->getPreparedHeaders()] as $headersToSign) {
+            foreach ($headersToSign->getNames() as $name) {
+                foreach ($headersToSign->all($name) as $header) {
+                    if (isset($headersToIgnore[strtolower($header->getName())])) {
+                        continue;
+                    }
 
-                if ('' !== $header->getBodyAsString()) {
-                    $headerCanonData .= $this->canonicalizeHeader($header->toString(), $options['header_canon']);
-                    $signedHeaderNames[] = $header->getName();
+                    if ('' !== $header->getBodyAsString()) {
+                        $headerCanonData .= $this->canonicalizeHeader($header->toString(), $options['header_canon']);
+                        $signedHeaderNames[] = $header->getName();
+                    }
                 }
             }
         }
 
-        [$bodyHash, $bodyLength] = $this->hashBody($message->getBody(), $options['body_canon'], $options['body_max_length']);
+        // one more time than they occur, so that adding one breaks the signature (RFC 6376, section 8.15)
+        foreach (['Content-Type', 'Content-Transfer-Encoding'] as $name) {
+            if (!isset($headersToIgnore[strtolower($name)])) {
+                $signedHeaderNames[] = $name;
+            }
+        }
+
+        [$bodyHash, $bodyLength] = $this->hashBody($body, $options['body_canon'], $options['body_max_length']);
 
         $params = [
             'v' => '1',
@@ -127,7 +137,7 @@ final class DkimSigner
         $header->setValue($value.' b='.trim(chunk_split(base64_encode($signature), 73, ' ')));
         $headers->add($header);
 
-        return new Message($headers, $message->getBody());
+        return new Message($headers, $body);
     }
 
     private function canonicalizeHeader(string $header, string $headerCanon): string

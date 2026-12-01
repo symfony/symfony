@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Mailer\Bridge\Infobip\Tests\Transport;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -256,6 +257,32 @@ class InfobipApiTransportTest extends TestCase
         $this->assertStringContainsString("name=\"HTML\"\r\n\r\n<img src=\"cid:logo.png\"><img src=\"cid:photo.jpg\">\r\n", $options['body']);
         $this->assertStringContainsString('name="inlineImage"; filename="logo.png"', $options['body']);
         $this->assertStringContainsString('name="inlineImage"; filename="photo.jpg"', $options['body']);
+    }
+
+    #[DataProvider('provideInlineImageNames')]
+    public function testSendEmailWithInlineImagesReferencedByContentIdKeepsTheMarkup(string $name)
+    {
+        $image = (new DataPart('some image', $name, 'image/png'))->asInline();
+        $contentId = $image->getContentId();
+        $email = $this->basicValidEmail()
+            ->html('<img src="cid:'.$contentId.'" alt=logo>')
+            ->addPart($image);
+
+        $this->transport->send($email);
+
+        $body = $this->response->getRequestOptions()['body'];
+        $this->assertStringContainsString("name=\"HTML\"\r\n\r\n<img src=\"cid:".$contentId."\" alt=logo>\r\n", $body);
+        $this->assertStringContainsString('name="inlineImage"; filename="'.$contentId.'"', $body);
+    }
+
+    public static function provideInlineImageNames(): iterable
+    {
+        yield 'double quote' => ['logo" width="1.png'];
+        yield 'single quote' => ["logo' width='1.png"];
+        yield 'space' => ['logo width=1.png'];
+        yield 'tab' => ["logo\twidth=1.png"];
+        yield 'angle brackets' => ['logo><b>.png'];
+        yield 'backtick' => ['logo`.png'];
     }
 
     public function testSendEmailWithHeadersShouldCalledInfobipWithTheRightParameters()

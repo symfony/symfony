@@ -369,6 +369,16 @@ class RequestTest extends TestCase
         $this->assertSame($expected, $request->server->get('REQUEST_URI'), 'Normalize the request URI.');
     }
 
+    public function testCreateWithHtmlEntitiesInQueryString()
+    {
+        $request = Request::create('http://test.com/foo?a=1&amp;b=2&amp;c=%26amp%3B');
+
+        $this->assertSame(['a' => '1', 'b' => '2', 'c' => '&amp;'], $request->query->all());
+        $this->assertSame('a=1&b=2&c=%26amp%3B', $request->server->get('QUERY_STRING'));
+        $this->assertSame('/foo?a=1&b=2&c=%26amp%3B', $request->getRequestUri());
+        $this->assertSame(Request::create('http://test.com/foo?a=1&b=2&c=%26amp%3B')->getUri(), $request->getUri());
+    }
+
     public function testCreateCheckPrecedence()
     {
         // server is used by default

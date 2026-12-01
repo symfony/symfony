@@ -462,7 +462,8 @@ class Request
                 $queryString = http_build_query($query, '', '&');
             } else {
                 $query = $qs;
-                $queryString = $components['query'];
+                // the query string must describe the same parameters as the query bag
+                $queryString = html_entity_decode($components['query']);
             }
         } elseif ($query) {
             $queryString = http_build_query($query, '', '&');

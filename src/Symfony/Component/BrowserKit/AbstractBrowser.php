@@ -375,7 +375,8 @@ abstract class AbstractBrowser
         }
 
         if (!isset($server['HTTP_REFERER']) && !$this->history->isEmpty()) {
-            $server['HTTP_REFERER'] = $this->history->current()->getUri();
+            // RFC 9110 forbids the userinfo and the fragment in the Referer header
+            $server['HTTP_REFERER'] = preg_replace(['{^([^:/?#]++://)[^/?#]*@}', '{#.*}s'], ['$1', ''], $this->history->current()->getUri());
         }
 
         if (empty($server['HTTP_HOST'])) {

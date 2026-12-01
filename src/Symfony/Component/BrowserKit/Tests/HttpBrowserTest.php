@@ -14,6 +14,8 @@ namespace Symfony\Component\BrowserKit\Tests;
 use Symfony\Component\BrowserKit\CookieJar;
 use Symfony\Component\BrowserKit\History;
 use Symfony\Component\BrowserKit\HttpBrowser;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
@@ -206,6 +208,64 @@ class HttpBrowserTest extends AbstractBrowserTest
             'two slashes' => ['//'],
             'multiple slashes' => ['////'],
         ];
+    }
+
+    /**
+     * @dataProvider provideDefaultCredentials
+     */
+    public function testRedirectToAnotherOriginDropsTheDefaultCredentialsOfTheClient(array $defaultOptions, string $header)
+    {
+        $locations = ['http://example.org/a', '/b', 'http://example.com/c', null];
+        $credentials = [];
+        $client = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$locations, &$credentials, $header) {
+            $credentials[$url] = (bool) ($options['normalized_headers'][$header] ?? []);
+            $location = array_shift($locations);
+
+            return new MockResponse('', $location ? ['http_code' => 302, 'response_headers' => ['Location: '.$location]] : []);
+        }))->withOptions($defaultOptions);
+
+        $browser = new HttpBrowser($client);
+        $browser->request('GET', 'http://example.com/');
+        $browser->request('GET', 'http://example.org/');
+
+        $this->assertSame([
+            'http://example.com/' => true,
+            'http://example.org/a' => false,
+            'http://example.org/b' => false,
+            'http://example.com/c' => true,
+            'http://example.org/' => true,
+        ], $credentials);
+    }
+
+    public static function provideDefaultCredentials(): iterable
+    {
+        yield 'auth_bearer' => [['auth_bearer' => 'foo'], 'authorization'];
+        yield 'auth_basic' => [['auth_basic' => ['foo', 'bar']], 'authorization'];
+        yield 'Authorization header' => [['headers' => ['Authorization' => 'Bearer foo']], 'authorization'];
+        yield 'Cookie header' => [['headers' => ['Cookie' => 'foo=bar']], 'cookie'];
+    }
+
+    public function testRequestAfterAFailedRedirectGetsTheDefaultCredentialsOfTheClient()
+    {
+        $credentials = [];
+        $client = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$credentials) {
+            $credentials[$url] = (bool) ($options['normalized_headers']['authorization'] ?? []);
+
+            return new MockResponse('', 'http://example.org/' === $url ? [] : ['http_code' => 302, 'response_headers' => ['Location: /redirected']]);
+        }))->withOptions(['auth_bearer' => 'foo']);
+
+        $browser = new HttpBrowser($client);
+        $browser->setMaxRedirects(1);
+
+        try {
+            $browser->request('GET', 'http://example.com/');
+            $this->fail('The maximum number of redirections should be reached.');
+        } catch (\LogicException $e) {
+        }
+
+        $browser->request('GET', 'http://example.org/');
+
+        $this->assertTrue($credentials['http://example.org/']);
     }
 
     private function uploadFile(string $data): string

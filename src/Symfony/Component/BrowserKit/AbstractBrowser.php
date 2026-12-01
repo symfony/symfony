@@ -46,6 +46,8 @@ abstract class AbstractBrowser
     private $redirectCount = 0;
     private $redirects = [];
     private $isMainRequest = true;
+    private $mainRequestOrigin;
+    private $isCrossOriginRedirect = false;
 
     /**
      * @param array $server The server parameters (equivalent of $_SERVER)
@@ -384,6 +386,14 @@ abstract class AbstractBrowser
 
         $server['HTTPS'] = 'https' === parse_url($uri, \PHP_URL_SCHEME);
 
+        $origin = parse_url($uri, \PHP_URL_SCHEME).'://'.$this->extractHost($uri);
+
+        if ($this->isMainRequest) {
+            $this->mainRequestOrigin = $origin;
+        }
+
+        $this->isCrossOriginRedirect = $origin !== $this->mainRequestOrigin;
+
         $this->internalRequest = new Request($uri, $method, $parameters, $files, $this->cookieJar->allValues($uri), $server, $content);
 
         $this->request = $this->filterRequest($this->internalRequest);
@@ -613,11 +623,21 @@ abstract class AbstractBrowser
 
         $this->isMainRequest = false;
 
-        $response = $this->request($method, $this->redirect, $parameters, $files, $server, $content);
+        try {
+            return $this->request($method, $this->redirect, $parameters, $files, $server, $content);
+        } finally {
+            $this->isMainRequest = true;
+        }
+    }
 
-        $this->isMainRequest = true;
-
-        return $response;
+    /**
+     * Tells whether the current request follows a redirect to another scheme or authority than the main request.
+     *
+     * @internal
+     */
+    protected function isCrossOriginRedirect(): bool
+    {
+        return $this->isCrossOriginRedirect;
     }
 
     /**

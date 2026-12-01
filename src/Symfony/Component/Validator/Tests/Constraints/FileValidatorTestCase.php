@@ -459,6 +459,62 @@ abstract class FileValidatorTestCase extends ConstraintValidatorTestCase
     }
 
     /**
+     * @dataProvider provideUploadedFileViolations
+     */
+    public function testUploadedFileViolationsUseClientOriginalName(array $options, string $content, string $code, array $parameters)
+    {
+        file_put_contents($this->path, $content);
+        $file = new UploadedFile($this->path, 'originalName.txt', null, null, true);
+
+        if (isset($options['mimeTypes'])) {
+            try {
+                $file->getMimeType();
+            } catch (\LogicException $e) {
+                $this->markTestSkipped('Guessing the mime type is not possible');
+            }
+        }
+
+        $this->validator->validate($file, new File($options));
+
+        $this->buildViolation('myMessage')
+            ->setParameters($parameters + [
+                '{{ file }}' => '"originalName.txt"',
+                '{{ name }}' => '"originalName.txt"',
+            ])
+            ->setCode($code)
+            ->assertRaised();
+    }
+
+    public static function provideUploadedFileViolations(): iterable
+    {
+        yield 'empty' => [['disallowEmptyMessage' => 'myMessage'], '', File::EMPTY_ERROR, []];
+
+        yield 'too large' => [['maxSize' => 10, 'maxSizeMessage' => 'myMessage'], '01234567890', File::TOO_LARGE_ERROR, [
+            '{{ size }}' => '11',
+            '{{ limit }}' => '10',
+            '{{ suffix }}' => 'bytes',
+        ]];
+
+        yield 'mime type' => [['mimeTypes' => ['image/gif'], 'mimeTypesMessage' => 'myMessage'], '01234567890', File::INVALID_MIME_TYPE_ERROR, [
+            '{{ type }}' => '"text/plain"',
+            '{{ types }}' => '"image/gif"',
+        ]];
+    }
+
+    public function testUploadedFileNotFoundUsesClientOriginalName()
+    {
+        $file = new UploadedFile($this->path, 'originalName.txt', null, null, true);
+        unlink($this->path);
+
+        $this->validator->validate($file, new File(['notFoundMessage' => 'myMessage']));
+
+        $this->buildViolation('myMessage')
+            ->setParameter('{{ file }}', '"originalName.txt"')
+            ->setCode(File::NOT_FOUND_ERROR)
+            ->assertRaised();
+    }
+
+    /**
      * @dataProvider uploadedFileErrorProvider
      */
     public function testUploadedFileError($error, $message, array $params = [], $maxSize = null)

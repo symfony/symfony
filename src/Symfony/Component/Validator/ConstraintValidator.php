@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Validator;
 
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
@@ -105,7 +106,8 @@ abstract class ConstraintValidator implements ConstraintValidatorInterface
 
         if (\is_object($value)) {
             if (($format & self::OBJECT_TO_STRING) && method_exists($value, '__toString')) {
-                return $value->__toString();
+                // show the client name of an uploaded file, not the path of its temporary file
+                return $value instanceof UploadedFile ? $value->getClientOriginalName() : $value->__toString();
             }
 
             return 'object';

@@ -63,6 +63,24 @@ class ExpressionLanguageTest extends TestCase
         }
     }
 
+    public function testCurrentUserIsNotShortCircuitedWhenCompiled()
+    {
+        $expression = 'not current_user().isEnabled()';
+        $file = tempnam(sys_get_temp_dir(), 'sf_compiled_expressions_');
+        file_put_contents($file, (new CompiledExpressionLanguage(new ExpressionLanguage()))->dumpCompiled([$expression]));
+
+        try {
+            $expressionLanguage = new CompiledExpressionLanguage(new ExpressionLanguage(), $file);
+
+            $this->expectException(\Error::class);
+            $this->expectExceptionMessage('Call to a member function isEnabled() on null');
+
+            $expressionLanguage->evaluate($expression, ['token' => null]);
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function testConstantFunctionAllowsAnyConstant()
     {
         $this->assertSame(\PHP_VERSION, (new ExpressionLanguage())->evaluate('constant("PHP_VERSION")'));
@@ -108,6 +126,17 @@ class ExpressionLanguageTest extends TestCase
             [$recentlyAuthenticatedToken, 'is_recently_authenticated()', true],
             [$recentlyAuthenticatedToken, 'is_fully_authenticated()', true],
             [$recentlyAuthenticatedToken, 'is_very_recently_authenticated()', true],
+
+            [$noToken, 'not is_fully_authenticated()', true],
+            [$rememberMeToken, 'not is_fully_authenticated()', true],
+            [$rememberMeToken, "not (is_granted('ROLE_FOO') or not is_fully_authenticated())", false],
+            [$usernamePasswordToken, "not (is_granted('ROLE_FOO') or not is_fully_authenticated())", true],
+            [$rememberMeToken, 'not is_remember_me()', false],
+            [$usernamePasswordToken, 'not is_remember_me()', true],
+            [$rememberMeToken, 'true !== is_remember_me()', false],
+            [$usernamePasswordToken, 'true !== is_remember_me()', true],
+            [$usernamePasswordToken, 'not is_recently_authenticated()', true],
+            [$usernamePasswordToken, 'not is_very_recently_authenticated()', true],
         ];
     }
 }

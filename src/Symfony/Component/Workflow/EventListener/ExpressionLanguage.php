@@ -28,7 +28,7 @@ class ExpressionLanguage extends BaseExpressionLanguage
 
         $this->register('is_granted', static fn ($attributes, $object = 'null') => \sprintf('$auth_checker->isGranted(%s, %s)', $attributes, $object), static fn (array $variables, $attributes, $object = null) => $variables['auth_checker']->isGranted($attributes, $object));
 
-        $this->register('is_valid', static fn ($object = 'null', $groups = 'null') => \sprintf('0 === count($validator->validate(%s, null, %s))', $object, $groups), static function (array $variables, $object = null, $groups = null) {
+        $this->register('is_valid', static fn ($object = 'null', $groups = 'null') => \sprintf('(0 === count($validator->validate(%s, null, %s)))', $object, $groups), static function (array $variables, $object = null, $groups = null) {
             if (!$variables['validator'] instanceof ValidatorInterface) {
                 throw new RuntimeException('"is_valid" cannot be used as the Validator component is not installed. Try running "composer require symfony/validator".');
             }

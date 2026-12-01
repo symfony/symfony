@@ -675,6 +675,42 @@ class ImageValidatorTest extends ConstraintValidatorTestCase
         ];
     }
 
+    #[DataProvider('provideSvgWithLongNumbers')]
+    public function testSvgSizeIsReadAfterLongNumbers(string $svg)
+    {
+        $path = tempnam(sys_get_temp_dir(), 'sf_svg_');
+        file_put_contents($path, $svg);
+
+        // a pattern that scans a run of digits once per digit of the run exceeds a low limit
+        $backtrackLimit = ini_set('pcre.backtrack_limit', '1000');
+
+        try {
+            $this->validator->validate($path, new Image(allowLandscape: false, allowLandscapeMessage: 'myMessage'));
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+            unlink($path);
+        }
+
+        $this->buildViolation('myMessage')
+            ->setParameters([
+                '{{ width }}' => 100,
+                '{{ height }}' => 50,
+            ])
+            ->setCode(Image::LANDSCAPE_NOT_ALLOWED_ERROR)
+            ->assertRaised();
+    }
+
+    public static function provideSvgWithLongNumbers(): iterable
+    {
+        $digits = str_repeat('1', 500);
+        $decimal = str_repeat('1', 250).'.'.str_repeat('1', 250);
+
+        yield 'width' => ['<svg width="'.$digits.'x"><svg width="100" height="50"/></svg>'];
+        yield 'height' => ['<svg height="'.$digits.'x"><svg width="100" height="50"/></svg>'];
+        yield 'decimal width' => ['<svg width="'.$decimal.'x"><svg width="100" height="50"/></svg>'];
+        yield 'viewBox' => ['<svg viewBox="0 0 '.$digits.'x 1"><svg viewBox="0 0 100 50"/></svg>'];
+    }
+
     #[DataProvider('provideSvgWithoutViolation')]
     public function testSvgWithoutViolation(string $image, Image $constraint)
     {
@@ -709,6 +745,30 @@ class ImageValidatorTest extends ConstraintValidatorTestCase
             __DIR__.'/Fixtures/test_square.svg',
             new Image(maxRatio: 1, maxRatioMessage: 'myMessage'),
         ];
+    }
+
+    public function testSvgSizeIsReadAfterATagThatIsNotClosed()
+    {
+        $path = tempnam(sys_get_temp_dir(), 'sf_svg_');
+        file_put_contents($path, '<svg'.str_repeat(' width="1" height="1" viewBox="0 0 1 1"', 500).'<svg width="100" height="50"/>');
+
+        // a pattern that scans the rest of the tag once per attribute exceeds a low limit
+        $backtrackLimit = ini_set('pcre.backtrack_limit', '1000');
+
+        try {
+            $this->validator->validate($path, new Image(allowLandscape: false, allowLandscapeMessage: 'myMessage'));
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+            unlink($path);
+        }
+
+        $this->buildViolation('myMessage')
+            ->setParameters([
+                '{{ width }}' => 100,
+                '{{ height }}' => 50,
+            ])
+            ->setCode(Image::LANDSCAPE_NOT_ALLOWED_ERROR)
+            ->assertRaised();
     }
 
     #[DataProvider('providerValidExtension')]

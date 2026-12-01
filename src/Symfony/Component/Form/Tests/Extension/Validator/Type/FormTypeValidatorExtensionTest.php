@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Form\Tests\Extension\Validator\Type;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\Validator\Constraints\Form as FormConstraint;
@@ -336,6 +337,34 @@ class FormTypeValidatorExtensionTest extends BaseValidatorExtensionTestCase
         $this->assertCount(0, $form->get('1')->getErrors());
         $this->assertSame('cc', $form->get('2')->getData());
         $this->assertCount(1, $form->get('2')->getErrors());
+    }
+
+    #[DataProvider('provideRenumberedKeepAsListSubmissions')]
+    public function testCollectionTypeKeepAsListValidatesTheRenumberedEntries(array $initialData, array $options, array $submittedData)
+    {
+        $form = Forms::createFormFactoryBuilder()
+            ->addExtension(new ValidatorExtension(Validation::createValidator()))
+            ->getFormFactory()
+            ->create(CollectionTypeTest::TESTED_TYPE, $initialData, [
+                'entry_type' => TextTypeTest::TESTED_TYPE,
+                'entry_options' => ['constraints' => [new Length(max: 1)]],
+                'keep_as_list' => true,
+            ] + $options);
+
+        $form->submit($submittedData);
+
+        $this->assertSame(['zz'], $form->getData());
+        $this->assertTrue($form->get('0')->isSubmitted());
+        $this->assertFalse($form->isValid());
+        $this->assertCount(1, $form->get('0')->getErrors());
+    }
+
+    public static function provideRenumberedKeepAsListSubmissions(): iterable
+    {
+        yield 'added at another index' => [[], ['allow_add' => true], [1 => 'zz']];
+        yield 'after a deleted entry' => [['a', 'b'], ['allow_delete' => true], [1 => 'zz']];
+        yield 'after a deleted empty entry' => [[], ['allow_add' => true, 'delete_empty' => true], ['', 'zz']];
+        yield 'initial data that is not a list' => [[1 => 'a'], [], [1 => 'zz']];
     }
 
     public function testCollectionTypeKeepAsListOptionTrue()

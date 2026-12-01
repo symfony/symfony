@@ -14,10 +14,12 @@ namespace Symfony\Component\Form\Extension\Core\EventListener;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Form\Event\PostSetDataEvent;
 use Symfony\Component\Form\Exception\UnexpectedTypeException;
+use Symfony\Component\Form\Form;
 use Symfony\Component\Form\FormConfigBuilder;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
 use Symfony\Component\Form\FormInterface;
+use Symfony\Component\PropertyAccess\PropertyPath;
 
 /**
  * Resize a collection form element based on the data sent from the client.
@@ -236,7 +238,7 @@ class ResizeFormListener implements EventSubscriberInterface
             }
             $index = 0;
             foreach ($form as $child) {
-                // only the entries from the first misplaced entry are re-added, so that the previous entries stay submitted and validated
+                // only the entries from the first misplaced entry are renumbered, the previous entries are left untouched
                 if ($formReindex || $child->getName() !== (string) $index) {
                     $formReindex[$index] = $child;
                 }
@@ -246,6 +248,13 @@ class ResizeFormListener implements EventSubscriberInterface
                 $form->remove($child->getName());
             }
             foreach ($formReindex as $index => $child) {
+                if ($form instanceof Form && $child instanceof Form) {
+                    // the entry is renamed rather than replaced by a new form, which would be neither submitted nor validated
+                    $form->addRenamed($child, (string) $index, new PropertyPath('['.$index.']'));
+
+                    continue;
+                }
+
                 $form->add($index, $this->type, array_replace([
                     'property_path' => '['.$index.']',
                 ], $this->options, ['data' => $child->getData()]));

@@ -857,4 +857,49 @@ class CollectionTypeTest extends BaseTypeTestCase
         $this->assertSame(['new'], $form->getData());
         $this->assertSame([0 => 'extra'], $form->getExtraData());
     }
+
+    public function testKeepAsListKeepsTheTransformationErrorsOfTheRenumberedEntries()
+    {
+        $form = $this->factory->create(static::TESTED_TYPE, [], [
+            'entry_type' => IntegerType::class,
+            'allow_add' => true,
+            'keep_as_list' => true,
+        ]);
+
+        $form->submit([1 => 'not a number']);
+
+        $this->assertSame([null], $form->getData());
+        $this->assertTrue($form->get('0')->isSubmitted());
+        $this->assertFalse($form->get('0')->isSynchronized());
+    }
+
+    public function testKeepAsListSubmitsTheMissingFieldsOfTheRenumberedEntries()
+    {
+        $form = $this->factory->create(static::TESTED_TYPE, [], [
+            'entry_type' => AuthorType::class,
+            'allow_add' => true,
+            'keep_as_list' => true,
+        ]);
+
+        $form->submit([1 => ['firstName' => 'Bernhard', 'extra' => 'foo']]);
+
+        $this->assertEquals([new Author('Bernhard')], $form->getData());
+        $this->assertTrue($form->get('0')->get('lastName')->isSubmitted());
+        $this->assertSame(['extra' => 'foo'], $form->get('0')->getExtraData());
+    }
+
+    public function testKeepAsListKeepsTheMissingFieldsOfTheRenumberedEntriesWithoutClearingThem()
+    {
+        $form = $this->factory->create(static::TESTED_TYPE, [new Author('a', 'b'), new Author('c', 'd')], [
+            'entry_type' => AuthorType::class,
+            'allow_delete' => true,
+            'keep_as_list' => true,
+        ]);
+
+        $form->submit([1 => ['firstName' => 'Bernhard']], false);
+
+        $this->assertEquals([new Author('Bernhard', 'd')], $form->getData());
+        $this->assertTrue($form->get('0')->get('firstName')->isSubmitted());
+        $this->assertFalse($form->get('0')->get('lastName')->isSubmitted());
+    }
 }

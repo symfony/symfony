@@ -793,6 +793,25 @@ class Form implements \IteratorAggregate, FormInterface, ClearableErrorsInterfac
         return $this;
     }
 
+    /**
+     * Adds back a submitted child that was removed from this form, under another name and property path.
+     *
+     * @internal
+     */
+    public function addRenamed(self $child, string $name, PropertyPathInterface $propertyPath): static
+    {
+        if ($this->submitted) {
+            throw new AlreadySubmittedException('You cannot add children to a submitted form.');
+        }
+
+        $child->name = $name;
+        $child->propertyPath = $propertyPath;
+        $child->parent = $this;
+        $this->children[$name] = $child;
+
+        return $this;
+    }
+
     public function has(string $name): bool
     {
         return isset($this->children[$name]);

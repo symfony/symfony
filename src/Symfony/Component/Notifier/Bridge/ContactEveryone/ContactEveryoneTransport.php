@@ -19,6 +19,7 @@ use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -87,16 +88,20 @@ final class ContactEveryoneTransport extends AbstractTransport
 
         try {
             $statusCode = $response->getStatusCode();
+            $result = $response->getContent(false);
         } catch (TransportExceptionInterface $e) {
-            throw new TransportException('Could not reach the remote Contact Everyone server.', $response, 0, $e);
+            throw new TransportException('Could not reach the remote Contact Everyone server.', $response);
         }
 
         if (200 !== $statusCode) {
-            $error = $response->toArray(false);
+            try {
+                $error = $response->toArray(false);
+            } catch (DecodingExceptionInterface|TransportExceptionInterface $e) {
+                throw new TransportException('Unable to send the Contact Everyone message: Invalid response.', $response, $statusCode);
+            }
+
             throw new TransportException(\sprintf('Unable to send the Contact Everyone message with following error: "%s". For further details, please check this logId: "%s".', $error['message'], $error['logId']), $response);
         }
-
-        $result = $response->getContent(false);
 
         $sentMessage = new SentMessage($message, (string) $this);
         $sentMessage->setMessageId($result ?? '');

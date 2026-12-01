@@ -82,4 +82,28 @@ final class KazInfoTehTransportTest extends TransportTestCase
 
         $transport->send($message);
     }
+
+    /**
+     * @dataProvider sendFailureProvider
+     */
+    public function testSendFailureDoesNotExposeCredentials($response)
+    {
+        $transport = (new KazInfoTehTransport('username', 'secretPassword', 'sender', new MockHttpClient($response)))->setHost('test.host');
+
+        try {
+            $transport->send(new SmsMessage('77000000000', 'testMessage'));
+            $this->fail('The transport should have thrown.');
+        } catch (TransportException $e) {
+            do {
+                $this->assertStringNotContainsString('secretPassword', $e->getMessage());
+            } while ($e = $e->getPrevious());
+        }
+    }
+
+    public static function sendFailureProvider(): iterable
+    {
+        yield 'unreachable server' => [static fn (string $method, string $url): MockResponse => new MockResponse('', ['error' => \sprintf('Could not resolve host for "%s".', $url)])];
+        yield 'error body read failure' => [new MockResponse((static function () { yield ''; })(), ['http_code' => 500])];
+        yield 'success body read failure' => [new MockResponse((static function () { yield ''; })(), ['http_code' => 200])];
+    }
 }

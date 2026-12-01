@@ -100,6 +100,11 @@ class ArrayNodeDefinition extends NodeDefinition implements ParentNodeDefinition
         // arrays are accepted anyway, so they do not replace the types declared by the normalization closures
         $this->allowedTypes = array_values(array_diff($allowedTypes, [ExprBuilder::TYPE_ARRAY]));
 
+        if (null === $key && $this->allowedTypes) {
+            // scalars are wrapped into a list of one item, which tells JsonSchemaDumper that a list of them is valid too
+            $this->attribute('wraps_scalars_into_list', $this->allowedTypes);
+        }
+
         foreach ($allowedTypes as $type) {
             if (ExprBuilder::TYPE_ARRAY === $type) {
                 $this->attribute('wraps_arrays_into', $key ?? throw new \InvalidArgumentException('Wrapping arrays requires the name of the child to wrap them into.'));

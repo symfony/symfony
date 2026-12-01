@@ -94,6 +94,82 @@ class ConfigurationTest extends TestCase
         $this->process(['default_options' => ['retry_failed' => ['enabled' => false, 'base_uris' => ['http://example.com']]]]);
     }
 
+    public function testRetryFailedHttpCodesAcceptsTheDocumentedForms()
+    {
+        $expected = [
+            0 => ['methods' => ['GET', 'HEAD']],
+            429 => ['methods' => []],
+            500 => ['methods' => ['GET', 'HEAD']],
+        ];
+
+        $this->assertSame($expected, $this->process([
+            'default_options' => [
+                'retry_failed' => [
+                    'http_codes' => [
+                        0 => ['GET', 'HEAD'],
+                        429 => true,
+                        500 => ['GET', 'HEAD'],
+                    ],
+                ],
+            ],
+        ])['default_options']['retry_failed']['http_codes']);
+
+        $this->assertSame([
+            429 => ['methods' => []],
+            500 => ['methods' => []],
+        ], $this->process([
+            'default_options' => [
+                'retry_failed' => [
+                    'http_codes' => [429, 500],
+                ],
+            ],
+        ])['default_options']['retry_failed']['http_codes']);
+
+        $this->assertSame([
+            429 => ['methods' => ['GET']],
+        ], $this->process([
+            'default_options' => [
+                'retry_failed' => [
+                    'http_codes' => [
+                        ['code' => 429, 'methods' => ['GET']],
+                    ],
+                ],
+            ],
+        ])['default_options']['retry_failed']['http_codes']);
+    }
+
+    public function testRetryFailedHttpCodesRejectsATypoOnAnExplicitItem()
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Unrecognized option "typo" under "http_client.default_options.retry_failed.http_codes.429"');
+
+        $this->process([
+            'default_options' => [
+                'retry_failed' => [
+                    'http_codes' => [
+                        ['code' => 429, 'typo' => 'GET'],
+                    ],
+                ],
+            ],
+        ]);
+    }
+
+    public function testRetryFailedHttpCodesRejectsAValueKeyOnAnExplicitItem()
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Invalid type for path "http_client.default_options.retry_failed.http_codes.429". Expected "array", but got "int"');
+
+        $this->process([
+            'default_options' => [
+                'retry_failed' => [
+                    'http_codes' => [
+                        ['code' => 429, 'value' => 500],
+                    ],
+                ],
+            ],
+        ]);
+    }
+
     private function process(mixed ...$configs): array
     {
         return new Processor()->processConfiguration(new Configuration(new HttpClientBundle(), null, 'http_client'), $configs);

@@ -89,6 +89,14 @@ On Google Cloud, the owner of a key can allow your service account to use it wit
 Authenticate the value separately, as described above, when this matters.
 Envelopes that refer to a data key store don't have this problem, because the store checks every stored key with a secret.
 
+Most backends wrap a data key the way they encrypt a value.
+`decrypt()` then returns a wrapped data key, and `unwrapDataKey()` accepts a value that `encrypt()` wrote.
+This is the case of `OpenSslKms`, `SodiumKms`, `SealedBoxKms`, AWS KMS, Google Cloud KMS, HashiCorp Vault Transit, KMIP and Scaleway Key Manager, and of the members of a `CompositeKms` after the first.
+To keep direct mode apart, pass an AAD to each direct `encrypt()` and `decrypt()`.
+Or use a separate master key, and name it when decrypting instead of reading it from the database.
+`bind_wrapping_context` does the same for the keys of a data key store, where the backend accepts an AAD.
+Self-contained envelopes wrap their data key without one.
+
 Searching an encrypted column
 -----------------------------
 

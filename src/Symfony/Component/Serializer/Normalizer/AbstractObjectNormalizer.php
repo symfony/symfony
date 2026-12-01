@@ -424,11 +424,18 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
 
             // A type property is read to pick the class, but it's written only when the metadata of the class allows it
             $groups = $this->getGroups($context);
+            $ignoredGroups = $this->getIgnoredGroups($context);
+            // as in getAllowedAttributes(), ignoring a synthesized group excludes the ungrouped attributes
+            $defaultGroups = ($context[self::ENABLE_DEFAULT_GROUPS] ?? $this->defaultContext[self::ENABLE_DEFAULT_GROUPS] ?? false) ? ['Default', (false !== $nsSep = strrpos($mappedClass, '\\')) ? substr($mappedClass, $nsSep + 1) : $mappedClass] : [];
 
             foreach ($typeProperties as $typeProperty) {
                 $attributeMetadata = $this->getAttributeMetadata($mappedClass, $typeProperty);
 
-                if ($attributeMetadata && ($attributeMetadata->isIgnored() || ($groups && $attributeMetadata->getGroups() && !array_intersect(array_merge($attributeMetadata->getGroups(), ['*']), $groups)))) {
+                if ($attributeMetadata && (
+                    $attributeMetadata->isIgnored()
+                    || ($ignoredGroups && array_intersect($attributeMetadata->getGroups() ?: $defaultGroups, $ignoredGroups))
+                    || ($groups && $attributeMetadata->getGroups() && !array_intersect(array_merge($attributeMetadata->getGroups(), ['*']), $groups))
+                )) {
                     $excludedTypeProperties[$typeProperty] = true;
                 }
             }

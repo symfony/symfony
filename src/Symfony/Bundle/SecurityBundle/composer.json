@@ -26,7 +26,7 @@
         "symfony/http-foundation": "^5.4.56|^6.4.50",
         "symfony/password-hasher": "^5.3|^6.0",
         "symfony/polyfill-php80": "^1.16",
-        "symfony/security-core": "^5.4|^6.0",
+        "symfony/security-core": "^5.4.59|^6.4.53",
         "symfony/security-csrf": "^4.4|^5.0|^6.0",
         "symfony/security-guard": "^5.4.57",
         "symfony/security-http": "^5.4.59|^6.4.53",

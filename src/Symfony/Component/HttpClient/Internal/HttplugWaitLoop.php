@@ -17,6 +17,7 @@ use Psr\Http\Message\RequestInterface as Psr7RequestInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface as Psr7ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\Response\StreamableInterface;
 use Symfony\Component\HttpClient\Response\StreamWrapper;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
@@ -78,8 +79,9 @@ final class HttplugWaitLoop
                     }
 
                     if ([, $promise] = $this->promisePool[$response] ?? null) {
+                        $psrResponse = self::createPsr7Response($this->responseFactory, $this->streamFactory, $this->client, $response, true);
                         unset($this->promisePool[$response]);
-                        $promise->resolve(self::createPsr7Response($this->responseFactory, $this->streamFactory, $this->client, $response, true));
+                        $promise->resolve($psrResponse);
                     }
                 } catch (\Exception $e) {
                     if ([$request, $promise] = $this->promisePool[$response] ?? null) {
@@ -114,6 +116,10 @@ final class HttplugWaitLoop
         return $count;
     }
 
+    /**
+     * Header values are validated one by one on the response that has no header yet,
+     * then each header name is added with a single call.
+     */
     public static function createPsr7Response(ResponseFactoryInterface $responseFactory, StreamFactoryInterface $streamFactory, HttpClientInterface $client, ResponseInterface $response, bool $buffer): Psr7ResponseInterface
     {
         $responseParameters = [$response->getStatusCode()];
@@ -124,16 +130,26 @@ final class HttplugWaitLoop
             }
         }
 
+        if (1000 < \count($response->getHeaders(false))) {
+            throw new TransportException('The response has more than 1000 headers.');
+        }
+
         $psrResponse = $responseFactory->createResponse(...$responseParameters);
+        $headers = [];
 
         foreach ($response->getHeaders(false) as $name => $values) {
             foreach ($values as $value) {
                 try {
-                    $psrResponse = $psrResponse->withAddedHeader($name, $value);
+                    $psrResponse->withAddedHeader($name, $value);
+                    $headers[$name][] = $value;
                 } catch (\InvalidArgumentException $e) {
                     // ignore invalid header
                 }
             }
+        }
+
+        foreach ($headers as $name => $values) {
+            $psrResponse = $psrResponse->withAddedHeader($name, $values);
         }
 
         if ($response instanceof StreamableInterface) {

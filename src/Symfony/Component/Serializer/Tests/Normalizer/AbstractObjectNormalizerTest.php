@@ -982,6 +982,52 @@ class AbstractObjectNormalizerTest extends TestCase
         yield [GetSetMethodNormalizer::class];
     }
 
+    /**
+     * @dataProvider provideNormalizersWritingCaseVariants
+     */
+    public function testAttributeContextAppliesToOtherSpellingsOfTheAttribute(AbstractObjectNormalizer $normalizer, array $keys)
+    {
+        $serializer = new Serializer([$normalizer]);
+
+        foreach ($keys as $key) {
+            $order = $serializer->denormalize([$key => ['name' => 'Alice', 'vip' => true]], OrderWithCustomerContext::class);
+
+            $this->assertSame('Alice', $order->getCustomer()->getName(), $key);
+            $this->assertFalse($order->getCustomer()->isVip(), $key);
+        }
+    }
+
+    /**
+     * @dataProvider provideNormalizersWritingOtherSpellingsOfName
+     */
+    public function testCallbacksApplyToOtherSpellingsOfTheAttribute(AbstractObjectNormalizer $normalizer, array $keys)
+    {
+        $context = [AbstractNormalizer::CALLBACKS => ['name' => static function (string $name): string {
+            return strtolower($name);
+        }]];
+
+        foreach ($keys as $key) {
+            $customer = $normalizer->denormalize([$key => 'ALICE'], CustomerWithWriteGroups::class, null, $context);
+
+            $this->assertSame('alice', $customer->getName(), $key);
+        }
+    }
+
+    public static function provideNormalizersWritingCaseVariants(): iterable
+    {
+        $classMetadataFactory = new ClassMetadataFactory(new AnnotationLoader(new AnnotationReader()));
+        $typeExtractor = new ReflectionExtractor();
+
+        yield [new ObjectNormalizer($classMetadataFactory, null, null, $typeExtractor), ['customer', 'Customer', 'CUSTOMER']];
+        yield [new GetSetMethodNormalizer($classMetadataFactory, null, $typeExtractor), ['customer', 'Customer', 'CUSTOMER']];
+    }
+
+    public static function provideNormalizersWritingOtherSpellingsOfName(): iterable
+    {
+        yield [new ObjectNormalizer(), ['name', 'Name', 'na_me']];
+        yield [new GetSetMethodNormalizer(), ['name', 'Name']];
+    }
+
     public function testCollectionItemsShareTheSameCacheKey()
     {
         $nameConverter = new class() implements NameConverterInterface {
@@ -1790,5 +1836,56 @@ class ParentKeepingChildGroups
     public function getChild(): ChildWithGroups
     {
         return $this->child;
+    }
+}
+
+class OrderWithCustomerContext
+{
+    /**
+     * @Context(denormalizationContext={"groups"={"customer:write"}})
+     */
+    private $customer;
+
+    public function getCustomer(): ?CustomerWithWriteGroups
+    {
+        return $this->customer;
+    }
+
+    public function setCustomer(?CustomerWithWriteGroups $customer): void
+    {
+        $this->customer = $customer;
+    }
+}
+
+class CustomerWithWriteGroups
+{
+    /**
+     * @Groups({"customer:write"})
+     */
+    private $name = '';
+
+    /**
+     * @Groups({"admin:write"})
+     */
+    private $vip = false;
+
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
+    public function setName(string $name): void
+    {
+        $this->name = $name;
+    }
+
+    public function isVip(): bool
+    {
+        return $this->vip;
+    }
+
+    public function setVip(bool $vip): void
+    {
+        $this->vip = $vip;
     }
 }

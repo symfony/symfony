@@ -22,6 +22,7 @@ use Symfony\Component\AssetMapper\ImportMap\ImportMapEntries;
 use Symfony\Component\AssetMapper\ImportMap\ImportMapEntry;
 use Symfony\Component\AssetMapper\ImportMap\ImportMapType;
 use Symfony\Component\AssetMapper\ImportMap\ImportMapUpdateChecker;
+use Symfony\Component\AssetMapper\ImportMap\ImportMapUpdateTarget;
 use Symfony\Component\AssetMapper\ImportMap\PackageUpdateInfo;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -116,6 +117,101 @@ class ImportMapUpdateCheckerTest extends TestCase
                 'up-to-date'
             ),
         ], $updates);
+    }
+
+    #[DataProvider('provideUpdateTargets')]
+    public function testGetAvailableUpdatesWithTarget(string $version, ImportMapUpdateTarget $target, string $expectedVersion)
+    {
+        $this->importMapConfigReader->method('getEntries')->willReturn(new ImportMapEntries([
+            self::createRemoteEntry('example', $version),
+        ]));
+
+        $httpClient = new MockHttpClient(new JsonMockResponse([
+            'dist-tags' => ['latest' => '2.0.0'],
+            'versions' => array_fill_keys(['0.0.3', '0.0.4', '0.4.2', '0.4.3', '0.5.0', '1.2.3', '1.2.4', '1.2.10', '1.3.0', '1.9.0', '1.9.9-rc.1', '2.0.0', '2.1.0-rc.1', '9.0.0'], []),
+        ]));
+        $checker = new ImportMapUpdateChecker($this->importMapConfigReader, $httpClient);
+        $updates = $checker->getAvailableUpdates([], $target);
+
+        $this->assertSame($expectedVersion, $updates['example']->latestVersion);
+        $this->assertSame($version !== $expectedVersion, $updates['example']->hasUpdate());
+        $this->assertNull($updates['example']->withheldVersion);
+    }
+
+    public static function provideUpdateTargets(): iterable
+    {
+        yield 'patch' => ['1.2.3', ImportMapUpdateTarget::PATCH, '1.2.10'];
+        yield 'minor' => ['1.2.3', ImportMapUpdateTarget::MINOR, '1.9.0'];
+        yield 'major' => ['1.2.3', ImportMapUpdateTarget::MAJOR, '2.0.0'];
+        yield 'compatible' => ['1.2.3', ImportMapUpdateTarget::COMPATIBLE, '1.9.0'];
+        yield 'zero major patch' => ['0.4.2', ImportMapUpdateTarget::PATCH, '0.4.3'];
+        yield 'zero major minor' => ['0.4.2', ImportMapUpdateTarget::MINOR, '0.5.0'];
+        yield 'zero major compatible' => ['0.4.2', ImportMapUpdateTarget::COMPATIBLE, '0.4.3'];
+        yield 'zero minor patch' => ['0.0.3', ImportMapUpdateTarget::PATCH, '0.0.4'];
+        yield 'zero minor minor' => ['0.0.3', ImportMapUpdateTarget::MINOR, '0.5.0'];
+        yield 'zero minor compatible' => ['0.0.3', ImportMapUpdateTarget::COMPATIBLE, '0.0.3'];
+        yield 'no matching update' => ['1.9.0', ImportMapUpdateTarget::PATCH, '1.9.0'];
+        yield 'no downgrade' => ['3.0.0', ImportMapUpdateTarget::MINOR, '3.0.0'];
+        yield 'prerelease to stable' => ['1.2.3-beta.1', ImportMapUpdateTarget::PATCH, '1.2.10'];
+        yield 'build metadata' => ['1.2.3+build.1', ImportMapUpdateTarget::COMPATIBLE, '1.9.0'];
+    }
+
+    #[TestWith([ImportMapUpdateTarget::PATCH])]
+    #[TestWith([ImportMapUpdateTarget::MINOR])]
+    #[TestWith([ImportMapUpdateTarget::COMPATIBLE])]
+    public function testUpdateTargetAllowsPrereleasesOfTheInstalledVersion(ImportMapUpdateTarget $target)
+    {
+        $this->importMapConfigReader->method('getEntries')->willReturn(new ImportMapEntries([
+            self::createRemoteEntry('example', '2.0.0-beta.3'),
+        ]));
+
+        $checker = new ImportMapUpdateChecker($this->importMapConfigReader, new MockHttpClient(new JsonMockResponse([
+            'dist-tags' => ['latest' => '2.0.0-beta.4'],
+            'versions' => array_fill_keys(['1.9.0', '2.0.0-beta.3', '2.0.0-beta.4'], []),
+        ])));
+        $updates = $checker->getAvailableUpdates([], $target);
+
+        $this->assertSame('2.0.0-beta.4', $updates['example']->latestVersion);
+    }
+
+    public function testUpdateTargetHonorsMinimumReleaseAge()
+    {
+        $this->importMapConfigReader->method('getEntries')->willReturn(new ImportMapEntries([
+            self::createRemoteEntry('example', '1.2.3'),
+        ]));
+
+        $httpClient = new MockHttpClient(new JsonMockResponse([
+            'dist-tags' => ['latest' => '2.0.0'],
+            'versions' => array_fill_keys(['1.2.3', '1.2.4', '1.2.5', '1.3.0', '2.0.0'], []),
+            'time' => [
+                '1.2.3' => '2025-12-01T00:00:00Z',
+                '1.2.4' => '2026-01-10T00:00:00Z',
+                '1.2.5' => '2026-01-19T00:00:00Z',
+                '1.3.0' => '2026-01-10T00:00:00Z',
+                '2.0.0' => '2026-01-10T00:00:00Z',
+            ],
+        ]));
+        $checker = new ImportMapUpdateChecker($this->importMapConfigReader, $httpClient, new MockClock(self::NOW), self::SEVEN_DAYS_IN_SECONDS);
+        $updates = $checker->getAvailableUpdates([], ImportMapUpdateTarget::PATCH);
+
+        $this->assertSame('1.2.4', $updates['example']->latestVersion);
+        $this->assertSame('1.2.5', $updates['example']->withheldVersion);
+    }
+
+    public function testStringTargetDoesNotRequestMetadata()
+    {
+        $this->importMapConfigReader->method('getEntries')->willReturn(new ImportMapEntries());
+        $httpClient = new MockHttpClient();
+        $checker = new ImportMapUpdateChecker($this->importMapConfigReader, $httpClient);
+
+        $this->expectException(\TypeError::class);
+        $this->expectExceptionMessage('must be of type Symfony\Component\AssetMapper\ImportMap\ImportMapUpdateTarget, string given');
+
+        try {
+            $checker->getAvailableUpdates([], 'invalid');
+        } finally {
+            $this->assertSame(0, $httpClient->getRequestsCount());
+        }
     }
 
     #[TestWith([true])]

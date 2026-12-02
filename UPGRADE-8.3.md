@@ -151,6 +151,11 @@ Lock
 
    Tables on MySQL, Oracle and SQLite can be kept as they are, since their column can store timestamps until 2106 at least.
 
+Messenger
+---------
+
+ * The Doctrine transport table now has a nullable `acknowledged_at` column and includes it in the queue index. Update the schema with `messenger:setup-transports` or a Doctrine migration before running workers, including when `auto_setup` is enabled. Set the new `delete_after_ack` option to `false` to keep acknowledged messages in the table; these rows are excluded from receiving, listing and counting messages. Remove retained rows manually when they are no longer needed
+
 Validator
 ---------
 

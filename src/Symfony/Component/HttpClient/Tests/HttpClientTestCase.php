@@ -477,7 +477,8 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         $stream = $response->toStream(false);
 
         $this->assertSame(0, fseek($stream, 0, \SEEK_CUR));
-        $this->assertSame('<1>', fread($stream, 8192));
+        // Read 3 bytes only: a slow runner can receive "<1>" and "<2>" together
+        $this->assertSame('<1>', fread($stream, 3));
         $this->assertFalse(feof($stream));
         $this->assertSame('<2>', stream_get_contents($stream));
     }

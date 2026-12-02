@@ -121,6 +121,7 @@ class UnusedTagsPass implements CompilerPassInterface
         'security.expression_language_provider',
         'security.remember_me_handler',
         'security.voter',
+        'serializer',
         'serializer.encoder',
         'serializer.normalizer',
         'serializer.warmup_class_provider',

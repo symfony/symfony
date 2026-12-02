@@ -34,6 +34,7 @@ class MapQueryString extends ValueResolver
      * @param string|Expression|GroupSequence|GroupResolver|array<string>|null $validationGroups           The validation groups to use when validating the query string mapping
      * @param class-string                                                     $resolver                   The class name of the resolver to use
      * @param int                                                              $validationFailedStatusCode The HTTP code to return if the validation fails
+     * @param string|null                                                      $serializer                 The name of the serializer to use
      */
     public function __construct(
         public readonly array $serializationContext = [],
@@ -42,6 +43,7 @@ class MapQueryString extends ValueResolver
         public readonly int $validationFailedStatusCode = Response::HTTP_NOT_FOUND,
         public readonly ?string $key = null,
         public bool $mapWhenEmpty = false,
+        public readonly ?string $serializer = null,
     ) {
         parent::__construct($resolver);
     }

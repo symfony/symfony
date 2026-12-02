@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add the `$serializer` argument to `#[MapRequestPayload]`, `#[MapQueryString]` and `#[Serialize]` and the `$serializers` argument to `RequestPayloadValueResolver` and `SerializeControllerResultAttributeListener`
  * Deprecate setting the `debug.error_handler.throw_at` parameter to a bit field that throws only some PHP errors
 
 8.2

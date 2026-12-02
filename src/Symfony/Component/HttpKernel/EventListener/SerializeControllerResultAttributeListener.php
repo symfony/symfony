@@ -12,6 +12,7 @@
 namespace Symfony\Component\HttpKernel\EventListener;
 
 use Psr\Cache\CacheItemPoolInterface;
+use Psr\Container\ContainerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -29,6 +30,7 @@ use Symfony\Component\TypeInfo\Exception\UnsupportedException;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\TypeResolver\TypeResolver;
 use Symfony\Component\TypeInfo\TypeResolver\TypeResolverInterface;
+use Symfony\Contracts\Service\ServiceProviderInterface;
 
 /**
  * @author Konstantin Myakshin <molodchick@gmail.com>
@@ -41,6 +43,7 @@ final class SerializeControllerResultAttributeListener implements EventSubscribe
      * @param StreamWriterInterface|(\Closure(): ?StreamWriterInterface)|null   $streamWriter
      * @param TypeResolverInterface|(\Closure(): ?TypeResolverInterface)|null   $typeResolver
      * @param CacheItemPoolInterface|(\Closure(): ?CacheItemPoolInterface)|null $typeCache    The cache of the return types of controllers
+     * @param ContainerInterface|null                                           $serializers  A service locator of named serializers keyed by name
      */
     public function __construct(
         private SerializerInterface|\Closure|null $serializer,
@@ -48,6 +51,7 @@ final class SerializeControllerResultAttributeListener implements EventSubscribe
         private StreamWriterInterface|\Closure|null $streamWriter = null,
         private TypeResolverInterface|\Closure|null $typeResolver = null,
         private CacheItemPoolInterface|\Closure|null $typeCache = null,
+        private readonly ?ContainerInterface $serializers = null,
     ) {
     }
 
@@ -62,11 +66,14 @@ final class SerializeControllerResultAttributeListener implements EventSubscribe
             return;
         }
 
+        $serializer = null;
         if ($event->attribute->stream) {
             if (!self::resolve($this->streamWriter)) {
                 throw new \LogicException(\sprintf('The "symfony/json-streamer" component is required to use the "stream" option of the "#[%s]" attribute. Try running "composer require symfony/json-streamer".', Serialize::class));
             }
-        } elseif (!self::resolve($this->serializer)) {
+        } elseif (null !== $event->attribute->serializer) {
+            $serializer = $this->getSerializer($event->attribute->serializer);
+        } elseif (!$serializer = self::resolve($this->serializer)) {
             throw new \LogicException(\sprintf('The "symfony/serializer" component is required to use the "#[%s]" attribute. Try running "composer require symfony/serializer".', Serialize::class));
         }
 
@@ -92,7 +99,7 @@ final class SerializeControllerResultAttributeListener implements EventSubscribe
         }
 
         try {
-            $data = $this->serializer->serialize($controllerResult, $format, $event->attribute->context);
+            $data = $serializer->serialize($controllerResult, $format, $event->attribute->context);
         } catch (UnsupportedFormatException $exception) {
             throw new UnsupportedMediaTypeHttpException(\sprintf('Unsupported format "%s".', $format), $exception->getPrevious());
         }
@@ -201,5 +208,26 @@ final class SerializeControllerResultAttributeListener implements EventSubscribe
     private static function resolve(?object &$dependency): ?object
     {
         return $dependency instanceof \Closure ? $dependency = $dependency() : $dependency;
+    }
+
+    private function getSerializer(string $name): SerializerInterface
+    {
+        if (!$this->serializers?->has($name)) {
+            if (!self::resolve($this->serializer) && (!$this->serializers instanceof ServiceProviderInterface || !$this->serializers->getProvidedServices())) {
+                throw new \LogicException(\sprintf('The "symfony/serializer" component is required to use the "#[%s]" attribute. Try running "composer require symfony/serializer".', Serialize::class));
+            }
+
+            $availableSerializers = $this->serializers instanceof ServiceProviderInterface ? array_keys($this->serializers->getProvidedServices()) : [];
+
+            throw new \LogicException(\sprintf('Serializer "%s" does not exist. Did you forget to configure it?%s', $name, $availableSerializers ? \sprintf(' Available serializers: "%s".', implode('", "', $availableSerializers)) : ''));
+        }
+
+        $serializer = $this->serializers->get($name);
+
+        if (!$serializer instanceof SerializerInterface) {
+            throw new \LogicException(\sprintf('Serializer "%s" must implement "%s", "%s" given.', $name, SerializerInterface::class, get_debug_type($serializer)));
+        }
+
+        return $serializer;
     }
 }

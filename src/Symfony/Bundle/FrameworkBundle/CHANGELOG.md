@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add support for the `serializer` option of the `#[MapRequestPayload]`, `#[MapQueryString]` and `#[Serialize]` attributes
+
 8.2
 ---
 

@@ -20,6 +20,7 @@
         "composer/semver": "^3.0",
         "psr/log": "^1|^2|^3",
         "symfony/clock": "^7.4|^8.0",
+        "symfony/deprecation-contracts": "^2.5|^3",
         "symfony/filesystem": "^7.4|^8.0",
         "symfony/http-client": "^7.4|^8.0"
     },

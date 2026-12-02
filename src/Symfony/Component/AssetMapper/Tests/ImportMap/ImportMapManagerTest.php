@@ -22,6 +22,7 @@ use Symfony\Component\AssetMapper\ImportMap\ImportMapEntry;
 use Symfony\Component\AssetMapper\ImportMap\ImportMapManager;
 use Symfony\Component\AssetMapper\ImportMap\ImportMapType;
 use Symfony\Component\AssetMapper\ImportMap\ImportMapUpdateChecker;
+use Symfony\Component\AssetMapper\ImportMap\ImportMapUpdateTarget;
 use Symfony\Component\AssetMapper\ImportMap\PackageRequireOptions;
 use Symfony\Component\AssetMapper\ImportMap\PackageUpdateInfo;
 use Symfony\Component\AssetMapper\ImportMap\RemotePackageDownloader;
@@ -488,6 +489,47 @@ class ImportMapManagerTest extends TestCase
         ;
 
         $manager->update();
+    }
+
+    #[DataProvider('provideUpdateTargets')]
+    public function testUpdateUsesTargetWithoutMinimumReleaseAge(ImportMapUpdateTarget $target)
+    {
+        $this->packageResolver = $this->createMock(PackageResolverInterface::class);
+        $checker = $this->createMock(ImportMapUpdateChecker::class);
+        $manager = $this->createImportMapManager($checker);
+        $this->mockImportMap([
+            self::createRemoteEntry('bootstrap', '5.3.1'),
+            self::createRemoteEntry('lodash', '4.17.20'),
+        ]);
+
+        $checker->method('getMinimumReleaseAge')->willReturn(0);
+        $checker->expects($this->once())->method('getAvailableUpdates')->with(['bootstrap'], $target)->willReturn([
+            'bootstrap' => new PackageUpdateInfo('bootstrap', '5.3.1', '5.3.2', PackageUpdateInfo::UPDATE_TYPE_PATCH),
+        ]);
+
+        $this->packageResolver->expects($this->once())->method('resolvePackages')->with($this->callback(function (array $packages) {
+            $this->assertCount(1, $packages);
+            $this->assertSame('bootstrap', $packages[0]->packageModuleSpecifier);
+            $this->assertSame('5.3.2', $packages[0]->versionConstraint);
+
+            return true;
+        }))->willReturn([self::resolvedPackage('bootstrap', '5.3.2')]);
+
+        $this->configReader->expects($this->once())->method('writeEntries')->with($this->callback(function (ImportMapEntries $entries) {
+            $this->assertSame('5.3.2', $entries->get('bootstrap')->version);
+            $this->assertSame('4.17.20', $entries->get('lodash')->version);
+
+            return true;
+        }));
+
+        $manager->update(['bootstrap'], $target);
+    }
+
+    public static function provideUpdateTargets(): iterable
+    {
+        yield [ImportMapUpdateTarget::PATCH];
+        yield [ImportMapUpdateTarget::MINOR];
+        yield [ImportMapUpdateTarget::COMPATIBLE];
     }
 
     public function testUpdateKeepsCurrentVersionWhenMinimumReleaseAgeOnlyOffersADowngrade()

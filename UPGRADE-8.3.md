@@ -8,6 +8,15 @@ Read more about this in the [Symfony documentation](https://symfony.com/doc/8.3/
 
 If you're upgrading from a version below 8.2, follow the [8.2 upgrade guide](UPGRADE-8.2.md) first.
 
+AssetMapper
+-----------
+
+ * Passing no `--target` option to `importmap:update` is deprecated.
+   Pass `--target=major` to keep updating to the latest version, including major releases, or `--target=compatible` to adopt the Symfony 9.0 default.
+   The `compatible` target uses a Composer-style caret constraint based on each installed version: `1.2.3` is treated as `^1.2.3`, `0.2.3` as `^0.2.3`, and `0.0.3` as `^0.0.3`.
+   Use `--target=patch` to stay within the installed minor version, or `--target=minor` to stay within the installed major version.
+   The configured minimum release age applies to every target.
+
 Cache
 -----
 

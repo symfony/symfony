@@ -76,6 +76,10 @@ parameters:
         -
             message: '#^PHPDoc tag @param references unknown parameter\: \$shutdown$#'
             path: src/Symfony/*
+        # $target stays virtual for BC; its @param makes DebugClassLoader warn subclasses that omit it
+        -
+            message: '#^PHPDoc tag @param references unknown parameter\: \$target$#'
+            path: src/Symfony/Component/AssetMapper/ImportMap/ImportMapUpdateChecker.php
         # The deprecated HttpKernel wrapper keeps its parent class for BC.
         -
             identifier: class.extendsFinalByPhpDoc

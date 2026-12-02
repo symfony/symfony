@@ -30,23 +30,40 @@ class ConsumeRemoteEventHandler
 
     public function __invoke(ConsumeRemoteEventMessage $message): void
     {
-        if (!$this->consumers->has($message->getType())) {
-            throw new LogicException(\sprintf('Unable to find a consumer for message of type "%s".', $message->getType()));
+        $type = $message->getType();
+
+        if (!$this->consumers->has($type)) {
+            throw new LogicException(\sprintf('Unable to find a consumer for message of type "%s".', $type));
         }
-        $consumer = $this->consumers->get($message->getType());
+        $consumers = $this->consumers->get($type);
 
-        if (!$consumer instanceof ConsumerInterface) {
-            throw new LogicException(\sprintf('The consumer "%s" for message of type "%s" must implement "%s".', get_debug_type($consumer), $message->getType(), ConsumerInterface::class));
-        }
-
-        try {
-            $consumer->consume($message->getEvent());
-        } catch (UnhandledRemoteEventException $e) {
-            $this->dispatcher?->dispatch(new RemoteEventUnhandledEvent($message->getType(), $message->getEvent(), $e));
-
-            return;
+        // a single consumer is stored as-is, so that a locator built by hand keeps working;
+        // the instanceof check comes first because a consumer may itself be traversable
+        if ($consumers instanceof ConsumerInterface || !is_iterable($consumers)) {
+            $consumers = [$consumers];
         }
 
-        $this->dispatcher?->dispatch(new RemoteEventConsumedEvent($message->getType(), $message->getEvent()));
+        $found = false;
+        foreach ($consumers as $consumer) {
+            if (!$consumer instanceof ConsumerInterface) {
+                throw new LogicException(\sprintf('The consumer "%s" for message of type "%s" must implement "%s".', get_debug_type($consumer), $type, ConsumerInterface::class));
+            }
+
+            $found = true;
+
+            try {
+                $consumer->consume($message->getEvent());
+            } catch (UnhandledRemoteEventException $e) {
+                $this->dispatcher?->dispatch(new RemoteEventUnhandledEvent($type, $message->getEvent(), $e));
+
+                continue;
+            }
+
+            $this->dispatcher?->dispatch(new RemoteEventConsumedEvent($type, $message->getEvent()));
+        }
+
+        if (!$found) {
+            throw new LogicException(\sprintf('Unable to find a consumer for message of type "%s".', $type));
+        }
     }
 }

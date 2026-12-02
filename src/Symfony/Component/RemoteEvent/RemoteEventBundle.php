@@ -19,6 +19,7 @@ use Symfony\Component\DependencyInjection\Kernel\RequiredBundle;
 use Symfony\Component\DependencyInjection\Kernel\ServicesBundle;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\RemoteEvent\Attribute\AsRemoteEventConsumer;
+use Symfony\Component\RemoteEvent\DependencyInjection\RemoteEventPass;
 
 /**
  * Provides the services that dispatch remote events to their consumers.
@@ -29,6 +30,11 @@ class RemoteEventBundle extends AbstractBundle
     public function getPath(): string
     {
         return $this->path ??= __DIR__;
+    }
+
+    public function build(ContainerBuilder $container): void
+    {
+        $container->addCompilerPass(new RemoteEventPass());
     }
 
     public function configure(DefinitionConfigurator $definition): void
@@ -47,7 +53,10 @@ class RemoteEventBundle extends AbstractBundle
         $configurator->import('Resources/config/remote_event.php');
 
         $container->registerAttributeForAutoconfiguration(AsRemoteEventConsumer::class, static function (ChildDefinition $definition, AsRemoteEventConsumer $attribute): void {
-            $definition->addTag('remote_event.consumer', ['consumer' => $attribute->name]);
+            $definition->addTag('remote_event.consumer', [
+                'consumer' => $attribute->name,
+                'priority' => $attribute->priority,
+            ]);
         });
     }
 }

@@ -12,6 +12,7 @@
 namespace Symfony\Component\Form\Tests\DependencyInjection;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Resource\FileResource;
 use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
@@ -28,6 +29,8 @@ use Symfony\Component\Form\CacheWarmer\TypeInfoFormTypeGuesserCacheWarmer;
 use Symfony\Component\Form\Command\DebugCommand;
 use Symfony\Component\Form\DataClassType;
 use Symfony\Component\Form\DependencyInjection\FormPass;
+use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
+use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Csrf\Type\FormTypeCsrfExtension;
@@ -37,6 +40,7 @@ use Symfony\Component\Form\Tests\Fixtures\AsFormType\AdminData;
 use Symfony\Component\Form\Tests\Fixtures\AsFormType\CarData;
 use Symfony\Component\Form\Tests\Fixtures\AsFormType\ContactData;
 use Symfony\Component\Form\Tests\Fixtures\AsFormType\KeynoteSpeakerData;
+use Symfony\Component\Form\Tests\Fixtures\AsFormType\PaletteData;
 use Symfony\Component\Form\Tests\Fixtures\AsFormType\PersonData;
 use Symfony\Component\Form\Tests\Fixtures\AsFormType\SpeakerData;
 use Symfony\Component\Form\Tests\Fixtures\AsFormType\UserData;
@@ -179,6 +183,41 @@ class FormPassTest extends TestCase
         ], $container->getDefinition('.form.data_class_type.'.KeynoteSpeakerData::class)->getArguments());
     }
 
+    #[RequiresPhp('>=8.5.0')]
+    public function testDataClassTypesReadTheClosuresOfTheirOptionsFromTheAttributes()
+    {
+        $container = $this->createContainerBuilder();
+
+        $container->setDefinition('form.extension', $this->createExtensionDefinition());
+        $container->register(PaletteData::class, PaletteData::class)->addResourceTag('form.data_class');
+
+        $container->compile();
+
+        $optionClosure = static fn (?string $property, array $keys) => (new Definition(\Closure::class, [PaletteData::class, $property, $keys]))
+            ->setFactory([DataClassType::class, 'getOptionClosure']);
+
+        $this->assertEquals([
+            PaletteData::class,
+            FormType::class,
+            'palette_data',
+            [
+                'name' => [null, []],
+                'primary' => [ChoiceType::class, [
+                    'choices' => ['red', 'blue'],
+                    'choice_label' => $optionClosure('primary', ['choice_label']),
+                ]],
+                'accents' => [CollectionType::class, [
+                    'entry_type' => ChoiceType::class,
+                    'entry_options' => [
+                        'choices' => ['red', 'blue'],
+                        'choice_label' => $optionClosure('accents', ['entry_options', 'choice_label']),
+                    ],
+                ]],
+            ],
+            ['empty_data' => $optionClosure(null, ['empty_data'])],
+        ], $container->getDefinition('.form.data_class_type.'.PaletteData::class)->getArguments());
+    }
+
     public function testDataClassTypesTrackTheFilesOfTheClassesAndTraitsTheyRead()
     {
         $container = $this->createContainerBuilder();
@@ -288,7 +327,12 @@ class FormPassTest extends TestCase
 
         yield 'object option value' => [
             FormPassTest_ObjectOption::class,
-            'The "choice_filter" option declared on the #[FormField] attribute of property "'.FormPassTest_ObjectOption::class.'::$name" contains a value of type "stdClass"; only scalar, array, enum and service reference values can be compiled. Use a form type class or a type extension for dynamic options.',
+            'The "choice_filter" option declared on the #[FormField] attribute of property "'.FormPassTest_ObjectOption::class.'::$name" contains a value of type "stdClass"; only scalar, array, enum, closure and service reference values can be compiled. Use a form type class or a type extension for dynamic options.',
+        ];
+
+        yield 'nested object option value' => [
+            FormPassTest_NestedObjectOption::class,
+            'The "entry_options[choice_filter]" option declared on the #[FormField] attribute of property "'.FormPassTest_NestedObjectOption::class.'::$names" contains a value of type "stdClass"; only scalar, array, enum, closure and service reference values can be compiled. Use a form type class or a type extension for dynamic options.',
         ];
     }
 
@@ -629,6 +673,13 @@ class FormPassTest_ObjectOption
 {
     #[FormField(options: ['choice_filter' => new \stdClass()])]
     public ?string $name = null;
+}
+
+#[AsFormType]
+class FormPassTest_NestedObjectOption
+{
+    #[FormField(options: ['entry_options' => ['choice_filter' => new \stdClass()]])]
+    public array $names = [];
 }
 
 abstract class FormPassTest_ParentWithPrivateField

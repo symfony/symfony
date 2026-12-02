@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\Form;
 
+use Symfony\Component\Form\Attribute\AsFormType;
+use Symfony\Component\Form\Attribute\FormField;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
@@ -65,5 +67,26 @@ final class DataClassType extends AbstractType
     public function getDataClass(): string
     {
         return $this->dataClass;
+    }
+
+    /**
+     * Reads a closure from the options of the attribute declaring it, as closures cannot be dumped in the container.
+     *
+     * @param class-string    $class    The class declaring the attribute
+     * @param string|null     $property The property declaring the #[FormField] attribute, null for the #[AsFormType] attribute
+     * @param list<array-key> $keys     The keys leading to the closure in the options of the attribute
+     */
+    public static function getOptionClosure(string $class, ?string $property, array $keys): \Closure
+    {
+        $attributes = null === $property
+            ? (new \ReflectionClass($class))->getAttributes(AsFormType::class, \ReflectionAttribute::IS_INSTANCEOF)
+            : (new \ReflectionProperty($class, $property))->getAttributes(FormField::class, \ReflectionAttribute::IS_INSTANCEOF);
+        $value = $attributes[0]->newInstance()->options;
+
+        foreach ($keys as $key) {
+            $value = $value[$key];
+        }
+
+        return $value;
     }
 }

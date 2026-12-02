@@ -72,6 +72,52 @@ final class BandwidthTransportTest extends TransportTestCase
         self::assertSame('foo', $sentMessage->getMessageId());
     }
 
+    /**
+     * @dataProvider provideAccountIds
+     */
+    public function testSendPutsTheAccountIdInOnePathSegment(string $accountId, string $expectedUrl)
+    {
+        $requestedUrl = null;
+        $client = new MockHttpClient(static function (string $method, string $url) use (&$requestedUrl): ResponseInterface {
+            $requestedUrl = $url;
+
+            return new MockResponse(json_encode(['id' => 'foo']), ['http_code' => 202]);
+        });
+        $transport = self::createTransport($client, '+11');
+        $options = (new BandwidthOptions())->accountId($accountId);
+
+        $transport->send(new SmsMessage('+33612345678', 'Hello!', '', $options));
+
+        $this->assertSame($expectedUrl, $requestedUrl);
+    }
+
+    public static function provideAccountIds(): iterable
+    {
+        yield ['9900000', 'https://messaging.bandwidth.com/api/v2/users/9900000/messages'];
+        yield ['../../x#', 'https://messaging.bandwidth.com/api/v2/users/..%2F..%2Fx%23/messages'];
+        yield ['9900000/media?', 'https://messaging.bandwidth.com/api/v2/users/9900000%2Fmedia%3F/messages'];
+    }
+
+    /**
+     * @dataProvider provideDotSegments
+     */
+    public function testSendThrowsWhenTheAccountIdIsADotSegment(string $accountId)
+    {
+        $transport = self::createTransport(null, '+11');
+        $options = (new BandwidthOptions())->accountId($accountId);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('"%s" is not a valid account id.', $accountId));
+
+        $transport->send(new SmsMessage('+33612345678', 'Hello!', '', $options));
+    }
+
+    public static function provideDotSegments(): iterable
+    {
+        yield ['.'];
+        yield ['..'];
+    }
+
     public static function toStringProvider(): iterable
     {
         yield ['bandwidth://messaging.bandwidth.com?from=from&account_id=account_id&application_id=application_id&priority=priority', self::createTransport()];

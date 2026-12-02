@@ -243,4 +243,51 @@ class ScopingHttpClientTest extends TestCase
         $this->assertSame('https://mirror.example/api/users/1', $response->getInfo('url'));
         $this->assertContains('Authorization: Bearer safe-secret', $response->getRequestOptions()['headers']);
     }
+
+    public function testWithOptionsTakesPrecedenceOverTheScope()
+    {
+        $client = ScopingHttpClient::forBaseUri(new MockHttpClient(), 'https://safe.example/', [
+            'auth_bearer' => 'scope-secret',
+            'headers' => ['X-Api-Key' => 'scope-key', 'X-Scope' => 'scope'],
+        ]);
+
+        $headers = $client->withOptions(['auth_bearer' => 'user-token', 'headers' => ['X-Api-Key' => 'user-key']])->request('GET', 'foo')->getRequestOptions()['headers'];
+        $this->assertContains('Authorization: Bearer user-token', $headers);
+        $this->assertContains('X-Api-Key: user-key', $headers);
+        $this->assertContains('X-Scope: scope', $headers);
+        $this->assertNotContains('X-Api-Key: scope-key', $headers);
+
+        $headers = $client->withOptions(['auth_bearer' => null, 'headers' => ['X-Api-Key' => []]])->request('GET', 'foo')->getRequestOptions()['headers'];
+        $this->assertSame(['X-Scope: scope', 'Accept: */*'], $headers);
+
+        $headers = $client->withOptions(['auth_bearer' => 'user-token'])->withOptions(['headers' => ['X-Api-Key' => 'user-key']])->request('GET', 'foo')->getRequestOptions()['headers'];
+        $this->assertContains('Authorization: Bearer user-token', $headers);
+        $this->assertContains('X-Api-Key: user-key', $headers);
+
+        $headers = $client->withOptions(['auth_bearer' => 'user-token'])->request('GET', 'foo', ['auth_bearer' => 'request-token'])->getRequestOptions()['headers'];
+        $this->assertContains('Authorization: Bearer request-token', $headers);
+
+        $this->assertContains('Authorization: Bearer scope-secret', $client->request('GET', 'foo')->getRequestOptions()['headers']);
+    }
+
+    public function testWithOptionsBaseUriTakesPrecedenceOverTheDefaultScope()
+    {
+        $client = ScopingHttpClient::forBaseUri(new MockHttpClient(), 'https://safe.example/', ['auth_bearer' => 'scope-secret']);
+
+        $response = $client->withOptions(['base_uri' => 'https://other.example/', 'auth_bearer' => 'other-token'])->request('GET', 'foo');
+        $this->assertSame('https://other.example/foo', $response->getInfo('url'));
+        $this->assertContains('Authorization: Bearer other-token', $response->getRequestOptions()['headers']);
+
+        $response = $client->withOptions(['base_uri' => 'https://other.example/'])->request('GET', 'foo');
+        $this->assertSame('https://other.example/foo', $response->getInfo('url'));
+        $this->assertNotContains('Authorization: Bearer scope-secret', $response->getRequestOptions()['headers']);
+
+        $response = $client->withOptions(['base_uri' => 'https://other.example/'])->request('GET', 'https://safe.example/foo');
+        $this->assertSame('https://safe.example/foo', $response->getInfo('url'));
+        $this->assertContains('Authorization: Bearer scope-secret', $response->getRequestOptions()['headers']);
+
+        $response = $client->withOptions(['base_uri' => 'https://other.example/'])->withOptions(['base_uri' => null])->request('GET', 'foo');
+        $this->assertSame('https://safe.example/foo', $response->getInfo('url'));
+        $this->assertContains('Authorization: Bearer scope-secret', $response->getRequestOptions()['headers']);
+    }
 }

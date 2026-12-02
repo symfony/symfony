@@ -1,13 +1,17 @@
 GitHub Notifier
 ===============
 
-Provides [GitHub issues](https://docs.github.com/en/rest/issues/issues#create-an-issue) integration for Symfony Notifier.
+Provides [GitHub Issues](https://docs.github.com/en/rest/issues/issues#create-an-issue) integration for Symfony Notifier.
 
 DSN example
 -----------
 
-```
+```bash
+# Default host.
 GITHUB_DSN=github://ACCESS_TOKEN@default?repository=OWNER/NAME&api_version=API_VERSION
+
+# Custom host.
+GITHUB_DSN=github://ACCESS_TOKEN@api.custom.ghe.com?repository=OWNER/NAME&api_version=API_VERSION
 ```
 
 where:

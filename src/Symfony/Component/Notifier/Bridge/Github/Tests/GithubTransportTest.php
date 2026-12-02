@@ -56,6 +56,7 @@ final class GithubTransportTest extends TransportTestCase
     public static function supportedMessagesProvider(): iterable
     {
         yield [new ChatMessage('Foo')];
+        yield [new ChatMessage('Foo', new GithubOptions())];
     }
 
     public static function unsupportedMessagesProvider(): iterable
@@ -69,7 +70,7 @@ final class GithubTransportTest extends TransportTestCase
     }
 
     #[DataProvider('messageProvider')]
-    public function testSend(ChatMessage $message, string $repository, array $expected)
+    public function testSend(ChatMessage $message, array $expected)
     {
         $client = new MockHttpClient(function (string $method, string $url, array $options) use ($expected) {
             $this->assertSame('POST', $method);
@@ -94,7 +95,7 @@ final class GithubTransportTest extends TransportTestCase
             return new MockResponse('{"id":"1"}');
         });
 
-        $transport = $this->createTransport($client, '2026-03-10', $repository);
+        $transport = $this->createTransport($client, '2026-03-10', 'bar/foo');
         $sentMessage = $transport->send($message);
 
         $this->assertSame('1', $sentMessage->getMessageId());
@@ -115,7 +116,6 @@ final class GithubTransportTest extends TransportTestCase
                 ->setType('F')
                 ->setParentIssueId(2),
             ),
-            'bar/foo',
             [
                 'repository' => 'foo/bar',
                 'title' => 'Foo',
@@ -135,7 +135,6 @@ final class GithubTransportTest extends TransportTestCase
                 ->setRepository('foo/bar'))
                 ->setTitle(0)
             ),
-            'bar/foo',
             [
                 'repository' => 'foo/bar',
                 'title' => '0'
@@ -144,7 +143,6 @@ final class GithubTransportTest extends TransportTestCase
 
         yield 'Title set from the message. Repository set from the message options.' => [
             new ChatMessage('Baz', new GithubOptions()->setRepository('foo/bar')),
-            'bar/foo',
             [
                 'repository' => 'foo/bar',
                 'title' => 'Baz',
@@ -153,7 +151,6 @@ final class GithubTransportTest extends TransportTestCase
 
         yield 'Title set from the message. Repository set from the DSN query parameter. With message options.' => [
             new ChatMessage('Baz', new GithubOptions()),
-            'bar/foo',
             [
                 'repository' => 'bar/foo',
                 'title' => 'Baz',
@@ -162,7 +159,6 @@ final class GithubTransportTest extends TransportTestCase
 
         yield 'Title set from the message. Repository set from the DSN query parameter. Without message options.' => [
             new ChatMessage('Baz'),
-            'bar/foo',
             [
                 'repository' => 'bar/foo',
                 'title' => 'Baz',
@@ -171,7 +167,6 @@ final class GithubTransportTest extends TransportTestCase
 
         yield 'Title and body set from the notification. Repository set from the DSN query parameter.' => [
             ChatMessage::fromNotification(new Notification('Foobar', ['chat/github'])->content('Boom')),
-            'bar/foo',
             [
                 'repository' => 'bar/foo',
                 'title' => 'Foobar',
@@ -181,7 +176,6 @@ final class GithubTransportTest extends TransportTestCase
 
         yield 'Body set from the notification. Labels set from the message options.' => [
             ChatMessage::fromNotification(new Notification('Foobar', ['chat/github'])->content('Boom'))->options(new GithubOptions()->setLabels(['C'])),
-            'bar/foo',
             [
                 'repository' => 'bar/foo',
                 'title' => 'Foobar',

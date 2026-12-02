@@ -58,6 +58,15 @@ class HttpFoundationFactory implements HttpFoundationFactoryInterface
         $server['REQUEST_METHOD'] = $psrRequest->getMethod();
 
         $server = array_replace($psrRequest->getServerParams(), $server);
+        $headers = $psrRequest->getHeaders();
+
+        foreach ($headers as $name => $values) {
+            // HeaderBag reads "_" as "-": like web servers, ignore these names so that they can't stand in for others,
+            // also when the server copied them to the HTTP_* parameters
+            if (str_contains($name, '_')) {
+                unset($headers[$name], $server['HTTP_'.strtoupper(strtr($name, '-', '_'))]);
+            }
+        }
 
         $parsedBody = $psrRequest->getParsedBody();
         $parsedBody = \is_array($parsedBody) ? $parsedBody : [];
@@ -71,7 +80,7 @@ class HttpFoundationFactory implements HttpFoundationFactoryInterface
             $server,
             $streamed ? $psrRequest->getBody()->detach() : $psrRequest->getBody()->__toString()
         );
-        $request->headers->add($psrRequest->getHeaders());
+        $request->headers->add($headers);
 
         return $request;
     }

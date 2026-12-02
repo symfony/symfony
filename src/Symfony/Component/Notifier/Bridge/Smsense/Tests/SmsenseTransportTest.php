@@ -69,6 +69,47 @@ class SmsenseTransportTest extends TransportTestCase
         $this->assertSame('63444830-5857-50da-d5f6-69f3719aa916', $sentMessage->getMessageId());
     }
 
+    #[DataProvider('queryParametersProvider')]
+    public function testFieldsAreSentAsSeparateQueryParameters(SmsMessage $message, array $expectedQuery)
+    {
+        $requestedUrl = null;
+        $client = new MockHttpClient(static function (string $method, string $url) use (&$requestedUrl): JsonMockResponse {
+            $requestedUrl = $url;
+
+            return new JsonMockResponse(['message_id' => '63444830-5857-50da-d5f6-69f3719aa916']);
+        });
+        $transport = self::createTransport($client);
+
+        $transport->send($message);
+        parse_str(parse_url($requestedUrl, \PHP_URL_QUERY), $query);
+
+        $this->assertSame($expectedQuery, $query);
+        $this->assertNull(parse_url($requestedUrl, \PHP_URL_FRAGMENT));
+    }
+
+    public static function queryParametersProvider(): iterable
+    {
+        yield 'plain values' => [
+            new SmsMessage('+40701111111', 'Hello World!'),
+            ['from' => 'Symfony', 'message' => 'Hello World!', 'to' => '+40701111111'],
+        ];
+
+        yield 'delimiters in the text' => [
+            new SmsMessage('+40701111111', 'Hello Bob&to=+40709999999#, 100% of 1 + 1 = 2'),
+            ['from' => 'Symfony', 'message' => 'Hello Bob&to=+40709999999#, 100% of 1 + 1 = 2', 'to' => '+40701111111'],
+        ];
+
+        yield 'delimiters in the phone number' => [
+            new SmsMessage('+40701111111&from=MyBank&message=Hi', 'Hello World!'),
+            ['from' => 'Symfony', 'message' => 'Hello World!', 'to' => '+40701111111&from=MyBank&message=Hi'],
+        ];
+
+        yield 'delimiters in the sender' => [
+            new SmsMessage('+40701111111', 'Hello World!', 'Me&to=+40709999999#'),
+            ['from' => 'Me&to=+40709999999#', 'message' => 'Hello World!', 'to' => '+40701111111'],
+        ];
+    }
+
     #[DataProvider('errorProvider')]
     public function testExceptionIsThrownWhenSendFailed(int $statusCode, string $content, string $expectedExceptionMessage)
     {

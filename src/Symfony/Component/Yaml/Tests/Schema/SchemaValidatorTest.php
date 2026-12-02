@@ -391,6 +391,30 @@ class SchemaValidatorTest extends TestCase
         (new SchemaValidator())->validate(['name' => "\xB1\x31"], $this->createSchema());
     }
 
+    #[TestWith([0])]
+    #[TestWith([Yaml::PARSE_OBJECT_FOR_MAP])]
+    public function testValueUnderACustomTagIsValidated(int $flags)
+    {
+        $schema = $this->createFile(json_encode([
+            'type' => 'object',
+            'properties' => [
+                'package' => ['type' => 'object'],
+                'versions' => ['type' => 'array', 'items' => ['type' => 'integer']],
+            ],
+        ]));
+        $validator = new SchemaValidator();
+
+        $content = "package: !package {name: symfony}\nversions: !list\n    - 7\n    - !version 8";
+        $this->assertSame([], $validator->validate(Yaml::parse($content, Yaml::PARSE_CUSTOM_TAGS | $flags), $schema, $content));
+
+        $content = "package: !package {name: symfony}\nversions: !list\n    - 7\n    - !version eight";
+        $errors = $validator->validate(Yaml::parse($content, Yaml::PARSE_CUSTOM_TAGS | $flags), $schema, $content);
+
+        $this->assertCount(1, $errors);
+        $this->assertStringStartsWith('versions.1: ', $errors[0]['message']);
+        $this->assertSame(4, $errors[0]['line']);
+    }
+
     #[TestWith(['/nonexistent/schema.json'])]
     #[TestWith(["a\0b.json"])]
     public function testUnresolvableSchemaThrowsRuntimeException(string $schema)

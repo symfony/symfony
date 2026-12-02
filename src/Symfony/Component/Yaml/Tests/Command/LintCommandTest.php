@@ -291,6 +291,25 @@ bar';
         $this->assertSame(1, $tester->execute(['filename' => $this->createFile('map: []'), '--schema' => $schema], ['decorated' => false]), 'An empty sequence is not an object');
     }
 
+    public function testLintValidatesTheValueUnderACustomTag()
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $schema = $this->createFile(json_encode([
+            'type' => 'object',
+            'properties' => [
+                'map' => ['type' => 'object'],
+                'list' => ['type' => 'array'],
+            ],
+        ]));
+
+        $tester = $this->createCommandTester();
+
+        $this->assertSame(0, $tester->execute(['filename' => $this->createFile('list: !my_tag [a, b]'), '--schema' => $schema, '--parse-tags' => true], ['decorated' => false]), 'A sequence under a custom tag is an array');
+        $this->assertSame(1, $tester->execute(['filename' => $this->createFile('list: !my_tag a'), '--schema' => $schema, '--parse-tags' => true], ['decorated' => false]), 'A string under a custom tag is not an array');
+        $this->assertSame(1, $tester->execute(['filename' => $this->createFile('map: !my_tag a'), '--schema' => $schema, '--parse-tags' => true], ['decorated' => false]), 'A string under a custom tag is not an object');
+    }
+
     public function testLintReportsAllSchemaViolations()
     {
         $this->skipIfJsonSchemaMissing();

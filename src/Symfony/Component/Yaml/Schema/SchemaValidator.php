@@ -19,6 +19,7 @@ use Opis\JsonSchema\Uri;
 use Opis\JsonSchema\Validator;
 use Symfony\Component\Yaml\Exception\LogicException;
 use Symfony\Component\Yaml\Exception\RuntimeException;
+use Symfony\Component\Yaml\Tag\TaggedValue;
 
 /**
  * Validates data, typically parsed from a YAML document, against a JSON Schema.
@@ -50,7 +51,7 @@ final class SchemaValidator implements SchemaValidatorInterface
         }
 
         try {
-            $data = json_decode(json_encode($data, \JSON_THROW_ON_ERROR), flags: \JSON_THROW_ON_ERROR);
+            $data = json_decode(json_encode(self::toJsonData($data), \JSON_THROW_ON_ERROR), flags: \JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
             // A silent failure would validate null instead, and report the file as valid.
             throw new RuntimeException(\sprintf('Unable to convert the content to JSON before validating it against schema "%s": ', $schema).$e->getMessage(), 0, $e);
@@ -93,6 +94,19 @@ final class SchemaValidator implements SchemaValidatorInterface
         }
 
         return $errors;
+    }
+
+    /**
+     * Replaces each tagged value with the value under its tag, as editors validate it.
+     */
+    private static function toJsonData(mixed $value): mixed
+    {
+        return match (true) {
+            $value instanceof TaggedValue => self::toJsonData($value->getValue()),
+            $value instanceof \stdClass => (object) array_map(self::toJsonData(...), (array) $value),
+            \is_array($value) => array_map(self::toJsonData(...), $value),
+            default => $value,
+        };
     }
 
     /**

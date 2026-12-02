@@ -11,10 +11,12 @@
 
 namespace Symfony\Component\Notifier\Bridge\Discord\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Notifier\Bridge\Discord\DiscordBotTransport;
 use Symfony\Component\Notifier\Bridge\Discord\DiscordOptions;
+use Symfony\Component\Notifier\Exception\InvalidArgumentException;
 use Symfony\Component\Notifier\Exception\LogicException;
 use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\ChatMessage;
@@ -71,5 +73,45 @@ final class DiscordBotTransportTest extends TransportTestCase
         $this->expectExceptionMessageMatches('/testDescription.+testErrorCode/');
 
         $transport->send(new ChatMessage('testMessage', (new DiscordOptions())->recipient('channel_id')));
+    }
+
+    #[DataProvider('provideRecipientIds')]
+    public function testSendPutsTheRecipientIdInOnePathSegment(string $recipientId, string $expectedUrl)
+    {
+        $requestedUrl = null;
+        $client = new MockHttpClient(static function (string $method, string $url) use (&$requestedUrl) {
+            $requestedUrl = $url;
+
+            return new JsonMockResponse(['id' => '1']);
+        });
+        $transport = self::createTransport($client);
+
+        $transport->send(new ChatMessage('testMessage', (new DiscordOptions())->recipient($recipientId)));
+
+        $this->assertSame($expectedUrl, $requestedUrl);
+    }
+
+    public static function provideRecipientIds(): iterable
+    {
+        yield ['1234567890', 'https://host.test/api/channels/1234567890/messages'];
+        yield ['../guilds/1111/prune#', 'https://host.test/api/channels/..%2Fguilds%2F1111%2Fprune%23/messages'];
+        yield ['1234567890/invites?', 'https://host.test/api/channels/1234567890%2Finvites%3F/messages'];
+    }
+
+    #[DataProvider('provideDotSegments')]
+    public function testSendThrowsWhenTheRecipientIdIsADotSegment(string $recipientId)
+    {
+        $transport = self::createTransport();
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('is not a valid recipient id');
+
+        $transport->send(new ChatMessage('testMessage', (new DiscordOptions())->recipient($recipientId)));
+    }
+
+    public static function provideDotSegments(): iterable
+    {
+        yield ['.'];
+        yield ['..'];
     }
 }

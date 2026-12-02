@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Notifier\Bridge\Discord;
 
+use Symfony\Component\Notifier\Exception\InvalidArgumentException;
 use Symfony\Component\Notifier\Exception\LogicException;
 use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Exception\UnsupportedMessageTypeException;
@@ -59,10 +60,14 @@ final class DiscordBotTransport extends AbstractTransport
             throw new LogicException('Missing configured recipient id on Discord message.');
         }
 
+        if (\in_array($channelId, ['.', '..'], true)) {
+            throw new InvalidArgumentException(\sprintf('"%s" is not a valid recipient id.', $channelId));
+        }
+
         $options = $message->getOptions()?->toArray() ?? [];
         $options['content'] = $message->getSubject();
 
-        $endpoint = \sprintf('https://%s/api/channels/%s/messages', $this->getEndpoint(), $channelId);
+        $endpoint = \sprintf('https://%s/api/channels/%s/messages', $this->getEndpoint(), rawurlencode($channelId));
         $response = $this->client->request('POST', $endpoint, [
             'headers' => [
                 'Authorization' => 'Bot '.$this->token,

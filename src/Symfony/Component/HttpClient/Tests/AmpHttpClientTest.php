@@ -119,7 +119,8 @@ class AmpHttpClientTest extends HttpClientTestCase
 
     public function testFailureBeforeHeadersIsNotDelayed()
     {
-        $client = $this->getHttpClient(__FUNCTION__);
+        // Resolve localhost upfront: amphp/dns can fall back to the blocking gethostbynamel(), which would count in the measured time
+        $client = $this->getHttpClient(__FUNCTION__)->withOptions(['resolve' => ['localhost' => '127.0.0.1']]);
         $response = $client->request('POST', 'http://localhost:'.self::port().'/post', ['body' => static function () {
             throw new \RuntimeException('Cannot read the body.');
         }]);
@@ -140,7 +141,8 @@ class AmpHttpClientTest extends HttpClientTestCase
     #[TestWith(['HEAD'])]
     public function testCompletedResponseDoesNotBlockOtherResponses(string $method)
     {
-        $client = $this->getHttpClient(__FUNCTION__);
+        // Resolve localhost upfront: amphp/dns can fall back to the blocking gethostbynamel(), which would count in the measured time
+        $client = $this->getHttpClient(__FUNCTION__)->withOptions(['resolve' => ['localhost' => '127.0.0.1']]);
         $completed = $client->request($method, 'http://localhost:'.self::port().'/head');
         $this->assertSame(200, $completed->getStatusCode());
 

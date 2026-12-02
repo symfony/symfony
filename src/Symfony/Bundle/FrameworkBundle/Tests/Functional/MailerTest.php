@@ -11,6 +11,7 @@
 
 namespace Symfony\Bundle\FrameworkBundle\Tests\Functional;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Mailer\Mailer;
@@ -148,5 +149,32 @@ class MailerTest extends AbstractWebTestCase
         self::bootKernel(['test_case' => 'Mailer', 'root_config' => 'config.yml', 'debug' => true]);
 
         $this->assertEmailCount(0);
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testEmailsAreKeptWhenTheKernelBootsBetweenRequests(bool $reboot)
+    {
+        $client = $this->createClient(['test_case' => 'Mailer', 'root_config' => 'config.yml', 'debug' => true]);
+        if (!$reboot) {
+            $client->disableReboot();
+        }
+
+        $subjects = [];
+        foreach (['Foo', 'Bar', 'Baz'] as $subject) {
+            $client->request('GET', '/send_email/'.$subject);
+            $subjects[] = $subject;
+            $this->assertSame($subjects, array_map(static fn (Email $email) => $email->getSubject(), $this->getMailerMessages()));
+
+            $client->getKernel()->boot();
+            $client->getKernel()->boot();
+
+            $this->assertSame($subjects, array_map(static fn (Email $email) => $email->getSubject(), $this->getMailerMessages()));
+        }
+
+        $client->followRedirect();
+
+        $this->assertEmailCount(3);
+        $this->assertSame($subjects, array_map(static fn (Email $email) => $email->getSubject(), $this->getMailerMessages()));
     }
 }

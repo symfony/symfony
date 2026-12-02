@@ -4,6 +4,9 @@ CHANGELOG
 8.3
 ---
 
+ * Add the `--target` option to `importmap:update` with `patch`, `minor`, `latest` and `compatible` targets
+ * Deprecate omitting `--target` from `importmap:update`; its default will change from `latest` to `compatible` in Symfony 9.0
+ * Add the `ImportMapUpdateTarget` enum and a `$target` argument to `ImportMapManager::update()` and `ImportMapUpdateChecker::getAvailableUpdates()`
  * Add the `asset_mapper.importmap_download_licenses` option and the `$downloadLicenses` argument of `JsDelivrEsmResolver` to download root license files alongside importmap packages
  * Add the `importmap:export-remote` command and `PackageUrlResolverInterface` to export remote packages as HTML
  * Add the `asset_mapper.github_token` option and the `$githubToken` argument of `ImportMapAuditor` to authenticate the requests of `importmap:audit` to the GitHub advisory API

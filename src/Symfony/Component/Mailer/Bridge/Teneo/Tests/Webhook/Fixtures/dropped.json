@@ -1,0 +1,28 @@
+{
+    "id": "bat_01JDK8Z7Q4M9A1B2C3D4E5F6G4",
+    "version": "2026-11-01",
+    "account": "ACME",
+    "sent_at": "2026-12-02T07:52:31Z",
+    "events": [
+        {
+            "id": "evt_01JDK8Z7Q4M9A1B2C3D4E5F6GB",
+            "type": "message.dropped",
+            "timestamp": "2026-12-02T07:52:29Z",
+            "data": {
+                "message": {
+                    "message_id": "<956486994.5288.1795539476307@app.example.com>",
+                    "from": "billing@example.com",
+                    "to": "dave@example.net",
+                    "relay_account": "orders",
+                    "mail_class": "orders",
+                    "queued_at": "2026-12-02T07:52:20Z",
+                    "headers": {}
+                },
+                "drop": {
+                    "reason": "recipient_blocked",
+                    "detail": "Recipient blocked by the ACME list (#5.7.1)"
+                }
+            }
+        }
+    ]
+}

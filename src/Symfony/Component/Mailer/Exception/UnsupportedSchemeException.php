@@ -112,6 +112,10 @@ class UnsupportedSchemeException extends LogicException
             'class' => Bridge\Sweego\Transport\SweegoTransportFactory::class,
             'package' => 'symfony/sweego-mailer',
         ],
+        'teneo' => [
+            'class' => Bridge\Teneo\Transport\TeneoTransportFactory::class,
+            'package' => 'symfony/teneo-mailer',
+        ],
         'turbosmtp' => [
             'class' => Bridge\TurboSmtp\Transport\TurboSmtpTransportFactory::class,
             'package' => 'symfony/turbo-smtp-mailer',

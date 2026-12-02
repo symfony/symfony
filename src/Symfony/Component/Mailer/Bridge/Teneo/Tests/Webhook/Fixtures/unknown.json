@@ -1,0 +1,24 @@
+{
+    "id": "bat_01JDK8Z7Q4M9A1B2C3D4E5F6G9",
+    "version": "2026-11-01",
+    "account": "ACME",
+    "sent_at": "2026-12-02T07:52:31Z",
+    "events": [
+        {
+            "id": "evt_01JDK8Z7Q4M9A1B2C3D4E5F6GF",
+            "type": "message.deferred",
+            "timestamp": "2026-12-02T07:52:31Z",
+            "data": {
+                "message": {
+                    "message_id": "<956486994.5290.1795539476309@app.example.com>",
+                    "from": "billing@example.com",
+                    "to": "erin@example.net",
+                    "relay_account": "orders",
+                    "mail_class": "orders",
+                    "queued_at": "2026-12-02T07:52:20Z",
+                    "headers": {}
+                }
+            }
+        }
+    ]
+}

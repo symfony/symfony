@@ -1,0 +1,16 @@
+{
+    "id": "bat_01JDK8Z7Q4M9A1B2C3D4E5F6G6",
+    "version": "2026-11-01",
+    "account": "ACME",
+    "sent_at": "2026-12-02T07:52:31Z",
+    "events": [
+        {
+            "id": "evt_01JDK8Z7Q4M9A1B2C3D4E5F6GD",
+            "type": "webhook.test",
+            "timestamp": "2026-12-02T07:52:22Z",
+            "data": {
+                "endpoint_id": "we_01JDK8Z7Q4M9A1B2C3D4E5F6GE"
+            }
+        }
+    ]
+}

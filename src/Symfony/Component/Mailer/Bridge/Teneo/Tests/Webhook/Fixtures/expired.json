@@ -1,0 +1,35 @@
+{
+    "id": "bat_01JDK8Z7Q4M9A1B2C3D4E5F6G3",
+    "version": "2026-11-01",
+    "account": "ACME",
+    "sent_at": "2026-12-02T07:52:31Z",
+    "events": [
+        {
+            "id": "evt_01JDK8Z7Q4M9A1B2C3D4E5F6GA",
+            "type": "message.expired",
+            "timestamp": "2026-12-02T07:52:28Z",
+            "data": {
+                "message": {
+                    "message_id": "<956486994.5287.1795539476306@app.example.com>",
+                    "from": "billing@example.com",
+                    "to": "carol@example.net",
+                    "relay_account": "orders",
+                    "mail_class": "orders",
+                    "queued_at": "2026-11-30T07:52:20Z",
+                    "headers": {}
+                },
+                "delivery": {
+                    "sending_ip": "203.0.113.24",
+                    "smtp_response": "451 4.7.1 Try again later",
+                    "smtp_code": 451,
+                    "enhanced_code": "4.7.1"
+                },
+                "bounce": {
+                    "category": "other",
+                    "permanent": false,
+                    "suppress": false
+                }
+            }
+        }
+    ]
+}

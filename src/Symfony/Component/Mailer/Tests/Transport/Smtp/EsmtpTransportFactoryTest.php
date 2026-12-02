@@ -79,10 +79,21 @@ class EsmtpTransportFactoryTest extends AbstractTransportFactoryTestCase
 
     public static function provideInvalidUnixSocketDsns(): iterable
     {
-        yield 'array path' => ['smtp://localhost?unix_socket[]=/var/run/smtp.sock', 'The "unix_socket" option must be a non-empty socket path.'];
-        yield 'null byte' => ['smtp://localhost?unix_socket=/var/run/smtp%00.sock', 'The "unix_socket" option must be a non-empty socket path.'];
+        yield 'array path' => ['smtp://localhost?unix_socket[]=/var/run/smtp.sock', 'The "unix_socket" option must be a valid socket path.'];
+        yield 'null byte' => ['smtp://localhost?unix_socket=/var/run/smtp%00.sock', 'The "unix_socket" option must be a valid socket path.'];
         yield 'implicit TLS' => ['smtps://localhost?unix_socket=/var/run/smtp.sock', 'The "unix_socket" option cannot be used with "smtps" or "require_tls".'];
         yield 'required TLS' => ['smtp://localhost?unix_socket=/var/run/smtp.sock&require_tls=true', 'The "unix_socket" option cannot be used with "smtps" or "require_tls".'];
+        yield 'port' => ['smtp://localhost:25?unix_socket=/var/run/smtp.sock', 'The "unix_socket" option cannot be used with a port.'];
+        yield 'source IP' => ['smtp://localhost?unix_socket=/var/run/smtp.sock&source_ip=127.0.0.1', 'The "unix_socket" option cannot be used with "source_ip".'];
+        yield 'automatic STARTTLS' => ['smtp://localhost?unix_socket=/var/run/smtp.sock&auto_tls=true', 'The "unix_socket" option cannot be used with "auto_tls" enabled.'];
+    }
+
+    public function testAcceptsUnixSocketWithAutoTlsDisabled()
+    {
+        $transport = $this->getFactory()->create(Dsn::fromString('smtp://localhost?unix_socket=/var/run/smtp.sock&auto_tls=false&source_ip='));
+
+        $this->assertFalse($transport->isAutoTls());
+        $this->assertSame('/var/run/smtp.sock', $transport->getStream()->getUnixSocket());
     }
 
     public static function supportsProvider(): iterable

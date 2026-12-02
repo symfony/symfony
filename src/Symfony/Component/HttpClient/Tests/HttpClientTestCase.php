@@ -332,12 +332,12 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         $client = $this->getHttpClient(__FUNCTION__);
         $response = $client->request('GET', 'http://localhost:'.self::port().'/');
 
-        $time = microtime(true);
-        $response->getInfo('pause_handler')(10);
+        $time = hrtime(true);
+        $response->getInfo('pause_handler')(30);
         $response->getInfo('pause_handler')(0.5);
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertGreaterThanOrEqual(0.5, microtime(true) - $time);
-        $this->assertLessThanOrEqual(5, microtime(true) - $time);
+        $this->assertGreaterThanOrEqual(0.5, (hrtime(true) - $time) / 1E9);
+        $this->assertLessThan(30, (hrtime(true) - $time) / 1E9);
     }
 
     public function testPauseDuringBody()

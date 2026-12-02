@@ -12,6 +12,7 @@
 namespace Symfony\Component\HttpClient\Internal;
 
 use Amp\CancellationToken;
+use Amp\CancelledException;
 use Amp\Deferred;
 use Amp\Http\Client\Connection\ConnectionLimitingPool;
 use Amp\Http\Client\Connection\DefaultConnectionFactory;
@@ -94,8 +95,9 @@ final class AmpClientState extends ClientState
         }
 
         $request->addEventListener(new AmpListener($info, $options['peer_fingerprint']['pin-sha256'] ?? [], $onProgress, $handle));
-        $request->setPushHandler(function ($request, $response) use ($options): Promise {
-            return $this->handlePush($request, $response, $options);
+        $origin = $request->getUri()->getScheme().'://'.$request->getUri()->getAuthority();
+        $request->setPushHandler(function ($request, $response) use ($options, $origin): Promise {
+            return $this->handlePush($request, $response, $options, $origin);
         });
 
         ($request->hasHeader('content-length') ? new Success((int) $request->getHeader('content-length')) : $request->getBody()->getBodyLength())
@@ -192,8 +194,18 @@ final class AmpClientState extends ClientState
         return $this->clients[$key] = [($this->clientConfigurator)(new PooledHttpClient($pool)), $handleConnector];
     }
 
-    private function handlePush(Request $request, Promise $response, array $options): Promise
+    private function handlePush(Request $request, Promise $response, array $options, string $origin): Promise
     {
+        $url = $request->getUri()->getScheme().'://'.$request->getUri()->getAuthority();
+
+        // amphp validates only the host of the pushed ":authority" header, not its port nor the ":scheme" one;
+        // let's restrict pushes to the origin of the parent request (same as curl).
+        if ($origin !== $url) {
+            $this->logger && $this->logger->debug(sprintf('Rejecting pushed response from "%s": server is not authoritative for "%s"', $origin, $url));
+
+            throw new CancelledException();
+        }
+
         $deferred = new Deferred();
         $authority = $request->getUri()->getAuthority();
 

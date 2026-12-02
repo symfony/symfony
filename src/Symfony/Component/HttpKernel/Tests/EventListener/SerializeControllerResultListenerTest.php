@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\CacheItem;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -422,8 +423,70 @@ class SerializeControllerResultListenerTest extends TestCase
     public static function provideMissingDependencies(): iterable
     {
         yield 'serializer' => [new Serialize(), false, 'The "symfony/serializer" component is required to use the "#[Symfony\Component\HttpKernel\Attribute\Serialize]" attribute.'];
+        yield 'named serializer' => [new Serialize(serializer: 'api'), false, 'The "symfony/serializer" component is required to use the "#[Symfony\Component\HttpKernel\Attribute\Serialize]" attribute.'];
         yield 'object mapper' => [new Serialize(map: ProductView::class), true, 'The "symfony/object-mapper" component is required to use the "map" option of the "#[Symfony\Component\HttpKernel\Attribute\Serialize]" attribute.'];
         yield 'stream writer' => [new Serialize(stream: true), false, 'The "symfony/json-streamer" component is required to use the "stream" option of the "#[Symfony\Component\HttpKernel\Attribute\Serialize]" attribute.'];
+    }
+
+    public function testSerializeWithNamedSerializer()
+    {
+        $controllerResult = new ProductCreated(10);
+        $apiSerializer = $this->createMock(SerializerInterface::class);
+        $apiSerializer->expects($this->once())
+            ->method('serialize')
+            ->with($controllerResult, 'json', [])
+            ->willReturn('{"product_id": 10}');
+
+        $viewEvent = $this->createViewEvent($controllerResult);
+        $unexpected = fn () => $this->fail('The default serializer should not be resolved.');
+        $serializers = new ServiceLocator([
+            'api' => static fn () => $apiSerializer,
+        ]);
+
+        $listener = new SerializeControllerResultAttributeListener($unexpected, null, null, null, null, $serializers);
+        $listener->onView(new ControllerAttributeEvent(new Serialize(serializer: 'api'), $viewEvent));
+
+        self::assertSame('{"product_id": 10}', $viewEvent->getResponse()->getContent());
+    }
+
+    public function testSerializeWithUnknownNamedSerializer()
+    {
+        $viewEvent = $this->createViewEvent(new ProductCreated(10));
+        $serializer = $this->createStub(SerializerInterface::class);
+        $serializers = new ServiceLocator([
+            'default' => static fn () => $serializer,
+            'api' => static fn () => $serializer,
+        ]);
+
+        $listener = new SerializeControllerResultAttributeListener($serializer, null, null, null, null, $serializers);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Serializer "unknown" does not exist. Did you forget to configure it? Available serializers: "default", "api".');
+
+        $listener->onView(new ControllerAttributeEvent(new Serialize(serializer: 'unknown'), $viewEvent));
+    }
+
+    public function testSerializeWithInvalidNamedSerializer()
+    {
+        $viewEvent = $this->createViewEvent(new ProductCreated(10));
+        $serializers = new ServiceLocator([
+            'invalid' => static fn () => new \stdClass(),
+        ]);
+
+        $listener = new SerializeControllerResultAttributeListener($this->createStub(SerializerInterface::class), null, null, null, null, $serializers);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Serializer "invalid" must implement "Symfony\Component\Serializer\SerializerInterface", "stdClass" given.');
+
+        $listener->onView(new ControllerAttributeEvent(new Serialize(serializer: 'invalid'), $viewEvent));
+    }
+
+    public function testSerializeWithStreamAndSerializerThrows()
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Cannot use both "stream" and "serializer" options on the "#[Symfony\Component\HttpKernel\Attribute\Serialize]" attribute.');
+
+        new Serialize(stream: true, serializer: 'api');
     }
 
     private function createViewEvent(mixed $controllerResult, ?callable $controller = null): ViewEvent

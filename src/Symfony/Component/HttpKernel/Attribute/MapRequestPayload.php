@@ -36,6 +36,7 @@ class MapRequestPayload extends ValueResolver
      * @param class-string                                                     $resolver                   The class name of the resolver to use
      * @param int                                                              $validationFailedStatusCode The HTTP code to return if the validation fails
      * @param class-string|string|null                                         $type                       The element type for array deserialization
+     * @param string|null                                                      $serializer                 The name of the serializer to use
      */
     public function __construct(
         public readonly array|string|null $acceptFormat = null,
@@ -45,6 +46,7 @@ class MapRequestPayload extends ValueResolver
         public readonly int $validationFailedStatusCode = Response::HTTP_UNPROCESSABLE_ENTITY,
         public readonly ?string $type = null,
         public bool $mapWhenEmpty = false,
+        public readonly ?string $serializer = null,
     ) {
         parent::__construct($resolver);
     }

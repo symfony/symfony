@@ -14,6 +14,7 @@ namespace Symfony\Component\HttpClient\Tests;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\PhpUnit\DnsMock;
 use Symfony\Component\HttpClient\CachingHttpClient;
+use Symfony\Component\HttpClient\CurlHttpClient;
 use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -494,6 +495,44 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         $client = new NoPrivateNetworkHttpClient($mockClient->withOptions(['max_redirects' => 3]));
         $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/', ['max_redirects' => 1])->getStatusCode());
         $this->assertSame(2, $requests);
+    }
+
+    /**
+     * @requires extension curl
+     * @group dns-sensitive
+     */
+    public function testPercentEncodedHostDoesNotReachPrivateAddress()
+    {
+        // curl decodes the host to "localhost", which is not the name that is checked and pinned
+        DnsMock::withMockedHosts(['%6cocalhost' => [['type' => 'AAAA', 'ipv6' => '3fff::1111']]]);
+
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        $port = parse_url('tcp://'.stream_socket_get_name($server, false), \PHP_URL_PORT);
+        $client = new NoPrivateNetworkHttpClient(new CurlHttpClient());
+
+        try {
+            $client->request('GET', "http://%6cocalhost:$port/", ['timeout' => 1])->getStatusCode();
+            $this->fail('The request should be refused.');
+        } catch (InvalidArgumentException $e) {
+        } catch (TransportException $e) {
+        }
+
+        $this->assertFalse(@stream_socket_accept($server, 0), 'A connection reached 127.0.0.1.');
+    }
+
+    /**
+     * @group dns-sensitive
+     */
+    public function testIpv6ZoneIdentifierDoesNotHideAPrivateAddress()
+    {
+        DnsMock::withMockedHosts(['[::1%25x.example.com]' => [['type' => 'AAAA', 'ipv6' => '3fff::1111']]]);
+
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient(new MockResponse('reached')));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Host "[::1%25x.example.com]" is blocked for "http://[::1%25x.example.com]/".');
+
+        $client->request('GET', 'http://[::1%25x.example.com]/');
     }
 
     public function testHeadersArePassedOnRedirect()

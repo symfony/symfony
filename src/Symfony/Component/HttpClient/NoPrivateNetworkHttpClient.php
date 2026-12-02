@@ -282,7 +282,10 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
 
     private static function dnsResolve(\ArrayObject $dnsCache, string $host, int $ipFlags, array &$options): string
     {
-        if ($ip = filter_var(trim($host, '[]'), \FILTER_VALIDATE_IP) ?: $options['resolve'][$host] ?? false) {
+        // The zone identifier of an IPv6 literal isn't part of the address that transports connect to
+        $ip = '[' === ($host[0] ?? '') ? strstr(substr($host, 1, -1).'%', '%', true) : $host;
+
+        if ($ip = filter_var($ip, \FILTER_VALIDATE_IP) ?: $options['resolve'][$host] ?? false) {
             return $ip;
         }
 

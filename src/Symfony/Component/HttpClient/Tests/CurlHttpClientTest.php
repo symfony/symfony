@@ -246,6 +246,26 @@ class CurlHttpClientTest extends HttpClientTestCase
         $this->assertSame('/302', $response->toArray()['REQUEST_URI'] ?? null);
     }
 
+    public function testResolveIsNotReadAsARemoval()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Cannot resolve host "-symfony.com": curl would read it as the removal of an entry.');
+
+        $client->request('GET', 'http://-symfony.com:8057/', ['resolve' => ['-symfony.com' => '127.0.0.1']]);
+    }
+
+    public function testNumericResolveIsNotReadAsARemoval()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Cannot resolve host "-5": curl would read it as the removal of an entry.');
+
+        $client->request('GET', 'http://-5:8057/', ['resolve' => ['-5' => '127.0.0.1']]);
+    }
+
     public function testAuthNtlmWinsOverUserinfo()
     {
         $client = $this->getHttpClient(__FUNCTION__);

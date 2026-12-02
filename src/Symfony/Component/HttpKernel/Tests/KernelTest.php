@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\ConfigCache;
 use Symfony\Component\Config\Loader\LoaderInterface;
+use Symfony\Component\Config\Resource\SelfCheckingResourceInterface;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -197,6 +198,54 @@ class KernelTest extends TestCase
         $this->expectExceptionMessage('Container build failed');
 
         $kernel->boot();
+    }
+
+    #[DataProvider('provideConcurrentRebuilds')]
+    public function testStaleContainerIsReusedWhenAConcurrentProcessAlreadyRebuiltIt(bool $rebuildsTheSameContainer)
+    {
+        $builds = [];
+        $resourceId = uniqid();
+        $createKernel = static function (string $name) use (&$builds, $resourceId, $rebuildsTheSameContainer) {
+            return new CustomProjectDirKernel(static function (ContainerBuilder $container) use (&$builds, $name, $resourceId, $rebuildsTheSameContainer) {
+                $builds[] = $name;
+                if ($rebuildsTheSameContainer) {
+                    ConcurrentlyRebuiltResource::$stale = false;
+                } else {
+                    $container->setParameter('built_by', $name);
+                }
+                $container->addResource(new ConcurrentlyRebuiltResource($resourceId));
+            });
+        };
+        $cachePath = self::getVarDir().'/cache/custom/Symfony_Component_HttpKernel_Tests_CustomProjectDirKernelCustomDebugContainer.php';
+        $rebuildConcurrentlyOneSecondLater = static function () use ($createKernel, $cachePath) {
+            $createKernel('concurrent')->boot();
+            touch($cachePath, filemtime($cachePath) + 1);
+            touch($cachePath.'.meta', filemtime($cachePath.'.meta') + 1);
+        };
+
+        try {
+            $initialKernel = $createKernel('initial');
+            $initialKernel->boot();
+
+            ConcurrentlyRebuiltResource::$stale = true;
+            ConcurrentlyRebuiltResource::$onStaleCheck = $rebuildConcurrentlyOneSecondLater;
+
+            $waitingKernel = $createKernel('waiting');
+            $waitingKernel->boot();
+        } finally {
+            ConcurrentlyRebuiltResource::$stale = false;
+            ConcurrentlyRebuiltResource::$onStaleCheck = null;
+        }
+
+        $this->assertSame(['initial', 'concurrent'], $builds, 'The waiting kernel should not rebuild the container that the concurrent process just rebuilt.');
+        $this->assertSame($rebuildsTheSameContainer, $initialKernel->getContainer()::class === $waitingKernel->getContainer()::class, 'The concurrent process should rebuild the same container class only when nothing changed.');
+        $this->assertSame($waitingKernel, $waitingKernel->getContainer()->get('kernel'), 'The reused container should hold the kernel that reuses it.');
+    }
+
+    public static function provideConcurrentRebuilds(): iterable
+    {
+        yield 'the same container' => [true];
+        yield 'a different container' => [false];
     }
 
     public function testBootInitializesBundlesAndContainer()
@@ -1028,6 +1077,36 @@ class CustomProjectDirKernel extends Kernel implements WarmableInterface
     protected function getHttpKernel(): HttpKernelInterface
     {
         return $this->httpKernel;
+    }
+}
+
+class ConcurrentlyRebuiltResource implements SelfCheckingResourceInterface
+{
+    public static bool $stale = false;
+    public static ?\Closure $onStaleCheck = null;
+
+    public function __construct(
+        private readonly string $id,
+    ) {
+    }
+
+    public function isFresh(int $timestamp): bool
+    {
+        if (!self::$stale) {
+            return true;
+        }
+
+        if ($onStaleCheck = self::$onStaleCheck) {
+            self::$onStaleCheck = null;
+            $onStaleCheck();
+        }
+
+        return false;
+    }
+
+    public function __toString(): string
+    {
+        return self::class.':'.$this->id;
     }
 }
 

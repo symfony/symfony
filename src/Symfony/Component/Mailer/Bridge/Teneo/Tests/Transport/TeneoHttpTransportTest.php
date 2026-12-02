@@ -256,25 +256,25 @@ class TeneoHttpTransportTest extends TestCase
         yield 'wrong credentials' => [
             '{"success":0,"error":"incorrect username\/password","result_reason":"request_error"}',
             200,
-            'Unable to send an email: incorrect username/password (reason "request_error", code 200).',
+            'Unable to send an email: "incorrect username/password" (reason "request_error", code 200).',
         ];
 
         yield 'invalid message' => [
             '{"success":0,"error":"key \'mime\' must not be empty","result_reason":"message_validation_error"}',
             200,
-            'Unable to send an email: key \'mime\' must not be empty (reason "message_validation_error", code 200).',
+            'Unable to send an email: "key \'mime\' must not be empty" (reason "message_validation_error", code 200).',
         ];
 
         yield 'failure without details' => [
             '{"success":0}',
             200,
-            'Unable to send an email: unknown error (reason "unknown", code 200).',
+            'Unable to send an email: "unknown error" (reason "unknown", code 200).',
         ];
 
         yield 'success on an error status' => [
             '{"success":1,"message_id":"abc@example.com"}',
             500,
-            'Unable to send an email: unknown error (reason "unknown", code 500).',
+            'Unable to send an email: "unknown error" (reason "unknown", code 500).',
         ];
 
         yield 'not JSON' => [

@@ -91,7 +91,7 @@ final class TeneoHttpTransport extends AbstractHttpTransport
         }
 
         if (200 > $statusCode || 300 <= $statusCode || 1 !== ($result['success'] ?? null)) {
-            throw new HttpTransportException(\sprintf('Unable to send an email: %s (reason "%s", code %d).', $result['error'] ?? 'unknown error', $result['result_reason'] ?? 'unknown', $statusCode), $response);
+            throw new HttpTransportException(\sprintf('Unable to send an email: "%s" (reason "%s", code %d).', $result['error'] ?? 'unknown error', $result['result_reason'] ?? 'unknown', $statusCode), $response);
         }
 
         if (\is_string($result['message_id'] ?? null) && '' !== $result['message_id']) {

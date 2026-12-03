@@ -14,12 +14,15 @@
 namespace {
     // ext-sodium declares these only when built against libsodium 1.0.22 or later
 
-    /** @return array{string, string} */
-    function sodium_crypto_kem_enc(string $public_key): array
+    function sodium_crypto_kem_keypair(): string
     {
     }
 
-    function sodium_crypto_kem_dec(string $ciphertext, #[\SensitiveParameter] string $secret_key): string
+    function sodium_crypto_kem_seed_keypair(#[\SensitiveParameter] string $seed): string
+    {
+    }
+
+    function sodium_crypto_kem_secretkey(#[\SensitiveParameter] string $key_pair): string
     {
     }
 
@@ -27,7 +30,12 @@ namespace {
     {
     }
 
-    function sodium_crypto_kem_secretkey(#[\SensitiveParameter] string $key_pair): string
+    /** @return array{string, string} */
+    function sodium_crypto_kem_enc(string $public_key): array
+    {
+    }
+
+    function sodium_crypto_kem_dec(string $ciphertext, #[\SensitiveParameter] string $secret_key): string
     {
     }
 

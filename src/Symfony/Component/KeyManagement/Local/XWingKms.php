@@ -44,7 +44,7 @@ use Symfony\Component\KeyManagement\KeyLoader\KeyLoaderInterface;
  *     $keypair = sodium_crypto_kem_keypair();              // 1248 bytes
  *     $publicKey = sodium_crypto_kem_publickey($keypair);  // 1216 bytes
  *
- * Requires PHP 8.6 or later built against libsodium 1.0.22 or later.
+ * Requires PHP 8.6 built against libsodium 1.0.22 or later, or paragonie/sodium_compat 2.6 or later.
  *
  * On the decrypt path, both `KeyNotFoundException` and the public-key-only
  * case are masked as {@see DecryptionFailedException} (key-enumeration
@@ -69,7 +69,7 @@ final class XWingKms implements DecrypterInterface, EncrypterInterface, DataKeyG
     public function __construct(private readonly KeyLoaderInterface $keys)
     {
         if (!\function_exists('sodium_crypto_kem_enc')) {
-            throw new LogicException('The XWingKms backend requires PHP 8.6 or later with the "sodium" extension built against libsodium 1.0.22 or later.');
+            throw new LogicException('The XWingKms backend requires PHP 8.6 with libsodium 1.0.22 or later. Alternatively, try running "composer require paragonie/sodium_compat" if you cannot upgrade.');
         }
     }
 

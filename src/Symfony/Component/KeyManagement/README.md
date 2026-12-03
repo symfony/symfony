@@ -95,7 +95,7 @@ Protecting keys against quantum computers
 `XWingKms` wraps keys with X-Wing, a hybrid of X25519 and ML-KEM-768 (FIPS 203).
 Data it encrypts stays confidential as long as either algorithm holds.
 Use it instead of `SealedBoxKms` when ciphertext must stay secret for years, since a recorded ciphertext could be decrypted later.
-It needs PHP 8.6 or later, with the `sodium` extension built against libsodium 1.0.22 or later.
+It needs PHP 8.6 with the `sodium` extension built against libsodium 1.0.22 or later, or `paragonie/sodium_compat` 2.6 or later.
 
 ```php
 $keypair = sodium_crypto_kem_keypair();             // keep secret, needed to decrypt

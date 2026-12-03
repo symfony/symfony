@@ -92,7 +92,7 @@ class XWingKmsFactoryTest extends TestCase
         }
 
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('The XWingKms backend requires PHP 8.6 or later with the "sodium" extension built against libsodium 1.0.22 or later.');
+        $this->expectExceptionMessage('The XWingKms backend requires PHP 8.6 with libsodium 1.0.22 or later. Alternatively, try running "composer require paragonie/sodium_compat" if you cannot upgrade.');
         (new XWingKmsFactory())->create(Dsn::fromString('sodium-xwing://?keys[app]=AAAA'));
     }
 

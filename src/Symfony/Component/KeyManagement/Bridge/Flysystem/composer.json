@@ -26,6 +26,7 @@
         "symfony/key-management": "^8.3"
     },
     "require-dev": {
+        "paragonie/sodium_compat": "^2.6",
         "symfony/dependency-injection": "^7.4|^8.0"
     },
     "autoload": {

@@ -21,17 +21,19 @@ use Symfony\Component\KeyManagement\Factory\KmsFactoryInterface;
 use Symfony\Component\KeyManagement\Local\OpenSslKms;
 use Symfony\Component\KeyManagement\Local\SealedBoxKms;
 use Symfony\Component\KeyManagement\Local\SodiumKms;
+use Symfony\Component\KeyManagement\Local\XWingKms;
 
 /**
  * Builds a local KMS backend wrapped around a {@see FlysystemKeyLoader}.
  *
- * The backend is one of `SodiumKms`, `OpenSslKms` and `SealedBoxKms`.
+ * The backend is one of `SodiumKms`, `OpenSslKms`, `SealedBoxKms` and `XWingKms`.
  *
- * Three schemes are supported, one per backend:
+ * Four schemes are supported, one per backend:
  *
  *   - `sodium+fly://<flysystem-service-id>/<path>?ext=.bin`
  *   - `openssl+fly://<flysystem-service-id>/<path>?ext=.bin`
  *   - `sodium-sealed-box+fly://<flysystem-service-id>/<path>?ext=.bin`
+ *   - `sodium-xwing+fly://<flysystem-service-id>/<path>?ext=.bin`
  *
  * The host segment is the id of a `League\Flysystem\FilesystemReader` service
  * registered with the application (typically through `league/flysystem-bundle`,
@@ -46,7 +48,7 @@ use Symfony\Component\KeyManagement\Local\SodiumKms;
  */
 final class FlysystemKmsFactory implements KmsFactoryInterface
 {
-    private const array SCHEMES = ['sodium+fly', 'openssl+fly', 'sodium-sealed-box+fly'];
+    private const array SCHEMES = ['sodium+fly', 'openssl+fly', 'sodium-sealed-box+fly', 'sodium-xwing+fly'];
 
     /** @var \WeakMap<FlysystemKeyLoader, true> */
     private \WeakMap $resettableLoaders;
@@ -83,6 +85,7 @@ final class FlysystemKmsFactory implements KmsFactoryInterface
             'sodium+fly' => new SodiumKms($loader),
             'openssl+fly' => new OpenSslKms($loader),
             'sodium-sealed-box+fly' => new SealedBoxKms($loader),
+            'sodium-xwing+fly' => new XWingKms($loader),
             default => throw new UnsupportedSchemeException($dsn, self::SCHEMES),
         };
     }

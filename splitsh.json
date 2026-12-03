@@ -115,6 +115,7 @@
         "forty-six-elks-notifier": "src/Symfony/Component/Notifier/Bridge/FortySixElks",
         "free-mobile-notifier": "src/Symfony/Component/Notifier/Bridge/FreeMobile",
         "gateway-api-notifier": "src/Symfony/Component/Notifier/Bridge/GatewayApi",
+        "gitlab-notifier": "src/Symfony/Component/Notifier/Bridge/Gitlab",
         "go-ip-notifier": "src/Symfony/Component/Notifier/Bridge/GoIp",
         "google-chat-notifier": "src/Symfony/Component/Notifier/Bridge/GoogleChat",
         "infobip-notifier": "src/Symfony/Component/Notifier/Bridge/Infobip",

@@ -148,7 +148,7 @@ class Serializer implements SerializerInterface, NormalizerInterface, Denormaliz
         }
 
         if ('xml' === $format && \is_object($data) && !isset($context[XmlEncoder::ROOT_NODE_NAME])) {
-            $attribute = (new \ReflectionClass($data))->getAttributes(XmlRootNodeName::class)[0] ?? null;
+            $attribute = (new \ReflectionObject($data))->getAttributes(XmlRootNodeName::class)[0] ?? null;
             if (null !== $attribute) {
                 $context[XmlEncoder::ROOT_NODE_NAME] = $attribute->newInstance()->name;
             }

@@ -13,6 +13,7 @@ namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
 use Symfony\Component\Messenger\Command\ConsumeMessagesCommand;
 use Symfony\Component\Messenger\Command\DebugCommand;
+use Symfony\Component\Messenger\Command\ExecuteMessageCommand;
 use Symfony\Component\Messenger\Command\FailedMessagesRemoveCommand;
 use Symfony\Component\Messenger\Command\FailedMessagesRetryCommand;
 use Symfony\Component\Messenger\Command\FailedMessagesShowCommand;
@@ -50,6 +51,15 @@ return static function (ContainerConfigurator $container) {
         ->set('console.command.messenger_debug', DebugCommand::class)
             ->args([
                 [], // Message to handlers mapping
+            ])
+            ->tag('console.command')
+
+        ->set('console.command.messenger_execute', ExecuteMessageCommand::class)
+            ->args([
+                service('messenger.routable_message_bus'),
+                service('serializer')->nullOnInvalid(),
+                [],
+                null,
             ])
             ->tag('console.command')
 

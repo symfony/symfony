@@ -16,6 +16,7 @@ use Symfony\Component\Messenger\Command\DebugCommand;
 use Symfony\Component\Messenger\Command\FailedMessagesRemoveCommand;
 use Symfony\Component\Messenger\Command\FailedMessagesRetryCommand;
 use Symfony\Component\Messenger\Command\FailedMessagesShowCommand;
+use Symfony\Component\Messenger\Command\HandleMessageCommand;
 use Symfony\Component\Messenger\Command\SetupTransportsCommand;
 use Symfony\Component\Messenger\Command\ShowMessagesCommand;
 use Symfony\Component\Messenger\Command\StatsCommand;
@@ -50,6 +51,15 @@ return static function (ContainerConfigurator $container) {
         ->set('console.command.messenger_debug', DebugCommand::class)
             ->args([
                 [], // Message to handlers mapping
+            ])
+            ->tag('console.command')
+
+        ->set('console.command.messenger_handle', HandleMessageCommand::class)
+            ->args([
+                service('messenger.routable_message_bus'),
+                service('serializer')->nullOnInvalid(),
+                [],
+                null,
             ])
             ->tag('console.command')
 

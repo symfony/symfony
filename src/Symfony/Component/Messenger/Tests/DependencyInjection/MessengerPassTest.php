@@ -112,6 +112,20 @@ class MessengerPassTest extends TestCase
         );
     }
 
+    public function testHandleCommandMapsRegisteredMessageTypesToTheirBuses()
+    {
+        $container = $this->getContainerBuilder('message_bus');
+        $container->setAlias('messenger.default_bus', 'message_bus');
+        $container->register('console.command.messenger_handle')->setArguments([null, null, [], null]);
+        $container->register(DummyHandler::class, DummyHandler::class)->addTag('messenger.message_handler', ['from_transport' => 'async']);
+        $container->register(MissingArgumentTypeHandler::class, MissingArgumentTypeHandler::class)->addTag('messenger.message_handler', ['handles' => DummyMessageInterface::class]);
+
+        (new MessengerPass())->process($container);
+
+        $this->assertSame([DummyMessage::class => ['message_bus' => ['async']], DummyMessageInterface::class => ['message_bus' => [null]]], $container->getDefinition('console.command.messenger_handle')->getArgument(2));
+        $this->assertSame('message_bus', $container->getDefinition('console.command.messenger_handle')->getArgument(3));
+    }
+
     public function testFromTransportViaTagAttribute()
     {
         $container = $this->getContainerBuilder($busId = 'message_bus');
@@ -1985,7 +1999,7 @@ class MessengerPassTest extends TestCase
     private function getContainerBuilderWithMiddleware(array $configuredIds): ContainerBuilder
     {
         $container = $this->getContainerBuilder('messenger.bus.foo');
-        $container->setParameter('messenger.bus.foo.middleware', array_map(static fn ($id) => ['id' => $id], $configuredIds));
+        $container->setParameter('messenger.bus.foo.middleware', \array_map(static fn ($id) => ['id' => $id], $configuredIds));
         $container->register('first', 'App\\FirstMiddleware');
         $container->register('second', 'App\\SecondMiddleware');
         $container->register('messenger.middleware.send_message', 'App\\SendMessageMiddleware');
@@ -2006,7 +2020,7 @@ class MessengerPassTest extends TestCase
 
     private function getBusMiddlewareIds(ContainerBuilder $container, string $busId): array
     {
-        return array_map('strval', $container->getDefinition($busId)->getArgument(0)->getValues());
+        return \array_map('strval', $container->getDefinition($busId)->getArgument(0)->getValues());
     }
 
     /**
@@ -2014,7 +2028,7 @@ class MessengerPassTest extends TestCase
      */
     private function getHandlerIds(ContainerBuilder $container, string $message): array
     {
-        return array_map(static function (Reference $descriptor) use ($container): string {
+        return \array_map(static function (Reference $descriptor) use ($container): string {
             $handler = (string) $container->getDefinition((string) $descriptor)->getArgument(0);
 
             if (!str_starts_with($handler, '.messenger.method_on_object_wrapper.')) {

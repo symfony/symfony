@@ -326,6 +326,25 @@ class MessengerPass implements CompilerPassInterface
             }
         }
 
+        if ($container->hasDefinition('console.command.messenger_handle')) {
+            $messageBuses = [];
+            foreach ($handlersByBusAndMessage as $bus => $handlersByMessage) {
+                foreach ($handlersByMessage as $type => $handlers) {
+                    if (!$reflection = $container->getReflectionClass($type, false)) {
+                        continue;
+                    }
+                    foreach ($handlers as [, $options]) {
+                        $messageBuses[$reflection->getName()][$bus][] = $options['from_transport'] ?? null;
+                    }
+                }
+            }
+
+            ksort($messageBuses);
+            $container->getDefinition('console.command.messenger_handle')
+                ->replaceArgument(2, $messageBuses)
+                ->replaceArgument(3, $container->hasAlias('messenger.default_bus') ? (string) $container->getAlias('messenger.default_bus') : null);
+        }
+
         if ($container->hasDefinition('console.command.messenger_debug')) {
             $debugCommandMapping = $handlersByBusAndMessage;
             foreach ($busIds as $bus) {
@@ -399,7 +418,7 @@ class MessengerPass implements CompilerPassInterface
             throw new RuntimeException(\sprintf('Cannot order the handlers of "%s" on bus "%s": ', $message, $bus).lcfirst($e->getMessage()), 0, $e);
         }
 
-        return array_map(static fn ($key) => $handlers[$indexes[$key]], array_keys($sorted));
+        return \array_map(static fn ($key) => $handlers[$indexes[$key]], array_keys($sorted));
     }
 
     /**
@@ -703,7 +722,7 @@ class MessengerPass implements CompilerPassInterface
             throw new RuntimeException(\sprintf('Cannot order the middleware of bus "%s": ', $busId).lcfirst($e->getMessage()), 0, $e);
         }
 
-        return array_map(static fn ($key) => $items[$key], $sorted);
+        return \array_map(static fn ($key) => $items[$key], $sorted);
     }
 
     /**

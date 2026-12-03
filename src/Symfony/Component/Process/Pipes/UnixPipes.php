@@ -49,12 +49,10 @@ class UnixPipes extends AbstractPipes
     public function getDescriptors(): array
     {
         if (!$this->haveReadSupport) {
-            $nullstream = fopen('/dev/null', 'c');
-
             return [
                 ['pipe', 'r'],
-                $nullstream,
-                $nullstream,
+                ['null'],
+                ['null'],
             ];
         }
 

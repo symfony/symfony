@@ -396,10 +396,10 @@ class SodiumVault extends AbstractVault implements EnvVarLoaderInterface
 
         self::checkXWingSupport();
 
-        [$ciphertext, $key] = sodium_crypto_kem_enc($encryptionKey);
+        [$encapsulation, $sharedSecret] = sodium_crypto_kem_enc($encryptionKey);
+        [$key, $nonce] = self::getHpkeKeyAndNonce($sharedSecret);
 
-        // The key is used for this value only, so a constant nonce is safe
-        return $ciphertext.sodium_crypto_aead_xchacha20poly1305_ietf_encrypt($value, '', str_repeat("\0", \SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES), $key);
+        return $encapsulation.sodium_crypto_aead_chacha20poly1305_ietf_encrypt($value, '', $nonce, $key);
     }
 
     private static function decrypt(string $sealed, string $decryptionKey): string|false
@@ -409,12 +409,33 @@ class SodiumVault extends AbstractVault implements EnvVarLoaderInterface
         }
 
         try {
-            $key = sodium_crypto_kem_dec(substr($sealed, 0, self::XWING_CIPHERTEXTBYTES), $decryptionKey);
+            $sharedSecret = sodium_crypto_kem_dec(substr($sealed, 0, self::XWING_CIPHERTEXTBYTES), $decryptionKey);
         } catch (\SodiumException) {
             return false;
         }
 
-        return sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($sealed, self::XWING_CIPHERTEXTBYTES), '', str_repeat("\0", \SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES), $key);
+        [$key, $nonce] = self::getHpkeKeyAndNonce($sharedSecret);
+
+        return sodium_crypto_aead_chacha20poly1305_ietf_decrypt(substr($sealed, self::XWING_CIPHERTEXTBYTES), '', $nonce, $key);
+    }
+
+    /**
+     * Derives the key and the nonce of single-shot HPKE.
+     *
+     * This follows RFC 9180 in base mode, with X-Wing, HKDF-SHA256, ChaCha20-Poly1305 and an empty info, so that any HPKE library can open the secrets.
+     *
+     * @return array{string, string}
+     */
+    private static function getHpkeKeyAndNonce(string $sharedSecret): array
+    {
+        $prefix = "HPKE-v1HPKE\x64\x7a\x00\x01\x00\x03";
+        $context = "\0".hash_hmac('sha256', $prefix.'psk_id_hash', '', true).hash_hmac('sha256', $prefix.'info_hash', '', true);
+        $secret = hash_hmac('sha256', $prefix.'secret', $sharedSecret, true);
+
+        return [
+            hash_hmac('sha256', "\0\x20".$prefix.'key'.$context."\x01", $secret, true),
+            substr(hash_hmac('sha256', "\0\x0c".$prefix.'base_nonce'.$context."\x01", $secret, true), 0, \SODIUM_CRYPTO_AEAD_CHACHA20POLY1305_IETF_NPUBBYTES),
+        ];
     }
 
     private static function checkXWingSupport(): void

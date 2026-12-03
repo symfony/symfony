@@ -23,6 +23,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\HttpKernel\HttpKernelBrowser;
+use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\HttpKernel\Profiler\Profile as HttpProfile;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
@@ -138,12 +139,11 @@ class KernelBrowser extends HttpKernelBrowser
     /**
      * Registers a callable to configure the container for the lifetime of this client.
      *
-     * It is applied right away and then again after each kernel reboot, before the
-     * container has been used to handle a request.
+     * It is applied right away unless the container is already configured, and then again at each kernel reboot, before bundles boot.
      *
      * @internal
      */
-    public function setContainerConfigurator(\Closure $configurator): void
+    public function setContainerConfigurator(\Closure $configurator, bool $alreadyConfigured = false): void
     {
         if ($this->insulated) {
             throw new \LogicException('Cannot configure the container when requests are insulated, as closures cannot be passed to the insulated process.');
@@ -151,7 +151,9 @@ class KernelBrowser extends HttpKernelBrowser
 
         $this->containerConfigurator = $configurator;
         $this->configuredContainer = \WeakReference::create($this->kernel->getContainer());
-        $configurator($this->getContainer());
+        if (!$alreadyConfigured) {
+            $configurator($this->getContainer());
+        }
     }
 
     public function insulate(bool $insulated = true): void
@@ -266,7 +268,7 @@ class KernelBrowser extends HttpKernelBrowser
         // WebTestCase::createClient() boots the Kernel but do not handle a request
         if ($this->hasPerformedRequest && $this->reboot) {
             $keptState = $this->keepState();
-            $this->kernel->boot();
+            $this->bootKernel();
             $this->kernel->shutdown();
 
             if (($gc = gc_status())['roots'] >= $gc['threshold'] / 2) {
@@ -275,7 +277,7 @@ class KernelBrowser extends HttpKernelBrowser
             }
 
             if ($keptState) {
-                $this->kernel->boot();
+                $this->bootKernel();
                 $container = $this->getContainer();
 
                 if ($container instanceof TestContainer) {
@@ -287,18 +289,13 @@ class KernelBrowser extends HttpKernelBrowser
         }
 
         if ($this->containerConfigurator) {
-            $this->kernel->boot();
-
-            if ($this->configuredContainer?->get() !== $container = $this->kernel->getContainer()) {
-                $this->configuredContainer = \WeakReference::create($container);
-                ($this->containerConfigurator)($this->getContainer());
-            }
+            $this->bootKernel();
         }
 
         if ($this->profiler) {
             $this->profiler = false;
 
-            $this->kernel->boot();
+            $this->bootKernel();
             $this->getContainer()->get('profiler')->enable();
         }
 
@@ -374,6 +371,30 @@ class KernelBrowser extends HttpKernelBrowser
             EOF;
 
         return $code.$this->getHandleScript();
+    }
+
+    private function bootKernel(): void
+    {
+        if (null === $this->containerConfigurator) {
+            $this->kernel->boot();
+
+            return;
+        }
+
+        $configure = function (ContainerInterface $container): void {
+            if ($this->configuredContainer?->get() !== $container) {
+                ($this->containerConfigurator)($this->getContainer());
+                $this->configuredContainer = \WeakReference::create($container);
+            }
+        };
+
+        if (method_exists($this->kernel, 'bootWithContainerConfigurator') && $this->kernel instanceof Kernel) {
+            $this->kernel->bootWithContainerConfigurator($configure);
+        } else {
+            $this->kernel->boot();
+        }
+
+        $configure($this->kernel->getContainer());
     }
 
     /**

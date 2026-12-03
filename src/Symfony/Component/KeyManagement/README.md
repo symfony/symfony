@@ -76,7 +76,7 @@ A valid older ciphertext can still decrypt.
 Replay protection needs trusted state that an attacker can't roll back.
 
 Anyone holding a public encryption key can create valid ciphertext.
-`SealedBoxKms` therefore doesn't authenticate the writer, including when used for envelope encryption.
+`SealedBoxKms` and `XWingKms` therefore don't authenticate the writer, including when used for envelope encryption.
 The same is true of a `CompositeKms` that has such a member, because one member is enough to read a ciphertext.
 Use a separate secret MAC or trusted-writer signature over the value and expected context when writes must be authenticated.
 
@@ -88,6 +88,23 @@ List your own key ARNs instead.
 On Google Cloud, the owner of a key can allow your service account to use it without any change on your side.
 Authenticate the value separately, as described above, when this matters.
 Envelopes that refer to a data key store don't have this problem, because the store checks every stored key with a secret.
+
+Protecting keys against quantum computers
+-----------------------------------------
+
+`XWingKms` wraps keys with X-Wing, a hybrid of X25519 and ML-KEM-768 (FIPS 203).
+Data it encrypts stays confidential as long as either algorithm holds.
+Use it instead of `SealedBoxKms` when ciphertext must stay secret for years, since a recorded ciphertext could be decrypted later.
+It needs PHP 8.6 or later, with the `sodium` extension built against libsodium 1.0.22 or later.
+
+```php
+$keypair = sodium_crypto_kem_keypair();             // keep secret, needed to decrypt
+$publicKey = sodium_crypto_kem_publickey($keypair); // enough to encrypt
+```
+
+Configure it with the `sodium-xwing://?keys[<id>]=<base64url>` or `sodium-xwing+dir:///path/to/keys` DSN.
+Inline keys must be base64url-encoded, or percent-encoded (`+` as `%2B`), since the query string reads `+` as a space.
+Unlike `SealedBoxKms`, it supports additional authenticated data.
 
 Searching an encrypted column
 -----------------------------

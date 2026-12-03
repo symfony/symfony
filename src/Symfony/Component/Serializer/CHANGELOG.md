@@ -4,7 +4,7 @@ CHANGELOG
 8.3
 ---
 
- * Allow `MaxDepth(0)` and honor zero depth in YAML and XML mappings to skip a property or invoke the max-depth handler at the first level
+ * Allow `MaxDepth(0)` to invoke the max-depth handler immediately
 
 8.2
 ---

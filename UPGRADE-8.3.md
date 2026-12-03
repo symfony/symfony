@@ -154,7 +154,7 @@ Lock
 Serializer
 ----------
 
- * [BC BREAK] With max-depth handling enabled (`AbstractObjectNormalizer::ENABLE_MAX_DEPTH`), YAML `max_depth: 0` and XML `max-depth="0"` mappings now invoke the max-depth handler immediately, or omit the property when no handler is configured. Previously, zero imposed no depth limit in these mappings. Remove the depth setting to preserve the previous unlimited behavior
+ * [BC BREAK] With max-depth handling enabled (`AbstractObjectNormalizer::ENABLE_MAX_DEPTH`), YAML `max_depth: 0` and XML `max-depth="0"` mappings now invoke the max-depth handler immediately when one is configured. Without a handler, zero still imposes no depth limit. Previously, zero imposed no depth limit in these mappings. Remove the depth setting to preserve the previous unlimited behavior
 
 Validator
 ---------

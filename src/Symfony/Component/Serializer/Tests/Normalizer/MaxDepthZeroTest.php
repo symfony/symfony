@@ -54,10 +54,9 @@ class MaxDepthZeroTest extends TestCase
     #[DataProvider('provideNormalizers')]
     public function testNormalizeWithoutHandler(string $normalizerClass, string $mapping)
     {
-        $root = new MaxDepthZeroDummy('root');
-        $root->child = $root;
+        $root = new MaxDepthZeroDummy('root', new MaxDepthZeroDummy('child'));
 
-        $this->assertSame(['name' => 'root'], $this->createNormalizer($normalizerClass, $mapping)->normalize($root, null, [
+        $this->assertSame(['name' => 'root', 'child' => ['name' => 'child', 'child' => null]], $this->createNormalizer($normalizerClass, $mapping)->normalize($root, null, [
             AbstractObjectNormalizer::ENABLE_MAX_DEPTH => true,
         ]));
     }

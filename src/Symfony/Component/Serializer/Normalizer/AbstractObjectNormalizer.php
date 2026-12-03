@@ -1414,7 +1414,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         }
 
         if (0 === $maxDepth) {
-            return true;
+            return isset($context[self::MAX_DEPTH_HANDLER]);
         }
 
         $keyClass = $class;

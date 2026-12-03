@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `external_discriminator` context option to place the discriminator for a nested object or collection in a sibling field
+
 8.2
 ---
 

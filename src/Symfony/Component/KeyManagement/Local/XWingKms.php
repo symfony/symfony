@@ -58,8 +58,6 @@ use Symfony\Component\KeyManagement\KeyLoader\KeyLoaderInterface;
  * with X-Wing, HKDF-SHA256 and ChaCha20-Poly1305, so that any HPKE library can open it.
  * The HPKE info is the version byte followed by the key id, and the HPKE AAD is the caller's AAD.
  *
- * @author Joppe De Cuyper <hello@joppe.dev>
- *
  * @experimental
  */
 final class XWingKms implements DecrypterInterface, EncrypterInterface, DataKeyGeneratorInterface

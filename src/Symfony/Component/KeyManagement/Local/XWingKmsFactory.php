@@ -33,8 +33,6 @@ use Symfony\Component\KeyManagement\KeyLoader\KeyLoaderInterface;
  * Reading keys through Flysystem (S3, FTP, Azure Blob, ...) is provided by
  * `symfony/flysystem-key-management` under the `sodium-xwing+fly://` scheme.
  *
- * @author Joppe De Cuyper <hello@joppe.dev>
- *
  * @experimental
  */
 final class XWingKmsFactory implements KmsFactoryInterface

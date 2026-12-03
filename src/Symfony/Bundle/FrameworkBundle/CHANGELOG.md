@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `configure_container_before_boot` option to `KernelTestCase::bootKernel()` to replace services before bundles boot
+
 8.2
 ---
 

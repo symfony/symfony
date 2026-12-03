@@ -30,7 +30,7 @@ use Symfony\Component\KeyManagement\EnvelopeEncrypter;
 // Local libsodium-backed provider, suitable for tests and development.
 // The component also ships `OpenSslKms` (AES-256-GCM, no ext-sodium
 // requirement, at most 2^32 encryptions per key because its IVs are
-// random) and `SealedBoxKms` (asymmetric). Cloud and Flysystem
+// random), `SealedBoxKms` and `XWingKms` (asymmetric). Cloud and Flysystem
 // backends ship as separate bridges (symfony/aws-key-management,
 // symfony/hashicorp-vault-key-management, symfony/kmip-key-management,
 // symfony/flysystem-key-management, ...).
@@ -76,7 +76,7 @@ A valid older ciphertext can still decrypt.
 Replay protection needs trusted state that an attacker can't roll back.
 
 Anyone holding a public encryption key can create valid ciphertext.
-`SealedBoxKms` therefore doesn't authenticate the writer, including when used for envelope encryption.
+`SealedBoxKms` and `XWingKms` therefore don't authenticate the writer, including when used for envelope encryption.
 The same is true of a `CompositeKms` that has such a member, because one member is enough to read a ciphertext.
 Use a separate secret MAC or trusted-writer signature over the value and expected context when writes must be authenticated.
 
@@ -91,7 +91,7 @@ Envelopes that refer to a data key store don't have this problem, because the st
 
 Most backends wrap a data key the way they encrypt a value.
 `decrypt()` then returns a wrapped data key, and `unwrapDataKey()` accepts a value that `encrypt()` wrote.
-This is the case of `OpenSslKms`, `SodiumKms`, `SealedBoxKms`, AWS KMS, Google Cloud KMS, HashiCorp Vault Transit, KMIP and Scaleway Key Manager, and of the members of a `CompositeKms` after the first.
+This is the case of `OpenSslKms`, `SodiumKms`, `SealedBoxKms`, `XWingKms`, AWS KMS, Google Cloud KMS, HashiCorp Vault Transit, KMIP and Scaleway Key Manager, and of the members of a `CompositeKms` after the first.
 To keep direct mode apart, pass an AAD to each direct `encrypt()` and `decrypt()`.
 Or use a separate master key, and name it when decrypting instead of reading it from the database.
 A `CompositeKms` decrypts under the key ids stored in its ciphertexts and ignores the key that you name.
@@ -99,6 +99,24 @@ So only an AAD works there.
 `SealedBoxKms` accepts no AAD, so only a separate master key works there.
 `bind_wrapping_context` does the same for the keys of a data key store, where the backend accepts an AAD.
 Self-contained envelopes wrap their data key without one.
+
+Protecting keys against quantum computers
+-----------------------------------------
+
+`XWingKms` wraps keys with X-Wing, a hybrid of X25519 and ML-KEM-768 (FIPS 203).
+Data it encrypts stays confidential as long as either algorithm holds.
+Use it instead of `SealedBoxKms` when ciphertext must stay secret for years, since a recorded ciphertext could be decrypted later.
+It needs PHP 8.6 with the `sodium` extension built against libsodium 1.0.22 or later, or `paragonie/sodium_compat` 2.6 or later.
+
+```php
+$keypair = sodium_crypto_kem_keypair();
+$secretKey = sodium_crypto_kem_secretkey($keypair); // 32 bytes, keep secret, needed to decrypt
+$publicKey = sodium_crypto_kem_publickey($keypair); // 1216 bytes, enough to encrypt
+```
+
+Configure it with the `sodium-xwing://?keys[<id>]=<base64url>` or `sodium-xwing+dir:///path/to/keys` DSN.
+Inline keys must be base64url-encoded, or percent-encoded (`+` as `%2B`), since the query string reads `+` as a space.
+Unlike `SealedBoxKms`, it supports additional authenticated data.
 
 Searching an encrypted column
 -----------------------------

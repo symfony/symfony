@@ -230,7 +230,7 @@ class TableOptionalColumnsTest extends TestCase
         $table->render();
         $table->appendRow(['c', 'hidden']);
 
-        $this->assertSame("+---+\n| a |\n| c |\n+---+\n", $output->getContent());
+        $this->assertSame(str_replace("\n", \PHP_EOL, "+---+\n| a |\n| c |\n+---+\n"), $output->getContent());
     }
 
     public function testMaxWidthMustBePositive()

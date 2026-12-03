@@ -1413,6 +1413,10 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             return false;
         }
 
+        if (0 === $maxDepth) {
+            return isset($context[self::MAX_DEPTH_HANDLER]);
+        }
+
         $keyClass = $class;
         if ($this->classMetadataFactory) {
             while (false !== $parent = get_parent_class($keyClass)) {

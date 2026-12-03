@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Allow `MaxDepth(0)` to invoke the max-depth handler immediately
+
 8.2
 ---
 

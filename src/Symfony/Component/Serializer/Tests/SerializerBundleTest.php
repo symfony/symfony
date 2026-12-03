@@ -36,8 +36,13 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Serializer\DependencyInjection\RemoveMissingDependenciesPass;
 use Symfony\Component\Serializer\DependencyInjection\SerializerPass;
 use Symfony\Component\Serializer\Encoder\JsonDecode;
+use Symfony\Component\Serializer\Exception\MappingException;
+use Symfony\Component\Serializer\Mapping\AttributeMetadata;
+use Symfony\Component\Serializer\Mapping\ClassMetadataInterface;
+use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
 use Symfony\Component\Serializer\Mapping\Factory\SharedClassMetadataFactory;
 use Symfony\Component\Serializer\Mapping\Loader\YamlFileLoader;
+use Symfony\Component\Serializer\NameConverter\MetadataAwareNameConverter;
 use Symfony\Component\Serializer\Normalizer\BackedEnumNormalizer;
 use Symfony\Component\Serializer\Normalizer\ConstraintViolationListNormalizer;
 use Symfony\Component\Serializer\Normalizer\DataUriNormalizer;
@@ -203,6 +208,34 @@ class SerializerBundleTest extends TestCase
         $container = $this->load(['enable_attributes' => true, 'mapping' => ['paths' => [__DIR__.'/Fixtures/serialization.yml']]], debug: true);
 
         $this->assertContains(strtr(__DIR__.'/Fixtures/serialization.yml', '\\', '/'), $this->trackedFiles($container));
+    }
+
+    #[TestWith([false, []])]
+    #[TestWith([true, ['display_name' => 'Ada']])]
+    public function testStaticMethodMappingIsOptIn(bool $enabled, array $expected)
+    {
+        $config = ['enable_attributes' => false];
+        if ($enabled) {
+            $config['mapping']['enable_static_method'] = true;
+        }
+
+        $container = $this->load($config, debug: true);
+        $factory = new ClassMetadataFactory($container->get('serializer.mapping.chain_loader'));
+        $normalizer = new ObjectNormalizer($factory, new MetadataAwareNameConverter($factory));
+
+        $this->assertSame($expected, $normalizer->normalize(new StaticMethodMappingChild(), null, ['groups' => ['public']]));
+        $this->assertSame(!$enabled, $container->hasDefinition('serializer.mapping.cache_class_metadata_factory'));
+    }
+
+    public function testRejectsAnInstanceMethodForStaticMetadataMapping()
+    {
+        $container = $this->load(['mapping' => ['enable_static_method' => true]]);
+        $factory = new ClassMetadataFactory($container->get('serializer.mapping.chain_loader'));
+
+        $this->expectException(MappingException::class);
+        $this->expectExceptionMessage('::loadSerializerMetadata()" should be static.');
+
+        $factory->getMetadataFor(InstanceMethodMapping::class);
     }
 
     public function testMappingFilesDeclareTheClassesTheyMap()
@@ -544,5 +577,30 @@ class TestShutdownSerializerKernel extends AbstractKernel
             ->alias('test.serializer', 'serializer')->public()
             ->alias('test.serializer.api', 'serializer.api')->public()
         ;
+    }
+}
+
+class StaticMethodMappingParent
+{
+    public string $name = 'Ada';
+    public string $internal = 'hidden';
+
+    public static function loadSerializerMetadata(ClassMetadataInterface $metadata): void
+    {
+        $name = new AttributeMetadata('name');
+        $name->addGroup('public');
+        $name->setSerializedName('display_name');
+        $metadata->addAttributeMetadata($name);
+    }
+}
+
+class StaticMethodMappingChild extends StaticMethodMappingParent
+{
+}
+
+class InstanceMethodMapping
+{
+    public function loadSerializerMetadata(ClassMetadataInterface $metadata): void
+    {
     }
 }

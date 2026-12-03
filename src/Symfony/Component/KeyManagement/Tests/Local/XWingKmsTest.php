@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\KeyManagement\Tests\Local;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresFunction;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\KeyManagement\Ciphertext;
@@ -141,6 +142,35 @@ class XWingKmsTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         $kms->encrypt('app', 'hello');
+    }
+
+    public static function provideInvalidPublicKeys(): iterable
+    {
+        // an X-Wing public key is the ML-KEM-768 key (1184 bytes) followed by the X25519 key (32 bytes)
+        yield 'small-order X25519 key' => [static fn (string $publicKey) => substr($publicKey, 0, 1184).str_repeat("\0", 32)];
+        yield 'non-canonical ML-KEM-768 key' => [static fn (string $publicKey) => str_repeat("\xff", 1184).substr($publicKey, 1184)];
+    }
+
+    #[DataProvider('provideInvalidPublicKeys')]
+    public function testAnInvalidPublicKeyIsRejected(\Closure $corrupt)
+    {
+        $kms = new XWingKms(new InMemoryKeyLoader(['app' => $corrupt($this->publicKey)]));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Key "app" is not a valid X-Wing public key.');
+        $kms->encrypt('app', 'hello');
+    }
+
+    public function testASmallOrderX25519ShareFailsAsDecryptionFailure()
+    {
+        $kms = new XWingKms(new InMemoryKeyLoader(['app' => $this->keypair]));
+        $ciphertext = $kms->encrypt('app', 'hello');
+
+        // the encapsulation is the ML-KEM-768 ciphertext (1088 bytes) followed by the X25519 share (32 bytes)
+        $blob = substr_replace($ciphertext->blob, str_repeat("\0", 32), 1 + 1088, 32);
+
+        $this->expectException(DecryptionFailedException::class);
+        $kms->decrypt(new Ciphertext($blob, 'app'));
     }
 
     public function testEncryptOnUnknownKeyThrows()

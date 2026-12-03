@@ -75,7 +75,13 @@ final class XWingKms implements DecrypterInterface, EncrypterInterface, DataKeyG
 
     public function encrypt(string $keyId, #[\SensitiveParameter] string $plaintext, string $aad = ''): Ciphertext
     {
-        [$encapsulated, $sharedSecret] = sodium_crypto_kem_enc($this->loadPublicKey($keyId));
+        $publicKey = $this->loadPublicKey($keyId);
+
+        try {
+            [$encapsulated, $sharedSecret] = sodium_crypto_kem_enc($publicKey);
+        } catch (\SodiumException $e) {
+            throw new InvalidArgumentException(\sprintf('Key "%s" is not a valid X-Wing public key.', $keyId), 0, $e);
+        }
 
         $header = \chr(self::VERSION).$encapsulated;
         $nonce = random_bytes(\SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
@@ -89,8 +95,8 @@ final class XWingKms implements DecrypterInterface, EncrypterInterface, DataKeyG
     {
         try {
             $material = $this->keys->load($ciphertext->keyId);
-        } catch (KeyNotFoundException) {
-            throw new DecryptionFailedException();
+        } catch (KeyNotFoundException $e) {
+            throw new DecryptionFailedException($e);
         }
 
         if (self::KEYPAIR_BYTES !== \strlen($material)) {
@@ -110,6 +116,9 @@ final class XWingKms implements DecrypterInterface, EncrypterInterface, DataKeyG
         $secretKey = sodium_crypto_kem_secretkey($material);
         try {
             $sharedSecret = sodium_crypto_kem_dec(substr($header, 1), $secretKey);
+        } catch (\SodiumException $e) {
+            // libsodium refuses a small-order X25519 share instead of rejecting it implicitly
+            throw new DecryptionFailedException($e);
         } finally {
             sodium_memzero($secretKey);
         }

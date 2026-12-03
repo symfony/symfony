@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `external_discriminator` context option to select the class of a nested object from a sibling field
+
 8.2
 ---
 

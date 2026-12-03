@@ -86,9 +86,7 @@ final class XWingKms implements DecrypterInterface, EncrypterInterface, DataKeyG
         }
 
         [$key, $nonce] = self::getHpkeKeyAndNonce($sharedSecret, $keyId);
-        sodium_memzero($sharedSecret);
         $sealed = sodium_crypto_aead_chacha20poly1305_ietf_encrypt($plaintext, $aad, $nonce, $key);
-        sodium_memzero($key);
 
         return new Ciphertext(\chr(self::VERSION).$encapsulation.$sealed, $keyId);
     }
@@ -113,15 +111,12 @@ final class XWingKms implements DecrypterInterface, EncrypterInterface, DataKeyG
         // a tampered encapsulation yields an unrelated secret (implicit rejection), which the AEAD then refuses
         try {
             $sharedSecret = sodium_crypto_kem_dec(substr($blob, 1, self::ENCAPSULATION_BYTES), $secretKey);
+            [$key, $nonce] = self::getHpkeKeyAndNonce($sharedSecret, $ciphertext->keyId);
+            $plaintext = sodium_crypto_aead_chacha20poly1305_ietf_decrypt(substr($blob, 1 + self::ENCAPSULATION_BYTES), $aad, $nonce, $key);
         } catch (\SodiumException $e) {
-            // libsodium refuses a small-order X25519 share instead of rejecting it implicitly
+            // libsodium refuses a small-order X25519 share, and sodium_compat throws where ext-sodium returns false
             throw new DecryptionFailedException($e);
         }
-
-        [$key, $nonce] = self::getHpkeKeyAndNonce($sharedSecret, $ciphertext->keyId);
-        sodium_memzero($sharedSecret);
-        $plaintext = sodium_crypto_aead_chacha20poly1305_ietf_decrypt(substr($blob, 1 + self::ENCAPSULATION_BYTES), $aad, $nonce, $key);
-        sodium_memzero($key);
 
         if (false === $plaintext) {
             throw new DecryptionFailedException();

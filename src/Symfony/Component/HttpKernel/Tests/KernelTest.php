@@ -348,6 +348,27 @@ class KernelTest extends TestCase
         $kernel->boot();
     }
 
+    public function testBootWithContainerConfiguratorConfiguresTheContainerBeforeBundlesBoot()
+    {
+        $calls = [];
+        $bundle = $this->createStub(Bundle::class);
+        $bundle->method('boot')->willReturnCallback(static function () use (&$calls) {
+            $calls[] = 'bundle';
+        });
+        $kernel = new KernelForTest('test', false, true, [$bundle]);
+
+        $kernel->bootWithContainerConfigurator(static function (ContainerInterface $container) use ($kernel, &$calls) {
+            $calls[] = $container === $kernel->getContainer() ? 'configurator' : 'another container';
+        });
+        $kernel->bootWithContainerConfigurator(static function () use (&$calls) {
+            $calls[] = 'already booted';
+        });
+        $kernel->shutdown();
+        $kernel->boot();
+
+        $this->assertSame(['configurator', 'bundle', 'bundle'], $calls);
+    }
+
     public function testShutdownCallsShutdownOnAllBundles()
     {
         $bundle = $this->createMock(Bundle::class);

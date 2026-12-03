@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Add the `framework.secrets.algorithm` option and the `$algorithm` argument of `SodiumVault` to create post-quantum X-Wing keys
+ * Run the `configure_container` callback before bundles boot and support it in `KernelTestCase::bootKernel()`
 
 8.2
 ---

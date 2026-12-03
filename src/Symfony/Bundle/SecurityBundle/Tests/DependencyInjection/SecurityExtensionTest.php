@@ -26,6 +26,7 @@ use Symfony\Component\DependencyInjection\Compiler\ResolveChildDefinitionsPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\ExpressionLanguage\Expression;
+use Symfony\Component\Form\Extension\PasswordHasher\PasswordHasherExtension;
 use Symfony\Component\HttpFoundation\RateLimiter\RequestRateLimiterInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestMatcher\PathRequestMatcher;
@@ -81,6 +82,21 @@ class SecurityExtensionTest extends TestCase
         $container->compile();
 
         $this->assertTrue($container->getDefinition('security.is_granted_attribute_expression_language')->isLazy());
+    }
+
+    public function testFormPasswordHasherListenerIsReset()
+    {
+        if (!class_exists(PasswordHasherExtension::class)) {
+            $this->markTestSkipped('Requires symfony/form 6.2 or higher.');
+        }
+
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', [
+            'firewalls' => ['main' => ['security' => false]],
+        ]);
+        $container->compile();
+
+        $this->assertSame([['method' => 'reset', 'on_invalid' => 'ignore']], $container->getDefinition('form.listener.password_hasher')->getTag('kernel.reset'));
     }
 
     public function testInvalidCheckPath()

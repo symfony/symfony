@@ -237,7 +237,7 @@ class ChoiceQuestionTest extends TestCase
     {
         $question = new ChoiceQuestion('A question', ['enabled', false]);
 
-        $this->expectException(\Symfony\Component\Console\Exception\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
         $question->getValidator()('invalid');
     }
 

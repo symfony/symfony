@@ -409,14 +409,13 @@ class SodiumVault extends AbstractVault implements EnvVarLoaderInterface
         }
 
         try {
-            $sharedSecret = sodium_crypto_kem_dec(substr($sealed, 0, self::XWING_CIPHERTEXTBYTES), $decryptionKey);
+            [$key, $nonce] = self::getHpkeKeyAndNonce(sodium_crypto_kem_dec(substr($sealed, 0, self::XWING_CIPHERTEXTBYTES), $decryptionKey));
+
+            return sodium_crypto_aead_chacha20poly1305_ietf_decrypt(substr($sealed, self::XWING_CIPHERTEXTBYTES), '', $nonce, $key);
         } catch (\SodiumException) {
+            // sodium_compat throws where ext-sodium returns false
             return false;
         }
-
-        [$key, $nonce] = self::getHpkeKeyAndNonce($sharedSecret);
-
-        return sodium_crypto_aead_chacha20poly1305_ietf_decrypt(substr($sealed, self::XWING_CIPHERTEXTBYTES), '', $nonce, $key);
     }
 
     /**

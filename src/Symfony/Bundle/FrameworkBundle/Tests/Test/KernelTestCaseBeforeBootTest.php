@@ -11,6 +11,7 @@
 
 namespace Symfony\Bundle\FrameworkBundle\Tests\Test;
 
+use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Bundle\FrameworkBundle\Test\TestContainer;
@@ -22,6 +23,7 @@ use Symfony\Component\HttpKernel\Kernel;
 
 class KernelTestCaseBeforeBootTest extends KernelTestCase
 {
+    #[RequiresMethod(Kernel::class, 'bootWithContainerConfigurator')]
     #[TestWith([false])]
     #[TestWith([true])]
     public function testCanReplaceAServiceBeforeBundleBoot(bool $warmCache)

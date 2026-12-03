@@ -98,10 +98,10 @@ abstract class KernelTestCase extends TestCase
             static::ensureKernelShutdown();
             self::$kernelHasBeenRebooted = true;
 
-            self::createAndBootKernel($options, $configureContainer);
+            $kernel = self::createAndBootKernel($options, $configureContainer);
         }
 
-        return static::$kernel;
+        return $kernel;
     }
 
     /**

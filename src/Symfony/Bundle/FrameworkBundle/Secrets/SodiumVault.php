@@ -24,6 +24,7 @@ use Symfony\Component\VarExporter\VarExporter;
 class SodiumVault extends AbstractVault implements EnvVarLoaderInterface
 {
     private const XWING_SECRETKEYBYTES = 32;
+    private const XWING_CIPHERTEXTBYTES = 1120;
 
     private ?string $encryptionKey = null;
     private string|\Stringable|null $decryptionKey = null;
@@ -408,12 +409,12 @@ class SodiumVault extends AbstractVault implements EnvVarLoaderInterface
         }
 
         try {
-            $key = sodium_crypto_kem_dec(substr($sealed, 0, \SODIUM_CRYPTO_KEM_CIPHERTEXTBYTES), $decryptionKey);
+            $key = sodium_crypto_kem_dec(substr($sealed, 0, self::XWING_CIPHERTEXTBYTES), $decryptionKey);
         } catch (\SodiumException) {
             return false;
         }
 
-        return sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($sealed, \SODIUM_CRYPTO_KEM_CIPHERTEXTBYTES), '', str_repeat("\0", \SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES), $key);
+        return sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($sealed, self::XWING_CIPHERTEXTBYTES), '', str_repeat("\0", \SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES), $key);
     }
 
     private static function checkXWingSupport(): void

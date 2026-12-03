@@ -98,8 +98,9 @@ Use it instead of `SealedBoxKms` when ciphertext must stay secret for years, sin
 It needs PHP 8.6 with the `sodium` extension built against libsodium 1.0.22 or later, or `paragonie/sodium_compat` 2.6 or later.
 
 ```php
-$keypair = sodium_crypto_kem_keypair();             // keep secret, needed to decrypt
-$publicKey = sodium_crypto_kem_publickey($keypair); // enough to encrypt
+$keypair = sodium_crypto_kem_keypair();
+$secretKey = sodium_crypto_kem_secretkey($keypair); // 32 bytes, keep secret, needed to decrypt
+$publicKey = sodium_crypto_kem_publickey($keypair); // 1216 bytes, enough to encrypt
 ```
 
 Configure it with the `sodium-xwing://?keys[<id>]=<base64url>` or `sodium-xwing+dir:///path/to/keys` DSN.

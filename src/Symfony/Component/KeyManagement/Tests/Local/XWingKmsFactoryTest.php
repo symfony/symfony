@@ -53,9 +53,9 @@ class XWingKmsFactoryTest extends TestCase
     }
 
     #[RequiresFunction('sodium_crypto_kem_enc')]
-    public function testInMemoryDsnRoundTripsWithKeypair()
+    public function testInMemoryDsnRoundTripsWithSecretKey()
     {
-        $kms = (new XWingKmsFactory())->create(Dsn::fromString('sodium-xwing://?keys[app]='.Base64UrlSafe::encode(sodium_crypto_kem_keypair())));
+        $kms = (new XWingKmsFactory())->create(Dsn::fromString('sodium-xwing://?keys[app]='.Base64UrlSafe::encode(sodium_crypto_kem_secretkey(sodium_crypto_kem_keypair()))));
 
         $this->assertInstanceOf(XWingKms::class, $kms);
         $this->assertSame('hello', $kms->decrypt($kms->encrypt('app', 'hello')));
@@ -67,7 +67,7 @@ class XWingKmsFactoryTest extends TestCase
         $keypair = sodium_crypto_kem_keypair();
 
         $writer = (new XWingKmsFactory())->create(Dsn::fromString('sodium-xwing://?keys[app]='.Base64UrlSafe::encode(sodium_crypto_kem_publickey($keypair))));
-        $reader = (new XWingKmsFactory())->create(Dsn::fromString('sodium-xwing://?keys[app]='.Base64UrlSafe::encode($keypair)));
+        $reader = (new XWingKmsFactory())->create(Dsn::fromString('sodium-xwing://?keys[app]='.Base64UrlSafe::encode(sodium_crypto_kem_secretkey($keypair))));
 
         $this->assertSame('hello', $reader->decrypt($writer->encrypt('app', 'hello')));
     }

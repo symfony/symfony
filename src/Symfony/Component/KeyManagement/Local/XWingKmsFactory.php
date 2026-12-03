@@ -24,7 +24,7 @@ use Symfony\Component\KeyManagement\KeyLoader\KeyLoaderInterface;
  *   - `sodium-xwing://?keys[id]=BASE64KEY1`  (in-memory keys)
  *   - `sodium-xwing+dir:///etc/keys?ext=.bin`  (filesystem keys)
  *
- * Each entry must be either a 1216-byte public key or a 1248-byte keypair
+ * Each entry must be either a 1216-byte public key or a 32-byte secret key
  * encoded in base64url (in-memory) or written as raw bytes (filesystem). A
  * standard base64 key must be percent-encoded (`+` as `%2B`) since the query
  * string reads `+` as a space.

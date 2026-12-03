@@ -107,9 +107,9 @@ class FlysystemKmsFactoryTest extends TestCase
     #[RequiresFunction('sodium_crypto_kem_enc')]
     public function testXWingFlysystemRoundTrip()
     {
-        $keypair = sodium_crypto_kem_keypair();
+        $secretKey = sodium_crypto_kem_secretkey(sodium_crypto_kem_keypair());
         $reader = $this->createStub(FilesystemReader::class);
-        $reader->method('read')->willReturnCallback(static fn (string $path): string => 'app' === $path ? $keypair : throw new \LogicException('Unexpected path: '.$path));
+        $reader->method('read')->willReturnCallback(static fn (string $path): string => 'app' === $path ? $secretKey : throw new \LogicException('Unexpected path: '.$path));
 
         $factory = new FlysystemKmsFactory(new ServiceLocator(['fs' => static fn () => $reader]));
 

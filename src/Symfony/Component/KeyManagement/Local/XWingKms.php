@@ -27,21 +27,24 @@ use Symfony\Component\KeyManagement\KeyLoader\KeyLoaderInterface;
  *
  * The primitive is the X-Wing hybrid KEM (X25519 + ML-KEM-768), via `sodium_crypto_kem_enc()`.
  * A ciphertext stays confidential as long as either X25519 or ML-KEM-768 holds.
- * Each payload gets a fresh shared secret, which keys XChaCha20-Poly1305-IETF.
  *
  * Like {@see SealedBoxKms}, deployments that load only the public key can encrypt
- * but cannot decrypt, and deployments that load the keypair can do both.
+ * but cannot decrypt, and deployments that load the secret key can do both.
  * Unlike it, additional authenticated data is supported.
  *
  * Anyone with the public key can produce valid ciphertext, so decryption doesn't authenticate the writer.
  *
  * Each entry returned by the {@see KeyLoaderInterface} must be either:
  *   - a 1216-byte public key (encrypt-only mode), or
- *   - a 1248-byte keypair (sk || pk, the libsodium convention) for full mode.
+ *   - a 32-byte secret key for full mode.
  *
- * Generate keypairs with:
+ * Encrypting with a secret key derives the public key again on each call,
+ * so deployments that mostly encrypt should load the public key.
  *
- *     $keypair = sodium_crypto_kem_keypair();              // 1248 bytes
+ * Generate keys with:
+ *
+ *     $keypair = sodium_crypto_kem_keypair();
+ *     $secretKey = sodium_crypto_kem_secretkey($keypair);  // 32 bytes
  *     $publicKey = sodium_crypto_kem_publickey($keypair);  // 1216 bytes
  *
  * Requires PHP 8.6 built against libsodium 1.0.22 or later, or paragonie/sodium_compat 2.6 or later.
@@ -50,8 +53,10 @@ use Symfony\Component\KeyManagement\KeyLoader\KeyLoaderInterface;
  * case are masked as {@see DecryptionFailedException} (key-enumeration
  * oracle hardening, and consistency with the rest of the component).
  *
- * A ciphertext is laid out as `version || encapsulation || nonce || sealed`.
- * The AEAD authenticates the version, the encapsulation, the key id and the caller's AAD.
+ * A ciphertext is laid out as `version || encapsulation || sealed`.
+ * Each payload is sealed with single-shot HPKE (RFC 9180) in base mode,
+ * with X-Wing, HKDF-SHA256 and ChaCha20-Poly1305, so that any HPKE library can open it.
+ * The HPKE info is the version byte followed by the key id, and the HPKE AAD is the caller's AAD.
  *
  * @author Joppe De Cuyper <hello@joppe.dev>
  *
@@ -62,9 +67,8 @@ final class XWingKms implements DecrypterInterface, EncrypterInterface, DataKeyG
     private const int VERSION = 1;
     // sizes fixed by the X-Wing spec, so the class loads where ext-sodium lacks its constants
     private const int PUBLIC_KEY_BYTES = 1216;
-    private const int KEYPAIR_BYTES = 32 + 1216;
-    // version byte + X-Wing encapsulation
-    private const int HEADER_BYTES = 1 + 1120;
+    private const int SECRET_KEY_BYTES = 32;
+    private const int ENCAPSULATION_BYTES = 1120;
 
     public function __construct(private readonly KeyLoaderInterface $keys)
     {
@@ -78,52 +82,48 @@ final class XWingKms implements DecrypterInterface, EncrypterInterface, DataKeyG
         $publicKey = $this->loadPublicKey($keyId);
 
         try {
-            [$encapsulated, $sharedSecret] = sodium_crypto_kem_enc($publicKey);
+            [$encapsulation, $sharedSecret] = sodium_crypto_kem_enc($publicKey);
         } catch (\SodiumException $e) {
             throw new InvalidArgumentException(\sprintf('Key "%s" is not a valid X-Wing public key.', $keyId), 0, $e);
         }
 
-        $header = \chr(self::VERSION).$encapsulated;
-        $nonce = random_bytes(\SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
-        $sealed = sodium_crypto_aead_xchacha20poly1305_ietf_encrypt($plaintext, self::bind($header, $keyId, $aad), $nonce, $sharedSecret);
+        [$key, $nonce] = self::getHpkeKeyAndNonce($sharedSecret, $keyId);
         sodium_memzero($sharedSecret);
+        $sealed = sodium_crypto_aead_chacha20poly1305_ietf_encrypt($plaintext, $aad, $nonce, $key);
+        sodium_memzero($key);
 
-        return new Ciphertext($header.$nonce.$sealed, $keyId);
+        return new Ciphertext(\chr(self::VERSION).$encapsulation.$sealed, $keyId);
     }
 
     public function decrypt(Ciphertext $ciphertext, string $aad = ''): string
     {
         try {
-            $material = $this->keys->load($ciphertext->keyId);
+            $secretKey = $this->keys->load($ciphertext->keyId);
         } catch (KeyNotFoundException $e) {
             throw new DecryptionFailedException($e);
         }
 
-        if (self::KEYPAIR_BYTES !== \strlen($material)) {
+        if (self::SECRET_KEY_BYTES !== \strlen($secretKey)) {
             throw new DecryptionFailedException();
         }
 
         $blob = $ciphertext->blob;
-        if (\strlen($blob) < self::HEADER_BYTES + \SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES + \SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_ABYTES || self::VERSION !== \ord($blob[0])) {
+        if (\strlen($blob) < 1 + self::ENCAPSULATION_BYTES + \SODIUM_CRYPTO_AEAD_CHACHA20POLY1305_IETF_ABYTES || self::VERSION !== \ord($blob[0])) {
             throw new DecryptionFailedException();
         }
 
-        $header = substr($blob, 0, self::HEADER_BYTES);
-        $nonce = substr($blob, self::HEADER_BYTES, \SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
-        $sealed = substr($blob, self::HEADER_BYTES + \SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
-
         // a tampered encapsulation yields an unrelated secret (implicit rejection), which the AEAD then refuses
-        $secretKey = sodium_crypto_kem_secretkey($material);
         try {
-            $sharedSecret = sodium_crypto_kem_dec(substr($header, 1), $secretKey);
+            $sharedSecret = sodium_crypto_kem_dec(substr($blob, 1, self::ENCAPSULATION_BYTES), $secretKey);
         } catch (\SodiumException $e) {
             // libsodium refuses a small-order X25519 share instead of rejecting it implicitly
             throw new DecryptionFailedException($e);
-        } finally {
-            sodium_memzero($secretKey);
         }
-        $plaintext = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt($sealed, self::bind($header, $ciphertext->keyId, $aad), $nonce, $sharedSecret);
+
+        [$key, $nonce] = self::getHpkeKeyAndNonce($sharedSecret, $ciphertext->keyId);
         sodium_memzero($sharedSecret);
+        $plaintext = sodium_crypto_aead_chacha20poly1305_ietf_decrypt(substr($blob, 1 + self::ENCAPSULATION_BYTES), $aad, $nonce, $key);
+        sodium_memzero($key);
 
         if (false === $plaintext) {
             throw new DecryptionFailedException();
@@ -154,11 +154,23 @@ final class XWingKms implements DecrypterInterface, EncrypterInterface, DataKeyG
     }
 
     /**
-     * Length prefixes keep the key id and the caller's AAD apart.
+     * Derives the key and the nonce of single-shot HPKE.
+     *
+     * This follows the key schedule of RFC 9180 in base mode, with X-Wing, HKDF-SHA256 and ChaCha20-Poly1305.
+     *
+     * @return array{string, string}
      */
-    private static function bind(string $header, string $keyId, string $aad): string
+    private static function getHpkeKeyAndNonce(#[\SensitiveParameter] string $sharedSecret, string $keyId): array
     {
-        return $header.pack('N', \strlen($keyId)).$keyId.$aad;
+        $prefix = "HPKE-v1HPKE\x64\x7a\x00\x01\x00\x03";
+        $info = \chr(self::VERSION).$keyId;
+        $context = "\0".hash_hmac('sha256', $prefix.'psk_id_hash', '', true).hash_hmac('sha256', $prefix.'info_hash'.$info, '', true);
+        $secret = hash_hmac('sha256', $prefix.'secret', $sharedSecret, true);
+
+        return [
+            hash_hmac('sha256', "\0\x20".$prefix.'key'.$context."\x01", $secret, true),
+            substr(hash_hmac('sha256', "\0\x0c".$prefix.'base_nonce'.$context."\x01", $secret, true), 0, \SODIUM_CRYPTO_AEAD_CHACHA20POLY1305_IETF_NPUBBYTES),
+        ];
     }
 
     private function loadPublicKey(string $keyId): string
@@ -167,8 +179,8 @@ final class XWingKms implements DecrypterInterface, EncrypterInterface, DataKeyG
 
         return match (\strlen($material)) {
             self::PUBLIC_KEY_BYTES => $material,
-            self::KEYPAIR_BYTES => sodium_crypto_kem_publickey($material),
-            default => throw new InvalidArgumentException(\sprintf('Key "%s" must be either a %d-byte public key or a %d-byte keypair, %d bytes given.', $keyId, self::PUBLIC_KEY_BYTES, self::KEYPAIR_BYTES, \strlen($material))),
+            self::SECRET_KEY_BYTES => sodium_crypto_kem_publickey(sodium_crypto_kem_seed_keypair($material)),
+            default => throw new InvalidArgumentException(\sprintf('Key "%s" must be either a %d-byte public key or a %d-byte secret key, %d bytes given.', $keyId, self::PUBLIC_KEY_BYTES, self::SECRET_KEY_BYTES, \strlen($material))),
         };
     }
 }

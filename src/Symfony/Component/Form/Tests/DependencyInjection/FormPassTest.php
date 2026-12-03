@@ -334,6 +334,11 @@ class FormPassTest extends TestCase
             FormPassTest_NestedObjectOption::class,
             'The "entry_options[choice_filter]" option declared on the #[FormField] attribute of property "'.FormPassTest_NestedObjectOption::class.'::$names" contains a value of type "stdClass"; only scalar, array, enum, closure and service reference values can be compiled. Use a form type class or a type extension for dynamic options.',
         ];
+
+        yield 'object option value on the class' => [
+            FormPassTest_ClassObjectOption::class,
+            'The "empty_data" option declared on the #[AsFormType] attribute of class "'.FormPassTest_ClassObjectOption::class.'" contains a value of type "stdClass"; only scalar, array, enum, closure and service reference values can be compiled. Use a form type class or a type extension for dynamic options.',
+        ];
     }
 
     public function testAddTaggedTypesToCsrfTypeExtension()
@@ -680,6 +685,11 @@ class FormPassTest_NestedObjectOption
 {
     #[FormField(options: ['entry_options' => ['choice_filter' => new \stdClass()]])]
     public array $names = [];
+}
+
+#[AsFormType(options: ['empty_data' => new \stdClass()])]
+class FormPassTest_ClassObjectOption
+{
 }
 
 abstract class FormPassTest_ParentWithPrivateField

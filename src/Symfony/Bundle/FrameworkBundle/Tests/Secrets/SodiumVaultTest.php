@@ -11,6 +11,7 @@
 
 namespace Symfony\Bundle\FrameworkBundle\Tests\Secrets;
 
+use PHPUnit\Framework\Attributes\RequiresFunction;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\FrameworkBundle\Secrets\SodiumVault;
@@ -42,6 +43,7 @@ class SodiumVaultTest extends TestCase
         $this->assertTrue($vault->generateKeys());
         $this->assertFileExists($this->secretsDir.'/test.encrypt.public.php');
         $this->assertFileExists($this->secretsDir.'/test.decrypt.private.php');
+        $this->assertSame(\SODIUM_CRYPTO_BOX_KEYPAIRBYTES, \strlen(include $this->secretsDir.'/test.decrypt.private.php'));
 
         $encKey = $this->filesystem->readFile($this->secretsDir.'/test.encrypt.public.php');
         $decKey = $this->filesystem->readFile($this->secretsDir.'/test.decrypt.private.php');
@@ -242,6 +244,129 @@ class SodiumVaultTest extends TestCase
         fclose($handle);
 
         $this->assertSame(['BAR' => null], $vault->list());
+    }
+
+    public function testSodiumBoxKeysKeepWorking()
+    {
+        $this->writeSodiumBoxKeys();
+
+        (new SodiumVault($this->secretsDir))->seal('FOO', 'foo');
+
+        $this->assertSame(\SODIUM_CRYPTO_BOX_SEALBYTES + 3, \strlen(include $this->secretPath('FOO')));
+        $this->assertSame('foo', (new SodiumVault($this->secretsDir))->reveal('FOO'));
+    }
+
+    #[RequiresFunction('sodium_crypto_kem_keypair')]
+    public function testGenerateKeysCreatesXWingKeysWhenConfigured()
+    {
+        $vault = new SodiumVault($this->secretsDir, null, null, 'xwing');
+
+        $this->assertTrue($vault->generateKeys());
+        $this->assertSame(\SODIUM_CRYPTO_KEM_SECRETKEYBYTES, \strlen(include $this->secretsDir.'/test.decrypt.private.php'));
+        $this->assertSame(\SODIUM_CRYPTO_KEM_PUBLICKEYBYTES, \strlen(include $this->secretsDir.'/test.encrypt.public.php'));
+
+        $vault->seal('FOO', 'foo');
+        $this->assertSame('foo', (new SodiumVault($this->secretsDir))->reveal('FOO'));
+    }
+
+    #[RequiresFunction('sodium_crypto_kem_keypair')]
+    public function testRotateMovesSodiumBoxKeysToXWingWhenConfigured()
+    {
+        $this->writeSodiumBoxKeys();
+        (new SodiumVault($this->secretsDir, null, null, 'xwing'))->seal('FOO', 'foo');
+
+        $this->assertSame(\SODIUM_CRYPTO_BOX_SEALBYTES + 3, \strlen(include $this->secretPath('FOO')));
+
+        $this->assertTrue((new SodiumVault($this->secretsDir, null, null, 'xwing'))->rotate(['FOO' => 'foo']));
+        $this->assertSame(\SODIUM_CRYPTO_KEM_SECRETKEYBYTES, \strlen(include $this->secretsDir.'/test.decrypt.private.php'));
+        $this->assertFileDoesNotExist($this->secretsDir.'/test.decrypt.private.old.php');
+        $this->assertSame('foo', (new SodiumVault($this->secretsDir))->reveal('FOO'));
+    }
+
+    public function testInvalidAlgorithm()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported algorithm "rsa", use "x25519" or "xwing".');
+
+        new SodiumVault($this->secretsDir, null, null, 'rsa');
+    }
+
+    #[RequiresFunction('sodium_crypto_kem_keypair')]
+    public function testXWingKeys()
+    {
+        $key = $this->writeXWingKeys();
+
+        (new SodiumVault($this->secretsDir))->seal('FOO', 'foo');
+
+        $this->assertSame(\SODIUM_CRYPTO_KEM_CIPHERTEXTBYTES + \SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_ABYTES + 3, \strlen(include $this->secretPath('FOO')));
+        $this->assertSame('foo', (new SodiumVault($this->secretsDir))->reveal('FOO'));
+        $this->assertSame('foo', (new SodiumVault($this->secretsDir, $key))->reveal('FOO'));
+
+        unlink($this->secretsDir.'/test.encrypt.public.php');
+        (new SodiumVault($this->secretsDir))->seal('BAR', 'bar');
+
+        $this->assertSame(['BAR' => 'bar', 'FOO' => 'foo'], (new SodiumVault($this->secretsDir, $key))->list(true));
+    }
+
+    #[RequiresFunction('sodium_crypto_kem_keypair')]
+    public function testRevealFailsWithTheWrongXWingKeyOrACorruptedSecret()
+    {
+        $this->writeXWingKeys();
+        $vault = new SodiumVault($this->secretsDir);
+        $vault->seal('FOO', 'foo');
+
+        $wrong = new SodiumVault($this->secretsDir, sodium_crypto_kem_secretkey(sodium_crypto_kem_keypair()));
+        $this->assertNull($wrong->reveal('FOO'));
+        $this->assertStringContainsString('wrong decryption key', (string) $wrong->getLastMessage());
+
+        $this->writeEncodedFile($this->secretPath('FOO'), 'corrupted');
+        $this->assertNull($vault->reveal('FOO'));
+        $this->assertStringContainsString('wrong decryption key', (string) $vault->getLastMessage());
+
+        $this->writeEncodedFile($this->secretPath('FOO'), str_repeat("\0", \SODIUM_CRYPTO_KEM_CIPHERTEXTBYTES + \SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_ABYTES));
+        $this->assertNull($vault->reveal('FOO'));
+        $this->assertStringContainsString('wrong decryption key', (string) $vault->getLastMessage());
+    }
+
+    #[RequiresFunction('sodium_crypto_kem_keypair')]
+    public function testInterruptedMoveFromSodiumBoxKeysToXWingCanBeResumed()
+    {
+        $this->writeSodiumBoxKeys();
+        $vault = new SodiumVault($this->secretsDir);
+        $vault->seal('FOO', 'foo');
+        $vault->seal('BAR', 'bar');
+
+        copy($this->secretsDir.'/test.decrypt.private.php', $this->secretsDir.'/test.decrypt.private.old.php');
+        $newKey = $this->writeXWingKeys();
+        (new SodiumVault($this->secretsDir))->seal('FOO', 'foo');
+
+        $this->assertSame(['BAR' => 'bar', 'FOO' => 'foo'], (new SodiumVault($this->secretsDir))->list(true));
+
+        $this->assertTrue((new SodiumVault($this->secretsDir))->rotate(['BAR' => 'bar', 'FOO' => 'foo']));
+        $this->assertSame($newKey, include $this->secretsDir.'/test.decrypt.private.php');
+        $this->assertFileDoesNotExist($this->secretsDir.'/test.decrypt.private.old.php');
+        $this->assertSame(['BAR' => 'bar', 'FOO' => 'foo'], (new SodiumVault($this->secretsDir, $newKey))->list(true));
+    }
+
+    private function writeSodiumBoxKeys(): void
+    {
+        $keyPair = sodium_crypto_box_keypair();
+
+        $this->filesystem->mkdir($this->secretsDir);
+        $this->writeEncodedFile($this->secretsDir.'/test.decrypt.private.php', $keyPair);
+        $this->writeEncodedFile($this->secretsDir.'/test.encrypt.public.php', sodium_crypto_box_publickey($keyPair));
+    }
+
+    private function writeXWingKeys(): string
+    {
+        $keyPair = sodium_crypto_kem_keypair();
+        $key = sodium_crypto_kem_secretkey($keyPair);
+
+        $this->filesystem->mkdir($this->secretsDir);
+        $this->writeEncodedFile($this->secretsDir.'/test.decrypt.private.php', $key);
+        $this->writeEncodedFile($this->secretsDir.'/test.encrypt.public.php', sodium_crypto_kem_publickey($keyPair));
+
+        return $key;
     }
 
     private function interruptRotation(): string

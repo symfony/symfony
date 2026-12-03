@@ -18,6 +18,8 @@ use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Types\ConversionException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Doctrine\Types\UuidType;
 use Symfony\Component\Uid\AbstractUid;
@@ -145,8 +147,12 @@ final class UuidTypeTest extends TestCase
         yield [new MariaDBPlatform(), 'BINARY(16)'];
     }
 
-    public function testRequiresSQLCommentHint()
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testLegacyRequiresSQLCommentHint()
     {
+        $this->expectUserDeprecationMessage('Since symfony/doctrine-bridge 8.3: The "Symfony\\Bridge\\Doctrine\\Types\\AbstractUidType::requiresSQLCommentHint()" method is deprecated, as it is not used by Doctrine DBAL 4.');
+
         $this->assertTrue($this->type->requiresSQLCommentHint(new SQLitePlatform()));
     }
 }

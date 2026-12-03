@@ -83,8 +83,13 @@ abstract class AbstractUidType extends Type
         }
     }
 
+    /**
+     * @deprecated since Symfony 8.3, the method is not used by Doctrine DBAL 4
+     */
     public function requiresSQLCommentHint(AbstractPlatform $platform): bool
     {
+        trigger_deprecation('symfony/doctrine-bridge', '8.3', 'The "%s()" method is deprecated, as it is not used by Doctrine DBAL 4.', __METHOD__);
+
         return true;
     }
 

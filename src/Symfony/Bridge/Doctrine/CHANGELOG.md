@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Deprecate `AbstractUidType::requiresSQLCommentHint()` without replacement, as it is not used by Doctrine DBAL 4
+
 8.2
 ---
 

@@ -29,6 +29,12 @@ Cache
    Since the table only contains cached data, you can also drop it: the adapter creates it again on the next save.
    Tables on MySQL, Oracle and SQLite can be kept as they are, since their columns can store timestamps until 2106 at least.
 
+DoctrineBridge
+--------------
+
+ * Deprecate `AbstractUidType::requiresSQLCommentHint()` without replacement, as it is not used by Doctrine DBAL 4;
+   remove overrides of and calls to this method from your `AbstractUidType` subclasses
+
 ErrorHandler
 ------------
 

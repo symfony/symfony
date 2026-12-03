@@ -2,7 +2,7 @@
     "name": "symfony/github-notifier",
     "type": "symfony-notifier-bridge",
     "description": "Symfony GitHub Notifier Bridge",
-    "keywords": ["github", "issue", "notifier"],
+    "keywords": ["github", "discussion", "issue", "notifier"],
     "homepage": "https://symfony.com",
     "license": "MIT",
     "authors": [

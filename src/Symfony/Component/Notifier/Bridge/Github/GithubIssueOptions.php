@@ -18,7 +18,7 @@ use Symfony\Component\Notifier\Message\MessageOptionsInterface;
  *
  * @see https://docs.github.com/en/rest/issues/issues?apiVersion=2026-03-10#create-an-issue
  */
-final class GithubOptions implements MessageOptionsInterface
+final class GithubIssueOptions implements MessageOptionsInterface
 {
     private ?string $repository = null;
     private ?string $title = null;

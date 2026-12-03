@@ -13,16 +13,16 @@ namespace Symfony\Component\Notifier\Bridge\Github\Tests;
 
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Notifier\Bridge\Github\GithubOptions;
+use Symfony\Component\Notifier\Bridge\Github\GithubIssueOptions;
 
 /**
  * @author https://github.com/kevinonthebit
  */
-final class GithubOptionsTest extends TestCase
+final class GithubIssueOptionsTest extends TestCase
 {
     public function testToArrayWithAllOptions()
     {
-        $options = (new GithubOptions())
+        $options = new GithubIssueOptions()
             ->setRepository('foo/bar')
             ->setTitle('Foo')
             ->setBody('Bar')
@@ -52,7 +52,7 @@ final class GithubOptionsTest extends TestCase
 
     public function testToArrayWithoutOptions()
     {
-        $options = new GithubOptions();
+        $options = new GithubIssueOptions();
 
         $this->assertEmpty($options->toArray());
     }
@@ -61,7 +61,7 @@ final class GithubOptionsTest extends TestCase
     #[TestWith([0, 2])]
     public function testUnionTypeOptions(string|int $title, string|int $milestone)
     {
-        $options = (new GithubOptions())
+        $options = new GithubIssueOptions()
             ->setTitle($title)
             ->setMilestone($milestone);
 
@@ -78,7 +78,7 @@ final class GithubOptionsTest extends TestCase
     #[TestWith([[], [], [['field_id' => 1, 'value' => []]]])]
     public function testToArrayWithArrayOptions(array $labels, array $assignees, array $issueFieldValues)
     {
-        $options = (new GithubOptions())
+        $options = new GithubIssueOptions()
             ->setLabels($labels)
             ->setAssignees($assignees)
             ->setIssueFieldValues($issueFieldValues);

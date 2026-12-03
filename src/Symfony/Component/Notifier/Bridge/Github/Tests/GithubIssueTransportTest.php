@@ -15,8 +15,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Mime\RawMessage;
-use Symfony\Component\Notifier\Bridge\Github\GithubOptions;
-use Symfony\Component\Notifier\Bridge\Github\GithubTransport;
+use Symfony\Component\Notifier\Bridge\Github\GithubIssueOptions;
+use Symfony\Component\Notifier\Bridge\Github\GithubIssueTransport;
 use Symfony\Component\Notifier\Exception\InvalidArgumentException;
 use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\ChatMessage;
@@ -33,11 +33,11 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 /**
  * @author https://github.com/kevinonthebit
  */
-final class GithubTransportTest extends TransportTestCase
+final class GithubIssueTransportTest extends TransportTestCase
 {
-    public static function createTransport(?HttpClientInterface $client = null, ?string $apiVersion = null, ?string $repository = null, ?string $host = null): GithubTransport
+    public static function createTransport(?HttpClientInterface $client = null, ?string $apiVersion = null, ?string $repository = null, ?string $host = null): GithubIssueTransport
     {
-        return new GithubTransport('access_token', $apiVersion, $repository, $client ?? new MockHttpClient())->setHost($host);
+        return new GithubIssueTransport('access_token', $apiVersion, $repository, $client ?? new MockHttpClient())->setHost($host);
     }
 
     public static function toStringProvider(): iterable
@@ -56,7 +56,7 @@ final class GithubTransportTest extends TransportTestCase
     public static function supportedMessagesProvider(): iterable
     {
         yield [new ChatMessage('Foo')];
-        yield [new ChatMessage('Foo', new GithubOptions())];
+        yield [new ChatMessage('Foo', new GithubIssueOptions())];
     }
 
     public static function unsupportedMessagesProvider(): iterable
@@ -104,7 +104,7 @@ final class GithubTransportTest extends TransportTestCase
     public static function messageProvider(): iterable
     {
         yield 'All options and repository set from the message options.' => [
-            new ChatMessage('Baz', (new GithubOptions())
+            new ChatMessage('Baz', new GithubIssueOptions()
                 ->setRepository('foo/bar')
                 ->setTitle('Foo')
                 ->setBody('Bar')
@@ -131,7 +131,7 @@ final class GithubTransportTest extends TransportTestCase
         ];
 
         yield 'Title as an integer and repository set from the message options.' => [
-            new ChatMessage('Baz', (new GithubOptions()
+            new ChatMessage('Baz', (new GithubIssueOptions()
                 ->setRepository('foo/bar'))
                 ->setTitle(0)
             ),
@@ -142,7 +142,7 @@ final class GithubTransportTest extends TransportTestCase
         ];
 
         yield 'Title set from the message. Repository set from the message options.' => [
-            new ChatMessage('Baz', new GithubOptions()->setRepository('foo/bar')),
+            new ChatMessage('Baz', new GithubIssueOptions()->setRepository('foo/bar')),
             [
                 'repository' => 'foo/bar',
                 'title' => 'Baz',
@@ -150,7 +150,7 @@ final class GithubTransportTest extends TransportTestCase
         ];
 
         yield 'Title set from the message. Repository set from the DSN query parameter. With message options.' => [
-            new ChatMessage('Baz', new GithubOptions()),
+            new ChatMessage('Baz', new GithubIssueOptions()),
             [
                 'repository' => 'bar/foo',
                 'title' => 'Baz',
@@ -175,7 +175,7 @@ final class GithubTransportTest extends TransportTestCase
         ];
 
         yield 'Body set from the notification. Labels set from the message options.' => [
-            ChatMessage::fromNotification(new Notification('Foobar', ['chat/github'])->content('Boom'))->options(new GithubOptions()->setLabels(['C'])),
+            ChatMessage::fromNotification(new Notification('Foobar', ['chat/github'])->content('Boom'))->options(new GithubIssueOptions()->setLabels(['C'])),
             [
                 'repository' => 'bar/foo',
                 'title' => 'Foobar',
@@ -204,7 +204,7 @@ final class GithubTransportTest extends TransportTestCase
         $this->expectException(TransportException::class);
         $this->expectExceptionMessageIs($expectedMessage);
 
-        $options = new GithubOptions()->setRepository('foo/bar');
+        $options = new GithubIssueOptions()->setRepository('foo/bar');
         $transport->send(new ChatMessage('Baz', $options));
     }
 
@@ -247,7 +247,7 @@ final class GithubTransportTest extends TransportTestCase
         $transport = $this->createTransport(new MockHttpClient(), null, 'foo/bar');
 
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessageIs(\sprintf('The "%s" transport requires either the "%s" message "subject" to be a non-empty string or the "%s" message options "title" to be an integer or a non-empty string.', GithubTransport::class, ChatMessage::class, GithubOptions::class));
+        $this->expectExceptionMessageIs(\sprintf('The "%s" transport requires either the "%s" message "subject" to be a non-empty string or the "%s" message options "title" to be an integer or a non-empty string.', GithubIssueTransport::class, ChatMessage::class, GithubIssueOptions::class));
 
         $transport->send($message);
     }
@@ -255,8 +255,8 @@ final class GithubTransportTest extends TransportTestCase
     public static function invalidMessageProvider(): iterable
     {
         yield [new ChatMessage('')];
-        yield [new ChatMessage('', new GithubOptions())];
-        yield [new ChatMessage('', new GithubOptions()->setTitle(''))];
+        yield [new ChatMessage('', new GithubIssueOptions())];
+        yield [new ChatMessage('', new GithubIssueOptions()->setTitle(''))];
         yield [ChatMessage::fromNotification(new Notification())];
     }
 }

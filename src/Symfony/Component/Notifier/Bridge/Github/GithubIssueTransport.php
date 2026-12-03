@@ -29,7 +29,7 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
  *
  * @see https://docs.github.com/en/rest/issues/issues?apiVersion=2026-03-10#create-an-issue
  */
-final class GithubTransport extends AbstractTransport
+final class GithubIssueTransport extends AbstractTransport
 {
     protected const string HOST = 'api.github.com';
 
@@ -60,7 +60,7 @@ final class GithubTransport extends AbstractTransport
     public function supports(MessageInterface $message): bool
     {
         return $message instanceof ChatMessage
-            && (null === $message->getOptions() || $message->getOptions() instanceof GithubOptions);
+            && (null === $message->getOptions() || $message->getOptions() instanceof GithubIssueOptions);
     }
 
     protected function doSend(MessageInterface $message): SentMessage
@@ -72,7 +72,7 @@ final class GithubTransport extends AbstractTransport
         $repository = $message->getRecipientId() ?: $this->repository;
 
         if (!$repository) {
-            throw new InvalidArgumentException(\sprintf('The "%s" transport requires either the DSN "repository" query parameter or the "%s" message options "repository".', __CLASS__, GithubOptions::class));
+            throw new InvalidArgumentException(\sprintf('The "%s" transport requires either the DSN "repository" query parameter or the "%s" message options "repository".', __CLASS__, GithubIssueOptions::class));
         }
 
         if (!preg_match('{^(?!\.\.?/)[\w.-]+/(?!\.\.?$)[\w.-]+$}', $repository)) {
@@ -84,7 +84,7 @@ final class GithubTransport extends AbstractTransport
         $payload['title'] ??= $message->getSubject();
 
         if (!is_numeric($payload['title']) && !$payload['title']) {
-            throw new InvalidArgumentException(\sprintf('The "%s" transport requires either the "%s" message "subject" to be a non-empty string or the "%s" message options "title" to be an integer or a non-empty string.', self::class, ChatMessage::class, GithubOptions::class));
+            throw new InvalidArgumentException(\sprintf('The "%s" transport requires either the "%s" message "subject" to be a non-empty string or the "%s" message options "title" to be an integer or a non-empty string.', self::class, ChatMessage::class, GithubIssueOptions::class));
         }
 
         if (!isset($payload['body']) && '' !== $content = $message->getNotification()?->getContent() ?? '') {

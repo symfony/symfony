@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Allow closures in the options of the `#[AsFormType]` and `#[FormField]` attributes
+ * Add a `modelTransformer` argument to `#[FormField]` to add a data transformer service as a model transformer of the field
 
 8.2
 ---

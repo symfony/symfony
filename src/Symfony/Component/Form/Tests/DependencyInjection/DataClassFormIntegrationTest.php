@@ -22,11 +22,13 @@ use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Form\AbstractTypeExtension;
 use Symfony\Component\Form\Attribute\AsFormType;
 use Symfony\Component\Form\Attribute\FormField;
+use Symfony\Component\Form\DataTransformerInterface;
 use Symfony\Component\Form\DependencyInjection\FormPass;
 use Symfony\Component\Form\Exception\InvalidArgumentException;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\DateTimeType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
+use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\DependencyInjection\DependencyInjectionExtension;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormFactoryInterface;
@@ -216,6 +218,25 @@ class DataClassFormIntegrationTest extends TestCase
         $this->assertSame(['RED', 'BLUE'], array_map(static fn ($choice) => $choice->label, $choices));
     }
 
+    public function testModelTransformer()
+    {
+        $factory = $this->createFormFactory(static function (ContainerBuilder $container) {
+            $container->register(TagsTransformer::class, TagsTransformer::class);
+            $container->register(TagsData::class, TagsData::class)->addResourceTag('form.data_class');
+        });
+
+        $data = new TagsData();
+        $data->tags = ['php', 'symfony'];
+        $form = $factory->create(TagsData::class, $data);
+
+        $this->assertSame('php, symfony', $form->get('tags')->getViewData());
+
+        $form->submit(['tags' => 'forms, attributes']);
+
+        $this->assertTrue($form->isSynchronized());
+        $this->assertSame(['forms', 'attributes'], $data->tags);
+    }
+
     public function testTypeExtensionCanTargetADataClass()
     {
         $factory = $this->createFormFactory(static function (ContainerBuilder $container) {
@@ -350,6 +371,26 @@ class ReferenceData
         'choice_label' => [new Reference('color_labeler'), 'label'],
     ])]
     public ?string $color = null;
+}
+
+class TagsTransformer implements DataTransformerInterface
+{
+    public function transform(mixed $value): string
+    {
+        return implode(', ', $value ?? []);
+    }
+
+    public function reverseTransform(mixed $value): array
+    {
+        return null === $value ? [] : explode(', ', $value);
+    }
+}
+
+#[AsFormType]
+class TagsData
+{
+    #[FormField(TextType::class, modelTransformer: TagsTransformer::class)]
+    public array $tags = [];
 }
 
 class CompanionExtension extends AbstractTypeExtension

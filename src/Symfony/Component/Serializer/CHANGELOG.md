@@ -6,6 +6,7 @@ CHANGELOG
 
  * Tag the default and named serializer services with `serializer`
  * Use the status code's phrase as default title in `ProblemNormalizer` when the problem type is `about:blank`
+ * Add the `external_discriminator` context option to place the discriminator for a nested object or collection in a sibling field
 
 8.2
 ---

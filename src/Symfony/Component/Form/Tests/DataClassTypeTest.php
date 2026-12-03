@@ -13,6 +13,7 @@ namespace Symfony\Component\Form\Tests;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\DataClassType;
+use Symfony\Component\Form\DataTransformerInterface;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
@@ -46,6 +47,25 @@ class DataClassTypeTest extends TestCase
             ->with('foo', null, ['label' => 'Foo']);
 
         $this->type->buildForm($builder, []);
+    }
+
+    public function testBuildFormAddsTheModelTransformer()
+    {
+        $transformer = $this->createStub(DataTransformerInterface::class);
+        $type = new DataClassType('App\SomeData', 'App\ParentType', 'some_data', ['foo' => [null, [], $transformer]], []);
+
+        ($fieldBuilder = $this->createMock(FormBuilderInterface::class))
+            ->expects($this->once())
+            ->method('addModelTransformer')
+            ->with($transformer);
+
+        ($builder = $this->createMock(FormBuilderInterface::class))
+            ->expects($this->once())
+            ->method('get')
+            ->with('foo')
+            ->willReturn($fieldBuilder);
+
+        $type->buildForm($builder, []);
     }
 
     public function testGetBlockPrefix()

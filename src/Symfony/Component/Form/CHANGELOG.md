@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add a `modelTransformer` argument to `#[FormField]` to add a data transformer service as a model transformer of the field
+
 8.2
 ---
 

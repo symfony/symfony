@@ -290,6 +290,11 @@ class FormPassTest extends TestCase
             FormPassTest_ObjectOption::class,
             'The "choice_filter" option declared on the #[FormField] attribute of property "'.FormPassTest_ObjectOption::class.'::$name" contains a value of type "stdClass"; only scalar, array, enum and service reference values can be compiled. Use a form type class or a type extension for dynamic options.',
         ];
+
+        yield 'model transformer without the interface' => [
+            FormPassTest_InvalidModelTransformer::class,
+            'The model transformer "stdClass" declared on the #[FormField] attribute of property "'.FormPassTest_InvalidModelTransformer::class.'::$name" must implement "Symfony\Component\Form\DataTransformerInterface".',
+        ];
     }
 
     public function testAddTaggedTypesToCsrfTypeExtension()
@@ -628,6 +633,13 @@ class FormPassTest_DuplicateField
 class FormPassTest_ObjectOption
 {
     #[FormField(options: ['choice_filter' => new \stdClass()])]
+    public ?string $name = null;
+}
+
+#[AsFormType]
+class FormPassTest_InvalidModelTransformer
+{
+    #[FormField(modelTransformer: \stdClass::class)]
     public ?string $name = null;
 }
 

@@ -23,6 +23,7 @@ use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Form\Attribute\AsFormType;
 use Symfony\Component\Form\Attribute\FormField;
 use Symfony\Component\Form\DataClassType;
+use Symfony\Component\Form\DataTransformerInterface;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\Util\StringUtil;
 
@@ -206,6 +207,9 @@ class FormPass implements CompilerPassInterface
                 if (null !== $field->type && !class_exists($field->type)) {
                     throw new InvalidArgumentException(\sprintf('The form type "%s" declared on %s does not exist.', $field->type, $context));
                 }
+                if (null !== $field->modelTransformer && !is_subclass_of($field->modelTransformer, DataTransformerInterface::class)) {
+                    throw new InvalidArgumentException(\sprintf('The model transformer "%s" declared on %s must implement "%s".', $field->modelTransformer, $context, DataTransformerInterface::class));
+                }
 
                 $name = $property->name;
                 $fieldOptions = $field->options;
@@ -222,6 +226,10 @@ class FormPass implements CompilerPassInterface
                 $this->validateOptionValues($fieldOptions, $context);
 
                 $fields[$name] = [$field->type, $fieldOptions];
+
+                if (null !== $field->modelTransformer) {
+                    $fields[$name][] = new Reference($field->modelTransformer);
+                }
             }
         }
 

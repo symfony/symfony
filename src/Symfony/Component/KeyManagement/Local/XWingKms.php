@@ -60,7 +60,10 @@ use Symfony\Component\KeyManagement\KeyLoader\KeyLoaderInterface;
 final class XWingKms implements DecrypterInterface, EncrypterInterface, DataKeyGeneratorInterface
 {
     private const int VERSION = 1;
-    // version byte + X-Wing encapsulation, whose size is fixed by the spec
+    // sizes fixed by the X-Wing spec, so the class loads where ext-sodium lacks its constants
+    private const int PUBLIC_KEY_BYTES = 1216;
+    private const int KEYPAIR_BYTES = 32 + 1216;
+    // version byte + X-Wing encapsulation
     private const int HEADER_BYTES = 1 + 1120;
 
     public function __construct(private readonly KeyLoaderInterface $keys)
@@ -90,7 +93,7 @@ final class XWingKms implements DecrypterInterface, EncrypterInterface, DataKeyG
             throw new DecryptionFailedException();
         }
 
-        if (\SODIUM_CRYPTO_KEM_KEYPAIRBYTES !== \strlen($material)) {
+        if (self::KEYPAIR_BYTES !== \strlen($material)) {
             throw new DecryptionFailedException();
         }
 
@@ -154,9 +157,9 @@ final class XWingKms implements DecrypterInterface, EncrypterInterface, DataKeyG
         $material = $this->keys->load($keyId);
 
         return match (\strlen($material)) {
-            \SODIUM_CRYPTO_KEM_PUBLICKEYBYTES => $material,
-            \SODIUM_CRYPTO_KEM_KEYPAIRBYTES => sodium_crypto_kem_publickey($material),
-            default => throw new InvalidArgumentException(\sprintf('Key "%s" must be either a %d-byte public key or a %d-byte keypair, %d bytes given.', $keyId, \SODIUM_CRYPTO_KEM_PUBLICKEYBYTES, \SODIUM_CRYPTO_KEM_KEYPAIRBYTES, \strlen($material))),
+            self::PUBLIC_KEY_BYTES => $material,
+            self::KEYPAIR_BYTES => sodium_crypto_kem_publickey($material),
+            default => throw new InvalidArgumentException(\sprintf('Key "%s" must be either a %d-byte public key or a %d-byte keypair, %d bytes given.', $keyId, self::PUBLIC_KEY_BYTES, self::KEYPAIR_BYTES, \strlen($material))),
         };
     }
 }

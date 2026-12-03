@@ -86,7 +86,7 @@ trait KeyMaterial
         }
 
         $holder = self::$material[$this];
-        if (\is_string($holder->material) && \function_exists('sodium_memzero')) {
+        if (\is_string($holder->material) && \extension_loaded('sodium')) {
             sodium_memzero($holder->material);
         }
 

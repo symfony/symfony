@@ -47,6 +47,9 @@ DoctrineBridge
    $name = UuidType::NAME;
    ```
 
+ * Deprecate `AbstractUidType::requiresSQLCommentHint()` without replacement, as it is not used by Doctrine DBAL 4;
+   remove overrides of and calls to this method from your `AbstractUidType` subclasses
+
 ErrorHandler
 ------------
 

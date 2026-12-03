@@ -315,6 +315,23 @@ class MessengerPass implements CompilerPassInterface
             }
         }
 
+        if ($container->hasDefinition('console.command.messenger_execute')) {
+            $messageClasses = [];
+            foreach ($handlersByBusAndMessage as $handlersByMessage) {
+                foreach (array_keys($handlersByMessage) as $type) {
+                    if ($reflection = $container->getReflectionClass($type, false)) {
+                        if ($reflection->isInstantiable()) {
+                            $messageClasses[$reflection->getName()] = true;
+                        }
+                    }
+                }
+            }
+
+            $messageClasses = array_keys($messageClasses);
+            sort($messageClasses);
+            $container->getDefinition('console.command.messenger_execute')->replaceArgument(2, $messageClasses);
+        }
+
         if ($container->hasDefinition('console.command.messenger_debug')) {
             $debugCommandMapping = $handlersByBusAndMessage;
             foreach ($busIds as $bus) {

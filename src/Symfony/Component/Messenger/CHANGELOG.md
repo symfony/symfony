@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `messenger:execute` command to handle a message immediately using a message bus
+
 8.2
 ---
 

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-04T21:39:00Z
+
+PR updated. Every null in an inline sequence is now dumped as `null`, not only the last one. An empty entry isn't valid YAML there, and other parsers like PyYAML or the `yaml` npm package reject `[foo, , bar]`.

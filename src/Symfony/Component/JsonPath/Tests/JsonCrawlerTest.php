@@ -391,6 +391,11 @@ class JsonCrawlerTest extends TestCase
         yield 'empty index selector with whitespace' => ['$.a[0, ,1]', 'Expression cannot have empty selectors'];
         yield 'empty name selector' => ['$.b["c",,"d"]', 'Expression cannot have empty selectors'];
         yield 'empty selector after a filter selector' => ['$.a[?@>1,,0]', 'Expression cannot have empty selectors'];
+        yield 'empty filter expression' => ['$.a[?]', 'empty filter expressions are not allowed.'];
+        yield 'empty filter expression with whitespace' => ['$.a[ ? ]', 'empty filter expressions are not allowed.'];
+        yield 'empty filter expression after another selector' => ['$.a[0,?]', 'empty filter expressions are not allowed.'];
+        yield 'empty filter expression before another selector' => ['$.a[?,0]', 'empty filter expressions are not allowed.'];
+        yield 'empty filter expression after another filter' => ['$.a[?@>1,?]', 'empty filter expressions are not allowed.'];
         yield 'trailing comma in function arguments' => ['$.a[?length("abc", )==3]', 'Function requires exactly one argument.'];
         yield 'empty function argument' => ['$.a[?match("a", )]', 'Function cannot have an empty argument.'];
     }
@@ -413,6 +418,7 @@ class JsonCrawlerTest extends TestCase
     public static function provideFiltersAfterOtherSelectors(): iterable
     {
         yield 'index' => ['$.a[0,?@>1]', [1, 2, 3]];
+        yield 'current node only' => ['$.a[0,?@]', [1, 1, 2, 3]];
         yield 'index after a name selector' => ['$["a"][0,?@>1]', [1, 2, 3]];
         yield 'index and whitespace' => ['$.a[0 , ?@>1]', [1, 2, 3]];
         yield 'slice' => ['$.a[1:,?@==1]', [2, 3, 1]];
@@ -594,8 +600,14 @@ class JsonCrawlerTest extends TestCase
         yield 'negation binds tighter than and' => ['$[?(!(@.a == 1) && (@.b == 2))]', [$second]];
         yield 'negation binds tighter than or' => ['$[?(!(@.b == 2) || (@.a == 1))]', [$first, $third]];
         yield 'negation of a whole group' => ['$[?(!((@.a == 1) && (@.b == 2)))]', [$second, $third]];
+        yield 'negated negated group' => ['$[?!(!(@.a == 1))]', [$first]];
+        yield 'negated negated existence' => ['$[? ! ( ! @.a ) ]', [$first, $second, $third]];
+        yield 'negated negated non-existence' => ['$[?!(!@.c)]', []];
 
         yield 'nested function call' => ['$[?((length(@) == 2))]', [$first, $second, $third]];
+
+        yield 'literal on the left' => ['$[?(1 == @.a)]', [$first]];
+        yield 'existence test group next to a comparison' => ['$[?(@.a) && (@.b == 2)]', [$first, $second]];
     }
 
     #[DataProvider('provideNestedParenthesesNonSingularFilters')]
@@ -614,6 +626,42 @@ class JsonCrawlerTest extends TestCase
         yield ['$[?(((@.* == 1)))]'];
         yield ['$[?(!(@.* == 1))]'];
         yield ['$[?((@.* == 1) && (@.a == 1))]'];
+    }
+
+    #[DataProvider('provideParenthesizedComparisonOperands')]
+    public function testParenthesizedComparisonOperandThrows(string $path)
+    {
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage('parenthesized expression is not comparable');
+
+        (new JsonCrawler('[{"a": 1, "b": 2}]'))->find($path);
+    }
+
+    public static function provideParenthesizedComparisonOperands(): iterable
+    {
+        yield 'left' => ['$[?(@.a)==1]'];
+        yield 'right' => ['$[?1==(@.a)]'];
+        yield 'with whitespace' => ['$[? ( @.a ) == 1 ]'];
+        yield 'wrapped' => ['$[?((@.a)==1)]'];
+        yield 'negated' => ['$[?!(@.a)==1]'];
+        yield 'next to a valid comparison' => ['$[?@.b==2 && (@.a)<1]'];
+    }
+
+    #[DataProvider('provideRepeatedLogicalNotOperators')]
+    public function testRepeatedLogicalNotOperatorIsRejected(string $path)
+    {
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage('logical NOT operator cannot be repeated');
+
+        (new JsonCrawler('[{"a": 1}, {"b": 2}]'))->find($path);
+    }
+
+    public static function provideRepeatedLogicalNotOperators(): iterable
+    {
+        yield 'existence' => ['$[?!!@.a]'];
+        yield 'blank space between' => ['$[?! !@.a]'];
+        yield 'inside a group' => ['$[?!(!!@.a)]'];
+        yield 'right operand' => ['$[?@.b || !!@.a]'];
     }
 
     public function testEmptyResult()
@@ -783,7 +831,7 @@ class JsonCrawlerTest extends TestCase
         $this->expectException(JsonCrawlerException::class);
         $this->expectExceptionMessage('filter expression is too long or too deeply nested');
 
-        (new JsonCrawler('[1]'))->find('$[?'.str_repeat('!', 1000).'@.a]');
+        (new JsonCrawler('[1]'))->find('$[?'.str_repeat('!(', 1000).'@.a'.str_repeat(')', 1000).']');
     }
 
     public function testTooLongFilterExpressionIsRejectedWhileParsing()

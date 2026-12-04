@@ -713,6 +713,70 @@ class ConfigurationTest extends TestCase
         $this->assertSame(999, $scopedClients['qux']['retry_failed']['delay']);
     }
 
+    public function testHttpClientRetryFailedHttpCodesKeyedByCode()
+    {
+        $httpCodes = [
+            429 => ['methods' => ['get']],
+            500 => ['methods' => 'HEAD'],
+            502 => ['GET'],
+            503 => true,
+            504 => ['code' => 504, 'methods' => ['GET']],
+        ];
+
+        $config = (new Processor())->processConfiguration(new Configuration(true), [[
+            'http_client' => [
+                'default_options' => ['retry_failed' => ['http_codes' => $httpCodes]],
+                'scoped_clients' => [
+                    'foo' => ['base_uri' => 'http://example.com', 'retry_failed' => ['http_codes' => $httpCodes]],
+                ],
+            ],
+        ]]);
+
+        $expected = [
+            429 => ['methods' => ['GET']],
+            500 => ['methods' => ['HEAD']],
+            502 => ['methods' => ['GET']],
+            503 => ['methods' => []],
+            504 => ['methods' => ['GET']],
+        ];
+        $this->assertSame($expected, $config['http_client']['default_options']['retry_failed']['http_codes']);
+        $this->assertSame($expected, $config['http_client']['scoped_clients']['foo']['retry_failed']['http_codes']);
+    }
+
+    public function testHttpClientRetryFailedHttpCodesListItemsRequireTheCode()
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('The attribute "code" must be set for path "framework.http_client.default_options.retry_failed.http_codes".');
+
+        (new Processor())->processConfiguration(new Configuration(true), [[
+            'http_client' => [
+                'default_options' => ['retry_failed' => ['http_codes' => [['code' => 429], ['methods' => ['GET']]]]],
+            ],
+        ]]);
+    }
+
+    public function testValidationAutoMappingAcceptsTheServicesKey()
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(true), [[
+            'validation' => [
+                'auto_mapping' => [
+                    'App\\Entity\\' => ['services' => []],
+                    'App\\Model\\' => ['services' => ['foo', 'bar']],
+                    'App\\Dto\\' => ['baz'],
+                    'Foo\\',
+                ],
+            ],
+        ]]);
+
+        $expected = [
+            'App\\Entity\\' => ['services' => []],
+            'App\\Model\\' => ['services' => ['foo', 'bar']],
+            'App\\Dto\\' => ['services' => ['baz']],
+            'Foo\\' => ['services' => []],
+        ];
+        $this->assertSame($expected, $config['validation']['auto_mapping']);
+    }
+
     public function testSerializerJsonDetailedErrorMessagesEnabledByDefaultWithDebugEnabled()
     {
         $processor = new Processor();

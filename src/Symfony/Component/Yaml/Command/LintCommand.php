@@ -28,6 +28,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Exception\RuntimeException as YamlRuntimeException;
+use Symfony\Component\Yaml\Inline;
 use Symfony\Component\Yaml\Parser;
 use Symfony\Component\Yaml\Schema\FileHeaderSchemaResolver;
 use Symfony\Component\Yaml\Schema\FileUri;
@@ -229,6 +230,15 @@ class LintCommand extends Command
         // Unless the validation is required, a schema that is not a local file is skipped, for example a generated one that does not exist yet.
         if (!$this->requireSchema && !self::isLocalFile($schema)) {
             return ['file' => $file, 'valid' => true, 'schema' => null, 'unavailableSchema' => $schema];
+        }
+
+        // Unquoted dates are validated as strings, as JSON Schema tools such as yaml-language-server read them.
+        // The parse above still reports an invalid date, such as 2024-50-50, as a syntax error.
+        try {
+            $data = $this->getParser()->parse($content, Yaml::PARSE_CONSTANT | $flags | Yaml::PARSE_OBJECT_FOR_MAP | Inline::PARSE_DATETIME_AS_STRING);
+        } catch (ParseException $e) {
+            // Keys that only differ as a date and a string, such as 2026-06-15 and "2026-06-15", become duplicates.
+            return ['file' => $file, 'line' => $e->getParsedLine(), 'valid' => false, 'message' => $e->getMessage()];
         }
 
         try {

@@ -53,8 +53,17 @@ final class AttributePropertyMetadataLoader implements PropertyMetadataLoaderInt
                 throw new RuntimeException($e->getMessage(), $e->getCode(), $e);
             }
 
+            // skipped by the generator anyway, and must not take the streamed name of a property that can be read
+            if ($propertyReflection->isVirtual() && !$propertyReflection->hasHook(\PropertyHookType::Set)) {
+                continue;
+            }
+
             $attributesMetadata = $this->getPropertyAttributesMetadata($propertyReflection);
             $streamedName = $attributesMetadata['name'] ?? $initialStreamedName;
+
+            if (isset($result[$streamedName])) {
+                throw new InvalidArgumentException(\sprintf('The "%s" and "%s" properties of "%s" have the same "%s" streamed name.', $result[$streamedName]->getName(), $initialName, $className, $streamedName));
+            }
 
             if (null === $valueTransformer = $attributesMetadata['streamToNativeValueTransformer'] ?? null) {
                 $result[$streamedName] = $initialMetadata;

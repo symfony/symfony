@@ -13,6 +13,7 @@ namespace Symfony\Component\Routing\Tests;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Resource\FileResource;
+use Symfony\Component\Routing\Controller\RedirectController;
 use Symfony\Component\Routing\Exception\RouteCircularReferenceException;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
@@ -437,5 +438,25 @@ class RouteCollectionTest extends TestCase
 
         $this->assertEquals('prefix_local_route', $aliases['prefix_alias_to_local']->getId(), 'Alias to local route should have its target prefixed');
         $this->assertEquals('external_route', $aliases['prefix_alias_to_external']->getId(), 'Alias to external route should NOT have its target prefixed');
+    }
+
+    public function testAddNamePrefixPrefixesTheTargetOfRedirectRoutesToTheCollection()
+    {
+        $collection = new RouteCollection();
+        $collection->add('doc', new Route('/doc'));
+        $collection->add('about.en', new Route('/about', ['_canonical_route' => 'about']));
+        $collection->addAlias('documentation', 'doc');
+        $collection->add('to_route', new Route('/old-doc', ['_controller' => RedirectController::class.'::redirectAction', 'route' => 'doc']));
+        $collection->add('to_localized_route', new Route('/old-about', ['_controller' => RedirectController::class.'::redirectAction', 'route' => 'about']));
+        $collection->add('to_alias', new Route('/old-documentation', ['_controller' => RedirectController::class.'::redirectAction', 'route' => 'documentation']));
+        $collection->add('to_external_route', new Route('/old-home', ['_controller' => RedirectController::class.'::redirectAction', 'route' => 'home']));
+        $collection->add('not_a_redirect', new Route('/feed', ['route' => 'doc']));
+        $collection->addNamePrefix('app_');
+
+        $this->assertSame('app_doc', $collection->get('app_to_route')->getDefault('route'));
+        $this->assertSame('app_about', $collection->get('app_to_localized_route')->getDefault('route'));
+        $this->assertSame('app_documentation', $collection->get('app_to_alias')->getDefault('route'));
+        $this->assertSame('home', $collection->get('app_to_external_route')->getDefault('route'));
+        $this->assertSame('doc', $collection->get('app_not_a_redirect')->getDefault('route'));
     }
 }

@@ -14,6 +14,7 @@ namespace Symfony\Component\Routing\Tests\Loader;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Routing\Alias;
+use Symfony\Component\Routing\Controller\RedirectController;
 use Symfony\Component\Routing\Exception\LogicException;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\AbstractClassController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\ActionPathController;
@@ -46,6 +47,12 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\MultipleDeprecate
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\NothingButNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\PrefixedActionLocalizedRouteController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\PrefixedActionPathController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromInvokableController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromOnClassController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithoutRouteController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRoutePlaceholderController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithSeveralRoutesController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RequirementsWithoutPlaceholderNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RouteWithEnv;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RouteWithPrefixController;
@@ -485,5 +492,81 @@ class AttributeClassLoaderTest extends TestCase
             $actual = $routes->getAlias($aliasName);
             $this->assertEquals($expected, $actual);
         }
+    }
+
+    public function testRedirectFrom()
+    {
+        $routes = $this->loader->load(RedirectFromController::class);
+
+        $this->assertCount(6, $routes);
+        $this->assertSame('/blog/{slug}', $routes->get('blog_show')->getPath());
+        $this->assertEquals(new Alias('blog_show'), $routes->getAlias(RedirectFromController::class.'::show'));
+
+        $this->assertSame('/articles/{slug}', $routes->get('blog_show_redirect')->getPath());
+        $this->assertSame([
+            '_controller' => RedirectController::class.'::redirectAction',
+            'route' => 'blog_show',
+            'permanent' => true,
+            'keepQueryParams' => true,
+        ], $routes->get('blog_show_redirect')->getDefaults());
+
+        $this->assertSame('/posts/{slug}', $routes->get('blog_show_redirect_1')->getPath());
+        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'blog_show'], $routes->get('blog_show_redirect_1')->getDefaults());
+
+        $this->assertSame('/about-us', $routes->get('blog_about_redirect')->getPath());
+        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'blog_about'], $routes->get('blog_about_redirect')->getDefaults());
+    }
+
+    public function testRedirectFromFollowsTheEnvOfItsRoute()
+    {
+        $this->assertNull($this->loader->load(RedirectFromController::class)->get('blog_drafts_redirect'));
+
+        $this->setUp('dev');
+        $route = $this->loader->load(RedirectFromController::class)->get('blog_drafts_redirect');
+
+        $this->assertSame('/unpublished', $route->getPath());
+        $this->assertSame('blog_drafts', $route->getDefault('route'));
+    }
+
+    public function testRedirectFromOnInvokableClass()
+    {
+        $routes = $this->loader->load(RedirectFromInvokableController::class);
+
+        $this->assertCount(2, $routes);
+        $this->assertSame('/contact-us', $routes->get('contact_redirect')->getPath());
+        $this->assertSame('contact', $routes->get('contact_redirect')->getDefault('route'));
+        $this->assertEquals(new Alias('contact'), $routes->getAlias(RedirectFromInvokableController::class));
+    }
+
+    #[DataProvider('provideInvalidRedirectFrom')]
+    public function testInvalidRedirectFrom(string $class, string $message)
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->loader->load($class);
+    }
+
+    public static function provideInvalidRedirectFrom(): iterable
+    {
+        yield 'without route' => [
+            RedirectFromWithoutRouteController::class,
+            'The #[RedirectFrom] attribute requires a single #[Route] attribute on "'.RedirectFromWithoutRouteController::class.'::action()".',
+        ];
+
+        yield 'with several routes' => [
+            RedirectFromWithSeveralRoutesController::class,
+            'The #[RedirectFrom] attribute requires a single #[Route] attribute on "'.RedirectFromWithSeveralRoutesController::class.'::action()".',
+        ];
+
+        yield 'on a class that defines no route' => [
+            RedirectFromOnClassController::class,
+            'The #[RedirectFrom] attribute of class "'.RedirectFromOnClassController::class.'" must be moved to the method that defines the route to redirect to.',
+        ];
+
+        yield 'with a route placeholder' => [
+            RedirectFromWithRoutePlaceholderController::class,
+            'The path "/go/{route}" of the #[RedirectFrom] attribute on "'.RedirectFromWithRoutePlaceholderController::class.'::action()" must not contain a "{route}" placeholder.',
+        ];
     }
 }

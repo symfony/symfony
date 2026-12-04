@@ -36,6 +36,9 @@ class FormPass implements CompilerPassInterface
 {
     use PriorityTaggedServiceTrait;
 
+    private const AS_FORM_TYPE_ATTRIBUTE = 'the #[AsFormType] attribute of class "%s"';
+    private const FORM_FIELD_ATTRIBUTE = 'the #[FormField] attribute of property "%s"';
+
     public function process(ContainerBuilder $container): void
     {
         if (!$container->hasDefinition('form.extension')) {
@@ -175,9 +178,9 @@ class FormPass implements CompilerPassInterface
         $options = $asFormData->options;
 
         if (\array_key_exists('data_class', $options)) {
-            throw new InvalidArgumentException(\sprintf('The "data_class" option cannot be set on the #[AsFormType] attribute of class "%s", the class itself is the data class.', $class));
+            throw new InvalidArgumentException(\sprintf('The "data_class" option cannot be set on '.self::AS_FORM_TYPE_ATTRIBUTE.', the class itself is the data class.', $class));
         }
-        $this->validateOptionValues($options, \sprintf('the #[AsFormType] attribute of class "%s"', $class));
+        $options = $this->compileOptionValues($options, $class, null);
 
         // the closest parent class with #[AsFormType] adds its fields through its own type, so only the classes below it are read
         $parent = FormType::class;
@@ -201,27 +204,26 @@ class FormPass implements CompilerPassInterface
                     continue;
                 }
                 $field = $fieldAttributes[0]->newInstance();
-                $context = \sprintf('the #[FormField] attribute of property "%s::$%s"', $property->class, $property->name);
+                $context = $property->class.'::$'.$property->name;
 
                 if (null !== $field->type && !class_exists($field->type)) {
-                    throw new InvalidArgumentException(\sprintf('The form type "%s" declared on %s does not exist.', $field->type, $context));
+                    throw new InvalidArgumentException(\sprintf('The form type "%s" declared on '.self::FORM_FIELD_ATTRIBUTE.' does not exist.', $field->type, $context));
                 }
 
                 $name = $property->name;
                 $fieldOptions = $field->options;
                 if (null !== $field->name) {
                     if (isset($fieldOptions['property_path'])) {
-                        throw new InvalidArgumentException(\sprintf('The "name" argument of %s cannot be combined with the "property_path" option.', $context));
+                        throw new InvalidArgumentException(\sprintf('The "name" argument of '.self::FORM_FIELD_ATTRIBUTE.' cannot be combined with the "property_path" option.', $context));
                     }
                     $fieldOptions['property_path'] = $name;
                     $name = $field->name;
                 }
                 if (isset($fields[$name])) {
-                    throw new InvalidArgumentException(\sprintf('Duplicate field "%s" declared on %s.', $name, $context));
+                    throw new InvalidArgumentException(\sprintf('Duplicate field "%s" declared on '.self::FORM_FIELD_ATTRIBUTE.'.', $name, $context));
                 }
-                $this->validateOptionValues($fieldOptions, $context);
 
-                $fields[$name] = [$field->type, $fieldOptions];
+                $fields[$name] = [$field->type, $this->compileOptionValues($fieldOptions, $property->class, $property->name)];
             }
         }
 
@@ -263,16 +265,29 @@ class FormPass implements CompilerPassInterface
         return $guessedFields;
     }
 
-    private function validateOptionValues(array $options, string $context, string $path = ''): void
+    /**
+     * @param string          $class    The class declaring the attribute of the options
+     * @param string|null     $property The property declaring the #[FormField] attribute, null for the #[AsFormType] attribute
+     * @param list<array-key> $keys     The keys leading to the options in the options of the attribute
+     */
+    private function compileOptionValues(array $options, string $class, ?string $property, array $keys = []): array
     {
-        foreach ($options as $name => $value) {
-            $name = $path ? $path.'['.$name.']' : $name;
+        foreach ($options as $key => $value) {
+            $valueKeys = [...$keys, $key];
 
             if (\is_array($value)) {
-                $this->validateOptionValues($value, $context, $name);
+                $options[$key] = $this->compileOptionValues($value, $class, $property, $valueKeys);
+            } elseif ($value instanceof \Closure) {
+                $options[$key] = (new Definition(\Closure::class, [$class, $property, $valueKeys]))
+                    ->setFactory([DataClassType::class, 'getOptionClosure']);
             } elseif (!\is_scalar($value) && null !== $value && !$value instanceof \UnitEnum && !$value instanceof Reference) {
-                throw new InvalidArgumentException(\sprintf('The "%s" option declared on %s contains a value of type "%s"; only scalar, array, enum and service reference values can be compiled. Use a form type class or a type extension for dynamic options.', $name, $context, get_debug_type($value)));
+                $name = $valueKeys[0].implode('', array_map(static fn ($k) => '['.$k.']', \array_slice($valueKeys, 1)));
+                [$attribute, $context] = null === $property ? [self::AS_FORM_TYPE_ATTRIBUTE, $class] : [self::FORM_FIELD_ATTRIBUTE, $class.'::$'.$property];
+
+                throw new InvalidArgumentException(\sprintf('The "%s" option declared on '.$attribute.' contains a value of type "%s"; only scalar, array, enum, closure and service reference values can be compiled. Use a form type class or a type extension for dynamic options.', $name, $context, get_debug_type($value)));
             }
         }
+
+        return $options;
     }
 }

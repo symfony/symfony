@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Allow closures in the options of the `#[AsFormType]` and `#[FormField]` attributes
+
 8.2
 ---
 

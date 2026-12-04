@@ -226,6 +226,20 @@ class JsonCrawlerTest extends TestCase
         $this->assertNotEmpty($result);
     }
 
+    public function testDescendantFilterWithStringLiteral()
+    {
+        $result = self::getBookstoreCrawler()->find("$..[?@.category == 'reference']");
+
+        $this->assertSame(['Sayings of the Century'], array_column($result, 'title'));
+    }
+
+    public function testDescendantSelectorListOnArrays()
+    {
+        $crawler = new JsonCrawler('{"x": [{"a": 1}]}');
+
+        $this->assertSame([['a' => 1], 1], $crawler->find("$..['a', 0]"));
+    }
+
     public function testSliceWithStep()
     {
         $crawler = new JsonCrawler(<<<JSON
@@ -442,6 +456,94 @@ class JsonCrawlerTest extends TestCase
         yield 'empty filter expression after another filter' => ['$.a[?@>1,?]', 'empty filter expressions are not allowed.'];
         yield 'trailing comma in function arguments' => ['$.a[?length("abc", )==3]', 'Function requires exactly one argument.'];
         yield 'empty function argument' => ['$.a[?match("a", )]', 'Function cannot have an empty argument.'];
+    }
+
+    #[DataProvider('provideInvalidSelectorsInSelectorLists')]
+    public function testInvalidSelectorInSelectorListThrows(string $json, string $path, string $message)
+    {
+        $crawler = new JsonCrawler($json);
+
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage($message);
+
+        $crawler->find($path);
+    }
+
+    public static function provideInvalidSelectorsInSelectorLists(): iterable
+    {
+        yield 'member name' => ['[1, 2, 3]', '$[0,foo]', 'Unsupported bracket expression "foo"'];
+        yield 'slice with too many colons' => ['[1, 2, 3]', '$[0,1:2:3:4]', 'Unsupported bracket expression "1:2:3:4"'];
+        yield 'plus sign' => ['[1, 2, 3]', '$[0,+1]', 'Unsupported bracket expression "+1"'];
+        yield 'decimal number' => ['[1, 2, 3]', '$[0,1.0]', 'Unsupported bracket expression "1.0"'];
+        yield 'literal' => ['[1, 2, 3]', '$[0,true]', 'Unsupported bracket expression "true"'];
+        yield 'two indexes without a comma' => ['[1, 2, 3]', '$[0,1 2]', 'Unsupported bracket expression "1 2"'];
+        yield 'member name after a filter' => ['[1, 2, 3]', '$[0,?@==2,foo]', 'Unsupported bracket expression "foo"'];
+        yield 'member name on an object' => ['{"a": 1}', '$[0,foo]', 'Unsupported bracket expression "foo"'];
+        yield 'leading zero after a name' => ['{"a": 1}', "\$['a',01]", 'invalid index selector'];
+        yield 'negative zero after a name' => ['{"a": 1}', "\$['a',-0]", 'invalid index selector'];
+        yield 'integer overflow after a name' => ['{"a": 1}', "\$['a',9007199254740992]", 'invalid index selector'];
+        yield 'member name after a name' => ['{"a": 1}', "\$['a',foo]", 'Unsupported bracket expression "foo"'];
+        yield 'two indexes without a comma after a name' => ['{"a": 1}', "\$['a',1 2]", 'Unsupported bracket expression "1 2"'];
+    }
+
+    #[DataProvider('provideAdjacentStringLiterals')]
+    public function testAdjacentStringLiteralsAreNotOneName(string $path)
+    {
+        $crawler = new JsonCrawler('{"a": 1, "b\' \'c": 2, "b\\" \\"c": 3, "bc": 4}');
+
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage('Unsupported bracket expression');
+
+        $crawler->find($path);
+    }
+
+    public static function provideAdjacentStringLiterals(): iterable
+    {
+        yield 'single quotes' => ["\$['b' 'c']"];
+        yield 'double quotes' => ['$["b" "c"]'];
+        yield 'no whitespace' => ["\$['b''c']"];
+        yield 'in a selector list' => ["\$['a','b' 'c']"];
+        yield 'in a selector list with a filter' => ["\$[?@,'b' 'c']"];
+    }
+
+    #[DataProvider('provideControlCharactersThatAreNotWhitespace')]
+    public function testControlCharacterThatIsNotWhitespaceThrows(string $path, string $message)
+    {
+        $crawler = new JsonCrawler('{"a": [1, 2, 3], "l": [{"x": 1}]}');
+
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage($message);
+
+        $crawler->find($path);
+    }
+
+    public static function provideControlCharactersThatAreNotWhitespace(): iterable
+    {
+        yield 'vertical tab before an index' => ["\$.a[\x0B1]", 'control character U+000B is not allowed'];
+        yield 'NUL after an index' => ["\$.a[1\x00]", 'control character U+0000 is not allowed'];
+        yield 'vertical tab in a selector list' => ["\$.a[0,\x0B1]", 'control character U+000B is not allowed'];
+        yield 'form feed in a slice' => ["\$.a[1:\f2]", 'control character U+000C is not allowed'];
+        yield 'NUL in a filter' => ["\$.l[?@.x==\x001]", 'control character U+0000 is not allowed'];
+        yield 'vertical tab after a member name' => ["\$.a\x0B", 'control character U+000B is not allowed'];
+    }
+
+    #[DataProvider('provideErrorMessageEndings')]
+    public function testErrorMessageEndsWithASinglePeriod(string $path, string $ending)
+    {
+        $crawler = new JsonCrawler('{"a": 1}');
+
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessageMatches('/": '.preg_quote($ending, '/').'$/');
+
+        $crawler->find($path);
+    }
+
+    public static function provideErrorMessageEndings(): iterable
+    {
+        yield 'tokenizer error' => ['$.a.', 'JSONPath syntax error at position 3: path cannot end with a dot.'];
+        yield 'bracket error' => ['$[foo]', 'JSONPath syntax error: Unsupported bracket expression "foo".'];
+        yield 'invalid escape sequence' => ["\$['\\q']", 'Invalid escape sequence "\q" in single-quoted string.'];
+        yield 'invalid unicode escape sequence' => ["\$['\\uZZZZ']", 'Invalid unicode escape sequence.'];
     }
 
     public function testFilterWithFunctionCallAndIndexSelectors()

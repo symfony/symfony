@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-30T21:07:21Z
+
+Thanks. None of the 215 messages changed, which is unusual for a review of AI translations. Are you a native Korean speaker, and did you check each message against its English source?
+
+---------------------------------------------------------------------------
+
+by asxxb at 2026-11-30T22:07:08Z
+
+> Thanks. None of the 215 messages changed, which is unusual for a review of AI translations. Are you a native Korean speaker, and did you check each message against its English source?
+
+Thanks for checking , I read all 215 messages against the English source. I found nothing that needed rewording, so the only change is removing the needs-review-translation state. I specifically checked that placeholders are preserved, that the politeness level is consistent , and that terminology is used consistently across the three files. The only terms I wasn't sure about were 인증 공급자 (vs. 인증 제공자) and 주 for "week". I'm happy to change either if a maintainer or another Korean speaker prefers something different.

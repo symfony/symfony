@@ -69,7 +69,23 @@ class StreamOutput extends Output
             $message .= \PHP_EOL;
         }
 
-        @fwrite($this->stream, $message);
+        $written = @fwrite($this->stream, $message);
+
+        // A non-blocking stream accepts only what fits in its buffer, so wait until it can accept the rest
+        while (false !== $written && \strlen($message) > $written) {
+            $message = substr($message, $written);
+            $read = $except = null;
+            $write = [$this->stream];
+
+            try {
+                @stream_select($read, $write, $except, null);
+            } catch (\ValueError) {
+                // The stream has no file descriptor to wait for
+                break;
+            }
+
+            $written = @fwrite($this->stream, $message);
+        }
 
         fflush($this->stream);
     }

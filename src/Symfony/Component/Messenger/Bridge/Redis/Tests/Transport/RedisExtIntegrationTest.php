@@ -489,6 +489,23 @@ class RedisExtIntegrationTest extends TestCase
         $this->assertSame(2, $redis->getDbNum());
     }
 
+    public function testPersistentConnectionSelectsTheDefaultDatabase()
+    {
+        $persistentId = uniqid('messenger');
+
+        Connection::fromDsn(getenv('MESSENGER_REDIS_DSN'), ['persistent_id' => $persistentId, 'dbindex' => 2])->close();
+
+        $connection = Connection::fromDsn(getenv('MESSENGER_REDIS_DSN'), ['persistent_id' => $persistentId]);
+
+        try {
+            $connection->add('{"message": "Hi"}', ['type' => DummyMessage::class]);
+
+            $this->assertNotNull($this->connection->get(), 'The message was not added to the default database.');
+        } finally {
+            $connection->cleanup();
+        }
+    }
+
     public function testFromDsnWithMultipleHosts()
     {
         $this->skipIfRedisClusterUnavailable();

@@ -70,7 +70,22 @@ final class ArgumentResolver implements ArgumentResolverInterface
                 if ($resolverNames) {
                     // Several resolvers can be pinned when exactly one of them selects the source of
                     // the value: that one runs first, the others convert what it stages.
-                    $sourceNames = array_values(array_filter($resolverNames, fn ($name) => $this->namedResolvers->has($name) && $this->namedResolvers->get($name) instanceof SourceValueResolverInterface));
+                    // Unwrap traceable resolvers first: in debug mode a source resolver is
+                    // wrapped (see TraceableSourceValueResolver::wrap()), and the wrapper
+                    // itself must not decide whether the resolver selects a source.
+                    $sourceNames = array_values(array_filter($resolverNames, function ($name) {
+                        if (!$this->namedResolvers->has($name)) {
+                            return false;
+                        }
+
+                        $resolver = $this->namedResolvers->get($name);
+
+                        if ($resolver instanceof TraceableValueResolver || $resolver instanceof TraceableSourceValueResolver) {
+                            $resolver = $resolver->getDecoratedResolver();
+                        }
+
+                        return $resolver instanceof SourceValueResolverInterface;
+                    }));
 
                     if (1 < \count($resolverNames) && 1 !== \count($sourceNames)) {
                         throw new \LogicException(\sprintf('You can only pin one resolver per argument, but argument "$%s" of "%s()" has more.', $metadata->getName(), $metadata->getControllerName()));

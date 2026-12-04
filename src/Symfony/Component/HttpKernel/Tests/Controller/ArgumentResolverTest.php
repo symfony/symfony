@@ -28,6 +28,7 @@ use Symfony\Component\HttpKernel\Controller\ArgumentResolver\QueryParameterValue
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\RequestAttributeValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\RequestHeaderValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\TraceableSourceValueResolver;
+use Symfony\Component\HttpKernel\Controller\ArgumentResolver\TraceableValueResolver;
 use Symfony\Component\HttpKernel\Controller\ValueResolverInterface;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadataFactory;
@@ -357,6 +358,23 @@ class ArgumentResolverTest extends TestCase
         $resolver = self::getResolver(
             [new DateTimeValueResolver(), new RequestAttributeValueResolver(), new DefaultValueResolver()],
             [QueryParameterValueResolver::class => new TraceableSourceValueResolver(new QueryParameterValueResolver(), new Stopwatch())],
+        );
+
+        $request = Request::create('/?from=2026-01-15');
+        $controller = (new ArgumentResolverTestController())->controllerWithQueryDateTime(...);
+
+        $arguments = $resolver->getArguments($request, $controller);
+
+        $this->assertCount(1, $arguments);
+        $this->assertInstanceOf(\DateTimeImmutable::class, $arguments[0]);
+        $this->assertSame('2026-01-15', $arguments[0]->format('Y-m-d'));
+    }
+
+    public function testTracedValueResolverStagesTheValueForATypeResolver()
+    {
+        $resolver = self::getResolver(
+            [new DateTimeValueResolver(), new RequestAttributeValueResolver(), new DefaultValueResolver()],
+            [QueryParameterValueResolver::class => new TraceableValueResolver(new QueryParameterValueResolver(), new Stopwatch())],
         );
 
         $request = Request::create('/?from=2026-01-15');

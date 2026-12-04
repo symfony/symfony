@@ -19,12 +19,13 @@ class ClassAliasTest extends TestCase
     {
         $root = \dirname(__DIR__);
         $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
+        $vendorDir = str_replace('\\', '/', $root).'/vendor/';
         $missing = [];
 
         foreach ($files as $file) {
             $path = str_replace('\\', '/', $file->getPathname());
 
-            if ('php' !== $file->getExtension() || preg_match('{/(?:Tests|Resources)/}', $path)) {
+            if ('php' !== $file->getExtension() || preg_match('{/(?:Tests|Resources)/}', $path) || str_starts_with($path, $vendorDir)) {
                 continue;
             }
 
@@ -46,12 +47,13 @@ class ClassAliasTest extends TestCase
     {
         $root = \dirname(__DIR__);
         $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
+        $vendorDir = str_replace('\\', '/', $root).'/vendor/';
         $missing = [];
 
         foreach ($files as $file) {
             $path = str_replace('\\', '/', $file->getPathname());
 
-            if ('php' !== $file->getExtension() || preg_match('{/(?:Tests|Resources)/}', $path)) {
+            if ('php' !== $file->getExtension() || preg_match('{/(?:Tests|Resources)/}', $path) || str_starts_with($path, $vendorDir)) {
                 continue;
             }
 

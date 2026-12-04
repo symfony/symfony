@@ -96,6 +96,19 @@ class SymfonyQuestionHelperTest extends AbstractQuestionHelperTestCase
         $this->assertOutputContains('What is your favorite superhero? [Batman]', $output);
     }
 
+    public function testAskMultiselectChoiceWithChoiceValuesAsDefault()
+    {
+        $questionHelper = new SymfonyQuestionHelper();
+        $helperSet = new HelperSet([new FormatterHelper()]);
+        $questionHelper->setHelperSet($helperSet);
+        $question = new ChoiceQuestion('What is your favorite superhero?', ['Superman', 'Batman', 'Spiderman'], 'Superman, Spiderman');
+        $question->setMaxAttempts(1);
+        $question->setMultiselect(true);
+
+        $this->assertSame(['Superman', 'Spiderman'], $questionHelper->ask($this->createStreamableInputInterfaceMock($this->getInputStream("\n")), $output = $this->createOutputInterface(), $question));
+        $this->assertOutputContains('What is your favorite superhero? [Superman, Spiderman]', $output);
+    }
+
     public function testAskChoiceDefaultRendersFormatterTagsInsteadOfEscapingThem()
     {
         $questionHelper = new SymfonyQuestionHelper();

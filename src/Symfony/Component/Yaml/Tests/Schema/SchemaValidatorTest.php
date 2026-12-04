@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Exception\RuntimeException;
 use Symfony\Component\Yaml\Schema\SchemaValidator;
+use Symfony\Component\Yaml\Tests\Fixtures\FooUnitEnum;
 use Symfony\Component\Yaml\Yaml;
 
 class SchemaValidatorTest extends TestCase
@@ -382,13 +383,39 @@ class SchemaValidatorTest extends TestCase
         $this->assertSame(3, $errors[0]['line']);
     }
 
-    public function testInvalidUtf8ThrowsRuntimeException()
+    #[TestWith([0])]
+    #[TestWith([Yaml::PARSE_OBJECT_FOR_MAP])]
+    public function testPureEnumCasesAndBinaryDataAreValidated(int $flags)
+    {
+        $schema = $this->createFile(json_encode([
+            'type' => 'object',
+            'properties' => [
+                'enum' => ['const' => '!php/enum '.FooUnitEnum::class.'::BAR'],
+                'const' => ['const' => '!php/enum '.FooUnitEnum::class.'::BAR'],
+                'backed' => ['const' => 'bar'],
+                'binary' => ['const' => '8PDw8A=='],
+                'list' => ['const' => ['!php/enum '.FooUnitEnum::class.'::BAR', '8PDw8A==']],
+            ],
+        ]));
+
+        $content = <<<'YAML'
+            enum: !php/enum Symfony\Component\Yaml\Tests\Fixtures\FooUnitEnum::BAR
+            const: !php/const Symfony\Component\Yaml\Tests\Fixtures\FooUnitEnum::BAR
+            backed: !php/enum Symfony\Component\Yaml\Tests\Fixtures\FooBackedEnum::BAR
+            binary: !!binary 8PDw8A==
+            list: [!php/enum Symfony\Component\Yaml\Tests\Fixtures\FooUnitEnum::BAR, !!binary 8PDw8A==]
+            YAML;
+
+        $this->assertSame([], (new SchemaValidator())->validate(Yaml::parse($content, Yaml::PARSE_CONSTANT | $flags), $schema, $content));
+    }
+
+    public function testUnencodableDataThrowsRuntimeException()
     {
         // Encoding such a value to JSON fails, and the data must not be silently validated as null.
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Unable to convert the content to JSON');
 
-        (new SchemaValidator())->validate(['name' => "\xB1\x31"], $this->createSchema());
+        (new SchemaValidator())->validate(['name' => fopen('php://memory', 'r')], $this->createSchema());
     }
 
     #[TestWith(['/nonexistent/schema.json'])]

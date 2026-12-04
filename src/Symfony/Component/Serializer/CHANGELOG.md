@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `#[XmlRootNodeName]` attribute to set the XML root element name
+
 8.2
 ---
 

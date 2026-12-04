@@ -110,6 +110,11 @@ class GlobResource implements \IteratorAggregate, SelfCheckingResourceInterface
 
     public function getIterator(): \Traversable
     {
+        return $this->walk(false);
+    }
+
+    private function walk(bool $forHash): \Generator
+    {
         if ((!$this->recursive && '' === $this->pattern) || !file_exists($this->prefix)) {
             return;
         }
@@ -177,16 +182,18 @@ class GlobResource implements \IteratorAggregate, SelfCheckingResourceInterface
                 $files = iterator_to_array(new \RecursiveIteratorIterator(
                     new \RecursiveCallbackFilterIterator(
                         new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::FOLLOW_SYMLINKS),
-                        fn (\SplFileInfo $file, $path) => !isset($this->excludedPrefixes[$path = str_replace('\\', '/', $path)])
-                            && (null === $regex || preg_match($regex, substr($path, $prefixLen)) || $file->isDir())
+                        fn (\SplFileInfo $file, $path, \RecursiveDirectoryIterator $iterator) => !isset($this->excludedPrefixes[$path = str_replace('\\', '/', $path)])
+                            && (null === $regex || preg_match($regex, substr($path, $prefixLen)) || $iterator->hasChildren())
                             && '.' !== $file->getBasename()[0]
                     ),
                     \RecursiveIteratorIterator::LEAVES_ONLY
                 ));
-                uksort($files, 'strnatcmp');
+                if (!$forHash) {
+                    uksort($files, 'strnatcmp');
+                }
 
                 foreach ($files as $path => $info) {
-                    if ($info->isFile()) {
+                    if ($forHash || $info->isFile()) {
                         yield $path => $info;
                     }
                 }
@@ -221,13 +228,11 @@ class GlobResource implements \IteratorAggregate, SelfCheckingResourceInterface
 
     private function computeHash(): string
     {
-        $hash = hash_init('xxh128');
+        // only the list of paths matters: skip the natural sort and the stat() calls of isFile()
+        $paths = array_keys(iterator_to_array($this->walk(true)));
+        sort($paths, \SORT_STRING);
 
-        foreach ($this->getIterator() as $path => $info) {
-            hash_update($hash, $path."\n");
-        }
-
-        return hash_final($hash);
+        return hash('xxh128', implode("\n", $paths));
     }
 
     private function expandGlob(string $pattern): array

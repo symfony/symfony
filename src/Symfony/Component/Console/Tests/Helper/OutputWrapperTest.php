@@ -36,6 +36,17 @@ class OutputWrapperTest extends TestCase
         $this->assertSame('one$1two', $wrapper->wrap('one two', 3, '$1'));
     }
 
+    public function testWrapTreatsCrlfAsALineBreak()
+    {
+        $wrapper = new OutputWrapper();
+
+        $this->assertSame("one\r\ntwo", $wrapper->wrap("one\r\ntwo", 80, "\r\n"));
+        $this->assertSame('one<br><br>two', $wrapper->wrap("one \r\n\r\ntwo", 80, '<br>'));
+        $this->assertSame('<info>one</info><br>https://example.com/<br>two', $wrapper->wrap("<info>one</info>\r\nhttps://example.com/\r\ntwo", 80, '<br>'));
+        $this->assertSame("one\ntwo", $wrapper->wrap("one\r\ntwo\r\n", 80));
+        $this->assertSame("one\rtwo", $wrapper->wrap("one\rtwo", 80, '<br>'));
+    }
+
     public function testWrapKeepsMalformedUtf8()
     {
         $wrapper = new OutputWrapper();

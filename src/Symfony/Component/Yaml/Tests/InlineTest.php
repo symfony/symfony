@@ -1427,6 +1427,15 @@ class InlineTest extends TestCase
         $this->assertSame(['<<' => ['foo']], Inline::parse("{ '<<': [foo] }"));
     }
 
+    public function testParseQuotedPhpConstAndEnumKeysAsRegularKeys()
+    {
+        $value = ['!php/const' => 'PHP_EOL', '!php/enum' => ['bar' => 'baz']];
+
+        $this->assertSame($value, Inline::parse("{ '!php/const': PHP_EOL, \"!php/enum\": { bar: baz } }"));
+        $this->assertSame($value, Inline::parse("{ '!php/const': PHP_EOL, \"!php/enum\": { bar: baz } }", Yaml::PARSE_CONSTANT));
+        $this->assertSame($value, Inline::parse(Inline::dump($value), Yaml::PARSE_CONSTANT));
+    }
+
     public function testParseMergeKeyWithScalarValueThrowsParseException()
     {
         $this->expectException(ParseException::class);

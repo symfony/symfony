@@ -617,7 +617,7 @@ class Inline
                     throw new ParseException(\sprintf('Malformed inline YAML string: "%s".', $mapping), self::$parsedLineNumber + 1, null, self::$parsedFilename);
                 }
 
-                $isKeyEvaluated = '!php/const' === $key || '!php/enum' === $key || (!$isKeyQuoted && (str_starts_with($key, '*') || str_starts_with($key, '!!binary ')));
+                $isKeyEvaluated = !$isKeyQuoted && ('!php/const' === $key || '!php/enum' === $key || str_starts_with($key, '*') || str_starts_with($key, '!!binary '));
 
                 if ($isKeyEvaluated) {
                     if (str_starts_with($key, '!php/')) {

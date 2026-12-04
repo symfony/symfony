@@ -29,7 +29,7 @@ class ArrayNodeTest extends AbstractNodeTestCase
         $this->assertNotEquals($this->createArrayNode(), $unserializedNode);
     }
 
-    public function testIsList(): void
+    public function testIsList()
     {
         $node = $this->createArrayNode();
         $this::assertTrue($node->isList());
@@ -39,7 +39,7 @@ class ArrayNodeTest extends AbstractNodeTestCase
         $this::assertFalse($node->isList());
     }
 
-    public function testCount(): void
+    public function testCount()
     {
         $node = $this->createArrayNode();
         $this::assertCount(0, $node);

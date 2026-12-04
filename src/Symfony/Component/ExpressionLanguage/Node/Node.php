@@ -77,7 +77,7 @@ class Node
     }
 
     /**
-     * Returns this Node as a one-dimensional array
+     * Returns this Node as a one-dimensional array.
      *
      * The returned array may contain child Nodes, string representations of attributes, and additional punctuation.
      * Helper method for `dump()`
@@ -91,7 +91,7 @@ class Node
     }
 
     /**
-     * Dumps the Node as an expression string
+     * Dumps the Node as an expression string.
      */
     public function dump(): string
     {

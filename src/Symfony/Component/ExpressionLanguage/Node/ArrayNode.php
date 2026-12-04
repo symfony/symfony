@@ -58,7 +58,7 @@ class ArrayNode extends Node implements \IteratorAggregate, \Countable
     public function toArray(): array
     {
         $isList = $this->isList();
-        $array  = [];
+        $array = [];
         foreach ($this as $key => $value) {
             $array[] = ', ';
             if (!$isList) {
@@ -82,18 +82,18 @@ class ArrayNode extends Node implements \IteratorAggregate, \Countable
 
     public function getIterator(): \Generator
     {
-        foreach (\array_chunk($this->nodes, 2) as $pair) {
+        foreach (array_chunk($this->nodes, 2) as $pair) {
             yield $pair[0] => $pair[1];
         }
     }
 
     public function count(): int
     {
-        return \intdiv(\count($this->nodes), 2);
+        return intdiv(\count($this->nodes), 2);
     }
 
     /**
-     * Checks whether this ArrayNode represents a list
+     * Checks whether this ArrayNode represents a list.
      *
      * Will check whether the keys are `ConstantNode`s representing numbers from `0` to `count($array) - 1`
      */

@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\KeyManagement\Tests\Local;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\KeyManagement\Ciphertext;
@@ -88,6 +89,24 @@ class SealedBoxKmsTest extends TestCase
         $kms = new SealedBoxKms(new InMemoryKeyLoader(['app' => 'too-short']));
 
         $this->expectException(InvalidArgumentException::class);
+        $kms->encrypt('app', 'hello');
+    }
+
+    public static function provideSmallOrderPublicKeys(): iterable
+    {
+        yield 'zero' => [str_repeat("\0", 32)];
+        yield 'one' => ["\1".str_repeat("\0", 31)];
+        yield 'order 8' => [hex2bin('e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800')];
+        yield 'p - 1' => [hex2bin('ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f')];
+    }
+
+    #[DataProvider('provideSmallOrderPublicKeys')]
+    public function testASmallOrderPublicKeyIsRejected(string $publicKey)
+    {
+        $kms = new SealedBoxKms(new InMemoryKeyLoader(['app' => $publicKey]));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Key "app" is not a valid X25519 public key.');
         $kms->encrypt('app', 'hello');
     }
 

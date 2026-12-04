@@ -44,6 +44,7 @@ class Response
     public const HTTP_RESERVED = 306;
     public const HTTP_TEMPORARY_REDIRECT = 307;
     public const HTTP_PERMANENTLY_REDIRECT = 308;  // RFC7238
+    public const HTTP_PERMANENT_REDIRECT = 308;  // RFC7238
     public const HTTP_BAD_REQUEST = 400;
     public const HTTP_UNAUTHORIZED = 401;
     public const HTTP_PAYMENT_REQUIRED = 402;

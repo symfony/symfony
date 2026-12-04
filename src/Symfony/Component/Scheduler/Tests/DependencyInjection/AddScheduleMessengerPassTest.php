@@ -127,6 +127,42 @@ class AddScheduleMessengerPassTest extends TestCase
         $this->assertSame('schedulable', $tasks[0]->getArgument('$message')->getArgument(0));
     }
 
+    #[DataProvider('processSchedulerTaskMethodLevelCommandNameProvider')]
+    public function testProcessSchedulerTaskMethodLevelCommandName(array $commandTags, string $expectedCommand)
+    {
+        if (!((new \ReflectionClass(AsCommand::class))->getAttributes()[0]->newInstance()->flags & \Attribute::TARGET_METHOD)) {
+            $this->markTestSkipped('Method-level commands require symfony/console 8.1 or later.');
+        }
+
+        $container = new ContainerBuilder();
+
+        $definition = new Definition(PrefixedMethodsSchedulableCommand::class);
+        foreach ($commandTags as $commandTag) {
+            $definition->addTag('console.command', $commandTag);
+        }
+        $definition->addTag('scheduler.task', ['trigger' => 'every', 'frequency' => '1 hour', 'method' => 'one']);
+        $container->setDefinition(PrefixedMethodsSchedulableCommand::class, $definition);
+
+        (new AddScheduleMessengerPass())->process($container);
+
+        $schedulerProvider = $container->getDefinition('scheduler.provider.default');
+        $tasks = $schedulerProvider->getMethodCalls()[0][1];
+
+        $this->assertSame($expectedCommand, $tasks[0]->getArgument('$message')->getArgument(0));
+    }
+
+    public static function processSchedulerTaskMethodLevelCommandNameProvider(): iterable
+    {
+        yield 'class-level name' => [[['command' => 'app'], ['command' => 'one', 'method' => 'one']], 'app:one'];
+        yield 'class-level name with aliases' => [[['command' => 'app|a'], ['command' => 'one', 'method' => 'one']], 'app:one'];
+        yield 'hidden class-level name' => [[['command' => '|app'], ['command' => 'one', 'method' => 'one']], 'app:one'];
+        yield 'class-level name from the tag' => [[['command' => 'other'], ['command' => 'one', 'method' => 'one']], 'other:one'];
+        yield 'class-level name from the attribute' => [[[], ['command' => 'one', 'method' => 'one']], 'app:one'];
+        yield 'no class-level tag' => [[['command' => 'one', 'method' => 'one']], 'app:one'];
+        yield 'hidden method-level name' => [[['command' => 'app'], ['command' => '|one|o', 'method' => 'one']], 'app:one'];
+        yield 'method-level name from the attribute' => [[['command' => 'app'], ['method' => 'one']], 'app:one'];
+    }
+
     public static function processSchedulerTaskCommandNameFromTagProvider(): iterable
     {
         yield 'tag command attribute overrides attribute name' => [['command' => 'custom-name'], 'custom-name'];
@@ -162,6 +198,15 @@ class SchedulableCommand
 class SchedulableCommandWithAlias
 {
     public function __invoke(): void
+    {
+    }
+}
+
+#[AsCommand(name: 'app')]
+class PrefixedMethodsSchedulableCommand
+{
+    #[AsCommand(name: 'one')]
+    public function one(): void
     {
     }
 }

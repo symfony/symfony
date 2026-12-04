@@ -33,6 +33,9 @@
         "symfony/messenger": "^7.4|^8.0",
         "symfony/serializer": "^7.4|^8.0"
     },
+    "conflict": {
+        "symfony/console": ">=8.1,<8.1.7"
+    },
     "autoload": {
         "psr-4": { "Symfony\\Component\\Scheduler\\": "" },
         "exclude-from-classmap": [

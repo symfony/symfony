@@ -23,20 +23,31 @@ use Symfony\Component\VarExporter\VarExporter;
  */
 class SodiumVault extends AbstractVault implements EnvVarLoaderInterface
 {
+    private const XWING_SECRETKEYBYTES = 32;
+    private const XWING_CIPHERTEXTBYTES = 1120;
+
     private ?string $encryptionKey = null;
     private string|\Stringable|null $decryptionKey = null;
     private string $pathPrefix;
     private ?string $secretsDir;
+    private bool $xwing;
 
     /**
      * @param $decryptionKey A string or a stringable object that defines the private key to use to decrypt the vault
      *                       or null to store generated keys in the provided $secretsDir
+     * @param $algorithm     The algorithm of new keys, "x25519" or "xwing"; existing keys keep theirs until they are rotated
      */
     public function __construct(
         string $secretsDir,
         #[\SensitiveParameter] string|\Stringable|null $decryptionKey = null,
         private ?string $derivedSecretEnvVar = null,
+        string $algorithm = 'x25519',
     ) {
+        if ('x25519' !== $algorithm && 'xwing' !== $algorithm) {
+            throw new \InvalidArgumentException(\sprintf('Unsupported algorithm "%s", use "x25519" or "xwing".', $algorithm));
+        }
+
+        $this->xwing = 'xwing' === $algorithm;
         $this->pathPrefix = rtrim(strtr($secretsDir, '/', \DIRECTORY_SEPARATOR), \DIRECTORY_SEPARATOR).\DIRECTORY_SEPARATOR.basename($secretsDir).'.';
         $this->decryptionKey = $decryptionKey;
         $this->secretsDir = $secretsDir;
@@ -68,8 +79,8 @@ class SodiumVault extends AbstractVault implements EnvVarLoaderInterface
             return false;
         }
 
-        $this->decryptionKey = sodium_crypto_box_keypair();
-        $this->encryptionKey = sodium_crypto_box_publickey($this->decryptionKey);
+        $this->decryptionKey = $this->createDecryptionKey();
+        $this->encryptionKey = self::getEncryptionKey($this->decryptionKey);
 
         $this->exportKeys();
 
@@ -113,9 +124,9 @@ class SodiumVault extends AbstractVault implements EnvVarLoaderInterface
         }
 
         $oldKeyFile = $this->pathPrefix.'decrypt.private.old.php';
-        $currentKey = \SODIUM_CRYPTO_BOX_KEYPAIRBYTES === \strlen($this->decryptionKey) ? $this->decryptionKey : null;
+        $currentKey = self::isDecryptionKey($this->decryptionKey) ? $this->decryptionKey : null;
 
-        $newKey = sodium_crypto_box_keypair();
+        $newKey = $this->createDecryptionKey();
 
         if (null === $oldKey = $this->loadOldKey()) {
             if (null !== $currentKey && $plaintexts) {
@@ -132,7 +143,7 @@ class SodiumVault extends AbstractVault implements EnvVarLoaderInterface
         }
 
         $this->decryptionKey = $newKey;
-        $this->encryptionKey = sodium_crypto_box_publickey($newKey);
+        $this->encryptionKey = self::getEncryptionKey($newKey);
 
         if ($newKey !== $currentKey) {
             $this->exportKeys();
@@ -159,7 +170,7 @@ class SodiumVault extends AbstractVault implements EnvVarLoaderInterface
         $this->validateName($name);
         $this->loadKeys();
         $filename = $this->getFilename($name);
-        $this->export($filename, sodium_crypto_box_seal($value, $this->encryptionKey ?? sodium_crypto_box_publickey($this->decryptionKey)), true);
+        $this->export($filename, self::encrypt($value, $this->encryptionKey ?? self::getEncryptionKey($this->decryptionKey)), true);
 
         $list = $this->list();
 
@@ -198,11 +209,17 @@ class SodiumVault extends AbstractVault implements EnvVarLoaderInterface
             return null;
         }
 
+        if (self::XWING_SECRETKEYBYTES === \strlen($this->decryptionKey) && !\function_exists('sodium_crypto_kem_dec')) {
+            $this->lastMessage = \sprintf('Secret "%s" cannot be revealed as X-Wing keys require PHP 8.6 with libsodium 1.0.22 or later. Try running "composer require paragonie/sodium_compat" if you cannot upgrade.', $name);
+
+            return null;
+        }
+
         $sealed = include $file;
 
-        if (false === ($value = sodium_crypto_box_seal_open($sealed, $this->decryptionKey)) && null !== $oldKey = $this->loadOldKey()) {
+        if (false === ($value = self::decrypt($sealed, $this->decryptionKey)) && null !== $oldKey = $this->loadOldKey()) {
             // A rotation was interrupted before every secret was sealed with the new key
-            $value = sodium_crypto_box_seal_open($sealed, $oldKey);
+            $value = self::decrypt($sealed, $oldKey);
         }
 
         if (false === $value) {
@@ -287,7 +304,7 @@ class SodiumVault extends AbstractVault implements EnvVarLoaderInterface
             $this->decryptionKey = (string) include $this->pathPrefix.'decrypt.private.php';
         }
 
-        if (\SODIUM_CRYPTO_BOX_KEYPAIRBYTES !== \strlen($this->decryptionKey) && null !== $oldKey = $this->loadOldKey()) {
+        if (!self::isDecryptionKey($this->decryptionKey) && null !== $oldKey = $this->loadOldKey()) {
             // A rotation was interrupted while writing the new private key
             $this->decryptionKey = $oldKey;
         }
@@ -295,7 +312,7 @@ class SodiumVault extends AbstractVault implements EnvVarLoaderInterface
         if (is_file($this->pathPrefix.'encrypt.public.php')) {
             $this->encryptionKey = (string) include $this->pathPrefix.'encrypt.public.php';
         } elseif ('' !== $this->decryptionKey) {
-            $this->encryptionKey = sodium_crypto_box_publickey($this->decryptionKey);
+            $this->encryptionKey = self::getEncryptionKey($this->decryptionKey);
         } else {
             throw new \RuntimeException(\sprintf('Encryption key not found in "%s".', \dirname($this->pathPrefix)));
         }
@@ -341,7 +358,90 @@ class SodiumVault extends AbstractVault implements EnvVarLoaderInterface
 
         $key = include $file;
 
-        return \is_string($key) && \SODIUM_CRYPTO_BOX_KEYPAIRBYTES === \strlen($key) ? $key : null;
+        return \is_string($key) && self::isDecryptionKey($key) ? $key : null;
+    }
+
+    private function createDecryptionKey(): string
+    {
+        if (!$this->xwing) {
+            return sodium_crypto_box_keypair();
+        }
+
+        self::checkXWingSupport();
+
+        return sodium_crypto_kem_secretkey(sodium_crypto_kem_keypair());
+    }
+
+    private static function isDecryptionKey(string $key): bool
+    {
+        return \SODIUM_CRYPTO_BOX_KEYPAIRBYTES === \strlen($key) || self::XWING_SECRETKEYBYTES === \strlen($key);
+    }
+
+    private static function getEncryptionKey(string $decryptionKey): string
+    {
+        if (self::XWING_SECRETKEYBYTES !== \strlen($decryptionKey)) {
+            return sodium_crypto_box_publickey($decryptionKey);
+        }
+
+        self::checkXWingSupport();
+
+        return sodium_crypto_kem_publickey(sodium_crypto_kem_seed_keypair($decryptionKey));
+    }
+
+    private static function encrypt(string $value, string $encryptionKey): string
+    {
+        if (\SODIUM_CRYPTO_BOX_PUBLICKEYBYTES === \strlen($encryptionKey)) {
+            return sodium_crypto_box_seal($value, $encryptionKey);
+        }
+
+        self::checkXWingSupport();
+
+        [$encapsulation, $sharedSecret] = sodium_crypto_kem_enc($encryptionKey);
+        [$key, $nonce] = self::getHpkeKeyAndNonce($sharedSecret);
+
+        return $encapsulation.sodium_crypto_aead_chacha20poly1305_ietf_encrypt($value, '', $nonce, $key);
+    }
+
+    private static function decrypt(string $sealed, string $decryptionKey): string|false
+    {
+        if (self::XWING_SECRETKEYBYTES !== \strlen($decryptionKey)) {
+            return sodium_crypto_box_seal_open($sealed, $decryptionKey);
+        }
+
+        try {
+            [$key, $nonce] = self::getHpkeKeyAndNonce(sodium_crypto_kem_dec(substr($sealed, 0, self::XWING_CIPHERTEXTBYTES), $decryptionKey));
+
+            return sodium_crypto_aead_chacha20poly1305_ietf_decrypt(substr($sealed, self::XWING_CIPHERTEXTBYTES), '', $nonce, $key);
+        } catch (\SodiumException) {
+            // sodium_compat throws where ext-sodium returns false
+            return false;
+        }
+    }
+
+    /**
+     * Derives the key and the nonce of single-shot HPKE.
+     *
+     * This follows RFC 9180 in base mode, with X-Wing, HKDF-SHA256, ChaCha20-Poly1305 and an empty info, so that any HPKE library can open the secrets.
+     *
+     * @return array{string, string}
+     */
+    private static function getHpkeKeyAndNonce(string $sharedSecret): array
+    {
+        $prefix = "HPKE-v1HPKE\x64\x7a\x00\x01\x00\x03";
+        $context = "\0".hash_hmac('sha256', $prefix.'psk_id_hash', '', true).hash_hmac('sha256', $prefix.'info_hash', '', true);
+        $secret = hash_hmac('sha256', $prefix.'secret', $sharedSecret, true);
+
+        return [
+            hash_hmac('sha256', "\0\x20".$prefix.'key'.$context."\x01", $secret, true),
+            substr(hash_hmac('sha256', "\0\x0c".$prefix.'base_nonce'.$context."\x01", $secret, true), 0, \SODIUM_CRYPTO_AEAD_CHACHA20POLY1305_IETF_NPUBBYTES),
+        ];
+    }
+
+    private static function checkXWingSupport(): void
+    {
+        if (!\function_exists('sodium_crypto_kem_enc')) {
+            throw new \LogicException('X-Wing keys require PHP 8.6 with libsodium 1.0.22 or later. Alternatively, try running "composer require paragonie/sodium_compat" if you cannot upgrade.');
+        }
     }
 
     private function createSecretsDir(): void

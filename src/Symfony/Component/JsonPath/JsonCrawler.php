@@ -489,7 +489,7 @@ final class JsonCrawler implements JsonCrawlerInterface
                 $part = trim($part);
 
                 if (preg_match('/^\?(.*)$/', $part, $matches)) {
-                    array_push($result, ...$this->evaluateFilter($this->getParsedFilterExpression(trim($matches[1])), $value));
+                    array_push($result, ...$this->evaluateFilter($this->getParsedFilterExpression(trim($matches[1]), true), $value));
 
                     continue;
                 }
@@ -513,6 +513,10 @@ final class JsonCrawler implements JsonCrawlerInterface
             if (str_starts_with($filterExpr, '(') && str_ends_with($filterExpr, ')') && $this->isWrappedInParentheses($filterExpr)) {
                 $needsParentheses = false;
                 $filterExpr = trim(substr($filterExpr, 1, -1));
+            }
+
+            if ('' === $filterExpr) {
+                throw new JsonCrawlerException($expr, 'empty expressions are not allowed');
             }
 
             if ($needsParentheses && !str_starts_with($filterExpr, '(')) {
@@ -788,6 +792,7 @@ final class JsonCrawler implements JsonCrawlerInterface
 
     private function findRightmostLogicalOperator(string $expr): ?array
     {
+        $expr = $this->maskStringLiterals($expr);
         $rightmostPos = -1;
         $rightmostOp = null;
         $depth = 0;
@@ -1222,6 +1227,7 @@ final class JsonCrawler implements JsonCrawlerInterface
 
     private function findOperatorPosition(string $expr, string $op): int|false
     {
+        $expr = $this->maskStringLiterals($expr);
         $bracketDepth = 0;
         $parenthesisDepth = 0;
         $length = \strlen($expr);
@@ -1244,6 +1250,14 @@ final class JsonCrawler implements JsonCrawlerInterface
         }
 
         return false;
+    }
+
+    /**
+     * Blanks out string literals while keeping offsets, so that the operators and parentheses they contain are not matched.
+     */
+    private function maskStringLiterals(string $expr): string
+    {
+        return preg_replace_callback('/\'(?:[^\'\\\\]|\\\\.)*+\'|"(?:[^"\\\\]|\\\\.)*+"/s', static fn ($m) => str_repeat('_', \strlen($m[0])), $expr);
     }
 
     private function isWrappedInParentheses(string $expr): bool
@@ -1270,17 +1284,40 @@ final class JsonCrawler implements JsonCrawlerInterface
             throw new JsonCrawlerException($expr, 'filter expression is too long or too deeply nested');
         }
 
-        $expr = $this->stripWrappingParentheses($expr);
+        if ('' === $inner = $this->stripWrappingParentheses($expr)) {
+            throw new JsonCrawlerException($expr, 'empty expressions are not allowed');
+        }
+
+        $expr = $inner;
 
         if ($logicalOp = $this->findRightmostLogicalOperator($expr)) {
-            $this->validateFilterExpression(trim(substr($expr, 0, $logicalOp['position'])), $depth + 1); // left
-            $this->validateFilterExpression(trim(substr($expr, $logicalOp['position'] + \strlen($logicalOp['operator']))), $depth + 1); // right
+            $left = trim(substr($expr, 0, $logicalOp['position']));
+            $right = trim(substr($expr, $logicalOp['position'] + \strlen($logicalOp['operator'])));
+
+            if ('' === $left || '' === $right) {
+                throw new JsonCrawlerException($expr, 'empty expressions are not allowed');
+            }
+
+            $this->validateFilterExpression($left, $depth + 1);
+            $this->validateFilterExpression($right, $depth + 1);
 
             return;
         }
 
-        if (str_starts_with($expr, '!')) {
-            $this->validateFilterExpression(trim(substr($expr, 1)), $depth + 1);
+        if (str_starts_with($expr, '!') && !str_starts_with($expr, '!=')) {
+            $operand = trim(substr($expr, 1));
+
+            if ('' === $operand) {
+                throw new JsonCrawlerException($expr, 'empty expressions are not allowed');
+            }
+
+            $this->validateFilterExpression($operand, $depth + 1);
+
+            foreach (array_keys(self::COMPARISON_OPERATORS) as $op) {
+                if (false !== $this->findOperatorPosition($operand, $op)) {
+                    throw new JsonCrawlerException($expr, 'logical NOT operator cannot apply to a comparison');
+                }
+            }
 
             return;
         }
@@ -1294,18 +1331,18 @@ final class JsonCrawler implements JsonCrawlerInterface
                 $left = trim(substr($expr, 0, $opPos));
                 $right = trim(substr($expr, $opPos + $len));
 
-                if (
-                    str_starts_with($left, '$') && $this->isNonSingularQuery($left)
-                    || str_starts_with($right, '$') && $this->isNonSingularQuery($right)
-                ) {
-                    throw new JsonCrawlerException($left, 'non-singular query is not comparable');
+                if ('' === $left || '' === $right) {
+                    throw new JsonCrawlerException($expr, 'comparison operand is missing');
                 }
 
-                if (
-                    str_starts_with($left, '@') && !$this->isSingularQuery($left)
-                    || str_starts_with($right, '@') && !$this->isSingularQuery($right)
-                ) {
-                    throw new JsonCrawlerException($left, 'non-singular query is not comparable');
+                if (!$this->isComparable($left) || !$this->isComparable($right)) {
+                    throw new JsonCrawlerException($expr, 'operand is not comparable');
+                }
+
+                foreach ([$left, $right] as $operand) {
+                    if (str_starts_with($operand, '$') && $this->isNonSingularQuery($operand) || str_starts_with($operand, '@') && !$this->isSingularQuery($operand)) {
+                        throw new JsonCrawlerException($operand, 'non-singular query is not comparable');
+                    }
                 }
 
                 $this->validateFunctionArguments($left);
@@ -1314,6 +1351,16 @@ final class JsonCrawler implements JsonCrawlerInterface
                 return;
             }
         }
+    }
+
+    /**
+     * @see https://www.rfc-editor.org/rfc/rfc9535.html#name-filter-selector
+     */
+    private function isComparable(string $operand): bool
+    {
+        return JsonPathUtils::isJsonNumber($operand)
+            || \in_array($operand, ['true', 'false', 'null'], true)
+            || preg_match('/^(?:\'(?:[^\'\\\\]|\\\\.)*+\'|"(?:[^"\\\\]|\\\\.)*+"|[@$].*|[a-z][a-z\d_]*\(.*\))$/s', $operand);
     }
 
     private function validateFunctionArguments(string $expr): void

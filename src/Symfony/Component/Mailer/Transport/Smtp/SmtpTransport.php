@@ -177,6 +177,10 @@ class SmtpTransport extends AbstractTransport
     public function __toString(): string
     {
         if ($this->stream instanceof SocketStream) {
+            if (null !== $unixSocket = $this->stream->getUnixSocket()) {
+                return 'smtp://'.$this->stream->getHost().'?unix_socket='.str_replace('%2F', '/', rawurlencode($unixSocket));
+            }
+
             $name = \sprintf('smtp%s://%s', ($tls = $this->stream->isTLS()) ? 's' : '', $this->stream->getHost());
             $port = $this->stream->getPort();
             if (!(25 === $port || ($tls && 465 === $port))) {

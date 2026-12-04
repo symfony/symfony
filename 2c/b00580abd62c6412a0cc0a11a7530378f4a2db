@@ -1,0 +1,15 @@
+---------------------------------------------------------------------------
+
+by whoalin1 at 2026-12-01T06:48:11Z
+
+Validation on `e6c1bdcd0`: I exercised both container-extension paths in a PHP 8.4 harness. Pre-existing `cache.rate_limiter` / `cache.scheduler` definitions and aliases are still the same service/alias after loading the bundle config; no overwrite occurs.
+
+The current Integration (8.4) failure is unrelated to this change: the single error is `MysqlStoreTest::testResourcesDifferingOnlyByCase` with `Lock already acquired by other connection`, while the cache-pool tests are unit-level and do not touch MySQL. I did not rerun the full integration matrix locally.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-04T18:20:43Z
+
+Thanks @whoalin1. I pushed a different fix. Each bundle loads its config in its own container, and the containers are merged after that. So `RateLimiterBundle` cannot see the pool configured by `CacheBundle`. The previous test passed only because it registered the pool in the same container.
+
+CacheBundle now keeps the configured pools, and CachePoolPass puts them back. This covers all the pools that moved out of FrameworkBundle.

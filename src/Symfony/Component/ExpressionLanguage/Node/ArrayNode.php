@@ -17,6 +17,7 @@ use Symfony\Component\ExpressionLanguage\Compiler;
  * @author Fabien Potencier <fabien@symfony.com>
  *
  * @internal
+ *
  * @implements \IteratorAggregate<Node, Node>
  */
 class ArrayNode extends Node implements \IteratorAggregate, \Countable
@@ -105,6 +106,7 @@ class ArrayNode extends Node implements \IteratorAggregate, \Countable
                 return false;
             }
         }
+
         return true;
     }
 

@@ -83,6 +83,7 @@ class Node
      * Helper method for `dump()`
      *
      * @return list<string|Node>
+     *
      * @throws \BadMethodCallException when this node cannot be transformed to an array
      */
     public function toArray(): array

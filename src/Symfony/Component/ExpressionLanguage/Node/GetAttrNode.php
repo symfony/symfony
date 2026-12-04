@@ -130,7 +130,7 @@ class GetAttrNode extends Node
                 return [...$node, $this->attributes['is_null_safe'] ? '?.[' : '[', $this->nodes['attribute'], ']'];
 
             default:
-                throw new LogicException(sprintf("Unknown type '%d'.", $this->attributes['type']));
+                throw new LogicException(\sprintf("Unknown type '%d'.", $this->attributes['type']));
         }
     }
 
@@ -216,7 +216,7 @@ class GetAttrNode extends Node
                 return $value[$this->nodes['attribute']->evaluate($functions, $values)];
 
             default:
-                throw new LogicException(sprintf("Unknown type '%d'.", $this->attributes['type']));
+                throw new LogicException(\sprintf("Unknown type '%d'.", $this->attributes['type']));
         }
     }
 }

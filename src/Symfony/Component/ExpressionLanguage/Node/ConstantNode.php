@@ -47,7 +47,7 @@ class ConstantNode extends Node
         $value = $this->attributes['value'];
 
         if ($this->isIdentifier) {
-            $array[] = $value;
+            $array[] = (string)$value;
         } elseif (true === $value) {
             $array[] = 'true';
         } elseif (false === $value) {
@@ -55,12 +55,12 @@ class ConstantNode extends Node
         } elseif (null === $value) {
             $array[] = 'null';
         } elseif (\is_int($value)) {
-            $array[] = $value;
+            $array[] = (string)$value;
         } elseif (\is_float($value)) {
             $array[] = var_export($value, true);
         } elseif (!\is_array($value)) {
             $array[] = $this->dumpString($value);
-        } elseif ($this->isHash($value)) {
+        } elseif (!\array_is_list($value)) {
             foreach ($value as $k => $v) {
                 $array[] = ', ';
                 $array[] = \is_int($k) && $k < 0 ? '('.$k.')' : new self($k);

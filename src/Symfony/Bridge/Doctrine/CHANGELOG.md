@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Deprecate the `getName()` methods of `UuidType`, `UlidType`, `DatePointType`, `DayPointType` and `TimePointType`, use their `NAME` constants instead
+
 8.2
 ---
 

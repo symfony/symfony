@@ -14,6 +14,8 @@ namespace Symfony\Bridge\Doctrine\Tests\Types;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Doctrine\Types\TimePointType;
 use Symfony\Component\Clock\DatePoint;
@@ -78,8 +80,12 @@ final class TimePointTypeTest extends TestCase
         $this->assertSame($expected->format($format), $actual->format($format));
     }
 
-    public function testGetName()
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testLegacyGetName()
     {
+        $this->expectUserDeprecationMessage('Since symfony/doctrine-bridge 8.3: Method "Symfony\Bridge\Doctrine\Types\TimePointType::getName()" is deprecated, use the "Symfony\Bridge\Doctrine\Types\TimePointType::NAME" constant instead.');
+
         $this->assertSame('time_point', $this->type->getName());
     }
 

@@ -13,6 +13,8 @@ namespace Symfony\Bridge\Doctrine\Tests\Types;
 
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Doctrine\Types\DatePointType;
 use Symfony\Component\Clock\DatePoint;
@@ -69,8 +71,12 @@ final class DatePointTypeTest extends TestCase
         $this->assertSame('2025-03-03 12:13:14', $actual->format('Y-m-d H:i:s'));
     }
 
-    public function testGetName()
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testLegacyGetName()
     {
+        $this->expectUserDeprecationMessage('Since symfony/doctrine-bridge 8.3: Method "Symfony\Bridge\Doctrine\Types\DatePointType::getName()" is deprecated, use the "Symfony\Bridge\Doctrine\Types\DatePointType::NAME" constant instead.');
+
         $this->assertSame('date_point', $this->type->getName());
     }
 }

@@ -33,8 +33,13 @@ final class TimePointType extends TimeImmutableType
         return DatePoint::createFromInterface($value);
     }
 
+    /**
+     * @deprecated since Symfony 8.3, use the NAME constant instead
+     */
     public function getName(): string
     {
+        trigger_deprecation('symfony/doctrine-bridge', '8.3', 'Method "%s::getName()" is deprecated, use the "%1$s::NAME" constant instead.', self::class);
+
         return self::NAME;
     }
 }

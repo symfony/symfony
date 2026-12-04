@@ -17,8 +17,9 @@ use Symfony\Component\ExpressionLanguage\Compiler;
  * @author Fabien Potencier <fabien@symfony.com>
  *
  * @internal
+ * @implements \IteratorAggregate<Node, Node>
  */
-class ArrayNode extends Node
+class ArrayNode extends Node implements \IteratorAggregate, \Countable
 {
     protected int $index;
 
@@ -47,8 +48,8 @@ class ArrayNode extends Node
     public function evaluate(array $functions, array $values): array
     {
         $result = [];
-        foreach ($this->getKeyValuePairs() as $pair) {
-            $result[$pair['key']->evaluate($functions, $values)] = $pair['value']->evaluate($functions, $values);
+        foreach ($this as $key => $value) {
+            $result[$key->evaluate($functions, $values)] = $value->evaluate($functions, $values);
         }
 
         return $result;
@@ -56,20 +57,11 @@ class ArrayNode extends Node
 
     public function toArray(): array
     {
-        $pairs = $this->getKeyValuePairs();
-        $isList = true;
-        foreach ($pairs as $i => $pair) {
-            if (!$pair['key'] instanceof ConstantNode || $i !== $pair['key']->attributes['value']) {
-                $isList = false;
-                break;
-            }
-        }
-
-        $array = [];
-        foreach ($pairs as $pair) {
+        $isList = $this->isList();
+        $array  = [];
+        foreach ($this as $key => $value) {
             $array[] = ', ';
             if (!$isList) {
-                $key = $pair['key'];
                 // Non-literal hash keys must be enclosed in parentheses.
                 if (!$key instanceof ConstantNode || !(\is_string($key->attributes['value']) || ((\is_int($key->attributes['value']) || \is_float($key->attributes['value'])) && $key->attributes['value'] >= 0))) {
                     $array[] = '(';
@@ -80,12 +72,40 @@ class ArrayNode extends Node
                 }
                 $array[] = ': ';
             }
-            $array[] = $pair['value'];
+            $array[] = $value;
         }
         $array[0] = $isList ? '[' : '{';
         $array[] = $isList ? ']' : '}';
 
         return $array;
+    }
+
+    public function getIterator(): \Generator
+    {
+        foreach (\array_chunk($this->nodes, 2) as $pair) {
+            yield $pair[0] => $pair[1];
+        }
+    }
+
+    public function count(): int
+    {
+        return \intdiv(\count($this->nodes), 2);
+    }
+
+    /**
+     * Checks whether this ArrayNode represents a list
+     *
+     * Will check whether the keys are `ConstantNode`s representing numbers from `0` to `count($array) - 1`
+     */
+    public function isList(): bool
+    {
+        $key = 0;
+        for ($i = 0; $i < \count($this->nodes); $i += 2) {
+            if (!$this->nodes[$i] instanceof ConstantNode || $key++ !== $this->nodes[$i]->attributes['value']) {
+                return false;
+            }
+        }
+        return true;
     }
 
     protected function getKeyValuePairs(): array
@@ -101,7 +121,7 @@ class ArrayNode extends Node
     protected function compileArguments(Compiler $compiler, bool $withKeys = true): void
     {
         $first = true;
-        foreach ($this->getKeyValuePairs() as $pair) {
+        foreach ($this as $key => $value) {
             if (!$first) {
                 $compiler->raw(', ');
             }
@@ -109,12 +129,12 @@ class ArrayNode extends Node
 
             if ($withKeys) {
                 $compiler
-                    ->compile($pair['key'])
+                    ->compile($key)
                     ->raw(' => ')
                 ;
             }
 
-            $compiler->compile($pair['value']);
+            $compiler->compile($value);
         }
     }
 }

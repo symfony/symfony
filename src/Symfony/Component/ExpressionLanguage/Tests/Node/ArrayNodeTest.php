@@ -29,6 +29,26 @@ class ArrayNodeTest extends AbstractNodeTestCase
         $this->assertNotEquals($this->createArrayNode(), $unserializedNode);
     }
 
+    public function testIsList(): void
+    {
+        $node = $this->createArrayNode();
+        $this::assertTrue($node->isList());
+        $node->addElement(new ConstantNode('foo'));
+        $this::assertTrue($node->isList());
+        $node->addElement(new ConstantNode('baz'), new ConstantNode('bar'));
+        $this::assertFalse($node->isList());
+    }
+
+    public function testCount(): void
+    {
+        $node = $this->createArrayNode();
+        $this::assertCount(0, $node);
+        $node->addElement(new ConstantNode('foo'));
+        $this::assertCount(1, $node);
+        $node->addElement(new ConstantNode('baz'), new ConstantNode('bar'));
+        $this::assertCount(2, $node);
+    }
+
     public static function getEvaluateData(): array
     {
         return [

@@ -56,6 +56,11 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
     public const OBJECT_TO_POPULATE = 'object_to_populate';
 
     /**
+     * The serialized key of a sibling field supplying the discriminator for this attribute.
+     */
+    public const EXTERNAL_DISCRIMINATOR = 'external_discriminator';
+
+    /**
      * Only (de)normalize attributes that are in the specified groups.
      */
     public const GROUPS = 'groups';
@@ -398,6 +403,10 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
                 $ignored = !$this->isAllowedAttribute($class, $paramName, $format, $context);
                 $provided = $allowed && !$ignored && (isset($data[$key]) || \array_key_exists($key, $data));
 
+                if ($provided) {
+                    $attributeContext = $this->withExternalDiscriminator($attributeContext, $data);
+                }
+
                 if ($constructorParameter->isVariadic()) {
                     if ($provided) {
                         if (!\is_array($data[$key])) {
@@ -595,6 +604,23 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
         }
 
         return $parentContext;
+    }
+
+    /**
+     * @internal
+     */
+    final protected function withExternalDiscriminator(array $context, array $data): array
+    {
+        if (null !== $key = $context[self::EXTERNAL_DISCRIMINATOR] ?? null) {
+            if (!\is_string($key) || '' === $key) {
+                throw new InvalidArgumentException(\sprintf('The "%s" context option must be a non-empty string.', self::EXTERNAL_DISCRIMINATOR));
+            }
+
+            unset($context[self::EXTERNAL_DISCRIMINATOR]);
+            $context['_external_discriminator_value'] = $data[$key] ?? null;
+        }
+
+        return $context;
     }
 
     /**

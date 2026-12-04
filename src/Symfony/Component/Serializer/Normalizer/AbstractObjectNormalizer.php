@@ -373,6 +373,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         $extraAttributes = [];
 
         $mappedClass = $this->getMappedClass($normalizedData, $type, $format, $context);
+        unset($context['_external_discriminator_value']);
 
         // the parent normalizer passes the generic type of this object so that its template types can be resolved
         $templateTypes = $this->getTemplateTypes($mappedClass, $context['generic_type'] ?? null);
@@ -473,7 +474,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 }
             }
 
-            $attributeContext = $this->getAttributeDenormalizationContext($resolvedClass, $attribute, $context);
+            $attributeContext = $this->withExternalDiscriminator($this->getAttributeDenormalizationContext($resolvedClass, $attribute, $context), $originalNormalizedData);
 
             if ((false !== $allowedAttributes && !\in_array($attribute, $allowedAttributes, true)) || !$this->isAllowedAttribute($resolvedClass, $attribute, $format, $context)) {
                 if (!($context[self::ALLOW_EXTRA_ATTRIBUTES] ?? $this->defaultContext[self::ALLOW_EXTRA_ATTRIBUTES]) && !isset($excludedTypeProperties[$attribute])) {
@@ -1523,6 +1524,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         unset($context['not_normalizable_value_exceptions']); // grows with every collected error
         unset($context['debug_trace_id']); // unique per call when the serializer is traced
         unset($context['deserialization_path']); // differs for each item of a collection
+        unset($context['_external_discriminator_value']);
 
         try {
             return hash('xxh128', $format.serialize([
@@ -1596,7 +1598,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         $typeKey = $this->nameConverter?->normalize($mapping->getTypeProperty(), $class, $format, $context) ?? $mapping->getTypeProperty();
 
         // In 9.0, remove the fallback to the raw type property: denormalize() deprecates that key when the name converter renames it
-        if (null === $type = $data[$typeKey] ?? $data[$mapping->getTypeProperty()] ?? $mapping->getDefaultType()) {
+        if (null === $type = $data[$typeKey] ?? $data[$mapping->getTypeProperty()] ?? $context['_external_discriminator_value'] ?? $mapping->getDefaultType()) {
             throw NotNormalizableValueException::createForUnexpectedDataType(\sprintf('Type property "%s" not found for the abstract object "%s".', $mapping->getTypeProperty(), $class), null, ['string'], isset($context['deserialization_path']) ? $context['deserialization_path'].'.'.$mapping->getTypeProperty() : $mapping->getTypeProperty(), false);
         }
 

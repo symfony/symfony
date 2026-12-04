@@ -7,6 +7,7 @@ CHANGELOG
  * Add `Requirement::POSITIVE_INT32` to match positive signed 32-bit integers (1 to 2147483647)
  * Add `--query` option to `router:match`
  * Make `UrlMatcher` add the context query string to the request it builds for route conditions
+ * Add the `#[RedirectFrom]` attribute to add a route that redirects to the route defined next to it
 
 8.2
 ---

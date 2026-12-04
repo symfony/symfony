@@ -233,6 +233,11 @@ class EsmtpTransport extends SmtpTransport
         return \array_key_exists('SMTPUTF8', $this->capabilities);
     }
 
+    protected function serverSupportsSize(): bool
+    {
+        return isset($this->capabilities['SIZE']);
+    }
+
     private function handleAuth(array $modes): void
     {
         if (!$this->username) {

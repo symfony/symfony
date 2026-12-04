@@ -111,6 +111,40 @@ class EsmtpTransportTest extends TestCase
         $this->assertContains("RCPT TO:<example@example.com>\r\n", $stream->getCommands());
     }
 
+    public function testSize()
+    {
+        $stream = new DummyStream();
+        $transport = new SizeEsmtpTransport('localhost', 0, null, null, null, $stream);
+
+        $transport->send($this->createSizeTestEmail());
+
+        $commands = $stream->getCommands();
+        $dataStart = array_search("DATA\r\n", $commands, true) + 1;
+        $data = implode('', \array_slice($commands, $dataStart, array_search("\r\n.\r\n", $commands, true) - $dataStart));
+
+        $this->assertContains(\sprintf("MAIL FROM:<sender@example.org> SIZE=%d\r\n", \strlen($data)), $commands);
+    }
+
+    public function testSizeIsNotSentWhenNotSupported()
+    {
+        $stream = new DummyStream();
+        $transport = new EsmtpTransport('localhost', 0, null, null, null, $stream);
+
+        $transport->send($this->createSizeTestEmail());
+
+        $this->assertContains("MAIL FROM:<sender@example.org>\r\n", $stream->getCommands());
+    }
+
+    public function testSizeIsNotSentAfterHeloFallback()
+    {
+        $stream = new DummyStream();
+        $transport = new HeloOnlyEsmtpTransport('localhost', 0, null, null, null, $stream);
+
+        $transport->send($this->createSizeTestEmail());
+
+        $this->assertContains("MAIL FROM:<sender@example.org>\r\n", $stream->getCommands());
+    }
+
     public function testConstructorWithDefaultAuthenticators()
     {
         $stream = new DummyStream();
@@ -358,6 +392,14 @@ class EsmtpTransportTest extends TestCase
         $this->assertFalse($stream->tlsStarted);
         $this->assertSame(["EHLO [127.0.0.1]\r\n", "STARTTLS\r\n"], $stream->getCommands());
     }
+
+    private function createSizeTestEmail(): Email
+    {
+        return (new Email())
+            ->from('sender@example.org')
+            ->to('recipient@example.org')
+            ->text('Hello');
+    }
 }
 
 class PendingDataAfterStartTlsStream extends DummyStream
@@ -434,6 +476,20 @@ class SmtpUtf8EsmtpTransport extends EsmtpTransport
 
         if (str_starts_with($command, 'EHLO ')) {
             $response .= "250 SMTPUTF8\r\n";
+        }
+
+        return $response;
+    }
+}
+
+class SizeEsmtpTransport extends EsmtpTransport
+{
+    public function executeCommand(string $command, array $codes): string
+    {
+        $response = parent::executeCommand($command, $codes);
+
+        if (str_starts_with($command, 'EHLO ')) {
+            $response .= "250 SIZE 10240000\r\n";
         }
 
         return $response;

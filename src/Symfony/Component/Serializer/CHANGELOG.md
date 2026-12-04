@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `flat_field_map` denormalization context option to group flat input fields into a nested object
+
 8.2
 ---
 

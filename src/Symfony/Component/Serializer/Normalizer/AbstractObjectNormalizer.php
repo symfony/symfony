@@ -62,6 +62,11 @@ use Symfony\Component\TypeInfo\TypeResolver\StringTypeResolver;
 abstract class AbstractObjectNormalizer extends AbstractNormalizer
 {
     /**
+     * Maps serialized child keys to flat input keys on the parent during denormalization.
+     */
+    public const FLAT_FIELD_MAP = 'flat_field_map';
+
+    /**
      * Set to true to respect the max depth metadata on fields.
      */
     public const ENABLE_MAX_DEPTH = 'enable_max_depth';
@@ -436,6 +441,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             $allowedAttributes = array_diff($allowedAttributes, array_keys($excludedTypeProperties));
         }
 
+        $normalizedData = $this->foldFlatFields($normalizedData, $mappedClass, $allowedAttributes, $format, $context);
         $originalNormalizedData = $normalizedData;
         $object = $this->instantiateObject($normalizedData, $mappedClass, $context, new \ReflectionClass($mappedClass), $allowedAttributes, $format);
         unset($context['template_types']);
@@ -1560,6 +1566,47 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         }
 
         return $properties;
+    }
+
+    private function foldFlatFields(array $data, string $class, array|bool $allowedAttributes, ?string $format, array $context): array
+    {
+        if (!$this->classMetadataFactory?->hasMetadataFor($class)) {
+            return $data;
+        }
+
+        $groups = $this->getGroups($context);
+        $folded = $consumed = [];
+        foreach ($this->classMetadataFactory->getMetadataFor($class)->getAttributesMetadata() as $name => $metadata) {
+            if (!$metadata->getDenormalizationContexts() || null === $fields = $metadata->getDenormalizationContextForGroups($groups)[self::FLAT_FIELD_MAP] ?? null) {
+                continue;
+            }
+
+            if ((false !== $allowedAttributes && !\in_array($name, $allowedAttributes, true)) || !$this->isAllowedAttribute($class, $name, $format, $context)) {
+                continue;
+            }
+
+            $key = $this->nameConverter?->normalize($name, $class, $format, $context) ?? $name;
+            if (\array_key_exists($key, $data)) {
+                continue;
+            }
+
+            if (!\is_array($fields)) {
+                throw new InvalidArgumentException(\sprintf('The "%s" context option for "%s::%s" must be an array of serialized child keys mapped to input keys.', self::FLAT_FIELD_MAP, $class, $name));
+            }
+
+            foreach ($fields as $childKey => $inputKey) {
+                if (!\is_string($childKey) || '' === $childKey || !\is_string($inputKey) || '' === $inputKey) {
+                    throw new InvalidArgumentException(\sprintf('The "%s" context option for "%s::%s" must map non-empty string keys to non-empty string keys.', self::FLAT_FIELD_MAP, $class, $name));
+                }
+
+                if (\array_key_exists($inputKey, $data)) {
+                    $folded[$key][$childKey] = $data[$inputKey];
+                    $consumed[$inputKey] = true;
+                }
+            }
+        }
+
+        return $folded ? $folded + array_diff_key($data, $consumed) : $data;
     }
 
     private function removeNestedValue(array $path, array $data): array

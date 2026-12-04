@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-04T21:32:04Z
+
+No need for a 6.4 backport: 6.4 only gets security fixes now.

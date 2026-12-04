@@ -157,6 +157,8 @@ class EsmtpTransport extends SmtpTransport
 
     private function doEhloCommand(): string
     {
+        $this->capabilities = [];
+
         try {
             $response = $this->executeCommand(\sprintf("EHLO %s\r\n", $this->getLocalDomain()), [250]);
         } catch (TransportExceptionInterface $e) {

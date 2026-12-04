@@ -1,6 +1,12 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Allow several consumers to handle the same remote event name; they must be idempotent, as a failing one makes Messenger retry the whole message
+ * Add the `$priority` argument to `#[AsRemoteEventConsumer]`
+
 8.2
 ---
 

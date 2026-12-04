@@ -22,6 +22,7 @@ use Symfony\Component\JsonStreamer\Exception\LogicException;
 use Symfony\Component\JsonStreamer\Exception\NotEncodableValueException;
 use Symfony\Component\JsonStreamer\Exception\RuntimeException;
 use Symfony\Component\JsonStreamer\Exception\UnexpectedValueException;
+use Symfony\Component\JsonStreamer\Exception\UnsupportedException;
 use Symfony\Component\JsonStreamer\PhpGeneratorTrait;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\BuiltinType;
@@ -55,6 +56,11 @@ final class PhpGenerator
 
     private bool $isBufferDefined = true;
 
+    /**
+     * @var array<string, true>
+     */
+    private array $deprecatedUnions = [];
+
     public function __construct(
         private ContainerInterface $transformers,
     ) {
@@ -72,6 +78,7 @@ final class PhpGenerator
         $this->pendingString = '';
         $this->pendingExpressions = [];
         $this->isBufferDefined = true;
+        $this->deprecatedUnions = [];
 
         $generators = $this->generateObjectGenerators($dataModel, $options, $context);
 
@@ -215,18 +222,39 @@ final class PhpGenerator
             }
 
             $php = $this->flushBuffer($context);
-            foreach ($nodes as $i => $node) {
+            $identifiersByCondition = [];
+            foreach ($nodes as $node) {
                 $condition = $this->generateCompositeNodeItemCondition($node);
                 if ($checkLists && $this->isIntKeyedArray($node)) {
                     $condition .= " && \\array_is_list({$node->getAccessor()})";
                 }
 
-                $php .= $this->line((0 === $i ? 'if' : '} elseif').' ('.$condition.') {', $context);
+                // a branch with the same condition as a previous one is never reached
+                if (isset($identifiersByCondition[$condition])) {
+                    $identifiersByCondition[$condition][] = $node->getIdentifier();
+
+                    continue;
+                }
+
+                $php .= $this->line(([] === $identifiersByCondition ? 'if' : '} elseif').' ('.$condition.') {', $context);
+                $identifiersByCondition[$condition] = [$node->getIdentifier()];
 
                 ++$context['indentation_level'];
                 $php .= $this->generateYields($node, $options, ['union_of_collections' => $isUnionOfCollections] + $context)
                     .$this->flushBuffer($context);
                 --$context['indentation_level'];
+            }
+
+            $unionIdentifier = implode('|', array_map(static fn (DataModelNodeInterface $n): string => $n->getIdentifier(), $nodes));
+            foreach ($identifiersByCondition as $identifiers) {
+                if (1 === \count($identifiers) || isset($this->deprecatedUnions[$unionIdentifier])) {
+                    continue;
+                }
+
+                $this->deprecatedUnions[$unionIdentifier] = true;
+                $lastIdentifier = array_pop($identifiers);
+                trigger_deprecation('symfony/json-streamer', '8.3', 'Writing "%s" is deprecated, as "%s" and "%s" cannot be told apart at runtime; this will throw an "%s" in 9.0.', $unionIdentifier, implode('", "', $identifiers), $lastIdentifier, UnsupportedException::class);
+                // throw new UnsupportedException(\sprintf('Cannot write "%s", as "%s" and "%s" cannot be told apart at runtime.', $unionIdentifier, implode('", "', $identifiers), $lastIdentifier));
             }
 
             return $php

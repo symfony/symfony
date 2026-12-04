@@ -235,7 +235,7 @@ class Inline
         if (($value || Yaml::DUMP_EMPTY_ARRAY_AS_SEQUENCE & $flags) && !self::isHash($value)) {
             $output = [];
             foreach ($value as $val) {
-                $output[] = self::dump($val, $flags);
+                $output[] = '' === ($dumped = self::dump($val, $flags)) ? 'null' : $dumped;
             }
 
             return \sprintf('[%s]', implode(', ', $output));

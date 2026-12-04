@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Mime\Tests\HtmlToTextConverter;
 
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mime\HtmlToTextConverter\DefaultHtmlToTextConverter;
 
@@ -20,5 +21,24 @@ class DefaultHtmlToTextConverterTest extends TestCase
     {
         $converter = new DefaultHtmlToTextConverter();
         $this->assertSame('HTML', $converter->convert('<head><meta charset="utf-8"></head><b>HTML</b><style>css</style>', 'UTF-8'));
+    }
+
+    public function testConvertDecodesEntities()
+    {
+        $converter = new DefaultHtmlToTextConverter();
+        $this->assertSame('Tom & Jerry\'s "café" © <b>', $converter->convert('<p>Tom &amp; Jerry&#039;s &quot;caf&eacute;&quot; &copy; &lt;b&gt;</p>', 'UTF-8'));
+    }
+
+    public function testConvertDecodesEntitiesInTheCharsetOfTheHtml()
+    {
+        $converter = new DefaultHtmlToTextConverter();
+        $this->assertSame(mb_convert_encoding('Zażółć & gęślą jaźń', 'ISO-8859-2', 'UTF-8'), $converter->convert(mb_convert_encoding('<p>Zażółć &amp; gęślą ja&zacute;ń</p>', 'ISO-8859-2', 'UTF-8'), 'iso-8859-2'));
+    }
+
+    #[RequiresPhpExtension('mbstring')]
+    public function testConvertKeepsEntitiesInACharsetUnknownToMbstring()
+    {
+        $converter = new DefaultHtmlToTextConverter();
+        $this->assertSame('Tom &amp; Jerry', $converter->convert('<p>Tom &amp; Jerry</p>', 'windows-1250'));
     }
 }

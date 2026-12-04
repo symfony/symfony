@@ -36,13 +36,34 @@ final class JavaScriptImportScanner
         "\u{2029}" => '   ', "\u{202F}" => '   ', "\u{205F}" => '   ', "\u{3000}" => '   ', "\u{FEFF}" => '   ',
     ];
 
+    private const IMPORT_META_RESOLVE_PATTERN = <<<'REGEX'
+        ~\G\.\s*meta\s*\.\s*resolve\s*\(\s*
+            (?P<quote>['"`])
+            (?P<specifier>\.{1,2}/(?:(?!\k<quote>)[^\\\r\n])*)
+            \k<quote>
+        \s*\)~x
+        REGEX;
+
     /**
      * @return list<array{int, string, bool}> The offset and the text of each module specifier, and whether the import is dynamic
      */
     public static function scan(string $code): array
     {
+        return self::scanSpecifiers($code, false);
+    }
+
+    /**
+     * @return list<array{int, string, bool}> The offset and text of each relative specifier, and whether it uses backticks
+     */
+    public static function scanImportMetaResolve(string $code): array
+    {
+        return self::scanSpecifiers($code, true);
+    }
+
+    private static function scanSpecifiers(string $code, bool $importMetaResolve): array
+    {
         $keywords = [];
-        foreach (['import', 'export'] as $keyword) {
+        foreach ($importMetaResolve ? ['import'] : ['import', 'export'] as $keyword) {
             for ($i = 0; false !== $i = strpos($code, $keyword, $i); $i += 6) {
                 $keywords[] = $i;
             }
@@ -87,7 +108,14 @@ final class JavaScriptImportScanner
 
                 $isProperty = self::isMemberAccess($code, self::findLastToken($code, $p, $start, $prev));
 
-                if (!$isProperty && $specifier = self::findSpecifier($code, $i, 'e' === $code[$p])) {
+                if (!$isProperty && $importMetaResolve) {
+                    $offset = self::skipSpaces($code, $i);
+                    if (preg_match(self::IMPORT_META_RESOLVE_PATTERN, $code, $matches, \PREG_OFFSET_CAPTURE, $offset)) {
+                        [, $quoteOffset] = $matches['quote'];
+                        [, $specifierOffset] = $matches['specifier'];
+                        $imports[] = [$quoteOffset, substr($source, $specifierOffset, \strlen($matches['specifier'][0])), '`' === $code[$quoteOffset]];
+                    }
+                } elseif (!$isProperty && $specifier = self::findSpecifier($code, $i, 'e' === $code[$p])) {
                     [$j, $end, $isDynamic] = $specifier;
                     $imports[] = [$j + 1, substr($source, $j + 1, $end - $j - 1), $isDynamic];
                 }

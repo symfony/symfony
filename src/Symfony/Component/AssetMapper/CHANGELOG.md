@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Resolve static relative `import.meta.resolve()` references to versioned asset URLs
  * Add the `importmap:export-remote` command and `PackageUrlResolverInterface` to export remote packages as HTML
  * Add the `asset_mapper.github_token` option and the `$githubToken` argument of `ImportMapAuditor` to authenticate the requests of `importmap:audit` to the GitHub advisory API
 

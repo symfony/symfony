@@ -38,10 +38,23 @@ final class Decoder
      */
     public static function decodeStream($stream, int $offset = 0, ?int $length = null, bool $associative = true): mixed
     {
+        return self::decodeContents(self::readStream($stream, $offset, $length), $associative);
+    }
+
+    /**
+     * @param resource $stream
+     */
+    public static function readStream($stream, int $offset = 0, ?int $length = null): string
+    {
         if (false === $contents = stream_get_contents($stream, $length ?? -1, $offset)) {
             throw new RuntimeException('Failed to read JSON stream.');
         }
 
+        return $contents;
+    }
+
+    public static function decodeContents(string $contents, bool $associative = true): mixed
+    {
         try {
             return json_decode($contents, associative: $associative, flags: \JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
@@ -64,18 +77,12 @@ final class Decoder
     }
 
     /**
-     * Tells whether the JSON stream part holds an object key twice, as "json_decode" silently keeps the last value.
+     * Tells whether the JSON holds an object key twice, as "json_decode" silently keeps the last value.
      *
      * Objects must have been decoded as "\stdClass" in $data, associative arrays lead to false positives only.
-     *
-     * @param resource $stream
      */
-    public static function hasDuplicateKeys($stream, int $offset, int $length, mixed $data): bool
+    public static function hasDuplicateKeys(string $contents, mixed $data): bool
     {
-        if (false === $contents = stream_get_contents($stream, $length, $offset)) {
-            throw new RuntimeException('Failed to read JSON stream.');
-        }
-
         // as the JSON is valid, every string followed by a colon is a key, and strings that are not are skipped whole
         // on failure, preg_match_all() returns false, so duplicated keys are assumed
         return preg_match_all('/"(?:[^"\\\\]++|\\\\.)*+"(?:\s*+:|(*SKIP)(*FAIL))/', $contents) !== self::countKeys($data);

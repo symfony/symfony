@@ -232,6 +232,24 @@ class PhpSerializerTest extends TestCase
         $serializer->decode(['body' => addslashes(serialize(new DummyMessage('Hello')))]);
     }
 
+    public function testDecodingFailsWhenTheBodyWritesTheMessageAsAnIncompleteObject()
+    {
+        $serializer = new PhpSerializer();
+        $body = str_replace(
+            \sprintf('O:%d:"%s":1:{', \strlen(DummyMessage::class), DummyMessage::class),
+            'O:22:"__PHP_Incomplete_Class":2:{s:27:"__PHP_Incomplete_Class_Name";'.serialize(DummyMessage::class),
+            serialize(new Envelope(new DummyMessage('Hello'))),
+        );
+
+        // serialize() writes this object back as a DummyMessage
+        $this->assertInstanceOf(DummyMessage::class, unserialize(serialize(unserialize($body)))->getMessage());
+
+        $this->expectException(MessageDecodingFailedException::class);
+        $this->expectExceptionMessage('Could not decode Envelope: The message cannot be an instance of "__PHP_Incomplete_Class".');
+
+        $serializer->decode(['body' => addslashes($body)]);
+    }
+
     public function testNonUtf8IsBase64Encoded()
     {
         $serializer = $this->createPhpSerializer();

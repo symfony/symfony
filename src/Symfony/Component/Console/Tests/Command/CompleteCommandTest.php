@@ -173,6 +173,16 @@ class CompleteCommandTest extends TestCase
         $this->assertStringContainsString('Completion script version is not supported ("0.9" given, ">=1" required).', $this->tester->getDisplay());
     }
 
+    public function testFileExtensionsUseTheScriptVersion()
+    {
+        $this->application->addCommand(new CompleteCommandTest_FileCommand());
+
+        foreach (['1' => '', '2' => ':paths', '3' => ':files:yaml|yml'] as $version => $header) {
+            $this->execute(['--api-version' => (string) $version, '--current' => '3', '--input' => ['bin/console', 'file', '--yaml']]);
+            $this->assertSame($header, trim($this->tester->getDisplay(true)));
+        }
+    }
+
     public function testMergeApplicationDefinitionKeepsNativeArguments()
     {
         $this->command->addArgument('native');
@@ -269,6 +279,7 @@ class CompleteCommandTest_FileCommand extends Command
         $this->setName('file')
              ->addArgument('file')
              ->addOption('dir', null, InputOption::VALUE_REQUIRED)
+             ->addOption('yaml', null, InputOption::VALUE_REQUIRED)
         ;
     }
 
@@ -278,6 +289,8 @@ class CompleteCommandTest_FileCommand extends Command
             $suggestions->suggestPaths()->suggestValue(new Suggestion('default', 'The default file'));
         } elseif ($input->mustSuggestOptionValuesFor('dir')) {
             $suggestions->suggestDirectories();
+        } elseif ($input->mustSuggestOptionValuesFor('yaml')) {
+            $suggestions->suggestPaths('*.yaml', '*.yml');
         }
     }
 }

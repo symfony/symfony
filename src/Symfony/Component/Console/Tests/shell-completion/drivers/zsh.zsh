@@ -77,6 +77,19 @@ _directories() {
     print -rl -- ${~${(b)current_word#$ignored_prefix}}*(N-/M)
 }
 
+# The filtered path completion requests directories and one -g glob per suffix.
+_path_files() {
+    _directories
+    shift
+    local path
+    while (( $# )); do
+        for path in ${~${(b)current_word#$ignored_prefix}}*(N-.); do
+            [[ ${path:t} == ${~2} ]] && print -r -- "$path"
+        done
+        shift 2
+    done
+}
+
 # the completion script is a compdef file, ignore the compdef call
 compdef() { :; }
 

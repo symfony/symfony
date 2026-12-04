@@ -42,4 +42,23 @@ class CompletionSuggestionsTest extends TestCase
         $this->assertSame('paths', (new CompletionSuggestions())->suggestDirectories()->suggestPaths()->getPathSuggestion());
         $this->assertSame('paths', (new CompletionSuggestions())->suggestPaths()->suggestDirectories()->getPathSuggestion());
     }
+
+    public function testPathExtensions()
+    {
+        $suggestions = new CompletionSuggestions();
+        $suggestions->suggestDirectories()->suggestPaths('*.html.twig')->suggestPaths('*.tpl', '*.html.twig');
+
+        $this->assertSame('paths', $suggestions->getPathSuggestion());
+        $this->assertSame(['html.twig', 'tpl'], $suggestions->getPathExtensions());
+        $this->assertSame([], $suggestions->suggestPaths()->suggestPaths('*.txt')->getPathExtensions());
+    }
+
+    public function testOtherFilenamePatternsKeepAllPaths()
+    {
+        $suggestions = new CompletionSuggestions();
+        $suggestions->suggestPaths('*.twig')->suggestPaths('/^index[0-9]/');
+
+        $this->assertSame('paths', $suggestions->getPathSuggestion());
+        $this->assertSame([], $suggestions->getPathExtensions());
+    }
 }

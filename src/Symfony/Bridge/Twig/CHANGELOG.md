@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Filter shell filename completion for `lint:twig` by template suffix
+
 8.2
 ---
 

@@ -155,25 +155,24 @@ class MessengerPass implements CompilerPassInterface
         }
 
         foreach ($handlersByBusAndMessage as $bus => $handlersByMessage) {
+            $serviceIdsByName = $namesByMessage = [];
+
             foreach ($handlersByMessage as $message => $handlersByPriority) {
                 krsort($handlersByPriority);
-                $handlers = array_merge(...$handlersByPriority);
-                $serviceIdsByName = [];
+                $handlersByMessage[$message] = array_merge(...$handlersByPriority);
 
-                foreach ($handlers as $key => [$definitionId, $options]) {
+                foreach ($handlersByMessage[$message] as $key => [$definitionId, $options]) {
                     $serviceId = $handlerToOriginalServiceIdMapping[$definitionId];
-                    $name = $this->getServiceClass($container, $serviceId).'::'.($options['method'] ?? '__invoke');
-                    $serviceIdsByName[$name][$key] = $serviceId;
+                    $name = $namesByMessage[$message][$key] = $this->getServiceClass($container, $serviceId).'::'.($options['method'] ?? '__invoke');
+                    $serviceIdsByName[$name][$serviceId] = true;
                 }
+            }
 
-                // several services sharing a name cannot be told apart at runtime, name them after their service id
-                foreach ($serviceIdsByName as $serviceIds) {
-                    if (1 === \count(array_unique($serviceIds))) {
-                        continue;
-                    }
-
-                    foreach ($serviceIds as $key => $serviceId) {
-                        $handlers[$key][1]['alias'] ??= $serviceId;
+            // a message also gets the handlers of its parents, interfaces and wildcards, deduped by name
+            foreach ($handlersByMessage as $message => $handlers) {
+                foreach ($handlers as $key => [$definitionId]) {
+                    if (1 < \count($serviceIdsByName[$namesByMessage[$message][$key]])) {
+                        $handlers[$key][1]['alias'] ??= $handlerToOriginalServiceIdMapping[$definitionId];
                     }
                 }
 

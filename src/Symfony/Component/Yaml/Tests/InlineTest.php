@@ -1040,6 +1040,23 @@ class InlineTest extends TestCase
         Inline::parse('{!!str : foo}');
     }
 
+    public function testBinaryMappingKey()
+    {
+        $value = ["a\x01b" => 'foo', "\xff" => ['bar' => "\xfe"]];
+
+        $this->assertSame($value, Inline::parse('{ !!binary YQFi: foo, !!binary /w==: { bar: !!binary /g== } }'));
+        $this->assertSame($value, Inline::parse(Inline::dump($value)));
+        $this->assertSame(['<<' => ['k' => 'v']], Inline::parse('{ !!binary PDw=: { k: v } }'));
+    }
+
+    public function testParseBinaryKeyStartingWithNulByteWithMapObjectsThrowsParseException()
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage('Mapping keys starting with a NUL byte are not supported with the "Yaml::PARSE_OBJECT_FOR_MAP" flag');
+
+        Inline::parse('{ !!binary AGE=: 1 }', Yaml::PARSE_OBJECT_FOR_MAP);
+    }
+
     public function testTagWithoutValueInSequence()
     {
         $value = Inline::parse('[!foo]', Yaml::PARSE_CUSTOM_TAGS);

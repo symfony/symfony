@@ -138,7 +138,7 @@ final class DataUriNormalizer implements NormalizerInterface, DenormalizerInterf
     {
         try {
             if ($object instanceof File) {
-                return $object->getMimeType();
+                return $object->getMimeType() ?: 'application/octet-stream';
             }
 
             return $this->mimeTypeGuesser?->guessMimeType($object->getPathname()) ?: 'application/octet-stream';

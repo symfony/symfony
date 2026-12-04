@@ -267,7 +267,7 @@ class FileValidator extends ConstraintValidator
                 }
 
                 if ($discrete = strstr($mimeType, '/*', true)) {
-                    if (strstr($mime, '/', true) === $discrete) {
+                    if (null !== $mime && strstr($mime, '/', true) === $discrete) {
                         return;
                     }
                 }

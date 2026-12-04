@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpKernel;
 
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Dumper\Preloader;
 use Symfony\Component\DependencyInjection\Kernel\AbstractKernel;
 use Symfony\Component\DependencyInjection\Kernel\BundleInterface as BaseBundleInterface;
@@ -41,6 +42,7 @@ abstract class Kernel extends AbstractKernel implements KernelInterface, Reboota
         getKernelParameters as private doGetKernelParameters;
     }
 
+    private ?\Closure $bootContainerConfigurator = null;
     private ?string $warmupDir = null;
     private int $requestStackSize = 0;
     private bool $resetServices = false;
@@ -65,6 +67,22 @@ abstract class Kernel extends AbstractKernel implements KernelInterface, Reboota
         $this->handlingHttpCache = false;
     }
 
+    /**
+     * @param \Closure(ContainerInterface): void $configureContainer
+     *
+     * @internal used by FrameworkBundle to configure the test container before bundles boot
+     */
+    public function bootWithContainerConfigurator(\Closure $configureContainer): void
+    {
+        $this->bootContainerConfigurator = $configureContainer;
+
+        try {
+            $this->boot();
+        } finally {
+            $this->bootContainerConfigurator = null;
+        }
+    }
+
     public function boot(): void
     {
         if ($this->booted) {
@@ -84,6 +102,8 @@ abstract class Kernel extends AbstractKernel implements KernelInterface, Reboota
         if (!$this->container) {
             $this->preBoot();
         }
+
+        $this->bootContainerConfigurator?->__invoke($this->container);
 
         foreach ($this->bundles as $bundle) {
             $bundle->setContainer($this->container);

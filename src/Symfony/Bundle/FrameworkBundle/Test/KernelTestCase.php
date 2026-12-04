@@ -14,6 +14,7 @@ namespace Symfony\Bundle\FrameworkBundle\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Resource\SelfCheckingResourceChecker;
 use Symfony\Component\DependencyInjection\Container;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\HttpKernel\KernelInterface;
@@ -73,15 +74,22 @@ abstract class KernelTestCase extends TestCase
 
     /**
      * Boots the Kernel for this test.
+     *
+     * The "configure_container_before_boot" option accepts a closure that receives
+     * the test container after its initialization and before bundles boot. It is
+     * also called for the fresh kernel when the first boot warms the cache.
      */
     protected static function bootKernel(array $options = []): KernelInterface
     {
-        static::ensureKernelShutdown();
+        $configureContainer = $options['configure_container_before_boot'] ?? null;
+        unset($options['configure_container_before_boot']);
 
-        $kernel = static::createKernel($options);
-        $kernel->boot();
-        static::$kernel = $kernel;
-        static::$booted = true;
+        if (null !== $configureContainer && !$configureContainer instanceof \Closure) {
+            throw new \InvalidArgumentException(\sprintf('The "configure_container_before_boot" option must be a closure, "%s" given.', get_debug_type($configureContainer)));
+        }
+
+        static::ensureKernelShutdown();
+        $kernel = self::createAndBootKernel($options, $configureContainer);
 
         // If the cache warmer is registered, it means that the cache has been
         // warmed up, so the current container is not fresh anymore. Let's
@@ -90,13 +98,10 @@ abstract class KernelTestCase extends TestCase
             static::ensureKernelShutdown();
             self::$kernelHasBeenRebooted = true;
 
-            $kernel = static::createKernel($options);
-            $kernel->boot();
-            static::$kernel = $kernel;
-            static::$booted = true;
+            $kernel = self::createAndBootKernel($options, $configureContainer);
         }
 
-        return static::$kernel;
+        return $kernel;
     }
 
     /**
@@ -113,11 +118,7 @@ abstract class KernelTestCase extends TestCase
             static::bootKernel();
         }
 
-        try {
-            return self::$kernel->getContainer()->get('test.service_container');
-        } catch (ServiceNotFoundException $e) {
-            throw new \LogicException('Could not find service "test.service_container". Try updating the "framework.test" config to "true".', 0, $e);
-        }
+        return self::getTestContainer(self::$kernel->getContainer());
     }
 
     /**
@@ -186,6 +187,34 @@ abstract class KernelTestCase extends TestCase
                 // Collect cycles between tests, before PHP does it in the middle of one
                 gc_collect_cycles();
             }
+        }
+    }
+
+    private static function createAndBootKernel(array $options, ?\Closure $configureContainer): KernelInterface
+    {
+        $kernel = static::createKernel($options);
+        if (null === $configureContainer) {
+            $kernel->boot();
+        } else {
+            if (!method_exists($kernel, 'bootWithContainerConfigurator') || !$kernel instanceof Kernel) {
+                throw new \LogicException('The "configure_container_before_boot" option requires a Symfony HttpKernel Kernel with support for configuring the container before boot.');
+            }
+
+            $kernel->bootWithContainerConfigurator(static fn (ContainerInterface $container) => $configureContainer(self::getTestContainer($container)));
+        }
+
+        static::$kernel = $kernel;
+        static::$booted = true;
+
+        return $kernel;
+    }
+
+    private static function getTestContainer(ContainerInterface $container): Container
+    {
+        try {
+            return $container->get('test.service_container');
+        } catch (ServiceNotFoundException $e) {
+            throw new \LogicException('Could not find service "test.service_container". Try updating the "framework.test" config to "true".', 0, $e);
         }
     }
 }

@@ -616,6 +616,39 @@ class JsonCrawlerTest extends TestCase
         yield ['$[?((@.* == 1) && (@.a == 1))]'];
     }
 
+    #[DataProvider('provideInvalidDotNotationSegments')]
+    public function testInvalidDotNotationSegmentThrows(string $path, string $message)
+    {
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage($message);
+
+        (new JsonCrawler('{"a": {"b": 1}, "a-b": {"c": 1}, "x": [{"a-b": {"c": 1}}]}'))->find($path);
+    }
+
+    public static function provideInvalidDotNotationSegments(): iterable
+    {
+        yield 'dash sign' => ['$.a-b.c', 'invalid character in property name "a-b"'];
+        yield 'relative query' => ['$.x[?@.a-b.c]', 'invalid character in property name "a-b"'];
+        yield 'whitespace after dot' => ['$.a. .b', 'whitespace is not allowed after a dot.'];
+        yield 'bracket after dot in relative query' => ['$.x[?@.[0]]', 'a dot must be followed by a member name or a wildcard.'];
+        yield 'trailing descendant in relative query' => ['$.x[?@.a..]', 'descendant segment must be followed by a selector.'];
+    }
+
+    #[DataProvider('provideValidDotNotationSegments')]
+    public function testValidDotNotationSegments(string $path, array $expected)
+    {
+        $crawler = new JsonCrawler('{"x": [{"a": {"b": 1}}]}');
+
+        $this->assertSame($expected, $crawler->find($path));
+    }
+
+    public static function provideValidDotNotationSegments(): iterable
+    {
+        yield 'name after index' => ['$.x[0].a.b', [1]];
+        yield 'relative query' => ['$.x[?@.a.b==1]', [['a' => ['b' => 1]]]];
+        yield 'descendant after name in relative query' => ['$.x[?@.a..b]', [['a' => ['b' => 1]]]];
+    }
+
     public function testEmptyResult()
     {
         $result = self::getBookstoreCrawler()->find('$.store.book[?(@.price > 1000)]');

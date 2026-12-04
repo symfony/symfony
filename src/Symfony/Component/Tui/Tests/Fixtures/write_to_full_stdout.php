@@ -17,9 +17,12 @@ while (!file_exists($vendor.'/vendor')) {
 }
 require $vendor.'/vendor/autoload.php';
 
+$terminal = new Terminal();
+
 stream_set_blocking(\STDOUT, false);
 while (0 < fwrite(\STDOUT, str_repeat(' ', 8192))) {
 }
 fwrite(\STDERR, "[full]\n");
 
-(new Terminal())->write('[written]');
+$terminal->write('[written]');
+fwrite(\STDERR, "[returned]\n");

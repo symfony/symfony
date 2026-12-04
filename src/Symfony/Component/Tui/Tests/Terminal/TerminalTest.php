@@ -83,8 +83,13 @@ class TerminalTest extends TestCase
             2 => ['pipe', 'w'],
         ], $pipes);
 
-        // Nothing reads the stdout of the child until it filled it and is about to write
         $this->assertSame("[full]\n", fgets($pipes[2]));
+
+        // Nothing reads the stdout of the child yet, so its write cannot be over
+        $read = [$pipes[2]];
+        $write = $except = null;
+        $this->assertSame(0, stream_select($read, $write, $except, 0, 200_000), 'write() returned while stdout was full.');
+
         $output = stream_get_contents($pipes[1]);
         fclose($pipes[1]);
         fclose($pipes[2]);

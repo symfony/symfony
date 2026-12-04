@@ -48,15 +48,16 @@ final class UlidTypeTest extends TestCase
     public function testUlidInterfaceConvertsToDatabaseValue()
     {
         $ulid = $this->createMock(AbstractUid::class);
+        $rfc4122 = Ulid::fromString(self::DUMMY_ULID)->toRfc4122();
 
         $ulid
             ->expects($this->once())
             ->method('toRfc4122')
-            ->willReturn('foo');
+            ->willReturn($rfc4122);
 
         $actual = $this->type->convertToDatabaseValue($ulid, new PostgreSQLPlatform());
 
-        $this->assertEquals('foo', $actual);
+        $this->assertEquals($rfc4122, $actual);
     }
 
     public function testUlidStringConvertsToDatabaseValue()

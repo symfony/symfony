@@ -52,25 +52,26 @@ final class UuidTypeTest extends TestCase
         $uuid
             ->expects($this->once())
             ->method('toRfc4122')
-            ->willReturn('foo');
+            ->willReturn(self::DUMMY_UUID);
 
         $actual = $this->type->convertToDatabaseValue($uuid, new PostgreSQLPlatform());
 
-        $this->assertEquals('foo', $actual);
+        $this->assertEquals(self::DUMMY_UUID, $actual);
     }
 
     public function testUuidInterfaceConvertsToBinaryDatabaseValue()
     {
         $uuid = $this->createMock(AbstractUid::class);
+        $binary = Uuid::fromString(self::DUMMY_UUID)->toBinary();
 
         $uuid
             ->expects($this->once())
             ->method('toBinary')
-            ->willReturn('foo');
+            ->willReturn($binary);
 
         $actual = $this->type->convertToDatabaseValue($uuid, new MySQLPlatform());
 
-        $this->assertEquals('foo', $actual);
+        $this->assertEquals($binary, $actual);
     }
 
     public function testUuidStringConvertsToDatabaseValue()

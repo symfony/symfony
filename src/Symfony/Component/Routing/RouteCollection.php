@@ -12,6 +12,7 @@
 namespace Symfony\Component\Routing;
 
 use Symfony\Component\Config\Resource\ResourceInterface;
+use Symfony\Component\Routing\Controller\RedirectController;
 use Symfony\Component\Routing\Exception\InvalidArgumentException;
 use Symfony\Component\Routing\Exception\RouteCircularReferenceException;
 
@@ -215,14 +216,26 @@ class RouteCollection implements \IteratorAggregate, \Countable
         $prefixedRoutes = [];
         $prefixedPriorities = [];
         $prefixedAliases = [];
+        $canonicalNames = [];
 
         foreach ($this->routes as $name => $route) {
             $prefixedRoutes[$prefix.$name] = $route;
             if (null !== $canonicalName = $route->getDefault('_canonical_route')) {
                 $route->setDefault('_canonical_route', $prefix.$canonicalName);
+                $canonicalNames[$canonicalName] = true;
             }
             if (isset($this->priorities[$name])) {
                 $prefixedPriorities[$prefix.$name] = $this->priorities[$name];
+            }
+        }
+
+        foreach ($this->routes as $route) {
+            if (RedirectController::class.'::redirectAction' !== $route->getDefault('_controller') || !\is_string($targetName = $route->getDefault('route'))) {
+                continue;
+            }
+
+            if (isset($this->routes[$targetName]) || isset($this->aliases[$targetName]) || isset($canonicalNames[$targetName])) {
+                $route->setDefault('route', $prefix.$targetName);
             }
         }
 

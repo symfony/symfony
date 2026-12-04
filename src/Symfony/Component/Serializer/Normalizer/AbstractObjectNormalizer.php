@@ -186,7 +186,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 throw new InvalidArgumentException(\sprintf('The "%s" given in the context is not callable.', self::MAX_DEPTH_HANDLER));
             }
         } else {
-            $maxDepthHandler = null;
+            $maxDepthHandler = $this->defaultContext[self::MAX_DEPTH_HANDLER] ?? null;
         }
 
         foreach ($attributes as $attribute) {

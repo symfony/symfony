@@ -1,6 +1,12 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `#[RedirectFrom]` attribute to add a route that redirects to the route defined next to it
+ * Make `RouteCollection::addNamePrefix()` also prefix the target of the redirect routes that point to a route of the collection
+
 8.2
 ---
 

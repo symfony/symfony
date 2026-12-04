@@ -1,0 +1,46 @@
+---------------------------------------------------------------------------
+
+by sergio-santiago at 2026-12-04T09:00:14Z
+
+**Summary:** on macOS (OrbStack, virtiofs), #68700 halves the cost of the route caches as expected and #68701 saves about 15%. A debug request with four `src/**` route imports goes from 4.7 s to 2.4 s. What remains is reading directories.
+
+Measured as you asked in symfony/symfony-docs#23552, on the larger app from the issue: about 23,400 files and directories under `src/`, four route imports that start with `src/**`. OrbStack on macOS with a virtiofs bind mount, PHP 8.5 with Xdebug off, symfony/config 8.1.12 with the patches applied on top.
+
+**A real request.** The login page in debug mode, median of five requests after two warm-up ones:
+
+| Route imports | 8.1.12 | With #68700 and #68701 |
+| -- | -- | -- |
+| four `src/**` imports | 4.7 s | 2.4 s |
+| bounded `src/{*,*/*,*/*/*}` | 0.82 s | 0.81 s |
+
+With 8.1.11, before #67976, the same page took about 0.8 s with the `src/**` imports.
+
+**Route caches.** Both caches checked through one checker in one process, as in that request, with different timestamps. Each cell is the matching cache + the generating cache, so the cost per request is the sum. Medians of five runs for `**` and three for the bounded patterns:
+
+| Route imports | 8.1.12 | #68700 | #68701 | Both |
+| -- | -- | -- | -- | -- |
+| four `src/**` imports | 2.2 s + 2.1 s | 2.2 s + 3 ms | 1.8 s + 1.9 s | 1.9 s + 2 ms |
+| bounded `src/{*,*/*,*/*/*}` | 125 + 115 ms | 116 ms + 2 ms | 122 + 124 ms | 118 ms + 2 ms |
+
+#68700 works as expected: the second cache drops to a few milliseconds.
+
+On this mount `stat()` is cheap compared with reading directories. #68701 saves about 80 ms per `src/**` import, far from the 9p numbers. Timing each half separately, all of the gain comes from `hasChildren()`. The new hash makes no measurable difference here, since only a few hundred files match.
+
+**Container.** The container's `.meta` holds 28 glob resources: 23 under `src/` for service discovery and 5 for config files. Checking them takes 466 ms per debug request with 8.1.12 and 427 ms with #68701. That is about half of the 0.8 s login with bounded route imports.
+
+**Correctness.** With #68701 the four `src/**` resources list the same files as with 8.1.12. In a test tree, a new or deleted nested controller still makes the resource stale, and a non-matching file or an empty directory doesn't.
+
+**What remains.** With both patches, each `src/**` import still costs about 450 ms, almost all of it reading directories. That's what my comment in #68688 was about: imports with the same prefix could share one walk, which would bring the four imports from about 1.8 s to about 0.5 s. Happy to try it if you think it's still worth it.
+
+<details><summary>How I measured</summary>
+
+For the route caches, the routes of the four `src/**` imports are loaded with the same `YamlFileLoader` and `AttributeRouteControllerLoader` as the app, and their resources are serialized as in the `.meta` files. Each check then runs in a new PHP process, with the patched classes loaded before the autoloader picks up the ones in `vendor/`. The split of #68701 into its two halves alternates between variants, so the cache warmth of the mount is the same for all. For the login, `curl` against the app with both patches copied into `vendor/`.
+
+</details>
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-04T09:26:08Z
+
+Thanks for the confirmation.
+Follow up ideas welcome on 8.3

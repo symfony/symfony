@@ -183,6 +183,17 @@ final class JsonPathUtils
         return preg_match('/^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/', $value);
     }
 
+    /**
+     * Blanks out the content of string literals while keeping the offsets, so that
+     * operators and parentheses inside a literal are not mistaken for the expression's.
+     *
+     * @see https://datatracker.ietf.org/doc/rfc9535/, section 2.3.1.1
+     */
+    public static function maskStringLiterals(string $expr): string
+    {
+        return preg_replace_callback('/"(?:[^"\\\\]|\\\\.)*+"|\'(?:[^\'\\\\]|\\\\.)*+\'/s', static fn (array $matches): string => $matches[0][0].str_repeat('_', \strlen($matches[0]) - 2).$matches[0][0], $expr);
+    }
+
     public static function parseCommaSeparatedValues(string $expr): array
     {
         $parts = [];

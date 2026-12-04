@@ -38,6 +38,7 @@ use Symfony\Component\Serializer\Encoder\DecoderInterface;
 use Symfony\Component\Serializer\Encoder\EncoderInterface;
 use Symfony\Component\Serializer\Encoder\JsonDecode;
 use Symfony\Component\Serializer\Mapping\Factory\SharedClassMetadataFactory;
+use Symfony\Component\Serializer\Mapping\Loader\StaticMethodLoader;
 use Symfony\Component\Serializer\Mapping\Loader\XmlFileLoader;
 use Symfony\Component\Serializer\Mapping\Loader\YamlFileLoader;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -86,6 +87,7 @@ class SerializerBundle extends AbstractBundle
                 ->arrayNode('mapping')
                     ->addDefaultsIfNotSet()
                     ->children()
+                        ->booleanNode('enable_static_method')->resolvesAtCompileTime()->defaultFalse()->end()
                         ->arrayNode('paths', 'path')
                             ->resolvesAtCompileTime()
                             ->prototype('scalar')->end()
@@ -158,11 +160,11 @@ class SerializerBundle extends AbstractBundle
         }
 
         $attributesEnabled = $config['enable_attributes'] ?? false;
+        $staticMethodEnabled = $config['mapping']['enable_static_method'];
 
-        // attribute metadata is read from the classes at runtime, so it cannot be cached in debug
-        // mode; metadata read from mapping files can be, because the container is rebuilt when one
-        // of these files changes, which clears the pool the metadata is stored in
-        $cacheMetadata = !$attributesEnabled || !$container->getParameter('kernel.debug');
+        // Metadata loaded from PHP classes cannot be cached in debug mode. Mapping files
+        // can be cached because changing them invalidates the container and the metadata pool.
+        $cacheMetadata = !($attributesEnabled || $staticMethodEnabled) || !$container->getParameter('kernel.debug');
 
         if (!$cacheMetadata) {
             $container->removeDefinition('serializer.mapping.cache_class_metadata_factory');
@@ -181,7 +183,7 @@ class SerializerBundle extends AbstractBundle
             $container->getDefinition('serializer')->setArgument('$sharedCacheKey', new Parameter('container.build_id'));
         }
 
-        $serializerLoaders = [];
+        $serializerLoaders = $staticMethodEnabled ? [new Definition(StaticMethodLoader::class)] : [];
 
         // When attributes are disabled, it means from runtime-discovery only; autoconfiguration should still happen.
         // And when runtime-discovery of attributes is enabled, we can skip compile-time autoconfiguration in debug mode.

@@ -479,6 +479,9 @@ class DateIntervalTypeTest extends BaseTypeTestCase
         ]);
         $form->submit(null);
 
+        if ($emptyData instanceof \Closure) {
+            $emptyData = $emptyData($form);
+        }
         $this->assertSame($emptyData, $form->getViewData());
         $this->assertEquals($expectedData, $form->getNormData());
         $this->assertEquals($expectedData, $form->getData());
@@ -487,12 +490,21 @@ class DateIntervalTypeTest extends BaseTypeTestCase
     public static function provideEmptyData(): array
     {
         $expectedData = new \DateInterval('P6Y4M');
+        $lazyEmptyData = static fn (FormInterface $form) => match ($form->getConfig()->getOption('widget')) {
+            'single_text' => 'P6Y4M0D',
+            'text' => ['years' => '06', 'months' => '04', 'days' => '00'],
+            'integer', 'choice' => ['years' => '6', 'months' => '4', 'days' => '0'],
+        };
 
         return [
             'Simple field' => ['single_text', 'P6Y4M0D', $expectedData],
             'Compound text field' => ['text', ['years' => '06', 'months' => '04', 'days' => '00'], $expectedData],
             'Compound integer field' => ['integer', ['years' => '6', 'months' => '4', 'days' => '0'], $expectedData],
             'Compound choice field' => ['choice', ['years' => '6', 'months' => '4', 'days' => '0'], $expectedData],
+            'Simple field lazy' => ['single_text', $lazyEmptyData, $expectedData],
+            'Compound text field lazy' => ['text', $lazyEmptyData, $expectedData],
+            'Compound integer field lazy' => ['integer', $lazyEmptyData, $expectedData],
+            'Compound choice field lazy' => ['choice', $lazyEmptyData, $expectedData],
         ];
     }
 }

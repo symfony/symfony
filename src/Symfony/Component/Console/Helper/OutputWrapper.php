@@ -106,10 +106,11 @@ final class OutputWrapper
             $cutPattern .= '(?!'.self::WIDE_CHAR_FILLER.')';
         }
         $pattern = \sprintf('#(?:((?>(%1$s)((?<=[^\S\r\n])[^\S\r\n]?|(?=\r?\n)|$|[^\S\r\n]))%3$s|(%2$s))(?:\r?\n)?|(?:\r?\n|$))(?(DEFINE)(?<tag>%5$s)(?<url>%6$s)(?<char>(?>\\\\[<>]|.)))#%4$s', $rowPattern, $cutPattern, $urlPattern, $modifiers, $tagPattern, self::URL_PATTERN);
-        $output = rtrim(preg_replace($pattern, '\\1'.$break, $text), $break);
+        $output = rtrim(preg_replace($pattern, "\\1\n", $text), "\n");
+        if ($wideChars) {
+            $output = str_replace(self::WIDE_CHAR_FILLER, '', $output);
+        }
 
-        $output = str_replace(' '.$break, $break, $output);
-
-        return $wideChars ? str_replace(self::WIDE_CHAR_FILLER, '', $output) : $output;
+        return strtr($output, [" \n" => $break, "\n" => $break]);
     }
 }

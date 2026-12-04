@@ -203,6 +203,7 @@ class CacheBundle extends AbstractBundle
                 $container->setAlias('cache.'.$name, new Alias(CachePoolPass::getServiceProvider($container, $config[$name]), false));
             }
         }
+        $configuredPools = array_keys($config['pools']);
         foreach (['app', 'system'] as $name) {
             $config['pools']['cache.'.$name] = [
                 // an explicit DSN decides which adapter "cache.app" uses, so none is named here
@@ -304,6 +305,13 @@ class CacheBundle extends AbstractBundle
 
             $definition->addTag('cache.pool', $pool);
             $container->setDefinition($name, $definition);
+        }
+
+        if ($configuredPools) {
+            // bundles merged after this one can replace these pools with their default ones: CachePoolPass puts them back
+            $container->register('.cache.configured_pools')
+                ->setAbstract(true)
+                ->addArgument(array_combine($configuredPools, array_map($container->getDefinition(...), $configuredPools)));
         }
     }
 }

@@ -1,0 +1,46 @@
+<?php
+
+/*
+ * This file is part of the Symfony package.
+ *
+ * (c) Fabien Potencier <fabien@symfony.com>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace Symfony\Component\Routing\Attribute;
+
+/**
+ * Adds a route that redirects to the route defined by the #[Route] attribute next to it.
+ *
+ *     #[Route('/blog/{slug}', name: 'blog_show')]
+ *     #[RedirectFrom('/articles/{slug}', permanent: true)]
+ *     public function show(string $slug): Response
+ *
+ * The redirect route is named after the route it redirects to, with a "_redirect" suffix, unless a name is given.
+ * The #[Route] attribute of the class prefixes its name, but not its path.
+ * It gets the host, requirements, options, schemes, methods and condition of the route it redirects to,
+ * and the defaults of the variables that both paths have.
+ */
+#[\Attribute(\Attribute::IS_REPEATABLE | \Attribute::TARGET_CLASS | \Attribute::TARGET_METHOD)]
+final class RedirectFrom
+{
+    /**
+     * @param string      $path              The path to redirect from (i.e. "/articles/{slug}")
+     * @param string|null $name              The name of the redirect route
+     * @param bool        $permanent         Whether the redirection is permanent
+     * @param bool|array  $ignoreAttributes  Whether to ignore the route attributes, or the list of attributes to ignore
+     * @param bool        $keepRequestMethod Whether the redirection keeps the HTTP request method
+     * @param bool        $keepQueryParams   Whether the redirection keeps the query parameters
+     */
+    public function __construct(
+        public string $path,
+        public ?string $name = null,
+        public bool $permanent = false,
+        public bool|array $ignoreAttributes = false,
+        public bool $keepRequestMethod = false,
+        public bool $keepQueryParams = false,
+    ) {
+    }
+}

@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `#[RedirectFrom]` attribute to add a route that redirects to the route defined next to it
+
 8.2
 ---
 

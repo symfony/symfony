@@ -221,6 +221,9 @@ class RouteCollection implements \IteratorAggregate, \Countable
             if (null !== $canonicalName = $route->getDefault('_canonical_route')) {
                 $route->setDefault('_canonical_route', $prefix.$canonicalName);
             }
+            if ($route->getOption('redirect_from')) {
+                $route->setDefault('route', $prefix.$route->getDefault('route'));
+            }
             if (isset($this->priorities[$name])) {
                 $prefixedPriorities[$prefix.$name] = $this->priorities[$name];
             }

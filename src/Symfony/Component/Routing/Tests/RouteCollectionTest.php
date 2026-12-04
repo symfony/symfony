@@ -13,6 +13,7 @@ namespace Symfony\Component\Routing\Tests;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Resource\FileResource;
+use Symfony\Component\Routing\Controller\RedirectController;
 use Symfony\Component\Routing\Exception\RouteCircularReferenceException;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
@@ -437,5 +438,17 @@ class RouteCollectionTest extends TestCase
 
         $this->assertEquals('prefix_local_route', $aliases['prefix_alias_to_local']->getId(), 'Alias to local route should have its target prefixed');
         $this->assertEquals('external_route', $aliases['prefix_alias_to_external']->getId(), 'Alias to external route should NOT have its target prefixed');
+    }
+
+    public function testAddNamePrefixPrefixesTheTargetOfRedirectFromRoutesOnly()
+    {
+        $collection = new RouteCollection();
+        $collection->add('home', new Route('/legacy'));
+        $collection->add('home_redirect', new Route('/legacy-home', ['_controller' => RedirectController::class.'::redirectAction', 'route' => 'home'], [], ['redirect_from' => true]));
+        $collection->add('old_home', new Route('/index.php', ['_controller' => RedirectController::class.'::redirectAction', 'route' => 'home']));
+        $collection->addNamePrefix('legacy_');
+
+        $this->assertSame('legacy_home', $collection->get('legacy_home_redirect')->getDefault('route'));
+        $this->assertSame('home', $collection->get('legacy_old_home')->getDefault('route'));
     }
 }

@@ -12,6 +12,7 @@
 namespace Symfony\Component\ExpressionLanguage\Node;
 
 use Symfony\Component\ExpressionLanguage\Compiler;
+use Symfony\Component\ExpressionLanguage\Exception\LogicException;
 use Symfony\Component\ExpressionLanguage\Exception\RuntimeException;
 
 /**
@@ -127,6 +128,9 @@ class GetAttrNode extends Node
 
             case self::ARRAY_CALL:
                 return [...$node, $this->attributes['is_null_safe'] ? '?.[' : '[', $this->nodes['attribute'], ']'];
+
+            default:
+                throw new LogicException(sprintf("Unknown type '%d'.", $this->attributes['type']));
         }
     }
 
@@ -150,10 +154,11 @@ class GetAttrNode extends Node
         $nullSafe = $this->attributes['is_null_safe'];
         $node = $this->nodes['node'];
         $value = $node instanceof self ? $node->evaluateChain($functions, $values, $isShortCircuited) : $node->evaluate($functions, $values);
+        $attributeNullSafe = $this->nodes['attribute'] instanceof ConstantNode && $this->nodes['attribute']->isNullSafe;
 
         switch ($this->attributes['type']) {
             case self::PROPERTY_CALL:
-                if (null === $value && ($this->nodes['attribute']->isNullSafe || $this->attributes['is_null_coalesce'])) {
+                if (null === $value && ($attributeNullSafe || $this->attributes['is_null_coalesce'])) {
                     $isShortCircuited = true;
 
                     return null;
@@ -175,7 +180,7 @@ class GetAttrNode extends Node
                 return $value->$property;
 
             case self::METHOD_CALL:
-                if (null === $value && $this->nodes['attribute']->isNullSafe) {
+                if (null === $value && $attributeNullSafe) {
                     $isShortCircuited = true;
 
                     return null;
@@ -209,6 +214,9 @@ class GetAttrNode extends Node
                 }
 
                 return $value[$this->nodes['attribute']->evaluate($functions, $values)];
+
+            default:
+                throw new LogicException(sprintf("Unknown type '%d'.", $this->attributes['type']));
         }
     }
 }

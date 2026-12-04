@@ -1,7 +1,7 @@
 CHANGELOG
 =========
 
-8.2
+8.3
 ---
 
  * Add the bridge

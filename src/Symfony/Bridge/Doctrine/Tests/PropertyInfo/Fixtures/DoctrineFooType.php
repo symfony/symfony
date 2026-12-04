@@ -58,9 +58,4 @@ class DoctrineFooType extends Type
 
         return $foo;
     }
-
-    public function requiresSQLCommentHint(AbstractPlatform $platform): bool
-    {
-        return true;
-    }
 }

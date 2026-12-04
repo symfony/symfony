@@ -23,10 +23,10 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
 final class DataClassType extends AbstractType
 {
     /**
-     * @param class-string                                                  $dataClass
-     * @param class-string                                                  $parent
-     * @param array<string, array{class-string|null, array<string, mixed>}> $fields
-     * @param array<string, mixed>                                          $options
+     * @param class-string                                                                                      $dataClass
+     * @param class-string                                                                                      $parent
+     * @param array<string, array{0: class-string|null, 1: array<string, mixed>, 2?: DataTransformerInterface}> $fields
+     * @param array<string, mixed>                                                                              $options
      */
     public function __construct(
         private string $dataClass,
@@ -51,6 +51,10 @@ final class DataClassType extends AbstractType
     {
         foreach ($this->fields as $name => [$type, $fieldOptions]) {
             $builder->add($name, $type, $fieldOptions);
+
+            if (isset($this->fields[$name][2])) {
+                $builder->get($name)->addModelTransformer($this->fields[$name][2]);
+            }
         }
     }
 

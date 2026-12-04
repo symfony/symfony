@@ -22,7 +22,7 @@ class ConstantNode extends Node
 {
     public function __construct(
         mixed $value,
-        private bool $isIdentifier = false,
+        public readonly bool $isIdentifier = false,
         public readonly bool $isNullSafe = false,
     ) {
         parent::__construct(

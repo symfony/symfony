@@ -93,7 +93,7 @@ class AttributeLoader implements LoaderInterface
         $className = $reflectionClass->name;
         $loaded = false;
         $classGroups = [];
-        $classContextAttribute = null;
+        $classContextAttributes = [];
 
         $attributesMetadata = $classMetadata->getAttributesMetadata();
 
@@ -101,7 +101,7 @@ class AttributeLoader implements LoaderInterface
             match (true) {
                 $attribute instanceof DiscriminatorMap => $classMetadata->setClassDiscriminatorMapping(new ClassDiscriminatorMapping($attribute->typeProperty, $attribute->mapping, $attribute->defaultType)),
                 $attribute instanceof Groups => $classGroups = $attribute->groups,
-                $attribute instanceof Context => $classContextAttribute = $attribute,
+                $attribute instanceof Context => $classContextAttributes[] = $attribute,
                 default => null,
             };
         }
@@ -114,7 +114,7 @@ class AttributeLoader implements LoaderInterface
 
             $attributeMetadata = $attributesMetadata[$property->name];
             if ($property->getDeclaringClass()->name === $className) {
-                if ($classContextAttribute) {
+                foreach ($classContextAttributes as $classContextAttribute) {
                     $this->setAttributeContextsForGroups($classContextAttribute, $attributeMetadata);
                 }
 

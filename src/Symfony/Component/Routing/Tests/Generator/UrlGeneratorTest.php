@@ -314,6 +314,34 @@ class UrlGeneratorTest extends TestCase
         $this->assertSame('/app.php/amusant', $urlGenerator->generate('fun.fr', ['_locale' => 'en']));
     }
 
+    public function testGenerateIgnoresUnrelatedRouteWithLocaleSuffix()
+    {
+        $routes = $this->getRoutes('report', new Route('/report'));
+        $routes->add('report.en', new Route('/special'));
+
+        $generator = $this->getGenerator($routes);
+        $generator->getContext()->setParameter('_locale', 'en');
+
+        $this->assertSame('/app.php/report', $generator->generate('report'));
+    }
+
+    public function testGenerateIgnoresUnrelatedAliasWithLocaleSuffix()
+    {
+        $routes = $this->getRoutes('report', new Route('/report'));
+        $routes->add('special', new Route('/special'));
+        $routes->add('rapport', (new Route('/rapport'))->setDefault('_locale', 'fr'));
+        $routes->addAlias('report.en', 'special');
+        $routes->addAlias('report.de', 'rapport');
+
+        $generator = $this->getGenerator($routes);
+
+        $generator->getContext()->setParameter('_locale', 'en');
+        $this->assertSame('/app.php/report', $generator->generate('report'));
+
+        $generator->getContext()->setParameter('_locale', 'de');
+        $this->assertSame('/app.php/report', $generator->generate('report'));
+    }
+
     public function testLocalizedAliasRouteGeneratesCorrectUrlPerLocale()
     {
         $routeCollection = new RouteCollection();

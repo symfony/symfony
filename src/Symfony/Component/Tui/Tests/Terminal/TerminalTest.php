@@ -76,6 +76,23 @@ class TerminalTest extends TestCase
         @unlink($marker);
     }
 
+    public function testWriteCompletesWhenStdoutIsNonBlockingAndFull()
+    {
+        $process = proc_open([\PHP_BINARY, __DIR__.'/../Fixtures/write_to_full_stdout.php'], [
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes);
+
+        // Nothing reads the stdout of the child until it filled it and is about to write
+        $this->assertSame("[full]\n", fgets($pipes[2]));
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+
+        $this->assertSame(0, proc_close($process));
+        $this->assertSame('[written]', ltrim($output));
+    }
+
     /**
      * A pseudo-terminal whose window size was never set makes "stty size"
      * report "0 0". A zero size means the size is unknown, not that the

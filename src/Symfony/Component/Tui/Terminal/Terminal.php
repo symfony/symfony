@@ -160,7 +160,15 @@ final class Terminal implements TerminalInterface
 
     public function write(string $data): void
     {
-        fwrite(\STDOUT, $data);
+        // An event loop driver watching STDIN can make the TTY non-blocking, for STDOUT too:
+        // a write can then be partial
+        while (false !== ($written = fwrite(\STDOUT, $data)) && $written < \strlen($data)) {
+            $data = substr($data, $written);
+            $read = $except = null;
+            $write = [\STDOUT];
+            // Wait without suspending the fiber, so that nothing else is written in the middle of $data
+            @stream_select($read, $write, $except, null);
+        }
         fflush(\STDOUT);
     }
 

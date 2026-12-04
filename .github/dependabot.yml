@@ -8,7 +8,7 @@ updates:
 
     - package-ecosystem: 'github-actions'
       directory: '/'
-      target-branch: '6.4'
+      target-branch: '7.4'
       schedule:
           interval: 'weekly'
       groups:
@@ -20,7 +20,7 @@ updates:
 
     - package-ecosystem: 'github-actions'
       directory: '/'
-      target-branch: '7.4'
+      target-branch: '8.1'
       schedule:
           interval: 'weekly'
       groups:
@@ -32,7 +32,7 @@ updates:
 
     - package-ecosystem: 'github-actions'
       directory: '/'
-      target-branch: '8.1'
+      target-branch: '8.2'
       schedule:
           interval: 'weekly'
       groups:
@@ -44,7 +44,7 @@ updates:
 
     - package-ecosystem: 'github-actions'
       directory: '/'
-      target-branch: '8.2'
+      target-branch: '8.3'
       schedule:
           interval: 'weekly'
       groups:

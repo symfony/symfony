@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-04T18:27:59Z
+
+Thanks @tilaven. I added a fallback for charsets that mbstring does not know: `windows-1250` threw a `ValueError`, the text is now returned without decoding in this case.

@@ -1,0 +1,22 @@
+---------------------------------------------------------------------------
+
+by sergio-santiago at 2026-12-03T20:21:51Z
+
+Tested on the larger app from the issue (about 23,000 files and directories under `src/`, four imports that start with `src/**`): Docker on macOS with a virtiofs bind mount, PHP 8.5, symfony/config 8.1.12 with this patch applied to `SelfCheckingResourceChecker`.
+
+I timed both route caches checked through the checker in one process, as in a debug request that matches and generates a URL. The two `.meta` files had different timestamps, as they do in the real `var/cache/dev` (written two hours apart there).
+
+| Route imports | Before (matching + generating) | With this PR |
+| -- | -- | -- |
+| `src/**` | 1.8 s + 1.8 s (3.6 to 3.75 s) | 1.9 s + 3 ms |
+| bounded `src/{*,*/*,*/*/*}` | 110 ms + 110 ms | 110 ms + 3 ms |
+
+Five runs for `**` and three for the bounded patterns, each in a new process. The second cache drops to about 3 ms in both cases, so the cost per request is halved as expected. The walk for the first cache remains, which is what ideas 2 and 3 of the issue are about.
+
+Thanks for picking it up!
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-04T08:29:35Z
+
+I moved this back to 6.4 and rebased it there: #67976 shipped in the last 6.4 release, so we want to fix it there too. Please ignore carsonbot this time :)

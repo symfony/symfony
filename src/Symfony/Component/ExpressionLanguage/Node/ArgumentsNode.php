@@ -29,8 +29,8 @@ class ArgumentsNode extends ArrayNode
     {
         $array = [];
 
-        foreach ($this->getKeyValuePairs() as $pair) {
-            $array[] = $pair['value'];
+        foreach ($this as $value) {
+            $array[] = $value;
             $array[] = ', ';
         }
         array_pop($array);

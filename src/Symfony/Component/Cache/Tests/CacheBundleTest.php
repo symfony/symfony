@@ -25,7 +25,10 @@ use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\Cache\Adapter\TraceableAdapter;
 use Symfony\Component\Cache\CacheBundle;
 use Symfony\Component\Cache\DataCollector\CacheDataCollector;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Kernel\AbstractBundle;
 use Symfony\Component\DependencyInjection\Kernel\AbstractKernel;
+use Symfony\Component\DependencyInjection\Kernel\BundleInterface;
 use Symfony\Component\DependencyInjection\Kernel\KernelTrait;
 use Symfony\Component\DependencyInjection\Kernel\ServicesBundle;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -70,6 +73,17 @@ class CacheBundleTest extends TestCase
         $pool->save($item->set('bar'));
 
         $this->assertSame('bar', $pool->getItem('foo')->get());
+    }
+
+    public function testAConfiguredPoolReplacesThePoolRegisteredByAnotherBundle()
+    {
+        $container = $this->boot(['pools' => [
+            'cache.acme' => ['adapters' => 'cache.adapter.array', 'public' => true],
+            'cache.acme_taggable' => ['adapters' => 'cache.adapter.array', 'tags' => true, 'public' => true],
+        ]], new DefaultPoolsBundle());
+
+        $this->assertInstanceOf(ArrayAdapter::class, $container->get('cache.acme'));
+        $this->assertInstanceOf(TagAwareAdapter::class, $container->get('cache.acme_taggable'));
     }
 
     public function testTheEarlyExpirationHandlerIsDroppedWhenNoPoolUsesIt()
@@ -125,9 +139,9 @@ class CacheBundleTest extends TestCase
         }
     }
 
-    private function boot(array $config = []): object
+    private function boot(array $config = [], BundleInterface ...$bundles): object
     {
-        $kernel = new TestCacheKernel('test', false, $this->varDir.'/'.md5(serialize($config)), $config);
+        $kernel = new TestCacheKernel('test', false, $this->varDir.'/'.md5(serialize([$config, array_map(get_class(...), $bundles)])), $config, $bundles);
         $kernel->boot();
 
         return $kernel->getContainer();
@@ -138,7 +152,7 @@ class TestCacheKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir, private array $config)
+    public function __construct(string $env, bool $debug, private string $dir, private array $config, private array $extraBundles = [])
     {
         parent::__construct($env, $debug);
     }
@@ -151,6 +165,7 @@ class TestCacheKernel extends AbstractKernel
     public function registerBundles(): iterable
     {
         yield new CacheBundle();
+        yield from $this->extraBundles;
     }
 
     private function configureContainer(ContainerConfigurator $container): void
@@ -215,5 +230,16 @@ class SelfReferencingPoolHolder
         public CacheItemPoolInterface $pool,
     ) {
         $this->self = $this;
+    }
+}
+
+class DefaultPoolsBundle extends AbstractBundle
+{
+    public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
+    {
+        $container->services()
+            ->set('cache.acme')->parent('cache.app')->tag('cache.pool')
+            ->set('cache.acme_taggable')->parent('cache.app')->tag('cache.pool')
+        ;
     }
 }

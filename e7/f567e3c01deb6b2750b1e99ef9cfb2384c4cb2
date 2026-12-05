@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by KalimeroMK at 2026-12-05T15:02:49Z
+
+Turbo Drive navigates with fetch(), so its requests carry `Sec-Fetch-Mode: cors`. With this change an expired session no longer saves the target path for Turbo apps and users land on the default page after login. Nicolas's `no-cors` variant avoids that, at the cost of leaving the fetch() case from #68657 as is.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-05T21:38:18Z
+
+I pushed the `no-cors` variant from my review, with test cases for navigations, `fetch()`, images and scripts.

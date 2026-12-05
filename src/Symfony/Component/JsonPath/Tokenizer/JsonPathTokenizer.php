@@ -77,6 +77,10 @@ final class JsonPathTokenizer
             }
 
             if (!$inQuote && !$inBracket && self::isWhitespace($char)) {
+                if ($i > 0 && '.' === $chars[$i - 1]) {
+                    throw new InvalidJsonPathException('whitespace is not allowed after a dot.', $position);
+                }
+
                 if ('' !== $current) {
                     $tokens[] = new JsonPathToken(TokenType::Name, $current);
                     $current = '';
@@ -172,6 +176,10 @@ final class JsonPathTokenizer
 
                     // validate filter expressions
                     if ($inFilter) {
+                        if (\in_array('?', JsonPathUtils::parseCommaSeparatedValues($current), true)) {
+                            throw new InvalidJsonPathException('empty filter expressions are not allowed.', $position);
+                        }
+
                         if ($filterParenthesisDepth > 0) {
                             throw new InvalidJsonPathException('unclosed parenthesis.', $position);
                         }
@@ -246,9 +254,15 @@ final class JsonPathTokenizer
                     ++$i;
                 } elseif ($i + 1 >= $length) {
                     throw new InvalidJsonPathException('path cannot end with a dot.', $position);
+                } elseif ('[' === $chars[$i + 1]) {
+                    throw new InvalidJsonPathException('a dot must be followed by a member name or a wildcard.', $i + 1);
                 }
 
                 continue;
+            }
+
+            if (!$inBracket && '' === $current && '.' !== $chars[$i - 1]) {
+                throw new InvalidJsonPathException('missing dot before selector.', $position);
             }
 
             $current .= $char;
@@ -263,19 +277,20 @@ final class JsonPathTokenizer
         }
 
         if ('' !== $current = trim($current)) {
-            // final validation of the whole name
-            if (!preg_match('/^(?:\*|[a-zA-Z_\x{0080}-\x{D7FF}\x{E000}-\x{10FFFF}][a-zA-Z0-9_\x{0080}-\x{D7FF}\x{E000}-\x{10FFFF}]*)$/u', $current)) {
-                throw new InvalidJsonPathException(\sprintf('invalid character in property name "%s"', $current));
-            }
-
             $tokens[] = new JsonPathToken(TokenType::Name, $current);
+        }
+
+        foreach ($tokens as $token) {
+            if (TokenType::Name === $token->type && !preg_match('/^(?:\*|[a-zA-Z_\x{0080}-\x{D7FF}\x{E000}-\x{10FFFF}][a-zA-Z0-9_\x{0080}-\x{D7FF}\x{E000}-\x{10FFFF}]*)$/u', $token->value)) {
+                throw new InvalidJsonPathException(\sprintf('invalid character in property name "%s"', $token->value));
+            }
         }
 
         if ($hasContentAfterRoot && !$tokens) {
             throw new InvalidJsonPathException('invalid JSONPath expression.');
         }
 
-        if (1 === \count($tokens) && TokenType::Recursive === $tokens[0]->type) {
+        if ($tokens && TokenType::Recursive === end($tokens)->type) {
             throw new InvalidJsonPathException('descendant segment must be followed by a selector.');
         }
 
@@ -312,6 +327,7 @@ final class JsonPathTokenizer
 
     private static function validateFilterExpression(string $expr, int $position): void
     {
+        $expr = JsonPathUtils::maskStringLiterals($expr);
         self::validateBareLiterals($expr, $position);
 
         $filterExpr = ltrim($expr, '?');

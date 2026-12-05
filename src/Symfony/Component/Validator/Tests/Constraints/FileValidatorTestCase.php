@@ -401,6 +401,37 @@ abstract class FileValidatorTestCase extends ConstraintValidatorTestCase
             ->assertRaised();
     }
 
+    public function testUnknownMimeTypeIsInvalid()
+    {
+        $file = $this
+            ->getMockBuilder(\Symfony\Component\HttpFoundation\File\File::class)
+            ->setConstructorArgs([__DIR__.'/Fixtures/foo'])
+            ->getMock();
+        $file
+            ->expects($this->once())
+            ->method('getPathname')
+            ->willReturn($this->path);
+        $file
+            ->expects($this->once())
+            ->method('getMimeType')
+            ->willReturn(null);
+
+        $constraint = new File(
+            mimeTypes: ['image/*', 'image/jpg'],
+            mimeTypesMessage: 'myMessage',
+        );
+
+        $this->validator->validate($file, $constraint);
+
+        $this->buildViolation('myMessage')
+            ->setParameter('{{ type }}', 'null')
+            ->setParameter('{{ types }}', '"image/*", "image/jpg"')
+            ->setParameter('{{ file }}', '"'.$this->path.'"')
+            ->setParameter('{{ name }}', '"'.basename($this->path).'"')
+            ->setCode(File::INVALID_MIME_TYPE_ERROR)
+            ->assertRaised();
+    }
+
     public function testDisallowEmpty()
     {
         ftruncate($this->file, 0);

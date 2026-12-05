@@ -139,6 +139,8 @@ class StreamWriterGeneratorTest extends TestCase
 
         yield ['iterable', Type::iterable()];
         yield ['object_iterable', Type::iterable(Type::object(ClassicDummy::class))];
+        yield ['object_int_keyed_array', Type::array(Type::object(ClassicDummy::class), Type::int())];
+        yield ['object_int_keyed_array_or_dict', Type::union(Type::array(Type::object(ClassicDummy::class), Type::int()), Type::dict(Type::object(ClassicDummy::class)))];
 
         yield ['object', Type::object(DummyWithNameAttributes::class)];
         yield ['nullable_object', Type::nullable(Type::object(DummyWithNameAttributes::class))];

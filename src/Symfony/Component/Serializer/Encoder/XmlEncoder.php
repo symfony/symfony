@@ -394,7 +394,7 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
                     if (!\in_array(\XML_COMMENT_NODE, $encoderIgnoredNodeTypes, true)) {
                         $append = $this->appendComment($parentNode, $data);
                     }
-                } elseif (\is_array($data) && !is_numeric($key)) {
+                } elseif (\is_array($data) && !is_numeric($key) && ($this->isElementNameValid($key) || $this->canCreateElement($parentNode->ownerDocument, $key))) {
                     // Is this array fully numeric keys?
                     if (!$preserveNumericKeys && $data && null === array_find_key($data, static fn ($v, $k) => \is_string($k))) {
                         /*
@@ -575,6 +575,17 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
             return $document->saveXML($node, $options);
         } finally {
             restore_error_handler();
+        }
+    }
+
+    private function canCreateElement(\DOMDocument $document, string $name): bool
+    {
+        try {
+            $document->createElement($name);
+
+            return true;
+        } catch (\DOMException) {
+            return false;
         }
     }
 }

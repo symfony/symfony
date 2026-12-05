@@ -236,7 +236,7 @@ class Inline
         if (($value || Yaml::DUMP_EMPTY_ARRAY_AS_SEQUENCE & $flags) && !self::isHash($value)) {
             $output = [];
             foreach ($value as $val) {
-                $output[] = self::dump($val, $flags);
+                $output[] = '' === ($dumped = self::dump($val, $flags)) ? 'null' : $dumped;
             }
 
             return \sprintf('[%s]', implode(', ', $output));
@@ -627,10 +627,10 @@ class Inline
                     throw new ParseException(\sprintf('Malformed inline YAML string: "%s".', $mapping), self::$parsedLineNumber + 1, null, self::$parsedFilename);
                 }
 
-                $isKeyEvaluated = '!php/const' === $key || '!php/enum' === $key || (!$isKeyQuoted && str_starts_with($key, '*'));
+                $isKeyEvaluated = !$isKeyQuoted && ('!php/const' === $key || '!php/enum' === $key || str_starts_with($key, '*') || str_starts_with($key, '!!binary '));
 
                 if ($isKeyEvaluated) {
-                    if ('*' !== $key[0]) {
+                    if (str_starts_with($key, '!php/')) {
                         $key .= ' '.self::parseScalar($mapping, $flags, ['(?<!:):(?!:)'], $i, false);
                     }
 

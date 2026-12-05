@@ -189,9 +189,9 @@ class Form extends Link implements \ArrayAccess
 
             $queryString = http_build_query(array_merge($currentParameters, $this->getValues()), '', '&');
 
-            $pos = strpos($uri, '?');
-            $base = false === $pos ? $uri : substr($uri, 0, $pos);
-            $uri = rtrim($base.'?'.$queryString, '?');
+            $base = substr($uri, 0, strcspn($uri, '?#'));
+            $fragment = strstr($uri, '#') ?: '';
+            $uri = $base.('' !== $queryString ? '?'.$queryString : '').$fragment;
         }
 
         return $uri;

@@ -93,6 +93,16 @@ class DateIntervalType extends AbstractType
         if ('single_text' === $options['widget']) {
             $builder->addViewTransformer(new DateIntervalToStringTransformer($format));
         } else {
+            $emptyData = $builder->getEmptyData() ?: [];
+
+            if ($emptyData instanceof \Closure) {
+                $lazyEmptyData = static fn ($option) => static function (FormInterface $form) use ($emptyData, $option) {
+                    $emptyData = $emptyData($form->getParent());
+
+                    return $emptyData[$option] ?? '';
+                };
+            }
+
             foreach (self::TIME_PARTS as $part) {
                 if ($options['with_'.$part]) {
                     $childOptions = [
@@ -102,7 +112,7 @@ class DateIntervalType extends AbstractType
                         'required' => $options['required'],
                         'translation_domain' => $options['translation_domain'],
                         // when compound the array entries are ignored, we need to cascade the configuration here
-                        'empty_data' => $options['empty_data'][$part] ?? null,
+                        'empty_data' => $emptyData instanceof \Closure ? $lazyEmptyData($part) : $emptyData[$part] ?? null,
                     ];
                     if ('choice' === $options['widget']) {
                         $childOptions['choice_translation_domain'] = false;

@@ -5,13 +5,19 @@
  */
 return static function (mixed $data, \Psr\Container\ContainerInterface $transformers, array $options): \Traversable {
     try {
-        $buffer = "{\"interface\":".\json_encode($transformers->get('DateTimeInterface')->transform($data->interface, $options), \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 511).",\"immutable\":".\json_encode($transformers->get('DateTimeInterface')->transform($data->immutable, $options), \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 511).",\"union\":";
-        if ($data->union instanceof \DateTimeImmutable) {
-            $buffer .= \json_encode($transformers->get('DateTimeInterface')->transform($data->union, $options), \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 511);
-        } elseif (\is_int($data->union)) {
-            $buffer .= \json_encode($data->union, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 511);
+        $buffer = "{";
+        $property1 = $data->interface;
+        $buffer .= "\"interface\":".\json_encode($transformers->get('DateTimeInterface')->transform($property1, $options), \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 511);
+        $property1 = $data->immutable;
+        $buffer .= ",\"immutable\":".\json_encode($transformers->get('DateTimeInterface')->transform($property1, $options), \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 511);
+        $property1 = $data->union;
+        $buffer .= ",\"union\":";
+        if ($property1 instanceof \DateTimeImmutable) {
+            $buffer .= \json_encode($transformers->get('DateTimeInterface')->transform($property1, $options), \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 511);
+        } elseif (\is_int($property1)) {
+            $buffer .= \json_encode($property1, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 511);
         } else {
-            throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value.', \get_debug_type($data->union)));
+            throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value.', \get_debug_type($property1)));
         }
         $buffer .= "}";
         if ('' !== $buffer) {

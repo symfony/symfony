@@ -81,6 +81,14 @@ final class CronExpressionTrigger implements TriggerInterface
         return \DateTimeImmutable::createFromInterface($this->expression->getNextRunDate($run, timeZone: $this->timezone));
     }
 
+    /**
+     * @internal
+     */
+    public function getTimezone(): ?string
+    {
+        return $this->timezone;
+    }
+
     private static function parseHashed(string $expression, string $context): string
     {
         $expression = trim($expression);

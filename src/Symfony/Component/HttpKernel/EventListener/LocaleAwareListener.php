@@ -12,9 +12,12 @@
 namespace Symfony\Component\HttpKernel\EventListener;
 
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Event\FinishRequestEvent;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Contracts\Translation\LocaleAwareInterface;
 
@@ -40,19 +43,32 @@ class LocaleAwareListener implements EventSubscriberInterface
     public function onKernelRequest(RequestEvent $event): void
     {
         if (!$event->isMainRequest()) {
-            $locales = [];
-
-            foreach ($this->getLocaleAwareServices() as $key => $service) {
-                // a service the listener never set can hold no locale to restore
-                if (isset($this->initializedServices[$key])) {
-                    $locales[$key] = $service->getLocale();
-                }
-            }
-
-            $this->storedLocales[spl_object_id($event->getRequest())] = $locales;
+            $this->storedLocales[spl_object_id($event->getRequest())] = $this->getCurrentLocales();
         }
 
         $this->setLocale($event->getRequest()->getLocale(), $event->getRequest()->getDefaultLocale());
+    }
+
+    public function onKernelResponse(ResponseEvent $event): void
+    {
+        $response = $event->getResponse();
+        if (!$response instanceof StreamedResponse || !$callback = $response->getCallback()) {
+            return;
+        }
+
+        $request = $event->getRequest();
+        $locales = $this->getCurrentLocales();
+
+        $response->setCallback(function () use ($callback, $request, $locales): void {
+            $previousLocales = $this->getCurrentLocales();
+            $this->setLocale($request->getLocale(), $request->getDefaultLocale(), $locales);
+
+            try {
+                $callback();
+            } finally {
+                $this->restoreLocale($request, $previousLocales);
+            }
+        });
     }
 
     public function onKernelFinishRequest(FinishRequestEvent $event): void
@@ -60,21 +76,14 @@ class LocaleAwareListener implements EventSubscriberInterface
         $storedLocales = $this->storedLocales[$id = spl_object_id($event->getRequest())] ?? [];
         unset($this->storedLocales[$id]);
 
-        if (null === $parentRequest = $this->requestStack->getParentRequest()) {
-            foreach ($this->getLocaleAwareServices() as $service) {
-                $service->setLocale($event->getRequest()->getDefaultLocale());
-            }
-
-            return;
-        }
-
-        $this->setLocale($parentRequest->getLocale(), $parentRequest->getDefaultLocale(), $storedLocales);
+        $this->restoreLocale($event->getRequest(), $storedLocales);
     }
 
     public static function getSubscribedEvents(): array
     {
         return [
             KernelEvents::REQUEST => ['method' => 'onKernelRequest', 'priority' => 15, 'after' => LocaleListener::class.'::onKernelRequest'],
+            KernelEvents::RESPONSE => [['onKernelResponse', -255]],
             KernelEvents::FINISH_REQUEST => [['onKernelFinishRequest', -15]],
         ];
     }
@@ -96,5 +105,32 @@ class LocaleAwareListener implements EventSubscriberInterface
     {
         // a tagged iterator runs its generator again on every iteration, which costs much more than iterating an array
         return \is_array($this->localeAwareServices) ? $this->localeAwareServices : $this->localeAwareServices = iterator_to_array($this->localeAwareServices);
+    }
+
+    private function getCurrentLocales(): array
+    {
+        $locales = [];
+
+        foreach ($this->getLocaleAwareServices() as $key => $service) {
+            // a service the listener never set can hold no locale to restore
+            if (isset($this->initializedServices[$key])) {
+                $locales[$key] = $service->getLocale();
+            }
+        }
+
+        return $locales;
+    }
+
+    private function restoreLocale(Request $request, array $storedLocales): void
+    {
+        if (null === $parentRequest = $this->requestStack->getParentRequest()) {
+            foreach ($this->getLocaleAwareServices() as $service) {
+                $service->setLocale($request->getDefaultLocale());
+            }
+
+            return;
+        }
+
+        $this->setLocale($parentRequest->getLocale(), $parentRequest->getDefaultLocale(), $storedLocales);
     }
 }

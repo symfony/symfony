@@ -33,4 +33,11 @@ class SentMessageTest extends TestCase
         $this->assertSame($r, $m->getOriginalMessage());
         $this->assertNotSame($r, $m->getMessage());
     }
+
+    public function testMessageIdOfARawMessageWithoutTransportId()
+    {
+        $m = new SentMessage(new RawMessage('Email'), new Envelope(new Address('fabien@example.com'), [new Address('helene@example.com')]));
+
+        $this->assertSame('', $m->getMessageId());
+    }
 }

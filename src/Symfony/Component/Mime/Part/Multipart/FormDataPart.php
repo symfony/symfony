@@ -107,7 +107,7 @@ final class FormDataPart extends AbstractMultipartPart
             return $this->configurePart($name, new TextPart($value, 'utf-8', 'plain', '8bit'));
         }
 
-        return $this->configurePart($name, $value);
+        return $this->configurePart($name, clone $value);
     }
 
     private function configurePart(string $name, TextPart $part): TextPart

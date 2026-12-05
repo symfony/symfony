@@ -210,6 +210,23 @@ class ValidationBundleTest extends TestCase
         $this->assertTrue($container->hasDefinition('validator.property_info_loader'));
     }
 
+    public function testAutoMappingAcceptsTheServicesKey()
+    {
+        $container = $this->load(['auto_mapping' => [
+            'App\\Entity\\' => ['services' => []],
+            'App\\Model\\' => ['services' => ['foo', 'bar']],
+            'App\\Dto\\' => ['baz'],
+            'Foo\\',
+        ]]);
+
+        $this->assertSame([
+            'App\\Entity\\' => ['services' => []],
+            'App\\Model\\' => ['services' => ['foo', 'bar']],
+            'App\\Dto\\' => ['services' => ['baz']],
+            'Foo\\' => ['services' => []],
+        ], $container->getParameter('validator.auto_mapping'));
+    }
+
     public function testMappingPaths()
     {
         $dir = __DIR__.'/Fixtures/validation_mapping';

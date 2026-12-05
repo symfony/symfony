@@ -229,7 +229,7 @@ class Connection
             throw new InvalidArgumentException('Redis connection failed: '.$redis->getLastError());
         }
 
-        if (($params['dbindex'] ?? false) && !$redis->select($params['dbindex'])) {
+        if ((isset($params['persistent_id']) || $params['dbindex']) && !$redis->select($params['dbindex'])) {
             throw new InvalidArgumentException('Redis connection failed: '.$redis->getLastError());
         }
 

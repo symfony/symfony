@@ -1360,6 +1360,34 @@ class TableTest extends TestCase
         $this->assertEquals($expected, $this->getOutputContent($output));
     }
 
+    public function testColumnStyleWithAnotherCellRowContentFormat()
+    {
+        $table = new Table($output = $this->getOutputStream());
+        $table
+            ->setHeaders(['Name', 'Value'])
+            ->setRows([
+                ['a', 'c'],
+            ]);
+
+        $style = new TableStyle();
+        $style->setCellRowContentFormat('  %s  ');
+        $table->setColumnStyle(1, $style);
+
+        $table->render();
+
+        $expected =
+            <<<TABLE
+                +------+---------+
+                | Name |  Value  |
+                +------+---------+
+                | a    |  c      |
+                +------+---------+
+
+                TABLE;
+
+        $this->assertEquals($expected, $this->getOutputContent($output));
+    }
+
     public function testThrowsWhenTheCellInAnArray()
     {
         $this->expectException(InvalidArgumentException::class);

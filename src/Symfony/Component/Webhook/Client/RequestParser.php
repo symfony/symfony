@@ -55,8 +55,6 @@ class RequestParser extends AbstractRequestParser
             throw new InvalidArgumentException('A non-empty secret is required.');
         }
 
-        $payload = $request->toArray();
-
         $required = [$this->signatureHeaderName, $this->idHeaderName];
         if (SignatureFormat::Legacy === $this->format) {
             $required[] = $this->eventHeaderName;
@@ -71,6 +69,7 @@ class RequestParser extends AbstractRequestParser
         }
 
         $verified = $this->verifySignature($request->headers, $request->getContent(), $secret);
+        $payload = $request->toArray();
 
         return new RemoteEvent(
             SignatureFormat::Standard === $verified ? $this->eventName($payload) : $request->headers->get($this->eventHeaderName),

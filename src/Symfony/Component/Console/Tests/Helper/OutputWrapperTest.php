@@ -26,6 +26,16 @@ class OutputWrapperTest extends TestCase
         $this->assertEquals($expected, $result);
     }
 
+    public function testWrapWithCustomBreak()
+    {
+        $wrapper = new OutputWrapper();
+
+        $this->assertSame('November', $wrapper->wrap('November', 80, '<br>'));
+        $this->assertSame('one<br>November', $wrapper->wrap('one November', 8, '<br>'));
+        $this->assertSame('one <br>', $wrapper->wrap('one <br>', 80, '<br>'));
+        $this->assertSame('one$1two', $wrapper->wrap('one two', 3, '$1'));
+    }
+
     public function testWrapReplacesMalformedUtf8()
     {
         $wrapper = new OutputWrapper();

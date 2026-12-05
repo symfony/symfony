@@ -44,6 +44,14 @@ class JsonPathTokenizerTest extends TestCase
                 '$.store',
                 [[TokenType::Name, 'store']],
             ],
+            'wildcard' => [
+                '$.*',
+                [[TokenType::Name, '*']],
+            ],
+            'wildcard after whitespace' => [
+                '$ .*',
+                [[TokenType::Name, '*']],
+            ],
             'nested property' => [
                 '$.store.book',
                 [
@@ -56,6 +64,51 @@ class JsonPathTokenizerTest extends TestCase
                 [
                     [TokenType::Recursive, '..'],
                     [TokenType::Name, 'book'],
+                ],
+            ],
+            'nested properties with underscore and digit' => [
+                '$._a1.b',
+                [
+                    [TokenType::Name, '_a1'],
+                    [TokenType::Name, 'b'],
+                ],
+            ],
+            'nested properties with non-ASCII characters' => [
+                '$.ä.😀.b',
+                [
+                    [TokenType::Name, 'ä'],
+                    [TokenType::Name, '😀'],
+                    [TokenType::Name, 'b'],
+                ],
+            ],
+            'nested property after wildcard' => [
+                '$.*.b',
+                [
+                    [TokenType::Name, '*'],
+                    [TokenType::Name, 'b'],
+                ],
+            ],
+            'nested properties after whitespace' => [
+                '$ .a .b',
+                [
+                    [TokenType::Name, 'a'],
+                    [TokenType::Name, 'b'],
+                ],
+            ],
+            'recursive descent after name' => [
+                '$.a..b',
+                [
+                    [TokenType::Name, 'a'],
+                    [TokenType::Recursive, '..'],
+                    [TokenType::Name, 'b'],
+                ],
+            ],
+            'recursive descent before bracket' => [
+                '$.a..[0]',
+                [
+                    [TokenType::Name, 'a'],
+                    [TokenType::Recursive, '..'],
+                    [TokenType::Bracket, '0'],
                 ],
             ],
         ];
@@ -115,6 +168,14 @@ class JsonPathTokenizerTest extends TestCase
     public static function filterExpressionProvider(): array
     {
         return [
+            'existence filter on the current node' => [
+                '$.store.book[ ? @ ]',
+                [
+                    [TokenType::Name, 'store'],
+                    [TokenType::Name, 'book'],
+                    [TokenType::Bracket, '? @'],
+                ],
+            ],
             'simple filter' => [
                 '$.store.book[?(@.price < 10)]',
                 [
@@ -147,7 +208,39 @@ class JsonPathTokenizerTest extends TestCase
                     [TokenType::Bracket, '0, "a",?(@.price < 10)'],
                 ],
             ],
+            'invalid number in a string literal' => [
+                '$[?@.a == \'==01==\']',
+                [[TokenType::Bracket, '?@.a == \'==01==\'']],
+            ],
+            'non-singular query in a string literal' => [
+                '$[?"x==@.*" == @.a]',
+                [[TokenType::Bracket, '?"x==@.*" == @.a']],
+            ],
+            'bare literals in a string literal' => [
+                '$[?@.a == "1 && 2" || "True" == @.a]',
+                [[TokenType::Bracket, '?@.a == "1 && 2" || "True" == @.a']],
+            ],
+            'escaped quote in a string literal' => [
+                '$[?"a\\"==01==" == @.a]',
+                [[TokenType::Bracket, '?"a\\"==01==" == @.a']],
+            ],
         ];
+    }
+
+    #[DataProvider('provideInvalidFiltersNextToStringLiterals')]
+    public function testInvalidFilterNextToStringLiteralThrows(string $path, string $message)
+    {
+        $this->expectException(InvalidJsonPathException::class);
+        $this->expectExceptionMessage($message);
+
+        JsonPathTokenizer::tokenize(new JsonPath($path));
+    }
+
+    public static function provideInvalidFiltersNextToStringLiterals(): iterable
+    {
+        yield 'invalid number' => ['$[?@.a == "==1==" || @.b == 01]', 'Invalid number format "01" in filter expression.'];
+        yield 'non-singular query' => ['$[?"@.a" == @.*]', 'Non-singular query is not comparable.'];
+        yield 'bare literals' => ['$[?@.a == "&&" || 1 && 2]', 'Bare literals in logical expression - literals must be compared.'];
     }
 
     #[DataProvider('complexPathProvider')]
@@ -253,6 +346,55 @@ class JsonPathTokenizerTest extends TestCase
         $this->expectExceptionMessage('JSONPath syntax error at position 7: path cannot end with a dot.');
 
         JsonPathTokenizer::tokenize(new JsonPath('$.store.'));
+    }
+
+    #[DataProvider('provideBracketAfterSingleDot')]
+    public function testTokenizeThrowsExceptionForBracketAfterSingleDot(string $path, int $position)
+    {
+        $this->expectException(InvalidJsonPathException::class);
+        $this->expectExceptionMessage(\sprintf('JSONPath syntax error at position %d: a dot must be followed by a member name or a wildcard.', $position));
+
+        JsonPathTokenizer::tokenize(new JsonPath($path));
+    }
+
+    public static function provideBracketAfterSingleDot(): iterable
+    {
+        yield 'after root' => ['$.[0]', 2];
+        yield 'after name' => ['$.a.[0]', 4];
+        yield 'after descendant name' => ['$..a.["b"]', 5];
+    }
+
+    #[DataProvider('provideTrailingDescendantSegment')]
+    public function testTokenizeThrowsExceptionForTrailingDescendantSegment(string $path)
+    {
+        $this->expectException(InvalidJsonPathException::class);
+        $this->expectExceptionMessage('JSONPath syntax error: descendant segment must be followed by a selector.');
+
+        JsonPathTokenizer::tokenize(new JsonPath($path));
+    }
+
+    public static function provideTrailingDescendantSegment(): iterable
+    {
+        yield 'bald' => ['$..'];
+        yield 'after name' => ['$.a..'];
+        yield 'after bracket' => ['$[0]..'];
+    }
+
+    #[DataProvider('provideSelectorsWithoutDot')]
+    public function testTokenizeThrowsExceptionForSelectorWithoutDot(string $path, int $position)
+    {
+        $this->expectException(InvalidJsonPathException::class);
+        $this->expectExceptionMessage(\sprintf('JSONPath syntax error at position %d: missing dot before selector.', $position));
+
+        JsonPathTokenizer::tokenize(new JsonPath($path));
+    }
+
+    public static function provideSelectorsWithoutDot(): iterable
+    {
+        yield 'wildcard after root' => ['$*', 1];
+        yield 'name after root' => ['$a', 1];
+        yield 'name after bracket' => ['$["a"]b', 6];
+        yield 'wildcard after filter' => ['$[?@.a]*', 7];
     }
 
     public function testTokenizeThrowsExceptionForUnclosedBracket()
@@ -387,7 +529,30 @@ class JsonPathTokenizerTest extends TestCase
             'at sign not allowed' => ['@test'],
             'ending control char' => ["test\xFF\xFA"],
             'dash sign' => ['-test'],
+            'wildcard followed by name' => ['*a.b'],
+            'name followed by wildcard' => ['a*.b'],
+            'dash sign in intermediate name' => ['a-b.c'],
+            'quoted intermediate name' => ["'a'.b"],
+            'quotes in intermediate name' => ["a'b'.c"],
+            'invalid name before bracket' => ['a-b[0]'],
+            'invalid name before whitespace' => ['a-b .c'],
         ];
+    }
+
+    #[DataProvider('provideWhitespaceAfterDot')]
+    public function testTokenizeThrowsExceptionForWhitespaceAfterDot(string $path, int $position)
+    {
+        $this->expectException(InvalidJsonPathException::class);
+        $this->expectExceptionMessage(\sprintf('JSONPath syntax error at position %d: whitespace is not allowed after a dot.', $position));
+
+        JsonPathTokenizer::tokenize(new JsonPath($path));
+    }
+
+    public static function provideWhitespaceAfterDot(): iterable
+    {
+        yield 'between segments' => ['$.a. .b', 4];
+        yield 'before bracket' => ['$. [0]', 2];
+        yield 'after descendant before bracket' => ['$.. [0]', 3];
     }
 
     public function testQuotedTrueFalseNullShouldNotThrow()

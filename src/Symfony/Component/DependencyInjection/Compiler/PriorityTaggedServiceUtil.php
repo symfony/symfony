@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\DependencyInjection\Compiler;
 
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
 
 /**
@@ -24,7 +25,7 @@ class PriorityTaggedServiceUtil
      *
      * @return list<array{0: int, 1: int, 2: string|null, 3: string, 4: string|null, 5: array, 6: int|null}>
      */
-    public static function applyConstraints(array $services, array $classById, string $tagName): array
+    public static function applyConstraints(array $services, array $classById, string $tagName, ContainerBuilder $container): array
     {
         $entries = [];
         $priorities = [];
@@ -55,6 +56,33 @@ class PriorityTaggedServiceUtil
 
         // a service id always designates its own tags, whatever class it happens to share a name with
         $aliases = $keysById + $aliases;
+
+        // a container alias designates the tags of the service it points to
+        foreach ($constraints as $key => $constraint) {
+            foreach ($constraint as $direction => $targets) {
+                foreach ($targets as $target) {
+                    if (!$container->hasAlias($target)) {
+                        continue;
+                    }
+
+                    if (($alias = $container->getAlias($target))->isDeprecated() && !$container->getDefinition($serviceId = $entries[$key][3])->isDeprecated()) {
+                        $deprecation = $alias->getDeprecation($target);
+                        trigger_deprecation($deprecation['package'], $deprecation['version'], rtrim($deprecation['message'], '. ').'. It is being referenced by the "%s" constraint of the "%s" service.', $direction, $serviceId);
+                    }
+
+                    $id = $target;
+                    $seen = [];
+                    while ($container->hasAlias($id) && !isset($seen[$id])) {
+                        $seen[$id] = true;
+                        $id = (string) $container->getAlias($id);
+                    }
+
+                    if (isset($keysById[$id])) {
+                        $aliases[$target] = $keysById[$id];
+                    }
+                }
+            }
+        }
 
         try {
             $keys = array_keys(BeforeAfterSorter::sortWithPriorities($priorities, $constraints, $aliases));

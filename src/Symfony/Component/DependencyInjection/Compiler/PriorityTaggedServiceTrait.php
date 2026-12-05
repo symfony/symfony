@@ -168,7 +168,7 @@ trait PriorityTaggedServiceTrait
         uasort($services, static fn ($a, $b) => $b[0] <=> $a[0] ?: $a[1] <=> $b[1]);
 
         if ($constrained) {
-            $services = PriorityTaggedServiceUtil::applyConstraints($services, $classById, $tagName);
+            $services = PriorityTaggedServiceUtil::applyConstraints($services, $classById, $tagName, $container);
         }
 
         $refs = [];

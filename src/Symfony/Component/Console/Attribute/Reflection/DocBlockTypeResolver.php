@@ -83,7 +83,7 @@ final class DocBlockTypeResolver
 
     private static function varTag(string $docComment): ?string
     {
-        if (preg_match('{@var\s+('.self::TYPE_PATTERN.')}', $docComment, $matches)) {
+        if (preg_match('{@var\s+('.self::TYPE_PATTERN.')(?=\s|\*/)}', $docComment, $matches)) {
             return $matches[1];
         }
 
@@ -103,7 +103,7 @@ final class DocBlockTypeResolver
             return $matches[1];
         }
 
-        if (preg_match('{^(?:non-empty-)?(?:list|array)<[^>]*?([\w\\\\]+)>$}', $type, $matches)) {
+        if (preg_match('{^(?:non-empty-)?(?:list|array)<\s*(?:[^,>]+,\s*)?(?:\?|null\s*\|\s*)?([\w\\\\]+)(?:\s*\|\s*null)?>$}', $type, $matches)) {
             return $matches[1];
         }
 

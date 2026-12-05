@@ -44,9 +44,37 @@ class HttpHeaderSerializerTest extends TestCase
 
     public function testSerializeDoubleQuotesInAttributeValue()
     {
-        $this->assertSame('</foo>; rel="alternate"; title="\"escape me\" \"already escaped\" \"\"\""', $this->serializer->serialize([
+        $this->assertSame('</foo>; rel="alternate"; title="\"escape me\" \\\\\"already escaped\\\\\" \"\"\\\\\""', $this->serializer->serialize([
             (new Link('alternate', '/foo'))
                 ->withAttribute('title', '"escape me" \"already escaped\" ""\"'),
+        ]));
+    }
+
+    /**
+     * @dataProvider provideValuesToEscape
+     */
+    public function testSerializeEscapesRelsAndAttributeValues(string $value, string $expected)
+    {
+        $this->assertSame('</foo>; rel="'.$expected.'"; title="'.$expected.'"; hreflang="'.$expected.'"; hreflang="en"', $this->serializer->serialize([
+            (new Link($value, '/foo'))
+                ->withAttribute('title', $value)
+                ->withAttribute('hreflang', [$value, 'en']),
+        ]));
+    }
+
+    public static function provideValuesToEscape(): iterable
+    {
+        yield 'quote' => ['a", </evil>; rel="stylesheet', 'a\", </evil>; rel=\"stylesheet'];
+        yield 'escaped quote' => ['a\", </evil>; rel=\"stylesheet', 'a\\\\\", </evil>; rel=\\\\\"stylesheet'];
+        yield 'quote after two backslashes' => ['a\\\\", </evil>; rel="stylesheet', 'a\\\\\\\\\", </evil>; rel=\"stylesheet'];
+        yield 'trailing backslash' => ['a\\', 'a\\\\'];
+        yield 'path' => ['C:\\dir', 'C:\\\\dir'];
+    }
+
+    public function testSerializeEncodesAngleBracketsInHref()
+    {
+        $this->assertSame('</foo%3E; rel="stylesheet",%3C/bar>; rel="preload"', $this->serializer->serialize([
+            new Link('preload', '/foo>; rel="stylesheet",</bar'),
         ]));
     }
 }

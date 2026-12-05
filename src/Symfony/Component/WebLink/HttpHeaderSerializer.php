@@ -35,18 +35,18 @@ final class HttpHeaderSerializer
                 continue;
             }
 
-            $attributesParts = ['', \sprintf('rel="%s"', implode(' ', $link->getRels()))];
+            $attributesParts = ['', \sprintf('rel="%s"', self::escape(implode(' ', $link->getRels())))];
             foreach ($link->getAttributes() as $key => $value) {
                 if (\is_array($value)) {
                     foreach ($value as $v) {
-                        $attributesParts[] = \sprintf('%s="%s"', $key, preg_replace('/(?<!\\\\)"/', '\"', $v));
+                        $attributesParts[] = \sprintf('%s="%s"', $key, self::escape($v));
                     }
 
                     continue;
                 }
 
                 if (!\is_bool($value)) {
-                    $attributesParts[] = \sprintf('%s="%s"', $key, preg_replace('/(?<!\\\\)"/', '\"', $value));
+                    $attributesParts[] = \sprintf('%s="%s"', $key, self::escape($value));
 
                     continue;
                 }
@@ -56,9 +56,17 @@ final class HttpHeaderSerializer
                 }
             }
 
-            $elements[] = \sprintf('<%s>%s', $link->getHref(), implode('; ', $attributesParts));
+            $elements[] = \sprintf('<%s>%s', strtr($link->getHref(), ['<' => '%3C', '>' => '%3E']), implode('; ', $attributesParts));
         }
 
         return $elements ? implode(',', $elements) : null;
+    }
+
+    /**
+     * Escapes the quotes and the backslashes of a quoted-string value.
+     */
+    private static function escape($value): string
+    {
+        return addcslashes((string) $value, '"\\');
     }
 }

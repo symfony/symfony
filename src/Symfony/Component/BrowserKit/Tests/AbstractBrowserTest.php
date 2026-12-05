@@ -262,6 +262,51 @@ class AbstractBrowserTest extends TestCase
         $this->assertSame('xyz', $server['HTTP_REFERER'], '->request() allows referer to be overridden');
     }
 
+    /**
+     * @dataProvider provideRefererUris
+     */
+    public function testRequestRefererHasNoUserinfoOrFragment(string $uri, string $referer)
+    {
+        $client = $this->getBrowser();
+        $client->request('GET', $uri);
+        $client->request('GET', 'http://www.example.org/');
+
+        $this->assertSame($referer, $client->getRequest()->getServer()['HTTP_REFERER']);
+    }
+
+    public static function provideRefererUris(): iterable
+    {
+        yield 'user and password' => ['http://user:pass@www.example.com/foo', 'http://www.example.com/foo'];
+        yield 'user' => ['http://user@www.example.com/foo', 'http://www.example.com/foo'];
+        yield '@ in the password' => ['http://user:p@ss@www.example.com/foo', 'http://www.example.com/foo'];
+        yield 'fragment' => ['http://www.example.com/foo?bar#baz', 'http://www.example.com/foo?bar'];
+        yield '@ in the path and the query' => ['http://www.example.com/@foo?bar@baz', 'http://www.example.com/@foo?bar@baz'];
+    }
+
+    public function testFollowRedirectRefererHasNoUserinfo()
+    {
+        $client = $this->getBrowser();
+        $client->setNextResponse(new Response('', 302, ['Location' => 'http://www.example.org/']));
+        $client->request('GET', 'http://user:pass@www.example.com/foo');
+
+        $this->assertSame('http://www.example.com/foo', $client->getRequest()->getServer()['HTTP_REFERER']);
+    }
+
+    public function testHistoryRefererHasNoUserinfo()
+    {
+        $client = $this->getBrowser();
+        $client->request('GET', 'http://user:pass@www.example.com/foo');
+        $client->request('GET', 'http://www.example.org/');
+        $client->request('GET', 'http://www.example.org/bar');
+        $client->back();
+
+        $this->assertSame('http://www.example.com/foo', $client->getRequest()->getServer()['HTTP_REFERER']);
+
+        $client->reload();
+
+        $this->assertSame('http://www.example.com/foo', $client->getRequest()->getServer()['HTTP_REFERER']);
+    }
+
     public function testRequestHistory()
     {
         $client = $this->getBrowser();

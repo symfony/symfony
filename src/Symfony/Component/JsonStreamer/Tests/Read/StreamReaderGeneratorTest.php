@@ -114,6 +114,7 @@ class StreamReaderGeneratorTest extends TestCase
     public static function generatedStreamReaderDataProvider(): iterable
     {
         yield ['scalar', Type::int()];
+        yield ['float', Type::float()];
         yield ['mixed', Type::mixed()];
         yield ['null', Type::null()];
         yield ['backed_enum', Type::enum(DummyBackedEnum::class)];
@@ -122,6 +123,7 @@ class StreamReaderGeneratorTest extends TestCase
         yield ['list', Type::list()];
         yield ['object_list', Type::list(Type::object(ClassicDummy::class))];
         yield ['nullable_object_list', Type::nullable(Type::list(Type::object(ClassicDummy::class)))];
+        yield ['float_list', Type::list(Type::float())];
 
         yield ['array_shape', Type::arrayShape(['id' => Type::int(), 'name' => Type::string()])];
 
@@ -145,6 +147,7 @@ class StreamReaderGeneratorTest extends TestCase
         yield ['union', Type::union(Type::int(), Type::list(Type::enum(DummyBackedEnum::class)), Type::object(DummyWithNameAttributes::class))];
         yield ['object_with_union', Type::object(DummyWithUnionProperties::class)];
         yield ['union_with_float', Type::union(Type::float(), Type::object(ClassicDummy::class))];
+        yield ['union_with_backed_enum_and_float', Type::union(Type::enum(DummyBackedEnum::class), Type::float())];
     }
 
     public function testDoNotSupportIntersectionType()

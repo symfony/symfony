@@ -545,6 +545,20 @@ class JsonStreamReaderTest extends TestCase
         }, '{"ratio":2}', Type::object(DummyWithScalarProperties::class));
     }
 
+    public function testReadIntegerAsFloat()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(1.0, $read), '1', Type::float());
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(1.0, $read), '1', Type::nullable(Type::float()));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(1.0, $read), '1', Type::union(Type::float(), Type::string()));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame([1.0, 2.5], $read), '[1, 2.5]', Type::list(Type::float()));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(['a' => 1.0, 'b' => null], $read), '{"a": 1, "b": null}', Type::dict(Type::nullable(Type::float())));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame([1.0], iterator_to_array($read)), '[1]', Type::iterable(Type::float()));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(1, $read), '1', Type::union(Type::float(), Type::int()));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame([1, 2.5], $read), '[1, 2.5]', Type::list(Type::union(Type::float(), Type::int())));
+    }
+
     public function testReadObjectWithNullableRepeatedObjects()
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir, $this->lazyGhostsDir);
@@ -805,6 +819,8 @@ class JsonStreamReaderTest extends TestCase
         $this->assertRead($reader, [DummyBackedEnum::ONE, 5], '[1, 5]', Type::list(Type::union(Type::enum(DummyBackedEnum::class), Type::int())));
         $this->assertRead($reader, fn (mixed $read) => $this->assertSame('zz', $read), '"zz"', Type::union(Type::enum(DummyBackedEnumWithInterface::class), Type::string()));
         $this->assertRead($reader, DummyOtherBackedEnum::THREE, '3', Type::union(Type::enum(DummyBackedEnum::class), Type::enum(DummyOtherBackedEnum::class)));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(5.0, $read), '5', Type::union(Type::enum(DummyBackedEnum::class), Type::float()));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(5, $read), '5', Type::union(Type::enum(DummyBackedEnum::class), Type::float(), Type::int()));
     }
 
     /**

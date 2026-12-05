@@ -39,6 +39,7 @@ use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
+use Symfony\Component\Messenger\Stamp\TrustStamp;
 use Symfony\Component\Messenger\Tests\Fixtures\DummyMessage;
 use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
@@ -752,6 +753,17 @@ class FailedMessagesRetryCommandTest extends TestCase
         $this->assertStringContainsString('[OK]', $tester->getDisplay());
     }
 
+    public function testSkipDoesNotTrustAMessageThatWasNotVerified()
+    {
+        $this->assertFalse(TrustStamp::isEnvelopeTrusted($this->skip(new Envelope(new \stdClass()))));
+        $this->assertFalse(TrustStamp::isEnvelopeTrusted($this->skip(new Envelope(new \stdClass(), [TrustStamp::untrusted()]))));
+    }
+
+    public function testSkipKeepsAVerifiedMessageTrusted()
+    {
+        $this->assertTrue(TrustStamp::isEnvelopeTrusted($this->skip(new Envelope(new \stdClass(), [TrustStamp::trusted()]))));
+    }
+
     #[RequiresPhpExtension('pcntl')]
     public function testRunStopsWhenSignalWasReceivedBeforeTheWorkerWasCreated()
     {
@@ -840,6 +852,30 @@ class FailedMessagesRetryCommandTest extends TestCase
         );
 
         return new CommandTester($command);
+    }
+
+    /**
+     * Returns the envelope that the failure transport holds once the given one, as received from it, is skipped.
+     */
+    private function skip(Envelope $envelope): Envelope
+    {
+        $receiver = $this->createMock(ListableReceiverInterface::class);
+        $receiver->expects($this->once())->method('find')->willReturn($envelope);
+
+        $failureTransport = new InMemoryTransport();
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new SendFailedMessageToFailureTransportListener(new ServiceLocator(['failure_receiver' => static fn () => $failureTransport])));
+
+        $command = new FailedMessagesRetryCommand('failure_receiver', new ServiceLocator(['failure_receiver' => static fn () => $receiver]), new MessageBus(), $dispatcher);
+
+        $tester = new CommandTester($command);
+        $tester->setInputs(['skip']);
+        $tester->execute(['id' => ['10']]);
+
+        $tester->assertCommandIsSuccessful();
+        $this->assertCount(1, $skipped = $failureTransport->get());
+
+        return $skipped[0];
     }
 
     private function createSignalableCommandTester(callable $onMessage): CommandTester

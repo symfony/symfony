@@ -18,6 +18,7 @@ use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -76,16 +77,18 @@ final class OctopushTransport extends AbstractTransport
             throw new TransportException('Could not reach the remote Octopush server.', $response, 0, $e);
         }
 
-        if (200 !== $statusCode) {
-            $error = $response->toArray(false);
-
-            throw new TransportException('Unable to send the SMS: '.$error['error_code'], $response);
+        try {
+            $result = $response->toArray(false);
+        } catch (DecodingExceptionInterface $e) {
+            throw new TransportException('Could not decode body to an array.', $response, 0, $e);
         }
 
-        $success = $response->toArray(false);
+        if (200 !== $statusCode || '000' !== ($result['error_code'] ?? '000') || !isset($result['ticket'])) {
+            throw new TransportException('Unable to send the SMS: '.($result['error_code'] ?? 'unknown error'), $response);
+        }
 
         $sentMessage = new SentMessage($message, (string) $this);
-        $sentMessage->setMessageId($success['ticket']);
+        $sentMessage->setMessageId($result['ticket']);
 
         return $sentMessage;
     }

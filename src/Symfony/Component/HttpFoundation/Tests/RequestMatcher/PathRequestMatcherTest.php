@@ -60,4 +60,15 @@ class PathRequestMatcherTest extends TestCase
         $this->assertTrue((new PathRequestMatcher('^/.*$'))->matches($request));
         $this->assertTrue((new PathRequestMatcher('^/admin/.*$'))->matches($request));
     }
+
+    public function testDoesNotMatchBeforeATrailingNewLine()
+    {
+        $matcher = new PathRequestMatcher('^/admin$');
+        $this->assertTrue($matcher->matches(Request::create('/admin')));
+        $this->assertFalse($matcher->matches(Request::create('/admin%0A')));
+
+        $matcher = new PathRequestMatcher('^/(?!admin$)');
+        $this->assertFalse($matcher->matches(Request::create('/admin')));
+        $this->assertTrue($matcher->matches(Request::create('/admin%0A')));
+    }
 }

@@ -35,7 +35,8 @@ class AttributesRequestMatcher implements RequestMatcherInterface
             if (!\is_string($attribute)) {
                 return false;
             }
-            if (!preg_match('{'.$regexp.'}', $attribute)) {
+            // "s" and "D" make "." and "$" read newlines the same way as the router
+            if (!preg_match('{'.$regexp.'}sD', $attribute)) {
                 return false;
             }
         }

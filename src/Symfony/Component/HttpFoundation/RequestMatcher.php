@@ -177,12 +177,13 @@ class RequestMatcher implements RequestMatcherInterface
             if (!\is_string($requestAttribute)) {
                 return false;
             }
-            if (!preg_match('{'.$pattern.'}', $requestAttribute)) {
+            // "s" and "D" make "." and "$" read newlines the same way as the router
+            if (!preg_match('{'.$pattern.'}sD', $requestAttribute)) {
                 return false;
             }
         }
 
-        if (null !== $this->path && !preg_match('{'.$this->path.'}s', rawurldecode($request->getPathInfo()))) {
+        if (null !== $this->path && !preg_match('{'.$this->path.'}sD', rawurldecode($request->getPathInfo()))) {
             return false;
         }
 

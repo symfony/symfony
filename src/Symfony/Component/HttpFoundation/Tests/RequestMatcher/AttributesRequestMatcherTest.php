@@ -40,4 +40,17 @@ class AttributesRequestMatcherTest extends TestCase
             'with-closure' => ['_controller', 'babar', false],
         ];
     }
+
+    public function testWithNewLines()
+    {
+        $request = Request::create('/');
+
+        $request->attributes->set('foo', "foo\n");
+        $matcher = new AttributesRequestMatcher(['foo' => '^foo$']);
+        $this->assertFalse($matcher->matches($request));
+
+        $request->attributes->set('foo', "foo\nbar");
+        $matcher = new AttributesRequestMatcher(['foo' => '^foo.*$']);
+        $this->assertTrue($matcher->matches($request));
+    }
 }

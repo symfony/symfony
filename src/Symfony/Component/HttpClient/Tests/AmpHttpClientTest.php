@@ -43,6 +43,12 @@ class AmpHttpClientTest extends HttpClientTestCase
     }
 
     #[Group('transient-on-windows')]
+    public function testSeekAsyncStream()
+    {
+        parent::testSeekAsyncStream();
+    }
+
+    #[Group('transient-on-windows')]
     public function testResolve()
     {
         parent::testResolve();

@@ -193,6 +193,33 @@ class InMemoryDataKeyStoreTest extends TestCase
         $this->assertSame(StoredDataKey::bindingFor($row->reference, 'user.email', $plaintext, 'new'), $row->binding);
     }
 
+    public function testAKeyBoundBy820IsOnlyBoundAgainWhenTheRewrapAcceptsIt()
+    {
+        $store = new InMemoryDataKeyStore([], 'default', 'app', 32, null, null, false, 'secret');
+        $plaintext = self::plaintextOf($store->current('user.email'));
+        $row = self::rowOf($store);
+        $row = new StoredDataKey($row->reference, $row->scope, $row->wrapped, $row->client, StoredDataKey::v1BindingFor($row->reference, $row->scope, $plaintext, 'secret'));
+        (new \ReflectionProperty($store, 'rows'))->setValue($store, [$row->reference => $row]);
+        $store->forget();
+
+        try {
+            $store->get($row->reference);
+            $this->fail('A key bound by 8.2.0 must not be read.');
+        } catch (DecryptionFailedException) {
+        }
+
+        try {
+            $store->rewrap($row, new DataKey($plaintext, $row->wrapped), 'default');
+            $this->fail('A key bound by 8.2.0 must not be rewrapped unless the rewrap accepts it.');
+        } catch (DecryptionFailedException) {
+        }
+
+        $store->rewrap($row, new DataKey($plaintext, $row->wrapped), 'default', true);
+
+        $this->assertSame(StoredDataKey::bindingFor($row->reference, 'user.email', $plaintext, 'secret'), self::rowOf($store)->binding);
+        $this->assertSame($plaintext, self::plaintextOf($store->get($row->reference)));
+    }
+
     public function testAMissingClientIsReportedLoudly()
     {
         $store = new InMemoryDataKeyStore(['aws' => new OpenSslKms(new InMemoryKeyLoader(['app' => str_repeat('k', 32)]))], 'typo');

@@ -348,7 +348,7 @@ class MessengerPass implements CompilerPassInterface
             return $handlers;
         }
 
-        $indexes = $priorities = $constraints = $keysById = $aliases = [];
+        $indexes = $priorities = $constraints = $keysById = $aliases = $serviceIds = [];
 
         foreach ($handlers as $i => [$definitionId, $options, $declaredPriority, $handlerConstraints]) {
             $serviceId = $handlerToOriginalServiceIdMapping[$definitionId];
@@ -366,6 +366,7 @@ class MessengerPass implements CompilerPassInterface
 
             if ($handlerConstraints) {
                 $constraints[$key] = $handlerConstraints;
+                $serviceIds[$key] = $serviceId;
             }
 
             $class = $container->getParameterBag()->resolveValue($this->getServiceClass($container, $serviceId));
@@ -375,6 +376,9 @@ class MessengerPass implements CompilerPassInterface
 
         // a service id always designates its own handlers, whatever class it shares a name with
         $aliases = $keysById + $aliases;
+
+        // a container alias designates the handlers of the service it points to
+        $aliases = $this->resolveAliasedTargets($container, $constraints, $keysById, $serviceIds) + $aliases;
 
         $this->checkTargetMethods($constraints, $aliases, $bus, $message);
 
@@ -620,15 +624,15 @@ class MessengerPass implements CompilerPassInterface
      */
     private function addTaggedMiddleware(ContainerBuilder $container, string $busId, array $middleware, array $tagged, array $taggedForAllBuses): array
     {
-        $items = $names = $constraints = $byId = $byClass = [];
+        $items = $names = $constraints = $serviceIds = $byId = $byClass = [];
         $insertAt = null;
 
         foreach ($middleware as $item) {
             $serviceId = $container->has('messenger.middleware.'.$item['id']) ? 'messenger.middleware.'.$item['id'] : $item['id'];
 
             // tags are on definitions, so a middleware configured through an alias is compared by the definition it points to
-            for ($definitionId = $serviceId, $seen = []; $container->hasAlias($definitionId) && !isset($seen[$definitionId]); $seen[$definitionId] = true) {
-                $definitionId = (string) $container->getAlias($definitionId);
+            for ($definitionId = $serviceId, $seen = []; $container->hasAlias($definitionId) && !isset($seen[$definitionId]); $definitionId = (string) $container->getAlias($definitionId)) {
+                $seen[$definitionId] = true;
             }
 
             if (isset($tagged[$definitionId])) {
@@ -664,6 +668,7 @@ class MessengerPass implements CompilerPassInterface
 
             if ($serviceConstraints) {
                 $constraints[$key] = $serviceConstraints;
+                $serviceIds[$key] = $serviceId;
             }
 
             $names[$key] = [$serviceId];
@@ -682,12 +687,62 @@ class MessengerPass implements CompilerPassInterface
         }
 
         try {
-            $sorted = BeforeAfterSorter::sort($seed, $constraints, $byId + $byClass);
+            $sorted = BeforeAfterSorter::sort($seed, $constraints, $byId + $this->resolveAliasedTargets($container, $constraints, $byId, $serviceIds) + $byClass);
         } catch (InvalidArgumentException $e) {
             throw new RuntimeException(\sprintf('Cannot order the middleware of bus "%s": ', $busId).lcfirst($e->getMessage()), 0, $e);
         }
 
         return array_map(static fn ($key) => $items[$key], $sorted);
+    }
+
+    /**
+     * Makes each target that is a container alias designate what the service it points to designates.
+     *
+     * @param array<string, array{before?: list<string>, after?: list<string>}> $constraints
+     * @param array<string, list<string>>                                       $keysById
+     * @param array<string, string>                                             $serviceIds  The service id of each constrained key
+     *
+     * @return array<string, list<string>>
+     */
+    private function resolveAliasedTargets(ContainerBuilder $container, array $constraints, array $keysById, array $serviceIds): array
+    {
+        $aliases = [];
+
+        foreach ($constraints as $key => $constraint) {
+            foreach ($constraint as $direction => $targets) {
+                foreach ($targets as $target) {
+                    $service = false === ($i = strrpos($target, '::')) ? $target : substr($target, 0, $i);
+
+                    if (!$container->hasAlias($service)) {
+                        continue;
+                    }
+
+                    if (($alias = $container->getAlias($service))->isDeprecated() && !$container->getDefinition($serviceIds[$key])->isDeprecated()) {
+                        $deprecation = $alias->getDeprecation($service);
+                        trigger_deprecation($deprecation['package'], $deprecation['version'], rtrim($deprecation['message'], '. ').'. It is being referenced by the "%s" constraint of the "%s" service.', $direction, $serviceIds[$key]);
+                    }
+
+                    $id = $service;
+                    $seen = [];
+                    while ($container->hasAlias($id) && !isset($seen[$id])) {
+                        $seen[$id] = true;
+                        $id = (string) $container->getAlias($id);
+                    }
+
+                    if (!isset($keysById[$id])) {
+                        continue;
+                    }
+
+                    $aliases[$service] = $keysById[$id];
+
+                    if (false !== $i && isset($keysById[$id.substr($target, $i)])) {
+                        $aliases[$target] = $keysById[$id.substr($target, $i)];
+                    }
+                }
+            }
+        }
+
+        return $aliases;
     }
 
     private function registerBusMiddleware(ContainerBuilder $container, string $busId, array $middlewareCollection): void

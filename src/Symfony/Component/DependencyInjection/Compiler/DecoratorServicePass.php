@@ -239,6 +239,33 @@ class DecoratorServicePass extends AbstractRecursivePass
                 continue;
             }
 
+            // a container alias designates the decorator it points to
+            foreach ($constraints as $id => $constraint) {
+                foreach ($constraint as $direction => $targets) {
+                    foreach ($targets as $target) {
+                        if (!$container->hasAlias($target)) {
+                            continue;
+                        }
+
+                        if (($alias = $container->getAlias($target))->isDeprecated() && !$container->getDefinition($id)->isDeprecated()) {
+                            $deprecation = $alias->getDeprecation($target);
+                            trigger_deprecation($deprecation['package'], $deprecation['version'], rtrim($deprecation['message'], '. ').'. It is being referenced by the "%s" constraint of the "%s" service.', $direction, $id);
+                        }
+
+                        $targetId = $target;
+                        $seen = [];
+                        while ($container->hasAlias($targetId) && !isset($seen[$targetId])) {
+                            $seen[$targetId] = true;
+                            $targetId = (string) $container->getAlias($targetId);
+                        }
+
+                        if (isset($keysById[$targetId])) {
+                            $aliases[$target] = $keysById[$targetId];
+                        }
+                    }
+                }
+            }
+
             try {
                 $sorted = BeforeAfterSorter::sortWithPriorities($groupPriorities, $constraints, $keysById + $aliases, 'within', 'around');
             } catch (InvalidArgumentException $e) {

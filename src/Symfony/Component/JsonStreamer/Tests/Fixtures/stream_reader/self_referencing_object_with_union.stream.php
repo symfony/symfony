@@ -79,7 +79,7 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $transf
     };
     $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion'] = static function ($stream, $offset, $length, $data, $nested) use (&$validators) {
         if ($data instanceof \stdClass) {
-            foreach (\Symfony\Component\JsonStreamer\Read\Splitter::splitDict($stream, $offset, $length, $nested) as $k => $v) {
+            foreach (\Symfony\Component\JsonStreamer\Read\Splitter::splitDict($stream, $offset, $length, $nested) ?? [] as $k => $v) {
                 match ($k) {
                     'value' => $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion|list<Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion>|null']($stream, $v[0], $v[1], $data->{$k} ?? null, $v[2]),
                     default => null,
@@ -99,7 +99,7 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $transf
     };
     $validators['list<Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion>'] = static function ($stream, $offset, $length, $data, $nested) use (&$validators) {
         if (\is_array($data)) {
-            foreach (\Symfony\Component\JsonStreamer\Read\Splitter::splitList($stream, $offset, $length, $nested) as $k => $v) {
+            foreach (\Symfony\Component\JsonStreamer\Read\Splitter::splitList($stream, $offset, $length, $nested) ?? [] as $k => $v) {
                 $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion']($stream, $v[0], $v[1], \is_array($data) ? ($data[$k] ?? null) : ($data->{$k} ?? null), $v[2]);
             }
         }

@@ -75,13 +75,13 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $transf
     };
     $validators['list<int>'] = static function ($stream, $offset, $length, $data, $nested) use (&$validators) {
         if (\is_array($data)) {
-            foreach (\Symfony\Component\JsonStreamer\Read\Splitter::splitList($stream, $offset, $length, $nested) as $k => $v) {
+            foreach (\Symfony\Component\JsonStreamer\Read\Splitter::splitList($stream, $offset, $length, $nested) ?? [] as $k => $v) {
             }
         }
     };
     $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy'] = static function ($stream, $offset, $length, $data, $nested) use (&$validators) {
         if ($data instanceof \stdClass) {
-            foreach (\Symfony\Component\JsonStreamer\Read\Splitter::splitDict($stream, $offset, $length, $nested) as $k => $v) {
+            foreach (\Symfony\Component\JsonStreamer\Read\Splitter::splitDict($stream, $offset, $length, $nested) ?? [] as $k => $v) {
             }
         }
     };

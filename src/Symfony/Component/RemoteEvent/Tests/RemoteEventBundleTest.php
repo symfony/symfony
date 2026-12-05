@@ -17,6 +17,8 @@ use Symfony\Component\DependencyInjection\Kernel\AbstractKernel;
 use Symfony\Component\DependencyInjection\Kernel\KernelTrait;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\RemoteEvent\Attribute\AsRemoteEventConsumer;
+use Symfony\Component\RemoteEvent\Consumer\ConsumerInterface;
 use Symfony\Component\RemoteEvent\Messenger\ConsumeRemoteEventHandler;
 use Symfony\Component\RemoteEvent\Messenger\ConsumeRemoteEventMessage;
 use Symfony\Component\RemoteEvent\RemoteEvent;
@@ -34,6 +36,7 @@ class RemoteEventBundleTest extends TestCase
 
     protected function tearDown(): void
     {
+        PriorityTrackingConsumer::$order = [];
         (new Filesystem())->remove($this->varDir);
     }
 
@@ -50,6 +53,16 @@ class RemoteEventBundleTest extends TestCase
         $handler(new ConsumeRemoteEventMessage('test', $event));
 
         $this->assertSame([$event], $container->get('test.consumer')->events);
+        $this->assertSame([$event], $container->get('test.consumer.default_1')->events);
+        $this->assertSame([$event], $container->get('test.consumer.default_2')->events);
+        $this->assertSame([$event], $container->get('test.consumer.high')->events);
+        $this->assertSame([$event], $container->get('test.consumer.low')->events);
+        $this->assertSame(['high', 'default_1', 'default_2', 'low'], PriorityTrackingConsumer::$order);
+
+        $otherEvent = new RemoteEvent('other_name', 'other_id', ['payload']);
+        $handler(new ConsumeRemoteEventMessage('other', $otherEvent));
+
+        $this->assertSame([$event, $otherEvent], $container->get('test.consumer.low')->events);
     }
 
     public function testTheHandlerIsNotRegisteredWhenDisabled()
@@ -84,7 +97,62 @@ class TestRemoteEventKernel extends AbstractKernel
     {
         $container->services()
             ->set('test.consumer', TestConsumer::class)->autoconfigure()->public()
+            ->set('test.consumer.low', LowPriorityTestConsumer::class)->autoconfigure()->public()
+            ->set('test.consumer.default_1', FirstDefaultPriorityTestConsumer::class)->autoconfigure()->public()
+            ->set('test.consumer.default_2', SecondDefaultPriorityTestConsumer::class)->autoconfigure()->public()
+            ->set('test.consumer.high', HighPriorityTestConsumer::class)->autoconfigure()->public()
             ->alias('test.remote_event.messenger.handler', 'remote_event.messenger.handler')->public()
         ;
+    }
+}
+
+abstract class PriorityTrackingConsumer implements ConsumerInterface
+{
+    public static array $order = [];
+    public array $events = [];
+
+    abstract protected function getLabel(): string;
+
+    public function consume(RemoteEvent $event): void
+    {
+        self::$order[] = $this->getLabel();
+        $this->events[] = $event;
+    }
+}
+
+#[AsRemoteEventConsumer('test', priority: 10)]
+class HighPriorityTestConsumer extends PriorityTrackingConsumer
+{
+    protected function getLabel(): string
+    {
+        return 'high';
+    }
+}
+
+#[AsRemoteEventConsumer('test')]
+class FirstDefaultPriorityTestConsumer extends PriorityTrackingConsumer
+{
+    protected function getLabel(): string
+    {
+        return 'default_1';
+    }
+}
+
+#[AsRemoteEventConsumer('test')]
+class SecondDefaultPriorityTestConsumer extends PriorityTrackingConsumer
+{
+    protected function getLabel(): string
+    {
+        return 'default_2';
+    }
+}
+
+#[AsRemoteEventConsumer('test', priority: -10)]
+#[AsRemoteEventConsumer('other')]
+class LowPriorityTestConsumer extends PriorityTrackingConsumer
+{
+    protected function getLabel(): string
+    {
+        return 'low';
     }
 }

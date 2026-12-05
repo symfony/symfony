@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by MohannadElemary at 2026-12-05T09:27:10Z
+
+Done, thanks! The dumper now infers the list from `acceptAndWrap()` and the `_json_schema_accepts_list` hint is gone. `acceptAndWrap()` records the wrapped types in a `wraps_scalars_into_list` attribute, like `wraps_arrays_into`, but up to you if you'd rather name it differently.
+
+I dropped `int` too, so `{429: 500}` is rejected again, and the list of code/methods objects stays rejected. Added tests for `limiters: [a, b]` and `delete_cookies: [foo, bar]`.

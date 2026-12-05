@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `extra.curl_pipelining` option to `CurlHttpClient` to configure HTTP multiplexing
+
 8.2
 ---
 

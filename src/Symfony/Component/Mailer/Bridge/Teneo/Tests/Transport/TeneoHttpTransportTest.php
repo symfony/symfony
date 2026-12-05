@@ -192,7 +192,7 @@ class TeneoHttpTransportTest extends TestCase
     public function testALoginWithoutAMailClassIsRefused(string $login)
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('The Teneo mail class cannot be derived from the login, set the "mailclass" option.');
+        $this->expectExceptionMessage('The Teneo mail class cannot be derived from the login, which must look like "mailclass-<name>@<host>".');
 
         new TeneoHttpTransport($login, 'PASSWORD');
     }

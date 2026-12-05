@@ -78,16 +78,6 @@ class TeneoTransportFactoryTest extends AbstractTransportFactoryTestCase
         ];
 
         yield [
-            new Dsn('teneo+https', 'default', self::LOGIN, self::PASSWORD, null, ['mailclass' => 'billing']),
-            new TeneoHttpTransport(self::LOGIN, self::PASSWORD, 'billing', new MockHttpClient(), null, $logger),
-        ];
-
-        yield [
-            new Dsn('teneo+https', 'default', 'orders', self::PASSWORD, null, ['mailclass' => 'billing']),
-            new TeneoHttpTransport(self::LOGIN, self::PASSWORD, 'billing', new MockHttpClient(), null, $logger),
-        ];
-
-        yield [
             new Dsn('teneo+https', 'example.com', 'orders', self::PASSWORD, 8080),
             (new TeneoHttpTransport(self::LOGIN, self::PASSWORD, 'orders', new MockHttpClient(), null, $logger))->setHost('example.com')->setPort(8080),
         ];
@@ -134,17 +124,10 @@ class TeneoTransportFactoryTest extends AbstractTransportFactoryTestCase
         $this->assertEquals(new TeneoHttpTransport(self::LOGIN, 'pass', null, new MockHttpClient(), null, new NullLogger()), $this->getFactory()->create($dsn));
     }
 
-    public function testTheMailClassOptionIsReadFromTheDsn()
-    {
-        $dsn = Dsn::fromString('teneo+https://other%40example.org:pass@default?mailclass=orders');
-
-        $this->assertEquals(new TeneoHttpTransport('other@example.org', 'pass', 'orders', new MockHttpClient(), null, new NullLogger()), $this->getFactory()->create($dsn));
-    }
-
     public function testAHttpsLoginWithoutAMailClassIsRefused()
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('The Teneo mail class cannot be derived from the login, set the "mailclass" option.');
+        $this->expectExceptionMessage('The Teneo mail class cannot be derived from the login, which must look like "mailclass-<name>@<host>".');
 
         $this->getFactory()->create(new Dsn('teneo+https', 'default', 'other@example.org', self::PASSWORD));
     }

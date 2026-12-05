@@ -29,7 +29,7 @@ final class TeneoTransportFactory extends AbstractTransportFactory
             $user = $this->getUser($dsn);
             $password = $this->getPassword($dsn);
             $host = 'default' === $dsn->getHost() ? null : $dsn->getHost();
-            $mailClass = $dsn->getOption('mailclass') ?? (str_contains($user, '@') ? null : $user);
+            $mailClass = str_contains($user, '@') ? null : $user;
 
             return (new TeneoHttpTransport($this->getLogin($user), $password, $mailClass, $this->client, $this->dispatcher, $this->logger))->setHost($host)->setPort($dsn->getPort());
         }

@@ -49,7 +49,7 @@ final class TeneoHttpTransport extends AbstractHttpTransport
     ) {
         parent::__construct($client, $dispatcher, $logger);
 
-        $this->mailClass = $mailClass ?? self::mailClassOf($username) ?? throw new InvalidArgumentException('The Teneo mail class cannot be derived from the login, set the "mailclass" option.');
+        $this->mailClass = $mailClass ?? self::mailClassOf($username) ?? throw new InvalidArgumentException('The Teneo mail class cannot be derived from the login, which must look like "mailclass-<name>@<host>".');
     }
 
     public function __toString(): string

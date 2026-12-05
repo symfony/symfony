@@ -47,12 +47,7 @@ to the relay over HTTPS.
 
 Every message sent over HTTPS needs a mail class, which is the name of the relay
 account. It is taken from the DSN user, either the short name or the part between
-`mailclass-` and `@` of the full login. It can be set explicitly with the
-`mailclass` option, which wins over the login:
-
-```env
-MAILER_DSN=teneo+https://RELAY_ACCOUNT:PASSWORD@default?mailclass=orders
-```
+`mailclass-` and `@` of the full login.
 
 Teneo has no open and click tracking. Templates and batches of messages of the
 Submission API are not used by this bridge.

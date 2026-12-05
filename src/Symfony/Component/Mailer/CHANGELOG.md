@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `mailer.envelope.recipients_env` option for an optional recipient override from an environment variable
+
 8.2
 ---
 

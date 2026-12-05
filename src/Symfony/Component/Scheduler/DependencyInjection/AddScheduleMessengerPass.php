@@ -13,6 +13,7 @@ namespace Symfony\Component\Scheduler\DependencyInjection;
 
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Input\StringInput;
 use Symfony\Component\Console\Messenger\RunCommandMessage;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -26,6 +27,8 @@ use Symfony\Component\Messenger\Message\RedispatchMessage;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\StampInterface;
 use Symfony\Component\Messenger\Transport\TransportInterface;
+use Symfony\Component\Process\Messenger\RunProcessMessage;
+use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Scheduler\Messenger\ServiceCallMessage;
 use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\Schedule;
@@ -108,6 +111,17 @@ class AddScheduleMessengerPass implements CompilerPassInterface
                     }
                 }
 
+                $isolated = $tagAttributes['isolated'] ?? false;
+                $timeout = $tagAttributes['timeout'] ?? null;
+
+                if (null !== $timeout && !$isolated) {
+                    throw new InvalidArgumentException(\sprintf('Invalid task service "%s": option "timeout" requires option "isolated" to be true, as a command cannot be interrupted while it runs in the worker consuming the schedule.', $serviceId));
+                }
+
+                if (null !== $timeout && $timeout <= 0) {
+                    throw new InvalidArgumentException(\sprintf('Invalid task service "%s": option "timeout" must be a positive number of seconds, or null to let the command run to completion.', $serviceId));
+                }
+
                 $serviceDefinition = $container->getDefinition($serviceId);
 
                 $commandTags = $serviceDefinition->getTag('console.command');
@@ -148,8 +162,28 @@ class AddScheduleMessengerPass implements CompilerPassInterface
                     } else {
                         $input = $commandName.('' !== $arguments ? " $arguments" : '');
                     }
-                    $message = new Definition(RunCommandMessage::class, [$input]);
+                    if ($isolated) {
+                        if (!class_exists(RunProcessMessage::class)) {
+                            throw new LogicException(\sprintf('Running task "%s" in a separate process requires the Process component. Try running "composer require symfony/process".', $serviceId));
+                        }
+
+                        // the binary is looked up in the worker consuming the schedule, not when the container is compiled
+                        $php = (new Definition('string'))
+                            ->setFactory([new Definition(PhpExecutableFinder::class), 'find'])
+                            ->setArguments([false]);
+
+                        $message = new Definition(RunProcessMessage::class, [
+                            '$command' => [$php, '%kernel.project_dir%/bin/console', ...(new StringInput($input))->getRawTokens()],
+                            '$timeout' => $timeout,
+                        ]);
+                    } else {
+                        $message = new Definition(RunCommandMessage::class, [$input]);
+                    }
                 } else {
+                    if ($isolated) {
+                        throw new InvalidArgumentException(\sprintf('Invalid task service "%s": option "isolated" is only supported on console commands, as a service call has no process of its own to run in.', $serviceId));
+                    }
+
                     $r = $container->getReflectionClass($serviceDefinition->getClass(), false);
 
                     if ($r && !$r->hasMethod($method) && !$r->hasMethod('__call')) {

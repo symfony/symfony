@@ -33,6 +33,7 @@
         "symfony/event-dispatcher": "^7.4|^8.0",
         "symfony/lock": "^7.4|^8.0",
         "symfony/messenger": "^8.2",
+        "symfony/process": "^7.4|^8.0",
         "symfony/serializer": "^7.4|^8.0"
     },
     "conflict": {
@@ -41,7 +42,8 @@
         "symfony/config": "<8.2",
         "symfony/console": "<8.2",
         "symfony/dependency-injection": "<8.2",
-        "symfony/messenger": "<8.2"
+        "symfony/messenger": "<8.2",
+        "symfony/process": "<7.4"
     },
     "autoload": {
         "psr-4": { "Symfony\\Component\\Scheduler\\": "" },

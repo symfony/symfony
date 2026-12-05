@@ -18,6 +18,8 @@ use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Types\ConversionException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Doctrine\Types\UuidType;
 use Symfony\Component\Uid\AbstractUid;
@@ -127,8 +129,12 @@ final class UuidTypeTest extends TestCase
         $this->assertSame($uuid, $this->type->convertToPHPValue($uuid, new SQLitePlatform()));
     }
 
-    public function testGetName()
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testLegacyGetName()
     {
+        $this->expectUserDeprecationMessage('Since symfony/doctrine-bridge 8.3: Method "Symfony\Bridge\Doctrine\Types\UuidType::getName()" is deprecated, use the "Symfony\Bridge\Doctrine\Types\UuidType::NAME" constant instead.');
+
         $this->assertEquals('uuid', $this->type->getName());
     }
 

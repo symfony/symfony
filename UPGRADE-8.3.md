@@ -29,6 +29,24 @@ Cache
    Since the table only contains cached data, you can also drop it: the adapter creates it again on the next save.
    Tables on MySQL, Oracle and SQLite can be kept as they are, since their columns can store timestamps until 2106 at least.
 
+DoctrineBridge
+--------------
+
+ * Deprecate the `getName()` methods of `UuidType`, `UlidType`, `DatePointType`, `DayPointType` and `TimePointType`,
+   use their `NAME` constants instead
+
+   *Before*
+   ```php
+   use Symfony\Bridge\Doctrine\Types\UuidType;
+
+   $name = (new UuidType())->getName();
+   ```
+
+   *After*
+   ```php
+   $name = UuidType::NAME;
+   ```
+
 ErrorHandler
 ------------
 

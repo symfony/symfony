@@ -45,7 +45,7 @@ class Connection
         'claim_interval' => 60000, // Interval by which pending/abandoned messages should be checked
         'lazy' => false,
         'auth' => null,
-        'serializer' => 1, // see \Redis::SERIALIZER_PHP,
+        'serializer' => 0, // see \Redis::SERIALIZER_NONE: another serializer makes the extension unserialize every field of the entries it reads
         'sentinel' => null, // String, master to look for (optional, default is NULL meaning Sentinel support is disabled)
         'timeout' => 0.0, // Float, value in seconds (optional, default is 0 meaning unlimited)
         'read_timeout' => 0.0, //  Float, value in seconds (optional, default is 0 meaning unlimited)

@@ -15,16 +15,21 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\ArgumentResolver\ValueResolver\BackedEnumValueResolver;
 use Symfony\Component\Console\ArgumentResolver\ValueResolver\BuiltinTypeValueResolver;
 use Symfony\Component\Console\ArgumentResolver\ValueResolver\DateTimeValueResolver;
+use Symfony\Component\Console\ArgumentResolver\ValueResolver\InputFileValueResolver;
 use Symfony\Component\Console\ArgumentResolver\ValueResolver\MapInputValueResolver;
+use Symfony\Component\Console\ArgumentResolver\ValueResolver\UidValueResolver;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\MapInput;
 use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Attribute\Reflection\ReflectionMember;
 use Symfony\Component\Console\Exception\InputValidationFailedException;
 use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Input\File\InputFile;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputDefinition;
 use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Uid\Ulid;
+use Symfony\Component\Uid\UuidV7;
 use Symfony\Component\Validator\Validation;
 
 class MapInputValueResolverTest extends TestCase
@@ -123,6 +128,65 @@ class MapInputValueResolverTest extends TestCase
         $this->assertInstanceOf(\DateTimeImmutable::class, $result[0]->createdAt);
         $this->assertSame('2024-01-15', $result[0]->createdAt->format('Y-m-d'));
         $this->assertSame(DummyStatus::Active, $result[0]->status);
+    }
+
+    public function testResolvesUid()
+    {
+        $resolver = new MapInputValueResolver(new BuiltinTypeValueResolver(), new BackedEnumValueResolver(), new DateTimeValueResolver(), null, null, new UidValueResolver());
+
+        $input = new ArrayInput([
+            'id' => '019a4bd4-a1e5-7c3f-9d2e-2f6a8b1c3d4e',
+            '--ref' => '01JBJ1H0FCGQW2YDNKD9GAV9V5',
+        ], new InputDefinition([
+            new InputArgument('id'),
+            new InputOption('ref', null, InputOption::VALUE_REQUIRED),
+        ]));
+
+        $command = new class {
+            public function __invoke(
+                #[MapInput]
+                DummyInputWithUid $input,
+            ) {
+            }
+        };
+        $reflection = new \ReflectionMethod($command, '__invoke');
+        $parameter = $reflection->getParameters()[0];
+        $member = new ReflectionMember($parameter);
+
+        $result = $resolver->resolve('input', $input, $member);
+
+        $this->assertCount(1, $result);
+        $this->assertInstanceOf(DummyInputWithUid::class, $result[0]);
+        $this->assertInstanceOf(UuidV7::class, $result[0]->id);
+        $this->assertTrue($result[0]->id->equals(UuidV7::fromString('019a4bd4-a1e5-7c3f-9d2e-2f6a8b1c3d4e')));
+        $this->assertInstanceOf(Ulid::class, $result[0]->ref);
+        $this->assertTrue($result[0]->ref->equals(Ulid::fromString('01JBJ1H0FCGQW2YDNKD9GAV9V5')));
+    }
+
+    public function testResolvesInputFile()
+    {
+        $resolver = new MapInputValueResolver(new BuiltinTypeValueResolver(), new BackedEnumValueResolver(), new DateTimeValueResolver(), null, new InputFileValueResolver());
+
+        $input = new ArrayInput(['file' => __FILE__], new InputDefinition([
+            new InputArgument('file'),
+        ]));
+
+        $command = new class {
+            public function __invoke(
+                #[MapInput]
+                DummyInputWithInputFile $input,
+            ) {
+            }
+        };
+        $reflection = new \ReflectionMethod($command, '__invoke');
+        $parameter = $reflection->getParameters()[0];
+        $member = new ReflectionMember($parameter);
+
+        $result = $resolver->resolve('input', $input, $member);
+
+        $this->assertCount(1, $result);
+        $this->assertInstanceOf(InputFile::class, $result[0]->file);
+        $this->assertSame(__FILE__, $result[0]->file->getPathname());
     }
 
     public function testValidationPassesWithValidInput()
@@ -275,6 +339,21 @@ class DummyInputWithDateTimeAndEnum
 
     #[Option]
     public DummyStatus $status = DummyStatus::Pending;
+}
+
+class DummyInputWithUid
+{
+    #[Argument]
+    public UuidV7 $id;
+
+    #[Option]
+    public ?Ulid $ref = null;
+}
+
+class DummyInputWithInputFile
+{
+    #[Argument]
+    public InputFile $file;
 }
 
 enum DummyStatus: string

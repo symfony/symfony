@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-05T07:04:29Z
+
+This is fine as a bug fix on 7.4 to me. The built-in `uuid` and `ulid` types don't change: `Uuid::fromString()` and `Ulid::fromString()` accept any 128-bit value. Only custom types bound to a version class like `UuidV7` are affected. For them, `find(Uuid::v4())` now throws a `ConversionException` instead of returning `null`. A string id already throws the same way, and `EntityValueResolver` still turns it into a 404.

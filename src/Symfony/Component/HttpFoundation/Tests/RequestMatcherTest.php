@@ -171,12 +171,16 @@ class RequestMatcherTest extends TestCase
         $this->assertFalse($matcher->matches($request));
     }
 
-    public function testPathStillMatchesBeforeATrailingNewLine()
+    public function testPathDoesNotMatchBeforeATrailingNewLine()
     {
         $matcher = new RequestMatcher();
 
         $matcher->matchPath('^/admin$');
         $this->assertTrue($matcher->matches(Request::create('/admin')));
+        $this->assertFalse($matcher->matches(Request::create('/admin%0A')));
+
+        $matcher->matchPath('^/(?!admin$)');
+        $this->assertFalse($matcher->matches(Request::create('/admin')));
         $this->assertTrue($matcher->matches(Request::create('/admin%0A')));
     }
 
@@ -198,6 +202,20 @@ class RequestMatcherTest extends TestCase
 
         $matcher->matchAttribute('foo', 'babar');
         $this->assertFalse($matcher->matches($request));
+    }
+
+    public function testAttributesWithNewLines()
+    {
+        $matcher = new RequestMatcher();
+        $request = Request::create('/');
+
+        $request->attributes->set('foo', "foo\n");
+        $matcher->matchAttribute('foo', '^foo$');
+        $this->assertFalse($matcher->matches($request));
+
+        $request->attributes->set('foo', "foo\nbar");
+        $matcher->matchAttribute('foo', '^foo.*$');
+        $this->assertTrue($matcher->matches($request));
     }
 
     public function testAttributesWithClosure()

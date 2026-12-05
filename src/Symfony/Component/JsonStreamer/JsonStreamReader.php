@@ -74,8 +74,9 @@ final class JsonStreamReader implements StreamReaderInterface
      */
     public static function create(array $valueTransformers = [], ?string $streamReadersDir = null, ?string $lazyGhostsDir = null): self
     {
-        $streamReadersDir ??= sys_get_temp_dir().'/json_streamer/read';
-        $lazyGhostsDir ??= sys_get_temp_dir().'/json_streamer/lazy_ghost';
+        $cacheDir = sys_get_temp_dir().'/json_streamer_'.hash('xxh128', __DIR__);
+        $streamReadersDir ??= $cacheDir.'/read';
+        $lazyGhostsDir ??= $cacheDir.'/lazy_ghost';
         $valueTransformers += [
             'json_streamer.value_transformer.string_to_date_time' => new StringToDateTimeValueTransformer(),
         ];

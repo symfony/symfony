@@ -163,7 +163,7 @@ final class JsonCrawler implements JsonCrawlerInterface
     private function evaluate(JsonPath $query, bool $wholeDocument = false): array
     {
         try {
-            $tokens = JsonPathTokenizer::tokenize($query);
+            $this->validateBrackets($tokens = JsonPathTokenizer::tokenize($query));
 
             if ($wholeDocument || !\is_resource($this->raw)) {
                 return $this->evaluateTokensOnDecodedData($tokens, $this->getDocument());
@@ -661,8 +661,10 @@ final class JsonCrawler implements JsonCrawlerInterface
         }
 
         if ($validate && !$this->parsedFilterExpressions[$expr]['validated']) {
+            $parsed = $this->parsedFilterExpressions[$expr];
             $this->validateFilterExpression($expr);
-            $this->parsedFilterExpressions[$expr]['validated'] = true;
+            // validating the filters nested in this one may have emptied the cache
+            $this->parsedFilterExpressions[$expr] = ['validated' => true] + $parsed;
         }
 
         return $this->parsedFilterExpressions[$expr]['expression'];
@@ -1140,11 +1142,6 @@ final class JsonCrawler implements JsonCrawlerInterface
         }
     }
 
-    private function isNonSingularRelativeQuery(string $expr): bool
-    {
-        return preg_match('/@\[.*,.*]/', $expr) || '@.*' === $expr || preg_match('/@\[.*:.*]/', $expr);
-    }
-
     /**
      * A singular query is made of a leading "@" or "$" followed by name and index selectors only.
      *
@@ -1347,17 +1344,18 @@ final class JsonCrawler implements JsonCrawlerInterface
                 }
 
                 foreach ([$left, $right] as $operand) {
-                    if (str_starts_with($operand, '$') && $this->isNonSingularQuery($operand) || str_starts_with($operand, '@') && !$this->isSingularQuery($operand)) {
+                    if ((str_starts_with($operand, '@') || str_starts_with($operand, '$')) && !$this->isSingularQuery($operand)) {
                         throw new JsonCrawlerException($operand, 'non-singular query is not comparable');
                     }
-                }
 
-                $this->validateFunctionArguments($left);
-                $this->validateFunctionArguments($right);
+                    $this->validateOperand($operand);
+                }
 
                 return;
             }
         }
+
+        $this->validateOperand($expr);
     }
 
     /**
@@ -1370,20 +1368,45 @@ final class JsonCrawler implements JsonCrawlerInterface
             || preg_match('/^(?:\'(?:[^\'\\\\]|\\\\.)*+\'|"(?:[^"\\\\]|\\\\.)*+"|[@$].*|[a-z][a-z\d_]*\(.*\))$/s', $operand);
     }
 
-    private function validateFunctionArguments(string $expr): void
+    private function validateOperand(string $expr): void
     {
+        $expr = trim($expr);
+        $this->chargeNodeBudget(1 + intdiv(\strlen($expr), self::QUERY_BYTES_PER_NODE));
+
+        if (str_starts_with($expr, '@') || str_starts_with($expr, '$')) {
+            $this->validateBrackets(JsonPathTokenizer::tokenize(new JsonPath('$'.substr($expr, 1))));
+
+            return;
+        }
+
         // is there a function call?
-        if (!preg_match('/^(\w+)\((.*)\)$/', trim($expr), $matches)) {
+        if (!preg_match('/^(\w+)\((.*)\)$/', $expr, $matches)) {
             return;
         }
 
-        if (!\in_array($functionName = $matches[1], self::SINGULAR_ARGUMENT_FUNCTIONS, true)) {
-            return;
+        if (!isset(self::RFC9535_FUNCTIONS[$functionName = $matches[1]])) {
+            throw new JsonCrawlerException($expr, \sprintf('invalid function "%s"', $functionName));
         }
 
-        $arg = trim($matches[2]);
-        if (str_starts_with($arg, '@') && $this->isNonSingularRelativeQuery($arg)) {
-            throw new JsonCrawlerException($arg, \sprintf('non-singular query is not allowed as argument to "%s" function', $functionName));
+        foreach (JsonPathUtils::parseCommaSeparatedValues($matches[2]) as $arg) {
+            if (\in_array($functionName, self::SINGULAR_ARGUMENT_FUNCTIONS, true) && (str_starts_with($arg, '@') || str_starts_with($arg, '$')) && !$this->isSingularQuery($arg)) {
+                throw new JsonCrawlerException($arg, \sprintf('non-singular query is not allowed as argument to "%s" function', $functionName));
+            }
+
+            $this->validateOperand($arg);
+        }
+    }
+
+    /**
+     * @param JsonPathToken[] $tokens
+     */
+    private function validateBrackets(array $tokens): void
+    {
+        // RFC 9535 requires the selectors to be checked whatever the value they would be applied to
+        foreach ($tokens as $token) {
+            if (TokenType::Bracket === $token->type) {
+                $this->evaluateBracket($token->value, []);
+            }
         }
     }
 

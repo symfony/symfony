@@ -6,6 +6,7 @@ CHANGELOG
 
  * Include container-discovered PHP translation calls when passing a bundle or directory to `translation:extract` or `debug:translation`
  * Add `TranslatableMoney` to format an amount in a given currency with the locale of the translation
+ * Add support for dumping XLIFF 2.1 and 2.2 files
 
 8.2
 ---

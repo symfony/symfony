@@ -150,6 +150,33 @@ class SortFirewallListenersPass implements CompilerPassInterface
             return $listeners;
         }
 
+        // a container alias designates the listener it points to
+        foreach ($constraints as $key => $constraint) {
+            foreach ($constraint as $direction => $targets) {
+                foreach ($targets as $target) {
+                    if (!$container->hasAlias($target)) {
+                        continue;
+                    }
+
+                    if (($alias = $container->getAlias($target))->isDeprecated() && !$container->getDefinition($listenerId = (string) $references[$key])->isDeprecated()) {
+                        $deprecation = $alias->getDeprecation($target);
+                        trigger_deprecation($deprecation['package'], $deprecation['version'], rtrim($deprecation['message'], '. ').'. It is being referenced by the "%s" constraint of the "%s" service.', $direction, $listenerId);
+                    }
+
+                    $id = $target;
+                    $seen = [];
+                    while ($container->hasAlias($id) && !isset($seen[$id])) {
+                        $seen[$id] = true;
+                        $id = (string) $container->getAlias($id);
+                    }
+
+                    if (isset($keysById[$id])) {
+                        $aliases[$target] = $keysById[$id];
+                    }
+                }
+            }
+        }
+
         try {
             $sorted = array_keys(BeforeAfterSorter::sortWithPriorities($keyPriorities, $constraints, $keysById + $aliases));
 

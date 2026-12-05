@@ -648,6 +648,74 @@ class MessengerPassTest extends TestCase
         (new MessengerPass())->process($container);
     }
 
+    public function testAConstraintCanTargetAnAliasOfAHandler()
+    {
+        $container = $this->getContainerBuilder();
+        $container->register('debug.a', DummyHandler::class)->addTag('messenger.message_handler', ['priority' => 10]);
+        $container->setAlias('a', 'debug.a');
+        $container->setAlias('app.a', 'a');
+        $container->register('b', DummyHandler::class)->addTag('messenger.message_handler', ['before' => 'a']);
+        $container->register('c', DummyHandler::class)->addTag('messenger.message_handler', ['before' => 'app.a']);
+
+        (new MessengerPass())->process($container);
+
+        $this->assertSame(['b', 'c', 'debug.a'], $this->getHandlerIds($container, DummyMessage::class));
+    }
+
+    public function testAMethodTargetCanUseAnAliasOfAHandler()
+    {
+        $container = $this->getContainerBuilder();
+        $container->register('multi', DummyHandlerWithTwoMethods::class)
+            ->addTag('messenger.message_handler', ['handles' => DummyMessage::class, 'method' => 'early', 'priority' => 10])
+            ->addTag('messenger.message_handler', ['handles' => DummyMessage::class, 'method' => 'late', 'priority' => -10]);
+        $container->setAlias('app.multi', 'multi');
+        $container->register('a', DummyHandler::class)->addTag('messenger.message_handler', ['after' => 'app.multi::late']);
+
+        (new MessengerPass())->process($container);
+
+        $this->assertSame(['multi::early', 'multi::late', 'a'], $this->getHandlerIds($container, DummyMessage::class));
+    }
+
+    public function testAMethodTargetOnAnAliasOfAKnownHandlerMustExist()
+    {
+        $container = $this->getContainerBuilder();
+        $container->register('multi', DummyHandlerWithTwoMethods::class)->addTag('messenger.message_handler', ['handles' => DummyMessage::class, 'method' => 'early']);
+        $container->setAlias('app.multi', 'multi');
+        $container->register('a', DummyHandler::class)->addTag('messenger.message_handler', ['before' => 'app.multi::typo']);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage(\sprintf('Invalid "before" constraint on handler "a": "app.multi" does not handle "%s" on bus "message_bus" with method "typo".', DummyMessage::class));
+
+        (new MessengerPass())->process($container);
+    }
+
+    #[IgnoreDeprecations]
+    public function testAConstraintTargetingADeprecatedAliasTriggersItsDeprecation()
+    {
+        $container = $this->getContainerBuilder();
+        $container->register('a', DummyHandler::class)->addTag('messenger.message_handler', ['priority' => 10]);
+        $container->setAlias('old', 'a')->setDeprecated('vendor/pkg', '1.0', 'The "%alias_id%" alias is deprecated.');
+        $container->register('b', DummyHandler::class)->addTag('messenger.message_handler', ['before' => 'old::__invoke']);
+
+        $this->expectUserDeprecationMessage('Since vendor/pkg 1.0: The "old" alias is deprecated. It is being referenced by the "before" constraint of the "b" service.');
+
+        (new MessengerPass())->process($container);
+
+        $this->assertSame(['b', 'a'], $this->getHandlerIds($container, DummyMessage::class));
+    }
+
+    public function testAConstraintOfADeprecatedHandlerTargetingADeprecatedAliasTriggersNoDeprecation()
+    {
+        $container = $this->getContainerBuilder();
+        $container->register('a', DummyHandler::class)->addTag('messenger.message_handler', ['priority' => 10]);
+        $container->setAlias('old', 'a')->setDeprecated('vendor/pkg', '1.0', 'The "%alias_id%" alias is deprecated.');
+        $container->register('b', DummyHandler::class)->setDeprecated('vendor/pkg', '1.0', 'The "%service_id%" service is deprecated.')->addTag('messenger.message_handler', ['before' => 'old']);
+
+        (new MessengerPass())->process($container);
+
+        $this->assertSame(['b', 'a'], $this->getHandlerIds($container, DummyMessage::class));
+    }
+
     public function testConstraintsTargetingAnAbsentHandlerAreIgnored()
     {
         $container = $this->getContainerBuilder();
@@ -1629,6 +1697,46 @@ class MessengerPassTest extends TestCase
         $this->assertSame(['by_class', 'first', 'early', 'second', 'messenger.middleware.send_message', 'late', 'messenger.middleware.handle_message'], $this->getBusMiddlewareIds($container, 'messenger.bus.foo'));
     }
 
+    public function testTaggedMiddlewareCanTargetAnAlias()
+    {
+        $container = $this->getContainerBuilderWithMiddleware(['first', 'second']);
+        $container->setAlias('app.second', 'second');
+        $container->register('tagged', UselessMiddleware::class)->addTag('messenger.middleware', ['bus' => 'messenger.bus.foo']);
+        $container->setAlias('app.tagged', 'tagged');
+        $container->setAlias('app.audit', 'app.tagged');
+        $container->register('early', UselessMiddleware::class)->addTag('messenger.middleware', ['bus' => 'messenger.bus.foo', 'before' => 'app.second']);
+        $container->register('earliest', UselessMiddleware::class)->addTag('messenger.middleware', ['bus' => 'messenger.bus.foo', 'before' => 'app.audit']);
+
+        (new MessengerPass())->process($container);
+
+        $this->assertSame(['first', 'early', 'second', 'earliest', 'tagged'], $this->getBusMiddlewareIds($container, 'messenger.bus.foo'));
+    }
+
+    #[IgnoreDeprecations]
+    public function testTaggedMiddlewareTargetingADeprecatedAliasTriggersItsDeprecation()
+    {
+        $container = $this->getContainerBuilderWithMiddleware(['first', 'second']);
+        $container->setAlias('old', 'second')->setDeprecated('vendor/pkg', '1.0', 'The "%alias_id%" alias is deprecated.');
+        $container->register('early', UselessMiddleware::class)->addTag('messenger.middleware', ['bus' => 'messenger.bus.foo', 'before' => 'old']);
+
+        $this->expectUserDeprecationMessage('Since vendor/pkg 1.0: The "old" alias is deprecated. It is being referenced by the "before" constraint of the "early" service.');
+
+        (new MessengerPass())->process($container);
+
+        $this->assertSame(['first', 'early', 'second'], $this->getBusMiddlewareIds($container, 'messenger.bus.foo'));
+    }
+
+    public function testDeprecatedTaggedMiddlewareTargetingADeprecatedAliasTriggersNoDeprecation()
+    {
+        $container = $this->getContainerBuilderWithMiddleware(['first', 'second']);
+        $container->setAlias('old', 'second')->setDeprecated('vendor/pkg', '1.0', 'The "%alias_id%" alias is deprecated.');
+        $container->register('early', UselessMiddleware::class)->setDeprecated('vendor/pkg', '1.0', 'The "%service_id%" service is deprecated.')->addTag('messenger.middleware', ['bus' => 'messenger.bus.foo', 'before' => 'old']);
+
+        (new MessengerPass())->process($container);
+
+        $this->assertSame(['first', 'early', 'second'], $this->getBusMiddlewareIds($container, 'messenger.bus.foo'));
+    }
+
     public function testMiddlewareCanBeTaggedForSeveralBuses()
     {
         $container = $this->getContainerBuilderWithMiddleware(['first']);
@@ -1728,6 +1836,19 @@ class MessengerPassTest extends TestCase
         $container = $this->getContainerBuilderWithMiddleware(['audit']);
         $container->register('tagged', UselessMiddleware::class)->addTag('messenger.middleware', ['bus' => 'messenger.bus.foo']);
         $container->setAlias('audit', 'tagged');
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Invalid middleware service "tagged": it is both listed in the configuration of bus "messenger.bus.foo" and tagged "messenger.middleware" for it.');
+
+        (new MessengerPass())->process($container);
+    }
+
+    public function testMiddlewareCannotBeTaggedForABusThatListsItThroughAChainOfAliases()
+    {
+        $container = $this->getContainerBuilderWithMiddleware(['audit']);
+        $container->register('tagged', UselessMiddleware::class)->addTag('messenger.middleware', ['bus' => 'messenger.bus.foo']);
+        $container->setAlias('app.audit', 'tagged');
+        $container->setAlias('audit', 'app.audit');
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Invalid middleware service "tagged": it is both listed in the configuration of bus "messenger.bus.foo" and tagged "messenger.middleware" for it.');

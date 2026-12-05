@@ -556,6 +556,18 @@ class SigningSerializerTest extends TestCase
         $serializer->decode(['body' => addslashes($body), 'headers' => []]);
     }
 
+    public function testDecodeRejectsUnsignedIncompleteObjectNamedAfterASignedType()
+    {
+        $serializer = $this->createSerializer([DummyMessage::class]);
+        // serialize() writes this object back as a DummyMessage
+        $message = 'O:22:"__PHP_Incomplete_Class":1:{s:27:"__PHP_Incomplete_Class_Name";'.serialize(DummyMessage::class).'}';
+        $body = str_replace('O:8:"stdClass":0:{}', $message, serialize(new Envelope(new \stdClass())));
+
+        $this->expectException(MessageDecodingFailedException::class);
+        $this->expectExceptionMessage('Could not decode Envelope: The message cannot be an instance of "__PHP_Incomplete_Class".');
+        $serializer->decode(['body' => addslashes($body), 'headers' => []]);
+    }
+
     #[DataProvider('provideRefusedMessages')]
     public function testDecodeReportsARefusedMessageAsADecodingFailure(array $encoded, string $refusal)
     {

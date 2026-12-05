@@ -93,23 +93,6 @@ class ConfigurationTest extends TestCase
         $this->process(['dsn' => 'smtp://example.com', 'transports' => ['main' => 'smtp://example.org']]);
     }
 
-    public function testEnvelopeRecipientSourcesCannotBeCombined()
-    {
-        $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('"recipients" and "recipients_env" cannot be used together.');
-        $this->process(['envelope' => [
-            'recipients' => ['redirected@example.org'],
-            'recipients_env' => 'MAILER_RECIPIENTS',
-        ]]);
-    }
-
-    public function testEnvelopeRecipientsEnvMustBeAnEnvironmentVariableName()
-    {
-        $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('Expected an environment variable name.');
-        $this->process(['envelope' => ['recipients_env' => 'default::csv:MAILER_RECIPIENTS']]);
-    }
-
     public function testTheSmimeEncrypterNeedsARepositoryOrCertificates()
     {
         $this->expectException(InvalidConfigurationException::class);

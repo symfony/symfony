@@ -82,7 +82,7 @@ final class ResendApiTransport extends AbstractApiTransport
     {
         $formattedAddresses = [];
         foreach ($addresses as $address) {
-            $formattedAddresses[] = $this->formatAddress($address);
+            $formattedAddresses[] = $address->toString();
         }
 
         if (\count($formattedAddresses) > 50) {
@@ -95,7 +95,7 @@ final class ResendApiTransport extends AbstractApiTransport
     private function getPayload(Email $email, Envelope $envelope): array
     {
         $payload = [
-            'from' => $this->formatAddress($envelope->getSender()),
+            'from' => $envelope->getSender()->toString(),
             'to' => $this->formatAddresses($this->getRecipients($email, $envelope)),
             'subject' => $email->getSubject(),
         ];
@@ -155,17 +155,6 @@ final class ResendApiTransport extends AbstractApiTransport
         }
 
         return $headersAndTags;
-    }
-
-    private function formatAddress(Address $address): string
-    {
-        $formattedAddress = $address->getEncodedAddress();
-
-        if ($address->getName()) {
-            $formattedAddress = $address->getName().' <'.$formattedAddress.'>';
-        }
-
-        return $formattedAddress;
     }
 
     private function getEndpoint(): ?string

@@ -221,21 +221,23 @@ final class GithubIssueTransportTest extends TransportTestCase
     }
 
     #[DataProvider('invalidRepositoryProvider')]
-    public function testSendWithInvalidRepositoryThrows(string $repository)
+    public function testSendWithInvalidRepositoryFromDsnQueryParametersThrows(string $repository)
     {
-        $errorMessage = \sprintf('The GitHub repository must be in the "owner/name" format, "%s" given.', $repository);
-
-        // Repository from the DSN query parameters.
         $transport = $this->createTransport(new MockHttpClient(), null, $repository);
+
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessageIs($errorMessage);
+        $this->expectExceptionMessageIs(\sprintf('The GitHub repository must be in the "owner/name" format, "%s" given.', $repository));
 
         $transport->send(new ChatMessage('Baz'));
+    }
 
-        // Repository from the message options.
+    #[DataProvider('invalidRepositoryProvider')]
+    public function testSendWithInvalidRepositoryFromMessageOptionsThrows(string $repository)
+    {
         $transport = $this->createTransport(new MockHttpClient());
+
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessageIs($errorMessage);
+        $this->expectExceptionMessageIs(\sprintf('The GitHub repository must be in the "owner/name" format, "%s" given.', $repository));
 
         $transport->send(new ChatMessage('Baz', new GithubIssueOptions()->setRepository($repository)));
     }

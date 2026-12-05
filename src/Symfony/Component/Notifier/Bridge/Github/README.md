@@ -61,7 +61,6 @@ GITHUB_DSN=github+discussion://ACCESS_TOKEN@api.custom.ghe.com?repository_id=REP
 
 where:
  - `ACCESS_TOKEN` is a fine-grained personal access token, or a GitHub App user or installation access token,
- - `TYPE=discussion` is required to create a discussion instead of an issue (default),
  - `REPOSITORY_ID` is the node id of the repository where to create the discussion (optional when set with the message options),
  - `CATEGORY_ID` is the node id of the category to associate the discussion with (optional when set with the message options).
 

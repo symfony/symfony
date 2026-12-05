@@ -18,8 +18,6 @@ use Symfony\Component\Notifier\Transport\Dsn;
 
 /**
  * @author https://github.com/kevinonthebit
- *
- * @see https://symfony.com/doc/current/mailer.html#custom-transport-factories
  */
 final class GithubTransportFactory extends AbstractTransportFactory
 {

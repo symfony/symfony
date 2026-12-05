@@ -124,7 +124,7 @@ final class GithubDiscussionTransport extends AbstractTransport
         }
 
         if (!is_numeric($payload['categoryId']) && !$payload['categoryId']) {
-            throw new InvalidArgumentException(\sprintf('The "%s" transport requires either the DNS "category_id" query parameter or the "%s" message option "categoryId".', self::class, GithubDiscussionOptions::class));
+            throw new InvalidArgumentException(\sprintf('The "%s" transport requires either the DSN "category_id" query parameter or the "%s" message option "categoryId".', self::class, GithubDiscussionOptions::class));
         }
 
         if (!is_numeric($payload['title']) && !$payload['title']) {

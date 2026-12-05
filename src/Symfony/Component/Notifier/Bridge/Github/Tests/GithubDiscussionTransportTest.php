@@ -231,7 +231,7 @@ final class GithubDiscussionTransportTest extends TransportTestCase
         yield [$errorMessage, ['repository_id' => null, 'category_id' => null], ChatMessage::fromNotification(new Notification())];
 
         // No category id.
-        $errorMessage = \sprintf('The "%s" transport requires either the DNS "category_id" query parameter or the "%s" message option "categoryId".', GithubDiscussionTransport::class, GithubDiscussionOptions::class);
+        $errorMessage = \sprintf('The "%s" transport requires either the DSN "category_id" query parameter or the "%s" message option "categoryId".', GithubDiscussionTransport::class, GithubDiscussionOptions::class);
         yield [$errorMessage, ['repository_id' => 'A', 'category_id' => null], new ChatMessage('F')];
         yield [$errorMessage, ['repository_id' => 'A', 'category_id' => null], new ChatMessage('F', new GithubDiscussionOptions())];
         yield [$errorMessage, ['repository_id' => 'A', 'category_id' => null], new ChatMessage('F', new GithubDiscussionOptions()->setCategoryId(''))];

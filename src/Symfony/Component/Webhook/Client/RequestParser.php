@@ -48,8 +48,6 @@ class RequestParser extends AbstractRequestParser
             throw new InvalidArgumentException('A non-empty secret is required.');
         }
 
-        $body = $request->toArray();
-
         foreach ([$this->signatureHeaderName, $this->eventHeaderName, $this->idHeaderName] as $header) {
             if (!$request->headers->has($header)) {
                 throw new RejectWebhookException(406, \sprintf('Missing "%s" HTTP request signature header.', $header));
@@ -61,7 +59,7 @@ class RequestParser extends AbstractRequestParser
         return new RemoteEvent(
             $request->headers->get($this->eventHeaderName),
             $request->headers->get($this->idHeaderName),
-            $body
+            $request->toArray()
         );
     }
 

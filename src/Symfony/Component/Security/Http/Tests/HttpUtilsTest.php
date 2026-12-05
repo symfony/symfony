@@ -645,7 +645,8 @@ class HttpUtilsTest extends TestCase
     public function testCheckRequestPathWithLocalizedRoute()
     {
         $request = $this->getRequest('/fr/connexion');
-        $request->attributes->set('_route', 'login.fr');
+        // matching a localized route yields its canonical name
+        $request->attributes->set('_route', 'login');
         $request->attributes->set('_route_params', ['_locale' => 'fr']);
 
         $routes = new RouteCollection();

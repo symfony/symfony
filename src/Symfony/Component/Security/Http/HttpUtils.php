@@ -255,8 +255,9 @@ class HttpUtils
 
         // another route can have the same path, with other methods or conditions: generating a URL ignores them
         $routes = $this->urlGenerator->getRouteCollection();
+        $locale = $parameters['_locale'] ?? $this->urlGenerator->getContext()->getParameter('_locale');
 
-        return null !== ($target = $routes->get($matchedRoute)) && $target === self::getRoute($routes, $route, $parameters['_locale'] ?? $this->urlGenerator->getContext()->getParameter('_locale'));
+        return null !== ($target = self::getRoute($routes, $matchedRoute, $locale)) && $target === self::getRoute($routes, $route, $locale);
     }
 
     /**

@@ -183,9 +183,14 @@ class MailgunApiTransport extends AbstractApiTransport implements RemoteTemplate
                 if ($html) {
                     $filename = $headers->getHeaderParameter('Content-Disposition', 'filename');
                     $new = basename($filename);
-                    $replacements['cid:'.$filename] = 'cid:'.$new;
-                    if ($attachment->hasContentId()) {
+                    if ($useContentId = $attachment->hasContentId() && preg_match('/[\x00-\x20"\'<>`]/', $new)) {
+                        // the HTML references the part by a Content-ID that such a name cannot replace as is
+                        $new = $attachment->getContentId();
+                    } elseif ($attachment->hasContentId()) {
                         $replacements['cid:'.$attachment->getContentId()] = 'cid:'.$new;
+                    }
+                    if (!$useContentId || !preg_match('/["\'<>`]/', $filename)) {
+                        $replacements['cid:'.$filename] = 'cid:'.$new;
                     }
                     $p = new \ReflectionProperty($attachment, 'filename');
                     $p->setValue($attachment, $new);

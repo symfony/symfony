@@ -613,6 +613,33 @@ class RedisExtIntegrationTest extends TestCase
         $this->assertEquals(new DummyMessage('Hi'), $envelopes[0]->getMessage());
     }
 
+    public function testTheExtensionDoesNotUnserializeEntries()
+    {
+        $message = json_encode(['body' => '{"message": "Hi"}', 'headers' => ['type' => DummyMessage::class]]);
+        $note = serialize(new \ArrayObject());
+        $this->redis->rawCommand('XADD', 'messages', '*', 'message', $message, 'note', $note);
+
+        $this->assertSame(['message' => $message, 'note' => $note], $this->connection->get()[0]['data']);
+    }
+
+    public function testItConsumesEntriesAddedWithThePhpSerializerOfTheExtension()
+    {
+        $this->redis->rawCommand('XADD', 'messages', '*', 'message', serialize(json_encode([
+            'body' => '{"message": "Hi"}',
+            'headers' => ['type' => DummyMessage::class],
+        ])));
+
+        $receiver = new RedisReceiver($this->connection, new Serializer());
+        $envelopes = $receiver->get();
+
+        $this->assertCount(1, $envelopes);
+        $this->assertEquals(new DummyMessage('Hi'), $envelopes[0]->getMessage());
+
+        $id = $envelopes[0]->last(RedisReceivedStamp::class)->getId();
+        $this->assertEquals(new DummyMessage('Hi'), $receiver->find($id)->getMessage());
+        $this->assertCount(1, iterator_to_array($receiver->all()));
+    }
+
     public function testItCountMessages()
     {
         $this->assertSame(0, $this->connection->getMessageCount());

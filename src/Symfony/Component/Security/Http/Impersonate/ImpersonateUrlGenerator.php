@@ -135,11 +135,8 @@ class ImpersonateUrlGenerator
         $parameters = [$switchUserConfig['parameter'] => $identifier];
         $csrfParameter = null;
 
-        // a leading "//" would make the path point to another host
-        $requestUri = $request->getRequestUri();
-        if (str_starts_with($requestUri, '//')) {
-            $requestUri = '/%2F'.substr($requestUri, 2);
-        }
+        // a leading "//" or "/\", even with tabs or newlines in between, would make the path point to another host
+        $requestUri = preg_replace(['#^/[\t\n\r]*+\K/#', '#^/[\t\n\r]*+\K\\\\#'], ['%2F', '%5C'], $request->getRequestUri());
 
         if ($switchUserConfig['enable_csrf'] ?? false) {
             if (null === $this->csrfTokenManager) {

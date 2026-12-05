@@ -82,6 +82,27 @@ class MailchimpSignatureRequestParserTest extends TestCase
         $this->parse($this->createRequest(['mandrill_events' => ['[]']]));
     }
 
+    public function testMalformedEventsWithoutSignatureAreRejectedForTheirSignature()
+    {
+        $request = $this->createRequest(['mandrill_events' => '{"0":0}']);
+
+        $this->expectException(RejectWebhookException::class);
+        $this->expectExceptionMessage('Signature is wrong.');
+
+        $this->parse($request);
+    }
+
+    public function testSignedMalformedEventsAreRejected()
+    {
+        $request = $this->createRequest(['mandrill_events' => '{"0":0}']);
+        $request->headers->set('X-Mandrill-Signature', base64_encode(hash_hmac('sha1', 'http://localhost/mandrill_events{"0":0}', self::SECRET, true)));
+
+        $this->expectException(RejectWebhookException::class);
+        $this->expectExceptionMessage('Payload malformed.');
+
+        $this->parse($request);
+    }
+
     public function testUrlIsSignedAsSentAndNotNormalized()
     {
         $request = Request::create('/hook?foo=1&bar=2', 'POST', ['mandrill_events' => $this->events()], [], [], ['CONTENT_TYPE' => 'application/x-www-form-urlencoded']);

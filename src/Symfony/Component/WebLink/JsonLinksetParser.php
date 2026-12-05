@@ -26,6 +26,9 @@ use Symfony\Component\WebLink\Exception\InvalidArgumentException;
  */
 class JsonLinksetParser
 {
+    private static \Closure $createLink;
+    private static \Closure $createLinkProvider;
+
     /**
      * @throws InvalidArgumentException When the document does not follow the "application/linkset+json" format
      */
@@ -41,7 +44,31 @@ class JsonLinksetParser
             throw new InvalidArgumentException('The link set must be a JSON object holding a "linkset" member.');
         }
 
-        $links = new GenericLinkProvider();
+        $links = [];
+
+        self::$createLink ??= \Closure::bind(
+            static function (string $href, array $rels, array $attributes): Link {
+                $link = new Link(null, $href);
+                $link->rel = array_combine($rels, $rels);
+                $link->attributes = $attributes;
+
+                return $link;
+            },
+            null,
+            Link::class
+        );
+        self::$createLinkProvider ??= \Closure::bind(
+            static function (array $links): GenericLinkProvider {
+                $provider = new GenericLinkProvider();
+                foreach ($links as $link) {
+                    $provider->links[spl_object_id($link)] = $link;
+                }
+
+                return $provider;
+            },
+            null,
+            GenericLinkProvider::class
+        );
 
         foreach ($data['linkset'] as $context) {
             if (!\is_array($context)) {
@@ -61,12 +88,12 @@ class JsonLinksetParser
                 }
 
                 foreach ($targets as $target) {
-                    $links = $links->withLink(self::parseTarget((string) $rel, $anchor, $target));
+                    $links[] = self::parseTarget((string) $rel, $anchor, $target);
                 }
             }
         }
 
-        return $links;
+        return (self::$createLinkProvider)($links);
     }
 
     private static function parseTarget(string $rel, ?string $anchor, mixed $target): Link
@@ -75,18 +102,19 @@ class JsonLinksetParser
             throw new InvalidArgumentException(\sprintf('Each link target object of the "%s" relation type must hold an "href" member.', $rel));
         }
 
-        $link = new Link($rel, $target['href']);
+        $href = $target['href'];
         unset($target['href']);
+        $attributes = [];
 
         if (null !== $anchor) {
-            $link = $link->withAttribute('anchor', $anchor);
+            $attributes['anchor'] = $anchor;
         }
 
         foreach ($target as $key => $value) {
-            $link = $link->withAttribute((string) $key, self::parseAttribute((string) $key, $value));
+            $attributes[(string) $key] = self::parseAttribute((string) $key, $value);
         }
 
-        return $link;
+        return (self::$createLink)($href, [$rel], $attributes);
     }
 
     private static function parseAttribute(string $key, mixed $value): string|array

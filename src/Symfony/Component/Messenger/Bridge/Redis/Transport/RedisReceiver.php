@@ -74,9 +74,13 @@ class RedisReceiver implements KeepaliveReceiverInterface, MessageCountAwareInte
                 new TransportMessageIdStamp($message['id']),
             ];
 
+            // no serializer checks an entry that is not an envelope, so its failure keeps only the fields that are strings:
+            // a failure transport would read "headers" that the Redis extension turned into an array as the type and stamps of a message
+            $entry = array_filter($message['data'], 'is_string');
+
             try {
                 if (null === $redisEnvelope = $this->decodeRedisEnvelope($message['data'])) {
-                    $envelopes[] = MessageDecodingFailedException::wrap($message['data'], 'Could not decode the Redis stream entry: it should have either a "message" field that contains a JSON object or a "body" field.')->with(...$stamps);
+                    $envelopes[] = MessageDecodingFailedException::wrap($entry, 'Could not decode the Redis stream entry: it should have either a "message" field that contains a JSON object or a "body" field.')->with(...$stamps);
 
                     continue;
                 }
@@ -90,7 +94,7 @@ class RedisReceiver implements KeepaliveReceiverInterface, MessageCountAwareInte
                     $envelope = $this->serializer->decode($redisEnvelope);
                 }
             } catch (\JsonException $e) {
-                $envelopes[] = MessageDecodingFailedException::wrap($message['data'], 'Could not decode the Redis stream entry: '.$e->getMessage(), $e->getCode(), $e)->with(...$stamps);
+                $envelopes[] = MessageDecodingFailedException::wrap($entry, 'Could not decode the Redis stream entry: '.$e->getMessage(), $e->getCode(), $e)->with(...$stamps);
 
                 continue;
             } catch (MessageDecodingFailedException $e) {
@@ -187,12 +191,19 @@ class RedisReceiver implements KeepaliveReceiverInterface, MessageCountAwareInte
     private function decodeRedisEnvelope(array $data): ?array
     {
         if (isset($data['message'])) {
-            $redisEnvelope = json_decode($data['message'], true, flags: \JSON_THROW_ON_ERROR | \JSON_BIGINT_AS_STRING);
+            $redisEnvelope = $data['message'];
+
+            // entries added when the PHP serializer of the Redis extension was the default hold a serialized string
+            if (\is_string($redisEnvelope) && str_starts_with($redisEnvelope, 's:') && \is_string($unserialized = @unserialize($redisEnvelope, ['allowed_classes' => false]))) {
+                $redisEnvelope = $unserialized;
+            }
+
+            $redisEnvelope = \is_string($redisEnvelope) ? json_decode($redisEnvelope, true, flags: \JSON_THROW_ON_ERROR | \JSON_BIGINT_AS_STRING) : null;
 
             return \is_array($redisEnvelope) ? $redisEnvelope : null;
         }
 
-        if (!isset($data['body'])) {
+        if (!isset($data['body']) || (isset($data['headers']) && !\is_string($data['headers']))) {
             return null;
         }
 

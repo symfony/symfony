@@ -26,6 +26,9 @@ use Symfony\Component\WebLink\Exception\InvalidArgumentException;
  */
 class LinkTemplateHeaderParser
 {
+    private static \Closure $createLink;
+    private static \Closure $createLinkProvider;
+
     /**
      * @param string|string[] $headers Value of the "Link-Template" HTTP header
      */
@@ -44,13 +47,37 @@ class LinkTemplateHeaderParser
 
     private static function parseList(string $input): GenericLinkProvider
     {
-        $links = new GenericLinkProvider();
+        $links = [];
         $offset = 0;
         self::skipSp($input, $offset);
 
         if ($offset >= \strlen($input)) {
-            return $links;
+            return new GenericLinkProvider();
         }
+
+        self::$createLink ??= \Closure::bind(
+            static function (string $href, array $rels, array $attributes): Link {
+                $link = new Link(null, $href);
+                $link->rel = array_combine($rels, $rels);
+                $link->attributes = $attributes;
+
+                return $link;
+            },
+            null,
+            Link::class
+        );
+        self::$createLinkProvider ??= \Closure::bind(
+            static function (array $links): GenericLinkProvider {
+                $provider = new GenericLinkProvider();
+                foreach ($links as $link) {
+                    $provider->links[spl_object_id($link)] = $link;
+                }
+
+                return $provider;
+            },
+            null,
+            GenericLinkProvider::class
+        );
 
         while (true) {
             $href = match ($input[$offset] ?? null) {
@@ -59,28 +86,27 @@ class LinkTemplateHeaderParser
                 default => throw new InvalidArgumentException('A Link-Template member must be a structured field string.'),
             };
 
-            $link = new Link(null, $href);
+            $rels = [];
+            $attributes = [];
 
             foreach (self::parseParameters($input, $offset) as $key => $value) {
                 if ('rel' === $key) {
                     if (\is_string($value)) {
-                        foreach (preg_split('/\s+/', $value, 0, \PREG_SPLIT_NO_EMPTY) as $rel) {
-                            $link = $link->withRel($rel);
-                        }
+                        $rels = preg_split('/\s+/', $value, 0, \PREG_SPLIT_NO_EMPTY);
                     }
 
                     continue;
                 }
 
-                $link = $link->withAttribute($key, $value);
+                $attributes[$key] = $value;
             }
 
-            $links = $links->withLink($link);
+            $links[] = (self::$createLink)($href, $rels, $attributes);
 
             self::skipOws($input, $offset);
 
             if ($offset >= \strlen($input)) {
-                return $links;
+                return (self::$createLinkProvider)($links);
             }
 
             if (',' !== $input[$offset]) {

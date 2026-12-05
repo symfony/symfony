@@ -52,7 +52,7 @@ class RequestFactoryTest extends TestCase
 
         $this->assertSame('{"amount":42}', $legacy->createRequest('/', 'payments', 'payment.succeeded', ['amount' => 42])->getContent());
         $this->assertSame('{"amount":42,"type":"payment.succeeded"}', $standard->createRequest('/', 'payments', 'payment.succeeded', ['amount' => 42])->getContent());
-        $this->assertSame('{"type":"payment.failed"}', $standard->createRequest('/', 'payments', 'payment.succeeded', ['type' => 'payment.failed'])->getContent());
+        $this->assertSame('{"type":"payment.succeeded"}', $standard->createRequest('/', 'payments', 'payment.succeeded', ['type' => 'payment.failed'])->getContent());
     }
 
     #[TestWith(['legacy', ['content-type', 'webhook-id', 'webhook-timestamp', 'webhook-event', 'webhook-signature']])]

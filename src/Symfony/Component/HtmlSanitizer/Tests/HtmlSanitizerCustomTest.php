@@ -131,6 +131,63 @@ class HtmlSanitizerCustomTest extends TestCase
         }
     }
 
+    #[DataProvider('provideFormTargets')]
+    public function testSanitizeWithStaticElementsTurnsNamedFormTargetsIntoBlankAndDropsTheOpenerLinkType(string $input, string $expected)
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->allowStaticElements()
+        ;
+
+        $output = $this->sanitize($config, $input);
+
+        $this->assertSame($expected, $output);
+    }
+
+    public static function provideFormTargets(): iterable
+    {
+        yield 'named target of a form' => [
+            '<form action="https://example.com/" target="checkout"><button>Pay</button></form>',
+            '<form action="https://example.com/" target="_blank"><button>Pay</button></form>',
+        ];
+
+        yield 'opener link type of a form' => [
+            '<form action="https://example.com/" target="_blank" rel="nofollow OPENER noreferrer"><button>Pay</button></form>',
+            '<form action="https://example.com/" target="_blank" rel="nofollow noreferrer"><button>Pay</button></form>',
+        ];
+
+        yield 'only the opener link type of a form' => [
+            '<form action="https://example.com/" target="_blank" rel="opener"><button>Pay</button></form>',
+            '<form action="https://example.com/" target="_blank"><button>Pay</button></form>',
+        ];
+
+        yield 'named formtarget of a button' => [
+            '<form action="https://example.com/"><button formtarget="_new">Pay</button></form>',
+            '<form action="https://example.com/"><button formtarget="_blank">Pay</button></form>',
+        ];
+
+        yield 'named formtarget of an input' => [
+            '<form action="https://example.com/"><input type="submit" formtarget=" _blank" /></form>',
+            '<form action="https://example.com/"><input type="submit" formtarget="_blank" /></form>',
+        ];
+
+        yield 'keywords' => [
+            '<form action="https://example.com/" target="_top" rel="noopener"><button formtarget="_SELF">Pay</button><input type="image" formtarget="_parent" /></form>',
+            '<form action="https://example.com/" target="_top" rel="noopener"><button formtarget="_SELF">Pay</button><input type="image" formtarget="_parent" /></form>',
+        ];
+    }
+
+    public function testSanitizeTurnsTheNamedTargetOfBaseIntoBlank()
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->allowSafeElements()
+            ->allowElement('base', ['target'])
+        ;
+
+        $output = $this->sanitize($config, '<base target="checkout" /><a href="https://example.com/">Pay</a>');
+
+        $this->assertSame('<base target="_blank" /><a href="https://example.com/">Pay</a>', $output);
+    }
+
     public function testSanitizeWithSafeElementsDropsAttributesThatActOnThePage()
     {
         $config = (new HtmlSanitizerConfig())

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-29T12:55:31Z
+
+I retargeted to 8.3: doc-comment changes go to the dev branch, since they change what static analysis reports in apps.

@@ -126,6 +126,39 @@ class AmqpExtIntegrationTest extends TestCase
         $connection->close();
     }
 
+    public function testAConsumingTransportPublishesWhileTheBrokerPushesDeliveries()
+    {
+        $transport = $this->createTransport(['prefetch_count' => 1, 'confirm_timeout' => 2, 'read_timeout' => 0.5]);
+
+        $transport->send(new Envelope(new DummyMessage('First')));
+        $transport->send(new Envelope(new DummyMessage('Second')));
+
+        [$first] = iterator_to_array($transport->get(), false);
+
+        // this is how the worker retries a redelivered message: rejected first, published again afterwards;
+        // the reject frees the prefetch slot and "Second" is pushed before the confirm of the publish arrives
+        $transport->reject($first);
+        usleep(100000);
+        $transport->send($first->with(new DelayStamp(500)));
+
+        [$second] = iterator_to_array($transport->get(), false);
+        $this->assertEquals(new DummyMessage('Second'), $second->getMessage());
+
+        $transport->ack($second);
+        usleep(100000);
+        $transport->send(new Envelope(new DummyMessage('Third')));
+
+        [$third] = $this->receiveEnvelopes($transport, 2);
+        $this->assertEquals(new DummyMessage('Third'), $third->getMessage());
+        $transport->ack($third);
+
+        [$retried] = $this->receiveEnvelopes($transport, 2);
+        $this->assertEquals(new DummyMessage('First'), $retried->getMessage());
+        $transport->ack($retried);
+
+        $transport->close();
+    }
+
     public function testItSendsABatchOfMessagesAndWaitsForTheirConfirmsOnce()
     {
         $serializer = $this->createSerializer();

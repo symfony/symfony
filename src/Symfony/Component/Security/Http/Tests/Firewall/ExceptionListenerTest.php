@@ -16,6 +16,8 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -134,6 +136,30 @@ class ExceptionListenerTest extends TestCase
 
         $this->assertEquals('OK', $event->getResponse()->getContent());
         $this->assertSame($eventException ?? $exception, $event->getThrowable()->getPrevious());
+    }
+
+    #[DataProvider('getTargetPathProvider')]
+    public function testTargetPathIsNotSavedForSubresources(array $headers, ?string $targetPath)
+    {
+        $request = Request::create('/protected');
+        $request->headers->add($headers);
+        $request->setSession($session = new Session(new MockArraySessionStorage()));
+        $event = new ExceptionEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST, new AuthenticationException());
+
+        $listener = $this->createExceptionListener(null, null, null, $this->createEntryPoint());
+        $listener->onKernelException($event);
+
+        $this->assertSame($targetPath, $session->get('_security.key.target_path'));
+    }
+
+    public static function getTargetPathProvider(): iterable
+    {
+        yield 'no fetch metadata' => [[], 'http://localhost/protected'];
+        yield 'navigation' => [['Sec-Fetch-Mode' => 'navigate'], 'http://localhost/protected'];
+        yield 'fetch(), as used by Turbo' => [['Sec-Fetch-Mode' => 'cors'], 'http://localhost/protected'];
+        yield 'image' => [['Sec-Fetch-Mode' => 'no-cors', 'Sec-Fetch-Dest' => 'image'], null];
+        yield 'script' => [['Sec-Fetch-Mode' => 'no-cors', 'Sec-Fetch-Dest' => 'script'], null];
+        yield 'XMLHttpRequest' => [['X-Requested-With' => 'XMLHttpRequest'], null];
     }
 
     public function testLogoutException()

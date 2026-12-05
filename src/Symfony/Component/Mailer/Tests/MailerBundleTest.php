@@ -13,6 +13,7 @@ namespace Symfony\Component\Mailer\Tests;
 
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\DependencyInjection\Compiler\AutowirePass;
 use Symfony\Component\DependencyInjection\Compiler\RemoveMissingDependenciesPass as ContainerRemoveMissingDependenciesPass;
@@ -37,6 +38,7 @@ use Symfony\Component\Mailer\Transport\TransportFactoryInterface;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Exception\RfcComplianceException;
 use Symfony\Component\Webhook\Client\RequestParserInterface;
 
 class MailerBundleTest extends TestCase
@@ -68,6 +70,57 @@ class MailerBundleTest extends TestCase
         $envelope = current($sent)->getEnvelope();
         $this->assertSame('sender@example.org', $envelope->getSender()->getAddress());
         $this->assertSame(['redirected@example.org'], array_map(static fn (Address $address) => $address->getAddress(), $envelope->getRecipients()));
+    }
+
+    #[TestWith([null, ['to@example.org']])]
+    #[TestWith(['', ['to@example.org']])]
+    #[TestWith(['first@example.org,second@example.org', ['first@example.org', 'second@example.org']])]
+    #[TestWith(['first@example.org,not-an-address', null])]
+    public function testEnvelopeRecipientsCanComeFromAnOptionalEnvVar(?string $value, ?array $expected)
+    {
+        $env = 'SYMFONY_TEST_MAILER_ENVELOPE_RECIPIENTS';
+        $previous = $_ENV[$env] ?? null;
+        $_ENV[$env] = 'not-the-runtime-recipient@example.org';
+
+        $kernel = new TestMailerKernel('test', true, $this->varDir, $env);
+
+        try {
+            $kernel->boot();
+
+            if (null === $value) {
+                unset($_ENV[$env]);
+            } else {
+                $_ENV[$env] = $value;
+            }
+
+            $container = $kernel->getContainer();
+            if (null === $expected) {
+                $this->expectException(RfcComplianceException::class);
+            }
+            $container->get('test.mailer')->send(new Email()->from('from@example.org')->to('to@example.org')->subject('Hello')->text('World'));
+
+            $events = $container->get('test.message_logger')->getEvents()->getEvents();
+            $sent = array_filter($events, static fn (MessageEvent $event) => !$event->isQueued());
+            $this->assertCount(1, $sent);
+            $this->assertSame($expected, array_map(static fn (Address $address) => $address->getAddress(), current($sent)->getEnvelope()->getRecipients()));
+        } finally {
+            $kernel->shutdown();
+            if (null === $previous) {
+                unset($_ENV[$env]);
+            } else {
+                $_ENV[$env] = $previous;
+            }
+        }
+    }
+
+    public function testEnvelopeRecipientEnvNameCannotComeFromADynamicParameter()
+    {
+        $kernel = new TestMailerKernel('test', true, $this->varDir, '%env(SYMFONY_TEST_MAILER_RECIPIENTS_ENV_NAME)%');
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('must be a literal environment variable name.');
+
+        $kernel->boot();
     }
 
     public function testTheSmtpTransportsAreStoppedWhenTheKernelShutsDown()
@@ -359,7 +412,7 @@ class TestMailerKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private string $dir, private ?string $recipientsEnv = null)
     {
         parent::__construct($env, $debug);
     }
@@ -376,11 +429,12 @@ class TestMailerKernel extends AbstractKernel
 
     private function configureContainer(ContainerConfigurator $container): void
     {
+        $container->parameters()->set('env(SYMFONY_TEST_MAILER_RECIPIENTS_ENV_NAME)', 'SYMFONY_TEST_MAILER_ENVELOPE_RECIPIENTS');
         $container->extension('mailer', [
             'dsn' => 'null://null',
             'envelope' => [
                 'sender' => 'sender@example.org',
-                'recipients' => ['redirected@example.org'],
+                ...(null === $this->recipientsEnv ? ['recipients' => ['redirected@example.org']] : ['recipients_env' => $this->recipientsEnv]),
             ],
         ]);
 

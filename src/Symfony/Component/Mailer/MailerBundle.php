@@ -12,6 +12,7 @@
 namespace Symfony\Component\Mailer;
 
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\ConsoleBundle;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -82,6 +83,10 @@ class MailerBundle extends AbstractBundle
                 ->end()
                 ->arrayNode('envelope')
                     ->info('Mailer Envelope configuration')
+                    ->validate()
+                        ->ifTrue(static fn (array $v) => isset($v['recipients_env']) && !empty($v['recipients']))
+                        ->thenInvalid('"recipients" and "recipients_env" cannot be used together.')
+                    ->end()
                     ->children()
                         ->scalarNode('sender')->end()
                         ->arrayNode('recipients', 'recipient')
@@ -93,8 +98,16 @@ class MailerBundle extends AbstractBundle
                             ->end()
                             ->prototype('scalar')->end()
                         ->end()
+                        ->stringNode('recipients_env')
+                            ->defaultNull()
+                            ->info('Name of an env var containing comma-separated replacement recipients. If it is unset or empty, the original recipients are kept.')
+                            ->validate()
+                                ->ifTrue(static fn (?string $v) => null !== $v && !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $v))
+                                ->thenInvalid('Expected an environment variable name.')
+                            ->end()
+                        ->end()
                         ->arrayNode('allowed_recipients', 'allowed_recipient')
-                            ->info('A list of regular expressions that allow recipients when "recipients" option is defined.')
+                            ->info('A list of regular expressions that allow original recipients when an envelope recipient override is applied.')
                             ->example(['.*@example\.com'])
                             ->performNoDeepMerging()
                             ->acceptAndWrap(['string'])
@@ -406,7 +419,14 @@ class MailerBundle extends AbstractBundle
 
         $envelopeListener = $container->getDefinition('mailer.envelope_listener');
         $envelopeListener->setArgument(0, $config['envelope']['sender'] ?? null);
-        $envelopeListener->setArgument(1, $config['envelope']['recipients'] ?? null);
+        $recipientsEnv = $config['envelope']['recipients_env'] ?? null;
+        if (null !== $recipientsEnv && $recipientsEnv !== $container->resolveEnvPlaceholders($recipientsEnv)) {
+            throw new InvalidConfigurationException('The "mailer.envelope.recipients_env" option must be a literal environment variable name.');
+        }
+
+        $envelopeListener->setArgument(1, null !== $recipientsEnv
+            ? '%env(default::csv:'.$recipientsEnv.')%'
+            : ($config['envelope']['recipients'] ?? null));
         $envelopeListener->setArgument(2, $config['envelope']['allowed_recipients'] ?? []);
 
         $tracking = $config['tracking'];

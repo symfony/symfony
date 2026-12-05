@@ -504,6 +504,7 @@ abstract class FileValidatorTestCase extends ConstraintValidatorTestCase
     public function testUploadedFileNotFoundUsesClientOriginalName()
     {
         $file = new UploadedFile($this->path, 'originalName.txt', null, null, true);
+        fclose($this->file);
         unlink($this->path);
 
         $this->validator->validate($file, new File(['notFoundMessage' => 'myMessage']));

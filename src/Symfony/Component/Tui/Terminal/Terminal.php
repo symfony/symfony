@@ -160,7 +160,22 @@ final class Terminal implements TerminalInterface
 
     public function write(string $data): void
     {
-        fwrite(\STDOUT, $data);
+        // STDOUT is non-blocking when the event loop driver made STDIN non-blocking, as they usually share the same file description.
+        // The write is finished synchronously, so that a frame is never partially drawn.
+        while ('' !== $data) {
+            if (false === $written = @fwrite(\STDOUT, $data)) {
+                return;
+            }
+
+            $data = substr($data, $written);
+
+            if ('' !== $data) {
+                $read = $except = null;
+                $write = [\STDOUT];
+                @stream_select($read, $write, $except, null);
+            }
+        }
+
         fflush(\STDOUT);
     }
 

@@ -713,6 +713,10 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
                 break;
             }
         }
+
+        // Restore the node for the groups validated after the sequence, as
+        // the steps leave the context on the last node they validated
+        $context->setNode($value, $object, $metadata, $propertyPath);
     }
 
     /**

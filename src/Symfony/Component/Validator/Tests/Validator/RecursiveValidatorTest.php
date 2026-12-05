@@ -1244,6 +1244,68 @@ class RecursiveValidatorTest extends TestCase
         $this->assertSame('Violation in other group', $violations[0]->getMessage());
     }
 
+    public function testValidateGroupAfterReplacedDefaultGroupInContextOfObject()
+    {
+        $entity = new Entity();
+        $entity->reference = new Reference();
+
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity) {
+            $this->assertSame($entity, $value);
+            $this->assertSame($entity, $context->getObject());
+            $this->assertSame($this->metadata, $context->getMetadata());
+            $this->assertSame('', $context->getPropertyPath());
+
+            $context->buildViolation('Violation in Group 2')
+                ->atPath('firstName')
+                ->addViolation();
+        };
+
+        $this->metadata->addPropertyConstraint('reference', new Valid());
+        $this->metadata->addConstraint(new Callback([
+            'callback' => $callback,
+            'groups' => 'Group 2',
+        ]));
+
+        $sequence = new GroupSequence(['Group 1', 'Entity']);
+        $this->metadata->setGroupSequence($sequence);
+
+        $violations = $this->validate($entity, null, ['Default', 'Group 2']);
+
+        /* @var ConstraintViolationInterface[] $violations */
+        $this->assertCount(1, $violations);
+        $this->assertSame('Violation in Group 2', $violations[0]->getMessage());
+        $this->assertSame('firstName', $violations[0]->getPropertyPath());
+    }
+
+    public function testValidateGroupAfterGroupSequenceInContextOfValue()
+    {
+        $entity = new Entity();
+        $entity->reference = new Reference();
+
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity) {
+            $this->assertSame($entity, $value);
+            $this->assertSame($entity, $context->getValue());
+            $this->assertNull($context->getObject());
+            $this->assertSame('', $context->getPropertyPath());
+
+            $context->addViolation('Violation in Group 2');
+        };
+
+        $this->metadata->addPropertyConstraint('reference', new Valid());
+
+        $constraints = [new Valid(), new Callback([
+            'callback' => $callback,
+            'groups' => 'Group 2',
+        ])];
+
+        $violations = $this->validate($entity, $constraints, [new GroupSequence(['Default']), 'Group 2']);
+
+        /* @var ConstraintViolationInterface[] $violations */
+        $this->assertCount(1, $violations);
+        $this->assertSame('Violation in Group 2', $violations[0]->getMessage());
+        $this->assertSame('', $violations[0]->getPropertyPath());
+    }
+
     /**
      * @dataProvider getTestReplaceDefaultGroup
      */

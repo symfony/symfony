@@ -39,6 +39,17 @@ class ValidValidatorTest extends TestCase
 
         $this->assertCount(0, $violations);
     }
+
+    public function testTraverseFalseWithGroups()
+    {
+        $validatorBuilder = new ValidatorBuilder();
+        $validator = $validatorBuilder->enableAttributeMapping()->getValidator();
+
+        $violations = $validator->validate(new FooTraversables(), null, ['nested']);
+
+        $this->assertCount(1, $violations);
+        $this->assertSame('traversed[0].foo', $violations->get(0)->getPropertyPath());
+    }
 }
 
 class Foo
@@ -67,4 +78,19 @@ class FooBarBaz
 {
     #[Assert\NotBlank(groups: ['nested'])]
     public $foo;
+}
+
+class FooTraversables
+{
+    #[Assert\Valid(groups: ['nested'])]
+    public \ArrayObject $traversed;
+
+    #[Assert\Valid(groups: ['nested'], traverse: false)]
+    public \ArrayObject $notTraversed;
+
+    public function __construct()
+    {
+        $this->traversed = new \ArrayObject([new FooBarBaz()]);
+        $this->notTraversed = new \ArrayObject([new FooBarBaz()]);
+    }
 }

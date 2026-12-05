@@ -65,7 +65,17 @@ abstract class AbstractUidType extends Type
         $toString = PlatformHelper::hasNativeGuidType($platform) ? 'toRfc4122' : 'toBinary';
 
         if ($value instanceof AbstractUid) {
-            return $value->$toString();
+            $uid = $value->$toString();
+
+            if (!$value instanceof ($uidClass = $this->getUidClass())) {
+                try {
+                    $uidClass::fromString($uid);
+                } catch (\InvalidArgumentException $e) {
+                    $this->throwValueNotConvertible($value, $e);
+                }
+            }
+
+            return $uid;
         }
 
         if (null === $value || '' === $value) {

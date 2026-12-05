@@ -1126,6 +1126,62 @@ class XmlEncoderTest extends TestCase
         $this->assertSame($expected, $this->encoder->encode($source, 'xml'));
     }
 
+    public function testEncodeNameRejectedByDomAsItem()
+    {
+        // \pL matches these letters, but XML names don't allow them
+        $source = [
+            'µ' => 'foo',
+            'ª' => ['bar' => 'baz'],
+            "a\n" => 'qux',
+            '@º' => 'quux',
+        ];
+        $expected = <<<'XML'
+            <?xml version="1.0"?>
+            <response><item key="&#xB5;">foo</item><item key="&#xAA;"><bar>baz</bar></item><item key="a&#10;">qux</item><item key="@&#xBA;">quux</item></response>
+
+            XML;
+
+        $this->assertSame($expected, $this->encoder->encode($source, 'xml'));
+    }
+
+    public function testEncodeNameThatIsNotQualifiedAsItem()
+    {
+        $source = [
+            ':a' => ['foo' => 'bar'],
+            'b:' => 'baz',
+            'c:d:e' => 'qux',
+            'f:1' => 'quux',
+            '@g:' => 'corge',
+        ];
+        $expected = <<<'XML'
+            <?xml version="1.0"?>
+            <response><item key=":a"><foo>bar</foo></item><item key="b:">baz</item><item key="c:d:e">qux</item><item key="f:1">quux</item><item key="@g:">corge</item></response>
+
+            XML;
+
+        $this->assertSame($expected, $xml = $this->encoder->encode($source, 'xml'));
+        $this->assertSame([':a' => ['@key' => ':a', 'foo' => 'bar']] + $source, $this->encoder->decode($xml, 'xml'));
+    }
+
+    public function testEncodePrefixedNameAsElement()
+    {
+        $source = [
+            '@xmlns:a' => 'urn:a',
+            'a:b' => 'foo',
+            'a:नाम' => ['bar' => 'baz'],
+            'a:ヽ' => 'qux',
+            'xml:lang' => 'en',
+        ];
+        $expected = <<<'XML'
+            <?xml version="1.0"?>
+            <response xmlns:a="urn:a"><a:b>foo</a:b><a:नाम><bar>baz</bar></a:नाम><a:ヽ>qux</a:ヽ><xml:lang>en</xml:lang></response>
+
+            XML;
+
+        $this->assertSame($expected, $xml = $this->encoder->encode($source, 'xml'));
+        $this->assertEquals($source, $this->encoder->decode($xml, 'xml'));
+    }
+
     public function testEncodeArrayAsItem()
     {
         $expected = <<<'XML'

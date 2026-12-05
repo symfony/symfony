@@ -253,7 +253,8 @@ final class OidcLoginAuthenticator extends AbstractAuthenticator implements Auth
 
         // "form_post" has the provider post the response to the "check_path", the default
         // "query" mode puts it in the redirect; a provider on another site makes that POST
-        // a cross-site one, which carries no "SameSite=Lax" cookie, hence no session
+        // a cross-site one, which carries no "SameSite=Lax" cookie, so OidcCallbackRelayListener
+        // has the browser post it again from the application, with the session cookie
         if ($request->isMethod('POST')) {
             $state = $request->request->getString('state');
             $code = $request->request->getString('code');

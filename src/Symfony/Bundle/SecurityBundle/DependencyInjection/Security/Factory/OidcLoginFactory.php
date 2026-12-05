@@ -716,8 +716,15 @@ class OidcLoginFactory extends AbstractFactory implements FirewallListenerFactor
 
     public function createListeners(ContainerBuilder $container, string $firewallName, array $config): array
     {
+        // registered whatever the configured response mode, since a listener of OidcAuthorizationRequestEvent can ask for "form_post" on a single request
+        $relayListenerId = 'security.authenticator.oidc_login.callback_relay_listener.'.$firewallName;
+        $container
+            ->setDefinition($relayListenerId, new ChildDefinition('security.authenticator.oidc_login.callback_relay_listener'))
+            ->replaceArgument(1, $config['check_path'])
+        ;
+
         if (!$config['refresh_access_token']['enabled']) {
-            return [];
+            return [$relayListenerId];
         }
 
         // the listener runs once the firewall restored the security token from the
@@ -729,6 +736,6 @@ class OidcLoginFactory extends AbstractFactory implements FirewallListenerFactor
             ->replaceArgument(1, new Reference('security.authenticator.oidc_login.token_refresher.'.$firewallName))
         ;
 
-        return [$listenerId];
+        return [$relayListenerId, $listenerId];
     }
 }

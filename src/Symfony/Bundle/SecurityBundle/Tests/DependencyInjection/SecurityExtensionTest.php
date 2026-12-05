@@ -2128,6 +2128,35 @@ class SecurityExtensionTest extends TestCase
         $this->assertNotContains('security.authenticator.oidc_login.token_refresh_listener.main', $firewallListeners);
     }
 
+    public function testOidcLoginRegistersTheCallbackRelayListenerBeforeTheAuthenticators()
+    {
+        $container = $this->getRawContainer();
+
+        $container->loadFromExtension('security', [
+            'firewalls' => [
+                'main' => [
+                    'oidc_login' => [
+                        'provider_uri' => 'https://provider.example.com',
+                        'client_id' => 'my-client-id',
+                        'client_authentication' => 'app.client_authentication',
+                    ],
+                ],
+            ],
+        ]);
+
+        $container->compile();
+
+        /** @var IteratorArgument $listenersIteratorArgument */
+        $listenersIteratorArgument = $container->getDefinition('security.firewall.map.context.main')->getArgument(0);
+        $firewallListeners = array_map('strval', $listenersIteratorArgument->getValues());
+
+        $this->assertContains('security.authenticator.oidc_login.callback_relay_listener.main', $firewallListeners);
+        $this->assertLessThan(
+            array_search('security.firewall.authenticator.main', $firewallListeners, true),
+            array_search('security.authenticator.oidc_login.callback_relay_listener.main', $firewallListeners, true),
+        );
+    }
+
     public function testDisableLogoutTarget()
     {
         $container = $this->getRawContainer();

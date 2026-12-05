@@ -53,6 +53,7 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromOnCla
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromUtf8Controller;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithoutRouteController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRoutePlaceholderController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRoutePlaceholderInAnotherEnvController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithSeveralRoutesController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithSeveralRoutesInAnotherEnvController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RequirementsWithoutPlaceholderNameController;
@@ -583,6 +584,11 @@ class AttributeClassLoaderTest extends TestCase
         yield 'with a route placeholder' => [
             RedirectFromWithRoutePlaceholderController::class,
             'The path "/go/{route}" of the #[RedirectFrom] attribute on "'.RedirectFromWithRoutePlaceholderController::class.'::action()" must not contain a "{route}" placeholder.',
+        ];
+
+        yield 'with a route placeholder on a route of another env' => [
+            RedirectFromWithRoutePlaceholderInAnotherEnvController::class,
+            'The path "/go/{route}" of the #[RedirectFrom] attribute on "'.RedirectFromWithRoutePlaceholderInAnotherEnvController::class.'::action()" must not contain a "{route}" placeholder.',
         ];
     }
 }

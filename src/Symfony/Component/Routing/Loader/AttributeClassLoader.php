@@ -399,6 +399,15 @@ abstract class AttributeClassLoader implements LoaderInterface
             throw new InvalidArgumentException(\sprintf('The #[RedirectFrom] attribute requires a single #[Route] attribute on "%s".', $context));
         }
 
+        $redirects = [];
+        foreach ($attributes as $attribute) {
+            $redirects[] = $redirect = $attribute->newInstance();
+
+            if (preg_match('#\{!?route[}<?]#', $redirect->path)) {
+                throw new InvalidArgumentException(\sprintf('The path "%s" of the #[RedirectFrom] attribute on "%s" must not contain a "{route}" placeholder.', $redirect->path, $context));
+            }
+        }
+
         $targets = [];
         foreach (array_diff(array_keys($collection->all()), $routeNamesBefore) as $name) {
             $route = $collection->get($name);
@@ -411,13 +420,7 @@ abstract class AttributeClassLoader implements LoaderInterface
         $target = (string) key($targets);
         $options = array_intersect_key(current($targets)->getOptions(), ['utf8' => true]);
 
-        foreach ($attributes as $i => $attribute) {
-            $redirect = $attribute->newInstance();
-
-            if (preg_match('#\{!?route[}<?]#', $redirect->path)) {
-                throw new InvalidArgumentException(\sprintf('The path "%s" of the #[RedirectFrom] attribute on "%s" must not contain a "{route}" placeholder.', $redirect->path, $context));
-            }
-
+        foreach ($redirects as $i => $redirect) {
             $defaults = ['_controller' => RedirectController::class.'::redirectAction', 'route' => $target] + array_filter([
                 'permanent' => $redirect->permanent,
                 'ignoreAttributes' => $redirect->ignoreAttributes,

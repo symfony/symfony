@@ -246,11 +246,21 @@ class ArrayAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
             return true;
         }
 
-        foreach ($this->subPools as $pool) {
+        foreach (array_keys($this->subPools) as $namespace) {
+            $pool = $this->subPools[$namespace];
             $pool->clear();
+
+            if (!$pool->subPools) {
+                // Keep a cleared namespace only while a caller still holds it or one of its children.
+                $ref = \WeakReference::create($pool);
+                unset($this->subPools[$namespace], $pool);
+                if ($pool = $ref->get()) {
+                    $this->subPools[$namespace] = $pool;
+                }
+            }
         }
 
-        $this->subPools = $this->values = $this->tags = $this->expiries = $this->explicitExpiries = [];
+        $this->values = $this->tags = $this->expiries = $this->explicitExpiries = [];
 
         return true;
     }

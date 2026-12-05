@@ -323,6 +323,43 @@ class JsonCrawlerTest extends TestCase
         $this->assertSame([6, 2, 5], $result);
     }
 
+    #[DataProvider('provideSlicesInSelectorLists')]
+    public function testSliceInSelectorList(string $path, array $expected)
+    {
+        $crawler = new JsonCrawler('{"a": [1, 2, 3]}');
+
+        $this->assertSame($expected, $crawler->find($path));
+    }
+
+    public static function provideSlicesInSelectorLists(): iterable
+    {
+        yield 'empty step' => ['$.a[0,1::]', [1, 2, 3]];
+        yield 'empty step before an index' => ['$.a[:-2:,0]', [1, 1]];
+        yield 'only colons' => ['$.a[::,0]', [1, 2, 3, 1]];
+        yield 'empty step and whitespace' => ['$.a[0, 1 : : ]', [1, 2, 3]];
+    }
+
+    #[DataProvider('provideSlicesWithASignWithoutDigits')]
+    public function testSliceWithASignWithoutDigitsThrows(string $path)
+    {
+        $crawler = new JsonCrawler('{"a": [1, 2, 3]}');
+
+        $this->expectException(JsonCrawlerException::class);
+
+        $crawler->find($path);
+    }
+
+    public static function provideSlicesWithASignWithoutDigits(): iterable
+    {
+        yield 'start' => ['$.a[-:]'];
+        yield 'end' => ['$.a[:-]'];
+        yield 'step' => ['$.a[::-]'];
+        yield 'step in a selector list' => ['$.a[0,::-]'];
+        yield 'start in a selector list' => ['$.a[-:,0]'];
+        yield 'step in a selector list with a filter' => ['$.a[?@==1,::-]'];
+        yield 'end in a selector list with a filter' => ['$.a[:-,?@==1]'];
+    }
+
     public function testEmptyResults()
     {
         $crawler = self::getSimpleCollectionCrawler();
@@ -416,6 +453,9 @@ class JsonCrawlerTest extends TestCase
         yield 'index after a name selector' => ['$["a"][0,?@>1]', [1, 2, 3]];
         yield 'index and whitespace' => ['$.a[0 , ?@>1]', [1, 2, 3]];
         yield 'slice' => ['$.a[1:,?@==1]', [2, 3, 1]];
+        yield 'slice with an empty step' => ['$.a[1::,?@==1]', [2, 3, 1]];
+        yield 'slice with an empty step after the filter' => ['$.a[?@==1,::]', [1, 1, 2, 3]];
+        yield 'slice and whitespace' => ['$.a[1 : 2 , ?@==1]', [2, 1]];
         yield 'name' => ['$.b["c",?@==2]', [1, 2]];
         yield 'name with a question mark' => ['$.b["?",?@==2]', [2]];
         yield 'two filters' => ['$.a[0,?@>2,?@<2]', [1, 3, 1]];

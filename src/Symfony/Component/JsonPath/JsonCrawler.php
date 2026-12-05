@@ -406,7 +406,7 @@ final class JsonCrawler implements JsonCrawlerInterface
             return $result;
         }
 
-        if (preg_match('/^(-?\d*+)\s*+:\s*+(-?\d*+)(?:\s*+:\s*+(-?\d*+))?$/', $expr, $matches)) {
+        if (preg_match('/^((?:-?\d++)?)\s*+:\s*+((?:-?\d++)?)(?:\s*+:\s*+((?:-?\d++)?))?$/', $expr, $matches)) {
             $startStr = trim($matches[1]);
             $endStr = trim($matches[2]);
             $stepStr = trim($matches[3] ?? '1');
@@ -582,7 +582,7 @@ final class JsonCrawler implements JsonCrawlerInterface
 
                 if ('*' === $part) {
                     array_push($result, ...array_values((array) $value));
-                } elseif (preg_match('/^(-?\d*+)\s*+:\s*+(-?\d*+)(?:\s*+:\s*+(-?\d++))?$/', $part, $matches)) {
+                } elseif (preg_match('/^(-?\d*+)\s*+:\s*+(-?\d*+)(?:\s*+:\s*+(-?\d*+))?$/', $part, $matches)) {
                     // slice notation
                     array_push($result, ...$this->evaluateBracket($part, $value));
                 } elseif (preg_match('/^([\'"])(.*)\1$/', $part, $matches)) {
@@ -1488,7 +1488,7 @@ final class JsonCrawler implements JsonCrawlerInterface
                     $validMixed = false;
                     break;
                 }
-            } elseif (!preg_match('/^(\*|-?\d+|-?\d*:-?\d*(?::-?\d+)?|[\'"].*[\'"])$/', $part)) { // is it a valid non-filter selector (index, wildcard, slice)?
+            } elseif (!preg_match('/^(\*|-?\d+|-?\d*\s*:\s*-?\d*(?:\s*:\s*-?\d*)?|[\'"].*[\'"])$/', $part)) { // is it a valid non-filter selector (index, wildcard, slice)?
                 $validMixed = false;
                 break;
             }

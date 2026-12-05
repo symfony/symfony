@@ -21,6 +21,7 @@ use Symfony\Component\Messenger\Exception\ClaimCheckNotFoundException;
 use Symfony\Component\Messenger\Exception\ClaimCheckStorageException;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Stamp\BusNameStamp;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Stamp\TrustStamp;
 use Symfony\Component\Messenger\Tests\Fixtures\DummyMessage;
@@ -115,6 +116,66 @@ class ClaimCheckSerializerTest extends TestCase
         $this->assertInstanceOf(MessageDecodingFailedException::class, $decoded->getMessage());
         $this->assertStringContainsString('integrity', $decoded->getMessage()->getMessage());
         $this->assertSame([], $decoded->all());
+    }
+
+    public function testFailureOfAReferenceCarriesOnlyWhatAReferenceHolds()
+    {
+        $values = [];
+        $serializer = new ClaimCheckSerializer(new PhpSerializer(), $this->createCachePool($values), 512);
+        $encoded = $serializer->encode(new Envelope(new DummyMessage(str_repeat('a', 1000)), [new BusNameStamp('command.bus')]));
+        $forged = $encoded;
+        $forged['body'] = substr($encoded['body'], 0, -1).',"type":"forged"}';
+        $forged['headers']['X-Message-Stamp-'.DelayStamp::class] = '[{"delay":1000}]';
+
+        $claim = json_decode($encoded['body'], true, flags: \JSON_THROW_ON_ERROR);
+        $data = $values[$claim['id']];
+        unset($values[$claim['id']]);
+        $this->assertSame($encoded, $serializer->decode($forged)->getMessage()->encodedEnvelope);
+
+        $values[$claim['id']] = $data;
+        $forged['headers']['X-Symfony-Messenger-Claim-Check-Bus'] = 'event.bus';
+        $encoded['headers']['X-Symfony-Messenger-Claim-Check-Bus'] = 'event.bus';
+        $this->assertSame($encoded, $serializer->decode($forged)->getMessage()->encodedEnvelope);
+
+        $forged['body'] = 'not a reference';
+        $this->assertSame(['body' => 'null', 'headers' => $encoded['headers']], $serializer->decode($forged)->getMessage()->encodedEnvelope);
+    }
+
+    public function testFailureOfAnUnsignedReferenceIsNotReadAsAMessageOnceSigned()
+    {
+        $values = [];
+        $serializer = new ClaimCheckSerializer(new SigningSerializer(new Serializer(), 'secret'), $this->createCachePool($values), 200000);
+        $failureSerializer = new SigningSerializer(new PhpSerializer(), 'secret', acceptUnverified: true);
+        $forged = [
+            'body' => (new PhpSerializer())->encode(new Envelope(new DummyMessage('forged')))['body'],
+            'headers' => ['X-Symfony-Messenger-Claim-Check' => '1'],
+        ];
+
+        $retry = $serializer->encode($serializer->decode($forged)->with(new RedeliveryStamp(1)));
+
+        $this->assertInstanceOf(MessageDecodingFailedException::class, $serializer->decode($retry)->getMessage());
+        $this->assertInstanceOf(MessageDecodingFailedException::class, $failureSerializer->decode($retry)->getMessage());
+    }
+
+    public function testFailureOfAnUnsignedReferenceCarriesNoStampOnceSigned()
+    {
+        $values = [];
+        $serializer = new ClaimCheckSerializer(new SigningSerializer(new Serializer(), 'secret', acceptUnverified: true), $this->createCachePool($values), 200000);
+        $forged = [
+            'body' => '{"id":"none","digest":"none"}',
+            'headers' => [
+                'X-Symfony-Messenger-Claim-Check' => '1',
+                'X-Symfony-Messenger-Claim-Check-Type' => ['not a string'],
+                'X-Message-Stamp-'.DelayStamp::class => '[{"delay":1000}]',
+            ],
+        ];
+
+        $retry = $serializer->encode($serializer->decode($forged)->with(new RedeliveryStamp(1)));
+        $failure = $serializer->decode($retry);
+
+        $this->assertInstanceOf(MessageDecodingFailedException::class, $failure->getMessage());
+        $this->assertSame(1, RedeliveryStamp::getRetryCountFromEnvelope($failure));
+        $this->assertNull($failure->last(DelayStamp::class));
     }
 
     public function testChangedClaimProducesDecodingFailure()

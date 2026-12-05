@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `Table::setOptionalColumns()` and `setMaxWidth()` to hide optional columns when a table exceeds the available width
+
 8.2
 ---
 

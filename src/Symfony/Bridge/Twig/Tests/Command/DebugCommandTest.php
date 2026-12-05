@@ -22,6 +22,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 use Twig\Environment;
 use Twig\Loader\ChainLoader;
 use Twig\Loader\FilesystemLoader;
+use Twig\Loader\LoaderInterface;
 use Twig\TwigFilter;
 use Twig\TwigFunction;
 
@@ -257,6 +258,34 @@ class DebugCommandTest extends TestCase
 
         $this->assertEquals(0, $ret, 'Returns 0 in case of success');
         $this->assertStringContainsString('[OK]', $tester->getDisplay());
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testDebugTemplateNameWithExplicitLoaders(bool $useChainLoader)
+    {
+        $projectDir = \dirname(__DIR__).\DIRECTORY_SEPARATOR.'Fixtures';
+        $filesystemLoader = new FilesystemLoader(['templates', 'vendors/twig-bundle/Resources/views'], $projectDir);
+        if ($useChainLoader) {
+            $filesystemLoader = new ChainLoader([$filesystemLoader]);
+        }
+        $loader = $this->createStub(LoaderInterface::class);
+        $loaders = (static function () use ($loader, $filesystemLoader) {
+            yield $loader;
+            yield $filesystemLoader;
+        })();
+        $tester = new CommandTester(new DebugCommand(new Environment($loader), $projectDir, [], null, null, $loaders));
+
+        $this->assertSame(0, $tester->execute(['name' => 'base.html.twig'], ['decorated' => false]));
+        $display = str_replace('\\', '/', $tester->getDisplay());
+        $this->assertStringContainsString('[OK] templates/base.html.twig', $display);
+        $this->assertStringContainsString('* vendors/twig-bundle/Resources/views/base.html.twig', $display);
+
+        $this->assertSame(0, $tester->execute(['name' => 'base.html.twig', '--format' => 'json']));
+        $this->assertSame([
+            'templates',
+            'vendors/twig-bundle/Resources/views',
+        ], json_decode($tester->getDisplay(), true)['loader_paths']['(None)']);
     }
 
     #[TestWith([true])]

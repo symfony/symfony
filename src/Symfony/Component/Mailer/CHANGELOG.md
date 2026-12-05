@@ -4,7 +4,7 @@ CHANGELOG
 8.3
 ---
 
- * Add the `mailer.envelope.recipients_env` option for an optional recipient override from an environment variable
+ * Allow env var processors in `mailer.envelope.recipients` to resolve lists of addresses
 
 8.2
 ---

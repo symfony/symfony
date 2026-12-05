@@ -135,6 +135,23 @@ class ValidatorTypeGuesserTest extends TestCase
         $this->assertNull($result);
     }
 
+    public function testGuessMaxLengthForConstraintCountingGraphemes()
+    {
+        $this->assertNull($this->guesser->guessMaxLengthForConstraint(new Length(max: 2, countUnit: Length::COUNT_GRAPHEMES)));
+    }
+
+    public function testGuessPatternForConstraintWithMinValue()
+    {
+        $this->assertEquals(new ValueGuess('.{3,}', Guess::LOW_CONFIDENCE), $this->guesser->guessPatternForConstraint(new Length(min: 3)));
+        $this->assertEquals(new ValueGuess('.{3,}', Guess::LOW_CONFIDENCE), $this->guesser->guessPatternForConstraint(new Length(min: 3, countUnit: Length::COUNT_GRAPHEMES)));
+    }
+
+    public function testGuessPatternForConstraintWithMinValueNotCountedInCodePoints()
+    {
+        $this->assertNull($this->guesser->guessPatternForConstraint(new Length(min: 3, countUnit: Length::COUNT_BYTES)));
+        $this->assertNull($this->guesser->guessPatternForConstraint(new Length(min: 3, charset: 'ISO-8859-1')));
+    }
+
     public function testGuessMimeTypesForConstraintWithMimeTypesValue()
     {
         $mimeTypes = ['image/png', 'image/jpeg'];

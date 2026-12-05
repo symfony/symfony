@@ -42,6 +42,21 @@ class ImpersonateUrlGeneratorTest extends TestCase
         $this->assertSame('//example.com/profile?_switch_user=_exit', $generator->generateExitPath('//example.com/profile'));
     }
 
+    /**
+     * @dataProvider provideCurrentUrisThatStartWithAHost
+     */
+    public function testExitPathsEncodeTheHostThatBrowsersReadInTheCurrentUri(string $requestUri, string $exitPath)
+    {
+        $this->assertSame($exitPath, $this->createGenerator($requestUri)->generateExitPath());
+    }
+
+    public static function provideCurrentUrisThatStartWithAHost(): iterable
+    {
+        yield ['/\example.com/profile', '/%5Cexample.com/profile?_switch_user=_exit'];
+        yield ["/\t/example.com/profile", "/\t%2Fexample.com/profile?_switch_user=_exit"];
+        yield ["/\r\n\\example.com/profile", "/\r\n%5Cexample.com/profile?_switch_user=_exit"];
+    }
+
     private function createGenerator(string $requestUri): ImpersonateUrlGenerator
     {
         $requestStack = new RequestStack();

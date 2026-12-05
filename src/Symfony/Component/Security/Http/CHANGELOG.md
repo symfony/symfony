@@ -1,6 +1,12 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Deprecate `ClientAuthenticationInterface`, `ClientSecretBasic`, `ClientSecretPost`, `ClientSecretJwt`, `PrivateKeyJwt`, `NoClientAuthentication`, `TlsClientAuth`, `SelfSignedTlsClientAuth` and `DpopProofFactory` from the `OAuth2` namespace, use their counterparts from the `symfony/security-oauth` package instead
+ * Make `OidcDiscovery` implement `IssuerProviderInterface`
+
 8.2
 ---
 

@@ -22,18 +22,18 @@ use Symfony\Component\Security\Http\Authenticator\OidcLoginAuthenticator;
 use Symfony\Component\Security\Http\EventListener\OidcBackChannelLogoutListener;
 use Symfony\Component\Security\Http\EventListener\OidcEndSessionListener;
 use Symfony\Component\Security\Http\Firewall\OidcTokenRefreshListener;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretBasic;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretJwt;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretPost;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\NoClientAuthentication;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\PrivateKeyJwt;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\SelfSignedTlsClientAuth;
-use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\TlsClientAuth;
-use Symfony\Component\Security\Http\OAuth2\Dpop\DpopProofFactory;
 use Symfony\Component\Security\Http\Oidc\OidcBackChannelLogout;
 use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
 use Symfony\Component\Security\Http\Oidc\OidcEndedSessions;
 use Symfony\Component\Security\Http\Oidc\OidcLogoutToken;
+use Symfony\Component\Security\OAuth\ClientAuthentication\ClientSecretBasic;
+use Symfony\Component\Security\OAuth\ClientAuthentication\ClientSecretJwt;
+use Symfony\Component\Security\OAuth\ClientAuthentication\ClientSecretPost;
+use Symfony\Component\Security\OAuth\ClientAuthentication\NoClientAuthentication;
+use Symfony\Component\Security\OAuth\ClientAuthentication\PrivateKeyJwt;
+use Symfony\Component\Security\OAuth\ClientAuthentication\SelfSignedTlsClientAuth;
+use Symfony\Component\Security\OAuth\ClientAuthentication\TlsClientAuth;
+use Symfony\Component\Security\OAuth\Dpop\DpopProofFactory;
 
 return static function (ContainerConfigurator $container) {
     $container->services()

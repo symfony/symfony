@@ -12,6 +12,7 @@
 namespace Symfony\Component\Security\Http\Oidc;
 
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
+use Symfony\Component\Security\OAuth\IssuerProviderInterface;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExceptionInterface;
@@ -30,7 +31,7 @@ use Symfony\Contracts\Service\ResetInterface;
  *
  * @author Mathieu Santostefano <msantostefano@proton.me>
  */
-final class OidcDiscovery implements ResetInterface
+final class OidcDiscovery implements IssuerProviderInterface, ResetInterface
 {
     // Discovery documents are small. This limits untrusted data retained by the cache.
     private const MAX_CONFIGURATION_SIZE = 1024 * 1024;

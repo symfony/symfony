@@ -11,159 +11,17 @@
 
 namespace Symfony\Component\Security\Http\OAuth2\ClientAuthentication;
 
-use Jose\Component\Core\Algorithm;
-use Jose\Component\Core\AlgorithmManager;
-use Jose\Component\Core\JWK;
-use Jose\Component\Signature\JWSBuilder;
-use Jose\Component\Signature\Serializer\CompactSerializer;
-use Psr\Clock\ClockInterface;
-use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
+use Symfony\Component\Security\OAuth\ClientAuthentication\AbstractClientAssertion as BaseAbstractClientAssertion;
 
-/**
- * Authenticates the client with a JWT it signs itself, the assertion of RFC 7523, Section 2.2.
- *
- * Nothing secret is then sent to the provider: the request carries a short-lived assertion
- * naming the client as both its issuer and its subject, and the provider as its audience,
- * so that an assertion captured at one provider cannot be replayed at another.
- * What signs it is what tells the two methods built on this apart, {@see PrivateKeyJwt}
- * holding a key the provider only knows the public half of, {@see ClientSecretJwt} the
- * shared secret itself.
- *
- * The provider is named by the issuer identifier it announces when the constructor is given its discovery, and by the token endpoint otherwise.
- * The class defaults to the token endpoint because it cannot resolve an issuer on its own, while the "oidc_login" firewall defaults to the issuer.
- *
- * The assertion is single use: it carries a "jti" and a lifetime of a minute by default,
- * which is what RFC 7523, Section 3, item 7 lets the provider reject a replay against.
- *
- * @see https://datatracker.ietf.org/doc/html/rfc7523#section-2.2                    JWT client authentication
- * @see https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication   OIDC Core 1.0, Section 9
- *
- * @author Florent Morselli <florent.morselli@spomky-labs.com>
- *
- * @internal
- */
-abstract class AbstractClientAssertion implements ClientAuthenticationInterface
-{
-    /**
-     * The assertion format RFC 7523, Section 2.2 registers.
-     *
-     * It is the only value the "client_assertion_type" parameter takes when the assertion is
-     * a JWT.
-     */
-    public const ASSERTION_TYPE = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
+trigger_deprecation('symfony/security-http', '8.3', 'The "%s" class is deprecated, use "%s" instead.', 'Symfony\Component\Security\Http\OAuth2\ClientAuthentication\AbstractClientAssertion', BaseAbstractClientAssertion::class);
 
-    /**
-     * The explicit type of a client authentication JWT, which draft-ietf-oauth-rfc7523bis adds to Section 3.2 of RFC 7523.
-     *
-     * It is the "application/client-authentication+jwt" media type the draft registers, without the "application/" prefix, as RFC 8725, Section 3.11 recommends.
-     */
-    public const EXPLICIT_TYPE = 'client-authentication+jwt';
+class_exists(BaseAbstractClientAssertion::class);
 
+if (false) {
     /**
-     * @param JWK            $signingKey The key the assertion is signed with
-     * @param Algorithm      $algorithm  The algorithm it is signed with, which the subclass picked from
-     *                                   the ones its method allows, see {@see createAlgorithm()}
-     * @param int            $lifetime   How long the assertion is valid, in seconds; it is built for one
-     *                                   request and sent right away, so it is short by design
-     * @param ?OidcDiscovery $discovery  The discovery of the provider, built with its expected issuer, whose issuer identifier the assertion names as its audience, typed {@see EXPLICIT_TYPE}, or null to name the endpoint the request is made to, untyped, see {@see createAssertion()}
+     * @deprecated since Symfony 8.3, use Symfony\Component\Security\OAuth\ClientAuthentication\AbstractClientAssertion instead
      */
-    protected function __construct(
-        private readonly JWK $signingKey,
-        private readonly Algorithm $algorithm,
-        private readonly int $lifetime,
-        private readonly ?ClockInterface $clock,
-        private readonly ?OidcDiscovery $discovery = null,
-    ) {
-        if (0 >= $lifetime) {
-            throw new \InvalidArgumentException(\sprintf('The lifetime of an OAuth2 client assertion must be a positive number of seconds, got %d.', $lifetime));
-        }
-    }
-
-    /**
-     * Adds the assertion to the token request body, per RFC 7523, Section 2.2.
-     *
-     * It goes next to the "client_assertion_type" naming its format, and nothing else the
-     * request already carries is touched, the "client_id" of RFC 7521, Section 4.2 among it.
-     */
-    final public function authenticate(string $clientId, string $tokenEndpoint, array $options): array
+    class AbstractClientAssertion
     {
-        $options['body']['client_assertion_type'] = self::ASSERTION_TYPE;
-        $options['body']['client_assertion'] = $this->createAssertion($clientId, $tokenEndpoint);
-
-        return $options;
-    }
-
-    /**
-     * Resolves an algorithm name to the implementation of it.
-     *
-     * The ones the method does not allow are refused.
-     *
-     * The algorithm decides what the key may be, so this allowlist is what keeps a shared
-     * secret out of "private_key_jwt" and an asymmetric key out of "client_secret_jwt":
-     * either confusion turns a value one party holds into a signature the other party is
-     * supposed to be the only one able to make.
-     *
-     * @template T of Algorithm
-     *
-     * @param array<string, class-string<T>> $allowedAlgorithms The algorithms the method allows, indexed by their JWA name
-     * @param string                         $method            The RFC 7591, Section 2 name of the method, quoted in the error messages
-     *
-     * @return T
-     */
-    protected static function createAlgorithm(string $algorithm, array $allowedAlgorithms, string $method): Algorithm
-    {
-        if (!isset($allowedAlgorithms[$algorithm])) {
-            throw new \InvalidArgumentException(\sprintf('The "%s" algorithm cannot sign a "%s" client assertion. Use one of "%s".', $algorithm, $method, implode('", "', array_keys($allowedAlgorithms))));
-        }
-
-        return new $allowedAlgorithms[$algorithm]();
-    }
-
-    /**
-     * Builds the assertion of RFC 7523, Section 3.
-     *
-     * The client is both the issuer and the subject, as Section 3, items 1 and 2 require
-     * from a client authenticating itself. The audience is the issuer identifier of the
-     * provider when one was given to the constructor, which draft-ietf-oauth-rfc7523bis makes
-     * the sole accepted value and FAPI 2.0 Security Profile, Section 5.3.3.1 already requires,
-     * because an assertion made for one endpoint of a provider is otherwise an assertion for
-     * every other endpoint of that same provider. Without one it is the endpoint the request
-     * is about to be made to, the value Section 3, item 3 and OIDC Core 1.0, Section 9 allowed
-     * a provider to expect: nothing here can resolve an issuer on its own, so the default of an
-     * application lives in the firewall configuration rather than here.
-     *
-     * The "kid" header is set whenever the key carries one, so that a provider holding
-     * several public keys for the client knows which one verifies the signature without
-     * trying them all, as OIDC Core 1.0, Section 10.1 asks of a rotating client.
-     *
-     * The assertion is explicitly typed only when it names the issuer: draft-ietf-oauth-rfc7523bis makes the type the signal that an assertion follows its rules, the issuer audience among them, and asks servers not to reject an untyped assertion.
-     */
-    private function createAssertion(string $clientId, string $tokenEndpoint): string
-    {
-        $now = $this->clock?->now()->getTimestamp() ?? time();
-
-        $claims = [
-            'iss' => $clientId,
-            'sub' => $clientId,
-            'aud' => $this->discovery?->getIssuer() ?? $tokenEndpoint,
-            'jti' => bin2hex(random_bytes(16)),
-            'iat' => $now,
-            'exp' => $now + $this->lifetime,
-        ];
-
-        $header = ['alg' => $this->algorithm->name()];
-        if (null !== $this->discovery) {
-            $header['typ'] = self::EXPLICIT_TYPE;
-        }
-        if ($this->signingKey->has('kid') && \is_string($kid = $this->signingKey->get('kid'))) {
-            $header['kid'] = $kid;
-        }
-
-        $jws = (new JWSBuilder(new AlgorithmManager([$this->algorithm])))
-            ->withPayload(json_encode($claims, flags: \JSON_THROW_ON_ERROR))
-            ->addSignature($this->signingKey, $header)
-            ->build();
-
-        return (new CompactSerializer())->serialize($jws, 0);
     }
 }

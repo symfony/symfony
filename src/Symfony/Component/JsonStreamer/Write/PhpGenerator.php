@@ -292,6 +292,13 @@ final class PhpGenerator
 
                 $encodedName = substr($encodedName, 1, -1);
 
+                // the accessor can be a hook or a value transformer call, so it must be evaluated once
+                if ($this->readsAccessorSeveralTimes($propertyNode, $context)) {
+                    $property = '$property'.$context['depth'];
+                    $php .= $this->line("$property = {$propertyNode->getAccessor()};", $context);
+                    $propertyNode = $propertyNode->withAccessor($property);
+                }
+
                 if ($propertyNode instanceof CompositeNode && $propertyNode->getType() instanceof NullableType) {
                     $nonNullableCompositeParts = array_values(array_filter(
                         $propertyNode->getNodes(),
@@ -572,6 +579,22 @@ final class PhpGenerator
     private function line(string $line, array $context): string
     {
         return str_repeat('    ', $context['indentation_level']).$line."\n";
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    private function readsAccessorSeveralTimes(DataModelNodeInterface $node, array $context): bool
+    {
+        if ($node instanceof CompositeNode) {
+            return true;
+        }
+
+        if ($node instanceof CollectionNode) {
+            return $node->getType()->isIdentifiedBy(TypeIdentifier::ITERABLE) && $this->canItemsBeEncodedWithJsonEncode($node);
+        }
+
+        return $node instanceof ObjectNode && !$node->isMock() && !isset($context['generated_generators'][$node->getIdentifier()]);
     }
 
     private function isPlainScalar(DataModelNodeInterface $node): bool

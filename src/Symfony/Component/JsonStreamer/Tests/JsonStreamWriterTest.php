@@ -27,6 +27,7 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyInterface;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithArray;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithArrayOfDictsValueTransformer;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithConcreteInheritedGenerics;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithCountedValueTransformers;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDateTimes;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDictValueTransformer;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDollarNamedProperties;
@@ -195,6 +196,14 @@ class JsonStreamWriterTest extends TestCase
 
         $this->assertWritten('{"id":{"0":1}}', new DummyWithDictValueTransformer(), Type::object(DummyWithDictValueTransformer::class));
         $this->assertSame(1, DummyWithDictValueTransformer::$calls);
+    }
+
+    public function testWriteValueTransformerResultsOnce()
+    {
+        DummyWithCountedValueTransformers::$calls = 0;
+
+        $this->assertWritten('{"nullable":1,"object":{"id":1,"name":"dummy"},"union":1,"child":{"id":1},"iterable":[1]}', new DummyWithCountedValueTransformers(), Type::object(DummyWithCountedValueTransformers::class));
+        $this->assertSame(6, DummyWithCountedValueTransformers::$calls);
     }
 
     public function testWriteArrayOfDictionariesFromValueTransformerOnce()

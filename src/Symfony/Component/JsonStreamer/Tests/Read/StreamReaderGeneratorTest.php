@@ -41,7 +41,10 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithSyntheticProper
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithUnionProperties;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithValueObjects;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithValueTransformerAttributes;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummy;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyIterable;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyList;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyWithUnion;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Transformer\DivideStringAndCastToIntValueTransformer;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Transformer\StringToBooleanValueTransformer;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Transformer\UnsupportedStreamValueTypeObjectTransformer;
@@ -145,7 +148,10 @@ class StreamReaderGeneratorTest extends TestCase
         yield ['object_with_nullable_repeated_dummies', Type::object(DummyWithNullableRepeatedDummies::class)];
         yield ['object_with_dummies_and_dummy', Type::object(DummyWithDummiesAndDummy::class)];
         yield ['object_with_dummy_and_dummies', Type::object(DummyWithDummyAndDummies::class)];
+        yield ['self_referencing_object', Type::object(SelfReferencingDummy::class)];
+        yield ['self_referencing_object_iterable', Type::object(SelfReferencingDummyIterable::class)];
         yield ['self_referencing_object_list', Type::object(SelfReferencingDummyList::class)];
+        yield ['self_referencing_object_with_union', Type::object(SelfReferencingDummyWithUnion::class)];
         yield ['object_with_nullable_properties', Type::object(DummyWithNullableProperties::class)];
         yield ['object_with_value_transformer', Type::object(DummyWithValueTransformerAttributes::class)];
         yield ['object_with_value_object', Type::object(DummyWithDateTimes::class)];

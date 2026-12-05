@@ -1122,7 +1122,13 @@ class JsonStreamReaderTest extends TestCase
         $this->expectException(InvalidStreamException::class);
         $this->expectExceptionMessage('dict key twice');
 
-        $reader->read($this->createStream($json), $type);
+        set_error_handler(static fn (int $type, string $message) => throw new \ErrorException($message, 0, $type));
+
+        try {
+            $reader->read($this->createStream($json), $type);
+        } finally {
+            restore_error_handler();
+        }
     }
 
     public static function duplicateStreamItemKeysDataProvider(): iterable
@@ -1144,6 +1150,9 @@ class JsonStreamReaderTest extends TestCase
         yield ['[{"items":{"a":{"items":{}}},"items":{"a":{}}}]', Type::list(Type::object(SelfReferencingDummyList::class))];
         // the padding makes the collection that contains the duplicated key large enough to be skipped when splitting its parent
         yield ['[{"items":{"a":{"items":{"b":{"items":{},"items":{}}},"unmapped":['.str_repeat('[],', 200).'[]]}}}]', Type::list(Type::object(SelfReferencingDummyDict::class))];
+        yield ['[{"@self":null,"@self":{}}]', Type::list(Type::object(SelfReferencingDummy::class))];
+        yield ['[{"dummy":null,"dummy":{"id":1}}]', Type::list(Type::object(DummyWithDummyAndDummies::class))];
+        yield ['[{"dummies":null,"dummies":[]}]', Type::list(Type::object(DummyWithDummyAndDummies::class))];
     }
 
     public function testReadStreamCollectionItemsRejectDuplicateKeysWhenReadLazily()

@@ -728,6 +728,8 @@ final class PhpGenerator
         ++$context['indentation_level'];
         $children = [];
 
+        // for a duplicated key, $data is the last value while the splits read the first value, which can be null
+        // the split then returns null, and the split of the parent value rejects the key just after
         if ($node instanceof CompositeNode) {
             // unstructured nodes hold no keys, and as structured nodes conditions may overlap, the first match wins
             foreach ($node->getNodes() as $child) {
@@ -749,7 +751,7 @@ final class PhpGenerator
                 default => 'splitCollection',
             };
             $php .= $this->line('if ('.$this->generateCollectionCondition($node->getType(), '$data').') {', $context)
-                .$this->line('    foreach (\\'.Splitter::class.'::'.$splitMethod.'($stream, $offset, $length, $nested) as $k => $v) {', $context);
+                .$this->line('    foreach (\\'.Splitter::class.'::'.$splitMethod.'($stream, $offset, $length, $nested) ?? [] as $k => $v) {', $context);
             $child = $node->getItemNode();
             if ($this->isStructured($child)) {
                 // json_decode() keeps the last value of a duplicated key, so the keys of the first value can be missing
@@ -759,7 +761,7 @@ final class PhpGenerator
             $children[] = $child;
         } elseif ($node instanceof ObjectNode) {
             $php .= $this->line('if ($data instanceof \\stdClass) {', $context)
-                .$this->line('    foreach (\\'.Splitter::class.'::splitDict($stream, $offset, $length, $nested) as $k => $v) {', $context);
+                .$this->line('    foreach (\\'.Splitter::class.'::splitDict($stream, $offset, $length, $nested) ?? [] as $k => $v) {', $context);
             $structured = [];
             foreach ($node->getProperties() as $name => $property) {
                 if ($this->isStructured($property['value'])) {

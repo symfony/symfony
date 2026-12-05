@@ -36,7 +36,7 @@ final class JsonBodyConfigurator implements RequestConfiguratorInterface
         // the Standard Webhooks signature covers the body, so the event name is carried there,
         // under the key the specification reserves for it
         if (SignatureFormat::Legacy !== $this->format) {
-            $payload['type'] ??= $event->getName();
+            $payload['type'] = $event->getName();
         }
 
         $options->setBody($this->payloadSerializer->serialize($payload));

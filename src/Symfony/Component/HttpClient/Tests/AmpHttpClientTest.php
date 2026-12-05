@@ -39,6 +39,34 @@ class AmpHttpClientTest extends HttpClientTestCase
         $this->markTestSkipped('A real proxy server would be needed.');
     }
 
+    public function testPushesAreRestrictedToTheOriginOfTheRequest()
+    {
+        $client = new AmpHttpClient();
+        $multi = new \ReflectionProperty($client, 'multi');
+        $multi->setAccessible(true);
+        $state = $multi->getValue($client);
+        $handlePush = new \ReflectionMethod($state, 'handlePush');
+        $handlePush->setAccessible(true);
+        $options = ['proxy' => null, 'bindto' => '0', 'local_cert' => null, 'local_pk' => null];
+        $response = static function () {
+            return class_exists(\Amp\DeferredFuture::class) ? (new \Amp\DeferredFuture())->getFuture() : (new \Amp\Deferred())->promise();
+        };
+
+        $handlePush->invoke($state, new \Amp\Http\Client\Request('https://example.com:8443/pushed'), $response(), $options, 'https://example.com:8443');
+        $this->assertCount(1, $state->pushedResponses['example.com:8443']);
+        $state->pushedResponses = [];
+
+        foreach (['https://example.com/pushed', 'http://example.com:8443/pushed', 'https://example.com:8444/pushed'] as $url) {
+            try {
+                $handlePush->invoke($state, new \Amp\Http\Client\Request($url), $response(), $options, 'https://example.com:8443');
+                $this->fail(sprintf('The push of "%s" should be rejected.', $url));
+            } catch (\Amp\CancelledException $e) {
+            }
+
+            $this->assertSame([], $state->pushedResponses);
+        }
+    }
+
     public function testProxyDoesNotReceiveTheFragment()
     {
         $this->markTestSkipped('A real proxy server would be needed.');

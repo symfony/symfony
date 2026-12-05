@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
@@ -1790,6 +1791,193 @@ class RequestPayloadValueResolverTest extends TestCase
         [$payload] = $event->getArguments();
         $this->assertInstanceOf(FormPayloadWithBool::class, $payload);
         $this->assertFalse($payload->active);
+    }
+
+    public function testMapRequestPayloadWithNamedSerializer()
+    {
+        $defaultSerializer = new Serializer([new RequestPayloadDenormalizer(new RequestPayload(10))], ['json' => new JsonEncoder()]);
+        $apiSerializer = new Serializer([new RequestPayloadDenormalizer($expected = new RequestPayload(15))], ['json' => new JsonEncoder()]);
+
+        $serializers = new ServiceLocator([
+            'default' => static fn () => $defaultSerializer,
+            'api' => static fn () => $apiSerializer,
+        ]);
+
+        $resolver = new RequestPayloadValueResolver($defaultSerializer, null, null, 'validators', null, $serializers);
+
+        $argument = new ArgumentMetadata('payload', RequestPayload::class, false, false, null, false, [
+            MapRequestPayload::class => new MapRequestPayload(serializer: 'api'),
+        ]);
+        $request = Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{"price":15}');
+
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $arguments = $resolver->resolve($request, $argument);
+        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+
+        $resolver->onKernelControllerArguments($event);
+
+        $this->assertSame([$expected], $event->getArguments());
+    }
+
+    public function testMapRequestPayloadFormDataWithNamedSerializer()
+    {
+        $defaultSerializer = new Serializer([new RequestPayloadDenormalizer(new RequestPayload(10))]);
+        $apiSerializer = new Serializer([new RequestPayloadDenormalizer($expected = new RequestPayload(15))]);
+
+        $serializers = new ServiceLocator([
+            'default' => static fn () => $defaultSerializer,
+            'api' => static fn () => $apiSerializer,
+        ]);
+
+        $resolver = new RequestPayloadValueResolver($defaultSerializer, null, null, 'validators', null, $serializers);
+
+        $argument = new ArgumentMetadata('payload', RequestPayload::class, false, false, null, false, [
+            MapRequestPayload::class => new MapRequestPayload(serializer: 'api'),
+        ]);
+        $request = Request::create('/', 'POST', ['price' => '15'], [], [], ['CONTENT_TYPE' => 'application/x-www-form-urlencoded']);
+
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $arguments = $resolver->resolve($request, $argument);
+        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+
+        $resolver->onKernelControllerArguments($event);
+
+        $this->assertSame([$expected], $event->getArguments());
+    }
+
+    public function testMapRequestPayloadChecksFormatSupportOnNamedSerializer()
+    {
+        $customEncoder = new class extends JsonEncoder {
+            public function supportsDecoding(string $format): bool
+            {
+                return 'problem' === $format;
+            }
+        };
+
+        $defaultSerializer = new Serializer([new RequestPayloadDenormalizer(new RequestPayload(10))], ['json' => new JsonEncoder()]);
+        $apiSerializer = new Serializer([new RequestPayloadDenormalizer($expected = new RequestPayload(15))], ['problem' => $customEncoder]);
+
+        $serializers = new ServiceLocator([
+            'default' => static fn () => $defaultSerializer,
+            'api' => static fn () => $apiSerializer,
+        ]);
+
+        $resolver = new RequestPayloadValueResolver($defaultSerializer, null, null, 'validators', null, $serializers);
+
+        $argument = new ArgumentMetadata('payload', RequestPayload::class, false, false, null, false, [
+            MapRequestPayload::class => new MapRequestPayload(serializer: 'api'),
+        ]);
+        $request = Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/problem+json'], '{"price":15}');
+        $request->setFormat('problem', 'application/problem+json');
+
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $arguments = $resolver->resolve($request, $argument);
+        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+
+        $resolver->onKernelControllerArguments($event);
+
+        $this->assertSame([$expected], $event->getArguments());
+    }
+
+    public function testMapQueryStringWithNamedSerializer()
+    {
+        $defaultSerializer = new Serializer([new RequestPayloadDenormalizer(new RequestPayload(10))], ['csv' => new CsvEncoder()]);
+        $apiSerializer = new Serializer([new RequestPayloadDenormalizer($expected = new RequestPayload(15))], ['csv' => new CsvEncoder()]);
+
+        $serializers = new ServiceLocator([
+            'default' => static fn () => $defaultSerializer,
+            'api' => static fn () => $apiSerializer,
+        ]);
+
+        $resolver = new RequestPayloadValueResolver($defaultSerializer, null, null, 'validators', null, $serializers);
+
+        $argument = new ArgumentMetadata('query', RequestPayload::class, false, false, null, false, [
+            MapQueryString::class => new MapQueryString(serializer: 'api'),
+        ]);
+        $request = Request::create('/', 'GET', ['price' => '15']);
+
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $arguments = $resolver->resolve($request, $argument);
+        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+
+        $resolver->onKernelControllerArguments($event);
+
+        $this->assertSame([$expected], $event->getArguments());
+    }
+
+    public function testMapQueryStringKeyJsonWithNamedSerializer()
+    {
+        $defaultSerializer = new Serializer([new RequestPayloadDenormalizer(new RequestPayload(10))], ['json' => new JsonEncoder()]);
+        $apiSerializer = new Serializer([new RequestPayloadDenormalizer($expected = new RequestPayload(15))], ['json' => new JsonEncoder()]);
+
+        $serializers = new ServiceLocator([
+            'default' => static fn () => $defaultSerializer,
+            'api' => static fn () => $apiSerializer,
+        ]);
+
+        $resolver = new RequestPayloadValueResolver($defaultSerializer, null, null, 'validators', null, $serializers);
+
+        $argument = new ArgumentMetadata('query', RequestPayload::class, false, false, null, false, [
+            MapQueryString::class => new MapQueryString(key: 'filter', serializer: 'api'),
+        ]);
+        $request = Request::create('/', 'GET', ['filter' => '{"price":15}']);
+
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $arguments = $resolver->resolve($request, $argument);
+        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+
+        $resolver->onKernelControllerArguments($event);
+
+        $this->assertSame([$expected], $event->getArguments());
+    }
+
+    public function testMapRequestPayloadWithUnknownNamedSerializer()
+    {
+        $defaultSerializer = new Serializer();
+        $serializers = new ServiceLocator([
+            'default' => static fn () => $defaultSerializer,
+            'api' => static fn () => $defaultSerializer,
+        ]);
+
+        $resolver = new RequestPayloadValueResolver($defaultSerializer, null, null, 'validators', null, $serializers);
+
+        $argument = new ArgumentMetadata('payload', RequestPayload::class, false, true, null, false, [
+            MapRequestPayload::class => new MapRequestPayload(serializer: 'unknown'),
+        ]);
+        $request = Request::create('/', 'POST');
+
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $arguments = $resolver->resolve($request, $argument);
+        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Serializer "unknown" does not exist. Did you forget to configure it? Available serializers: "default", "api".');
+
+        $resolver->onKernelControllerArguments($event);
+    }
+
+    public function testMapRequestPayloadWithInvalidNamedSerializer()
+    {
+        $defaultSerializer = new Serializer();
+        $serializers = new ServiceLocator([
+            'invalid' => static fn () => new \stdClass(),
+        ]);
+
+        $resolver = new RequestPayloadValueResolver($defaultSerializer, null, null, 'validators', null, $serializers);
+
+        $argument = new ArgumentMetadata('payload', RequestPayload::class, false, true, null, false, [
+            MapRequestPayload::class => new MapRequestPayload(serializer: 'invalid'),
+        ]);
+        $request = Request::create('/', 'POST');
+
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $arguments = $resolver->resolve($request, $argument);
+        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Serializer "invalid" must implement both "Symfony\Component\Serializer\SerializerInterface" and "Symfony\Component\Serializer\Normalizer\DenormalizerInterface", "stdClass" given.');
+
+        $resolver->onKernelControllerArguments($event);
     }
 }
 

@@ -1081,6 +1081,65 @@ class ApiAttributesTest extends AbstractWebTestCase
         yield 'default serializer' => ['config.yml', '{"id": 101, "name": "Laptop", "createdAt": "2021-12-31T12:34:56+00:00"}'];
         yield 'named serializer' => ['named_serializer.yml', '{"id": 101, "name": "Laptop", "created_at": "2021-12-31T12:34:56+00:00"}'];
     }
+
+    #[RequiresMethod(ControllerAttributesListener::class, 'beforeController')]
+    #[DataProvider('attributeSelectedSerializersProvider')]
+    public function testMapRequestPayloadMapQueryStringAndSerializeUseTheAttributeSerializer(string $rootConfig, string $method, string $uri, array $parameters, ?string $content, string $expectedResponse)
+    {
+        if (!property_exists(Serialize::class, 'serializer')) {
+            self::markTestSkipped('The "serializer" option of the attributes is not available.');
+        }
+
+        $client = self::createClient(['test_case' => 'ApiAttributesTest', 'root_config' => $rootConfig]);
+
+        $client->request($method, $uri, $parameters, [], null !== $content ? ['CONTENT_TYPE' => 'application/json'] : [], $content);
+
+        $response = $client->getResponse();
+        self::assertSame(200, $response->getStatusCode());
+        self::assertJsonStringEqualsJsonString($expectedResponse, $response->getContent());
+    }
+
+    public static function attributeSelectedSerializersProvider(): iterable
+    {
+        $camelCaseJson = '{"id": 101, "name": "Laptop", "createdAt": "2021-12-31T12:34:56+00:00"}';
+        $snakeCaseJson = '{"id": 101, "name": "Laptop", "created_at": "2021-12-31T12:34:56+00:00"}';
+
+        yield 'MapRequestPayload and Serialize select named serializer' => [
+            'config.yml',
+            'POST',
+            '/attribute-selected-api-serializer',
+            [],
+            $snakeCaseJson,
+            $snakeCaseJson,
+        ];
+
+        yield 'MapQueryString and Serialize select named serializer' => [
+            'config.yml',
+            'GET',
+            '/attribute-selected-api-serializer',
+            ['id' => '101', 'name' => 'Laptop', 'created_at' => '2021-12-31T12:34:56+00:00'],
+            null,
+            $snakeCaseJson,
+        ];
+
+        yield 'MapRequestPayload and Serialize select default serializer over configured request/response serializer' => [
+            'named_serializer.yml',
+            'POST',
+            '/attribute-selected-default-serializer',
+            [],
+            $camelCaseJson,
+            $camelCaseJson,
+        ];
+
+        yield 'MapQueryString and Serialize select default serializer over configured request/response serializer' => [
+            'named_serializer.yml',
+            'GET',
+            '/attribute-selected-default-serializer',
+            ['id' => '101', 'name' => 'Laptop', 'createdAt' => '2021-12-31T12:34:56+00:00'],
+            null,
+            $camelCaseJson,
+        ];
+    }
 }
 
 class WithMapQueryStringToNullableAttributeController
@@ -1245,6 +1304,21 @@ class WithMapRequestPayloadAndSerializeAttributesController
     public function __invoke(#[MapRequestPayload] Product $product): Product
     {
         return $product;
+    }
+}
+
+class WithAttributeSelectedSerializerController
+{
+    #[Serialize(serializer: 'api')]
+    public function api(#[MapRequestPayload(serializer: 'api')] ?Product $product, #[MapQueryString(serializer: 'api')] ?Product $query): Product
+    {
+        return $product ?? $query;
+    }
+
+    #[Serialize(serializer: 'default')]
+    public function default(#[MapRequestPayload(serializer: 'default')] ?Product $product, #[MapQueryString(serializer: 'default')] ?Product $query): Product
+    {
+        return $product ?? $query;
     }
 }
 

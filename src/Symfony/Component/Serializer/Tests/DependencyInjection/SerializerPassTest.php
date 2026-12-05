@@ -749,10 +749,13 @@ class SerializerPassTest extends TestCase
         $serializerPass->process($container);
 
         $this->assertFalse($container->hasAlias(\sprintf('%s $defaultSerializer', SerializerInterface::class)));
+        $this->assertSame([['name' => 'default']], $container->getDefinition('serializer')->getTag('serializer'));
 
         $this->assertTrue($container->hasDefinition('serializer.api'));
+        $this->assertSame([['name' => 'api']], $container->getDefinition('serializer.api')->getTag('serializer'));
         $this->assertTrue($container->hasAlias(\sprintf('%s $apiSerializer', SerializerInterface::class)));
         $this->assertTrue($container->hasDefinition('serializer.api2'));
+        $this->assertSame([['name' => 'api2']], $container->getDefinition('serializer.api2')->getTag('serializer'));
         $this->assertTrue($container->hasAlias(\sprintf('%s $api2Serializer', SerializerInterface::class)));
         $this->assertTrue($container->hasAlias(\sprintf('%s $api2Normalizer', NormalizerInterface::class)));
         $this->assertTrue($container->hasAlias(\sprintf('%s $api2Denormalizer', DenormalizerInterface::class)));

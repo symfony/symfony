@@ -54,6 +54,14 @@ map_request_payload_and_serialize_controller_result:
     path: /map-request-payload-and-serialize-controller-result
     controller: Symfony\Bundle\FrameworkBundle\Tests\Functional\WithMapRequestPayloadAndSerializeAttributesController
 
+attribute_selected_api_serializer:
+    path: /attribute-selected-api-serializer
+    controller: Symfony\Bundle\FrameworkBundle\Tests\Functional\WithAttributeSelectedSerializerController::api
+
+attribute_selected_default_serializer:
+    path: /attribute-selected-default-serializer
+    controller: Symfony\Bundle\FrameworkBundle\Tests\Functional\WithAttributeSelectedSerializerController::default
+
 void_return_type_controller:
     path: /void-return-type-controller.{_format}
     controller: Symfony\Bundle\FrameworkBundle\Tests\Functional\WithVoidReturnTypeController

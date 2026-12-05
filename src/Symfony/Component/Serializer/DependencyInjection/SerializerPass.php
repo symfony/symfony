@@ -153,6 +153,10 @@ class SerializerPass implements CompilerPassInterface
         $serializerDefinition = $container->getDefinition($id);
         $serializerDefinition->replaceArgument(0, $normalizers);
         $serializerDefinition->replaceArgument(1, $encoders);
+
+        if (!$serializerDefinition->hasTag('serializer')) {
+            $serializerDefinition->addTag('serializer', ['name' => $serializerName]);
+        }
     }
 
     private function configureNamedSerializers(ContainerBuilder $container, ?string $circularReferenceHandler, ?string $maxDepthHandler): void

@@ -3017,6 +3017,12 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertNull($container->getDefinition('notifier.channel.chat')->getArgument(1));
         $this->assertNull($container->getDefinition('notifier.channel.email')->getArgument(1));
         $this->assertNull($container->getDefinition('notifier.channel.sms')->getArgument(1));
+
+        $this->assertEquals(new Reference('chatter.transports'), $container->getDefinition('notifier.channel.chat')->getArgument(0));
+        $this->assertEquals(new Reference('mailer.transports'), $container->getDefinition('notifier.channel.email')->getArgument(0));
+        $this->assertEquals(new Reference('texter.transports'), $container->getDefinition('notifier.channel.sms')->getArgument(0));
+        $this->assertEquals(new Reference('texter.transports'), $container->getDefinition('notifier.channel.push')->getArgument(0));
+        $this->assertEquals(new Reference('texter.transports'), $container->getDefinition('notifier.channel.desktop')->getArgument(0));
     }
 
     public function testNotifierWithSpecificMessageBus()

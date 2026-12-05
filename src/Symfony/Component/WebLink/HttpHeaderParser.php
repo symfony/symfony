@@ -28,6 +28,9 @@ class HttpHeaderParser
     // Regex to match parameters: ; key[=value]
     private const PARAM_PATTERN = '/;\s*([a-zA-Z0-9\-_]+)(?:\s*=\s*(?:"((?:[^"\\\\]|\\\\.)*)"|([^";,\s]+)))?/';
 
+    private static \Closure $createLink;
+    private static \Closure $createLinkProvider;
+
     /**
      * @param string|string[] $headers Value of the "Link" HTTP header
      */
@@ -36,19 +39,43 @@ class HttpHeaderParser
         if (\is_array($headers)) {
             $headers = implode(', ', $headers);
         }
-        $links = new GenericLinkProvider();
+        $links = [];
 
         if (!preg_match_all(self::LINK_PATTERN, $headers, $matches, \PREG_SET_ORDER)) {
-            return $links;
+            return new GenericLinkProvider();
         }
+
+        self::$createLink ??= \Closure::bind(
+            static function (string $href, array $rels, array $attributes): Link {
+                $link = new Link(null, $href);
+                $link->rel = array_combine($rels, $rels);
+                $link->attributes = $attributes;
+
+                return $link;
+            },
+            null,
+            Link::class
+        );
+        self::$createLinkProvider ??= \Closure::bind(
+            static function (array $links): GenericLinkProvider {
+                $provider = new GenericLinkProvider();
+                foreach ($links as $link) {
+                    $provider->links[spl_object_id($link)] = $link;
+                }
+
+                return $provider;
+            },
+            null,
+            GenericLinkProvider::class
+        );
 
         foreach ($matches as $match) {
             $href = $match[1];
             $attributesString = $match[2];
 
             $attributes = [];
+            $rels = null;
             if (preg_match_all(self::PARAM_PATTERN, $attributesString, $attributeMatches, \PREG_SET_ORDER)) {
-                $rels = null;
                 foreach ($attributeMatches as $pm) {
                     $key = $pm[1];
                     $value = match (true) {
@@ -72,16 +99,9 @@ class HttpHeaderParser
                 }
             }
 
-            $link = new Link(null, $href);
-            foreach ($rels ?? [] as $rel) {
-                $link = $link->withRel($rel);
-            }
-            foreach ($attributes as $k => $v) {
-                $link = $link->withAttribute($k, $v);
-            }
-            $links = $links->withLink($link);
+            $links[] = (self::$createLink)($href, $rels ?? [], $attributes);
         }
 
-        return $links;
+        return (self::$createLinkProvider)($links);
     }
 }

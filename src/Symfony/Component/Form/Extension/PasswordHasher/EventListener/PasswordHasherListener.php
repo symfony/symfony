@@ -19,12 +19,13 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\PropertyAccess\PropertyAccess;
 use Symfony\Component\PropertyAccess\PropertyAccessorInterface;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * @author Sébastien Alfaiate <s.alfaiate@webarea.fr>
  * @author Gábor Egyed <gabor.egyed@gmail.com>
  */
-class PasswordHasherListener
+class PasswordHasherListener implements ResetInterface
 {
     private array $passwords = [];
 
@@ -70,6 +71,11 @@ class PasswordHasherListener
             }
         }
 
+        $this->passwords = [];
+    }
+
+    public function reset(): void
+    {
         $this->passwords = [];
     }
 

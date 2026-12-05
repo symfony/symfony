@@ -43,12 +43,12 @@ final class GithubDiscussionTransportTest extends TransportTestCase
     public static function toStringProvider(): iterable
     {
         yield [
-            'github://api.github.com/graphql',
+            'github+discussion://api.github.com/graphql',
             self::createTransport(),
         ];
 
         yield [
-            'github://api.custom.ghe.com/graphql?repository_id=MDEwOlJlcG9zaXRvcnk0NTgwNTg%3D&category_id=DIC_kwDOAAb9Ss4B-jSg',
+            'github+discussion://api.custom.ghe.com/graphql?repository_id=MDEwOlJlcG9zaXRvcnk0NTgwNTg%3D&category_id=DIC_kwDOAAb9Ss4B-jSg',
             self::createTransport(null, 'MDEwOlJlcG9zaXRvcnk0NTgwNTg=', 'DIC_kwDOAAb9Ss4B-jSg', 'api.custom.ghe.com'),
         ];
     }
@@ -70,9 +70,9 @@ final class GithubDiscussionTransportTest extends TransportTestCase
     }
 
     #[DataProvider('messageProvider')]
-    public function testSend(ChatMessage $message, string $expectedQuery)
+    public function testSend(ChatMessage $message, array $expectedInput)
     {
-        $client = new MockHttpClient(function (string $method, string $url, array $options) use ($expectedQuery) {
+        $client = new MockHttpClient(function (string $method, string $url, array $options) use ($expectedInput) {
             $this->assertSame('POST', $method);
             $this->assertSame('https://api.github.com/graphql', $url);
 
@@ -81,8 +81,15 @@ final class GithubDiscussionTransportTest extends TransportTestCase
             $this->assertContains('Accept: application/json', $headers);
             $this->assertContains('Content-Type: application/json', $headers);
 
+            $expectedBody = [
+                'query' => 'mutation($input: CreateDiscussionInput!) { createDiscussion(input: $input) { discussion { id } } }',
+                'variables' => [
+                    'input' => $expectedInput
+                ],
+            ];
+
             $actualBody = json_decode($options['body'], true);
-            $this->assertSame($expectedQuery, $actualBody['query']);
+            $this->assertSame($expectedBody, $actualBody);
 
             return new MockResponse('{"data":{"createDiscussion":{"discussion":{"id":"1"}}}}');
         });
@@ -103,7 +110,13 @@ final class GithubDiscussionTransportTest extends TransportTestCase
                 ->setBody('D')
                 ->setClientMutationId('E'),
             ),
-            'mutation { createDiscussion(input: { repositoryId: "A", categoryId: "B", title: "C", body: "D", clientMutationId: "E" }) { discussion { id } } }',
+            [
+                'repositoryId' => 'A',
+                'categoryId' => 'B',
+                'title' => 'C',
+                'body' => 'D',
+                'clientMutationId' => 'E',
+            ],
         ];
 
         yield 'Message options: all non-empty strings with 0.' => [
@@ -113,7 +126,12 @@ final class GithubDiscussionTransportTest extends TransportTestCase
                 ->setTitle('0')
                 ->setBody('0'),
             ),
-            'mutation { createDiscussion(input: { repositoryId: "0", categoryId: "0", title: "0", body: "0", clientMutationId: "" }) { discussion { id } } }',
+            [
+                'repositoryId' => '0',
+                'categoryId' => '0',
+                'title' => '0',
+                'body' => '0',
+            ],
         ];
 
         yield 'Message: title. Message options: repository id, category id, and body.' => [
@@ -122,24 +140,45 @@ final class GithubDiscussionTransportTest extends TransportTestCase
                 ->setCategoryId('B')
                 ->setBody('D')
             ),
-            'mutation { createDiscussion(input: { repositoryId: "A", categoryId: "B", title: "F", body: "D", clientMutationId: "" }) { discussion { id } } }',
+            [
+                'repositoryId' => 'A',
+                'categoryId' => 'B',
+                'title' => 'F',
+                'body' => 'D',
+            ],
         ];
 
         yield 'DSN query parameters: repository id and category id. Message: title. Message options: body.' => [
             new ChatMessage('F', new GithubDiscussionOptions()->setBody('D')),
-            'mutation { createDiscussion(input: { repositoryId: "Foo", categoryId: "Bar", title: "F", body: "D", clientMutationId: "" }) { discussion { id } } }',
+            [
+                'repositoryId' => 'Foo',
+                'categoryId' => 'Bar',
+                'title' => 'F',
+                'body' => 'D',
+            ],
         ];
 
         yield 'DSN query parameters: repository id and category id. Notification: title and body.' => [
             ChatMessage::fromNotification(new Notification('G', ['chat/github'])->content('H')),
-            'mutation { createDiscussion(input: { repositoryId: "Foo", categoryId: "Bar", title: "G", body: "H" }) { discussion { id } } }',
+            [
+                'repositoryId' => 'Foo',
+                'categoryId' => 'Bar',
+                'title' => 'G',
+                'body' => 'H',
+            ],
         ];
 
         yield 'DSN query parameters: repository id and category id. Notification: title and body. Message options: client mutation id.' => [
             ChatMessage::fromNotification(new Notification('G', ['chat/github'])
                 ->content('H'))
                 ->options(new GithubDiscussionOptions()->setClientMutationId('E')),
-            'mutation { createDiscussion(input: { repositoryId: "Foo", categoryId: "Bar", title: "G", body: "H", clientMutationId: "E" }) { discussion { id } } }',
+            [
+                'repositoryId' => 'Foo',
+                'categoryId' => 'Bar',
+                'title' => 'G',
+                'body' => 'H',
+                'clientMutationId' => 'E',
+            ],
         ];
     }
 
@@ -148,7 +187,7 @@ final class GithubDiscussionTransportTest extends TransportTestCase
     {
         $body = ['message' => 'Boom'];
         if ($hasErrors) {
-            $body['errors'] = $body;
+            $body['errors'][] = $body;
         }
 
         $client = new MockHttpClient(new MockResponse(json_encode($body), ['http_code' => $statusCode]));

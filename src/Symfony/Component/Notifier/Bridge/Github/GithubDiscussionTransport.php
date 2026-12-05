@@ -58,7 +58,7 @@ final class GithubDiscussionTransport extends AbstractTransport
             ? '?'.http_build_query($options, '', '&')
             : '';
 
-        return \sprintf('github://%s%s', $this->getEndpoint().self::PATH, $query);
+        return \sprintf('github+discussion://%s%s', $this->getEndpoint().self::PATH, $query);
     }
 
     public function supports(MessageInterface $message): bool
@@ -98,9 +98,12 @@ final class GithubDiscussionTransport extends AbstractTransport
             throw new RuntimeException($e->getMessage(), 0, $e);
         }
 
-        /* @see https://graphql.org/learn/debug-errors/ */
+        /**
+         * @see https://graphql.org/learn/response/#errors
+         * @see https://graphql.org/learn/debug-errors/#how-to-debug-3
+         */
         if (200 === $statusCode && isset($data['errors'])) {
-            throw new TransportException(\sprintf('Unable to create the GitHub discussion: "%s".', $data['errors']['message']), $response);
+            throw new TransportException(\sprintf('Unable to create the GitHub discussion: "%s".', $data['errors'][0]['message']), $response);
         }
 
         if (400 <= $statusCode) {
@@ -138,18 +141,18 @@ final class GithubDiscussionTransport extends AbstractTransport
         $url = \sprintf('%s://%s', $this->getHttpScheme(), $this->getEndpoint().self::PATH);
 
         /* @see https://docs.github.com/en/graphql/guides/using-the-graphql-api-for-discussions#mutations */
-        $input = [];
-        foreach ($payload as $key => $value) {
-            $input[] = "$key: \"$value\"";
-        }
-
-        $mutation = 'mutation { createDiscussion(input: { '.implode(', ', $input).' }) { discussion { id } } }';
+        $mutation = 'mutation($input: CreateDiscussionInput!) { createDiscussion(input: $input) { discussion { id } } }';
+        /* @see https://graphql.org/learn/queries/#variables */
+        $variables = ['input' => array_filter($payload, static fn ($value) => null !== $value)];
 
         $options = [
             /* @see https://docs.github.com/en/graphql/guides/forming-calls-with-graphql#communicating-with-graphql */
             'auth_bearer' => $this->accessToken,
             'headers' => ['Accept' => 'application/json'],
-            'json' => ['query' => $mutation],
+            'json' => [
+                'query' => $mutation,
+                'variables' => $variables,
+            ],
         ];
 
         return $this->client->request($method, $url, $options);

@@ -23,33 +23,27 @@ use Symfony\Component\Notifier\Transport\Dsn;
  */
 final class GithubTransportFactory extends AbstractTransportFactory
 {
-    private const string SUPPORTED_SCHEME = 'github';
+    private const array SUPPORTED_SCHEMES = ['github', 'github+discussion'];
 
     public function create(Dsn $dsn): GithubDiscussionTransport|GithubIssueTransport
     {
         $scheme = $dsn->getScheme();
 
-        if (self::SUPPORTED_SCHEME !== $scheme) {
-            throw new UnsupportedSchemeException($dsn, self::SUPPORTED_SCHEME, $this->getSupportedSchemes());
-        }
-
-        $type = $dsn->getOption('type', 'issue');
-
-        return match ($type) {
-            'discussion' => $this->createDiscussionTransport($dsn),
-            'issue' => $this->createIssueTransport($dsn),
-            default => throw new IncompleteDsnException(\sprintf('the "%s" type is not supported. Supported types for notifier "%s" are: "discussion", "issue" (default).', $type, self::SUPPORTED_SCHEME), self::SUPPORTED_SCHEME.'://'.$dsn->getHost()),
+        return match ($scheme) {
+            'github' => $this->createIssueTransport($dsn),
+            'github+discussion' => $this->createDiscussionTransport($dsn),
+            default => throw new UnsupportedSchemeException($dsn, 'github', $this->getSupportedSchemes()),
         };
     }
 
     protected function getSupportedSchemes(): array
     {
-        return [self::SUPPORTED_SCHEME];
+        return self::SUPPORTED_SCHEMES;
     }
 
     protected function getUser(Dsn $dsn): string
     {
-        return $dsn->getUser() ?? throw new IncompleteDsnException('access token is missing.', self::SUPPORTED_SCHEME.'://'.$dsn->getHost());
+        return $dsn->getUser() ?? throw new IncompleteDsnException('access token is missing.', \sprintf('%s://%s', $dsn->getScheme(), $dsn->getHost()));
     }
 
     private function createDiscussionTransport(Dsn $dsn): GithubDiscussionTransport

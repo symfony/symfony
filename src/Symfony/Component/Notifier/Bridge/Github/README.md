@@ -53,10 +53,10 @@ Discussions: DSN example
 
 ```bash
 # Default host.
-GITHUB_DSN=github://ACCESS_TOKEN@default?type=discussion&repository_id=REPOSITORY_ID&category_id=CATEGORY_ID
+GITHUB_DSN=github+discussion://ACCESS_TOKEN@default?repository_id=REPOSITORY_ID&category_id=CATEGORY_ID
 
 # Custom host.
-GITHUB_DSN=github://ACCESS_TOKEN@api.custom.ghe.com?type=discussion&repository_id=REPOSITORY_ID&category_id=CATEGORY_ID
+GITHUB_DSN=github+discussion://ACCESS_TOKEN@api.custom.ghe.com?repository_id=REPOSITORY_ID&category_id=CATEGORY_ID
 ```
 
 where:
@@ -78,7 +78,7 @@ use Symfony\Component\Notifier\Message\ChatMessage;
 
 $chatMessage = new ChatMessage('Payment service unavailable');
 
-$options = (new GithubDiscussionOptions())
+$options = new GithubDiscussionOptions()
     ->setRepositoryId('MDEwOlJlcG9zaXRvcnk0NTgwNTg=') // For example, the "symfony/symfony" repository node id.
     ->setCategoryId('DIC_kwDOAAb9Ss4B-jSg') // For example, a "symfony/symfony" repository discussion category node id.
     ->setBody('Logs')

@@ -158,6 +158,18 @@ class TestContainer extends Container
     }
 
     /**
+     * Keeps a copy of the services tagged "kernel.test_state" with "keep" when the services resetter runs, unless the container is being shut down.
+     *
+     * @param bool $shutdown Whether the container is being shut down
+     */
+    public function keepStateBeforeReset(bool $shutdown = false): void
+    {
+        if (!$shutdown) {
+            $this->keepState();
+        }
+    }
+
+    /**
      * Receives the copies kept by the container that the kernel used before it rebooted.
      *
      * @param array<string, list<object>> $state

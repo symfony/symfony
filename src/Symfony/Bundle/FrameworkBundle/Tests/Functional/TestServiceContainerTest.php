@@ -21,6 +21,7 @@ use Symfony\Bundle\FrameworkBundle\Tests\Functional\Bundle\TestBundle\TestServic
 use Symfony\Bundle\FrameworkBundle\Tests\Functional\Bundle\TestBundle\TestServiceContainer\TestStateService;
 use Symfony\Bundle\FrameworkBundle\Tests\Functional\Bundle\TestBundle\TestServiceContainer\UnusedPrivateService;
 use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
+use Symfony\Component\DependencyInjection\ServicesResetter;
 
 class TestServiceContainerTest extends AbstractWebTestCase
 {
@@ -189,10 +190,8 @@ class TestServiceContainerTest extends AbstractWebTestCase
         $service = $container->get('test_state.kept');
         $service->record('foo');
 
-        $container->keepState();
         $container->get('services_resetter')->reset();
         $service->record('bar');
-        $container->keepState();
         $container->get('services_resetter')->reset();
         $service->record('baz');
 
@@ -205,10 +204,27 @@ class TestServiceContainerTest extends AbstractWebTestCase
         static::bootKernel(['test_case' => 'TestServiceContainer']);
 
         $container = static::getContainer();
-        $container->keepState();
+        $container->get('services_resetter')->reset();
 
         $this->assertSame([], $container->getKeptState('test_state.kept_but_unused'));
         $this->assertFalse($container->initialized('test_state.kept_but_unused'));
+
+        $container->get('test_state.kept_but_unused')->record('foo');
+        $container->get('services_resetter')->reset();
+
+        $this->assertSame([['foo']], array_map(static fn (TestStateService $kept) => $kept->getRecords(), $container->getKeptState('test_state.kept_but_unused')));
+    }
+
+    public function testTheResetterStillListsTheCachePoolsWhenTheStateIsKept()
+    {
+        static::bootKernel(['test_case' => 'Mailer', 'root_config' => 'config.yml', 'debug' => true]);
+
+        $resetter = static::getContainer()->get('services_resetter');
+        $this->assertInstanceOf(ServicesResetter::class, $resetter);
+
+        $resetMethods = (new \ReflectionProperty(ServicesResetter::class, 'resetMethods'))->getValue($resetter);
+        $this->assertSame('test.service_container', array_key_first($resetMethods));
+        $this->assertArrayHasKey('cache.app.recorder_inner', $resetMethods);
     }
 
     public function testServicesTaggedToKeepTheirStateAreCopiedBeforeTheClientRebootsTheKernel()
@@ -233,6 +249,26 @@ class TestServiceContainerTest extends AbstractWebTestCase
         $container = $client->getContainer();
         $this->assertSame([['foo']], array_map(static fn (TestStateService $kept) => $kept->getRecords(), $container->getKeptState('test_state.kept')));
         $this->assertSame(['bar'], $container->get('test_state.kept')->getRecords());
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testStateAddedAfterBootingBetweenRequestsIsKept(bool $reboot)
+    {
+        $client = static::createClient(['test_case' => 'TestServiceContainer']);
+        if (!$reboot) {
+            $client->disableReboot();
+        }
+
+        $client->request('GET', '/test_state/foo');
+        $client->getKernel()->boot();
+        $client->getContainer()->get('test_state.kept')->record('between');
+        $client->request('GET', '/test_state/bar');
+
+        $container = $client->getContainer();
+        $services = [...$container->getKeptState('test_state.kept'), $container->get('test_state.kept')];
+
+        $this->assertSame(['foo', 'between', 'bar'], array_merge(...array_map(static fn (TestStateService $service) => $service->getRecords(), $services)));
     }
 
     public function testServicesTaggedWithAMethodAreCalledWhenTheKernelIsShutDown()

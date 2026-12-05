@@ -72,6 +72,11 @@ final class SigningSerializer implements SerializerInterface
             throw new InvalidArgumentException('At least one signing key is required.');
         }
 
+        // a lazy key is not resolved here, getSigningKey() checks it once resolved
+        if (\in_array('', $this->signingKeys, true)) {
+            throw new InvalidArgumentException('A non-empty signing key is required.');
+        }
+
         if (\is_array($algorithm)) {
             trigger_deprecation('symfony/messenger', '8.2', 'Passing a list of message types to "%s()" is deprecated, pass the algorithm instead to sign every message.', __METHOD__);
 
@@ -319,6 +324,10 @@ final class SigningSerializer implements SerializerInterface
 
     private function getSigningKey(#[\SensitiveParameter] string $key, bool $bodyOnly): string
     {
+        if ('' === $key) {
+            throw new InvalidArgumentException('A non-empty signing key is required.');
+        }
+
         return $bodyOnly ? $key : hash_hmac($this->algorithm, self::SIGNATURE_MARKER, $key);
     }
 

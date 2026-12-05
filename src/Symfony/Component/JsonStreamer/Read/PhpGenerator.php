@@ -61,7 +61,7 @@ final class PhpGenerator
                 .$this->line('return static function (mixed $stream, \\'.ContainerInterface::class.' $valueTransformers, \\'.LazyInstantiator::class.' $instantiator, array $options): mixed {', $context)
                 .$providers
                 .($this->canBeDecodedWithJsonDecode($dataModel, $decodeFromStream)
-                    ? $this->line('    return '.$this->generateNullGuard($dataModel, '\\'.Decoder::class.'::decodeStream($stream, 0, null)').';', $context)
+                    ? $this->line('    return '.$this->generateFloatCast($dataModel, $this->generateNullGuard($dataModel, '\\'.Decoder::class.'::decodeStream($stream, 0, null)')).';', $context)
                     : $this->line('    return $providers['.var_export($dataModel->getIdentifier(), true).']($stream, 0, null);', $context))
                 .$this->line('};', $context);
         }
@@ -76,7 +76,7 @@ final class PhpGenerator
             .$this->line('return static function (string|\\Stringable $string, \\'.ContainerInterface::class.' $valueTransformers, \\'.Instantiator::class.' $instantiator, array $options): mixed {', $context)
             .$providers
             .($this->canBeDecodedWithJsonDecode($dataModel, $decodeFromStream)
-                ? $this->line('    return '.$this->generateNullGuard($dataModel, '\\'.Decoder::class.'::decodeString((string) $string)').';', $context)
+                ? $this->line('    return '.$this->generateFloatCast($dataModel, $this->generateNullGuard($dataModel, '\\'.Decoder::class.'::decodeString((string) $string)')).';', $context)
                 : $this->line('    return $providers['.var_export($dataModel->getIdentifier(), true).'](\\'.Decoder::class.'::decodeString((string) $string));', $context))
             .$this->line('};', $context);
     }
@@ -152,20 +152,20 @@ final class PhpGenerator
             $php .= $decodeFromStream ? $this->line('$data = \\'.Decoder::class.'::decodeStream($stream, $offset, $length);', $context) : '';
 
             $conditions = array_map(fn (DataModelNodeInterface $n): string => $this->generateCompositeNodeItemCondition($n, '$data'), $node->getNodes());
-            $acceptsInt = \in_array('\\is_int($data)', $conditions, true);
+            $needsFloatCast = $this->needsFloatCast($node);
 
             foreach ($node->getNodes() as $i => $n) {
                 $condition = $conditions[$i];
                 $value = $this->canBeDecodedWithJsonDecode($n, $decodeFromStream) ? $this->generateValueFormat($n, '$data') : '$providers['.var_export($n->getIdentifier(), true)."]($arguments)";
 
                 // JSON integers are decoded as int
-                if ('\\is_float($data)' === $condition && !$acceptsInt) {
+                if ('\\is_float($data)' === $condition && $needsFloatCast) {
                     $condition = '\\is_float($data) || \\is_int($data)';
                     $value = '(float) $data';
                 }
 
-                // the enum branch must not take the values of another type that has the same check
-                if ($n instanceof BackedEnumNode && \count(array_keys($conditions, $condition, true)) > 1) {
+                // the enum branch must not take the values of another type that has the same check, or of a float type that takes integers
+                if ($n instanceof BackedEnumNode && (\count(array_keys($conditions, $condition, true)) > 1 || ($needsFloatCast && '\\is_int($data)' === $condition))) {
                     $condition .= ' && null !== $value = \\'.$n->getType()->getClassName().'::tryFrom($data)';
                     $value = '$value';
                 }
@@ -205,11 +205,11 @@ final class PhpGenerator
 
             if ($decodeFromStream) {
                 $php .= $this->canBeDecodedWithJsonDecode($node->getItemNode(), $decodeFromStream)
-                    ? $this->line('        yield $k => '.$this->generateValueFormat($node->getItemNode(), '\\'.Decoder::class.'::decodeStream($stream, $v[0], $v[1]);'), $context)
+                    ? $this->line('        yield $k => '.$this->generateFloatCast($node->getItemNode(), $this->generateValueFormat($node->getItemNode(), '\\'.Decoder::class.'::decodeStream($stream, $v[0], $v[1])')).';', $context)
                     : $this->line('        yield $k => $providers['.var_export($node->getItemNode()->getIdentifier(), true).']($stream, $v[0], $v[1]);', $context);
             } else {
                 $php .= $this->canBeDecodedWithJsonDecode($node->getItemNode(), $decodeFromStream)
-                    ? $this->line('        yield $k => $v;', $context)
+                    ? $this->line('        yield $k => '.$this->generateFloatCast($node->getItemNode(), '$v').';', $context)
                     : $this->line('        yield $k => $providers['.var_export($node->getItemNode()->getIdentifier(), true).']($v);', $context);
             }
 
@@ -339,6 +339,33 @@ final class PhpGenerator
         return "($accessor ?? ".$this->generateUnexpectedNullThrow($subject ?? $node->getIdentifier()).')';
     }
 
+    private function generateFloatCast(DataModelNodeInterface $node, string $accessor): string
+    {
+        return $this->needsFloatCast($node) ? "(\\is_int(\$value = $accessor) ? (float) \$value : \$value)" : $accessor;
+    }
+
+    /**
+     * json_decode() returns an int for a number without fractional part, so a type that accepts float but not int must cast it.
+     */
+    private function needsFloatCast(DataModelNodeInterface $node): bool
+    {
+        $needsFloatCast = false;
+
+        foreach ($node instanceof CompositeNode ? $node->getNodes() : [$node] as $n) {
+            if (!$n instanceof ScalarNode) {
+                continue;
+            }
+
+            if ($n->getType()->isIdentifiedBy(TypeIdentifier::INT)) {
+                return false;
+            }
+
+            $needsFloatCast = $needsFloatCast || $n->getType()->isIdentifiedBy(TypeIdentifier::FLOAT);
+        }
+
+        return $needsFloatCast;
+    }
+
     private function generateUnexpectedNullThrow(string $subject): string
     {
         return 'throw new \\'.UnexpectedValueException::class.'('.var_export(\sprintf('Unexpected "null" value for "%s".', $subject), true).')';
@@ -434,7 +461,7 @@ final class PhpGenerator
                 return false;
             }
 
-            return $this->canBeDecodedWithJsonDecode($node->getItemNode(), $decodeFromStream);
+            return !$this->needsFloatCast($node->getItemNode()) && $this->canBeDecodedWithJsonDecode($node->getItemNode(), $decodeFromStream);
         }
 
         if ($node instanceof ObjectNode) {

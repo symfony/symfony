@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add opt-in loading of metadata from static `loadSerializerMetadata()` methods
+
 8.2
 ---
 

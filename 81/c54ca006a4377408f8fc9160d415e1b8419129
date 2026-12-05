@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-05T07:04:27Z
+
+Thanks for tracking this down. The test is the same on 7.4, so this should target 7.4.
+
+What about adding `#[Group('transient-on-windows')]` instead, like #66610 did for `testNonBlockingStream()`, which uses the same 0.5s pause? All the failures I found are AmpHttpClient on the Windows x86 job. On Linux the strict read is stable, and it checks that the first read after the seek doesn't wait for the whole body. WDYT?
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-05T21:48:44Z
+
+I retargeted to 7.4 and pushed the `transient-on-windows` variant, like #66610 did for the sibling test. Thanks for the investigation!

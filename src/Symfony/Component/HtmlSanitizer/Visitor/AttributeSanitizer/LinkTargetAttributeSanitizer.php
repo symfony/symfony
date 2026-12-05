@@ -15,11 +15,11 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 use Symfony\Component\HtmlSanitizer\TextSanitizer\StringSanitizer;
 
 /**
- * Prevents links from giving the pages they open access to the current page.
+ * Prevents links and forms from giving the pages they open access to the current page.
  *
- * Browsers expose the current page as window.opener when a link uses the "opener"
+ * Browsers expose the current page as window.opener when a link or a form uses the "opener"
  * link type or a named target. Named targets are turned into "_blank", which also
- * prevents links from navigating the frames of the page.
+ * prevents links and forms from navigating the frames of the page.
  *
  * @internal
  */
@@ -27,17 +27,17 @@ final class LinkTargetAttributeSanitizer implements AttributeSanitizerInterface
 {
     public function getSupportedElements(): ?array
     {
-        return ['a', 'area'];
+        return ['a', 'area', 'base', 'form', 'button', 'input'];
     }
 
     public function getSupportedAttributes(): ?array
     {
-        return ['rel', 'target'];
+        return ['rel', 'target', 'formtarget'];
     }
 
     public function sanitizeAttribute(string $element, string $attribute, string $value, HtmlSanitizerConfig $config): ?string
     {
-        if ('target' === $attribute) {
+        if ('target' === $attribute || 'formtarget' === $attribute) {
             return \in_array(StringSanitizer::htmlLower($value), ['', '_blank', '_self', '_parent', '_top'], true) ? $value : '_blank';
         }
 

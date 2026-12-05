@@ -86,7 +86,7 @@ final class JsonCrawler implements JsonCrawlerInterface
     /**
      * Filter expressions parsed so far, so that a filter applied to many nodes is parsed once.
      *
-     * @var array<string, array{expression: array, validated: bool}>
+     * @var array<string, array>
      */
     private array $parsedFilterExpressions = [];
 
@@ -489,7 +489,7 @@ final class JsonCrawler implements JsonCrawlerInterface
                 $part = trim($part);
 
                 if (preg_match('/^\?(.*)$/', $part, $matches)) {
-                    array_push($result, ...$this->evaluateFilter($this->getParsedFilterExpression(trim($matches[1]), true), $value));
+                    array_push($result, ...$this->evaluateFilter($this->getParsedFilterExpression(trim($matches[1])), $value));
 
                     continue;
                 }
@@ -523,7 +523,7 @@ final class JsonCrawler implements JsonCrawlerInterface
                 $filterExpr = "($filterExpr)";
             }
 
-            return $this->evaluateFilter($this->getParsedFilterExpression($filterExpr, true), $value);
+            return $this->evaluateFilter($this->getParsedFilterExpression($filterExpr), $value);
         }
 
         // comma-separated values, e.g. `['key1', 'key2', 123]` or `[0, 1, 'key']`
@@ -650,24 +650,18 @@ final class JsonCrawler implements JsonCrawlerInterface
         return $result;
     }
 
-    private function getParsedFilterExpression(string $expr, bool $validate = false): array
+    private function getParsedFilterExpression(string $expr): array
     {
         if (!isset($this->parsedFilterExpressions[$expr])) {
             if (self::MAX_PARSED_FILTER_EXPRESSIONS <= \count($this->parsedFilterExpressions)) {
                 $this->parsedFilterExpressions = [];
             }
 
-            $this->parsedFilterExpressions[$expr] = ['expression' => $this->parseFilterExpression($expr), 'validated' => false];
-        }
-
-        if ($validate && !$this->parsedFilterExpressions[$expr]['validated']) {
-            $parsed = $this->parsedFilterExpressions[$expr];
             $this->validateFilterExpression($expr);
-            // validating the filters nested in this one may have emptied the cache
-            $this->parsedFilterExpressions[$expr] = ['validated' => true] + $parsed;
+            $this->parsedFilterExpressions[$expr] = $this->parseFilterExpression($expr);
         }
 
-        return $this->parsedFilterExpressions[$expr]['expression'];
+        return $this->parsedFilterExpressions[$expr];
     }
 
     /**
@@ -1560,11 +1554,6 @@ final class JsonCrawler implements JsonCrawlerInterface
 
             if (preg_match('/^\?/', $part)) {
                 $hasFilter = true;
-                // complete filter expression and not part of a comparison?
-                if (!preg_match('/^\?[^?]*$/', JsonPathUtils::maskStringLiterals($part))) {
-                    $validMixed = false;
-                    break;
-                }
             } elseif (!preg_match('/^(\*|-?\d+|-?\d*\s*:\s*-?\d*(?:\s*:\s*-?\d*)?|[\'"].*[\'"])$/', $part)) { // is it a valid non-filter selector (index, wildcard, slice)?
                 $validMixed = false;
                 break;

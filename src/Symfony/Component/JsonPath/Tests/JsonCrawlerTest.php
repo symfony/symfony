@@ -468,6 +468,20 @@ class JsonCrawlerTest extends TestCase
         yield 'index after the filter' => ['$.a[0,?@>2,1]', [1, 3, 2]];
     }
 
+    #[DataProvider('provideFiltersWithQuestionMarkInSelectorList')]
+    public function testFilterWithQuestionMarkInSelectorList(string $path)
+    {
+        $crawler = new JsonCrawler('[{"s": "?", "c": [1]}, {"s": "x", "c": []}]');
+
+        $this->assertSame([['s' => 'x', 'c' => []], ['s' => '?', 'c' => [1]]], $crawler->find($path));
+    }
+
+    public static function provideFiltersWithQuestionMarkInSelectorList(): iterable
+    {
+        yield 'string literal' => ['$[1, ?@.s=="?"]'];
+        yield 'nested filter' => ['$[1, ?@.c[?@==1]]'];
+    }
+
     #[DataProvider('provideInvalidFiltersAfterOtherSelectors')]
     public function testInvalidFilterAfterOtherSelectorsThrows(string $path, string $message)
     {
@@ -487,6 +501,14 @@ class JsonCrawlerTest extends TestCase
         yield 'missing comma' => ['$.a[0 ?@>1]', 'unexpected characters before filter expression.'];
         yield 'root' => ['$[0,?@.*==1]', 'Non-singular query is not comparable.'];
         yield 'root, filter first' => ['$[?@.*==1,0]', 'Non-singular query is not comparable.'];
+    }
+
+    public function testFilterInSelectorListIsValidatedWithoutNodesToFilter()
+    {
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage('non-singular query is not comparable');
+
+        (new JsonCrawler('[]'))->find('$[0, ?$.*==1]');
     }
 
     #[DataProvider('provideInvalidFunctionCallsAfterValidOnes')]
@@ -1401,6 +1423,24 @@ class JsonCrawlerTest extends TestCase
         $this->expectExceptionMessage('Error while crawling JSON with JSON path "$..id": non-singular query is not comparable.');
 
         (new JsonCrawler('{"items": [{"id": 1}, {"id": 2}]}'))->find('$.items[?@.id == $..id, 0]');
+    }
+
+    #[DataProvider('provideNonSingularRightOperands')]
+    public function testNonSingularRightOperandIsNamedInError(string $path)
+    {
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage('Error while crawling JSON with JSON path "$..a": non-singular query is not comparable.');
+
+        (new JsonCrawler('[{"a": 1}]'))->find($path);
+    }
+
+    public static function provideNonSingularRightOperands(): iterable
+    {
+        yield 'alone' => ['$[?1==$..a]'];
+        yield 'in a selector list' => ['$[0, ?1==$..a]'];
+        yield 'after another filter in a selector list' => ['$[?@.b, ?@.b && 1==$..a]'];
+        yield 'with a nested filter in a selector list' => ['$[0, ?@.a[?@==1] && 1==$..a]'];
+        yield 'next to a question mark literal in a selector list' => ['$[0, ?@.a=="?" && 1==$..a]'];
     }
 
     #[DataProvider('provideNonSingularAbsoluteQueriesAsFunctionArguments')]

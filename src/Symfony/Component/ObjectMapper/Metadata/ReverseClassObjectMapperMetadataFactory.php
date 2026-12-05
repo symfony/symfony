@@ -47,7 +47,7 @@ final class ReverseClassObjectMapperMetadataFactory implements ObjectMapperMetad
         }
 
         $mappings = $this->objectMapperMetadataFactory->create($object, $property, $context);
-        $targetClasses = (array) ($this->classMap[$class] ?? []);
+        $targetClasses = $this->getClosestTargetClasses($class);
 
         if (!$targetClasses) {
             return $mappings;
@@ -103,5 +103,35 @@ final class ReverseClassObjectMapperMetadataFactory implements ObjectMapperMetad
         }
 
         return $this->attributesCache[$key] = $mappings;
+    }
+
+    /**
+     * Returns the targets of the source class, or of its closest parent class listed in the class map.
+     *
+     * The targets listed for a parent class are kept only when they declare a #[Map(source: ...)] matching the source class.
+     * The other ones come from a #[Map(target: ...)] declared on the parent class, whose condition and transform do not apply to its subclasses.
+     *
+     * @param class-string $class
+     *
+     * @return list<class-string>
+     */
+    private function getClosestTargetClasses(string $class): array
+    {
+        if (isset($this->classMap[$class])) {
+            return (array) $this->classMap[$class];
+        }
+
+        foreach (class_parents($class) as $parent) {
+            $targetClasses = array_filter((array) ($this->classMap[$parent] ?? []), static fn (string $targetClass): bool => array_any(
+                (new \ReflectionClass($targetClass))->getAttributes(Map::class, \ReflectionAttribute::IS_INSTANCEOF),
+                static fn (\ReflectionAttribute $attribute): bool => ($source = $attribute->newInstance()->source) && is_a($class, $source, true),
+            ));
+
+            if ($targetClasses) {
+                return array_values($targetClasses);
+            }
+        }
+
+        return [];
     }
 }

@@ -17,6 +17,7 @@ use Symfony\Component\EventDispatcher\Debug\TraceableEventDispatcher;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\EventDispatcher\ScopedEventDispatcher;
 use Symfony\Component\Stopwatch\Stopwatch;
 use Symfony\Contracts\EventDispatcher\Event;
 
@@ -135,6 +136,19 @@ class TraceableEventDispatcherTest extends TestCase
         $tdispatcher->getNotCalledListeners();
 
         $this->assertSame(0, $instantiationCount);
+    }
+
+    public function testGetNotCalledListenersOfAScopedDispatcher()
+    {
+        $parent = new EventDispatcher();
+        $parent->addListener('foo', static function () {}, 5);
+        $parent->addListener('bar', static function () {}, 10);
+        $tdispatcher = new TraceableEventDispatcher(new ScopedEventDispatcher($parent), new Stopwatch());
+        $tdispatcher->addListener('foo', static function () {}, 3);
+
+        $listeners = array_map(static fn ($listener) => [$listener['event'], $listener['priority']], $tdispatcher->getNotCalledListeners());
+
+        $this->assertSame([['bar', 10], ['foo', 5], ['foo', 3]], array_values($listeners));
     }
 
     public function testClearCalledListeners()

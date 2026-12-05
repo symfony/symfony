@@ -624,6 +624,9 @@ class HttpClientBundle extends AbstractBundle
                         ->end()
                         ->useAttributeAsKey('code')
                         ->arrayPrototype()
+                            // Internal hints for JSON-schema generation; they do not change processing.
+                            ->attribute('_json_schema_accepted_types', ['bool'])
+                            ->attribute('_json_schema_wraps_arrays_into', 'methods')
                             ->children()
                                 ->integerNode('code')->end()
                                 ->arrayNode('methods', 'method')

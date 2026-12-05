@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by KalimeroMK at 2026-12-05T15:21:55Z
+
+This also blocks the allowed name when another name of the same adder is excluded. With the `ObjectWithGroupedPeople` fixture, `denormalize(['people' => ['B']], ObjectWithGroupedPeople::class, null, ['groups' => ['admin']])` now returns `['A']` instead of `['A', 'B']`, because the excluded `persons` maps to `addPerson()` too. Skip the check when `$attribute` is the property itself?
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-05T15:47:47Z
+
+Thanks, fixed in 00519aee447. Skipping the check when `$attribute` is the property would still let a scalar `$role` property write the `$roles` collection through `addRole()`. So this skips only the excluded names that are not properties.

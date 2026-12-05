@@ -1,0 +1,17 @@
+---------------------------------------------------------------------------
+
+by SohailKhan0525 at 2026-12-02T11:59:21Z
+
+I checked the two red jobs. [Fabbot](https://github.com/symfony/symfony/actions/runs/46875134569/job/143439206007) asks to quote the `%s` containing the explanatory hint in `KernelBrowser::loginUser()`. That block is unchanged from the 8.2 base, and the same checker produces the same suggestion on the base revision. PHP-CS-Fixer itself passed.
+
+The [Windows minimal-extension job](https://github.com/symfony/symfony/actions/runs/46875132719/job/143439201306) stops while removing the PHPUnit fixture directory, before any tests run. The workflow and those fixtures are unchanged here. The Windows all-extension job and the completed PHP unit-test matrices passed.
+
+---------------------------------------------------------------------------
+
+by SohailKhan0525 at 2026-12-04T05:19:43Z
+
+[Fabbot now passes](https://github.com/symfony/symfony/actions/runs/47271613683/job/144835305414), including the exception-message check.
+
+The new [Windows](https://github.com/symfony/symfony/actions/runs/47271612724/job/144835303042) and [Linux](https://github.com/symfony/symfony/actions/runs/47271612654/job/144835302538) jobs stop before tests while installing PHPUnit 13.5.0. Its code-coverage dependency requires `nikic/php-parser` 5.10.0, which PHPUnit's seven-day Composer cooldown currently blocks. Packagist records publication at 2026-11-28 17:48:41 UTC, so this version becomes eligible on 2026-12-05 at 17:48:41 UTC.
+
+The FrameworkBundle suite passed locally with PHPUnit 13.4.8: 1,478 tests, 4,329 assertions, five skips. The latest commit preserves that tested source tree.

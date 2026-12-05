@@ -154,7 +154,7 @@ class ResendApiTransportTest extends TestCase
             ->from(new Address('fabpot@symfony.com', 'Potencier, Fabien'))
             ->to(new Address('tony.stark@marvel.com', 'Stark, Tony <tony@stark.example>'))
             ->cc(new Address('pepper.potts@marvel.com', 'Pepper "Pep" Potts'))
-            ->bcc(new Address('happy.hogan@marvel.com', 'Happy\\Hogan'))
+            ->bcc(new Address('happy.hogan@marvel.com', 'Avengers: Happy Hogan'))
             ->replyTo(new Address('jarvis@marvel.com', 'J.A.R.V.I.S.'))
             ->text('Hello here!');
 
@@ -163,7 +163,7 @@ class ResendApiTransportTest extends TestCase
         $this->assertSame('"Potencier, Fabien" <fabpot@symfony.com>', $payload['from']);
         $this->assertSame(['"Stark, Tony <tony@stark.example>" <tony.stark@marvel.com>'], $payload['to']);
         $this->assertSame(['"Pepper \\"Pep\\" Potts" <pepper.potts@marvel.com>'], $payload['cc']);
-        $this->assertSame(['"Happy\\\\Hogan" <happy.hogan@marvel.com>'], $payload['bcc']);
+        $this->assertSame(['"Avengers: Happy Hogan" <happy.hogan@marvel.com>'], $payload['bcc']);
         $this->assertSame('"J.A.R.V.I.S." <jarvis@marvel.com>', $payload['reply_to']);
     }
 

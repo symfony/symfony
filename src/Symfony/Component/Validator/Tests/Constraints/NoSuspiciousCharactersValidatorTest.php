@@ -50,6 +50,17 @@ class NoSuspiciousCharactersValidatorTest extends ConstraintValidatorTestCase
                 'locales' => [],
             ],
         ];
+
+        yield 'Zero-width non-joiner in a Persian word' => ["می\u{200C}خواهم"];
+
+        yield 'Zero-width joiner in a Sinhala word' => ["ශ්\u{200D}රී"];
+
+        yield 'Emoji with joiners, variation selectors and the tags of a flag' => ["\u{1F469}\u{200D}\u{1F4BB} \u{2764}\u{FE0F} \u{1F3F4}\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}"];
+
+        yield 'Invisible characters are allowed when CHECK_INVISIBLE is disabled' => [
+            "ad\u{200B}min",
+            ['checks' => NoSuspiciousCharacters::CHECK_MIXED_NUMBERS | NoSuspiciousCharacters::CHECK_HIDDEN_OVERLAY],
+        ];
     }
 
     #[DataProvider('provideSuspiciousStrings')]
@@ -127,6 +138,29 @@ class NoSuspiciousCharactersValidatorTest extends ConstraintValidatorTestCase
             [NoSuspiciousCharacters::INVISIBLE_ERROR => 'Using invisible characters is not allowed.'],
         ];
 
+        foreach ([
+            'zero-width space' => "ad\u{200B}min",
+            'zero-width no-break space' => "admin\u{FEFF}",
+            'word joiner' => "ad\u{2060}min",
+            'right-to-left override' => "\u{202E}nimda",
+            'right-to-left isolate' => "\u{2067}nimda\u{2069}",
+            'tag character' => "admin\u{E0072}",
+            'tag characters after a black flag' => "\u{1F3F4}\u{E0061}\u{E0064}\u{E006D}\u{E0069}\u{E006E}\u{E007F}",
+            'zero-width space next to invalid UTF-8' => "ad\u{200B}min\xFF",
+        ] as $name => $string) {
+            yield 'Fails INVISIBLE check because of '.$name => [
+                $string,
+                [],
+                [NoSuspiciousCharacters::INVISIBLE_ERROR => 'Using invisible characters is not allowed.'],
+            ];
+        }
+
+        yield 'Fails INVISIBLE check whatever the restriction level' => [
+            "ad\u{200B}min",
+            ['restrictionLevel' => NoSuspiciousCharacters::RESTRICTION_LEVEL_NONE],
+            [NoSuspiciousCharacters::INVISIBLE_ERROR => 'Using invisible characters is not allowed.'],
+        ];
+
         yield 'Fails MIXED_NUMBERS check because of different numbering systems' => [
             '8৪',
             [
@@ -152,6 +186,15 @@ class NoSuspiciousCharactersValidatorTest extends ConstraintValidatorTestCase
             [
                 NoSuspiciousCharacters::RESTRICTION_LEVEL_ERROR => 'This value contains characters that are not allowed by the current restriction-level.',
                 NoSuspiciousCharacters::HIDDEN_OVERLAY_ERROR => 'Using hidden overlay characters is not allowed.',
+            ],
+        ];
+
+        yield 'Fails both RESTRICTION_LEVEL and INVISIBLE checks' => [
+            "ad\u{200B}min",
+            ['restrictionLevel' => NoSuspiciousCharacters::RESTRICTION_LEVEL_ASCII],
+            [
+                NoSuspiciousCharacters::RESTRICTION_LEVEL_ERROR => 'This value contains characters that are not allowed by the current restriction-level.',
+                NoSuspiciousCharacters::INVISIBLE_ERROR => 'Using invisible characters is not allowed.',
             ],
         ];
     }

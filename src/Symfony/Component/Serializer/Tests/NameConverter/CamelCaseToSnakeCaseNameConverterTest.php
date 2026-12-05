@@ -82,6 +82,24 @@ class CamelCaseToSnakeCaseNameConverterTest extends TestCase
         $this->assertSame('name1_foo', $nameConverter->normalize('name1Foo'));
     }
 
+    #[DataProvider('provideNamesEndingWithSeparators')]
+    public function testDenormalizeNamesEndingWithSeparators(string $expected, string $propertyName)
+    {
+        $this->assertSame($expected, (new CamelCaseToSnakeCaseNameConverter())->denormalize($propertyName));
+    }
+
+    public static function provideNamesEndingWithSeparators(): iterable
+    {
+        $separators = str_repeat('_', 100000);
+
+        yield 'at the end' => ['a'.$separators, 'a'.$separators];
+        yield 'after a converted name' => ['fooBar'.$separators, 'foo_bar'.$separators];
+        yield 'dots' => ['a'.str_repeat('_.', 50000), 'a'.str_repeat('_.', 50000)];
+        yield 'only separators' => [$separators, $separators];
+        yield 'before a line feed' => ['a'.$separators."\nFooBar", 'a'.$separators."\n_foo_bar"];
+        yield 'short' => ['foo_Bar_._', 'foo.bar_._'];
+    }
+
     public function testDenormalizeWithContext()
     {
         $nameConverter = new CamelCaseToSnakeCaseNameConverter(null, true);

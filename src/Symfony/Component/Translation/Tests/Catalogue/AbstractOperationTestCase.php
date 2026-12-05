@@ -95,5 +95,19 @@ abstract class AbstractOperationTestCase extends TestCase
         $this->assertSame(['foo' => 'bar'], $operation->getResult()->getCatalogueMetadata(domain: 'messages+intl-icu'));
     }
 
+    #[RequiresPhpExtension('intl')]
+    public function testMovingMessagesToIntlDomainsWhenTheTargetHasBothDomains()
+    {
+        $target = new MessageCatalogue('en', ['messages' => ['a' => 'A'], 'messages+intl-icu' => ['b' => 'B']]);
+
+        $operation = $this->createOperation(new MessageCatalogue('en'), $target);
+        $operation->moveMessagesToIntlDomainsIfPossible();
+        $result = $operation->getResult();
+
+        $this->assertEquals(['a' => 'A', 'b' => 'B'], $result->all('messages+intl-icu'));
+        $this->assertEquals(['a' => 'A', 'b' => 'B'], $result->all('messages'));
+        $this->assertSame([], $result->all('messages+intl-icu+intl-icu'));
+    }
+
     abstract protected function createOperation(MessageCatalogueInterface $source, MessageCatalogueInterface $target): AbstractOperation;
 }

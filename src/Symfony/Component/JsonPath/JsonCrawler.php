@@ -1280,7 +1280,13 @@ final class JsonCrawler implements JsonCrawlerInterface
         }
 
         if (str_starts_with($expr, '!')) {
-            $this->validateFilterExpression(trim(substr($expr, 1)), $depth + 1);
+            $operand = trim(substr($expr, 1));
+
+            if (str_starts_with($operand, '!')) {
+                throw new JsonCrawlerException($expr, 'logical NOT operator cannot be repeated');
+            }
+
+            $this->validateFilterExpression($operand, $depth + 1);
 
             return;
         }
@@ -1293,6 +1299,10 @@ final class JsonCrawler implements JsonCrawlerInterface
 
                 $left = trim(substr($expr, 0, $opPos));
                 $right = trim(substr($expr, $opPos + $len));
+
+                if (str_starts_with($left, '(') || str_starts_with($right, '(')) {
+                    throw new JsonCrawlerException($expr, 'parenthesized expression is not comparable');
+                }
 
                 if (
                     str_starts_with($left, '$') && $this->isNonSingularQuery($left)

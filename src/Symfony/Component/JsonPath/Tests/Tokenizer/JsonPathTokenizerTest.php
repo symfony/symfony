@@ -44,6 +44,14 @@ class JsonPathTokenizerTest extends TestCase
                 '$.store',
                 [[TokenType::Name, 'store']],
             ],
+            'wildcard' => [
+                '$.*',
+                [[TokenType::Name, '*']],
+            ],
+            'wildcard after whitespace' => [
+                '$ .*',
+                [[TokenType::Name, '*']],
+            ],
             'nested property' => [
                 '$.store.book',
                 [
@@ -160,6 +168,14 @@ class JsonPathTokenizerTest extends TestCase
     public static function filterExpressionProvider(): array
     {
         return [
+            'existence filter on the current node' => [
+                '$.store.book[ ? @ ]',
+                [
+                    [TokenType::Name, 'store'],
+                    [TokenType::Name, 'book'],
+                    [TokenType::Bracket, '? @'],
+                ],
+            ],
             'simple filter' => [
                 '$.store.book[?(@.price < 10)]',
                 [
@@ -330,6 +346,23 @@ class JsonPathTokenizerTest extends TestCase
         yield 'bald' => ['$..'];
         yield 'after name' => ['$.a..'];
         yield 'after bracket' => ['$[0]..'];
+    }
+
+    #[DataProvider('provideSelectorsWithoutDot')]
+    public function testTokenizeThrowsExceptionForSelectorWithoutDot(string $path, int $position)
+    {
+        $this->expectException(InvalidJsonPathException::class);
+        $this->expectExceptionMessage(\sprintf('JSONPath syntax error at position %d: missing dot before selector.', $position));
+
+        JsonPathTokenizer::tokenize(new JsonPath($path));
+    }
+
+    public static function provideSelectorsWithoutDot(): iterable
+    {
+        yield 'wildcard after root' => ['$*', 1];
+        yield 'name after root' => ['$a', 1];
+        yield 'name after bracket' => ['$["a"]b', 6];
+        yield 'wildcard after filter' => ['$[?@.a]*', 7];
     }
 
     public function testTokenizeThrowsExceptionForUnclosedBracket()

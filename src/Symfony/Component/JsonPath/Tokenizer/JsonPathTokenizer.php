@@ -168,6 +168,10 @@ final class JsonPathTokenizer
 
                     // validate filter expressions
                     if ($inFilter) {
+                        if (\in_array('?', JsonPathUtils::parseCommaSeparatedValues($current), true)) {
+                            throw new InvalidJsonPathException('empty filter expressions are not allowed.', $position);
+                        }
+
                         if ($filterParenthesisDepth > 0) {
                             throw new InvalidJsonPathException('unclosed parenthesis.', $position);
                         }
@@ -247,6 +251,10 @@ final class JsonPathTokenizer
                 }
 
                 continue;
+            }
+
+            if (!$inBracket && '' === $current && '.' !== $chars[$i - 1]) {
+                throw new InvalidJsonPathException('missing dot before selector.', $position);
             }
 
             $current .= $char;

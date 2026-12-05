@@ -39,8 +39,25 @@ class SelfCheckingResourceChecker implements ResourceCheckerInterface
      */
     public function isFresh(ResourceInterface $resource, int $timestamp): bool
     {
-        $key = "$resource:$timestamp";
+        if (!$resource instanceof GlobResource) {
+            $key = "$resource:$timestamp";
 
-        return self::$cache[$key] ??= $resource->isFresh($timestamp);
+            return self::$cache[$key] ??= $resource->isFresh($timestamp);
+        }
+
+        // a GlobResource compares hashes, not timestamps: a fresh result is valid for any cache written before the scan
+        $key = hash('xxh128', serialize($resource));
+
+        if ($timestamp < (self::$cache[$key] ?? 0)) {
+            return true;
+        }
+
+        $time = time();
+
+        if ($fresh = $resource->isFresh($timestamp)) {
+            self::$cache[$key] = $time;
+        }
+
+        return $fresh;
     }
 }

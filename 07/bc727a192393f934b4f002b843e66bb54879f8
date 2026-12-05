@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by lazerg at 2026-12-04T02:53:46Z
+
+The Psalm failure is in Messenger/Worker.php, which this PR does not touch. It is not caused by this change.

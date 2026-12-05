@@ -173,6 +173,10 @@ class PrototypedArrayNode extends ArrayNode
             throw new UnsetKeyException(\sprintf('Unsetting key for path "%s", value: false.', $this->getPath()));
         }
 
+        if (null === $value) {
+            return null;
+        }
+
         foreach ($value as $k => $v) {
             $prototype = $this->getPrototypeForChild($k);
             try {
@@ -197,7 +201,7 @@ class PrototypedArrayNode extends ArrayNode
      */
     protected function normalizeValue(mixed $value): mixed
     {
-        if (false === $value) {
+        if (false === $value || null === $value) {
             return $value;
         }
 
@@ -257,6 +261,15 @@ class PrototypedArrayNode extends ArrayNode
         return $normalized;
     }
 
+    protected function validateType(mixed $value): void
+    {
+        if (null === $value && $this->defaultToNull) {
+            return;
+        }
+
+        parent::validateType($value);
+    }
+
     protected function mergeValues(mixed $leftSide, mixed $rightSide): mixed
     {
         if (false === $rightSide) {
@@ -265,7 +278,7 @@ class PrototypedArrayNode extends ArrayNode
             return false;
         }
 
-        if (false === $leftSide || !$this->performDeepMerging) {
+        if (false === $leftSide || null === $leftSide || null === $rightSide || !$this->performDeepMerging) {
             return $rightSide;
         }
 

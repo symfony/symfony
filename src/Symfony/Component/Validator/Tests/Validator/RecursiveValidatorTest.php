@@ -1230,6 +1230,82 @@ class RecursiveValidatorTest extends TestCase
         $this->assertSame('Violation in Default group', $violations[0]->getMessage());
     }
 
+    #[DataProvider('provideGroupsWithStepOfReplacedDefaultGroup')]
+    public function testPropagateGroupToReferenceWhenGroupIsAlsoStepOfReplacedDefaultGroup(array $groups)
+    {
+        $entity = new Entity();
+        $entity->reference = new Reference();
+
+        $entityCallbackCalls = 0;
+        $entityCallback = function () use (&$entityCallbackCalls) {
+            ++$entityCallbackCalls;
+        };
+        $referenceCallback = function ($value, ExecutionContextInterface $context) {
+            $context->addViolation('Violation in Group 1');
+        };
+
+        $this->metadata->addPropertyConstraint('reference', new Valid());
+        $this->metadata->addConstraint(new Callback(
+            callback: $entityCallback,
+            groups: ['Group 1'],
+        ));
+        $this->referenceMetadata->addConstraint(new Callback(
+            callback: $referenceCallback,
+            groups: ['Group 1'],
+        ));
+
+        $sequence = new GroupSequence(['Entity', 'Group 1']);
+        $this->metadata->setGroupSequence($sequence);
+
+        $violations = $this->validate($entity, null, $groups);
+
+        /* @var ConstraintViolationInterface[] $violations */
+        $this->assertCount(1, $violations);
+        $this->assertSame('Violation in Group 1', $violations[0]->getMessage());
+        $this->assertSame('reference', $violations[0]->getPropertyPath());
+        $this->assertSame(1, $entityCallbackCalls);
+    }
+
+    #[DataProvider('provideGroupsWithStepOfReplacedDefaultGroup')]
+    public function testPropagateGroupToNestedReferenceWhenGroupIsAlsoStepOfReplacedDefaultGroup(array $groups)
+    {
+        $entity = new Entity();
+        $entity->reference = new Reference();
+        $entity->reference->value = new CascadedChild();
+
+        $callback = function ($value, ExecutionContextInterface $context) {
+            $context->addViolation('Violation in Group 1');
+        };
+
+        $childMetadata = new ClassMetadata(CascadedChild::class);
+        $childMetadata->addConstraint(new Callback(
+            callback: $callback,
+            groups: ['Group 1'],
+        ));
+        $this->metadataFactory->addMetadata($childMetadata);
+
+        $this->metadata->addPropertyConstraint('reference', new Valid());
+        $this->metadata->setGroupSequence(new GroupSequence(['Entity']));
+        $this->referenceMetadata->addPropertyConstraint('value', new Valid());
+        $this->referenceMetadata->setGroupSequence(new GroupSequence(['Reference', 'Group 1']));
+
+        $violations = $this->validate($entity, null, $groups);
+
+        /* @var ConstraintViolationInterface[] $violations */
+        $this->assertCount(1, $violations);
+        $this->assertSame('Violation in Group 1', $violations[0]->getMessage());
+        $this->assertSame('reference.value', $violations[0]->getPropertyPath());
+    }
+
+    public static function provideGroupsWithStepOfReplacedDefaultGroup(): array
+    {
+        return [
+            [['Group 1']],
+            [['Group 1', 'Default']],
+            [['Default', 'Group 1']],
+        ];
+    }
+
     public function testValidateCustomGroupWhenDefaultGroupWasReplaced()
     {
         $entity = new Entity();
@@ -1258,6 +1334,68 @@ class RecursiveValidatorTest extends TestCase
 
         $this->assertCount(1, $violations);
         $this->assertSame('Violation in other group', $violations[0]->getMessage());
+    }
+
+    public function testValidateGroupAfterReplacedDefaultGroupInContextOfObject()
+    {
+        $entity = new Entity();
+        $entity->reference = new Reference();
+
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity) {
+            $this->assertSame($entity, $value);
+            $this->assertSame($entity, $context->getObject());
+            $this->assertSame($this->metadata, $context->getMetadata());
+            $this->assertSame('', $context->getPropertyPath());
+
+            $context->buildViolation('Violation in Group 2')
+                ->atPath('firstName')
+                ->addViolation();
+        };
+
+        $this->metadata->addPropertyConstraint('reference', new Valid());
+        $this->metadata->addConstraint(new Callback(
+            callback: $callback,
+            groups: ['Group 2'],
+        ));
+
+        $sequence = new GroupSequence(['Group 1', 'Entity']);
+        $this->metadata->setGroupSequence($sequence);
+
+        $violations = $this->validate($entity, null, ['Default', 'Group 2']);
+
+        /* @var ConstraintViolationInterface[] $violations */
+        $this->assertCount(1, $violations);
+        $this->assertSame('Violation in Group 2', $violations[0]->getMessage());
+        $this->assertSame('firstName', $violations[0]->getPropertyPath());
+    }
+
+    public function testValidateGroupAfterGroupSequenceInContextOfValue()
+    {
+        $entity = new Entity();
+        $entity->reference = new Reference();
+
+        $callback = function ($value, ExecutionContextInterface $context) use ($entity) {
+            $this->assertSame($entity, $value);
+            $this->assertSame($entity, $context->getValue());
+            $this->assertNull($context->getObject());
+            $this->assertSame('', $context->getPropertyPath());
+
+            $context->addViolation('Violation in Group 2');
+        };
+
+        $this->metadata->addPropertyConstraint('reference', new Valid());
+
+        $constraints = [new Valid(), new Callback(
+            callback: $callback,
+            groups: ['Group 2'],
+        )];
+
+        $violations = $this->validate($entity, $constraints, [new GroupSequence(['Default']), 'Group 2']);
+
+        /* @var ConstraintViolationInterface[] $violations */
+        $this->assertCount(1, $violations);
+        $this->assertSame('Violation in Group 2', $violations[0]->getMessage());
+        $this->assertSame('', $violations[0]->getPropertyPath());
     }
 
     #[DataProvider('getTestReplaceDefaultGroup')]

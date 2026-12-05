@@ -46,8 +46,13 @@ class UniqueValidator extends ConstraintValidator
                 continue;
             }
 
-            if (!\in_array($element, $collectionElements, true)) {
-                $collectionElements[] = $element;
+            if (null === $key = self::getIdentityKey($element)) {
+                continue;
+            }
+
+            if (!\array_key_exists($key, $collectionElements)) {
+                // keep the element so that its objects keep their ids
+                $collectionElements[$key] = $element;
                 continue;
             }
 
@@ -65,6 +70,41 @@ class UniqueValidator extends ConstraintValidator
                 return;
             }
         }
+    }
+
+    /**
+     * Returns a key that two values share if and only if they are identical (===).
+     *
+     * Returns null for values holding NAN, as they are identical to no other value.
+     */
+    private static function getIdentityKey(mixed $value): ?string
+    {
+        if (\is_array($value)) {
+            $key = '[';
+            foreach ($value as $k => $v) {
+                if (null === $v = self::getIdentityKey($v)) {
+                    return null;
+                }
+                $key .= serialize($k).$v;
+            }
+
+            return $key.']';
+        }
+
+        if (\is_object($value)) {
+            return 'o'.spl_object_id($value).';';
+        }
+
+        if (\is_float($value)) {
+            // 0.0 and -0.0 are identical
+            return is_nan($value) ? null : 'd'.pack('E', 0.0 === $value ? 0.0 : $value);
+        }
+
+        if (null === $value || \is_scalar($value)) {
+            return serialize($value);
+        }
+
+        return 'r'.(int) $value.';';
     }
 
     private function getNormalizer(Unique $unique): callable

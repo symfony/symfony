@@ -52,6 +52,10 @@ final class PhpGenerator
     {
         $context['indentation_level'] = 1;
 
+        if ($decodeFromStream) {
+            $context['cyclic_nodes'] = $this->collectCyclicNodes($dataModel);
+        }
+
         $providers = $this->generateProviders($dataModel, $decodeFromStream, $context);
 
         $context['indentation_level'] = 0;
@@ -69,7 +73,7 @@ final class PhpGenerator
                 .$providers
                 .($this->canBeDecodedWithJsonDecode($dataModel, $decodeFromStream)
                     ? $this->line('    return '.$this->generateFloatCast($dataModel, $this->generateNullGuard($dataModel, '\\'.Decoder::class.'::decodeStream($stream, 0, null)')).';', $context)
-                    : $this->line('    return $providers['.var_export($dataModel->getIdentifier(), true).']($stream, 0, null);', $context))
+                    : $this->line('    return $providers['.var_export($dataModel->getIdentifier(), true).']($stream, 0, null'.($this->isCyclic($dataModel, $context) ? ', []' : '').');', $context))
                 .$this->line('};', $context);
         }
 
@@ -142,10 +146,15 @@ final class PhpGenerator
             }
 
             $arguments = $decodeFromStream ? '$stream, $offset, $length' : '$data';
+            $cyclic = $decodeFromStream && $this->isCyclic($node, $context);
 
-            $php .= $this->line('$providers['.var_export($node->getIdentifier(), true)."] = static function ($arguments) use (\$options, \$transformers, \$instantiator, &\$providers) {", $context);
+            $php .= $this->line('$providers['.var_export($node->getIdentifier(), true)."] = static function ($arguments".($cyclic ? ', $nested' : '').') use ($options, $transformers, $instantiator, &$providers) {', $context);
 
             ++$context['indentation_level'];
+
+            if ($cyclic) {
+                $php .= $this->generateCyclicCompositeCollectionBranches($node, $context);
+            }
 
             $php .= $decodeFromStream ? $this->line('$data = \\'.Decoder::class.'::decodeStream($stream, $offset, $length);', $context) : '';
 
@@ -154,7 +163,7 @@ final class PhpGenerator
 
             foreach ($node->getNodes() as $i => $n) {
                 $condition = $conditions[$i];
-                $value = $this->canBeDecodedWithJsonDecode($n, $decodeFromStream) ? $this->generateValueFormat($n, '$data') : '$providers['.var_export($n->getIdentifier(), true)."]($arguments)";
+                $value = $this->canBeDecodedWithJsonDecode($n, $decodeFromStream) ? $this->generateValueFormat($n, '$data') : '$providers['.var_export($n->getIdentifier(), true)."]($arguments".($this->isCyclic($n, $context) ? ', []' : '').')';
 
                 // JSON integers are decoded as int
                 if ($n instanceof ScalarNode && '\\is_float($data)' === $condition && $needsFloatCast) {
@@ -183,7 +192,9 @@ final class PhpGenerator
         if ($node instanceof CollectionNode) {
             $arguments = $decodeFromStream ? '$stream, $offset, $length' : '$data';
 
-            $php = $this->line('$providers['.var_export($node->getIdentifier(), true)."] = static function ($arguments) use (\$options, \$transformers, \$instantiator, &\$providers) {", $context);
+            $cyclic = $decodeFromStream && $this->isCyclic($node, $context);
+
+            $php = $this->line('$providers['.var_export($node->getIdentifier(), true)."] = static function ($arguments".($cyclic ? ', $nested' : '').') use ($options, $transformers, $instantiator, &$providers) {', $context);
 
             ++$context['indentation_level'];
 
@@ -196,7 +207,7 @@ final class PhpGenerator
                 default => 'splitCollection',
             };
 
-            $php .= ($decodeFromStream ? $this->line('$data = \\'.Splitter::class.'::'.$splitMethod.'($stream, $offset, $length);', $context) : '')
+            $php .= ($decodeFromStream ? $this->line('$data = \\'.Splitter::class.'::'.$splitMethod.'($stream, $offset, $length'.($cyclic ? ', $nested' : '').');', $context) : '')
                 .$this->generateTypeGuard($node, $decodeFromStream, $context)
                 .$this->line("\$iterable = static function ($arguments) use (\$options, \$transformers, \$instantiator, &\$providers) {", $context)
                 .$this->line('    foreach ($data as $k => $v) {', $context);
@@ -204,7 +215,7 @@ final class PhpGenerator
             if ($decodeFromStream) {
                 $php .= $this->canBeDecodedWithJsonDecode($node->getItemNode(), $decodeFromStream)
                     ? $this->line('        yield $k => '.$this->generateFloatCast($node->getItemNode(), $this->generateValueFormat($node->getItemNode(), '\\'.Decoder::class.'::decodeStream($stream, $v[0], $v[1])')).';', $context)
-                    : $this->line('        yield $k => $providers['.var_export($node->getItemNode()->getIdentifier(), true).']($stream, $v[0], $v[1]);', $context);
+                    : $this->line('        yield $k => $providers['.var_export($node->getItemNode()->getIdentifier(), true).']($stream, $v[0], $v[1]'.$this->generateNestedArgument($node, $node->getItemNode(), $context).');', $context);
             } else {
                 $php .= $this->canBeDecodedWithJsonDecode($node->getItemNode(), $decodeFromStream)
                     ? $this->line('        yield $k => '.$this->generateFloatCast($node->getItemNode(), '$v').';', $context)
@@ -229,7 +240,9 @@ final class PhpGenerator
         if ($node instanceof ObjectNode) {
             $arguments = $decodeFromStream ? '$stream, $offset, $length' : '$data';
 
-            $php = $this->line('$providers['.var_export($node->getIdentifier(), true)."] = static function ($arguments) use (\$options, \$transformers, \$instantiator, &\$providers) {", $context);
+            $cyclic = $decodeFromStream && $this->isCyclic($node, $context);
+
+            $php = $this->line('$providers['.var_export($node->getIdentifier(), true)."] = static function ($arguments".($cyclic ? ', $nested' : '').') use ($options, $transformers, $instantiator, &$providers) {', $context);
 
             ++$context['indentation_level'];
 
@@ -246,7 +259,7 @@ final class PhpGenerator
                 return $php.$this->line('};', $context);
             }
 
-            $php .= ($decodeFromStream ? $this->line('$data = \\'.Splitter::class.'::splitDict($stream, $offset, $length);', $context) : '')
+            $php .= ($decodeFromStream ? $this->line('$data = \\'.Splitter::class.'::splitDict($stream, $offset, $length'.($cyclic ? ', $nested' : '').');', $context) : '')
                 .$this->generateTypeGuard($node, $decodeFromStream, $context);
 
             if ($decodeFromStream) {
@@ -257,7 +270,7 @@ final class PhpGenerator
 
                 foreach ($node->getProperties() as $streamedName => $property) {
                     $subject = $node->getType()->getClassName().'::$'.$property['name'];
-                    $providerPhp = '$providers['.var_export($property['value']->getIdentifier(), true).']($stream, $v[0], $v[1])';
+                    $providerPhp = '$providers['.var_export($property['value']->getIdentifier(), true).']($stream, $v[0], $v[1]'.$this->generateNestedArgument($node, $property['value'], $context).')';
                     $propertyValuePhp = match (true) {
                         $this->canBeDecodedWithJsonDecode($property['value'], $decodeFromStream) => $this->generateValueFormat($property['value'], $this->generateNullGuard($property['value'], '\\'.Decoder::class.'::decodeStream($stream, $v[0], $v[1])', $subject)),
                         $property['value']->getType()->isNullable() => $providerPhp,
@@ -450,6 +463,128 @@ final class PhpGenerator
         }
 
         throw new LogicException(\sprintf('Unexpected "%s" type.', $type::class));
+    }
+
+    /**
+     * Generates the branches of a composite provider for a JSON collection that a split already described.
+     *
+     * Decoding the collection to evaluate the conditions would make each level read all the nested ones again,
+     * so the conditions are evaluated on an array that is a list when the collection would be decoded as a list.
+     *
+     * @param array<string, mixed> $context
+     */
+    private function generateCyclicCompositeCollectionBranches(CompositeNode $node, array $context): string
+    {
+        $hasList = false;
+        foreach ($node->getNodes() as $n) {
+            $hasList = $hasList || ($n->getType() instanceof CollectionType && $n->getType()->isList());
+        }
+
+        $php = $this->line('if ($nested) {', $context)
+            // "json_decode" fails on collections nested this deep
+            .$this->line('    if (512 <= $nested[2]) {', $context)
+            .$this->line('        throw new \\'.UnexpectedValueException::class.'(\'JSON is not valid: Maximum stack depth exceeded\');', $context)
+            .$this->line('    }', $context)
+            .$this->line('    $data = '.($hasList ? '\'[\' === stream_get_contents($stream, 1, $offset) || \\'.Splitter::class.'::hasListKeys($stream, $offset, $length, $nested) ? [] : [1 => 1]' : '[]').';', $context);
+
+        foreach ($node->getNodes() as $n) {
+            $value = $this->canBeDecodedWithJsonDecode($n, true)
+                ? $this->generateValueFormat($n, '\\'.Decoder::class.'::decodeStream($stream, $offset, $length)')
+                : '$providers['.var_export($n->getIdentifier(), true).']($stream, $offset, $length'.($this->isCyclic($n, $context) ? ', $nested' : '').')';
+
+            $php .= $this->line('    if ('.$this->generateCompositeNodeItemCondition($n, '$data').') {', $context)
+                .$this->line("        return $value;", $context)
+                .$this->line('    }', $context);
+        }
+
+        return $php
+            .$this->line('    throw new \\'.UnexpectedValueException::class.'('.var_export(\sprintf('Unexpected "array" value for "%s".', $node->getIdentifier()), true).');', $context)
+            .$this->line('}', $context);
+    }
+
+    /**
+     * Generates the argument that passes the description of a nested collection to the provider of a cyclic node.
+     *
+     * @param array<string, mixed> $context
+     */
+    private function generateNestedArgument(DataModelNodeInterface $parent, DataModelNodeInterface $child, array $context): string
+    {
+        if (!$this->isCyclic($child, $context)) {
+            return '';
+        }
+
+        return $this->isCyclic($parent, $context) ? ', $v[2]' : ', []';
+    }
+
+    /**
+     * Tells if the node can contain itself, such as a class that refers to itself.
+     *
+     * The stream providers of such nodes track the collections nested in what they split, so that splitting them
+     * in turn skips the collections already read, as reading them again at each level would make the cost grow with the depth.
+     *
+     * @param array<string, mixed> $context
+     */
+    private function isCyclic(DataModelNodeInterface $node, array $context): bool
+    {
+        return isset($context['cyclic_nodes'][$node->getIdentifier()]);
+    }
+
+    /**
+     * @return array<string, true>
+     */
+    private function collectCyclicNodes(DataModelNodeInterface $dataModel): array
+    {
+        $objectNodes = [];
+        $nodes = [];
+        $pending = [$dataModel];
+
+        while ($node = array_pop($pending)) {
+            if ($node instanceof ObjectNode && !$node->isMock()) {
+                $objectNodes[$node->getIdentifier()] = $node;
+            }
+
+            if (!isset($nodes[$node->getIdentifier()]) || ($node instanceof ObjectNode && !$node->isMock())) {
+                $nodes[$node->getIdentifier()] = $node;
+                array_push($pending, ...$this->getChildNodes($node));
+            }
+        }
+
+        $cyclicNodes = [];
+
+        foreach ($nodes as $identifier => $node) {
+            $visited = [];
+            $pending = $this->getChildNodes($objectNodes[$identifier] ?? $node);
+
+            while ($child = array_pop($pending)) {
+                if (isset($visited[$childIdentifier = $child->getIdentifier()])) {
+                    continue;
+                }
+
+                if ($childIdentifier === $identifier) {
+                    $cyclicNodes[$identifier] = true;
+
+                    break;
+                }
+
+                $visited[$childIdentifier] = true;
+                array_push($pending, ...$this->getChildNodes($objectNodes[$childIdentifier] ?? $child));
+            }
+        }
+
+        return $cyclicNodes;
+    }
+
+    /**
+     * @return list<DataModelNodeInterface>
+     */
+    private function getChildNodes(DataModelNodeInterface $node): array
+    {
+        return match (true) {
+            $node instanceof CompositeNode => $node->getNodes(),
+            $node instanceof CollectionNode => [$node->getItemNode()],
+            $node instanceof ObjectNode => array_column($node->getProperties(), 'value'),
+            default => [],
+        };
     }
 
     /**

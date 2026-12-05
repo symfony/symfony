@@ -270,6 +270,53 @@ class ImageValidatorTest extends ConstraintValidatorTestCase
             ->assertRaised();
     }
 
+    #[DataProvider('provideConstraintsRejectingCorruptedImage')]
+    public function testCorruptionIsNotCheckedOnInvalidImage(Image $constraint, string $code, array $parameters)
+    {
+        if (!\function_exists('imagecreatefromstring')) {
+            $this->markTestSkipped('This test require GD extension');
+        }
+
+        $this->validator->validate($this->imageCorrupted, $constraint);
+
+        $this->buildViolation('myMessage')
+            ->setParameters($parameters)
+            ->setCode($code)
+            ->assertRaised();
+    }
+
+    public static function provideConstraintsRejectingCorruptedImage(): iterable
+    {
+        yield 'Height too big' => [
+            new Image(maxHeight: 4000, maxHeightMessage: 'myMessage', detectCorrupted: true),
+            Image::TOO_HIGH_ERROR,
+            [
+                '{{ height }}' => '8292',
+                '{{ max_height }}' => '4000',
+            ],
+        ];
+
+        yield 'Too many pixels' => [
+            new Image(maxPixels: 16000000, maxPixelsMessage: 'myMessage', detectCorrupted: true),
+            Image::TOO_MANY_PIXEL_ERROR,
+            [
+                '{{ pixels }}' => '68757264',
+                '{{ max_pixels }}' => '16000000',
+                '{{ height }}' => '8292',
+                '{{ width }}' => '8292',
+            ],
+        ];
+
+        yield 'Ratio too big' => [
+            new Image(maxRatio: 0.5, maxRatioMessage: 'myMessage', detectCorrupted: true),
+            Image::RATIO_TOO_BIG_ERROR,
+            [
+                '{{ ratio }}' => '1',
+                '{{ max_ratio }}' => '0.5',
+            ],
+        ];
+    }
+
     public function testInvalidMimeType()
     {
         $this->validate($this->notAnImage, $constraint = new Image());
@@ -431,6 +478,42 @@ class ImageValidatorTest extends ConstraintValidatorTestCase
         ];
     }
 
+    #[DataProvider('provideSvgWithLongNumbers')]
+    public function testSvgSizeIsReadAfterLongNumbers(string $svg)
+    {
+        $path = tempnam(sys_get_temp_dir(), 'sf_svg_');
+        file_put_contents($path, $svg);
+
+        // a pattern that scans a run of digits once per digit of the run exceeds a low limit
+        $backtrackLimit = ini_set('pcre.backtrack_limit', '1000');
+
+        try {
+            $this->validator->validate($path, new Image(allowLandscape: false, allowLandscapeMessage: 'myMessage'));
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+            unlink($path);
+        }
+
+        $this->buildViolation('myMessage')
+            ->setParameters([
+                '{{ width }}' => 100,
+                '{{ height }}' => 50,
+            ])
+            ->setCode(Image::LANDSCAPE_NOT_ALLOWED_ERROR)
+            ->assertRaised();
+    }
+
+    public static function provideSvgWithLongNumbers(): iterable
+    {
+        $digits = str_repeat('1', 500);
+        $decimal = str_repeat('1', 250).'.'.str_repeat('1', 250);
+
+        yield 'width' => ['<svg width="'.$digits.'x"><svg width="100" height="50"/></svg>'];
+        yield 'height' => ['<svg height="'.$digits.'x"><svg width="100" height="50"/></svg>'];
+        yield 'decimal width' => ['<svg width="'.$decimal.'x"><svg width="100" height="50"/></svg>'];
+        yield 'viewBox' => ['<svg viewBox="0 0 '.$digits.'x 1"><svg viewBox="0 0 100 50"/></svg>'];
+    }
+
     #[DataProvider('provideSvgWithoutViolation')]
     public function testSvgWithoutViolation(string $image, Image $constraint)
     {
@@ -465,6 +548,30 @@ class ImageValidatorTest extends ConstraintValidatorTestCase
             __DIR__.'/Fixtures/test_square.svg',
             new Image(maxRatio: 1, maxRatioMessage: 'myMessage'),
         ];
+    }
+
+    public function testSvgSizeIsReadAfterATagThatIsNotClosed()
+    {
+        $path = tempnam(sys_get_temp_dir(), 'sf_svg_');
+        file_put_contents($path, '<svg'.str_repeat(' width="1" height="1" viewBox="0 0 1 1"', 500).'<svg width="100" height="50"/>');
+
+        // a pattern that scans the rest of the tag once per attribute exceeds a low limit
+        $backtrackLimit = ini_set('pcre.backtrack_limit', '1000');
+
+        try {
+            $this->validator->validate($path, new Image(allowLandscape: false, allowLandscapeMessage: 'myMessage'));
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+            unlink($path);
+        }
+
+        $this->buildViolation('myMessage')
+            ->setParameters([
+                '{{ width }}' => 100,
+                '{{ height }}' => 50,
+            ])
+            ->setCode(Image::LANDSCAPE_NOT_ALLOWED_ERROR)
+            ->assertRaised();
     }
 
     #[DataProvider('providerValidExtension')]

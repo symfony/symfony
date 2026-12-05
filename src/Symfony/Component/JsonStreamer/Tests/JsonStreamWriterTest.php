@@ -307,6 +307,29 @@ class JsonStreamWriterTest extends TestCase
         );
     }
 
+    public function testWriteIntKeyedArrayThatIsNotListAsObject()
+    {
+        $type = Type::array(Type::object(ClassicDummy::class), Type::int());
+        $this->assertWritten('{"3":{"id":1,"name":"dummy"}}', [3 => new ClassicDummy()], $type);
+        $this->assertWritten('[{"id":1,"name":"dummy"}]', [new ClassicDummy()], $type);
+        $this->assertWritten('[]', [], $type);
+        $this->assertWritten('[{"id":1,"name":"dummy"}]', new \ArrayObject([3 => new ClassicDummy()]), $type);
+        $this->assertWritten('{"3":{"id":1,"name":"dummy"}}', [3 => new ClassicDummy()], Type::nullable($type));
+        $this->assertWritten('{"3":{"a":1}}', [3 => ['a' => 1]], Type::array(Type::dict(Type::int()), Type::int()));
+        $this->assertWritten('{"3":1}', [3 => 1], Type::array(Type::union(Type::int(), Type::object(ClassicDummy::class)), Type::int()));
+        $this->assertWritten('{"1":{"3":{"id":1,"name":"dummy"}}}', [1 => [3 => new ClassicDummy()]], Type::array($type, Type::int()));
+
+        $unionType = Type::union($type, Type::dict(Type::object(ClassicDummy::class)));
+        $this->assertWritten('{"3":{"id":1,"name":"dummy"}}', [3 => new ClassicDummy()], $unionType);
+        $this->assertWritten('[{"id":1,"name":"dummy"}]', [new ClassicDummy()], $unionType);
+
+        $type = Type::iterable(Type::object(ClassicDummy::class), Type::int());
+        $this->assertWritten('{"3":{"id":1,"name":"dummy"}}', [3 => new ClassicDummy()], $type);
+        $this->assertWritten('[{"id":1,"name":"dummy"}]', new \ArrayObject([3 => new ClassicDummy()]), $type);
+
+        $this->assertWritten('[{"id":1,"name":"dummy"}]', [3 => new ClassicDummy()], Type::list(Type::object(ClassicDummy::class)));
+    }
+
     public function testWriteScalarIterable()
     {
         $this->assertWritten('["foo","bar"]', ['foo', 'bar'], Type::iterable(Type::string()));

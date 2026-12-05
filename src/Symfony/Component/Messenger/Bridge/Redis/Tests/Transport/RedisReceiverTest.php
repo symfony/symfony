@@ -87,15 +87,17 @@ class RedisReceiverTest extends TestCase
             ['message' => '12345', 'body' => '{"message":"Hi"}', 'headers' => ['type' => DummyMessage::class]],
             ['message' => 'foo', 'body' => "\xFF\xFE", 'headers' => ['type' => DummyMessage::class]],
             ['body' => '{"message":"Hi"}', 'headers' => '{"type":', 'note' => ['type' => DummyMessage::class]],
+            ['body' => '{"message":"Hi"}', 'headers' => ['type' => DummyMessage::class]],
+            ['message' => ['type' => DummyMessage::class], 'body' => '{"message":"Hi"}'],
         ];
         $connection = $this->createStub(Connection::class);
-        $connection->method('get')->willReturn([['id' => '1', 'data' => $entries[0]], ['id' => '2', 'data' => $entries[1]], ['id' => '3', 'data' => $entries[2]]]);
+        $connection->method('get')->willReturn(array_map(static fn ($i) => ['id' => (string) ($i + 1), 'data' => $entries[$i]], array_keys($entries)));
 
         $receiver = new RedisReceiver($connection, new SigningSerializer(new Serializer(), 'secret'));
         $failureTransportSerializer = new SigningSerializer(new Serializer(), 'secret', acceptUnverified: true);
-        $envelopes = $receiver->get(3);
+        $envelopes = $receiver->get(\count($entries));
 
-        $this->assertCount(3, $envelopes);
+        $this->assertCount(\count($entries), $envelopes);
 
         foreach ($envelopes as $i => $envelope) {
             $this->assertInstanceOf(MessageDecodingFailedException::class, $envelope->getMessage());

@@ -231,6 +231,11 @@ class ImageValidator extends FileValidator
                 throw new LogicException('Corrupted images detection requires installed and enabled GD extension.');
             }
 
+            // don't decode an image that is already invalid
+            if (\count($this->context->getViolations()) !== $violations) {
+                return;
+            }
+
             $resource = @imagecreatefromstring(file_get_contents($value));
 
             if (false === $resource) {

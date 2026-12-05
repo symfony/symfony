@@ -50,6 +50,19 @@ class NoSuspiciousCharactersValidator extends ConstraintValidator
     ];
 
     /**
+     * Matches the default ignorable code points that restriction levels let through as part of the Common script:
+     * zero-width spaces, word joiner, invisible operators, bidirectional embeddings, overrides and isolates, deprecated,
+     * shorthand and musical format characters, tag characters, and the code points reserved for such characters.
+     *
+     * Tag characters are skipped in the flags of England, Scotland and Wales. Soft hyphens, direction marks, joiners and
+     * variation selectors are not matched, as some scripts and emoji need them.
+     */
+    private const INVISIBLE_CHARACTERS = '/
+        \x{1F3F4}\x{E0067}\x{E0062}(?:\x{E0065}\x{E006E}\x{E0067}|\x{E0073}\x{E0063}\x{E0074}|\x{E0077}\x{E006C}\x{E0073})\x{E007F}(*SKIP)(*FAIL)
+        | [\x{200B}\x{202A}-\x{202E}\x{2060}-\x{206F}\x{FEFF}\x{FFF0}-\x{FFF8}\x{1BCA0}-\x{1BCA3}\x{1D173}-\x{1D17A}\x{E0000}-\x{E00FF}\x{E01F0}-\x{E0FFF}]
+    /xu';
+
+    /**
      * @param string[] $defaultLocales
      */
     public function __construct(private readonly array $defaultLocales = [])
@@ -94,7 +107,10 @@ class NoSuspiciousCharactersValidator extends ConstraintValidator
 
         $checker->setChecks($checks);
 
-        if (!$checker->isSuspicious($value, $errorCode)) {
+        // ICU only looks for repeated non-spacing marks; mb_scrub() keeps invalid UTF-8 from hiding the rest of the value
+        $hasInvisibleCharacters = ($checks & NoSuspiciousCharacters::CHECK_INVISIBLE) && preg_match(self::INVISIBLE_CHARACTERS, mb_scrub($value, 'UTF-8'));
+
+        if (!$checker->isSuspicious($value, $errorCode) && !$hasInvisibleCharacters) {
             return;
         }
 
@@ -104,12 +120,14 @@ class NoSuspiciousCharactersValidator extends ConstraintValidator
                     continue;
                 }
 
-                $checker->setChecks($check);
+                if (NoSuspiciousCharacters::CHECK_INVISIBLE !== $check || !$hasInvisibleCharacters) {
+                    $checker->setChecks($check);
 
-                if (!$checker->isSuspicious($value)) {
-                    continue;
+                    if (!$checker->isSuspicious($value)) {
+                        continue;
+                    }
                 }
-            } elseif (!($errorCode & $check)) {
+            } elseif (!($errorCode & $check) && (NoSuspiciousCharacters::CHECK_INVISIBLE !== $check || !$hasInvisibleCharacters)) {
                 continue;
             }
 

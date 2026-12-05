@@ -433,7 +433,13 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
                 continue;
             }
 
-            $context->markGroupAsValidated($cacheKey, $groupHash);
+            // Mark the group as validated only if it's also cascaded: the steps
+            // of the group sequence that replaces the "Default" group cascade
+            // "Default", and the group must still be cascaded when requested
+            // on its own
+            if (null === $cascadedGroups || \in_array($group, $cascadedGroups, true)) {
+                $context->markGroupAsValidated($cacheKey, $groupHash);
+            }
 
             // Replace the "Default" group by the group sequence defined
             // for the class, if applicable.
@@ -717,6 +723,10 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
                 break;
             }
         }
+
+        // Restore the node for the groups validated after the sequence, as
+        // the steps leave the context on the last node they validated
+        $context->setNode($value, $object, $metadata, $propertyPath);
     }
 
     /**

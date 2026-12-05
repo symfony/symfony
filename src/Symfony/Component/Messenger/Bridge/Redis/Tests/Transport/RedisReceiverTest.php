@@ -26,6 +26,7 @@ use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\Serializer;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
+use Symfony\Component\Messenger\Transport\Serialization\SigningSerializer;
 use Symfony\Component\Serializer as SerializerComponent;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
 use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
@@ -77,6 +78,31 @@ class RedisReceiverTest extends TestCase
         $actualEnvelopes = $receiver->get(7);
 
         $this->assertCount(1, $actualEnvelopes);
+    }
+
+    public function testAStreamEntryThatIsNotAMessengerEnvelopeIsNotSentAgainAsAMessage()
+    {
+        // the serializer of the Redis extension can turn the fields of an entry into arrays
+        $entries = [
+            ['message' => '12345', 'body' => '{"message":"Hi"}', 'headers' => ['type' => DummyMessage::class]],
+            ['message' => 'foo', 'body' => "\xFF\xFE", 'headers' => ['type' => DummyMessage::class]],
+            ['body' => '{"message":"Hi"}', 'headers' => '{"type":', 'note' => ['type' => DummyMessage::class]],
+        ];
+        $connection = $this->createStub(Connection::class);
+        $connection->method('get')->willReturn([['id' => '1', 'data' => $entries[0]], ['id' => '2', 'data' => $entries[1]], ['id' => '3', 'data' => $entries[2]]]);
+
+        $receiver = new RedisReceiver($connection, new SigningSerializer(new Serializer(), 'secret'));
+        $failureTransportSerializer = new SigningSerializer(new Serializer(), 'secret', acceptUnverified: true);
+        $envelopes = $receiver->get(3);
+
+        $this->assertCount(3, $envelopes);
+
+        foreach ($envelopes as $i => $envelope) {
+            $this->assertInstanceOf(MessageDecodingFailedException::class, $envelope->getMessage());
+            // no serializer checked the entry: a failure transport that signs it again must not turn its fields into a message
+            $this->assertInstanceOf(MessageDecodingFailedException::class, $failureTransportSerializer->decode($failureTransportSerializer->encode($envelope))->getMessage());
+            $this->assertSame(array_filter($entries[$i], 'is_string'), $envelope->getMessage()->encodedEnvelope);
+        }
     }
 
     public function testItReturnsMultipleDecodedMessagesWhenAvailable()

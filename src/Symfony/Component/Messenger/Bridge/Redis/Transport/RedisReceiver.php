@@ -74,9 +74,13 @@ class RedisReceiver implements KeepaliveReceiverInterface, MessageCountAwareInte
                 new TransportMessageIdStamp($message['id']),
             ];
 
+            // no serializer checks an entry that is not an envelope, so its failure keeps only the fields that are strings:
+            // a failure transport would read "headers" that the Redis extension turned into an array as the type and stamps of a message
+            $entry = array_filter($message['data'], 'is_string');
+
             try {
                 if (null === $redisEnvelope = $this->decodeRedisEnvelope($message['data'])) {
-                    $envelopes[] = MessageDecodingFailedException::wrap($message['data'], 'Could not decode the Redis stream entry: it should have either a "message" field that contains a JSON object or a "body" field.')->with(...$stamps);
+                    $envelopes[] = MessageDecodingFailedException::wrap($entry, 'Could not decode the Redis stream entry: it should have either a "message" field that contains a JSON object or a "body" field.')->with(...$stamps);
 
                     continue;
                 }
@@ -90,7 +94,7 @@ class RedisReceiver implements KeepaliveReceiverInterface, MessageCountAwareInte
                     $envelope = $this->serializer->decode($redisEnvelope);
                 }
             } catch (\JsonException $e) {
-                $envelopes[] = MessageDecodingFailedException::wrap($message['data'], 'Could not decode the Redis stream entry: '.$e->getMessage(), $e->getCode(), $e)->with(...$stamps);
+                $envelopes[] = MessageDecodingFailedException::wrap($entry, 'Could not decode the Redis stream entry: '.$e->getMessage(), $e->getCode(), $e)->with(...$stamps);
 
                 continue;
             } catch (MessageDecodingFailedException $e) {

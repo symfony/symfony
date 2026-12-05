@@ -243,6 +243,73 @@ class MailgunApiTransportTest extends TestCase
         $this->assertSame('foobar', $message->getMessageId());
     }
 
+    #[DataProvider('provideInlineAttachmentNames')]
+    public function testSendWithInlineAttachmentsReferencedByContentIdKeepsTheMarkup(string $name)
+    {
+        $content = '';
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$content): ResponseInterface {
+            while ($chunk = $options['body']()) {
+                $content .= $chunk;
+            }
+
+            return new JsonMockResponse(['id' => 'foobar'], [
+                'http_code' => 200,
+            ]);
+        });
+        $transport = new MailgunApiTransport('ACCESS_KEY', 'symfony', 'us-east-1', $client);
+        $part = (new DataPart('image', $name, 'image/png'))->asInline();
+        $contentId = $part->getContentId();
+        $mail = new Email();
+        $mail->subject('Hello!')
+            ->to(new Address('saif.gmati@symfony.com', 'Saif Eddin'))
+            ->from(new Address('fabpot@symfony.com', 'Fabien'))
+            ->html('<img src="cid:'.$contentId.'" alt=logo>');
+        method_exists($mail, 'addPart') ? $mail->addPart($part) : $mail->attachPart($part);
+
+        $transport->send($mail);
+
+        $this->assertStringContainsString('name="inline[0]"; filename="'.$contentId."\"\r\n", $content);
+        $this->assertStringContainsString("\r\n\r\n<img src=\"cid:".$contentId."\" alt=logo>\r\n", $content);
+    }
+
+    public static function provideInlineAttachmentNames(): iterable
+    {
+        yield 'double quote' => ['logo" width="1.png'];
+        yield 'single quote' => ["logo' width='1.png"];
+        yield 'space' => ['logo width=1.png'];
+        yield 'tab' => ["logo\twidth=1.png"];
+        yield 'angle brackets' => ['logo><b>.png'];
+        yield 'backtick' => ['logo`.png'];
+        yield 'directory' => ['images/logo 1.png'];
+    }
+
+    public function testSendWithInlineAttachmentsReferencedByANameWithSpaces()
+    {
+        $content = '';
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$content): ResponseInterface {
+            while ($chunk = $options['body']()) {
+                $content .= $chunk;
+            }
+
+            return new JsonMockResponse(['id' => 'foobar'], [
+                'http_code' => 200,
+            ]);
+        });
+        $transport = new MailgunApiTransport('ACCESS_KEY', 'symfony', 'us-east-1', $client);
+        $part = (new DataPart('image', 'images/my logo.png', 'image/png'))->asInline();
+        $mail = new Email();
+        $mail->subject('Hello!')
+            ->to(new Address('saif.gmati@symfony.com', 'Saif Eddin'))
+            ->from(new Address('fabpot@symfony.com', 'Fabien'))
+            ->html('<img src="cid:images/my logo.png">');
+        method_exists($mail, 'addPart') ? $mail->addPart($part) : $mail->attachPart($part);
+
+        $transport->send($mail);
+
+        $this->assertStringContainsString("name=\"inline[0]\"; filename=\"my logo.png\"\r\n", $content);
+        $this->assertStringContainsString("\r\n\r\n<img src=\"cid:my logo.png\">\r\n", $content);
+    }
+
     public function testSendThrowsForErrorResponse()
     {
         $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {

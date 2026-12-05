@@ -1948,7 +1948,7 @@ b'])]
 
     public function testGetBaseUrlDoesNotStartWithTwoSlashes()
     {
-        foreach (['//evil.example/public/index.php/admin', '/\\evil.example/public/index.php/admin'] as $requestUri) {
+        foreach (['//evil.example/public/index.php/admin', '/\\evil.example/public/index.php/admin', "/\t/evil.example/public/index.php/admin", "/\r\n\\evil.example/public/index.php/admin"] as $requestUri) {
             $request = new Request([], [], [], [], [], [
                 'REQUEST_URI' => $requestUri,
                 'SCRIPT_FILENAME' => '/var/www/public/index.php',
@@ -1964,7 +1964,7 @@ b'])]
 
     public function testGetBaseUrlDoesNotStartWithTwoSlashesWhenTheScriptNameIsTheRequestPath()
     {
-        foreach (['//evil.example/index.php', '/\\evil.example/index.php'] as $requestUri) {
+        foreach (['//evil.example/index.php', '/\\evil.example/index.php', "/\t/evil.example/index.php", "/\n\\evil.example/index.php"] as $requestUri) {
             $request = new Request([], [], [], [], [], [
                 'REQUEST_URI' => $requestUri,
                 'SCRIPT_FILENAME' => '/var/www/public/index.php',

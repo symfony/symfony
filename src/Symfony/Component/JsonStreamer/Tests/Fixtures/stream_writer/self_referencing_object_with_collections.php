@@ -105,6 +105,18 @@ return static function (mixed $data, \Psr\Container\ContainerInterface $transfor
             }
             $buffer .= "]";
         }
+        $property1 = $data->object;
+        if (null === $property1 && ($options['include_null_properties'] ?? false)) {
+            $buffer .= ",\"object\":null";
+        }
+        if (null !== $property1) {
+            $encoded = \json_encode($property1, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, \max(1, 511 - $depth));
+            if ($depth >= 511 && ('[' === $encoded[0] || '{' === $encoded[0])) {
+                throw new \Symfony\Component\JsonStreamer\Exception\NotEncodableValueException('Maximum stack depth exceeded');
+            }
+            $buffer .= ",\"object\":".$encoded;
+            unset($encoded);
+        }
         $buffer .= "}";
         if (\strlen($buffer) >= 8192) {
             yield $buffer;

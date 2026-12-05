@@ -151,7 +151,7 @@ class StreamerDumperTest extends TestCase
         yield 'object with self reference' => [Type::object(SelfReferencingDummy::class), [SelfReferencingDummy::class]];
         yield 'object with nullable collection properties' => [
             Type::object(SelfReferencingDummyWithCollections::class),
-            [SelfReferencingDummyWithCollections::class, ClassicDummy::class],
+            [SelfReferencingDummyWithCollections::class, ClassicDummy::class, \stdClass::class],
         ];
     }
 

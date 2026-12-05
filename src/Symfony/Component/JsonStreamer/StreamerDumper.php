@@ -102,8 +102,10 @@ final class StreamerDumper
         if ($type instanceof ObjectType && !isset($classNames[$className = $type->getClassName()])) {
             $classNames[$className] = $className;
 
-            foreach ($this->propertyMetadataLoader->load($className, [], $context) as $property) {
-                $classNames += $this->getResourceClassNames($property->getType(), $classNames, $context);
+            if (!is_a($className, \Traversable::class, true) || !(new \ReflectionClass($className))->isInternal()) {
+                foreach ($this->propertyMetadataLoader->load($className, [], $context) as $property) {
+                    $classNames += $this->getResourceClassNames($property->getType(), $classNames, $context);
+                }
             }
         }
 

@@ -71,7 +71,13 @@ final class SealedBoxKms implements DecrypterInterface, EncrypterInterface, Data
             throw new UnsupportedOperationException('SealedBoxKms does not support additional authenticated data.');
         }
 
-        return new Ciphertext(sodium_crypto_box_seal($plaintext, $this->loadPublicKey($keyId)), $keyId);
+        $publicKey = $this->loadPublicKey($keyId);
+
+        try {
+            return new Ciphertext(sodium_crypto_box_seal($plaintext, $publicKey), $keyId);
+        } catch (\SodiumException $e) {
+            throw new InvalidArgumentException(\sprintf('Key "%s" is not a valid X25519 public key.', $keyId), 0, $e);
+        }
     }
 
     public function decrypt(Ciphertext $ciphertext, string $aad = ''): string

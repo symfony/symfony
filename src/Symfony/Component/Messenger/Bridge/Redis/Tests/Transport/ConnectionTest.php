@@ -201,6 +201,31 @@ class ConnectionTest extends TestCase
         );
     }
 
+    #[DataProvider('provideSerializerOption')]
+    public function testTheSerializerOfTheExtensionIsNoneByDefault(string $dsn, array $options, int $serializer)
+    {
+        $redis = $this->createRedisMock();
+        $redis->expects($this->once())->method('setOption')->with(\Redis::OPT_SERIALIZER, $serializer);
+
+        Connection::fromDsn($dsn, $options, $redis);
+    }
+
+    #[DataProvider('provideSerializerOption')]
+    public function testTheSerializerOfTheClusterExtensionIsNoneByDefault(string $dsn, array $options, int $serializer)
+    {
+        $redis = $this->createMock(\RedisCluster::class);
+        $redis->expects($this->once())->method('setOption')->with(\Redis::OPT_SERIALIZER, $serializer);
+
+        Connection::fromDsn($dsn, $options, $redis);
+    }
+
+    public static function provideSerializerOption(): iterable
+    {
+        yield 'default' => ['redis://localhost/queue', [], \Redis::SERIALIZER_NONE];
+        yield 'PHP in the DSN' => ['redis://localhost/queue?serializer=1', [], \Redis::SERIALIZER_PHP];
+        yield 'PHP in the options' => ['redis://localhost/queue', ['serializer' => \Redis::SERIALIZER_PHP], \Redis::SERIALIZER_PHP];
+    }
+
     public function testFromDsnWithRedissScheme()
     {
         $redis = $this->createRedisMock();

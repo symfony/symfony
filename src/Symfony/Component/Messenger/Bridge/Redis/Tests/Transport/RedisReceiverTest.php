@@ -195,6 +195,24 @@ class RedisReceiverTest extends TestCase
             ),
         ];
 
+        yield 'entry added with the PHP serializer of the Redis extension' => [
+            [
+                'id' => 3,
+                'data' => [
+                    'message' => serialize(json_encode([
+                        'body' => '{"message": "Hi"}',
+                        'headers' => [
+                            'type' => DummyMessage::class,
+                        ],
+                    ])),
+                ],
+            ],
+            new DummyMessage('Hi'),
+            new Serializer(
+                new SerializerComponent\Serializer([new ObjectNormalizer()], ['json' => new JsonEncoder()])
+            ),
+        ];
+
         yield [
             [
                 'id' => 2,

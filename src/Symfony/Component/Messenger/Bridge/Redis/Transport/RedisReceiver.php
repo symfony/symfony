@@ -72,7 +72,7 @@ class RedisReceiver implements KeepaliveReceiverInterface, MessageCountAwareInte
                 new TransportMessageIdStamp($message['id']),
             ];
 
-            if (!\is_array($redisEnvelope = json_decode($message['data']['message'] ?? '', true))) {
+            if (!\is_array($redisEnvelope = json_decode(self::getMessageField($message['data']) ?? '', true))) {
                 $envelopes[] = MessageDecodingFailedException::wrap($message['data'], 'Could not decode the Redis stream entry: its "message" field should contain a JSON object.')->with(...$stamps);
 
                 continue;
@@ -128,7 +128,7 @@ class RedisReceiver implements KeepaliveReceiverInterface, MessageCountAwareInte
         $messages = $this->connection->findAll($limit);
 
         foreach ($messages as $message) {
-            if (null !== $envelope = $this->createEnvelopeFromData($message['id'], $message['data']['message'] ?? null)) {
+            if (null !== $envelope = $this->createEnvelopeFromData($message['id'], self::getMessageField($message['data'] ?? []))) {
                 yield $envelope;
             }
         }
@@ -140,7 +140,7 @@ class RedisReceiver implements KeepaliveReceiverInterface, MessageCountAwareInte
             return null;
         }
 
-        return $this->createEnvelopeFromData($message['id'], $message['data']['message'] ?? null);
+        return $this->createEnvelopeFromData($message['id'], self::getMessageField($message['data'] ?? []));
     }
 
     private function createEnvelopeFromData(string $id, ?string $json): ?Envelope
@@ -172,6 +172,18 @@ class RedisReceiver implements KeepaliveReceiverInterface, MessageCountAwareInte
                 new RedisReceivedStamp($id),
                 new TransportMessageIdStamp($id)
             );
+    }
+
+    private static function getMessageField(array $data): mixed
+    {
+        $message = $data['message'] ?? null;
+
+        // entries added when the PHP serializer of the Redis extension was the default hold a serialized string
+        if (\is_string($message) && str_starts_with($message, 's:') && \is_string($unserialized = @unserialize($message, ['allowed_classes' => false]))) {
+            return $unserialized;
+        }
+
+        return $message;
     }
 
     private function findRedisReceivedStampId(Envelope $envelope): string

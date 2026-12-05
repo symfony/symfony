@@ -11,6 +11,7 @@
 
 namespace Symfony\Bundle\SecurityBundle\Tests\Impersonate;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\SecurityBundle\Security\FirewallConfig;
 use Symfony\Bundle\SecurityBundle\Security\FirewallMap;
@@ -40,6 +41,19 @@ class ImpersonateUrlGeneratorTest extends TestCase
         $this->assertSame('/%2Fexample.com/profile?_switch_user=_exit', $generator->generateExitPath());
         $this->assertSame('http://localhost/%2Fexample.com/profile?_switch_user=_exit', $generator->generateExitUrl());
         $this->assertSame('//example.com/profile?_switch_user=_exit', $generator->generateExitPath('//example.com/profile'));
+    }
+
+    #[DataProvider('provideCurrentUrisThatStartWithAHost')]
+    public function testExitPathsEncodeTheHostThatBrowsersReadInTheCurrentUri(string $requestUri, string $exitPath)
+    {
+        $this->assertSame($exitPath, $this->createGenerator($requestUri)->generateExitPath());
+    }
+
+    public static function provideCurrentUrisThatStartWithAHost(): iterable
+    {
+        yield ['/\example.com/profile', '/%5Cexample.com/profile?_switch_user=_exit'];
+        yield ["/\t/example.com/profile", "/\t%2Fexample.com/profile?_switch_user=_exit"];
+        yield ["/\r\n\\example.com/profile", "/\r\n%5Cexample.com/profile?_switch_user=_exit"];
     }
 
     private function createGenerator(string $requestUri): ImpersonateUrlGenerator

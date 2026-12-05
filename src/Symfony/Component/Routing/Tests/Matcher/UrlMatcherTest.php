@@ -1078,6 +1078,44 @@ class UrlMatcherTest extends TestCase
         yield ['bpi{n}.example.com', '{n}.example.com', 'api{n}.example.com', 'api1.example.com'];
     }
 
+    #[DataProvider('provideVariableLengthRequirements')]
+    public function testVariableWithVariableLengthRequirementKeepsTheOrderOfRoutes(string $requirement)
+    {
+        $coll = new RouteCollection();
+        $coll->add('a', new Route('/media/{name}-original.jpg', [], ['name' => $requirement]));
+        $coll->add('b', new Route('/media/{name}.jpg', [], ['name' => $requirement]));
+
+        $matcher = $this->getUrlMatcher($coll);
+
+        $this->assertEquals(['_route' => 'a', 'name' => 'photo'], $matcher->match('/media/photo-original.jpg'));
+        $this->assertEquals(['_route' => 'b', 'name' => 'photo'], $matcher->match('/media/photo.jpg'));
+    }
+
+    public static function provideVariableLengthRequirements(): iterable
+    {
+        yield 'unbounded' => ['[a-z0-9-]+'];
+        yield 'bounded' => ['[a-z0-9-]{1,64}'];
+        yield 'bounded at the lookbehind limit' => ['[a-z0-9-]{1,255}'];
+        yield 'bounded past the lookbehind limit' => ['[a-z0-9-]{1,300}'];
+        yield 'alternation' => ['photo-original|photo'];
+        yield 'optional group' => ['[a-z]{5}(?:-[a-z]{8})?'];
+    }
+
+    public function testVariableWithVariableLengthRequirementKeepsTheCompiledRegexpValid()
+    {
+        $coll = new RouteCollection();
+        $coll->add('a', new Route('/m/{v}b', [], ['v' => '[ab-]{1,4}']));
+        $coll->add('b', new Route('/m/{v}a', [], ['v' => '[ab-]{1,4}']));
+        $coll->add('c', new Route('/m/{v}', [], ['v' => '[ab-]{1,4}']));
+        $coll->add('d', new Route('/m/{v}/a', [], ['v' => '[ab-]+']));
+
+        $matcher = $this->getUrlMatcher($coll);
+
+        $this->assertEquals(['_route' => 'b', 'v' => 'a'], $matcher->match('/m/aa'));
+        $this->assertEquals(['_route' => 'a', 'v' => 'a'], $matcher->match('/m/ab'));
+        $this->assertEquals(['_route' => 'c', 'v' => 'aa-'], $matcher->match('/m/aa-'));
+    }
+
     public function testHostVariableDoesNotMatchThePath()
     {
         $coll = new RouteCollection();

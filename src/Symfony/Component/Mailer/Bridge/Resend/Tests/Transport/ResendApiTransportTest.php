@@ -138,6 +138,35 @@ class ResendApiTransportTest extends TestCase
         $this->assertSame('foobar', $message->getMessageId());
     }
 
+    public function testSendQuotesTheNamesOfAddresses()
+    {
+        $payload = null;
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$payload): ResponseInterface {
+            $payload = json_decode($options['body'], true);
+
+            return new JsonMockResponse(['id' => 'foobar'], [
+                'http_code' => 200,
+            ]);
+        });
+        $transport = new ResendApiTransport('ACCESS_KEY', $client);
+        $mail = new Email();
+        $mail->subject('Hello!')
+            ->from(new Address('fabpot@symfony.com', 'Potencier, Fabien'))
+            ->to(new Address('tony.stark@marvel.com', 'Stark, Tony <tony@stark.example>'))
+            ->cc(new Address('pepper.potts@marvel.com', 'Pepper "Pep" Potts'))
+            ->bcc(new Address('happy.hogan@marvel.com', 'Avengers: Happy Hogan'))
+            ->replyTo(new Address('jarvis@marvel.com', 'J.A.R.V.I.S.'))
+            ->text('Hello here!');
+
+        $transport->send($mail);
+
+        $this->assertSame('"Potencier, Fabien" <fabpot@symfony.com>', $payload['from']);
+        $this->assertSame(['"Stark, Tony <tony@stark.example>" <tony.stark@marvel.com>'], $payload['to']);
+        $this->assertSame(['"Pepper \\"Pep\\" Potts" <pepper.potts@marvel.com>'], $payload['cc']);
+        $this->assertSame(['"Avengers: Happy Hogan" <happy.hogan@marvel.com>'], $payload['bcc']);
+        $this->assertSame('"J.A.R.V.I.S." <jarvis@marvel.com>', $payload['reply_to']);
+    }
+
     /**
      * IDN (internationalized domain names) like kältetechnik-xyz.de need to be transformed to ACE
      * (ASCII Compatible Encoding) e.g.xn--kltetechnik-xyz-0kb.de, otherwise resend api answers with 400 http code.
@@ -151,7 +180,7 @@ class ResendApiTransportTest extends TestCase
 
             $body = json_decode($options['body'], true);
             // to
-            $this->assertSame('Kältetechnik Xyz <kältetechnik@xn--kltetechnik-xyz-0kb.de>', $body['to'][0]);
+            $this->assertSame('"Kältetechnik Xyz" <kältetechnik@xn--kltetechnik-xyz-0kb.de>', $body['to'][0]);
             // sender
             $this->assertStringContainsString('info@xn--kltetechnik-xyz-0kb.de', $body['from']);
             $this->assertStringContainsString('Kältetechnik Xyz', $body['from']);

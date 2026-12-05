@@ -1972,7 +1972,7 @@ class Request
             $requestUri = '/'.$requestUri;
         }
 
-        if (str_starts_with($requestUri, '//') || str_starts_with($requestUri, '/\\')) {
+        if (preg_match('#^/[\t\n\r]*+[/\\\\]#', $requestUri)) {
             // the URI starts with a host that the client chose: URLs built on it would point there
             return '';
         }

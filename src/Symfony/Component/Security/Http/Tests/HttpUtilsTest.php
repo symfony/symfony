@@ -27,6 +27,7 @@ use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
 use Symfony\Component\Routing\Router;
+use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Security\Http\HttpUtils;
 use Symfony\Component\Security\Http\SecurityRequestAttributes;
 
@@ -489,7 +490,7 @@ class HttpUtilsTest extends TestCase
         $routes->add('other', new Route('/other'));
         $routes->addAlias('App\Controller\FooBarController', 'foobar');
 
-        $utils = new HttpUtils(new UrlGenerator($routes, (new RequestContext())->fromRequest($request)));
+        $utils = new HttpUtils($this->getRouter($routes, $request));
 
         $this->assertTrue($utils->checkRequestPath($request, 'App\Controller\FooBarController'));
         $this->assertFalse($utils->checkRequestPath($request, 'other'));
@@ -510,7 +511,7 @@ class HttpUtilsTest extends TestCase
             ->willReturn(['_route' => 'foobar'])
         ;
 
-        $utils = new HttpUtils(new UrlGenerator($routes, (new RequestContext())->fromRequest($request)), $urlMatcher);
+        $utils = new HttpUtils($this->getRouter($routes, $request), $urlMatcher);
 
         $this->assertTrue($utils->checkRequestPath($request, 'App\Controller\FooBarController'));
     }
@@ -525,7 +526,7 @@ class HttpUtilsTest extends TestCase
         $routes->add('foobar', new Route('/foo/{name}'));
         $routes->addAlias('App\Controller\FooBarController', 'foobar');
 
-        $utils = new HttpUtils(new UrlGenerator($routes, (new RequestContext())->fromRequest($request)));
+        $utils = new HttpUtils($this->getRouter($routes, $request));
 
         $this->assertTrue($utils->checkRequestPath($request, 'App\Controller\FooBarController'));
     }
@@ -544,7 +545,7 @@ class HttpUtilsTest extends TestCase
             ->willReturn(['_route' => 'foobar', '_controller' => 'App\Controller\FooBarController::index', 'name' => 'bar'])
         ;
 
-        $utils = new HttpUtils(new UrlGenerator($routes, (new RequestContext())->fromRequest($request)), $urlMatcher);
+        $utils = new HttpUtils($this->getRouter($routes, $request), $urlMatcher);
 
         $this->assertTrue($utils->checkRequestPath($request, 'App\Controller\FooBarController'));
     }
@@ -582,6 +583,8 @@ class HttpUtilsTest extends TestCase
         $router = $this->createStub(Router::class);
         $router->method('getGenerator')->willReturn($generator);
         $router->method('generate')->willReturnCallback($generator->generate(...));
+        $router->method('getRouteCollection')->willReturn($this->getRoutesWithRequirements());
+        $router->method('getContext')->willReturn($generator->getContext());
 
         $utils = new HttpUtils($router);
 
@@ -593,6 +596,66 @@ class HttpUtilsTest extends TestCase
         $request->attributes->set('_route_params', ['id' => '5']);
 
         $this->assertTrue($utils->checkRequestPath($request, 'check_alias'));
+    }
+
+    public function testCheckRequestPathWithRouteOnTheSamePathAndAnotherMethod()
+    {
+        $request = $this->getRequest('/logout');
+        $request->attributes->set('_route', 'logout_confirmation');
+        $request->attributes->set('_route_params', []);
+
+        $utils = new HttpUtils($this->getRouter($this->getRoutesOnTheSamePath(), $request));
+
+        $this->assertFalse($utils->checkRequestPath($request, 'logout'));
+        $this->assertFalse($utils->checkRequestPath($request, 'App\Controller\LogoutController'));
+        $this->assertTrue($utils->checkRequestPath($request, 'logout_confirmation'));
+    }
+
+    public function testCheckRequestPathWithRouteOnTheSamePathAndAnotherMethodAndUrlMatcher()
+    {
+        $request = $this->getRequest('/logout');
+
+        $urlMatcher = $this->createStub(RequestMatcherInterface::class);
+        $urlMatcher
+            ->method('matchRequest')
+            ->willReturn(['_route' => 'logout_confirmation', '_controller' => 'App\Controller\LogoutConfirmationController'])
+        ;
+
+        $utils = new HttpUtils($this->getRouter($this->getRoutesOnTheSamePath(), $request), $urlMatcher);
+
+        $this->assertFalse($utils->checkRequestPath($request, 'logout'));
+        $this->assertTrue($utils->checkRequestPath($request, 'logout_confirmation'));
+    }
+
+    public function testCheckRequestPathWithRouteOnTheSamePathAndUrlGeneratorOnly()
+    {
+        $request = $this->getRequest('/logout');
+        $request->attributes->set('_route', 'logout_confirmation');
+
+        $utils = new HttpUtils(new UrlGenerator($this->getRoutesOnTheSamePath(), (new RequestContext())->fromRequest($request)));
+
+        $this->assertFalse($utils->checkRequestPath($request, 'logout'));
+        $this->assertTrue($utils->checkRequestPath($request, 'logout_confirmation'));
+    }
+
+    public function testCheckRequestPathWithLocalizedRoute()
+    {
+        $request = $this->getRequest('/fr/connexion');
+        // matching a localized route yields its canonical name
+        $request->attributes->set('_route', 'login');
+        $request->attributes->set('_route_params', ['_locale' => 'fr']);
+
+        $routes = new RouteCollection();
+        $routes->add('login.en', new Route('/en/login', ['_locale' => 'en', '_canonical_route' => 'login'], ['_locale' => 'en']));
+        $routes->add('login.fr', new Route('/fr/connexion', ['_locale' => 'fr', '_canonical_route' => 'login'], ['_locale' => 'fr']));
+        $routes->addAlias('login_alias', 'login.fr');
+
+        $utils = new HttpUtils($this->getRouter($routes, $request));
+
+        $this->assertTrue($utils->checkRequestPath($request, 'login'));
+        $this->assertTrue($utils->checkRequestPath($request, 'login.fr'));
+        $this->assertTrue($utils->checkRequestPath($request, 'login_alias'));
+        $this->assertFalse($utils->checkRequestPath($request, 'login.en'));
     }
 
     public function testCheckPathWithoutRouteParam()
@@ -677,6 +740,29 @@ class HttpUtilsTest extends TestCase
     private function getRequest($path = '/')
     {
         return Request::create($path, 'get');
+    }
+
+    private function getRouter(RouteCollection $routes, Request $request): RouterInterface
+    {
+        $context = (new RequestContext())->fromRequest($request);
+        $generator = new UrlGenerator($routes, $context);
+
+        $router = $this->createStub(RouterInterface::class);
+        $router->method('generate')->willReturnCallback($generator->generate(...));
+        $router->method('getRouteCollection')->willReturn($routes);
+        $router->method('getContext')->willReturn($context);
+
+        return $router;
+    }
+
+    private function getRoutesOnTheSamePath(): RouteCollection
+    {
+        $routes = new RouteCollection();
+        $routes->add('logout', new Route('/logout', [], [], [], '', [], ['POST']));
+        $routes->add('logout_confirmation', new Route('/logout', [], [], [], '', [], ['GET']));
+        $routes->addAlias('App\Controller\LogoutController', 'logout');
+
+        return $routes;
     }
 
     private function getRoutesWithRequirements(): RouteCollection

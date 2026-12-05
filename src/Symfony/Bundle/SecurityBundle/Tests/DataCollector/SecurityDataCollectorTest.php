@@ -181,6 +181,9 @@ class SecurityDataCollectorTest extends TestCase
     {
         yield ['/profile', '/profile?_switch_user=_exit'];
         yield ['//example.com/profile', '/%2Fexample.com/profile?_switch_user=_exit'];
+        yield ['/\example.com/profile', '/%5Cexample.com/profile?_switch_user=_exit'];
+        yield ["/\t/example.com/profile", "/\t%2Fexample.com/profile?_switch_user=_exit"];
+        yield ["/\r\n\\example.com/profile", "/\r\n%5Cexample.com/profile?_switch_user=_exit"];
     }
 
     public function testGetFirewall()

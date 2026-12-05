@@ -94,7 +94,7 @@ abstract class AttributeClassLoader implements LoaderInterface
             return $collection;
         }
         $fqcnAlias = false;
-        $redirectRoutes = new RouteCollection();
+        $redirectRoutes = [];
 
         if (!$class->hasMethod('__invoke')) {
             foreach ($this->getAttributes($class) as $attr) {
@@ -145,7 +145,13 @@ abstract class AttributeClassLoader implements LoaderInterface
             }
         }
 
-        $collection->addCollection($redirectRoutes);
+        foreach ($redirectRoutes as [$name, $route, $context]) {
+            if (null !== $collection->get($name) || null !== $collection->getAlias($name)) {
+                throw new InvalidArgumentException(\sprintf('The route name "%s" of the #[RedirectFrom] attribute on "%s" is already used.', $name, $context));
+            }
+
+            $collection->add($name, $route);
+        }
 
         return $collection;
     }
@@ -385,9 +391,10 @@ abstract class AttributeClassLoader implements LoaderInterface
     }
 
     /**
-     * @param list<string> $routeNamesBefore The names of the routes added before the ones of the class or method
+     * @param list<array{string, Route, string}> $redirectRoutes   The redirect routes to add after the other routes of the class, with their name and context
+     * @param list<string>                       $routeNamesBefore The names of the routes added before the ones of the class or method
      */
-    private function addRedirectRoutes(RouteCollection $redirectRoutes, RouteCollection $collection, array $routeNamesBefore, \ReflectionClass|\ReflectionMethod $reflection): void
+    private function addRedirectRoutes(array &$redirectRoutes, RouteCollection $collection, array $routeNamesBefore, \ReflectionClass|\ReflectionMethod $reflection): void
     {
         if (!$attributes = $reflection->getAttributes(RedirectFrom::class)) {
             return;
@@ -428,7 +435,7 @@ abstract class AttributeClassLoader implements LoaderInterface
                 'keepQueryParams' => $redirect->keepQueryParams,
             ]);
 
-            $redirectRoutes->add($target.'_redirect'.($i ? '_'.$i : ''), $this->createRoute($redirect->path, $defaults, [], $options, '', [], [], ''));
+            $redirectRoutes[] = [$target.'_redirect'.($i ? '_'.$i : ''), $this->createRoute($redirect->path, $defaults, [], $options, '', [], [], ''), $context];
         }
     }
 }

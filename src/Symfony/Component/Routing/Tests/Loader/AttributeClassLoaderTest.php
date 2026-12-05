@@ -56,6 +56,7 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithR
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRoutePlaceholderInAnotherEnvController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithSeveralRoutesController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithSeveralRoutesInAnotherEnvController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithUsedNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RequirementsWithoutPlaceholderNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RouteWithEnv;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RouteWithPrefixController;
@@ -589,6 +590,11 @@ class AttributeClassLoaderTest extends TestCase
         yield 'with a route placeholder on a route of another env' => [
             RedirectFromWithRoutePlaceholderInAnotherEnvController::class,
             'The path "/go/{route}" of the #[RedirectFrom] attribute on "'.RedirectFromWithRoutePlaceholderInAnotherEnvController::class.'::action()" must not contain a "{route}" placeholder.',
+        ];
+
+        yield 'with a name used by another route' => [
+            RedirectFromWithUsedNameController::class,
+            'The route name "show_redirect" of the #[RedirectFrom] attribute on "'.RedirectFromWithUsedNameController::class.'::show()" is already used.',
         ];
     }
 }

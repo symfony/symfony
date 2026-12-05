@@ -32,12 +32,13 @@ DSN schemes
 -----------
 
 When `KeyManagementBundle` is registered and `key_management` is configured,
-this bridge exposes three DSN schemes: one per local backend: that read
+this bridge exposes four DSN schemes, one per local backend, that read
 keys through Flysystem:
 
   * `sodium+fly://<flysystem-service-id>/<path>?ext=.bin`
   * `openssl+fly://<flysystem-service-id>/<path>?ext=.bin`
   * `sodium-sealed-box+fly://<flysystem-service-id>/<path>?ext=.bin`
+  * `sodium-xwing+fly://<flysystem-service-id>/<path>?ext=.bin`
 
 `<flysystem-service-id>` is the host segment of the DSN. With
 `league/flysystem-bundle` installed, every storage it declares answers to the

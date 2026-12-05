@@ -21,7 +21,7 @@ use Symfony\Component\KeyManagement\KeyLoader\InMemoryKeyLoader;
  * The two ways every local backend sources its keys from a DSN.
  *
  * Which backend a scheme builds is what tells the local factories apart; where the keys come from
- * is not, since all three read them from the DSN or from a directory in exactly the same way. The
+ * is not, since they all read them from the DSN or from a directory in exactly the same way. The
  * messages name the scheme they were given, so each factory keeps speaking its own.
  *
  * @author Florent Morselli <florent.morselli@spomky-labs.com>

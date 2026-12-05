@@ -52,18 +52,18 @@ class StreamerCacheWarmerTest extends TestCase
         ])->warmUp('useless');
 
         $this->assertSame([
-            \sprintf('%s/0298ebfc1e506bf5ee0c524f00cf5f84.json.php', $this->streamWritersDir),
-            \sprintf('%s/4b8ee05a4df30791c5432398e4658476.json.php', $this->streamWritersDir),
-            \sprintf('%s/620465ac8aabc3bbf686ee39e0e9f195.json.php', $this->streamWritersDir),
+            \sprintf('%s/5de7b9044479bb77e59d53c9f9b51b24.json.php', $this->streamWritersDir),
+            \sprintf('%s/6b00c58ad20749c1d80c228baa0c3cae.json.php', $this->streamWritersDir),
+            \sprintf('%s/ef42287453ad85ab00264910fbd4f803.json.php', $this->streamWritersDir),
         ], glob($this->streamWritersDir.'/*'));
 
         $this->assertSame([
-            \sprintf('%s/0298ebfc1e506bf5ee0c524f00cf5f84.json.php', $this->streamReadersDir),
-            \sprintf('%s/0298ebfc1e506bf5ee0c524f00cf5f84.json.stream.php', $this->streamReadersDir),
-            \sprintf('%s/4b8ee05a4df30791c5432398e4658476.json.php', $this->streamReadersDir),
-            \sprintf('%s/4b8ee05a4df30791c5432398e4658476.json.stream.php', $this->streamReadersDir),
-            \sprintf('%s/620465ac8aabc3bbf686ee39e0e9f195.json.php', $this->streamReadersDir),
-            \sprintf('%s/620465ac8aabc3bbf686ee39e0e9f195.json.stream.php', $this->streamReadersDir),
+            \sprintf('%s/5de7b9044479bb77e59d53c9f9b51b24.json.php', $this->streamReadersDir),
+            \sprintf('%s/5de7b9044479bb77e59d53c9f9b51b24.json.stream.php', $this->streamReadersDir),
+            \sprintf('%s/6b00c58ad20749c1d80c228baa0c3cae.json.php', $this->streamReadersDir),
+            \sprintf('%s/6b00c58ad20749c1d80c228baa0c3cae.json.stream.php', $this->streamReadersDir),
+            \sprintf('%s/ef42287453ad85ab00264910fbd4f803.json.php', $this->streamReadersDir),
+            \sprintf('%s/ef42287453ad85ab00264910fbd4f803.json.stream.php', $this->streamReadersDir),
         ], glob($this->streamReadersDir.'/*'));
     }
 

@@ -86,15 +86,16 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $transf
         }
     };
     $readers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy|list<int>|null'] = static function ($stream, $offset, $length) use (&$providers, &$denormalizers, &$validators) {
+        $contents = \Symfony\Component\JsonStreamer\Read\Decoder::readStream($stream, $offset, $length);
         try {
-            $data = \Symfony\Component\JsonStreamer\Read\Decoder::decodeStream($stream, $offset, $length, false);
+            $data = \Symfony\Component\JsonStreamer\Read\Decoder::decodeContents($contents, false);
         } catch (\Symfony\Component\JsonStreamer\Exception\InvalidStreamException $e) {
             if (\JSON_ERROR_INVALID_PROPERTY_NAME !== $e->getPrevious()?->getCode()) {
                 throw $e;
             }
             return $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy|list<int>|null']($stream, $offset, $length);
         }
-        if (\Symfony\Component\JsonStreamer\Read\Decoder::hasDuplicateKeys($stream, $offset, $length, $data)) {
+        if (\Symfony\Component\JsonStreamer\Read\Decoder::hasDuplicateKeys($contents, $data)) {
             $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy|list<int>|null']($stream, $offset, $length, $data);
         }
         return $denormalizers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy|list<int>|null']($data);

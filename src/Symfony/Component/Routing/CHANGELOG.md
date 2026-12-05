@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Allow `locale: false` in route attributes and YAML configuration to opt a route out of localized prefixes and hosts
+
 8.2
 ---
 

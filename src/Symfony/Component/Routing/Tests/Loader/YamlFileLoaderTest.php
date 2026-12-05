@@ -563,6 +563,69 @@ class YamlFileLoaderTest extends TestCase
         $this->assertSame(1, $routes->getPriority('also_important'));
     }
 
+    public function testImportingUnlocalizedRouteWithLocalizedPrefixAndHost()
+    {
+        new LoaderResolver([
+            $loader = new YamlFileLoader(new FileLocator(\dirname(__DIR__).'/Fixtures/localized')),
+            new class extends AttributeClassLoader {
+                protected function configureRoute(Route $route, \ReflectionClass $class, \ReflectionMethod $method, object $attr): void
+                {
+                }
+            },
+        ]);
+
+        $routes = $loader->load('unlocalized-route-with-localized-prefix-and-host.yml');
+
+        $this->assertSame(['public_jwks', 'dashboard.en', 'dashboard.fr'], array_keys($routes->all()));
+        $this->assertSame('/.well-known/jwks.json', $routes->get('public_jwks')->getPath());
+        $this->assertSame('', $routes->get('public_jwks')->getHost());
+        $this->assertFalse($routes->get('public_jwks')->getDefault('_locale'));
+        $this->assertSame('/fr/dashboard', $routes->get('dashboard.fr')->getPath());
+        $this->assertSame('www.example.fr', $routes->get('dashboard.fr')->getHost());
+    }
+
+    public function testImportingUnlocalizedRouteThroughNestedLocalizedPrefixes()
+    {
+        new LoaderResolver([
+            $loader = new YamlFileLoader(new FileLocator(\dirname(__DIR__).'/Fixtures/localized')),
+            new class extends AttributeClassLoader {
+                protected function configureRoute(Route $route, \ReflectionClass $class, \ReflectionMethod $method, object $attr): void
+                {
+                }
+            },
+        ]);
+
+        $routes = $loader->load('importer-of-unlocalized-route.yml');
+
+        $this->assertSame(['public_jwks', 'dashboard.en', 'dashboard.fr'], array_keys($routes->all()));
+        $this->assertSame('/.well-known/jwks.json', $routes->get('public_jwks')->getPath());
+        $this->assertSame('/site/fr/dashboard', $routes->get('dashboard.fr')->getPath());
+    }
+
+    public function testYamlLocaleFalseWithLocalizedPrefixAndHost()
+    {
+        new LoaderResolver([
+            $loader = new YamlFileLoader(new FileLocator(\dirname(__DIR__).'/Fixtures/localized')),
+        ]);
+
+        $routes = $loader->load('yaml-unlocalized-routes-with-localized-prefix-and-host.yml');
+
+        $this->assertCount(5, $routes);
+        $this->assertSame('/health', $routes->get('health')->getPath());
+        $this->assertSame('', $routes->get('health')->getHost());
+        $this->assertFalse($routes->get('health')->getDefault('_locale'));
+        $this->assertSame('/en/dashboard', $routes->get('dashboard.en')->getPath());
+        $this->assertSame('www.example.com', $routes->get('dashboard.en')->getHost());
+        $this->assertSame('/fr/dashboard', $routes->get('dashboard.fr')->getPath());
+        $this->assertSame('www.example.fr', $routes->get('dashboard.fr')->getHost());
+
+        $this->assertSame('/health', $routes->get('imported_health')->getPath());
+        $this->assertFalse($routes->get('imported_health')->getDefault('_locale'));
+        $this->assertSame('/dashboard', $routes->get('imported_dashboard')->getPath());
+        $this->assertSame('', $routes->get('imported_dashboard')->getHost());
+        $this->assertFalse($routes->get('imported_dashboard')->getDefault('_locale'));
+    }
+
     public function testPriorityWithHost()
     {
         new LoaderResolver([
@@ -674,6 +737,26 @@ class YamlFileLoaderTest extends TestCase
         }
 
         $this->assertSame([], $failures);
+    }
+
+    #[RequiresMethod(Validator::class, 'validate')]
+    #[DataProvider('provideSchemaLocaleValues')]
+    public function testSchemaLocaleValues(mixed $locale, bool $valid)
+    {
+        $schema = json_decode(file_get_contents(\dirname(__DIR__, 2).'/Loader/schema/routing.schema.json'));
+        $validator = new Validator();
+
+        $this->assertSame($valid, $validator->validate((object) ['health' => (object) ['path' => '/health', 'locale' => $locale]], $schema)->isValid());
+        $this->assertSame($valid, $validator->validate((object) ['routes' => (object) ['resource' => 'routes.yml', 'locale' => $locale]], $schema)->isValid());
+    }
+
+    public static function provideSchemaLocaleValues(): iterable
+    {
+        yield ['fr', true];
+        yield [null, true];
+        yield [false, true];
+        yield [true, false];
+        yield [0, false];
     }
 
     #[RequiresMethod(Validator::class, 'validate')]

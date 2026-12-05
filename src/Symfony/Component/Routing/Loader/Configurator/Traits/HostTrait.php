@@ -38,6 +38,8 @@ trait HostTrait
                     $localizedRoute->setHost($host);
                     $routes->add($name.'.'.$locale, $localizedRoute, $priority);
                 }
+            } elseif (false === $locale) {
+                continue;
             } elseif (!isset($hosts[$locale])) {
                 throw new \InvalidArgumentException(\sprintf('Route "%s" with locale "%s" is missing a corresponding host in its parent collection.', $name, $locale));
             } else {

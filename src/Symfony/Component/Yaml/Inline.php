@@ -25,6 +25,7 @@ use Symfony\Component\Yaml\Tag\TaggedValue;
 class Inline
 {
     public const REGEX_QUOTED_STRING = '(?:"([^"\\\\]*+(?:\\\\.[^"\\\\]*+)*+)"|\'([^\']*+(?:\'\'[^\']*+)*+)\')';
+    public const PARSE_DATETIME_AS_STRING = 131072;
 
     public static int $parsedLineNumber = -1;
     public static ?string $parsedFilename = null;
@@ -1009,6 +1010,10 @@ class Inline
                     case Parser::preg_match('/^(-|\+)?[0-9][0-9_]*(\.[0-9_]+)?$/', $scalar):
                         return (float) str_replace('_', '', $scalar);
                     case Parser::preg_match(self::getTimestampRegex(), $scalar):
+                        if (self::PARSE_DATETIME_AS_STRING & $flags) {
+                            return $scalar;
+                        }
+
                         try {
                             // When no timezone is provided in the parsed date, YAML spec says we must assume UTC.
                             $time = new \DateTimeImmutable($scalar, new \DateTimeZone('UTC'));

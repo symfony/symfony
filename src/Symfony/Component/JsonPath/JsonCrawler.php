@@ -198,7 +198,7 @@ final class JsonCrawler implements JsonCrawlerInterface
         } catch (InvalidArgumentException $e) {
             throw $e;
         } catch (InvalidJsonPathException $e) {
-            throw new JsonCrawlerException($query, $e->getMessage(), previous: $e);
+            throw new JsonCrawlerException($query, rtrim($e->getMessage(), '.'), previous: $e);
         }
     }
 
@@ -268,35 +268,12 @@ final class JsonCrawler implements JsonCrawlerInterface
     private function evaluateTokensOnDecodedData(array $tokens, mixed $data): array
     {
         $current = [$data];
-        $tokenCount = \count($tokens);
 
-        for ($i = 0; $i < $tokenCount; ++$i) {
-            $token = $tokens[$i];
+        foreach ($tokens as $token) {
             $next = [];
 
-            // recursive token followed by bracket with property selectors
-            if (TokenType::Recursive === $token->type
-                && isset($tokens[$i + 1])
-                && TokenType::Bracket === $tokens[$i + 1]->type
-                && (str_contains($tokens[$i + 1]->value, '"') || str_contains($tokens[$i + 1]->value, "'"))
-            ) {
-                $bracketToken = $tokens[$i + 1];
-
-                foreach ($current as $value) {
-                    $recursiveResults = $this->evaluateToken($token, $value);
-
-                    foreach ($recursiveResults as $recursiveValue) {
-                        if (\is_array($recursiveValue) && !array_is_list($recursiveValue) || $recursiveValue instanceof \stdClass) {
-                            array_push($next, ...$this->evaluateToken($bracketToken, $recursiveValue));
-                        }
-                    }
-                }
-
-                ++$i;
-            } else {
-                foreach ($current as $value) {
-                    array_push($next, ...$this->evaluateToken($token, $value));
-                }
+            foreach ($current as $value) {
+                array_push($next, ...$this->evaluateToken($token, $value));
             }
 
             $current = $next;
@@ -541,16 +518,21 @@ final class JsonCrawler implements JsonCrawlerInterface
 
                 if ('*' === $part) {
                     array_push($result, ...array_values((array) $value));
-                } elseif (preg_match('/^(-?\d*+)\s*+:\s*+(-?\d*+)(?:\s*+:\s*+(-?\d*+))?$/', $part, $matches)) {
-                    // slice notation
-                    array_push($result, ...$this->evaluateBracket($part, $value));
-                } elseif (preg_match('/^([\'"])(.*)\1$/', $part, $matches)) {
+                } elseif (preg_match('/^([\'"])((?:(?!\1)[^\\\\]|\\\\.)*+)\1$/', $part, $matches)) {
                     $key = JsonPathUtils::unescapeString($matches[2], $matches[1]);
 
                     if ($value instanceof \stdClass) {
                         array_push($result, ...$this->getValueIfKeyExists($value, $key));
                     }
-                } elseif (\is_array($value) && preg_match('/^-?\d+$/', $part)) {
+                } elseif (preg_match('/^-?\d+$/', $part)) {
+                    if (JsonPathUtils::hasLeadingZero($part) || JsonPathUtils::isIntegerOverflow($part) || '-0' === $part) {
+                        throw new JsonCrawlerException($part, 'invalid index selector');
+                    }
+
+                    if (!\is_array($value)) {
+                        continue;
+                    }
+
                     $index = (int) $part;
                     if ($index < 0) {
                         $index = \count($value) + $index;
@@ -559,13 +541,18 @@ final class JsonCrawler implements JsonCrawlerInterface
                     if (\array_key_exists($index, $value)) {
                         $result[] = $value[$index];
                     }
+                } elseif (str_starts_with($part, '?') || preg_match('/^(-?\d*+)\s*+:\s*+(-?\d*+)(?:\s*+:\s*+(-?\d*+))?$/', $part)) {
+                    // slices, and filters listed next to an invalid selector
+                    array_push($result, ...$this->evaluateBracket($part, $value));
+                } else {
+                    throw new InvalidJsonPathException(\sprintf('Unsupported bracket expression "%s".', $part));
                 }
             }
 
             return $result;
         }
 
-        if (preg_match('/^([\'"])(.*)\1$/', $expr, $matches)) {
+        if (preg_match('/^([\'"])((?:(?!\1)[^\\\\]|\\\\.)*+)\1$/', $expr, $matches)) {
             $key = JsonPathUtils::unescapeString($matches[2], $matches[1]);
 
             if (\is_array($value)) {

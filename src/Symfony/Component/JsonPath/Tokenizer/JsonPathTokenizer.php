@@ -68,6 +68,10 @@ final class JsonPathTokenizer
                 throw new InvalidJsonPathException('filter expression is too long.', $position);
             }
 
+            if (!$inQuote && \ord($char[0]) < 0x20 && !self::isWhitespace($char)) {
+                throw new InvalidJsonPathException(\sprintf('control character U+%04X is not allowed.', \ord($char[0])), $position);
+            }
+
             if (!$inQuote && !$inBracket && self::isWhitespace($char)) {
                 if ($i > 0 && '.' === $chars[$i - 1]) {
                     throw new InvalidJsonPathException('whitespace is not allowed after a dot.', $position);

@@ -134,9 +134,20 @@ final class PhpGenerator
 
             $php .= $decodeFromStream ? $this->line('$data = \\'.Decoder::class.'::decodeStream($stream, $offset, $length);', $context) : '';
 
-            foreach ($node->getNodes() as $n) {
+            $conditions = array_map(fn (DataModelNodeInterface $n): string => $this->generateCompositeNodeItemCondition($n, '$data'), $node->getNodes());
+            $acceptsInt = \in_array('\\is_int($data)', $conditions, true);
+
+            foreach ($node->getNodes() as $i => $n) {
+                $condition = $conditions[$i];
                 $value = $this->canBeDecodedWithJsonDecode($n, $decodeFromStream) ? $this->generateValueFormat($n, '$data') : '$providers['.var_export($n->getIdentifier(), true)."]($arguments)";
-                $php .= $this->line('if ('.$this->generateCompositeNodeItemCondition($n, '$data').') {', $context)
+
+                // JSON integers are decoded as int
+                if ('\\is_float($data)' === $condition && !$acceptsInt) {
+                    $condition = '\\is_float($data) || \\is_int($data)';
+                    $value = '(float) $data';
+                }
+
+                $php .= $this->line("if ($condition) {", $context)
                     .$this->line("    return $value;", $context)
                     .$this->line('}', $context);
             }

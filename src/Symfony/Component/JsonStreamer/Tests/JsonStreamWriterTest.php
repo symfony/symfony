@@ -12,12 +12,15 @@
 namespace Symfony\Component\JsonStreamer\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\JsonStreamer\Exception\ExceptionInterface;
 use Symfony\Component\JsonStreamer\Exception\NotEncodableValueException;
+use Symfony\Component\JsonStreamer\Exception\UnsupportedException;
 use Symfony\Component\JsonStreamer\JsonStreamReader;
 use Symfony\Component\JsonStreamer\JsonStreamWriter;
 use Symfony\Component\JsonStreamer\StreamerDumper;
@@ -305,8 +308,6 @@ class JsonStreamWriterTest extends TestCase
         $type = Type::union(Type::array(Type::object(ClassicDummy::class), Type::int()), Type::dict(Type::object(ClassicDummy::class)));
         $this->assertWritten('[{"id":1,"name":"dummy"}]', [new ClassicDummy()], $type);
         $this->assertWritten('{"a":{"id":1,"name":"dummy"}}', ['a' => new ClassicDummy()], $type);
-
-        $this->assertWritten('[{"id":1,"name":"dummy"}]', [1 => new ClassicDummy()], Type::nullable(Type::union(Type::list(Type::object(ClassicDummy::class)), Type::list(Type::int()))));
     }
 
     public function testWriteUnionOfClassAndSubclass()
@@ -527,6 +528,48 @@ class JsonStreamWriterTest extends TestCase
         $dummy->dummies = [$nestedDummy];
 
         $this->assertWritten('{"dummies":[{"id":10,"name":"dummy name"}]}', $dummy, Type::generic(Type::object(DummyWithGenerics::class), Type::object(ClassicDummy::class)));
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testWriteUnionOfTypesThatCannotBeToldApart()
+    {
+        $dummy = new DummyWithGenerics();
+        $dummy->dummies = [new ClassicDummy()];
+
+        $this->expectUserDeprecationMessage(\sprintf('Since symfony/json-streamer 8.3: Writing "%1$s<%2$s>|%1$s<%3$s>" is deprecated, as "%1$s<%2$s>" and "%1$s<%3$s>" cannot be told apart at runtime; this will throw an "%4$s" in 9.0.', DummyWithGenerics::class, ClassicDummy::class, DummyWithNameAttributes::class, UnsupportedException::class));
+
+        $this->assertWritten('{"dummies":[{"id":1,"name":"dummy"}]}', $dummy, Type::union(Type::generic(Type::object(DummyWithGenerics::class), Type::object(ClassicDummy::class)), Type::generic(Type::object(DummyWithGenerics::class), Type::object(DummyWithNameAttributes::class))));
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    #[DataProvider('writeUnionOfTypesThatCannotBeToldApartDataProvider')]
+    public function testWriteUnionOfTypesThatCannotBeToldApartAsBefore(string $expectedJson, mixed $data, Type $type)
+    {
+        $this->expectUserDeprecationMessageMatches('/cannot be told apart at runtime/');
+
+        $this->assertWritten($expectedJson, $data, $type);
+    }
+
+    /**
+     * @return iterable<array{0: string, 1: mixed, 2: Type}>
+     */
+    public static function writeUnionOfTypesThatCannotBeToldApartDataProvider(): iterable
+    {
+        $dummy = new DummyWithGenerics();
+        $dummy->dummies = [1, 2];
+        yield ['{"dummies":[1,2]}', $dummy, Type::union(Type::generic(Type::object(DummyWithGenerics::class), Type::int()), Type::generic(Type::object(DummyWithGenerics::class), Type::string()))];
+
+        $dummy = new DummyWithGenerics();
+        $dummy->dummies = ['a'];
+        yield ['{"dummies":["a"]}', $dummy, Type::union(Type::generic(Type::object(DummyWithGenerics::class), Type::int()), Type::generic(Type::object(DummyWithGenerics::class), Type::string()))];
+
+        $dummy = new DummyWithGenerics();
+        $dummy->dummies = [new ClassicDummy()];
+        yield ['{"dummies":[{"id":1,"name":"dummy"}]}', $dummy, Type::nullable(Type::union(Type::generic(Type::object(DummyWithGenerics::class), Type::object(ClassicDummy::class)), Type::generic(Type::object(DummyWithGenerics::class), Type::object(DummyWithNameAttributes::class))))];
+
+        yield ['[{"id":1,"name":"dummy"}]', [1 => new ClassicDummy()], Type::nullable(Type::union(Type::list(Type::object(ClassicDummy::class)), Type::list(Type::int())))];
     }
 
     public function testWriteObjectWithConcreteInheritedGenerics()

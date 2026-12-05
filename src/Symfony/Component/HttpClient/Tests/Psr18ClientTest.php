@@ -105,6 +105,53 @@ class Psr18ClientTest extends TestCase
         $this->assertCount(1, $resultResponse->getHeaders());
     }
 
+    public function testInvalidHeaderValueResponse()
+    {
+        $response = new MockResponse('body', ['response_headers' => ['X-Foo' => ['a', "b\x7F", 'c']]]);
+
+        $client = new Psr18Client(new MockHttpClient($response));
+        $resultResponse = $client->sendRequest($client->createRequest('GET', 'http://localhost:8057'));
+
+        $this->assertSame(['a', 'c'], $resultResponse->getHeader('X-Foo'));
+    }
+
+    public function testResponseHeadersConversionTimeGrowsLinearly()
+    {
+        $time = static function (int $count): int {
+            $client = new Psr18Client(new MockHttpClient(static function () use ($count) {
+                return new MockResponse('body', ['response_headers' => ['X-Foo' => array_fill(0, $count, 'bar')]]);
+            }));
+            $request = $client->createRequest('GET', 'http://localhost:8057');
+            $best = \PHP_INT_MAX;
+
+            for ($i = 0; $i < 3; ++$i) {
+                $start = hrtime(true);
+                $client->sendRequest($request);
+                $best = min($best, hrtime(true) - $start);
+            }
+
+            return $best;
+        };
+
+        // 16 times more values: linear conversion takes about 16 times longer, quadratic conversion 256 times longer
+        $this->assertLessThan(64 * $time(1250), $time(20000));
+    }
+
+    public function testTooManyResponseHeaders()
+    {
+        $responseHeaders = [];
+        for ($i = 0; $i <= 1000; ++$i) {
+            $responseHeaders[] = 'X-Foo-'.$i.': bar';
+        }
+
+        $client = new Psr18Client(new MockHttpClient(new MockResponse('body', ['response_headers' => $responseHeaders])));
+
+        $this->expectException(Psr18NetworkException::class);
+        $this->expectExceptionMessage('The response has more than 1000 headers.');
+
+        $client->sendRequest($client->createRequest('GET', 'http://localhost:8057'));
+    }
+
     public function testResponseReasonPhrase()
     {
         $responseHeaders = [

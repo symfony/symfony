@@ -12,10 +12,14 @@
 namespace Symfony\Component\Scheduler\Tests\DependencyInjection;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
 use Symfony\Component\Scheduler\DependencyInjection\AddScheduleMessengerPass;
 
 class AddScheduleMessengerPassTest extends TestCase
@@ -67,6 +71,38 @@ class AddScheduleMessengerPassTest extends TestCase
         $this->assertSame($expectedCommand, $command);
     }
 
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testCommandWithoutAResolvableNameIsRejected()
+    {
+        $container = new ContainerBuilder();
+
+        $definition = new Definition(SchedulableCommandNamedInConfigure::class);
+        $definition->addTag('console.command');
+        $definition->addTag('scheduler.task', ['trigger' => 'every', 'frequency' => '1 hour']);
+        $container->setDefinition(SchedulableCommandNamedInConfigure::class, $definition);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('Tag "scheduler.task" on service "%s" cannot resolve the name of the command to run', SchedulableCommandNamedInConfigure::class));
+
+        (new AddScheduleMessengerPass())->process($container);
+    }
+
+    public function testInvokableCommandWithoutANameIsRejected()
+    {
+        $container = new ContainerBuilder();
+
+        $definition = new Definition(UnnamedSchedulableCommand::class);
+        $definition->addTag('console.command');
+        $definition->addTag('scheduler.task', ['trigger' => 'every', 'frequency' => '1 hour']);
+        $container->setDefinition(UnnamedSchedulableCommand::class, $definition);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('Tag "scheduler.task" on service "%s" cannot resolve the name of the command to run', UnnamedSchedulableCommand::class));
+
+        (new AddScheduleMessengerPass())->process($container);
+    }
+
     public static function processSchedulerTaskCommandNameFromTagProvider(): iterable
     {
         yield 'tag command attribute overrides attribute name' => [['command' => 'custom-name'], 'custom-name'];
@@ -95,6 +131,21 @@ class SchedulableCommand
 {
     public function __invoke(): void
     {
+    }
+}
+
+class UnnamedSchedulableCommand
+{
+    public function __invoke(): void
+    {
+    }
+}
+
+class SchedulableCommandNamedInConfigure extends Command
+{
+    protected function configure(): void
+    {
+        $this->setName('named-in-configure');
     }
 }
 

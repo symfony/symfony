@@ -319,6 +319,7 @@ final class JsonPathTokenizer
 
     private static function validateFilterExpression(string $expr, int $position): void
     {
+        $expr = JsonPathUtils::maskStringLiterals($expr);
         self::validateBareLiterals($expr, $position);
 
         $filterExpr = ltrim($expr, '?');

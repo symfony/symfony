@@ -788,6 +788,7 @@ final class JsonCrawler implements JsonCrawlerInterface
 
     private function findRightmostLogicalOperator(string $expr): ?array
     {
+        $expr = JsonPathUtils::maskStringLiterals($expr);
         $rightmostPos = -1;
         $rightmostOp = null;
         $depth = 0;
@@ -1222,6 +1223,7 @@ final class JsonCrawler implements JsonCrawlerInterface
 
     private function findOperatorPosition(string $expr, string $op): int|false
     {
+        $expr = JsonPathUtils::maskStringLiterals($expr);
         $bracketDepth = 0;
         $parenthesisDepth = 0;
         $length = \strlen($expr);
@@ -1248,6 +1250,7 @@ final class JsonCrawler implements JsonCrawlerInterface
 
     private function isWrappedInParentheses(string $expr): bool
     {
+        $expr = JsonPathUtils::maskStringLiterals($expr);
         $depth = 0;
         $length = \strlen($expr);
 
@@ -1302,6 +1305,12 @@ final class JsonCrawler implements JsonCrawlerInterface
 
                 if (str_starts_with($left, '(') || str_starts_with($right, '(')) {
                     throw new JsonCrawlerException($expr, 'parenthesized expression is not comparable');
+                }
+
+                foreach (self::COMPARISON_OPERATORS as $chainedOp => $_) {
+                    if (false !== $this->findOperatorPosition($left, $chainedOp) || false !== $this->findOperatorPosition($right, $chainedOp)) {
+                        throw new JsonCrawlerException($expr, 'comparison operator cannot be chained');
+                    }
                 }
 
                 if (
@@ -1494,7 +1503,7 @@ final class JsonCrawler implements JsonCrawlerInterface
             if (preg_match('/^\?/', $part)) {
                 $hasFilter = true;
                 // complete filter expression and not part of a comparison?
-                if (!preg_match('/^\?[^?]*$/', $part)) {
+                if (!preg_match('/^\?[^?]*$/', JsonPathUtils::maskStringLiterals($part))) {
                     $validMixed = false;
                     break;
                 }

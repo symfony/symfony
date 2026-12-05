@@ -737,6 +737,53 @@ class JsonCrawlerTest extends TestCase
         yield 'right operand' => ['$[?@.b || !!@.a]'];
     }
 
+    #[DataProvider('provideChainedComparisons')]
+    public function testChainedComparisonIsRejected(string $path)
+    {
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage('comparison operator cannot be chained');
+
+        (new JsonCrawler('[{"s": ")", "n": 1}]'))->find($path);
+    }
+
+    public static function provideChainedComparisons(): iterable
+    {
+        yield 'same operator' => ['$[?@.n==1==1]'];
+        yield 'different operators' => ['$[?@.n<1<=2]'];
+        yield 'around a string literal with a parenthesis' => ['$[?@.s==\')\'==@.s]'];
+    }
+
+    #[DataProvider('provideStringLiteralsWithOperators')]
+    public function testOperatorsInStringLiteralsAreNotEvaluated(string $path, array $expected)
+    {
+        $crawler = new JsonCrawler('[{"s": "x==(y"}, {"s": "a)b"}, {"s": "&& !!y"}, {"s": "||"}, {"s": "a\\"==b"}, {"s": "!=<=>=<>"}, {"s": "a\'==b"}, {"s": "?"}]');
+
+        $this->assertSame($expected, $crawler->find($path));
+    }
+
+    public static function provideStringLiteralsWithOperators(): iterable
+    {
+        yield 'opening parenthesis on the left' => ['$[?\'x==(y\' == @.s].s', ['x==(y']];
+        yield 'opening parenthesis on the right' => ['$[?@.s == "x==(y"].s', ['x==(y']];
+        yield 'closing parenthesis on the left' => ['$[?"a)b" == @.s].s', ['a)b']];
+        yield 'closing parenthesis on the right' => ['$[?@.s == \'a)b\'].s', ['a)b']];
+        yield 'logical operators on the left' => ['$[?"&& !!y" == @.s].s', ['&& !!y']];
+        yield 'logical operators on the right' => ['$[?@.s == "&& !!y"].s', ['&& !!y']];
+        yield 'or operator on the left' => ['$[?\'||\' == @.s].s', ['||']];
+        yield 'or operator on the right' => ['$[?@.s == "||"].s', ['||']];
+        yield 'comparison operators on the left' => ['$[?\'!=<=>=<>\' == @.s].s', ['!=<=>=<>']];
+        yield 'comparison operators on the right' => ['$[?@.s >= "!=<=>=<>" && @.s < "&"].s', ['!=<=>=<>']];
+        yield 'escaped double quote' => ['$[?"a\\"==b" == @.s].s', ['a"==b']];
+        yield 'unescaped double quote in single quotes' => ['$[?\'a"==b\' == @.s].s', ['a"==b']];
+        yield 'escaped single quote' => ['$[?\'a\\\'==b\' == @.s].s', ["a'==b"]];
+        yield 'unescaped single quote in double quotes' => ['$[?"a\'==b" == @.s].s', ["a'==b"]];
+        yield 'next to a logical operator' => ['$[?@.s == \'(\' || @.s == "a)b" || @.s == \'||\'].s', ['a)b', '||']];
+        yield 'wrapped in parentheses' => ['$[?(@.s == "a)b")].s', ['a)b']];
+        yield 'in a negated group' => ['$[?!(@.s != \')(\' && @.s != "a)b")].s', ['a)b']];
+        yield 'question mark in a filter before an index' => ['$[?@.s == \'?\', 0].s', ['?', 'x==(y']];
+        yield 'question mark in a filter after an index' => ['$[0, ?@.s == "?"].s', ['x==(y', '?']];
+    }
+
     public function testEmptyResult()
     {
         $result = self::getBookstoreCrawler()->find('$.store.book[?(@.price > 1000)]');

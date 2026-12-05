@@ -208,7 +208,39 @@ class JsonPathTokenizerTest extends TestCase
                     [TokenType::Bracket, '0, "a",?(@.price < 10)'],
                 ],
             ],
+            'invalid number in a string literal' => [
+                '$[?@.a == \'==01==\']',
+                [[TokenType::Bracket, '?@.a == \'==01==\'']],
+            ],
+            'non-singular query in a string literal' => [
+                '$[?"x==@.*" == @.a]',
+                [[TokenType::Bracket, '?"x==@.*" == @.a']],
+            ],
+            'bare literals in a string literal' => [
+                '$[?@.a == "1 && 2" || "True" == @.a]',
+                [[TokenType::Bracket, '?@.a == "1 && 2" || "True" == @.a']],
+            ],
+            'escaped quote in a string literal' => [
+                '$[?"a\\"==01==" == @.a]',
+                [[TokenType::Bracket, '?"a\\"==01==" == @.a']],
+            ],
         ];
+    }
+
+    #[DataProvider('provideInvalidFiltersNextToStringLiterals')]
+    public function testInvalidFilterNextToStringLiteralThrows(string $path, string $message)
+    {
+        $this->expectException(InvalidJsonPathException::class);
+        $this->expectExceptionMessage($message);
+
+        JsonPathTokenizer::tokenize(new JsonPath($path));
+    }
+
+    public static function provideInvalidFiltersNextToStringLiterals(): iterable
+    {
+        yield 'invalid number' => ['$[?@.a == "==1==" || @.b == 01]', 'Invalid number format "01" in filter expression.'];
+        yield 'non-singular query' => ['$[?"@.a" == @.*]', 'Non-singular query is not comparable.'];
+        yield 'bare literals' => ['$[?@.a == "&&" || 1 && 2]', 'Bare literals in logical expression - literals must be compared.'];
     }
 
     #[DataProvider('complexPathProvider')]

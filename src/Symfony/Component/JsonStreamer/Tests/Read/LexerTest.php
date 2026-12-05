@@ -36,6 +36,21 @@ class LexerTest extends TestCase
         $this->assertTokens([['false', 7]], '[1, 2, false]', 7, 5);
     }
 
+    public function testTokensSkippingCollection()
+    {
+        $resource = fopen('php://temp', 'w');
+        fwrite($resource, '{"a": {"b": [1, 2]}, "c": [3]}');
+
+        $this->assertSame(
+            [['{', 0], ['"a"', 1], [':', 4], ['{', 6], ['}', 18], [',', 19], ['"c"', 21], [':', 24], ['[', 26], ['3', 27], [']', 28], ['}', 29]],
+            iterator_to_array((new Lexer())->getTokens($resource, 0, null, [6, 13])),
+        );
+        $this->assertSame(
+            [['[', 26], [']', 28]],
+            iterator_to_array((new Lexer())->getTokens($resource, 26, 3, [26, 3])),
+        );
+    }
+
     public function testTokensSubsetWhenStreamIsConsumedBetweenChunks()
     {
         $json = '['.str_repeat('1, ', 4000).'1]';

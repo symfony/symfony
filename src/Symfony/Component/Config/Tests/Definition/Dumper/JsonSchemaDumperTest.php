@@ -50,6 +50,21 @@ class JsonSchemaDumperTest extends TestCase
         $this->assertJsonStringEqualsJsonString($expectedJson, $actualJson);
     }
 
+    public function testAMissingInternalWrapHintFailsWhenDumpingTheSchema()
+    {
+        $node = (new ArrayNodeDefinition('root'))
+            ->children()
+                ->scalarNode('value')->end()
+            ->end()
+            ->attribute('_json_schema_wraps_arrays_into', 'missing')
+            ->getNode();
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('The "_json_schema_wraps_arrays_into" hint cannot wrap arrays into "missing"');
+
+        (new JsonSchemaDumper())->dumpNode($node);
+    }
+
     private static function param(): array
     {
         return ['$ref' => '#/$defs/types/param'];
@@ -202,6 +217,75 @@ class JsonSchemaDumperTest extends TestCase
                     '$ref' => '#/$defs/types/array_null',
                     'items' => ['$ref' => '#/$defs/types/string_null'],
                 ],
+            ],
+        ]];
+
+        $itemSchema = [
+            '$ref' => '#/$defs/types/object_null',
+            'properties' => [
+                'name' => ['$ref' => '#/$defs/types/scalar'],
+                'value' => ['$ref' => '#/$defs/types/scalar'],
+            ],
+            'additionalProperties' => false,
+        ];
+
+        $mapOfArraysWithNormalization = (new ArrayNodeDefinition('proto'))
+            ->useAttributeAsKey('name')
+            ->beforeNormalization()->ifArray()->then(static fn ($v) => $v)->end()
+            ->arrayPrototype()
+                ->children()
+                    ->scalarNode('name')->end()
+                    ->scalarNode('value')->end()
+                ->end()
+            ->end()
+            ->getNode();
+        yield 'an identity-normalized array-prototype map retains the map schema' => [$mapOfArraysWithNormalization, [
+            '$ref' => '#/$defs/types/object_null',
+            'additionalProperties' => $itemSchema,
+        ]];
+
+        $mapOfArraysWrappingScalarsIntoAList = (new ArrayNodeDefinition('proto'))
+            ->useAttributeAsKey('name')
+            ->acceptAndWrap(['string'])
+            ->beforeNormalization()->ifArray()->then(static fn ($v) => array_map(static fn ($v) => \is_string($v) ? ['name' => $v] : $v, $v))->end()
+            ->arrayPrototype()
+                ->children()
+                    ->scalarNode('name')->end()
+                    ->scalarNode('value')->end()
+                ->end()
+            ->end()
+            ->getNode();
+        yield 'an array-prototype map that wraps scalars into a list with acceptAndWrap() also accepts a list of them' => [$mapOfArraysWrappingScalarsIntoAList, [
+            'anyOf' => [
+                [
+                    '$ref' => '#/$defs/types/object_null',
+                    'additionalProperties' => $itemSchema,
+                ],
+                [
+                    '$ref' => '#/$defs/types/array_null',
+                    'items' => ['type' => ['string']],
+                ],
+                ['type' => ['string']],
+            ],
+        ]];
+
+        $mapOfArraysWrappingScalarsIntoAKey = (new ArrayNodeDefinition('proto'))
+            ->useAttributeAsKey('name')
+            ->acceptAndWrap(['string'], 'value')
+            ->arrayPrototype()
+                ->children()
+                    ->scalarNode('name')->end()
+                    ->scalarNode('value')->end()
+                ->end()
+            ->end()
+            ->getNode();
+        yield 'an array-prototype map that wraps scalars into a key with acceptAndWrap() does not accept a list of them' => [$mapOfArraysWrappingScalarsIntoAKey, [
+            'anyOf' => [
+                [
+                    '$ref' => '#/$defs/types/object_null',
+                    'additionalProperties' => $itemSchema,
+                ],
+                ['type' => ['string']],
             ],
         ]];
 

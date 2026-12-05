@@ -15,6 +15,7 @@ use Opis\JsonSchema\Validator;
 use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
+use Symfony\Bundle\SecurityBundle\SecurityBundle;
 use Symfony\Component\AssetMapper\AssetMapperBundle;
 use Symfony\Component\Cache\CacheBundle;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
@@ -27,6 +28,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpClient\HttpClientBundle;
 use Symfony\Component\HttpKernel\Bundle\Bundle;
 use Symfony\Component\Lock\LockBundle;
 use Symfony\Component\Messenger\MessengerBundle;
@@ -313,6 +315,136 @@ class JsonSchemaConfigDumpPassTest extends TestCase
 
     #[RequiresMethod(Validator::class, 'validate')]
     #[RequiresMethod(SchemaValidator::class, 'validate')]
+    public function testGeneratedSchemaAcceptsTheDocumentedShapesOfRetriedHttpCodes()
+    {
+        $schemaFile = $this->tempDir.'/http_client_schema.json';
+        $container = new ContainerBuilder();
+
+        (new JsonSchemaConfigDumpPass($schemaFile, new ExtensionConfigTrees([HttpClientBundle::class => ['all' => true]])))->process($container);
+
+        $validator = new SchemaValidator();
+
+        foreach ($this->validRetriedHttpCodesConfigs() as $name => $yaml) {
+            $this->assertSame([], $validator->validate(Yaml::parse($yaml), $schemaFile), $name);
+        }
+
+        foreach ($this->invalidRetriedHttpCodesConfigs() as $name => $yaml) {
+            $this->assertNotSame([], $validator->validate(Yaml::parse($yaml), $schemaFile), $name);
+        }
+    }
+
+    public static function validRetriedHttpCodesConfigs(): iterable
+    {
+        yield 'documented map' => <<<YAML
+            http_client:
+                default_options:
+                    retry_failed:
+                        http_codes:
+                            0: [GET, HEAD]
+                            429: true
+                            500: [GET, HEAD]
+            YAML;
+
+        yield 'list of status codes' => <<<YAML
+            http_client:
+                default_options:
+                    retry_failed:
+                        http_codes: [429, 500]
+            YAML;
+
+        yield 'list of numeric strings' => <<<YAML
+            http_client:
+                default_options:
+                    retry_failed:
+                        http_codes: ['429', '500']
+            YAML;
+
+        yield 'scoped client map from the issue' => <<<YAML
+            http_client:
+                scoped_clients:
+                    repro.client:
+                        base_uri: 'https://example.com'
+                        retry_failed:
+                            http_codes:
+                                429: [GET, HEAD]
+            YAML;
+    }
+
+    public static function invalidRetriedHttpCodesConfigs(): iterable
+    {
+        yield 'status code mapped to another status code' => <<<YAML
+            http_client:
+                default_options:
+                    retry_failed:
+                        http_codes:
+                            429: 500
+            YAML;
+
+        yield 'list of code/methods objects' => <<<YAML
+            http_client:
+                default_options:
+                    retry_failed:
+                        http_codes:
+                            - { code: 429, methods: [GET] }
+            YAML;
+
+        yield 'typo on an explicit item' => <<<YAML
+            http_client:
+                default_options:
+                    retry_failed:
+                        http_codes:
+                            - { code: 429, typo: GET }
+            YAML;
+
+        yield 'value key on an explicit item' => <<<YAML
+            http_client:
+                default_options:
+                    retry_failed:
+                        http_codes:
+                            - { code: 429, value: 500 }
+            YAML;
+
+        yield 'list item missing the code key' => <<<YAML
+            http_client:
+                default_options:
+                    retry_failed:
+                        http_codes:
+                            - { methods: [GET] }
+            YAML;
+    }
+
+    #[RequiresMethod(Validator::class, 'validate')]
+    #[RequiresMethod(SchemaValidator::class, 'validate')]
+    public function testGeneratedSchemaAcceptsAListOfTheScalarsWrappedIntoAListByAcceptAndWrap()
+    {
+        $schemaFile = $this->tempDir.'/wrapped_scalars_schema.json';
+        $container = new ContainerBuilder();
+
+        (new JsonSchemaConfigDumpPass($schemaFile, new ExtensionConfigTrees([RateLimiterBundle::class => ['all' => true], SecurityBundle::class => ['all' => true]])))->process($container);
+
+        $config = Yaml::parse(<<<YAML
+            rate_limiter:
+                limiters:
+                    login:
+                        policy: compound
+                        limiters: [ip, user]
+            security:
+                firewalls:
+                    main:
+                        logout:
+                            delete_cookies: [foo, bar]
+            when@test:
+                rate_limiter:
+                    login:
+                        policy: compound
+                        limiters: [ip, user]
+            YAML);
+
+        $this->assertSame([], (new SchemaValidator())->validate($config, $schemaFile));
+    }
+
+    #[RequiresMethod(Validator::class, 'validate')]
+    #[RequiresMethod(SchemaValidator::class, 'validate')]
     public function testGeneratedSchemaRejectsUnknownKeysInPlacesAndTransitionsGivenAsMaps()
     {
         $schemaFile = $this->tempDir.'/workflow_schema.json';
@@ -326,7 +458,7 @@ class JsonSchemaConfigDumpPassTest extends TestCase
                     blog_publishing:
                         places:
                             draft:
-                                metdata: { description: Draft }
+                                unknown_key: { description: Draft }
             YAML);
 
         $this->assertNotSame([], (new SchemaValidator())->validate($config, $schemaFile));

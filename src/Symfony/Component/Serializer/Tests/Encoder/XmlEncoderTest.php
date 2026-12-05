@@ -1095,6 +1095,37 @@ class XmlEncoderTest extends TestCase
         $this->assertEquals($expected, $this->encoder->encode($data, 'xml', ['ignore_empty_attributes' => true]));
     }
 
+    public function testEncodeArrayWithInvalidElementNameAsItem()
+    {
+        $source = [
+            'A B' => ['foo' => 'bar'],
+            '1st' => ['baz', 'qux'],
+        ];
+        $expected = <<<'XML'
+            <?xml version="1.0"?>
+            <response><item key="A B"><foo>bar</foo></item><item key="1st"><item key="0">baz</item><item key="1">qux</item></item></response>
+
+            XML;
+
+        $this->assertSame($expected, $this->encoder->encode($source, 'xml'));
+    }
+
+    public function testEncodeArrayWithValidXmlNameAsElement()
+    {
+        // isElementNameValid() rejects these names, but XML allows combining marks and U+00B7 after the first character
+        $source = [
+            'नाम' => ['foo' => 'bar'],
+            'a·b' => ['baz', 'qux'],
+        ];
+        $expected = <<<'XML'
+            <?xml version="1.0"?>
+            <response><नाम><foo>bar</foo></नाम><a·b>baz</a·b><a·b>qux</a·b></response>
+
+            XML;
+
+        $this->assertSame($expected, $this->encoder->encode($source, 'xml'));
+    }
+
     public function testEncodeArrayAsItem()
     {
         $expected = <<<'XML'

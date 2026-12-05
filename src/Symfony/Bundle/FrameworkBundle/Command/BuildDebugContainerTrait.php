@@ -67,7 +67,7 @@ trait BuildDebugContainerTrait
 
                 $parameterBag = $container->getParameterBag();
                 $parameterBag->clear();
-                $parameterBag->add($dumpedContainer->getParameterBag()->all());
+                $parameterBag->add($parameterBag->unescapeValue($dumpedContainer->getParameterBag()->all()));
             } else {
                 (new XmlFileLoader($container, new FileLocator()))->load($file);
                 $locatorPass = new ServiceLocatorTagPass();

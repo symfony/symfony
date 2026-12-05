@@ -1142,6 +1142,8 @@ class JsonStreamReaderTest extends TestCase
         yield ['[{"dummies":[{"id":1}],"dummies":[]}]', Type::list(Type::object(DummyWithDummiesAndDummy::class))];
         yield ['[{"dummies":{"first":{"id":1}},"dummies":[]}]', Type::list(Type::object(DummyWithGenericDummies::class))];
         yield ['[{"items":{"a":{"items":{}}},"items":{"a":{}}}]', Type::list(Type::object(SelfReferencingDummyList::class))];
+        // the padding makes the collection that contains the duplicated key large enough to be skipped when splitting its parent
+        yield ['[{"items":{"a":{"items":{"b":{"items":{},"items":{}}},"unmapped":['.str_repeat('[],', 200).'[]]}}}]', Type::list(Type::object(SelfReferencingDummyDict::class))];
     }
 
     public function testReadStreamCollectionItemsRejectDuplicateKeysWhenReadLazily()
@@ -1422,6 +1424,7 @@ class JsonStreamReaderTest extends TestCase
     }
 
     #[DataProvider('provideDeeplyNestedSelfReferencingDocuments')]
+    #[DataProvider('provideDeeplyNestedSelfReferencingItems')]
     public function testReadTimeOfSelfReferencingObjectsFromStreamDoesNotDependOnDepth(Type $type, \Closure $document, \Closure $walk)
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
@@ -1490,6 +1493,14 @@ class JsonStreamReaderTest extends TestCase
                 $dummy = $dummy->referenced?->referencing;
             }
         }];
+    }
+
+    public static function provideDeeplyNestedSelfReferencingItems(): iterable
+    {
+        foreach (self::provideDeeplyNestedSelfReferencingDocuments() as $name => [$type, $document, $walk]) {
+            // a duplicated key in an unmapped value is accepted, but it makes the reader validate the items that it reads at once
+            yield 'items with duplicated keys, '.$name => [Type::list($type), static fn (int $depth, string $padding): string => '['.$document($depth, $padding.',"unmapped":{"a":1,"a":2}').']', static fn (array $items) => $walk($items[0])];
+        }
     }
 
     private function assertRead(JsonStreamReader $reader, mixed $readOrAssert, string $json, Type $type, array $options = []): void

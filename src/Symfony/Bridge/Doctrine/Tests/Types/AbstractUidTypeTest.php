@@ -17,6 +17,8 @@ use Doctrine\DBAL\Types\Type;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Doctrine\Types\AbstractUidType;
 use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Uid\UuidV4;
+use Symfony\Component\Uid\UuidV7;
 
 final class AbstractUidTypeTest extends TestCase
 {
@@ -49,4 +51,22 @@ final class AbstractUidTypeTest extends TestCase
 
         $this->type->convertToPHPValue('abcdefg', new PostgreSQLPlatform());
     }
+
+    public function testConvertToDatabaseValueRejectsUidObjectThatCannotBeReadBack()
+    {
+        $type = new class extends AbstractUidType {
+            protected function getUidClass(): string
+            {
+                return TestUuidV7::class;
+            }
+        };
+
+        $this->expectException(ConversionException::class);
+
+        $type->convertToDatabaseValue(new UuidV4('826653e7-538c-427e-9fcd-7d95089068d7'), new PostgreSQLPlatform());
+    }
+}
+
+class TestUuidV7 extends UuidV7
+{
 }

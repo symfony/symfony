@@ -271,6 +271,7 @@ class ObjectNormalizer extends AbstractObjectNormalizer
         }
 
         $adder = $writeInfo->getAdderInfo()->getName();
+        $isCollectionProperty = strcasecmp($attribute, substr($adder, 3)) && property_exists($class, $attribute);
         $allowedAttributes = $this->getAllowedAttributes($class, $context, true);
         $names = array_merge($this->propertyInfoExtractor->getProperties($class) ?? [], $context[self::IGNORED_ATTRIBUTES] ?? $this->defaultContext[self::IGNORED_ATTRIBUTES]);
 
@@ -281,6 +282,11 @@ class ObjectNormalizer extends AbstractObjectNormalizer
         foreach (array_unique($names) as $name) {
             // the name the adder is made of, like "role" for addRole(), doesn't own the collection
             if ($name === $attribute || !strcasecmp($name, substr($adder, 3))) {
+                continue;
+            }
+
+            // a name that isn't a property, like "persons" for getPersons(), doesn't own the collection of a property like "people"
+            if ($isCollectionProperty && !property_exists($class, $name)) {
                 continue;
             }
 

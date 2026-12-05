@@ -289,6 +289,40 @@ class RequestParserTest extends TestCase
         }
     }
 
+    public function testParseReturnsTheRemoteEventOfASignedRequest()
+    {
+        $request = $this->createSignedRequest('{"user":42}', '$ecret');
+
+        $event = (new RequestParser())->parse($request, '$ecret');
+
+        $this->assertSame('user.created', $event->getName());
+        $this->assertSame('7a6ba3d2', $event->getId());
+        $this->assertSame(['user' => 42], $event->getPayload());
+    }
+
+    public function testParseRejectsAForgedSignatureBeforeDecodingTheBody()
+    {
+        $request = $this->createSignedRequest('1', 'not the secret');
+
+        $this->expectException(RejectWebhookException::class);
+        $this->expectExceptionMessage('Signature is wrong.');
+
+        (new RequestParser())->parse($request, '$ecret');
+    }
+
+    public function testParseRejectsASignedJsonBodyThatIsNotAnArray()
+    {
+        $request = $this->createSignedRequest('1', '$ecret');
+
+        try {
+            (new RequestParser())->parse($request, '$ecret');
+            $this->fail('A RejectWebhookException should have been thrown.');
+        } catch (RejectWebhookException $e) {
+            $this->assertSame(406, $e->getStatusCode());
+            $this->assertSame('Request body is malformed.', $e->getMessage());
+        }
+    }
+
     private function parser(SignatureFormat $format = SignatureFormat::Legacy, int $tolerance = 300): RequestParser
     {
         return new RequestParser(format: $format, timestampTolerance: $tolerance, clock: new MockClock('@'.self::NOW));
@@ -312,5 +346,15 @@ class RequestParserTest extends TestCase
         }
 
         return Request::create('/', 'POST', [], [], [], $server, $body);
+    }
+
+    private function createSignedRequest(string $body, string $signingSecret): Request
+    {
+        return Request::create('/', 'POST', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_WEBHOOK_EVENT' => 'user.created',
+            'HTTP_WEBHOOK_ID' => '7a6ba3d2',
+            'HTTP_WEBHOOK_SIGNATURE' => 'sha256='.hash_hmac('sha256', 'user.created7a6ba3d2'.$body, $signingSecret),
+        ], $body);
     }
 }

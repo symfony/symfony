@@ -124,7 +124,7 @@ class ValidationBundle extends AbstractBundle
                         ->ifArray()
                         ->then(static function ($values) {
                             foreach ($values as $k => $v) {
-                                if (isset($v['service'])) {
+                                if (isset($v['service']) || isset($v['services'])) {
                                     continue;
                                 }
 

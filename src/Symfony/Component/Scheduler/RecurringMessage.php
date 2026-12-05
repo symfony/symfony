@@ -14,6 +14,7 @@ namespace Symfony\Component\Scheduler;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Scheduler\Exception\InvalidArgumentException;
 use Symfony\Component\Scheduler\Generator\MessageContext;
+use Symfony\Component\Scheduler\Trigger\AbstractDecoratedTrigger;
 use Symfony\Component\Scheduler\Trigger\CronExpressionTrigger;
 use Symfony\Component\Scheduler\Trigger\JitterTrigger;
 use Symfony\Component\Scheduler\Trigger\MessageProviderInterface;
@@ -105,11 +106,15 @@ final class RecurringMessage implements MessageProviderInterface
             return $this->id;
         }
 
+        $trigger = $this->trigger instanceof AbstractDecoratedTrigger ? $this->trigger->inner() : $this->trigger;
+
         return $this->id = hash('crc32c', implode('', [
             $this->provider::class,
             $this->provider->getId(),
             $this->trigger::class,
             (string) $this->trigger,
+            $trigger instanceof CronExpressionTrigger ? $trigger->getTimezone() : '',
+            $trigger instanceof PeriodicalTrigger ? $trigger->getScheduleBounds() : '',
         ]));
     }
 

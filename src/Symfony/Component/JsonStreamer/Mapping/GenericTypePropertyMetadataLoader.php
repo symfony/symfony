@@ -11,7 +11,9 @@
 
 namespace Symfony\Component\JsonStreamer\Mapping;
 
-use Symfony\Component\TypeInfo\Exception\InvalidArgumentException;
+use Symfony\Component\JsonStreamer\Exception\InvalidArgumentException;
+use Symfony\Component\JsonStreamer\Exception\UnsupportedException;
+use Symfony\Component\TypeInfo\Exception\ExceptionInterface;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\GenericType;
 use Symfony\Component\TypeInfo\Type\IntersectionType;
@@ -39,17 +41,22 @@ final class GenericTypePropertyMetadataLoader implements PropertyMetadataLoaderI
     public function load(string $className, array $options = [], array $context = []): array
     {
         $result = $this->decorated->load($className, $options, $context);
-        $variableTypes = $this->getClassVariableTypes($className, $context['original_type']);
 
-        foreach ($result as &$metadata) {
-            $type = $metadata->getType();
+        try {
+            $variableTypes = $this->getClassVariableTypes($className, $context['original_type']);
 
-            // the templates of a parent class get the types that the class gives them in its "@extends" tags
-            if (null !== ($name = $metadata->getName()) && property_exists($className, $name) && $className !== $declaringClassName = (new \ReflectionProperty($className, $name))->class) {
-                $type = $this->replaceVariableTypes($type, $this->typeContextFactory->createFromClassName($className, $declaringClassName)->inheritedTemplateTypes);
+            foreach ($result as &$metadata) {
+                $type = $metadata->getType();
+
+                // the templates of a parent class get the types that the class gives them in its "@extends" tags
+                if (null !== ($name = $metadata->getName()) && property_exists($className, $name) && $className !== $declaringClassName = (new \ReflectionProperty($className, $name))->class) {
+                    $type = $this->replaceVariableTypes($type, $this->typeContextFactory->createFromClassName($className, $declaringClassName)->inheritedTemplateTypes);
+                }
+
+                $metadata = $metadata->withType($this->replaceVariableTypes($type, $variableTypes));
             }
-
-            $metadata = $metadata->withType($this->replaceVariableTypes($type, $variableTypes));
+        } catch (ExceptionInterface $e) {
+            throw new UnsupportedException(\sprintf('Cannot resolve the generic types of "%s": %s', $className, $e->getMessage()), 0, $e);
         }
 
         return $result;

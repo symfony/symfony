@@ -1497,6 +1497,43 @@ class SigningSerializerTest extends TestCase
         new SigningSerializer(new PhpSerializer(), []);
     }
 
+    #[DataProvider('provideEmptyKeys')]
+    public function testConstructorRejectsEmptyKeys(string|array $signingKey)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A non-empty signing key is required.');
+
+        new SigningSerializer(new PhpSerializer(), $signingKey);
+    }
+
+    public static function provideEmptyKeys(): iterable
+    {
+        yield 'empty string' => [''];
+        yield 'empty string in a list' => [['secret-key', '']];
+    }
+
+    public function testEncodeRejectsAnEmptyLazyKey()
+    {
+        $serializer = new SigningSerializer(new PhpSerializer(), self::createEmptyLazyKey());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A non-empty signing key is required.');
+
+        $serializer->encode(new Envelope(new DummyMessage('hello')));
+    }
+
+    public function testDecodeRejectsAMessageSignedWithAnEmptyLazyKey()
+    {
+        $encoded = (new PhpSerializer())->encode(new Envelope(new DummyMessage('forged')));
+        $encoded['headers'] = ['Body-Sign' => 'v2:'.hash_hmac('sha256', serialize([$encoded['body'], []]), hash_hmac('sha256', 'v2:', ''))];
+        $serializer = new SigningSerializer(new PhpSerializer(), ['secret-key', self::createEmptyLazyKey()]);
+
+        $this->expectException(MessageDecodingFailedException::class);
+        $this->expectExceptionMessage('A non-empty signing key is required.');
+
+        $serializer->decode($encoded);
+    }
+
     public function testConstructorTakesTheAlgorithmAsThirdArgument()
     {
         $serializer = new SigningSerializer(new Serializer(), 'secret-key', 'sha512');
@@ -1677,5 +1714,15 @@ class SigningSerializerTest extends TestCase
         $encoded['headers']['Sign-Algo'] = 'sha256';
 
         return $encoded;
+    }
+
+    private static function createEmptyLazyKey(): \Stringable
+    {
+        return new class implements \Stringable {
+            public function __toString(): string
+            {
+                return '';
+            }
+        };
     }
 }

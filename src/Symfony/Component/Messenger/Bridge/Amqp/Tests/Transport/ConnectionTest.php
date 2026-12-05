@@ -1749,9 +1749,12 @@ class ConnectionTest extends TestCase
 
     #[TestWith(['amqp://localhost', false, 'connect', 'disconnect'])]
     #[TestWith(['amqp://localhost?prefetch_count=3', true, 'connect', 'disconnect'])]
+    #[TestWith(['amqp://localhost?prefetch_count=3&confirm_timeout=1', false, 'connect', 'disconnect'])]
     #[TestWith(['amqp://localhost?persistent=true', false, 'pconnect', null])]
     #[TestWith(['amqp://localhost?persistent=true&prefetch_count=3', false, 'pconnect', null])]
+    #[TestWith(['amqp://localhost?persistent=true&prefetch_count=3&confirm_timeout=1', false, 'pconnect', null])]
     #[TestWith(['amqp://localhost?persistent=true&prefetch_count=3', true, 'pconnect', 'pdisconnect'])]
+    #[TestWith(['amqp://localhost?persistent=true&prefetch_count=3&confirm_timeout=1', true, 'pconnect', 'pdisconnect'])]
     public function testCloseKeepsOnlyPersistentConnectionsThatDidNotConsume(string $dsn, bool $consume, string $connectMethod, ?string $disconnectMethod)
     {
         $factory = new TestAmqpFactory(
@@ -1773,6 +1776,102 @@ class ConnectionTest extends TestCase
         $consume ? $connection->consume(['messages'], 1) : $connection->publish('body');
         $connection->close();
         $connection->channel();
+    }
+
+    public function testAConsumingConnectionWaitsForConfirmsOnAConnectionOfItsOwn()
+    {
+        $consumeConnection = $this->createMock(\AMQPConnection::class);
+        $publishConnection = $this->createMock(\AMQPConnection::class);
+        $consumeChannel = $this->createMock(\AMQPChannel::class);
+        $publishChannel = $this->createMock(\AMQPChannel::class);
+        $consumeExchange = $this->createMock(\AMQPExchange::class);
+        $publishExchange = $this->createMock(\AMQPExchange::class);
+        $amqpQueue = $this->createStub(\AMQPQueue::class);
+
+        $factory = $this->createMock(AmqpFactory::class);
+        $factory->expects($this->exactly(2))->method('createConnection')->willReturn($consumeConnection, $publishConnection);
+        $factory->method('createChannel')->willReturnCallback(static fn (\AMQPConnection $connection) => $connection === $consumeConnection ? $consumeChannel : $publishChannel);
+        $factory->method('createQueue')->willReturn($amqpQueue);
+        $factory->expects($this->exactly(2))->method('createExchange')->willReturnCallback(static fn (\AMQPChannel $channel) => $channel === $consumeChannel ? $consumeExchange : $publishExchange);
+
+        $consumeConnection->expects($this->once())->method('pconnect');
+        $consumeConnection->method('isPersistent')->willReturn(true);
+        $consumeConnection->expects($this->once())->method('pdisconnect');
+        $publishConnection->expects($this->once())->method('connect');
+        $publishConnection->expects($this->once())->method('disconnect');
+
+        $consumeChannel->method('isConnected')->willReturn(true);
+        $consumeChannel->method('getConnection')->willReturn($consumeConnection);
+        $consumeChannel->expects($this->once())->method('setPrefetchCount')->with(3);
+        $consumeChannel->expects($this->once())->method('confirmSelect');
+        $consumeChannel->expects($this->once())->method('waitForConfirm')->with(0.5);
+        $publishChannel->method('isConnected')->willReturn(true);
+        $publishChannel->method('getConnection')->willReturn($publishConnection);
+        $publishChannel->expects($this->once())->method('confirmSelect');
+        $publishChannel->expects($this->once())->method('waitForConfirm')->with(0.5);
+
+        $amqpQueue->method('getName')->willReturn('messages');
+        $amqpQueue->method('consume')->willReturnCallback(static function (?callable $callback) use ($amqpQueue) {
+            if ($callback) {
+                $callback(new \AMQPEnvelope(), $amqpQueue);
+            }
+        });
+        $consumeExchange->expects($this->once())->method('declareExchange');
+        $consumeExchange->expects($this->once())->method('publish')->with('before');
+        $publishExchange->expects($this->once())->method('publish')->with('after');
+
+        $connection = Connection::fromDsn('amqp://localhost?prefetch_count=3&confirm_timeout=0.5&persistent=true', [], $factory);
+        $connection->publish('before');
+        $this->assertCount(1, $connection->consume(['messages'], 1));
+        $connection->publish('after');
+        $connection->close();
+    }
+
+    public function testAConsumingConnectionThatDoesNotWaitForConfirmsPublishesOnItsOwnChannel()
+    {
+        $amqpChannel = $this->createStub(\AMQPChannel::class);
+        $amqpChannel->method('isConnected')->willReturn(true);
+        $amqpQueue = $this->createStub(\AMQPQueue::class);
+        $amqpQueue->method('getName')->willReturn('messages');
+        $amqpExchange = $this->createMock(\AMQPExchange::class);
+        $amqpExchange->expects($this->once())->method('publish')->with('body');
+
+        $factory = $this->createMock(AmqpFactory::class);
+        $factory->expects($this->once())->method('createConnection')->willReturn($this->createStub(\AMQPConnection::class));
+        $factory->method('createChannel')->willReturn($amqpChannel);
+        $factory->method('createQueue')->willReturn($amqpQueue);
+        $factory->method('createExchange')->willReturn($amqpExchange);
+
+        $connection = Connection::fromDsn('amqp://localhost?prefetch_count=3', [], $factory);
+        $connection->consume(['messages'], 1);
+        $connection->publish('body');
+    }
+
+    public function testAPublishRetriedOnAConsumingConnectionKeepsItsConsumeChannel()
+    {
+        $consumeConnection = $this->createStub(\AMQPConnection::class);
+        $consumeChannel = $this->createStub(\AMQPChannel::class);
+        $consumeChannel->method('isConnected')->willReturn(true);
+        $publishChannel = $this->createStub(\AMQPChannel::class);
+        $publishChannel->method('isConnected')->willReturn(true);
+        $amqpQueue = $this->createStub(\AMQPQueue::class);
+        $amqpQueue->method('getName')->willReturn('messages');
+        $amqpExchange = $this->createMock(\AMQPExchange::class);
+
+        $factory = $this->createMock(AmqpFactory::class);
+        // the consume connection, then one publish connection per attempt
+        $factory->expects($this->exactly(3))->method('createConnection')->willReturn($consumeConnection, $this->createStub(\AMQPConnection::class), $this->createStub(\AMQPConnection::class));
+        $factory->method('createChannel')->willReturnCallback(static fn (\AMQPConnection $connection) => $connection === $consumeConnection ? $consumeChannel : $publishChannel);
+        $factory->method('createQueue')->willReturn($amqpQueue);
+        $factory->method('createExchange')->willReturn($amqpExchange);
+
+        $amqpExchange->expects($this->exactly(2))->method('publish')->willReturnOnConsecutiveCalls($this->throwException(new \AMQPConnectionException('a socket error occurred')), null);
+
+        $connection = Connection::fromDsn('amqp://localhost?prefetch_count=3&confirm_timeout=0.5', [], $factory);
+        $connection->consume(['messages'], 1);
+        $connection->publish('body');
+
+        $this->assertSame($consumeChannel, $connection->channel());
     }
 
     public function testClearResetsInFlightMessagesCounter()

@@ -168,7 +168,7 @@ class HtmlSanitizerConfig
         }
 
         // Browsers merge the attributes of html and body into the elements of the page, so only their content is kept
-        return $this->allowElements($elements, $attributes)->blockElement('html')->blockElement('body');
+        return $this->allowElements($elements, $attributes)->allowElements(['map'], $attributes + ['name' => true])->blockElement('html')->blockElement('body');
     }
 
     /**

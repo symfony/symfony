@@ -78,6 +78,8 @@ final class RegisterEncryptedColumnsPass implements CompilerPassInterface
             return;
         }
 
+        $this->trackMappedClasses($container);
+
         /** @var array<string, array{type: string, key: string}>|null $types */
         $types = $container->hasParameter(self::TYPES) ? $container->getParameter(self::TYPES) : null;
 
@@ -143,6 +145,24 @@ final class RegisterEncryptedColumnsPass implements CompilerPassInterface
 
         if (null !== $types) {
             $container->setParameter(self::TYPES, $types);
+        }
+    }
+
+    private function trackMappedClasses(ContainerBuilder $container): void
+    {
+        foreach ($container->getDefinitions() as $definition) {
+            if (!$definition->isAutoconfigured()
+                || ($definition->isAbstract() && !$definition->hasTag('container.excluded'))
+                || $definition->hasTag('container.ignore_attributes')
+                || !$class = $container->getReflectionClass($definition->getClass(), false)
+            ) {
+                continue;
+            }
+
+            if ($class->getAttributes(Entity::class) || $class->getAttributes(Embeddable::class) || $class->getAttributes(MappedSuperclass::class)) {
+                // the resource registered by getReflectionClass() ignores the private properties that autoconfigure() reads
+                $container->addObjectResource($class->name);
+            }
         }
     }
 

@@ -197,13 +197,12 @@ class MapperAwareAssetPackageTest extends TestCase
         $this->assertSame('/legacy.css?v1', $assetMapperPackage->getUrl('legacy.css'));
     }
 
-    public function testGetUrlDoesNotAskTheMapperAboutPublicPaths()
+    public function testGetUrlResolvesALogicalPathStartingWithThePublicPrefix()
     {
-        $assetMapper = $this->createMock(AssetMapperInterface::class);
-        $assetMapper->expects($this->once())
-            ->method('getPublicPath')
-            ->with('images/foo.png')
-            ->willReturn('/assets/images/foo.123456.png');
+        $assetMapper = $this->createStub(AssetMapperInterface::class);
+        $assetMapper->method('getPublicPath')->willReturnCallback(
+            static fn (string $path) => 'assets/images/logo.svg' === $path ? '/assets/assets/images/logo-123456.svg' : null
+        );
 
         $assetMapperPackage = new MapperAwareAssetPackage(
             new PathPackage('/', new StaticVersionStrategy('v1')),
@@ -214,8 +213,8 @@ class MapperAwareAssetPackageTest extends TestCase
             '/assets/',
         );
 
+        $this->assertSame('/assets/assets/images/logo-123456.svg', $assetMapperPackage->getUrl('assets/images/logo.svg'));
         $this->assertSame('/assets/app.123456.js', $assetMapperPackage->getUrl('assets/app.123456.js'));
-        $this->assertSame('/assets/images/foo.123456.png', $assetMapperPackage->getUrl('images/foo.png'));
     }
 
     public function testGetUrlSkipsTheVersionWithACustomPublicPrefix()

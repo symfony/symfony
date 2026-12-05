@@ -19,6 +19,7 @@ use Opis\JsonSchema\Uri;
 use Opis\JsonSchema\Validator;
 use Symfony\Component\Yaml\Exception\LogicException;
 use Symfony\Component\Yaml\Exception\RuntimeException;
+use Symfony\Component\Yaml\Tag\TaggedValue;
 
 /**
  * Validates data, typically parsed from a YAML document, against a JSON Schema.
@@ -49,8 +50,10 @@ final class SchemaValidator implements SchemaValidatorInterface
             throw new RuntimeException(\sprintf('Cannot validate against remote schema "%s": only local schema files are supported.', $schema));
         }
 
+        $data = self::normalizeValue($data);
+
         try {
-            $data = json_decode(json_encode($data, \JSON_THROW_ON_ERROR), flags: \JSON_THROW_ON_ERROR);
+            $data = json_decode(json_encode(self::toJsonData($data), \JSON_THROW_ON_ERROR), flags: \JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
             // A silent failure would validate null instead, and report the file as valid.
             throw new RuntimeException(\sprintf('Unable to convert the content to JSON before validating it against schema "%s": ', $schema).$e->getMessage(), 0, $e);
@@ -93,6 +96,19 @@ final class SchemaValidator implements SchemaValidatorInterface
         }
 
         return $errors;
+    }
+
+    /**
+     * Replaces each tagged value with the value under its tag, as editors validate it.
+     */
+    private static function toJsonData(mixed $value): mixed
+    {
+        return match (true) {
+            $value instanceof TaggedValue => self::toJsonData($value->getValue()),
+            $value instanceof \stdClass => (object) array_map(self::toJsonData(...), (array) $value),
+            \is_array($value) => array_map(self::toJsonData(...), $value),
+            default => $value,
+        };
     }
 
     /**
@@ -266,5 +282,20 @@ final class SchemaValidator implements SchemaValidatorInterface
     private static function isSequenceItem(string $line): bool
     {
         return (bool) preg_match('/^\s*-(?:\s|$)/', $line);
+    }
+
+    /**
+     * Replaces the values JSON cannot encode. An enum case without a value becomes "!php/enum Class::CASE", as in the schemas dumped by the Config component, and binary data becomes its base64 text.
+     */
+    private static function normalizeValue(mixed $value): mixed
+    {
+        return match (true) {
+            \is_array($value) => array_map(self::normalizeValue(...), $value),
+            $value instanceof \stdClass => (object) array_map(self::normalizeValue(...), (array) $value),
+            $value instanceof TaggedValue => new TaggedValue($value->getTag(), self::normalizeValue($value->getValue())),
+            $value instanceof \UnitEnum && !$value instanceof \BackedEnum => '!php/enum '.$value::class.'::'.$value->name,
+            \is_string($value) && !preg_match('//u', $value) => base64_encode($value),
+            default => $value,
+        };
     }
 }

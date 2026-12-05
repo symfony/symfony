@@ -264,26 +264,22 @@ class KernelBrowser extends HttpKernelBrowser
     {
         // avoid shutting down the Kernel if no request has been performed yet
         // WebTestCase::createClient() boots the Kernel but do not handle a request
-        if ($this->hasPerformedRequest) {
-            // the kernel resets its services before handling the next request, with or without a reboot
+        if ($this->hasPerformedRequest && $this->reboot) {
             $keptState = $this->keepState();
+            $this->kernel->boot();
+            $this->kernel->shutdown();
 
-            if ($this->reboot) {
+            if (($gc = gc_status())['roots'] >= $gc['threshold'] / 2) {
+                // Collect cycles between requests, before PHP does it in the middle of one
+                gc_collect_cycles();
+            }
+
+            if ($keptState) {
                 $this->kernel->boot();
-                $this->kernel->shutdown();
+                $container = $this->getContainer();
 
-                if (($gc = gc_status())['roots'] >= $gc['threshold'] / 2) {
-                    // Collect cycles between requests, before PHP does it in the middle of one
-                    gc_collect_cycles();
-                }
-
-                if ($keptState) {
-                    $this->kernel->boot();
-                    $container = $this->getContainer();
-
-                    if ($container instanceof TestContainer) {
-                        $container->setKeptState($keptState);
-                    }
+                if ($container instanceof TestContainer) {
+                    $container->setKeptState($keptState);
                 }
             }
         } else {

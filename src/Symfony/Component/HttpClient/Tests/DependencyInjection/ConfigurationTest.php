@@ -94,6 +94,42 @@ class ConfigurationTest extends TestCase
         $this->process(['default_options' => ['retry_failed' => ['enabled' => false, 'base_uris' => ['http://example.com']]]]);
     }
 
+    public function testRetryFailedHttpCodesKeyedByCode()
+    {
+        $httpCodes = [
+            429 => ['methods' => ['get']],
+            500 => ['methods' => 'HEAD'],
+            502 => ['GET'],
+            503 => true,
+            504 => ['code' => 504, 'methods' => ['GET']],
+        ];
+
+        $config = $this->process([
+            'default_options' => ['retry_failed' => ['http_codes' => $httpCodes]],
+            'scoped_clients' => [
+                'foo' => ['base_uri' => 'http://example.com', 'retry_failed' => ['http_codes' => $httpCodes]],
+            ],
+        ]);
+
+        $expected = [
+            429 => ['methods' => ['GET']],
+            500 => ['methods' => ['HEAD']],
+            502 => ['methods' => ['GET']],
+            503 => ['methods' => []],
+            504 => ['methods' => ['GET']],
+        ];
+        $this->assertSame($expected, $config['default_options']['retry_failed']['http_codes']);
+        $this->assertSame($expected, $config['scoped_clients']['foo']['retry_failed']['http_codes']);
+    }
+
+    public function testRetryFailedHttpCodesListItemsRequireTheCode()
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('The attribute "code" must be set for path "http_client.default_options.retry_failed.http_codes".');
+
+        $this->process(['default_options' => ['retry_failed' => ['http_codes' => [['code' => 429], ['methods' => ['GET']]]]]]);
+    }
+
     private function process(mixed ...$configs): array
     {
         return new Processor()->processConfiguration(new Configuration(new HttpClientBundle(), null, 'http_client'), $configs);

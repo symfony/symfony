@@ -88,6 +88,71 @@ class ScopedEventDispatcherTest extends EventDispatcherTest
         $this->assertTrue($dispatcher->hasListeners());
     }
 
+    public function testRemoveAListenerOfTheParent()
+    {
+        $dispatcher = $this->createEventDispatcher();
+        $called = [];
+        $this->parent->addListener('pre.foo', $removed = static function () use (&$called) { $called[] = 'removed'; });
+        $this->parent->addListener('pre.foo', static function () use (&$called) { $called[] = 'kept'; });
+
+        $dispatcher->removeListener('pre.foo', $removed);
+        $dispatcher->dispatch(new Event(), 'pre.foo');
+
+        $this->assertSame(['kept'], $called);
+        $this->assertNull($dispatcher->getListenerPriority('pre.foo', $removed));
+        $this->assertCount(2, $this->parent->getListeners('pre.foo'));
+    }
+
+    public function testARemovedListenerOfTheParentIsNotCopiedBackByAddListener()
+    {
+        $dispatcher = $this->createEventDispatcher();
+        $called = [];
+        $this->parent->addListener('pre.foo', $removed = static function () use (&$called) { $called[] = 'removed'; });
+
+        $dispatcher->removeListener('pre.foo', $removed);
+        $dispatcher->addListener('pre.foo', static function () use (&$called) { $called[] = 'scoped'; });
+        $dispatcher->dispatch(new Event(), 'pre.foo');
+
+        $this->assertSame(['scoped'], $called);
+    }
+
+    public function testRemoveAllTheListenersOfAnEvent()
+    {
+        $dispatcher = $this->createEventDispatcher();
+        $called = [];
+        $this->parent->addListener('pre.foo', $fromParent = static function () use (&$called) { $called[] = 'parent'; });
+        $dispatcher->addListener('pre.foo', $scoped = static function () use (&$called) { $called[] = 'scoped'; });
+        $this->parent->addListener('post.foo', $other = static function () {});
+
+        $dispatcher->removeListener('pre.foo', $fromParent);
+        $dispatcher->removeListener('pre.foo', $scoped);
+        $dispatcher->dispatch(new Event(), 'pre.foo');
+
+        $this->assertSame([], $called);
+        $this->assertSame([], $dispatcher->getListeners('pre.foo'));
+        $this->assertSame(['post.foo' => [$other]], $dispatcher->getListeners());
+        $this->assertNull($dispatcher->getListenerPriority('pre.foo', $fromParent));
+        $this->assertFalse($dispatcher->hasListeners('pre.foo'));
+        $this->assertTrue($dispatcher->hasListeners());
+
+        $dispatcher->removeListener('post.foo', $other);
+
+        $this->assertFalse($dispatcher->hasListeners());
+        $this->assertTrue($this->parent->hasListeners('pre.foo'));
+    }
+
+    public function testRemoveASubscriberOfTheParent()
+    {
+        $dispatcher = $this->createEventDispatcher();
+        $this->parent->addSubscriber($subscriber = new TestEventSubscriber());
+
+        $dispatcher->removeSubscriber($subscriber);
+
+        $this->assertFalse($dispatcher->hasListeners('pre.foo'));
+        $this->assertFalse($dispatcher->hasListeners('post.foo'));
+        $this->assertTrue($this->parent->hasListeners('pre.foo'));
+    }
+
     public function testStopPropagationAppliesToTheListenersOfTheParent()
     {
         $dispatcher = $this->createEventDispatcher();

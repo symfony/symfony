@@ -603,13 +603,14 @@ class HttpClientBundle extends AbstractBundle
                         ->beforeNormalization()
                             ->ifArray()
                             ->then(static function ($v) {
+                                $isList = array_is_list($v);
                                 $list = [];
                                 foreach ($v as $key => $val) {
                                     if (is_numeric($val)) {
                                         $list[] = ['code' => $val];
                                     } elseif (\is_array($val)) {
                                         if (isset($val['code']) || isset($val['methods'])) {
-                                            $list[] = $val;
+                                            $list[] = $isList ? $val : $val + ['code' => $key];
                                         } else {
                                             $list[] = ['code' => $key, 'methods' => $val];
                                         }

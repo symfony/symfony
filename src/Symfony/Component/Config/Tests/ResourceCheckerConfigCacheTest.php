@@ -252,6 +252,7 @@ class ResourceCheckerConfigCacheTest extends TestCase
         }
     }
 
+    #[Group('time-sensitive')]
     public function testIsFreshWhenResourceIsWrittenInSameSecondBeforeBeingLoaded()
     {
         $resourceFile = tempnam(sys_get_temp_dir(), 'config_');

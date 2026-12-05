@@ -32,7 +32,7 @@ abstract class TranslationProviderTestCase extends TestCase
         $this->defaultLocale = \Locale::getDefault();
         \Locale::setDefault('en');
         $this->fs = new Filesystem();
-        $this->translationAppDir = tempnam(sys_get_temp_dir(), 'sf_translation_');
+        $this->translationAppDir = sys_get_temp_dir().'/sf_translation_'.hash('xxh32', __FILE__);
         $this->fs->remove($this->translationAppDir);
         $this->fs->mkdir($this->translationAppDir.'/translations');
     }

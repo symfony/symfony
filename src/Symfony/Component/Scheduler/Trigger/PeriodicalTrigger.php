@@ -21,6 +21,7 @@ class PeriodicalTrigger implements StatefulTriggerInterface
     private \DateTimeImmutable $until;
     private \DatePeriod $period;
     private string $description;
+    private string $scheduleBounds = '';
     private string|int|float|\DateInterval $interval;
 
     public function __construct(
@@ -31,6 +32,15 @@ class PeriodicalTrigger implements StatefulTriggerInterface
         $timezone = new \DateTimeZone(date_default_timezone_get());
         $this->from = \is_string($from) ? new DatePoint($from, $timezone) : $from;
         $this->until = \is_string($until) ? new DatePoint($until, $timezone) : $until;
+
+        $bounds = [
+            $from instanceof \DateTimeImmutable ? $from->format('U.u e') : $from,
+            $this->until == new \DateTimeImmutable('3000-01-01') ? null : ($until instanceof \DateTimeImmutable ? $until->format('U.u e') : $until),
+        ];
+
+        if ([null, null] !== $bounds) {
+            $this->scheduleBounds = serialize($bounds);
+        }
 
         if (\is_int($interval) || \is_float($interval) || \is_string($interval) && ctype_digit($interval)) {
             if (!is_finite($seconds = (float) $interval) || 0 >= $seconds) {
@@ -91,6 +101,14 @@ class PeriodicalTrigger implements StatefulTriggerInterface
     public function __toString(): string
     {
         return $this->description;
+    }
+
+    /**
+     * @internal
+     */
+    public function getScheduleBounds(): string
+    {
+        return $this->scheduleBounds;
     }
 
     public function continue(\DateTimeImmutable $startedAt): void

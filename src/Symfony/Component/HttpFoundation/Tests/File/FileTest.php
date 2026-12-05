@@ -40,6 +40,18 @@ class FileTest extends TestCase
         $this->assertNull($file->guessExtension());
     }
 
+    public function testGuessExtensionWhenMimeTypeCannotBeGuessed()
+    {
+        $file = new class(__FILE__) extends File {
+            public function getMimeType(): ?string
+            {
+                return null;
+            }
+        };
+
+        $this->assertNull($file->guessExtension());
+    }
+
     public function testGuessExtensionIsBasedOnMimeType()
     {
         $file = new File(__DIR__.'/Fixtures/test');

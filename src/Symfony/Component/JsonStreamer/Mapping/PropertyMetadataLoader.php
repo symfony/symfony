@@ -12,6 +12,8 @@
 namespace Symfony\Component\JsonStreamer\Mapping;
 
 use Symfony\Component\JsonStreamer\Exception\RuntimeException;
+use Symfony\Component\JsonStreamer\Exception\UnsupportedException;
+use Symfony\Component\TypeInfo\Exception\ExceptionInterface as TypeInfoExceptionInterface;
 use Symfony\Component\TypeInfo\TypeResolver\TypeResolverInterface;
 
 /**
@@ -44,7 +46,12 @@ final class PropertyMetadataLoader implements PropertyMetadataLoaderInterface
             }
 
             $name = $streamedName = $reflectionProperty->getName();
-            $type = $this->typeResolver->resolve($reflectionProperty);
+
+            try {
+                $type = $this->typeResolver->resolve($reflectionProperty);
+            } catch (TypeInfoExceptionInterface $e) {
+                throw new UnsupportedException(\sprintf('Cannot resolve the type of "%s::$%s": %s', $className, $name, $e->getMessage()), 0, $e);
+            }
 
             $result[$streamedName] = new PropertyMetadata($name, $type);
         }

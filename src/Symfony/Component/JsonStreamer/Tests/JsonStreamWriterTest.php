@@ -15,6 +15,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Container;
+use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\JsonStreamer\Exception\ExceptionInterface;
 use Symfony\Component\JsonStreamer\Exception\NotEncodableValueException;
 use Symfony\Component\JsonStreamer\JsonStreamReader;
 use Symfony\Component\JsonStreamer\JsonStreamWriter;
@@ -29,6 +31,7 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithArray;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithArrayOfDictsValueTransformer;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithBcMathNumber;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithConcreteInheritedGenerics;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithCountedValueTransformers;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDateIntervals;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDateTimes;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDateTimeZones;
@@ -36,6 +39,8 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDictValueTransf
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDollarNamedProperties;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithGenerics;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithGmpNumber;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithInvalidGenerics;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithInvalidTypeAliasImport;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithList;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithMixedNullableProperties;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithNameAttributes;
@@ -55,6 +60,8 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithStaticProperty;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithSyntheticProperties;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithUids;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithUnionProperties;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithUnresolvableType;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithUnresolvableValueTransformerType;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithValueObjects;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithValueTransformerAttributes;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithVirtualProperties;
@@ -90,6 +97,21 @@ class JsonStreamWriterTest extends TestCase
         if (is_dir($this->streamWritersDir)) {
             array_map('unlink', glob($this->streamWritersDir.'/*'));
             rmdir($this->streamWritersDir);
+        }
+    }
+
+    public function testCreateUsesADirectorySpecificToTheInstallationByDefault()
+    {
+        $dir = sys_get_temp_dir().'/json_streamer_'.hash('xxh128', \dirname(__DIR__)).'/write';
+        $filesystem = new Filesystem();
+        $filesystem->remove($dir);
+
+        try {
+            JsonStreamWriter::create()->write(1, Type::int());
+
+            $this->assertNotEmpty(glob($dir.'/*.php'));
+        } finally {
+            $filesystem->remove($dir);
         }
     }
 
@@ -213,6 +235,14 @@ class JsonStreamWriterTest extends TestCase
         $this->assertSame(1, DummyWithDictValueTransformer::$calls);
     }
 
+    public function testWriteValueTransformerResultsOnce()
+    {
+        DummyWithCountedValueTransformers::$calls = 0;
+
+        $this->assertWritten('{"nullable":1,"object":{"id":1,"name":"dummy"},"union":1,"child":{"id":1},"iterable":[1]}', new DummyWithCountedValueTransformers(), Type::object(DummyWithCountedValueTransformers::class));
+        $this->assertSame(6, DummyWithCountedValueTransformers::$calls);
+    }
+
     public function testWriteArrayOfDictionariesFromValueTransformerOnce()
     {
         DummyWithArrayOfDictsValueTransformer::$calls = 0;
@@ -321,6 +351,29 @@ class JsonStreamWriterTest extends TestCase
             new \ArrayObject([new ClassicDummy(), new ClassicDummy()]),
             Type::iterable(Type::object(ClassicDummy::class), Type::int()),
         );
+    }
+
+    public function testWriteIntKeyedArrayThatIsNotListAsObject()
+    {
+        $type = Type::array(Type::object(ClassicDummy::class), Type::int());
+        $this->assertWritten('{"3":{"id":1,"name":"dummy"}}', [3 => new ClassicDummy()], $type);
+        $this->assertWritten('[{"id":1,"name":"dummy"}]', [new ClassicDummy()], $type);
+        $this->assertWritten('[]', [], $type);
+        $this->assertWritten('[{"id":1,"name":"dummy"}]', new \ArrayObject([3 => new ClassicDummy()]), $type);
+        $this->assertWritten('{"3":{"id":1,"name":"dummy"}}', [3 => new ClassicDummy()], Type::nullable($type));
+        $this->assertWritten('{"3":{"a":1}}', [3 => ['a' => 1]], Type::array(Type::dict(Type::int()), Type::int()));
+        $this->assertWritten('{"3":1}', [3 => 1], Type::array(Type::union(Type::int(), Type::object(ClassicDummy::class)), Type::int()));
+        $this->assertWritten('{"1":{"3":{"id":1,"name":"dummy"}}}', [1 => [3 => new ClassicDummy()]], Type::array($type, Type::int()));
+
+        $unionType = Type::union($type, Type::dict(Type::object(ClassicDummy::class)));
+        $this->assertWritten('{"3":{"id":1,"name":"dummy"}}', [3 => new ClassicDummy()], $unionType);
+        $this->assertWritten('[{"id":1,"name":"dummy"}]', [new ClassicDummy()], $unionType);
+
+        $type = Type::iterable(Type::object(ClassicDummy::class), Type::int());
+        $this->assertWritten('{"3":{"id":1,"name":"dummy"}}', [3 => new ClassicDummy()], $type);
+        $this->assertWritten('[{"id":1,"name":"dummy"}]', new \ArrayObject([3 => new ClassicDummy()]), $type);
+
+        $this->assertWritten('[{"id":1,"name":"dummy"}]', [3 => new ClassicDummy()], Type::list(Type::object(ClassicDummy::class)));
     }
 
     public function testWriteScalarIterable()
@@ -1113,6 +1166,29 @@ class JsonStreamWriterTest extends TestCase
         );
 
         $this->assertWritten('true', true, Type::bool());
+    }
+
+    /**
+     * @param class-string $className
+     */
+    #[DataProvider('throwWhenTypesCannotBeResolvedDataProvider')]
+    public function testThrowWhenTypesCannotBeResolvedOnWrite(string $className, string $message)
+    {
+        $this->expectException(ExceptionInterface::class);
+        $this->expectExceptionMessage($message);
+
+        (string) JsonStreamWriter::create([], $this->streamWritersDir)->write(new $className(), Type::object($className));
+    }
+
+    /**
+     * @return iterable<array{0: class-string, 1: string}>
+     */
+    public static function throwWhenTypesCannotBeResolvedDataProvider(): iterable
+    {
+        yield [DummyWithUnresolvableType::class, \sprintf('"%s::$value"', DummyWithUnresolvableType::class)];
+        yield [DummyWithInvalidGenerics::class, \sprintf('but 0 templates are defined in "%s"', ClassicDummy::class)];
+        yield [DummyWithUnresolvableValueTransformerType::class, \sprintf('"%s::$value"', DummyWithUnresolvableValueTransformerType::class)];
+        yield [DummyWithInvalidTypeAliasImport::class, '"T" type is not supported.'];
     }
 
     /**

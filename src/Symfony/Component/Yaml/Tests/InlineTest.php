@@ -1053,6 +1053,23 @@ class InlineTest extends TestCase
         Inline::parse('{!!str : foo}');
     }
 
+    public function testBinaryMappingKey()
+    {
+        $value = ["a\x01b" => 'foo', "\xff" => ['bar' => "\xfe"]];
+
+        $this->assertSame($value, Inline::parse('{ !!binary YQFi: foo, !!binary /w==: { bar: !!binary /g== } }'));
+        $this->assertSame($value, Inline::parse(Inline::dump($value)));
+        $this->assertSame(['<<' => ['k' => 'v']], Inline::parse('{ !!binary PDw=: { k: v } }'));
+    }
+
+    public function testParseBinaryKeyStartingWithNulByteWithMapObjectsThrowsParseException()
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage('Mapping keys starting with a NUL byte are not supported with the "Yaml::PARSE_OBJECT_FOR_MAP" flag');
+
+        Inline::parse('{ !!binary AGE=: 1 }', Yaml::PARSE_OBJECT_FOR_MAP);
+    }
+
     public function testTagWithoutValueInSequence()
     {
         $value = Inline::parse('[!foo]', Yaml::PARSE_CUSTOM_TAGS);
@@ -1499,6 +1516,15 @@ class InlineTest extends TestCase
         $this->assertSame(['<<' => 'foo', 'bar' => 2], Inline::parse("{ '<<': foo, bar: 2 }"));
         $this->assertSame(['<<' => ['k' => 'v']], Inline::parse('{ "<<": { k: v } }'));
         $this->assertSame(['<<' => ['foo']], Inline::parse("{ '<<': [foo] }"));
+    }
+
+    public function testParseQuotedPhpConstAndEnumKeysAsRegularKeys()
+    {
+        $value = ['!php/const' => 'PHP_EOL', '!php/enum' => ['bar' => 'baz']];
+
+        $this->assertSame($value, Inline::parse("{ '!php/const': PHP_EOL, \"!php/enum\": { bar: baz } }"));
+        $this->assertSame($value, Inline::parse("{ '!php/const': PHP_EOL, \"!php/enum\": { bar: baz } }", Yaml::PARSE_CONSTANT));
+        $this->assertSame($value, Inline::parse(Inline::dump($value), Yaml::PARSE_CONSTANT));
     }
 
     public function testParseMergeKeyWithScalarValueThrowsParseException()

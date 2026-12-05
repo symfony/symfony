@@ -70,12 +70,10 @@ class UnixPipes extends AbstractPipes
         }
 
         if (!$this->haveReadSupport) {
-            $nullstream = fopen('/dev/null', 'c');
-
             return [
                 ['pipe', 'r'],
-                $nullstream,
-                $nullstream,
+                ['null'],
+                ['null'],
             ];
         }
 

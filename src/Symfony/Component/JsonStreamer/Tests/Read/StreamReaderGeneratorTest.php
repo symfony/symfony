@@ -152,6 +152,7 @@ class StreamReaderGeneratorTest extends TestCase
 
         yield ['union', Type::union(Type::int(), Type::list(Type::enum(DummyBackedEnum::class)), Type::object(DummyWithNameAttributes::class))];
         yield ['object_with_union', Type::object(DummyWithUnionProperties::class)];
+        yield ['union_with_float', Type::union(Type::float(), Type::object(ClassicDummy::class))];
     }
 
     public function testDoNotSupportIntersectionType()
@@ -380,6 +381,7 @@ class StreamReaderGeneratorTest extends TestCase
         yield 'dot' => ['json.stream'];
         yield 'null byte' => ["json\0evil"];
         yield 'newline' => ["json\nld"];
+        yield 'trailing newline' => ["jsonld\n"];
         yield 'non-ascii' => ['jsonld✓'];
         yield 'array' => [['a']];
         yield 'true' => [true];

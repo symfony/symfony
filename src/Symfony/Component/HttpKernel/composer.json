@@ -62,7 +62,7 @@
     },
     "conflict": {
         "symfony/console": "<8.2",
-        "symfony/dependency-injection": "<8.2",
+        "symfony/dependency-injection": "<8.2.1",
         "symfony/flex": "<2.10",
         "symfony/http-client-contracts": "<2.5",
         "symfony/rate-limiter": "<8.2",

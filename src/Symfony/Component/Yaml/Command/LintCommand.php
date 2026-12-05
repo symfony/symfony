@@ -231,6 +231,15 @@ class LintCommand extends Command
             return ['file' => $file, 'valid' => true, 'schema' => null, 'unavailableSchema' => $schema];
         }
 
+        // Unquoted dates are validated as strings, as JSON Schema tools such as yaml-language-server read them.
+        // The parse above still reports an invalid date, such as 2024-50-50, as a syntax error.
+        try {
+            $data = $this->getParser()->parse($content, Yaml::PARSE_CONSTANT | $flags | Yaml::PARSE_OBJECT_FOR_MAP | Yaml::PARSE_DATETIME_AS_STRING);
+        } catch (ParseException $e) {
+            // Keys that only differ as a date and a string, such as 2026-06-15 and "2026-06-15", become duplicates.
+            return ['file' => $file, 'line' => $e->getParsedLine(), 'valid' => false, 'message' => $e->getMessage()];
+        }
+
         try {
             $errors = $this->schemaValidator->validate($data, $schema, $content);
         } catch (YamlRuntimeException $e) {

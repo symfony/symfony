@@ -181,6 +181,23 @@ class HtmlSanitizerCustomTest extends TestCase
         );
     }
 
+    public function testSanitizeWithSafeElementsKeepsImageMapNames()
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->allowSafeElements()
+        ;
+
+        $this->assertSame(
+            '<img src="https://example.com/x.png" usemap="#m" /><map name="m"><area href="https://example.com/" alt="Example" shape="rect" coords="0,0,10,10" /></map>',
+            $this->sanitize($config, '<img src="https://example.com/x.png" usemap="#m"><map name="m"><area href="https://example.com/" alt="Example" shape="rect" coords="0,0,10,10"></map>')
+        );
+
+        $this->assertSame(
+            '<img src="https://example.com/x.png" /><a href="https://example.com/">Hello</a>',
+            $this->sanitize($config, '<img name="m" src="https://example.com/x.png"><a name="m" href="https://example.com/">Hello</a>')
+        );
+    }
+
     public function testSanitizeForTextarea()
     {
         $config = (new HtmlSanitizerConfig())

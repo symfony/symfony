@@ -291,6 +291,76 @@ bar';
         $this->assertSame(1, $tester->execute(['filename' => $this->createFile('map: []'), '--schema' => $schema], ['decorated' => false]), 'An empty sequence is not an object');
     }
 
+    public function testLintValidatesUnquotedDatesAsStrings()
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $schema = $this->createFile(json_encode([
+            'type' => 'object',
+            'properties' => [
+                'date' => ['type' => 'string'],
+                'datetime' => ['type' => 'string'],
+                'dates' => ['type' => 'object', 'properties' => ['2026-06-15' => ['type' => 'string']], 'additionalProperties' => false],
+            ],
+        ]));
+
+        $tester = $this->createCommandTester();
+
+        $this->assertSame(0, $tester->execute(['filename' => $this->createFile('date: 2026-06-15'), '--schema' => $schema], ['decorated' => false]), 'An unquoted date is a string');
+        $this->assertSame(0, $tester->execute(['filename' => $this->createFile('datetime: 2026-06-15T10:00:00Z'), '--schema' => $schema], ['decorated' => false]), 'An unquoted date-time is a string');
+        $this->assertSame(0, $tester->execute(['filename' => $this->createFile("dates:\n    2026-06-15: release"), '--schema' => $schema], ['decorated' => false]), 'An unquoted date key is a string');
+    }
+
+    public function testLintReportsInvalidDateWhenValidatingAgainstSchema()
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $schema = $this->createFile(json_encode(['type' => 'object', 'properties' => ['date' => ['type' => 'string']]]));
+        $filename = $this->createFile('date: 2024-50-50');
+
+        $tester = $this->createCommandTester();
+
+        $this->assertSame(1, $tester->execute(['filename' => $filename], ['decorated' => false]), 'An invalid date is a syntax error without a schema');
+        $this->assertStringContainsString('invalid date', $tester->getDisplay());
+        $this->assertSame(1, $tester->execute(['filename' => $filename, '--schema' => $schema], ['decorated' => false]), 'An invalid date is a syntax error with a schema');
+        $this->assertStringContainsString('invalid date', $tester->getDisplay());
+    }
+
+    public function testLintReportsDateKeysThatDuplicateStringKeysWhenValidatingAgainstSchema()
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $schema = $this->createFile('{}');
+        $filename = $this->createFile("2026-06-15: a\n\"2026-06-15\": b");
+
+        $tester = $this->createCommandTester();
+
+        $this->assertSame(1, $tester->execute(['filename' => $filename, '--schema' => $schema, '--format' => 'json'], ['decorated' => false]));
+        $result = json_decode($tester->getDisplay(), true, flags: \JSON_THROW_ON_ERROR);
+        $this->assertFalse($result[0]['valid']);
+        $this->assertSame(2, $result[0]['line']);
+        $this->assertStringContainsString('Duplicate key "2026-06-15"', $result[0]['message']);
+    }
+
+    public function testLintValidatesTheValueUnderACustomTag()
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $schema = $this->createFile(json_encode([
+            'type' => 'object',
+            'properties' => [
+                'map' => ['type' => 'object'],
+                'list' => ['type' => 'array'],
+            ],
+        ]));
+
+        $tester = $this->createCommandTester();
+
+        $this->assertSame(0, $tester->execute(['filename' => $this->createFile('list: !my_tag [a, b]'), '--schema' => $schema, '--parse-tags' => true], ['decorated' => false]), 'A sequence under a custom tag is an array');
+        $this->assertSame(1, $tester->execute(['filename' => $this->createFile('list: !my_tag a'), '--schema' => $schema, '--parse-tags' => true], ['decorated' => false]), 'A string under a custom tag is not an array');
+        $this->assertSame(1, $tester->execute(['filename' => $this->createFile('map: !my_tag a'), '--schema' => $schema, '--parse-tags' => true], ['decorated' => false]), 'A string under a custom tag is not an object');
+    }
+
     public function testLintReportsAllSchemaViolations()
     {
         $this->skipIfJsonSchemaMissing();

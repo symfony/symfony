@@ -269,11 +269,11 @@
             "type": "package",
             "package": {
                 "name": "jsonpath-standard/jsonpath-compliance-test-suite",
-                "version": "2026.09.17",
+                "version": "2026.12.02",
                 "source": {
                     "type": "git",
                     "url": "https://github.com/jsonpath-standard/jsonpath-compliance-test-suite.git",
-                    "reference": "9d1a415a53f5dfb291bc874823892e49174e38eb"
+                    "reference": "e066b042b4ac29fc2677179781b5c07d9aa13da9"
                 }
             }
         },

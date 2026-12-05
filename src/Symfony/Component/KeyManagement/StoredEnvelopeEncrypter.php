@@ -82,7 +82,7 @@ final class StoredEnvelopeEncrypter implements EnvelopeEncrypterInterface, Envel
             try {
                 return self::seal($format, $payloadKey, $plaintext, $iv, $aad, $dataKey->reference, $salt);
             } finally {
-                if (\function_exists('sodium_memzero')) {
+                if (\extension_loaded('sodium')) {
                     sodium_memzero($payloadKey);
                 }
             }
@@ -107,7 +107,7 @@ final class StoredEnvelopeEncrypter implements EnvelopeEncrypterInterface, Envel
                 try {
                     return self::open($envelope, $payloadKey, $aad);
                 } finally {
-                    if (\function_exists('sodium_memzero')) {
+                    if (\extension_loaded('sodium')) {
                         sodium_memzero($payloadKey);
                     }
                 }

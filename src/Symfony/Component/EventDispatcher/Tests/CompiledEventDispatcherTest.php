@@ -143,6 +143,23 @@ class CompiledEventDispatcherTest extends TestCase
         $this->assertSame(['bar'], $called);
     }
 
+    public function testRemovingACompiledListenerThroughAScopedDispatcher()
+    {
+        $called = [];
+        $dispatcher = $this->createDispatcher([self::preFoo => [0 => [['foo', 'onEvent'], ['bar', 'onEvent']]]], $called);
+        $scoped = new ScopedEventDispatcher($dispatcher);
+
+        $scoped->removeListener(self::preFoo, $dispatcher->getListeners(self::preFoo)[0]);
+        $scoped->dispatch(new Event(), self::preFoo);
+
+        $this->assertSame(['bar'], $called);
+
+        $called = [];
+        $dispatcher->dispatch(new Event(), self::preFoo);
+
+        $this->assertSame(['foo', 'bar'], $called);
+    }
+
     #[Group('legacy')]
     #[IgnoreDeprecations]
     public function testSubscribersRunNextToTheCompiledListeners()

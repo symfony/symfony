@@ -11,7 +11,9 @@
 
 namespace Symfony\Component\JsonStreamer\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Exception\RuntimeException;
 use Symfony\Component\DependencyInjection\Kernel\AbstractKernel;
@@ -92,6 +94,19 @@ class JsonStreamerBundleTest extends TestCase
         $this->assertCount(2, glob($streamWritersDir.'/*.php'));
     }
 
+    public function testTheStreamableClassesAreWarmedUpWithTheDefaultOptions()
+    {
+        $container = $this->boot(['default_options' => ['cache_variant' => 'api']]);
+        $cacheDir = $container->getParameter('kernel.cache_dir');
+
+        $container->get('test.cache_warmer')->warmUp($cacheDir);
+
+        $this->assertCount(2, $writers = glob($cacheDir.'/json_streamer/stream_writer/*.php'));
+        $this->assertCount(2, preg_grep('/\.api\.php$/', $writers));
+        $this->assertCount(4, $readers = glob($cacheDir.'/json_streamer/stream_reader/*.php'));
+        $this->assertCount(4, preg_grep('/\.api(\.stream)?\.php$/', $readers));
+    }
+
     public function testTypeInfoIsReportedAsRequired()
     {
         $kernel = new TestJsonStreamerKernel('no_type_info', true, $this->varDir.'/no_type_info', withTypeInfo: false);
@@ -109,6 +124,35 @@ class JsonStreamerBundleTest extends TestCase
 
         $this->assertFalse($container->hasDefinition('json_streamer.stream_writer'));
         $this->assertFalse($container->hasDefinition('.json_streamer.cache_warmer.streamer'));
+    }
+
+    #[DataProvider('provideInvalidCacheVariants')]
+    public function testTheCacheVariantDefaultOptionIsValidated(string $variant, string $given)
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage(\sprintf('The "cache_variant" option must match "[a-zA-Z0-9_-]+", %s given.', $given));
+
+        new JsonStreamerBundle()->getContainerExtension()->load([['default_options' => ['cache_variant' => $variant]]], new ContainerBuilder());
+    }
+
+    public static function provideInvalidCacheVariants(): iterable
+    {
+        yield ['api.v2', '"api.v2"'];
+        yield ["api\n", '"api\n"'];
+    }
+
+    public function testTheCacheVariantDefaultOptionAcceptsAnEnvVarWithoutDefault()
+    {
+        $_SERVER['JSON_STREAMER_CACHE_VARIANT'] = 'api';
+
+        try {
+            $container = $this->boot(['default_options' => ['cache_variant' => '%env(JSON_STREAMER_CACHE_VARIANT)%']]);
+            $container->get('test.stream_writer')->write(new StreamableDummy(), Type::object(StreamableDummy::class));
+        } finally {
+            unset($_SERVER['JSON_STREAMER_CACHE_VARIANT']);
+        }
+
+        $this->assertCount(1, glob($container->getParameter('kernel.cache_dir').'/json_streamer/stream_writer/*.api.php'));
     }
 
     public function testTheStreamerIsAutowiredByItsInterfaces()

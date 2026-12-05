@@ -31,10 +31,12 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $transf
         });
     };
     $providers['DateTimeInterface'] = static function ($stream, $offset, $length) use ($options, $transformers, $instantiator, &$providers) {
-        return $transformers->get('DateTimeInterface')->reverseTransform((\Symfony\Component\JsonStreamer\Read\Decoder::decodeStream($stream, $offset, $length) ?? throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException('Unexpected "null" value for "DateTimeInterface".')), $options);
+        $data = (\Symfony\Component\JsonStreamer\Read\Decoder::decodeStream($stream, $offset, $length) ?? throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException('Unexpected "null" value for "DateTimeInterface".'));
+        return $transformers->get('DateTimeInterface')->reverseTransform((null === $data || \is_scalar($data) ? $data : throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value for "%s".', \get_debug_type($data), 'DateTimeInterface'))), $options);
     };
     $providers['DateTimeImmutable'] = static function ($stream, $offset, $length) use ($options, $transformers, $instantiator, &$providers) {
-        return $transformers->get('DateTimeInterface')->reverseTransform((\Symfony\Component\JsonStreamer\Read\Decoder::decodeStream($stream, $offset, $length) ?? throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException('Unexpected "null" value for "DateTimeImmutable".')), $options);
+        $data = (\Symfony\Component\JsonStreamer\Read\Decoder::decodeStream($stream, $offset, $length) ?? throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException('Unexpected "null" value for "DateTimeImmutable".'));
+        return $transformers->get('DateTimeInterface')->reverseTransform((null === $data || \is_scalar($data) ? $data : throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value for "%s".', \get_debug_type($data), 'DateTimeImmutable'))), $options);
     };
     $providers['DateTimeImmutable|int'] = static function ($stream, $offset, $length) use ($options, $transformers, $instantiator, &$providers) {
         $data = \Symfony\Component\JsonStreamer\Read\Decoder::decodeStream($stream, $offset, $length);

@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\JsonStreamer\Tests\Transformer;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\JsonStreamer\Exception\InvalidArgumentException;
 use Symfony\Component\JsonStreamer\Transformer\DateTimeValueObjectTransformer;
@@ -64,6 +65,34 @@ class DateTimeValueObjectTransformerTest extends TestCase
         $this->expectExceptionMessage('The native value must implement the "\DateTimeInterface".');
 
         (new DateTimeValueObjectTransformer())->transform(new \stdClass(), []);
+    }
+
+    #[DataProvider('invalidTimezoneDataProvider')]
+    public function testTransformThrowWhenInvalidTimezone(mixed $timezone, string $given)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('The "date_time_timezone" option must be a valid timezone, "%s" given.', $given));
+
+        (new DateTimeValueObjectTransformer())->transform(new \DateTimeImmutable(), [DateTimeValueObjectTransformer::TIMEZONE_KEY => $timezone]);
+    }
+
+    #[DataProvider('invalidTimezoneDataProvider')]
+    public function testReverseTransformThrowWhenInvalidTimezone(mixed $timezone, string $given)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('The "date_time_timezone" option must be a valid timezone, "%s" given.', $given));
+
+        (new DateTimeValueObjectTransformer())->reverseTransform('2023-07-26', [DateTimeValueObjectTransformer::TIMEZONE_KEY => $timezone]);
+    }
+
+    /**
+     * @return iterable<array{0: mixed, 1: string}>
+     */
+    public static function invalidTimezoneDataProvider(): iterable
+    {
+        yield ['Not/AZone', 'Not/AZone'];
+        yield ["Europe\0/Paris", "Europe\0/Paris"];
+        yield [new \stdClass(), 'stdClass'];
     }
 
     public function testReverseTransform()

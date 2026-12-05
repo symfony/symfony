@@ -16,22 +16,24 @@ return static function (mixed $data, \Psr\Container\ContainerInterface $transfor
     };
     try {
         $buffer = "{";
+        $property1 = $data->first;
         $prefix1 = '';
-        if (null === $data->first && ($options['include_null_properties'] ?? false)) {
+        if (null === $property1 && ($options['include_null_properties'] ?? false)) {
             $buffer .= "{$prefix1}\"first\":null";
             $prefix1 = ',';
         }
-        if (null !== $data->first) {
+        if (null !== $property1) {
             $buffer .= "{$prefix1}\"first\":";
-            yield from $generators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy']($data->first, 1, $buffer);
+            yield from $generators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy']($property1, 1, $buffer);
             $prefix1 = ',';
         }
-        if (null === $data->second && ($options['include_null_properties'] ?? false)) {
+        $property1 = $data->second;
+        if (null === $property1 && ($options['include_null_properties'] ?? false)) {
             $buffer .= "{$prefix1}\"second\":null";
         }
-        if (null !== $data->second) {
+        if (null !== $property1) {
             $buffer .= "{$prefix1}\"second\":";
-            yield from $generators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy']($data->second, 1, $buffer);
+            yield from $generators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy']($property1, 1, $buffer);
         }
         $buffer .= "}";
         if ('' !== $buffer) {

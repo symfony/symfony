@@ -144,6 +144,28 @@ class PufferPostApiTransportTest extends TestCase
         (new PufferPostApiTransport('KEY', $client))->send($email);
     }
 
+    public function testKeepsCopyRecipientsWhenTheFirstToRecipientIsAlsoACopyRecipient()
+    {
+        $boss = new Address('boss@example.com');
+        $email = (new Email())
+            ->from('foo@example.com')
+            ->to($boss, 'team@example.com')
+            ->bcc($boss, 'audit@example.com')
+            ->subject('Hello!')
+            ->text('Hello There!');
+
+        $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {
+            $messages = json_decode($options['body'], true)['messages'];
+            $this->assertCount(1, $messages);
+            $this->assertSame('team@example.com', $messages[0]['to']);
+            $this->assertSame(['boss@example.com', 'audit@example.com'], $messages[0]['bcc']);
+
+            return new JsonMockResponse(['data' => [['index' => 0, 'status' => 'accepted', 'id' => 'msg_1']]], ['http_code' => 200]);
+        });
+
+        (new PufferPostApiTransport('KEY', $client))->send($email);
+    }
+
     public function testHonoursAnEnvelopeThatRedirectsAwayFromTheHeaders()
     {
         // framework.mailer.envelope.recipients rewrites the envelope and not the headers, so a

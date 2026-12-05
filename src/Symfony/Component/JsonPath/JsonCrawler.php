@@ -78,7 +78,7 @@ final class JsonCrawler implements JsonCrawlerInterface
     /**
      * Filter expressions parsed so far, so that a filter applied to many nodes is parsed once.
      *
-     * @var array<string, array{expression: array, validated: bool}>
+     * @var array<string, array>
      */
     private array $parsedFilterExpressions = [];
 
@@ -159,7 +159,7 @@ final class JsonCrawler implements JsonCrawlerInterface
     private function evaluate(JsonPath $query, bool $wholeDocument = false): array
     {
         try {
-            $tokens = JsonPathTokenizer::tokenize($query);
+            $this->validateBrackets($tokens = JsonPathTokenizer::tokenize($query));
 
             if ($wholeDocument || !\is_resource($this->raw)) {
                 return $this->evaluateTokensOnDecodedData($tokens, $this->getDocument());
@@ -402,7 +402,7 @@ final class JsonCrawler implements JsonCrawlerInterface
             return $result;
         }
 
-        if (preg_match('/^(-?\d*+)\s*+:\s*+(-?\d*+)(?:\s*+:\s*+(-?\d*+))?$/', $expr, $matches)) {
+        if (preg_match('/^((?:-?\d++)?)\s*+:\s*+((?:-?\d++)?)(?:\s*+:\s*+((?:-?\d++)?))?$/', $expr, $matches)) {
             $startStr = trim($matches[1]);
             $endStr = trim($matches[2]);
             $stepStr = trim($matches[3] ?? '1');
@@ -511,11 +511,15 @@ final class JsonCrawler implements JsonCrawlerInterface
                 $filterExpr = $unwrapped;
             }
 
+            if ('' === $filterExpr) {
+                throw new JsonCrawlerException($expr, 'empty expressions are not allowed');
+            }
+
             if ($needsParentheses && !str_starts_with($filterExpr, '(')) {
                 $filterExpr = "($filterExpr)";
             }
 
-            return $this->evaluateFilter($this->getParsedFilterExpression($filterExpr, true), $value);
+            return $this->evaluateFilter($this->getParsedFilterExpression($filterExpr), $value);
         }
 
         // comma-separated values, e.g. `['key1', 'key2', 123]` or `[0, 1, 'key']`
@@ -528,80 +532,27 @@ final class JsonCrawler implements JsonCrawlerInterface
 
             $result = [];
 
-            $allStringKeys = true;
-            foreach ($parts as $part) {
-                $part = trim($part);
-                if (!preg_match('/^([\'"])(.*)\1$/', $part)) {
-                    $allStringKeys = false;
-
-                    break;
-                }
-            }
-
-            if ($allStringKeys) {
-                if (!\is_array($value) || !array_is_list($value)) {
-                    foreach ($parts as $part) {
-                        $part = trim($part);
-
-                        if (!preg_match('/^([\'"])(.*)\1$/', $part, $matches)) {
-                            continue;
-                        }
-
-                        $key = JsonPathUtils::unescapeString($matches[2], $matches[1]);
-                        array_push($result, ...$this->getValueIfKeyExists($value, $key));
-                    }
-
-                    return $result;
-                }
-
-                foreach ($value as $item) {
-                    if (!\is_array($item)) {
-                        continue;
-                    }
-
-                    foreach ($parts as $part) {
-                        $part = trim($part);
-                        if (!preg_match('/^([\'"])(.*)\1$/', $part, $matches)) {
-                            continue;
-                        }
-
-                        $key = JsonPathUtils::unescapeString($matches[2], $matches[1]);
-                        array_push($result, ...$this->getValueIfKeyExists($item, $key));
-                    }
-                }
-
-                return $result;
-            }
-
             foreach ($parts as $part) {
                 $part = trim($part);
 
                 if ('*' === $part) {
                     array_push($result, ...array_values((array) $value));
-                } elseif (preg_match('/^(-?\d*+)\s*+:\s*+(-?\d*+)(?:\s*+:\s*+(-?\d++))?$/', $part, $matches)) {
+                } elseif (preg_match('/^(-?\d*+)\s*+:\s*+(-?\d*+)(?:\s*+:\s*+(-?\d*+))?$/', $part, $matches)) {
                     // slice notation
                     array_push($result, ...$this->evaluateBracket($part, $value));
                 } elseif (preg_match('/^([\'"])(.*)\1$/', $part, $matches)) {
                     $key = JsonPathUtils::unescapeString($matches[2], $matches[1]);
 
-                    if (\is_array($value) && array_is_list($value)) {
-                        // for arrays, find ALL objects that contain this key
-                        foreach ($value as $item) {
-                            if ($this->getValueIfKeyExists($item, $key)) {
-                                $result[] = $item;
-                            }
-                        }
-                    } else {
+                    if ($value instanceof \stdClass) {
                         array_push($result, ...$this->getValueIfKeyExists($value, $key));
                     }
-                } elseif (preg_match('/^-?\d+$/', $part)) {
-                    // numeric index
+                } elseif (\is_array($value) && preg_match('/^-?\d+$/', $part)) {
                     $index = (int) $part;
                     if ($index < 0) {
                         $index = \count($value) + $index;
                     }
 
-                    if (\is_array($value) && array_is_list($value) && \array_key_exists($index, $value)) {
+                    if (\array_key_exists($index, $value)) {
                         $result[] = $value[$index];
                     }
                 }
@@ -642,22 +593,18 @@ final class JsonCrawler implements JsonCrawlerInterface
         return $result;
     }
 
-    private function getParsedFilterExpression(string $expr, bool $validate = false): array
+    private function getParsedFilterExpression(string $expr): array
     {
         if (!isset($this->parsedFilterExpressions[$expr])) {
             if (self::MAX_PARSED_FILTER_EXPRESSIONS <= \count($this->parsedFilterExpressions)) {
                 $this->parsedFilterExpressions = [];
             }
 
-            $this->parsedFilterExpressions[$expr] = ['expression' => $this->parseFilterExpression($expr), 'validated' => false];
-        }
-
-        if ($validate && !$this->parsedFilterExpressions[$expr]['validated']) {
             $this->validateFilterExpression($expr);
-            $this->parsedFilterExpressions[$expr]['validated'] = true;
+            $this->parsedFilterExpressions[$expr] = $this->parseFilterExpression($expr);
         }
 
-        return $this->parsedFilterExpressions[$expr]['expression'];
+        return $this->parsedFilterExpressions[$expr];
     }
 
     /**
@@ -786,6 +733,7 @@ final class JsonCrawler implements JsonCrawlerInterface
 
     private function findRightmostLogicalOperator(string $expr): ?array
     {
+        $expr = JsonPathUtils::maskStringLiterals($expr);
         $rightmostPos = -1;
         $rightmostOp = null;
         $depth = 0;
@@ -1234,6 +1182,7 @@ final class JsonCrawler implements JsonCrawlerInterface
 
     private function findOperatorPosition(string $expr, string $op): int|false
     {
+        $expr = JsonPathUtils::maskStringLiterals($expr);
         $bracketDepth = 0;
         $parenthesisDepth = 0;
         $length = \strlen($expr);
@@ -1266,17 +1215,44 @@ final class JsonCrawler implements JsonCrawlerInterface
             throw new JsonCrawlerException($expr, 'filter expression is too long or too deeply nested');
         }
 
-        $expr = $this->stripWrappingParentheses($expr);
+        if ('' === $inner = $this->stripWrappingParentheses($expr)) {
+            throw new JsonCrawlerException($expr, 'empty expressions are not allowed');
+        }
+
+        $expr = $inner;
 
         if ($logicalOp = $this->findRightmostLogicalOperator($expr)) {
-            $this->validateFilterExpression(trim(substr($expr, 0, $logicalOp['position'])), $depth + 1); // left
-            $this->validateFilterExpression(trim(substr($expr, $logicalOp['position'] + \strlen($logicalOp['operator']))), $depth + 1); // right
+            $left = trim(substr($expr, 0, $logicalOp['position']));
+            $right = trim(substr($expr, $logicalOp['position'] + \strlen($logicalOp['operator'])));
+
+            if ('' === $left || '' === $right) {
+                throw new JsonCrawlerException($expr, 'empty expressions are not allowed');
+            }
+
+            $this->validateFilterExpression($left, $depth + 1);
+            $this->validateFilterExpression($right, $depth + 1);
 
             return;
         }
 
-        if (str_starts_with($expr, '!')) {
-            $this->validateFilterExpression(trim(substr($expr, 1)), $depth + 1);
+        if (str_starts_with($expr, '!') && !str_starts_with($expr, '!=')) {
+            $operand = trim(substr($expr, 1));
+
+            if ('' === $operand) {
+                throw new JsonCrawlerException($expr, 'empty expressions are not allowed');
+            }
+
+            if (str_starts_with($operand, '!')) {
+                throw new JsonCrawlerException($expr, 'logical NOT operator cannot be repeated');
+            }
+
+            $this->validateFilterExpression($operand, $depth + 1);
+
+            foreach (array_keys(self::COMPARISON_OPERATORS) as $op) {
+                if (false !== $this->findOperatorPosition($operand, $op)) {
+                    throw new JsonCrawlerException($expr, 'logical NOT operator cannot apply to a comparison');
+                }
+            }
 
             return;
         }
@@ -1290,22 +1266,32 @@ final class JsonCrawler implements JsonCrawlerInterface
                 $left = trim(substr($expr, 0, $opPos));
                 $right = trim(substr($expr, $opPos + $len));
 
-                if (
-                    str_starts_with($left, '$') && $this->isNonSingularQuery($left)
-                    || str_starts_with($right, '$') && $this->isNonSingularQuery($right)
-                ) {
-                    throw new JsonCrawlerException($left, 'non-singular query is not comparable');
+                if ('' === $left || '' === $right) {
+                    throw new JsonCrawlerException($expr, 'comparison operand is missing');
                 }
 
-                if (
-                    str_starts_with($left, '@') && !$this->isSingularQuery($left)
-                    || str_starts_with($right, '@') && !$this->isSingularQuery($right)
-                ) {
-                    throw new JsonCrawlerException($left, 'non-singular query is not comparable');
+                if (str_starts_with($left, '(') || str_starts_with($right, '(')) {
+                    throw new JsonCrawlerException($expr, 'parenthesized expression is not comparable');
                 }
 
-                $this->validateFunctionArguments($left);
-                $this->validateFunctionArguments($right);
+                foreach (self::COMPARISON_OPERATORS as $chainedOp => $_) {
+                    if (false !== $this->findOperatorPosition($left, $chainedOp) || false !== $this->findOperatorPosition($right, $chainedOp)) {
+                        throw new JsonCrawlerException($expr, 'comparison operator cannot be chained');
+                    }
+                }
+
+                if (!$this->isComparable($left) || !$this->isComparable($right)) {
+                    throw new JsonCrawlerException($expr, 'operand is not comparable');
+                }
+
+                foreach ([$left, $right] as $operand) {
+                    if ((str_starts_with($operand, '@') || str_starts_with($operand, '$')) && !$this->isSingularQuery($operand)) {
+                        throw new JsonCrawlerException($operand, 'non-singular query is not comparable');
+                    }
+
+                    $this->validateOperand($operand);
+                }
+
                 $this->validateFunctionReturnType($left);
                 $this->validateFunctionReturnType($right);
 
@@ -1313,22 +1299,59 @@ final class JsonCrawler implements JsonCrawlerInterface
             }
         }
 
+        $this->validateOperand($expr);
         $this->validateFunctionTestReturnType($expr);
     }
 
-    private function validateFunctionArguments(string $expr): void
+    /**
+     * @see https://www.rfc-editor.org/rfc/rfc9535.html#name-filter-selector
+     */
+    private function isComparable(string $operand): bool
     {
-        if (!preg_match('/^(\w+)\((.*)\)$/', trim($expr), $matches)) {
+        return JsonPathUtils::isJsonNumber($operand)
+            || \in_array($operand, ['true', 'false', 'null'], true)
+            || preg_match('/^(?:\'(?:[^\'\\\\]|\\\\.)*+\'|"(?:[^"\\\\]|\\\\.)*+"|[@$].*|[a-z][a-z\d_]*\(.*\))$/s', $operand);
+    }
+
+    private function validateOperand(string $expr): void
+    {
+        $expr = trim($expr);
+        $this->chargeNodeBudget(1 + intdiv(\strlen($expr), self::QUERY_BYTES_PER_NODE));
+
+        if (str_starts_with($expr, '@') || str_starts_with($expr, '$')) {
+            $this->validateBrackets(JsonPathTokenizer::tokenize(new JsonPath('$'.substr($expr, 1))));
+
             return;
         }
 
-        if (!\in_array($functionName = $matches[1], JsonPathTokenizer::SINGULAR_ARGUMENT_FUNCTIONS, true)) {
+        // is there a function call?
+        if (!preg_match('/^(\w+)\((.*)\)$/', $expr, $matches)) {
             return;
         }
 
-        $arg = trim($matches[2]);
-        if (str_starts_with($arg, '@') && JsonPathTokenizer::isNonSingularRelativeQuery($arg)) {
-            throw new JsonCrawlerException($arg, \sprintf('non-singular query is not allowed as argument to "%s" function', $functionName));
+        if (!isset(JsonPathTokenizer::RFC9535_FUNCTION_ARITY[$functionName = $matches[1]]) && !$this->functionsProvider?->has($functionName)) {
+            throw new JsonCrawlerException($expr, \sprintf('invalid function "%s"', $functionName));
+        }
+
+        foreach (JsonPathUtils::parseCommaSeparatedValues($matches[2]) as $arg) {
+            if (\in_array($functionName, JsonPathTokenizer::SINGULAR_ARGUMENT_FUNCTIONS, true) && (str_starts_with($arg, '@') || str_starts_with($arg, '$')) && !$this->isSingularQuery($arg)) {
+                throw new JsonCrawlerException($arg, \sprintf('non-singular query is not allowed as argument to "%s" function', $functionName));
+            }
+
+            $this->validateOperand($arg);
+        }
+    }
+
+    /**
+     * @param JsonPathToken[] $tokens
+     */
+    private function validateBrackets(array $tokens): void
+    {
+        // RFC 9535 requires the selectors to be checked whatever the value they would be applied to
+        foreach ($tokens as $token) {
+            if (TokenType::Bracket === $token->type) {
+                $this->evaluateBracket($token->value, []);
+            }
         }
     }
 
@@ -1482,13 +1505,14 @@ final class JsonCrawler implements JsonCrawlerInterface
             return null;
         }
 
+        $masked = JsonPathUtils::maskStringLiterals($expr);
         $depth = 0;
         $i = -1;
 
-        while (null !== $char = $expr[++$i] ?? null) {
+        while (null !== $char = $masked[++$i] ?? null) {
             if ('(' === $char) {
                 ++$depth;
-            } elseif (')' === $char && 0 === --$depth && isset($expr[$i + 1])) {
+            } elseif (')' === $char && 0 === --$depth && isset($masked[$i + 1])) {
                 return null;
             }
         }
@@ -1534,12 +1558,7 @@ final class JsonCrawler implements JsonCrawlerInterface
 
             if (preg_match('/^\?/', $part)) {
                 $hasFilter = true;
-                // complete filter expression and not part of a comparison?
-                if (!preg_match('/^\?[^?]*$/', $part)) {
-                    $validMixed = false;
-                    break;
-                }
-            } elseif (!preg_match('/^(\*|-?\d+|-?\d*:-?\d*(?::-?\d+)?|[\'"].*[\'"])$/', $part)) { // is it a valid non-filter selector (index, wildcard, slice)?
+            } elseif (!preg_match('/^(\*|-?\d+|-?\d*\s*:\s*-?\d*(?:\s*:\s*-?\d*)?|[\'"].*[\'"])$/', $part)) { // is it a valid non-filter selector (index, wildcard, slice)?
                 $validMixed = false;
                 break;
             }

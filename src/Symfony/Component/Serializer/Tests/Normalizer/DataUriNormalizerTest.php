@@ -66,6 +66,18 @@ class DataUriNormalizerTest extends TestCase
         $this->assertSame(self::TEST_GIF_DATA, $this->normalizer->normalize($file));
     }
 
+    public function testNormalizeHttpFoundationFileWithUnknownMimeType()
+    {
+        $file = new class(__DIR__.'/../Fixtures/test.gif') extends File {
+            public function getMimeType(): ?string
+            {
+                return null;
+            }
+        };
+
+        $this->assertSame('data:application/octet-stream;base64,R0lGODdhAQABAIAAAP///////ywAAAAAAQABAAACAkQBADs=', $this->normalizer->normalize($file));
+    }
+
     #[RequiresPhpExtension('fileinfo')]
     public function testNormalizeSplFileInfo()
     {

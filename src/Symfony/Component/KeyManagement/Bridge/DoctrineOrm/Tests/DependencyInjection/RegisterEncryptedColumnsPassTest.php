@@ -25,6 +25,7 @@ use Symfony\Component\KeyManagement\Bridge\DoctrineOrm\EventListener\EncryptedCo
 use Symfony\Component\KeyManagement\Bridge\DoctrineOrm\Tests\Fixtures\Automatic\AutomaticRecord;
 use Symfony\Component\KeyManagement\Bridge\DoctrineOrm\Tests\Fixtures\EncryptedColumnsAddress;
 use Symfony\Component\KeyManagement\Bridge\DoctrineOrm\Tests\Fixtures\EncryptedColumnsEntity;
+use Symfony\Component\KeyManagement\Bridge\DoctrineOrm\Tests\Fixtures\EncryptedColumnsSuperclass;
 use Symfony\Component\KeyManagement\Bridge\DoctrineOrm\Tests\Fixtures\PlainEntity;
 use Symfony\Component\KeyManagement\Envelope;
 use Symfony\Component\KeyManagement\StoredEnvelopeEncrypter;
@@ -165,6 +166,22 @@ class RegisterEncryptedColumnsPassTest extends TestCase
         $this->expectExceptionMessage('The encrypted type "encrypted_text@person.contact" is configured to wrap the "string" type under the key "person.contact", but that name is the one given to the encrypted columns of type "text" under that key. Rename it.');
 
         (new RegisterEncryptedColumnsPass())->process($container);
+    }
+
+    public function testTheFilesOfTheMappedClassesAndOfTheirParentsAreTracked()
+    {
+        $container = $this->createContainer([]);
+        $container->register('plain', PlainEntity::class)->setAutoconfigured(true);
+        $container->register('person', EncryptedColumnsEntity::class)->setAutoconfigured(true);
+        $container->register('service', self::class)->setAutoconfigured(true);
+
+        (new RegisterEncryptedColumnsPass())->process($container);
+
+        $resources = array_map('strval', $container->getResources());
+        $this->assertContains((new \ReflectionClass(PlainEntity::class))->getFileName(), $resources);
+        $this->assertContains((new \ReflectionClass(EncryptedColumnsEntity::class))->getFileName(), $resources);
+        $this->assertContains((new \ReflectionClass(EncryptedColumnsSuperclass::class))->getFileName(), $resources);
+        $this->assertNotContains(__FILE__, $resources);
     }
 
     public function testNothingHappensWithoutTheListener()

@@ -459,6 +459,45 @@ class MergeExtensionConfigurationPassTest extends TestCase
         (new MergeExtensionConfigurationPass())->process($container);
     }
 
+    public function testExtensionAliasesIgnoreDisabledSectionsOfAnUnregisteredExtension()
+    {
+        $container = new ContainerBuilder();
+        $container->setParameter('some_bool', false);
+        $container->registerExtension(new AliasingExtension());
+        $container->loadFromExtension('aliasing', ['own' => 'first', 'target' => false]);
+        $container->loadFromExtension('aliasing', ['target' => ['enabled' => false, 'value' => 'ignored']]);
+        $container->loadFromExtension('aliasing', ['target' => '%some_bool%']);
+
+        (new MergeExtensionConfigurationPass())->process($container);
+
+        $this->assertSame([['own' => 'first'], [], []], $container->getParameter('aliasing.configs'));
+    }
+
+    public function testExtensionAliasesOfAnUnregisteredExtensionCanBeDisabledByALaterConfig()
+    {
+        $container = new ContainerBuilder();
+        $container->registerExtension(new AliasingExtension());
+        $container->loadFromExtension('aliasing', ['target' => ['value' => 'first']]);
+        $container->loadFromExtension('aliasing', ['target' => false]);
+
+        (new MergeExtensionConfigurationPass())->process($container);
+
+        $this->assertSame([[], []], $container->getParameter('aliasing.configs'));
+    }
+
+    public function testExtensionAliasesOfAnUnregisteredExtensionCanBeEnabledByALaterConfig()
+    {
+        $container = new ContainerBuilder();
+        $container->registerExtension(new AliasingExtension());
+        $container->loadFromExtension('aliasing', ['target' => false]);
+        $container->loadFromExtension('aliasing', ['target' => ['value' => 'last']]);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The "aliasing.target" configuration is handled by the "target" extension, which is not registered.');
+
+        (new MergeExtensionConfigurationPass())->process($container);
+    }
+
     public function testAnUnregisteredExtensionOwnedByAComponentNamesThePackageToInstall()
     {
         $container = new ContainerBuilder();

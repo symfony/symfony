@@ -174,7 +174,7 @@ final class PufferPostApiTransport extends AbstractApiTransport implements Remot
         // not the headers, so honouring the headers here would ignore a staging redirect and mail
         // real customers. Cc and Bcc ride on the first message only, because each item is an
         // independent email and repeating them would deliver a copy per recipient.
-        $recipients = $this->getRecipients($email, $envelope);
+        $recipients = array_values($this->getRecipients($email, $envelope));
         $cc = $this->addressList($email->getCc(), $envelope);
         $bcc = $this->addressList($email->getBcc(), $envelope);
         if (!$recipients) {

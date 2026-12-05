@@ -21,7 +21,7 @@ class SentMessage
 {
     private RawMessage $original;
     private RawMessage $raw;
-    private string $messageId;
+    private string $messageId = '';
     private string $debug = '';
 
     /**

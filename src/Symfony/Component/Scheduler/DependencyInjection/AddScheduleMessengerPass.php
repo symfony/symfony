@@ -120,11 +120,28 @@ class AddScheduleMessengerPass implements CompilerPassInterface
                 }
 
                 if (null !== $commandTag) {
+                    $r = $container->getReflectionClass($serviceDefinition->getClass());
                     /** @var AsCommand|null $attribute */
-                    $attribute = ($container->getReflectionClass($serviceDefinition->getClass())->getAttributes(AsCommand::class)[0] ?? null)?->newInstance();
+                    $attribute = ($r->getAttributes(AsCommand::class)[0] ?? null)?->newInstance();
+                    $prefix = '';
+
+                    // method-level names are relative to the class-level one, as in AddConsoleCommandPass
+                    if ('__invoke' !== $commandMethod = $commandTag['method'] ?? '__invoke') {
+                        $prefix = array_find($commandTags, static fn ($tag) => '__invoke' === ($tag['method'] ?? '__invoke'))['command'] ?? $attribute?->name ?? '';
+                        $prefix = explode('|', ltrim($prefix, '|'))[0];
+                        $attribute = $r->hasMethod($commandMethod) ? ($r->getMethod($commandMethod)->getAttributes(AsCommand::class)[0] ?? null)?->newInstance() : null;
+                    }
+
                     $aliases = explode('|', $commandTag['command'] ?? $attribute?->name ?? '');
+                    if ('' !== $prefix) {
+                        $aliases = array_map(static fn (string $name) => '' === $name ? $name : $prefix.':'.$name, $aliases);
+                    }
                     if ('' === $commandName = array_shift($aliases)) {
                         $commandName = array_shift($aliases) ?? '';
+                    }
+                    // a name set in configure() or in the constructor is only known once the command is instantiated
+                    if ('' === $commandName) {
+                        throw new InvalidArgumentException(\sprintf('Tag "scheduler.task" on service "%s" cannot resolve the name of the command to run: add a "command" attribute to its "console.command" tag, or an #[AsCommand] attribute to "%s".', $serviceId, $serviceDefinition->getClass()));
                     }
                     if (\is_array($arguments = $tagAttributes['arguments'] ?? '')) {
                         $input = (string) new ArrayInput(['command' => $commandName, ...$arguments]);

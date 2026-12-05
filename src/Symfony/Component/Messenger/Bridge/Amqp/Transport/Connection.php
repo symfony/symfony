@@ -95,6 +95,7 @@ class Connection
     private mixed $autoSetupExchange;
     private mixed $autoSetupDelayExchange;
     private \AMQPChannel $amqpChannel;
+    private \AMQPChannel $amqpPublishChannel;
     private \AMQPExchange $amqpExchange;
 
     /**
@@ -104,6 +105,7 @@ class Connection
 
     private \AMQPExchange $amqpDelayExchange;
     private int $lastActivityTime = 0;
+    private int $lastPublishTime = 0;
     private int $inFlightMessages = 0;
     private int $publishSeqNo = 0;
     private int $prefetchCount = 0;
@@ -388,7 +390,7 @@ class Connection
 
             if ('' !== ($this->connectionOptions['confirm_timeout'] ?? '')) {
                 $seqNo = $this->publishSeqNo;
-                $channel = $this->channel();
+                $channel = $this->publishChannel();
                 // the confirm of a message published before this one, which timed out, keeps the wait going
                 $channel->setConfirmCallback(
                     static fn (int $confirmedSeqNo): bool => $confirmedSeqNo < $seqNo,
@@ -496,7 +498,7 @@ class Connection
         $attributes['delivery_mode'] ??= 2;
         $attributes['timestamp'] ??= time();
 
-        $this->lastActivityTime = time();
+        $this->lastActivityTime = $this->lastPublishTime = time();
 
         $exchange->publish(
             $body,
@@ -522,7 +524,7 @@ class Connection
     private function getDelayExchange(): \AMQPExchange
     {
         if (!isset($this->amqpDelayExchange)) {
-            $this->amqpDelayExchange = $this->amqpFactory->createExchange($this->channel());
+            $this->amqpDelayExchange = $this->amqpFactory->createExchange($this->publishChannel());
             $this->amqpDelayExchange->setName($this->connectionOptions['delay']['exchange_name']);
             $this->amqpDelayExchange->setType(\AMQP_EX_TYPE_DIRECT);
             $this->amqpDelayExchange->setFlags(\AMQP_DURABLE);
@@ -542,7 +544,7 @@ class Connection
      */
     private function createDelayQueue(int $delay, ?string $routingKey, bool $isRetryAttempt): \AMQPQueue
     {
-        $queue = $this->amqpFactory->createQueue($this->channel());
+        $queue = $this->amqpFactory->createQueue($this->publishChannel());
         $queue->setName($this->getRoutingKeyForDelay($delay, $routingKey, $isRetryAttempt));
         $queue->setFlags(\AMQP_DURABLE);
         $queueExpirationBase = ($this->connectionOptions['delay']['daily_delay_queues'] ?? false) ? 24 * 60 * 60 * 1000 : 0;
@@ -627,6 +629,11 @@ class Connection
 
         if ($prefetchCount !== $this->appliedPrefetchCount) {
             $this->channel()->setPrefetchCount($this->appliedPrefetchCount = $prefetchCount);
+        }
+
+        if (!$this->consumers) {
+            // exchanges created before consuming use the consume channel, and publishing may now need a connection of its own
+            unset($this->amqpExchange, $this->amqpDelayExchange);
         }
 
         $anyQueue = null;
@@ -803,25 +810,8 @@ class Connection
     public function channel(): \AMQPChannel
     {
         if (!isset($this->amqpChannel)) {
-            $connection = $this->amqpFactory->createConnection($this->connectionOptions);
-            $connectMethod = filter_var($this->connectionOptions['persistent'] ?? false, \FILTER_VALIDATE_BOOL) ? 'pconnect' : 'connect';
-
-            try {
-                $connection->{$connectMethod}();
-            } catch (\AMQPConnectionException $e) {
-                throw new \AMQPException('Could not connect to the AMQP server. Please verify the provided DSN.', 0, $e);
-            }
-            $this->amqpChannel = $this->amqpFactory->createChannel($connection);
-
-            if ('' !== ($this->connectionOptions['confirm_timeout'] ?? '')) {
-                $this->amqpChannel->confirmSelect();
-                $this->publishSeqNo = 0;
-                $this->amqpChannel->setConfirmCallback(
-                    static fn (): bool => false,
-                    static fn () => throw new TransportException(self::NACK_MESSAGE),
-                );
-            }
-
+            $this->amqpChannel = $this->connect(filter_var($this->connectionOptions['persistent'] ?? false, \FILTER_VALIDATE_BOOL));
+            $this->enableConfirms($this->amqpChannel);
             $this->lastActivityTime = time();
         } elseif (0 < ($this->connectionOptions['heartbeat'] ?? 0) && time() > $this->lastActivityTime + 2 * $this->connectionOptions['heartbeat'] && 0 === $this->inFlightMessages) {
             $disconnectMethod = filter_var($this->connectionOptions['persistent'] ?? false, \FILTER_VALIDATE_BOOL) ? 'pdisconnect' : 'disconnect';
@@ -853,7 +843,7 @@ class Connection
     public function exchange(): \AMQPExchange
     {
         if (!isset($this->amqpExchange)) {
-            $this->amqpExchange = $this->amqpFactory->createExchange($this->channel());
+            $this->amqpExchange = $this->amqpFactory->createExchange($this->publishChannel());
             $this->amqpExchange->setName($this->exchangeOptions['name']);
             $defaultExchangeType = '' !== $this->exchangeOptions['name'] ? \AMQP_EX_TYPE_FANOUT : \AMQP_EX_TYPE_DIRECT;
             $this->amqpExchange->setType($this->exchangeOptions['type'] ?? $defaultExchangeType);
@@ -873,11 +863,17 @@ class Connection
     {
         if (!$this->channel()->isConnected()) {
             $this->clear();
+        } elseif (isset($this->amqpPublishChannel) && !$this->publishChannel()->isConnected()) {
+            $this->clearPublishChannel();
         }
     }
 
     public function close(): void
     {
+        if (isset($this->amqpPublishChannel)) {
+            $this->amqpPublishChannel->getConnection()->disconnect();
+        }
+
         if (isset($this->amqpChannel)) {
             $amqpConnection = $this->amqpChannel->getConnection();
 
@@ -894,7 +890,7 @@ class Connection
 
     public function clear(): void
     {
-        unset($this->amqpChannel, $this->amqpExchange, $this->amqpDelayExchange);
+        unset($this->amqpChannel, $this->amqpPublishChannel, $this->amqpExchange, $this->amqpDelayExchange);
         $this->amqpQueues = [];
         $this->consumers = [];
         $this->appliedPrefetchCount = 0;
@@ -931,7 +927,7 @@ class Connection
             $callable();
         } catch (\AMQPConnectionException $e) {
             if (++$retries <= $maxRetries) {
-                $this->clear();
+                isset($this->amqpPublishChannel) ? $this->clearPublishChannel() : $this->clear();
 
                 goto retry;
             }
@@ -981,7 +977,7 @@ class Connection
             return (bool) $pending;
         };
 
-        $channel = $this->channel();
+        $channel = $this->publishChannel();
         $channel->setConfirmCallback(
             static fn (int $seqNo, bool $multiple): bool => $confirm($seqNo, $multiple),
             static fn (int $seqNo, bool $multiple): bool => $confirm($seqNo, $multiple, new TransportException(self::NACK_MESSAGE)),
@@ -998,9 +994,68 @@ class Connection
      */
     private function getDefaultExchange(): \AMQPExchange
     {
-        $exchange = $this->amqpFactory->createExchange($this->channel());
+        $exchange = $this->amqpFactory->createExchange($this->publishChannel());
         $exchange->setName('');
 
         return $exchange;
+    }
+
+    /**
+     * Returns the channel messages are published on.
+     *
+     * When the connection consumes, the broker pushes deliveries as soon as a prefetch slot is free.
+     * The extension fails when it reads a delivery while it waits for a publisher confirm, even on another channel of the same connection.
+     * So a consuming connection waits for confirms on a connection of its own.
+     * That connection is never persistent: only long running workers consume.
+     */
+    private function publishChannel(): \AMQPChannel
+    {
+        if (!$this->consumers || '' === ($this->connectionOptions['confirm_timeout'] ?? '')) {
+            return $this->channel();
+        }
+
+        if (!isset($this->amqpPublishChannel)) {
+            $this->enableConfirms($this->amqpPublishChannel = $this->connect(false));
+            $this->lastPublishTime = time();
+        } elseif (0 < ($this->connectionOptions['heartbeat'] ?? 0) && time() > $this->lastPublishTime + 2 * $this->connectionOptions['heartbeat']) {
+            $this->amqpPublishChannel->getConnection()->disconnect();
+        }
+
+        return $this->amqpPublishChannel;
+    }
+
+    private function connect(bool $persistent): \AMQPChannel
+    {
+        $connection = $this->amqpFactory->createConnection($this->connectionOptions);
+
+        try {
+            $persistent ? $connection->pconnect() : $connection->connect();
+        } catch (\AMQPConnectionException $e) {
+            throw new \AMQPException('Could not connect to the AMQP server. Please verify the provided DSN.', 0, $e);
+        }
+
+        return $this->amqpFactory->createChannel($connection);
+    }
+
+    private function enableConfirms(\AMQPChannel $channel): void
+    {
+        if ('' === ($this->connectionOptions['confirm_timeout'] ?? '')) {
+            return;
+        }
+
+        $channel->confirmSelect();
+        $this->publishSeqNo = 0;
+        $channel->setConfirmCallback(
+            static fn (): bool => false,
+            static fn () => throw new TransportException(self::NACK_MESSAGE),
+        );
+    }
+
+    /**
+     * Forgets the publish channel only, so that the messages in flight on a consuming connection stay acknowledgeable.
+     */
+    private function clearPublishChannel(): void
+    {
+        unset($this->amqpPublishChannel, $this->amqpExchange, $this->amqpDelayExchange);
     }
 }

@@ -56,7 +56,13 @@ class UniqueValidatorTest extends ConstraintValidatorTestCase
             yield 'special floats' => [[\NAN, \NAN, \INF, -\INF]],
             yield 'unique strings' => [['a', 'b', 'c']],
             yield 'unique arrays' => [[[1, 2], [2, 4], [4, 6]]],
+            yield 'arrays with keys in another order' => [[['a' => 1, 'b' => 2], ['b' => 2, 'a' => 1]]],
+            yield 'arrays with values of another type' => [[[1], ['1'], [1.0], [true], [[1]], [0], [null], [false], ['']]],
+            yield 'arrays with keys of another type' => [[[1 => 'a'], ['01' => 'a'], ['1.0' => 'a'], ['' => 'a']]],
+            yield 'arrays that nest their values differently' => [[[1, 2], [[1, 2]], [[1], 2], [1, [2]], ['i:1;', 2], ['[i:0;i:1;]']]],
+            yield 'arrays with special floats' => [[[\NAN], [\NAN], [\INF], [-\INF]]],
             yield 'unique objects' => [[new \stdClass(), new \stdClass()]],
+            yield 'unique objects in arrays' => [[[new \stdClass()], [new \stdClass()]]],
             yield 'unique objects public field' => [
                 [
                     new class {
@@ -145,8 +151,25 @@ class UniqueValidatorTest extends ConstraintValidatorTestCase
             yield 'not unique floats' => [[0.1, 0.2, 0.1], 0.1],
             yield 'not unique string' => [['a', 'b', 'a'], '"a"'],
             yield 'not unique arrays' => [[[1, 1], [2, 3], [1, 1]], 'array'],
+            yield 'not unique nested arrays' => [[['a' => [1, null, 'b'], 2 => [true, 0.5]], ['a' => [1, null, 'c'], 2 => [true, 0.5]], ['a' => [1, null, 'b'], 2 => [true, 0.5]]], 'array'],
+            yield 'signed zero in arrays' => [[[0.0], [-0.0]], 'array'],
             yield 'not unique objects' => [[$object, $object], 'object'],
+            yield 'not unique objects in arrays' => [[[$object], [new \stdClass()], [$object]], 'array'],
         ];
+    }
+
+    public function testExpectsUniqueObjectsCreatedByTheNormalizer()
+    {
+        $this->validator->validate([1, 2, 3], new Unique(normalizer: static fn (int $id) => [new \stdClass()]));
+
+        $this->assertNoViolation();
+    }
+
+    public function testExpectsUniqueElementsInLargeCollection()
+    {
+        $this->validator->validate(array_map(static fn (int $id) => ['id' => $id], range(1, 100000)), new Unique());
+
+        $this->assertNoViolation();
     }
 
     public function testInvalidValueNamed()

@@ -536,51 +536,6 @@ final class JsonCrawler implements JsonCrawlerInterface
 
             $result = [];
 
-            $allStringKeys = true;
-            foreach ($parts as $part) {
-                $part = trim($part);
-                if (!preg_match('/^([\'"])(.*)\1$/', $part)) {
-                    $allStringKeys = false;
-
-                    break;
-                }
-            }
-
-            if ($allStringKeys) {
-                if (!\is_array($value) || !array_is_list($value)) {
-                    foreach ($parts as $part) {
-                        $part = trim($part);
-
-                        if (!preg_match('/^([\'"])(.*)\1$/', $part, $matches)) {
-                            continue;
-                        }
-
-                        $key = JsonPathUtils::unescapeString($matches[2], $matches[1]);
-                        array_push($result, ...$this->getValueIfKeyExists($value, $key));
-                    }
-
-                    return $result;
-                }
-
-                foreach ($value as $item) {
-                    if (!\is_array($item)) {
-                        continue;
-                    }
-
-                    foreach ($parts as $part) {
-                        $part = trim($part);
-                        if (!preg_match('/^([\'"])(.*)\1$/', $part, $matches)) {
-                            continue;
-                        }
-
-                        $key = JsonPathUtils::unescapeString($matches[2], $matches[1]);
-                        array_push($result, ...$this->getValueIfKeyExists($item, $key));
-                    }
-                }
-
-                return $result;
-            }
-
             foreach ($parts as $part) {
                 $part = trim($part);
 
@@ -592,24 +547,16 @@ final class JsonCrawler implements JsonCrawlerInterface
                 } elseif (preg_match('/^([\'"])(.*)\1$/', $part, $matches)) {
                     $key = JsonPathUtils::unescapeString($matches[2], $matches[1]);
 
-                    if (\is_array($value) && array_is_list($value)) {
-                        // for arrays, find ALL objects that contain this key
-                        foreach ($value as $item) {
-                            if ($this->getValueIfKeyExists($item, $key)) {
-                                $result[] = $item;
-                            }
-                        }
-                    } else {
+                    if ($value instanceof \stdClass) {
                         array_push($result, ...$this->getValueIfKeyExists($value, $key));
                     }
-                } elseif (preg_match('/^-?\d+$/', $part)) {
-                    // numeric index
+                } elseif (\is_array($value) && preg_match('/^-?\d+$/', $part)) {
                     $index = (int) $part;
                     if ($index < 0) {
                         $index = \count($value) + $index;
                     }
 
-                    if (\is_array($value) && array_is_list($value) && \array_key_exists($index, $value)) {
+                    if (\array_key_exists($index, $value)) {
                         $result[] = $value[$index];
                     }
                 }

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by whoalin1 at 2026-12-04T17:19:47Z
+
+The sole failing check is `Unit Tests (8.2)` in `Symfony\Component\Process\Tests\ProcessTest::testZeroAsOutput`, which does not intersect with the HttpKernel `StreamedResponse` locale path changed here. The failure looks unrelated/flaky rather than caused by this patch; a maintainer rerun should confirm when convenient.

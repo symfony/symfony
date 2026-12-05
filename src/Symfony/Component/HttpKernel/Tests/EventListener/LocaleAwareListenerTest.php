@@ -13,11 +13,17 @@ namespace Symfony\Component\HttpKernel\Tests\EventListener;
 
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Controller\ArgumentResolverInterface;
+use Symfony\Component\HttpKernel\Controller\ControllerResolverInterface;
 use Symfony\Component\HttpKernel\Event\FinishRequestEvent;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\EventListener\LocaleAwareListener;
+use Symfony\Component\HttpKernel\HttpKernel;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Contracts\Translation\LocaleAwareInterface;
 
@@ -212,11 +218,181 @@ class LocaleAwareListenerTest extends TestCase
         $listener->onKernelRequest(new RequestEvent($kernel, $subRequest, HttpKernelInterface::SUB_REQUEST));
     }
 
+    public function testLocaleIsPreservedInStreamedResponseCallback()
+    {
+        $this->localeAwareService->expects($this->never())->method('setLocale');
+
+        $service = $this->createLocaleAwareService();
+        $kernel = $this->createHttpKernel($service, static function () use ($service, &$localeDuringCallback) {
+            return new StreamedResponse(static function () use ($service, &$localeDuringCallback) {
+                $localeDuringCallback = $service->getLocale();
+            });
+        });
+
+        $response = $kernel->handle($this->createRequest('fr'));
+
+        $this->assertSame('en', $service->getLocale());
+
+        $response->sendContent();
+
+        $this->assertSame('fr', $localeDuringCallback);
+        $this->assertSame('en', $service->getLocale());
+    }
+
+    public function testLocaleSetOutsideOfTheListenerIsPreservedInStreamedResponseCallback()
+    {
+        $this->localeAwareService->expects($this->never())->method('setLocale');
+
+        $service = $this->createLocaleAwareService();
+        $kernel = $this->createHttpKernel($service, static function () use ($service, &$localeDuringCallback) {
+            $service->setLocale('de');
+
+            return new StreamedResponse(static function () use ($service, &$localeDuringCallback) {
+                $localeDuringCallback = $service->getLocale();
+            });
+        });
+
+        $response = $kernel->handle($this->createRequest('fr'));
+
+        $this->assertSame('en', $service->getLocale());
+
+        $response->sendContent();
+
+        $this->assertSame('de', $localeDuringCallback);
+        $this->assertSame('en', $service->getLocale());
+    }
+
+    public function testLocaleIsRestoredWhenStreamedResponseCallbackThrows()
+    {
+        $this->localeAwareService->expects($this->never())->method('setLocale');
+
+        $service = $this->createLocaleAwareService();
+        $kernel = $this->createHttpKernel($service, static function () use ($service, &$localeDuringCallback) {
+            return new StreamedResponse(static function () use ($service, &$localeDuringCallback) {
+                $localeDuringCallback = $service->getLocale();
+
+                throw new \RuntimeException('Streaming failed.');
+            });
+        });
+
+        $response = $kernel->handle($this->createRequest('fr'));
+
+        try {
+            $response->sendContent();
+            $this->fail('Expected exception was not thrown.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Streaming failed.', $e->getMessage());
+        }
+
+        $this->assertSame('fr', $localeDuringCallback);
+        $this->assertSame('en', $service->getLocale());
+    }
+
+    public function testLocaleIsRestoredToParentRequestForSubRequestStreamedResponse()
+    {
+        $this->localeAwareService->expects($this->never())->method('setLocale');
+
+        $service = $this->createLocaleAwareService();
+        $kernel = $this->createHttpKernel($service, static function (Request $request) use ($service, &$localeDuringCallback) {
+            return new StreamedResponse(static function () use ($service, &$localeDuringCallback) {
+                $localeDuringCallback = $service->getLocale();
+            });
+        });
+
+        $mainRequest = $this->createRequest('fr');
+        $this->requestStack->push($mainRequest);
+        $service->setLocale('fr');
+
+        $subResponse = $kernel->handle($this->createRequest('de'), HttpKernelInterface::SUB_REQUEST);
+
+        $this->assertSame('fr', $service->getLocale());
+
+        $subResponse->sendContent();
+
+        $this->assertSame('de', $localeDuringCallback);
+        $this->assertSame('fr', $service->getLocale());
+
+        $this->requestStack->pop();
+    }
+
+    public function testStreamedResponseCallbackMakingSubRequestKeepsLocale()
+    {
+        $this->localeAwareService->expects($this->never())->method('setLocale');
+
+        $service = $this->createLocaleAwareService();
+        $locales = [];
+        $kernel = null;
+        $kernel = $this->createHttpKernel($service, function (Request $request) use ($service, &$locales, &$kernel) {
+            if ('de' === $request->getLocale()) {
+                $locales[] = $service->getLocale();
+
+                return new Response();
+            }
+
+            return new StreamedResponse(function () use ($service, &$locales, &$kernel) {
+                $locales[] = $service->getLocale();
+                $kernel->handle($this->createRequest('de'), HttpKernelInterface::SUB_REQUEST);
+                $locales[] = $service->getLocale();
+            });
+        });
+
+        $response = $kernel->handle($this->createRequest('fr'));
+        $response->sendContent();
+
+        $this->assertSame(['fr', 'de', 'fr'], $locales);
+        $this->assertSame('en', $service->getLocale());
+    }
+
+    public function testStreamedResponseWithoutCallbackIsIgnored()
+    {
+        $this->localeAwareService->expects($this->never())->method('setLocale');
+
+        $service = $this->createLocaleAwareService();
+        $kernel = $this->createHttpKernel($service, static fn () => new StreamedResponse());
+
+        $response = $kernel->handle($this->createRequest('fr'));
+
+        $this->assertInstanceOf(StreamedResponse::class, $response);
+        $this->assertNull($response->getCallback());
+        $this->assertSame('en', $service->getLocale());
+    }
+
     private function createRequest(string $locale): Request
     {
         $request = new Request();
         $request->setLocale($locale);
 
         return $request;
+    }
+
+    private function createLocaleAwareService(): LocaleAwareInterface
+    {
+        return new class implements LocaleAwareInterface {
+            private string $locale = 'en';
+
+            public function setLocale(string $locale): void
+            {
+                $this->locale = $locale;
+            }
+
+            public function getLocale(): string
+            {
+                return $this->locale;
+            }
+        };
+    }
+
+    private function createHttpKernel(LocaleAwareInterface $service, callable $controller): HttpKernel
+    {
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new LocaleAwareListener(new \ArrayIterator([$service]), $this->requestStack));
+
+        $resolver = $this->createStub(ControllerResolverInterface::class);
+        $resolver->method('getController')->willReturn($controller);
+
+        $argumentResolver = $this->createStub(ArgumentResolverInterface::class);
+        $argumentResolver->method('getArguments')->willReturnCallback(static fn (Request $request) => [$request]);
+
+        return new HttpKernel($dispatcher, $resolver, $this->requestStack, $argumentResolver);
     }
 }

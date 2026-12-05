@@ -32,7 +32,7 @@ class EnvelopeListener implements EventSubscriberInterface
     private ?array $recipients = null;
 
     /**
-     * @param array<Address|string|null|array<Address|string|null>> $recipients
+     * @param array<Address|string|array<Address|string|null>|null> $recipients
      * @param string[]                                              $allowedRecipients An array of regex to match the allowed recipients
      */
     public function __construct(

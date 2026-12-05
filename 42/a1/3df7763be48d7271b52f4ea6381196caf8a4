@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by lazerg at 2026-12-04T11:33:54Z
+
+The red jobs fail while installing dependencies: Composer's cooldown policy holds back nikic/php-parser 5.10.0, which phpunit/php-code-coverage 14.6.0 needs. Other open PRs fail the same way right now, so my change does not cause it.

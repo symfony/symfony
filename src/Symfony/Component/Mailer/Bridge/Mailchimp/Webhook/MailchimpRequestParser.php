@@ -47,18 +47,16 @@ final class MailchimpRequestParser extends AbstractRequestParser
             throw new RejectWebhookException(400, 'Payload malformed.');
         }
 
+        $this->validateSignature($content, $secret, $this->getWebhookUrl($request), $request->headers->get('X-Mandrill-Signature'));
+
         // Mailchimp sends an empty array to verify the webhook URL is reachable.
         if ([] === $events = json_decode($content['mandrill_events'], true)) {
-            $this->validateSignature($content, $secret, $this->getWebhookUrl($request), $request->headers->get('X-Mandrill-Signature'));
-
             return null;
         }
 
         if (!isset($events[0]['event']) || !isset($events[0]['msg'])) {
             throw new RejectWebhookException(400, 'Payload malformed.');
         }
-
-        $this->validateSignature($content, $secret, $this->getWebhookUrl($request), $request->headers->get('X-Mandrill-Signature'));
 
         try {
             return array_map($this->converter->convert(...), $events);

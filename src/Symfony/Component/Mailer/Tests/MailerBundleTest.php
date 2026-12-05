@@ -78,7 +78,7 @@ class MailerBundleTest extends TestCase
     #[TestWith([['static@example.org', '%env(default::csv:SYMFONY_TEST_MAILER_RECIPIENTS)%'], null, ['static@example.org']])]
     #[TestWith([['static@example.org', '%env(default::csv:SYMFONY_TEST_MAILER_RECIPIENTS)%', 'last@example.org'], 'one@example.org,two@example.org', ['static@example.org', 'one@example.org', 'two@example.org', 'last@example.org']])]
     #[TestWith(['%env(default::csv:SYMFONY_TEST_MAILER_RECIPIENTS)%', 'one@example.org,not-an-address', null])]
-    public function testEnvelopeRecipientsSupportEnvVarProcessors(string|array $recipients, ?string $value, ?array $expected): void
+    public function testEnvelopeRecipientsSupportEnvVarProcessors(string|array $recipients, ?string $value, ?array $expected)
     {
         $env = 'SYMFONY_TEST_MAILER_RECIPIENTS';
         $previous = $_ENV[$env] ?? null;

@@ -21,6 +21,7 @@ use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
+use Symfony\Component\DependencyInjection\Kernel\AbstractBundle;
 use Symfony\Component\DependencyInjection\Loader\ClosureLoader;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\Filesystem\Filesystem;
@@ -248,6 +249,16 @@ class MicroKernelTraitTest extends TestCase
         $this->assertSame(['Symfony\Bundle\FrameworkBundle\FrameworkBundle' => ['all' => true]], $parameters['.kernel.bundles_definition']);
     }
 
+    public function testGetKernelParametersListsInnerBundleClass()
+    {
+        $kernel = $this->kernel = new InnerBundleKernel('test', false);
+
+        $reflectionInitializeBundles = new \ReflectionMethod($kernel, 'initializeBundles');
+        $reflectionInitializeBundles->invoke($kernel);
+
+        $this->assertSame(InnerBundle::class, $kernel->getKernelParameters()['kernel.bundles']['InnerBundle']);
+    }
+
     public function testGetKernelParametersPopulatesBundleMetadataNamespace()
     {
         $kernel = $this->kernel = new ConcreteMicroKernel('test', false);
@@ -438,5 +449,26 @@ class AllowedEnvsKernel extends Kernel
     public function getCacheDir(): string
     {
         return sys_get_temp_dir().'/sf_allowed_envs_kernel/'.$this->environment;
+    }
+}
+
+class InnerBundle extends AbstractBundle
+{
+}
+
+class InnerBundleKernel extends Kernel
+{
+    use MicroKernelTrait {
+        getKernelParameters as public;
+    }
+
+    public function registerBundles(): iterable
+    {
+        yield new InnerBundle();
+    }
+
+    public function getCacheDir(): string
+    {
+        return sys_get_temp_dir().'/sf_inner_bundle_kernel/'.$this->environment;
     }
 }

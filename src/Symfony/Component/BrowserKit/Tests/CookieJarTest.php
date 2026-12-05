@@ -519,6 +519,9 @@ class CookieJarTest extends TestCase
         $this->assertSame(['site', 'self'], array_map(static fn (Cookie $cookie) => $cookie->getName(), $cookieJar->all()));
         $this->assertSame([], $cookieJar->allValues('https://bank.com/'));
         $this->assertSame([], $cookieJar->allValues('https://bank.com./'));
+        $this->assertTrue($cookieJar->get('self', '/', 'localhost')->isHostOnly());
+        $this->assertSame(['self' => 'value'], $cookieJar->allValues('http://localhost/'));
+        $this->assertSame([], $cookieJar->allValues('http://app.localhost/'));
     }
 
     public function testHostOnlyCookiesAreNotSentToSubdomains()

@@ -203,6 +203,12 @@ class Cookie
             }
         }
 
+        // a host can set a cookie for a public suffix that is its own name, but only for itself (RFC 6265 section 5.3)
+        if (!$hostOnly && null !== $url && !str_contains($domain = strtolower(trim($values['domain'], '.')), '.') && strtolower(rtrim($urlParts['host'], '.')) === $domain) {
+            $hostOnly = true;
+            $values['domain'] = $urlParts['host'];
+        }
+
         if (null !== $maxAge) {
             $now = time();
             // 1 is the earliest expiration time, 0 means a session cookie

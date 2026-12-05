@@ -61,6 +61,20 @@ class ScopedEventDispatcherTest extends EventDispatcherTest
         $this->assertSame(['high', 'scoped', 'low'], $called);
     }
 
+    public function testAListenerOfTheParentAddedTwiceKeepsItsOrder()
+    {
+        $dispatcher = $this->createEventDispatcher();
+        $called = [];
+        $this->parent->addListener('pre.foo', $twice = static function () use (&$called) { $called[] = 'twice'; }, 10);
+        $this->parent->addListener('pre.foo', static function () use (&$called) { $called[] = 'once'; });
+        $this->parent->addListener('pre.foo', $twice, -10);
+        $dispatcher->addListener('pre.foo', static function () use (&$called) { $called[] = 'scoped'; }, 5);
+
+        $dispatcher->dispatch(new Event(), 'pre.foo');
+
+        $this->assertSame(['twice', 'scoped', 'once', 'twice'], $called);
+    }
+
     public function testAnEventNobodyWasAddedForIsDispatchedByTheParent()
     {
         $dispatcher = $this->createEventDispatcher();

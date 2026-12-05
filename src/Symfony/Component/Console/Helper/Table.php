@@ -1044,7 +1044,7 @@ class Table
                 }
             }
 
-            $this->effectiveColumnWidths[$column] = max($lengths) + Helper::width($this->style->getCellRowContentFormat()) - 2;
+            $this->effectiveColumnWidths[$column] = max($lengths) + Helper::width($this->getColumnStyle($column)->getCellRowContentFormat()) - 2;
         }
     }
 

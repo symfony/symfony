@@ -1,6 +1,15 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `IntRangeType`, `LiteralType`, `StringRefinementType` and `ClassStringType`, builtin types that keep a more specific PHPStan type such as `int<0, 100>`, `'draft'`, `non-empty-string` or `class-string<Foo>`
+ * Add the `StringRefinement` enum, listing the string pseudo-types that `StringRefinementType` and `ClassStringType` stand for
+ * Add the `$refinements` argument to `StringTypeResolver` to resolve PHPStan types to these types instead of to plain `int`, `float` and `string`
+ * Add the `$refinements` argument to `TypeResolver::create()`, passed to the `StringTypeResolver` it creates
+ * Make `BuiltinType` non-final, and its `getTypeIdentifier()`, `isIdentifiedBy()` and `isNullable()` methods final
+
 8.2
 ---
 

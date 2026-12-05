@@ -80,7 +80,7 @@ class HttpHeaderParserTest extends TestCase
     }
 
     #[DataProvider('provideHeadersOfGrowingSize')]
-    public function testParseTimeGrowsLinearly(string $header, string $fourTimesLongerHeader, int $linkCount)
+    public function testParseTimeGrowsLinearly(string $header, string $sixteenTimesLongerHeader, int $linkCount)
     {
         $parser = new HttpHeaderParser();
         $time = static function (string $header) use ($parser): int {
@@ -94,16 +94,18 @@ class HttpHeaderParserTest extends TestCase
             return $best;
         };
 
-        self::assertCount($linkCount, $parser->parse($fourTimesLongerHeader)->getLinks());
-        self::assertLessThan(8 * $time($header), $time($fourTimesLongerHeader));
+        self::assertCount($linkCount, $parser->parse($sixteenTimesLongerHeader)->getLinks());
+
+        // 16 times more input: linear parsing takes about 16 times longer, quadratic parsing 256 times longer
+        self::assertLessThan(64 * $time($header), $time($sixteenTimesLongerHeader));
     }
 
     public static function provideHeadersOfGrowingSize(): iterable
     {
-        yield 'links' => [str_repeat('<>', 5000), str_repeat('<>', 20000), 20000];
+        yield 'links' => [str_repeat('<>', 1250), str_repeat('<>', 20000), 20000];
 
         $parameters = static fn (int $count) => '<>'.implode('', array_map(static fn ($i) => ';p'.$i, range(1, $count)));
-        yield 'parameters' => [$parameters(1000), $parameters(4000), 1];
+        yield 'parameters' => [$parameters(250), $parameters(4000), 1];
     }
 
     /**

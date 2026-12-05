@@ -784,6 +784,81 @@ class JsonCrawlerTest extends TestCase
         yield 'question mark in a filter after an index' => ['$[0, ?@.s == "?"].s', ['x==(y', '?']];
     }
 
+    #[DataProvider('provideMissingOrInvalidFilterOperands')]
+    public function testMissingOrInvalidFilterOperandIsRejected(string $path, string $message)
+    {
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage($message);
+
+        (new JsonCrawler('[{"a": 1, "b": 2}]'))->find($path);
+    }
+
+    public static function provideMissingOrInvalidFilterOperands(): iterable
+    {
+        yield 'negation without operand' => ['$[?!]', 'JSON path "!": empty expressions are not allowed'];
+        yield 'negated empty group' => ['$[?!()]', 'JSON path "()": empty expressions are not allowed'];
+        yield 'empty group' => ['$[?()]', 'JSON path "?()": empty expressions are not allowed'];
+        yield 'blank group' => ['$[?( )]', 'JSON path "?( )": empty expressions are not allowed'];
+        yield 'and without right operand' => ['$[?@.a&&]', 'JSON path "@.a&&": empty expressions are not allowed'];
+        yield 'or without left operand' => ['$[?||@.a]', 'JSON path "||@.a": empty expressions are not allowed'];
+        yield 'comparison without right operand' => ['$[?@.a==]', 'comparison operand is missing'];
+        yield 'comparison without left operand' => ['$[?==1]', 'comparison operand is missing'];
+        yield 'not-equal comparison without left operand' => ['$[?!=1]', 'comparison operand is missing'];
+        yield 'negated comparison' => ['$[?!@.a==1]', 'logical NOT operator cannot apply to a comparison'];
+        yield 'negated comparison as right operand' => ['$[?@.b || !@.a<1]', 'logical NOT operator cannot apply to a comparison'];
+        yield 'negated comparison with a parenthesis in a string' => ["\$[?!'('==@.a]", 'logical NOT operator cannot apply to a comparison'];
+        yield 'negated group as comparison operand' => ['$[?@.a==!(1)]', 'operand is not comparable'];
+        yield 'negated query as comparison operand' => ['$[?@.a==!@.b]', 'operand is not comparable'];
+        yield 'minus sign before a group' => ['$[?@.a==-(1)]', 'operand is not comparable'];
+        yield 'minus sign before a group on the left' => ['$[?-(1)==@.a]', 'operand is not comparable'];
+        yield 'string literal followed by text' => ["\$[?@.a=='x'y]", 'operand is not comparable'];
+        yield 'function call followed by text' => ['$[?@.a==length(@.a)x]', 'operand is not comparable'];
+        yield 'negated comparison next to another selector' => ['$[0,?!@.a==1]', 'logical NOT operator cannot apply to a comparison'];
+        yield 'missing operand next to another selector' => ['$[?@.a&&,0]', 'JSON path "@.a&&": empty expressions are not allowed'];
+    }
+
+    #[DataProvider('provideValidFilterOperands')]
+    public function testValidFilterOperands(string $path, array $expected)
+    {
+        $crawler = new JsonCrawler('[{"a": 1, "b": 2}, {"a": "x"}, {"b": 1}, {"a": -1}, {"a": -50}]');
+
+        $this->assertSame($expected, $crawler->find($path));
+    }
+
+    public static function provideValidFilterOperands(): iterable
+    {
+        $first = ['a' => 1, 'b' => 2];
+        $second = ['a' => 'x'];
+        $third = ['b' => 1];
+        $fourth = ['a' => -1];
+        $fifth = ['a' => -50];
+
+        yield 'negated comparison group' => ['$[?!(@.a==1)]', [$second, $third, $fourth, $fifth]];
+        yield 'negated existence' => ['$[?!@.a]', [$third]];
+        yield 'negative integer' => ['$[?@.a==-1]', [$fourth]];
+        yield 'negative number with fraction and exponent' => ['$[?@.a==-0.5e2]', [$fifth]];
+        yield 'negated function' => ["\$[?!match(@.a, 'x')]", [$first, $third, $fourth, $fifth]];
+        yield 'existence group' => ['$[?(@.a)]', [$first, $second, $fourth, $fifth]];
+        yield 'comparison and existence' => ['$[?@.a==1&&@.b]', [$first]];
+        yield 'nested existence groups' => ['$[?(((@.a)))]', [$first, $second, $fourth, $fifth]];
+    }
+
+    #[DataProvider('provideOperatorsInStringLiterals')]
+    public function testOperatorsInStringLiteralsAreNotSplit(string $path, array $expected)
+    {
+        $crawler = new JsonCrawler('[{"a": "a&&b"}, {"a": "x!=y"}, {"a": "("}]');
+
+        $this->assertSame($expected, $crawler->find($path));
+    }
+
+    public static function provideOperatorsInStringLiterals(): iterable
+    {
+        yield 'and in the left literal' => ["\$[?'a&&b'==@.a]", [['a' => 'a&&b']]];
+        yield 'not-equal in the right literal' => ["\$[?@.a=='x!=y']", [['a' => 'x!=y']]];
+        yield 'parenthesis in a literal after or' => ["\$[?@.b || '('==@.a]", [['a' => '(']]];
+        yield 'or in a negated group' => ['$[?!(@.a=="a||b")]', [['a' => 'a&&b'], ['a' => 'x!=y'], ['a' => '(']]];
+    }
+
     public function testEmptyResult()
     {
         $result = self::getBookstoreCrawler()->find('$.store.book[?(@.price > 1000)]');

@@ -24,6 +24,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Security\Core\Exception\BadCredentialsException;
 use Symfony\Component\Security\Core\User\OAuth2User;
 use Symfony\Component\Security\Http\AccessToken\AccessTokenHandlerInterface;
+use Symfony\Component\Security\Http\Authenticator\FallbackUserLoader;
 use Symfony\Component\Security\Http\Authenticator\Oidc\OidcJwks;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
@@ -208,6 +209,9 @@ final class Oauth2TokenHandler implements AccessTokenHandlerInterface
      * The JOSE checkers a signed response goes through report a refused "typ" header or a missing
      * mandatory claim with exceptions of their own, which the catch-all around the response covers
      * as it covers those of the HTTP client.
+     *
+     * The OAuth2User built from the response is a fallback: the user provider of the firewall, when
+     * there is one, loads the user instead.
      */
     public function getUserBadgeFrom(string $accessToken): UserBadge
     {
@@ -225,7 +229,7 @@ final class Oauth2TokenHandler implements AccessTokenHandlerInterface
             $this->verifyClaims($claims, $signed);
             $identifier = $this->getUserIdentifier($claims);
 
-            return new UserBadge($identifier, fn () => $this->createUser($claims), $claims);
+            return new UserBadge($identifier, new FallbackUserLoader(fn () => $this->createUser($claims)), $claims);
         } catch (\Exception $e) {
             $this->logger?->error('An error occurred on the authorization server.', [
                 'error' => $e->getMessage(),

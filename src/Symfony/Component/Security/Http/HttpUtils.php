@@ -20,7 +20,10 @@ use Symfony\Component\Routing\Generator\ConfigurableRequirementsInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\Matcher\RequestMatcherInterface;
 use Symfony\Component\Routing\Matcher\UrlMatcherInterface;
+use Symfony\Component\Routing\Route;
+use Symfony\Component\Routing\RouteCollection;
 use Symfony\Component\Routing\Router;
+use Symfony\Component\Routing\RouterInterface;
 
 /**
  * Encapsulates the logic needed to create sub-requests, redirect the user, and match URLs.
@@ -141,7 +144,7 @@ class HttpUtils
         if ('/' !== $path[0]) {
             // Shortcut if request has already been matched before
             if ($request->attributes->has('_route')) {
-                return $path === $request->attributes->get('_route') || $this->generatesRequestPath($request, $path, $request->attributes->get('_route_params', []));
+                return $path === $request->attributes->get('_route') || $this->targetsMatchedRoute($request, $path, $request->attributes->get('_route'), $request->attributes->get('_route_params', []));
             }
 
             try {
@@ -152,7 +155,7 @@ class HttpUtils
                     $parameters = $this->urlMatcher->match($request->getPathInfo());
                 }
 
-                return isset($parameters['_route']) && ($path === $parameters['_route'] || $this->generatesRequestPath($request, $path, $parameters));
+                return isset($parameters['_route']) && ($path === $parameters['_route'] || $this->targetsMatchedRoute($request, $path, $parameters['_route'], $parameters));
             } catch (MethodNotAllowedException|ResourceNotFoundException) {
                 return false;
             }
@@ -213,13 +216,13 @@ class HttpUtils
     }
 
     /**
-     * Tells whether generating the given route leads to the path of the current request.
+     * Tells whether the given route name designates the route that matched the current request.
      *
      * This makes route aliases work, since matching a request always yields the canonical route name.
      */
-    private function generatesRequestPath(Request $request, string $route, array $parameters): bool
+    private function targetsMatchedRoute(Request $request, string $route, mixed $matchedRoute, array $parameters): bool
     {
-        if (null === $this->urlGenerator) {
+        if (!$this->urlGenerator instanceof RouterInterface || !\is_string($matchedRoute)) {
             return false;
         }
 
@@ -239,6 +242,30 @@ class HttpUtils
             $generator?->setStrictRequirements($strictRequirements);
         }
 
-        return $url === $request->getBaseUrl().$request->getPathInfo();
+        if ($url !== $request->getBaseUrl().$request->getPathInfo()) {
+            return false;
+        }
+
+        // another route can have the same path, with other methods or conditions: generating a URL ignores them
+        $routes = $this->urlGenerator->getRouteCollection();
+        $locale = $parameters['_locale'] ?? $this->urlGenerator->getContext()->getParameter('_locale');
+
+        return null !== ($target = self::getRoute($routes, $matchedRoute, $locale)) && $target === self::getRoute($routes, $route, $locale);
+    }
+
+    /**
+     * Returns the route that the URL generator uses for the given name.
+     */
+    private static function getRoute(RouteCollection $routes, string $name, mixed $locale): ?Route
+    {
+        if (\is_string($locale) && '' !== $locale) {
+            do {
+                if (null !== ($route = $routes->get($name.'.'.$locale)) && $route->getDefault('_canonical_route') === $name) {
+                    return $route;
+                }
+            } while (false !== $locale = strstr($locale, '_', true));
+        }
+
+        return $routes->get($name);
     }
 }

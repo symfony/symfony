@@ -84,7 +84,7 @@ final class ResendApiTransport extends AbstractApiTransport implements RemoteTem
     {
         $formattedAddresses = [];
         foreach ($addresses as $address) {
-            $formattedAddresses[] = $this->formatAddress($address);
+            $formattedAddresses[] = $address->toString();
         }
 
         if (\count($formattedAddresses) > 50) {
@@ -99,7 +99,7 @@ final class ResendApiTransport extends AbstractApiTransport implements RemoteTem
         $template = $email instanceof RemoteTemplateEmail ? $email->getRemoteTemplate() : null;
 
         $payload = [
-            'from' => $this->formatAddress($envelope->getSender()),
+            'from' => $envelope->getSender()->toString(),
             'to' => $this->formatAddresses($this->getRecipients($email, $envelope)),
         ];
         if (null === $template || null !== $email->getSubject()) {
@@ -167,17 +167,6 @@ final class ResendApiTransport extends AbstractApiTransport implements RemoteTem
         }
 
         return $headersAndTags;
-    }
-
-    private function formatAddress(Address $address): string
-    {
-        $formattedAddress = $address->getEncodedAddress();
-
-        if ($address->getName()) {
-            $formattedAddress = $address->getName().' <'.$formattedAddress.'>';
-        }
-
-        return $formattedAddress;
     }
 
     private function getEndpoint(): ?string

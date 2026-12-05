@@ -100,13 +100,35 @@ class AccessTokenFactoryTest extends TestCase
 
         $factory->createAuthenticator($container, 'firewall1', $finalizedConfig, 'userprovider');
 
-        $this->assertTrue($container->hasDefinition('security.access_token_handler.cas'));
+        $this->assertTrue($container->hasDefinition('security.access_token_handler.firewall1'));
 
-        $arguments = $container->getDefinition('security.access_token_handler.cas')->getArguments();
+        $arguments = $container->getDefinition('security.access_token_handler.firewall1')->getArguments();
         $this->assertSame((string) $arguments[0], 'request_stack');
         $this->assertSame($arguments[1], 'https://www.example.com/cas/validate');
         $this->assertSame($arguments[2], 'cas');
         $this->assertNull($arguments[3]);
+    }
+
+    public function testCasTokenHandlerConfigurationIsNotSharedBetweenFirewalls()
+    {
+        $container = new ContainerBuilder();
+        $factory = new AccessTokenFactory($this->createTokenHandlerFactories());
+
+        $factory->createAuthenticator($container, 'firewall1', $this->processConfig([
+            'token_handler' => ['cas' => ['validation_url' => 'https://www.example.com/cas/validate', 'prefix' => 'prefix1', 'http_client' => 'http_client1']],
+        ], $factory), 'userprovider');
+        $factory->createAuthenticator($container, 'firewall2', $this->processConfig([
+            'token_handler' => ['cas' => ['validation_url' => 'https://www.example.org/cas/validate']],
+        ], $factory), 'userprovider');
+
+        $this->assertEquals(
+            [new Reference('request_stack'), 'https://www.example.com/cas/validate', 'prefix1', new Reference('http_client1')],
+            $container->getDefinition('security.access_token_handler.firewall1')->getArguments()
+        );
+        $this->assertEquals(
+            [new Reference('request_stack'), 'https://www.example.org/cas/validate', 'cas', null],
+            $container->getDefinition('security.access_token_handler.firewall2')->getArguments()
+        );
     }
 
     public function testInvalidOidcTokenHandlerConfigurationKeyMissing()

@@ -366,6 +366,39 @@ class AmpHttpClientTest extends HttpClientTestCase
         $this->assertLessThan(50, $progressCalls);
     }
 
+    public function testPushesAreRestrictedToTheOriginOfTheRequest()
+    {
+        $client = new AmpHttpClient();
+        $state = (new \ReflectionProperty($client, 'multi'))->getValue($client);
+        $handlePush = new \ReflectionMethod($state, 'handlePush');
+        $options = ['proxy' => null, 'bindto' => '0', 'local_cert' => null, 'local_pk' => null];
+        $response = static fn () => class_exists(DeferredFuture::class) ? (new DeferredFuture())->getFuture() : (new \Amp\Deferred())->promise();
+        $request = new \Amp\Http\Client\Request('https://example.com:8443/pushed');
+
+        if (class_exists(DeferredFuture::class)) {
+            // with amphp/http-client 5, the push handler waits until the pushed response is used
+            $accepted = async($handlePush->invoke(...), $state, $request, $response(), $options, 'https://example.com:8443');
+            delay(0);
+            $this->assertCount(1, $state->pushedResponses['example.com:8443']);
+            $state->pushedResponses['example.com:8443'][0][1]->complete();
+            $accepted->await();
+        } else {
+            $handlePush->invoke($state, $request, $response(), $options, 'https://example.com:8443');
+            $this->assertCount(1, $state->pushedResponses['example.com:8443']);
+        }
+        $state->pushedResponses = [];
+
+        foreach (['https://example.com/pushed', 'http://example.com:8443/pushed', 'https://example.com:8444/pushed'] as $url) {
+            try {
+                $handlePush->invoke($state, new \Amp\Http\Client\Request($url), $response(), $options, 'https://example.com:8443');
+                $this->fail(\sprintf('The push of "%s" should be rejected.', $url));
+            } catch (\Amp\CancelledException $e) {
+            }
+
+            $this->assertSame([], $state->pushedResponses);
+        }
+    }
+
     public function testProxyDoesNotReceiveTheFragment()
     {
         $this->markTestSkipped('A real proxy server would be needed.');

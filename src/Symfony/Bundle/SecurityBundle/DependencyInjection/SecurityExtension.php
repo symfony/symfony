@@ -286,8 +286,8 @@ class SecurityExtension extends Extension implements PrependExtensionInterface
             }
 
             $roles = $access['roles'];
-            if ($access['allow_if']) {
-                $roles[] = $this->createExpression($container, $access['allow_if']);
+            if (null !== $access['allow_if'] && '' !== $access['allow_if']) {
+                $roles[] = $this->createExpression($container, (string) $access['allow_if']);
             }
 
             if (!array_filter($access)) {

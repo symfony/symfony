@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add support for `AbstractNormalizer::IGNORED_ATTRIBUTES` in `ConstraintViolationListNormalizer`
+
 8.2
 ---
 

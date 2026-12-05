@@ -83,11 +83,19 @@ class AnsiColorModeTest extends TestCase
         $this->assertSame('8;5;241', AnsiColorMode::Ansi8->convertFromHexToAnsiColorCode('#666'));
     }
 
-    public function testInvalidHexCode()
+    #[DataProvider('provideInvalidHexCodes')]
+    public function testInvalidHexCode(string $hexColor)
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid "#6666" color.');
+        $this->expectExceptionMessage(\sprintf('Invalid "%s" color.', $hexColor));
 
-        AnsiColorMode::Ansi8->convertFromHexToAnsiColorCode('#6666');
+        AnsiColorMode::Ansi8->convertFromHexToAnsiColorCode($hexColor);
+    }
+
+    public static function provideInvalidHexCodes(): iterable
+    {
+        yield ['#6666'];
+        yield ['#gggggg'];
+        yield ['#12345z'];
     }
 }

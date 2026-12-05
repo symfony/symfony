@@ -56,7 +56,14 @@ class RedisReceiver implements KeepaliveReceiverInterface, MessageCountAwareInte
             return $this->get();
         }
 
-        $redisEnvelope = json_decode($message['data']['message'] ?? '', true);
+        $redisEnvelope = $message['data']['message'] ?? '';
+
+        // entries added when the PHP serializer of the Redis extension was the default hold a serialized string
+        if (\is_string($redisEnvelope) && str_starts_with($redisEnvelope, 's:') && \is_string($unserialized = @unserialize($redisEnvelope, ['allowed_classes' => false]))) {
+            $redisEnvelope = $unserialized;
+        }
+
+        $redisEnvelope = json_decode($redisEnvelope, true);
 
         if (!\is_array($redisEnvelope)) {
             $this->connection->reject($message['id']);

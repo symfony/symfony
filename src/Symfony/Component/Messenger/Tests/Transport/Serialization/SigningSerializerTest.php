@@ -896,6 +896,20 @@ class SigningSerializerTest extends TestCase
         $serializer->decode($serializer->encode(new Envelope(new DummyMessage('hello'), [new ReceivedStamp('async')])));
     }
 
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testDecodeRejectsUnsignedIncompleteObjectNamedAfterASignedType()
+    {
+        $serializer = $this->createSerializer([DummyMessage::class]);
+        // serialize() writes this object back as a DummyMessage
+        $message = 'O:22:"__PHP_Incomplete_Class":1:{s:27:"__PHP_Incomplete_Class_Name";'.serialize(DummyMessage::class).'}';
+        $body = str_replace('O:8:"stdClass":0:{}', $message, serialize(new Envelope(new \stdClass())));
+
+        $envelope = $serializer->decode(['body' => addslashes($body), 'headers' => []]);
+        $this->assertInstanceOf(MessageDecodingFailedException::class, $envelope->getMessage());
+        $this->assertSame('Could not decode Envelope: The message cannot be an instance of "__PHP_Incomplete_Class".', $envelope->getMessage()->getMessage());
+    }
+
     public function testExceptionThrownByTheInnerSerializerOfAnUnverifiedMessageIsThrownAsADecodingFailure()
     {
         $exception = new \RuntimeException('Cannot fetch the key.', 123);

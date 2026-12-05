@@ -532,6 +532,8 @@ Security
  * The `oauth2` access token handler now refuses an introspection response reporting an `exp` in the
    past, or an `nbf` or an `iat` in the future, and one whose `exp`, `nbf` or `iat` is not a number it can read as
    a timestamp
+ * The `oauth2` access token handler now lets the user provider of the firewall load the user, as the `oidc` handlers do.
+   With a user provider, an unknown subject gets a 401, and a known one is the user of the provider instead of an `OAuth2User`
  * Deprecate `ExceptionListener::register()`, `ExceptionListener::unregister()` and the `$dispatcher` argument
    of `Firewall::__construct()`. The firewall listens to `kernel.exception` itself and calls the exception
    listener of the firewall that matched the request, instead of adding that listener to the dispatcher on

@@ -25,6 +25,11 @@ final class Splitter
 {
     private const CHUNK_LENGTH = 65536;
     private const MAX_DEPTH = 512;
+    // nested collections smaller than this are read again rather than tracked
+    private const MIN_TRACKED_LENGTH = 512;
+    // 64-bit format codes are not available on 32-bit PHP
+    private const PACK_FORMAT = 8 === \PHP_INT_SIZE ? 'q2' : 'l2';
+    private const PACK_SIZE = 2 * \PHP_INT_SIZE;
     private const WHITESPACES = " \t\n\r";
     private const DELIMITERS = " \t\n\r\"{}[],:";
     private const NESTED_STRINGS_PATTERN = '/(?:[^"{}\[\]]++|"(?:[^"\\\\]++|\\\\.)*+")*+/As';
@@ -38,39 +43,67 @@ final class Splitter
     private const EXPECT_END = 7;
 
     /**
+     * @param resource   $stream
+     * @param array|null $nested what a previous split returned about the collection, to track and skip its nested collections, for internal use only
+     *
+     * @return \Iterator<int, array{0: int, 1: int, 2?: array}>|null
+     */
+    public static function splitList($stream, int $offset = 0, ?int $length = null, ?array $nested = null): ?\Iterator
+    {
+        return self::split($stream, $offset, $length, false, $nested);
+    }
+
+    /**
+     * @param resource   $stream
+     * @param array|null $nested what a previous split returned about the collection, to track and skip its nested collections, for internal use only
+     *
+     * @return \Iterator<array-key, array{0: int, 1: int, 2?: array}>|null
+     */
+    public static function splitCollection($stream, int $offset = 0, ?int $length = null, ?array $nested = null): ?\Iterator
+    {
+        return self::split($stream, $offset, $length, null, $nested);
+    }
+
+    /**
+     * @param resource   $stream
+     * @param array|null $nested what a previous split returned about the collection, to track and skip its nested collections, for internal use only
+     *
+     * @return \Iterator<string, array{0: int, 1: int, 2?: array}>|null
+     */
+    public static function splitDict($stream, int $offset = 0, ?int $length = null, ?array $nested = null): ?\Iterator
+    {
+        return self::split($stream, $offset, $length, true, $nested);
+    }
+
+    /**
+     * Tells if the keys of a valid JSON object are "0", "1", and so on, which "json_decode" turns into a list.
+     *
      * @param resource $stream
      *
-     * @return \Iterator<int, array{0: int, 1: int}>|null
+     * @internal
      */
-    public static function splitList($stream, int $offset = 0, ?int $length = null): ?\Iterator
+    public static function hasListKeys($stream, int $offset, ?int $length, array $nested): bool
     {
-        return self::split($stream, $offset, $length, false);
+        $index = 0;
+
+        try {
+            foreach (self::splitDict($stream, $offset, $length, $nested) ?? [] as $key => $boundaries) {
+                if ((string) $index++ !== $key) {
+                    return false;
+                }
+            }
+        } catch (InvalidStreamException) {
+            // unlike the splitter, "json_decode" accepts duplicated keys
+            return array_is_list(Decoder::decodeStream($stream, $offset, $length));
+        }
+
+        return true;
     }
 
     /**
      * @param resource $stream
-     *
-     * @return \Iterator<array-key, array{0: int, 1: int}>|null
      */
-    public static function splitCollection($stream, int $offset = 0, ?int $length = null): ?\Iterator
-    {
-        return self::split($stream, $offset, $length, null);
-    }
-
-    /**
-     * @param resource $stream
-     *
-     * @return \Iterator<string, array{0: int, 1: int}>|null
-     */
-    public static function splitDict($stream, int $offset = 0, ?int $length = null): ?\Iterator
-    {
-        return self::split($stream, $offset, $length, true);
-    }
-
-    /**
-     * @param resource $stream
-     */
-    private static function split($stream, int $offset, ?int $length, ?bool $dict): ?\Iterator
+    private static function split($stream, int $offset, ?int $length, ?bool $dict, ?array $nested): ?\Iterator
     {
         // non-seekable streams cannot be read twice, so their root is checked eagerly
         if (stream_get_meta_data($stream)['seekable']) {
@@ -78,11 +111,11 @@ final class Splitter
             $dict ??= '{' === $opening;
 
             if (($dict ? '{' : '[') === $opening) {
-                return self::createBoundaries($stream, $offset, $length, $dict);
+                return self::createBoundaries($stream, $offset, $length, $dict, $nested);
             }
         }
 
-        $scan = self::scan($stream, $offset, $length);
+        $scan = self::scan($stream, $offset, $length, $nested);
         $opening = $scan->current();
 
         if ('null' === $opening) {
@@ -97,19 +130,19 @@ final class Splitter
             throw new InvalidStreamException('JSON is not valid.');
         }
 
-        return self::createBoundaries($stream, $offset, $length, $dict, $scan);
+        return self::createBoundaries($stream, $offset, $length, $dict, $nested, $scan);
     }
 
     /**
-     * @param resource                                                      $stream
-     * @param \Generator<array-key|null, string|array{0: int, 1: int}>|null $scan
+     * @param resource                                                                 $stream
+     * @param \Generator<array-key|null, string|array{0: int, 1: int, 2?: array}>|null $scan
      *
-     * @return \Iterator<array-key, array{0: int, 1: int}>
+     * @return \Iterator<array-key, array{0: int, 1: int, 2?: array}>
      */
-    private static function createBoundaries($stream, int $offset, ?int $length, bool $dict, ?\Generator $scan = null): \Iterator
+    private static function createBoundaries($stream, int $offset, ?int $length, bool $dict, ?array $nested, ?\Generator $scan = null): \Iterator
     {
         if (null === $scan) {
-            $scan = self::scan($stream, $offset, $length);
+            $scan = self::scan($stream, $offset, $length, $nested);
 
             // the stream may have changed since it has been peeked
             if (($dict ? '{' : '[') !== $scan->current()) {
@@ -154,11 +187,13 @@ final class Splitter
     /**
      * Yields the root token first, then the boundaries of the root collection elements.
      *
+     * When $nested is given, the boundaries of each element come with the description of the element, see createTracker().
+     *
      * @param resource $stream
      *
-     * @return \Generator<array-key|null, string|array{0: int, 1: int}>
+     * @return \Generator<array-key|null, string|array{0: int, 1: int, 2?: array}>
      */
-    private static function scan($stream, int $offset, ?int $length): \Generator
+    private static function scan($stream, int $offset, ?int $length, ?array $nested = null): \Generator
     {
         $depth = 0;
         $expected = self::EXPECT_VALUE;
@@ -167,8 +202,10 @@ final class Splitter
         $rootToken = $rawKey = $key = null;
         $keys = $closers = [];
         $valueStart = 0;
+        $tracker = null !== $nested ? self::createTracker($nested) : null;
+        $element = [];
 
-        foreach (self::getChunks($stream, $offset, $length) as $chunkOffset => $chunk) {
+        foreach (null !== ($skipped = $tracker['skipped'] ?? null) ? self::getChunksAround($stream, $offset, $length, $skipped[0], $skipped[1]) : self::getChunks($stream, $offset, $length) as $chunkOffset => $chunk) {
             $chunkLength = \strlen($chunk);
             $i = 0;
 
@@ -299,10 +336,18 @@ final class Splitter
                         }
 
                         --$depth;
+
+                        if (null !== $tracker) {
+                            $element = self::closeCollection($tracker, $position) ?? $element;
+                        }
                     } elseif (++$depth >= self::MAX_DEPTH) {
                         throw new InvalidStreamException(\sprintf('Maximum stack depth of %d exceeded.', self::MAX_DEPTH));
                     } else {
                         $closers[] = '{' === $char ? '}' : ']';
+
+                        if (null !== $tracker) {
+                            $tracker['starts'][] = $position;
+                        }
                     }
 
                     continue;
@@ -356,6 +401,10 @@ final class Splitter
                         $depth = 2;
                         $closers = ['{' === $char ? '}' : ']'];
 
+                        if (null !== $tracker) {
+                            $tracker['starts'][] = $position;
+                        }
+
                         break;
 
                     case '}':
@@ -365,7 +414,7 @@ final class Splitter
                         }
 
                         if (self::EXPECT_SEPARATOR === $expected) {
-                            yield ($dict ? $key : null) => [$valueStart, $position - $valueStart];
+                            yield ($dict ? $key : null) => null !== $tracker ? [$valueStart, $position - $valueStart, $element] : [$valueStart, $position - $valueStart];
                         }
 
                         $depth = 0;
@@ -378,9 +427,10 @@ final class Splitter
                             throw new InvalidStreamException(\sprintf('Unexpected "%s" token.', $char));
                         }
 
-                        yield ($dict ? $key : null) => [$valueStart, $position - $valueStart];
+                        yield ($dict ? $key : null) => null !== $tracker ? [$valueStart, $position - $valueStart, $element] : [$valueStart, $position - $valueStart];
 
                         $expected = $dict ? self::EXPECT_KEY : self::EXPECT_VALUE;
+                        $element = [];
 
                         break;
 
@@ -407,6 +457,69 @@ final class Splitter
         }
     }
 
+    /**
+     * Tracks the collections nested in a split collection, so that splitting them in turn skips what was read already.
+     *
+     * A tracked collection is described by a heavy path.
+     * This path lists the largest collection nested in the tracked collection, then the largest collection nested in the previous entry, and so on.
+     * The heavy path is packed as [offset, length] entries, from the deepest to the shallowest.
+     * The description also gives the count of the entries that belong to the collection.
+     * Splitting the collection skips its shallowest entry, which is then described by the same heavy path without its last entry.
+     *
+     * Only the offsets of the open collections are kept for each level.
+     * The other values are kept only for the levels where a nested collection was closed already, so that deep collections cost little.
+     *
+     * @param array{0: string, 1: int}|array{} $nested
+     *
+     * @return array{skipped: array{0: int, 1: int, 2: string, 3: int}|null, starts: list<int>, paths: array<int, string>, lengths: array<int, int>}
+     */
+    private static function createTracker(array $nested): array
+    {
+        return ['skipped' => self::getSkippedCollection($nested), 'starts' => [], 'paths' => [], 'lengths' => []];
+    }
+
+    /**
+     * @param array{skipped: array{0: int, 1: int, 2: string, 3: int}|null, starts: list<int>, paths: array<int, string>, lengths: array<int, int>} $tracker
+     *
+     * @return array{0: string, 1: int}|null the description of the collection when it is an element of the split one
+     */
+    private static function closeCollection(array &$tracker, int $position): ?array
+    {
+        $level = \count($tracker['starts']) - 1;
+        $start = array_pop($tracker['starts']);
+        $path = $tracker['paths'][$level] ?? '';
+        unset($tracker['paths'][$level], $tracker['lengths'][$level]);
+
+        if (null !== $tracker['skipped'] && $start === $tracker['skipped'][0]) {
+            return [$tracker['skipped'][2], $tracker['skipped'][3] - 1];
+        }
+
+        if (0 === $level) {
+            return [$path, intdiv(\strlen($path), self::PACK_SIZE)];
+        }
+
+        if (($length = $position + 1 - $start) >= self::MIN_TRACKED_LENGTH && $length > ($tracker['lengths'][$level - 1] ?? 0)) {
+            $tracker['paths'][$level - 1] = $path.pack(self::PACK_FORMAT, $start, $length);
+            $tracker['lengths'][$level - 1] = $length;
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array{0: string, 1: int}|array{} $nested
+     *
+     * @return array{0: int, 1: int, 2: string, 3: int}|null the offset and the length of the collection to skip, then the heavy path and the count of its entries
+     */
+    private static function getSkippedCollection(array $nested): ?array
+    {
+        if (!($nested[1] ?? 0)) {
+            return null;
+        }
+
+        return [...array_values(unpack(self::PACK_FORMAT, $nested[0], ($nested[1] - 1) * self::PACK_SIZE)), $nested[0], $nested[1]];
+    }
+
     private static function decodeKey(string $rawKey): string
     {
         // on failure, preg_match() returns false, so the key is decoded
@@ -424,6 +537,21 @@ final class Splitter
     private static function getToken(string $chunk, int $offset): string
     {
         return substr($chunk, $offset, max(1, strcspn($chunk, self::WHITESPACES.',:{}[]', $offset + 1) + 1));
+    }
+
+    /**
+     * Reads the chunks up to the opening bracket of the skipped collection, then from its closing bracket, so that the collection looks empty.
+     *
+     * @param resource $stream
+     *
+     * @return \Generator<int, string>
+     */
+    private static function getChunksAround($stream, int $offset, ?int $length, int $skippedOffset, int $skippedLength): \Generator
+    {
+        $closing = $skippedOffset + $skippedLength - 1;
+
+        yield from self::getChunks($stream, $offset, $skippedOffset + 1 - $offset);
+        yield from self::getChunks($stream, $closing, null === $length ? null : $offset + $length - $closing);
     }
 
     /**

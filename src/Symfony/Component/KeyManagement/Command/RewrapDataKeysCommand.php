@@ -36,6 +36,8 @@ use Symfony\Contracts\Service\ServiceProviderInterface;
  *
  * The store checks each key against the binding of its row, then binds the key again under its first secret.
  * This is how the stored keys move to a new secret before an old one is removed.
+ * `--accept-v1-bindings` also accepts the binding 8.2.0 stored, {@see StoredDataKey::v1BindingFor()}, and only there.
+ * It binds again a row that a database writer forged too: run it on a trusted copy of the table if the database may have been written to.
  *
  * Both halves are bound to the context the store wraps with,
  * {@see RewrappableDataKeyStoreInterface::wrappingContextOf()}. `--accept-unbound` also accepts a key
@@ -92,6 +94,14 @@ use Symfony\Contracts\Service\ServiceProviderInterface;
 
         Every key is also bound again under the first secret of the store. To retire an
         old secret, run the command once, then remove the old secret.
+
+        The store refuses the keys bound by Symfony 8.2.0. Move them once with
+        <comment>--accept-v1-bindings</comment>:
+
+          <info>%command.invocation% --accept-v1-bindings</info>
+
+        The command binds a forged row again too. If the database may have been written to,
+        run it on a trusted copy of the table.
         HELP,
 )]
 final class RewrapDataKeysCommand
@@ -123,6 +133,8 @@ final class RewrapDataKeysCommand
         bool $dryRun = false,
         #[Option(description: 'Also accept the keys wrapped under no context, written before the store bound one')]
         bool $acceptUnbound = false,
+        #[Option(description: 'Also accept the keys bound by Symfony 8.2.0')]
+        bool $acceptV1Bindings = false,
     ): int {
         $errorIo = $io->getErrorStyle();
 
@@ -168,7 +180,7 @@ final class RewrapDataKeysCommand
 
             try {
                 if (!$dryRun) {
-                    $this->store->rewrap($row, $this->rewrap($row, $target, $keyId, $this->store->wrappingContextOf($row), $acceptUnbound), $to);
+                    $this->store->rewrap($row, $this->rewrap($row, $target, $keyId, $this->store->wrappingContextOf($row), $acceptUnbound), $to, $acceptV1Bindings);
                 }
                 ++$moved;
                 $io->writeln(\sprintf('%s %s (scope "%s") from "%s" to "%s"', $dryRun ? 'Would move' : 'Moved', $reference, $row->scope, $row->client, $to), OutputInterface::VERBOSITY_VERBOSE);

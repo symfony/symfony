@@ -113,7 +113,7 @@ final class InMemoryDataKeyStore implements RewrappableDataKeyStoreInterface
      * Rewrapping changes how the data key is protected, not the key itself, so anything already
      * encrypted with it stays valid.
      */
-    public function rewrap(StoredDataKey $row, DataKey $rewrapped, string $client): void
+    public function rewrap(StoredDataKey $row, DataKey $rewrapped, string $client, bool $acceptV1Binding = false): void
     {
         $this->clientFor($client);
         $stored = $this->rows[$row->reference] ?? null;
@@ -123,8 +123,8 @@ final class InMemoryDataKeyStore implements RewrappableDataKeyStoreInterface
         }
 
         $secrets = $this->secrets;
-        $binding = $rewrapped->use(static function (#[\SensitiveParameter] string $plaintext) use ($row, $secrets): string {
-            if (!self::isBound($row, $plaintext, $secrets)) {
+        $binding = $rewrapped->use(static function (#[\SensitiveParameter] string $plaintext) use ($row, $secrets, $acceptV1Binding): string {
+            if (!self::isBound($row, $plaintext, $secrets, $acceptV1Binding)) {
                 throw new DecryptionFailedException();
             }
 
@@ -193,9 +193,10 @@ final class InMemoryDataKeyStore implements RewrappableDataKeyStoreInterface
     /**
      * @param non-empty-list<string> $secrets
      */
-    private static function isBound(StoredDataKey $row, #[\SensitiveParameter] string $plaintext, #[\SensitiveParameter] array $secrets): bool
+    private static function isBound(StoredDataKey $row, #[\SensitiveParameter] string $plaintext, #[\SensitiveParameter] array $secrets, bool $acceptV1Binding = false): bool
     {
-        return array_any($secrets, static fn (#[\SensitiveParameter] string $secret): bool => hash_equals($row->binding, StoredDataKey::bindingFor($row->reference, $row->scope, $plaintext, $secret)));
+        return array_any($secrets, static fn (#[\SensitiveParameter] string $secret): bool => hash_equals($row->binding, StoredDataKey::bindingFor($row->reference, $row->scope, $plaintext, $secret))
+            || ($acceptV1Binding && hash_equals($row->binding, StoredDataKey::v1BindingFor($row->reference, $row->scope, $plaintext, $secret))));
     }
 
     private function newest(string $scope): ?StoredDataKey

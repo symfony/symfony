@@ -29,9 +29,15 @@ use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\Exception\BadCredentialsException;
+use Symfony\Component\Security\Core\Exception\UserNotFoundException;
+use Symfony\Component\Security\Core\User\InMemoryUser;
+use Symfony\Component\Security\Core\User\InMemoryUserProvider;
 use Symfony\Component\Security\Core\User\OAuth2User;
+use Symfony\Component\Security\Http\AccessToken\HeaderAccessTokenExtractor;
 use Symfony\Component\Security\Http\AccessToken\OAuth2\Oauth2TokenHandler;
+use Symfony\Component\Security\Http\Authenticator\AccessTokenAuthenticator;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 
 class OAuth2TokenHandlerTest extends TestCase
@@ -61,6 +67,30 @@ class OAuth2TokenHandlerTest extends TestCase
         $this->assertSame($claims, $userBadge->getAttributes());
         $this->assertInstanceOf(OAuth2User::class, $actualUser);
         $this->assertSame($claims['sub'], $actualUser->getUserIdentifier());
+    }
+
+    public function testTheUserProviderOfTheFirewallLoadsTheUser()
+    {
+        $client = new MockHttpClient([new JsonMockResponse(self::activeClaims(['sub' => 'jdoe', 'roles' => ['ROLE_ADMIN']]))]);
+        $authenticator = new AccessTokenAuthenticator(self::createHandler($client), new HeaderAccessTokenExtractor(), new InMemoryUserProvider(['jdoe' => ['roles' => ['ROLE_READER']]]));
+
+        $user = $authenticator->authenticate(Request::create('/', server: ['HTTP_AUTHORIZATION' => 'Bearer a-secret-token']))->getUser();
+
+        $this->assertInstanceOf(InMemoryUser::class, $user);
+        $this->assertSame('jdoe', $user->getUserIdentifier());
+        $this->assertSame(['ROLE_READER'], $user->getRoles());
+    }
+
+    public function testTheUserProviderOfTheFirewallRefusesAUserItDoesNotKnow()
+    {
+        $client = new MockHttpClient([new JsonMockResponse(self::activeClaims(['sub' => 'jdoe']))]);
+        $authenticator = new AccessTokenAuthenticator(self::createHandler($client), new HeaderAccessTokenExtractor(), new InMemoryUserProvider());
+
+        $passport = $authenticator->authenticate(Request::create('/', server: ['HTTP_AUTHORIZATION' => 'Bearer a-secret-token']));
+
+        $this->expectException(UserNotFoundException::class);
+
+        $passport->getUser();
     }
 
     public function testFallsBackToTheUsernameClaim()

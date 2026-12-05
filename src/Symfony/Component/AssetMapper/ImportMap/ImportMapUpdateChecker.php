@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\AssetMapper\ImportMap;
 
+use Composer\Semver\Semver;
 use Composer\Semver\VersionParser;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
@@ -33,8 +34,6 @@ class ImportMapUpdateChecker
      */
     private const NPM_FULL_PACKUMENT_ACCEPT_HEADER = 'application/json';
 
-    private const CREATED_TIME_KEY = 'created';
-    private const MODIFIED_TIME_KEY = 'modified';
     private const STABLE_STABILITY = 'stable';
     private const PRERELEASE_SEPARATOR = '-';
     private const RELEASE_AGE_MODIFIER_FORMAT = '-%d seconds';
@@ -61,11 +60,24 @@ class ImportMapUpdateChecker
     }
 
     /**
+     * @param string[]              $packages
+     * @param ImportMapUpdateTarget $target
+     *
+     * @return PackageUpdateInfo[]
+     */
+    public function getAvailableUpdates(array $packages = [] /* , ImportMapUpdateTarget $target = ImportMapUpdateTarget::MAJOR */): array
+    {
+        $target = 1 < \func_num_args() ? func_get_arg(1) : ImportMapUpdateTarget::MAJOR;
+
+        return $this->findAvailableUpdates($packages, $target);
+    }
+
+    /**
      * @param string[] $packages
      *
      * @return PackageUpdateInfo[]
      */
-    public function getAvailableUpdates(array $packages = []): array
+    private function findAvailableUpdates(array $packages, ImportMapUpdateTarget $target): array
     {
         $entries = $this->importMapConfigReader->getEntries();
         $updateInfos = [];
@@ -95,26 +107,28 @@ class ImportMapUpdateChecker
             try {
                 $metadata = json_decode($response->getContent(), true);
                 $declaredLatest = $metadata['dist-tags']['latest'] ?? null;
-                $latestVersion = $this->getLatestVersion($metadata);
+                $boundary = $this->minimumReleaseAge ? ($this->clock?->now() ?? \DateTimeImmutable::createFromTimestamp(time()))->modify(\sprintf(self::RELEASE_AGE_MODIFIER_FORMAT, $this->minimumReleaseAge)) : null;
+                $latestVersion = $this->getLatestVersion($metadata, $entry->version, $target, $boundary);
+                $latestForTarget = $boundary && ImportMapUpdateTarget::MAJOR !== $target ? $this->getLatestVersion($metadata, $entry->version, $target) : $declaredLatest;
 
-                // Under a minimum release age, a package can legitimately have no eligible
-                // version yet: report it as up to date rather than dropping it, so that
-                // "importmap:outdated" can still name the version being held back.
+                // Keep the installed version when the target or minimum release age excludes every candidate.
                 if (null === $latestVersion) {
                     if (null === $declaredLatest) {
                         continue;
                     }
 
-                    $this->logger?->warning('No stable version of package "{package}" is older than the configured minimum release age ({age} seconds).', [
-                        'package' => $entry->getPackageName(),
-                        'age' => $this->minimumReleaseAge,
-                    ]);
+                    if ($this->minimumReleaseAge) {
+                        $this->logger?->warning('No stable version of package "{package}" is older than the configured minimum release age ({age} seconds).', [
+                            'package' => $entry->getPackageName(),
+                            'age' => $this->minimumReleaseAge,
+                        ]);
+                    }
 
                     $latestVersion = $entry->version;
                 }
 
                 $updateInfo->latestVersion = $latestVersion;
-                $updateInfo->withheldVersion = $declaredLatest !== $latestVersion ? $declaredLatest : null;
+                $updateInfo->withheldVersion = $boundary && $latestForTarget !== $latestVersion ? $latestForTarget : null;
                 $updateInfo->updateType = $this->getUpdateType($updateInfo->currentVersion, $updateInfo->latestVersion);
             } catch (\Exception $e) {
                 throw new \RuntimeException(\sprintf('Unable to get latest version for package "%s".', $entry->getPackageName()), 0, $e);
@@ -125,9 +139,9 @@ class ImportMapUpdateChecker
         return $updateInfos;
     }
 
-    private function getLatestVersion(array $metadata): ?string
+    private function getLatestVersion(array $metadata, string $currentVersion, ImportMapUpdateTarget $target, ?\DateTimeImmutable $boundary = null): ?string
     {
-        if (!$this->minimumReleaseAge) {
+        if (null === $boundary && ImportMapUpdateTarget::MAJOR === $target) {
             return $metadata['dist-tags']['latest'];
         }
 
@@ -139,26 +153,36 @@ class ImportMapUpdateChecker
             return null;
         }
 
-        $boundary = ($this->clock?->now() ?? \DateTimeImmutable::createFromTimestamp(time()))->modify(\sprintf(self::RELEASE_AGE_MODIFIER_FORMAT, $this->minimumReleaseAge));
+        $constraint = match ($target) {
+            ImportMapUpdateTarget::PATCH => '~'.$currentVersion,
+            ImportMapUpdateTarget::MINOR => \sprintf('>=%s <%d.0.0', $currentVersion, 1 + (int) ltrim($currentVersion, 'v')),
+            ImportMapUpdateTarget::COMPATIBLE => '^'.$currentVersion,
+            ImportMapUpdateTarget::MAJOR => null,
+        };
 
-        // `time` records a publish timestamp for every version plus the `created`/`modified`
-        // meta keys, and also keeps unpublished versions that are absent from `versions`.
         $publishedVersions = $metadata['versions'] ?? [];
-        $times = $metadata['time'] ?? [];
-        unset($times[self::CREATED_TIME_KEY], $times[self::MODIFIED_TIME_KEY]);
-        uksort($times, version_compare(...));
+        $versions = array_keys($publishedVersions);
+        usort($versions, version_compare(...));
 
-        foreach (array_reverse($times, true) as $version => $timestamp) {
-            if (!isset($publishedVersions[$version])) {
-                continue; // unpublished/removed version, not installable
-            }
+        foreach (array_reverse($versions) as $version) {
             if (version_compare($version, $latest, '>')) {
                 continue; // never exceed the declared latest stable
             }
-            if (!$this->isStableVersion($version)) {
-                continue; // ignore prereleases (alpha/beta/rc/dev/canary/next/...)
+            if (!$this->isStableVersion($version)
+                && (null !== $boundary || !str_contains($currentVersion, self::PRERELEASE_SEPARATOR) || $this->getVersionCore($currentVersion) !== $this->getVersionCore($version))
+            ) {
+                continue;
             }
-            if (new \DateTimeImmutable($timestamp) <= $boundary) {
+
+            if (null !== $constraint && !Semver::satisfies($version, $constraint)) {
+                continue;
+            }
+
+            if (null === $boundary) {
+                return $version;
+            }
+
+            if (isset($metadata['time'][$version]) && new \DateTimeImmutable($metadata['time'][$version]) <= $boundary) {
                 return $version;
             }
         }

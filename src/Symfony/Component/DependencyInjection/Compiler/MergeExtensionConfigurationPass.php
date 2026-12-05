@@ -208,7 +208,7 @@ class MergeExtensionConfigurationPass implements CompilerPassInterface
                 continue;
             }
 
-            $forwarded = [];
+            $forwarded = $disabled = [];
             foreach ($configs as $i => $config) {
                 if (!\is_array($config)) {
                     continue;
@@ -234,7 +234,10 @@ class MergeExtensionConfigurationPass implements CompilerPassInterface
                     $alias = $node->getAttribute('alias_of');
 
                     if (!$container->hasExtension($alias)) {
-                        throw UndefinedExtensionHandler::createUndefinedAliasException($name, $key, $alias, $container);
+                        $disabled[$key] = false === ($node->normalize($container->getParameterBag()->resolveValue($config[$configKey]))['enabled'] ?? null);
+                        unset($config[$configKey]);
+
+                        continue;
                     }
 
                     if ($node->isDeprecated()) {
@@ -272,7 +275,14 @@ class MergeExtensionConfigurationPass implements CompilerPassInterface
                 $configs[$i] = $config;
             }
 
-            if (!$forwarded) {
+            // as when the configs are merged, the last value of a section decides whether it is enabled
+            foreach ($disabled as $key => $isDisabled) {
+                if (!$isDisabled) {
+                    throw UndefinedExtensionHandler::createUndefinedAliasException($name, $key, $aliases[$key]->getAttribute('alias_of'), $container);
+                }
+            }
+
+            if ($configs === $container->getExtensionConfig($name)) {
                 continue;
             }
 

@@ -542,9 +542,8 @@ class RouterTest extends TestCase
     #[DataProvider('getContainerParameterForRoute')]
     public function testCacheValidityWithContainerParameters($parameter)
     {
-        $cacheDir = tempnam(sys_get_temp_dir(), 'sf_router_');
-        unlink($cacheDir);
-        mkdir($cacheDir);
+        $cacheDir = sys_get_temp_dir().'/sf_framework-bundle_'.hash('xxh32', __FILE__);
+        @mkdir($cacheDir);
 
         try {
             $container = new Container();

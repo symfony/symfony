@@ -42,7 +42,7 @@ final class ConfigBuilderCacheWarmerTest extends TestCase
     protected function setUp(): void
     {
         $fs = new Filesystem();
-        $this->varDir = tempnam(sys_get_temp_dir(), 'sf_var_');
+        $this->varDir = sys_get_temp_dir().'/sf_framework-bundle_'.hash('xxh32', __FILE__);
         $fs->remove($this->varDir);
         $fs->mkdir($this->varDir);
     }

@@ -104,7 +104,7 @@ final class ResolveTaggedClassMapArgumentPass extends AbstractRecursivePass
         uasort($resources, static fn ($a, $b) => $b[0] <=> $a[0] ?: $a[1] <=> $b[1]);
 
         if ($constrained) {
-            $resources = PriorityTaggedServiceUtil::applyConstraints($resources, $classById, $value->getTag());
+            $resources = PriorityTaggedServiceUtil::applyConstraints($resources, $classById, $value->getTag(), $this->container);
         }
 
         $classMap = [];

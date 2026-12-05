@@ -1,0 +1,91 @@
+---------------------------------------------------------------------------
+
+by lyrixx at 2026-11-13T17:09:01Z
+
+About the tests: I think there are too many guard tests, and not enough on the actual behavior.
+
+- `testInputIsNotDisabledByDefault` only tests the getter/setter, and the two `fstat` tests already cover it.
+- `testDisableInputWhileInputIsSet` / `testSetInputWhileInputIsDisabled` check the same invariant in both directions, same for the two TTY tests: one test for each pair (or a data provider) would be enough.
+- The only two tests that check the real behavior are skipped on Windows, so the `NUL` branch is never run. A portable test where the child reads `STDIN` and gets EOF (`stream_get_contents(STDIN) === ''`) would cover it.
+- `fstat(STDIN)['mode']` only proves that stdin is a character device: `/dev/zero` or a PTY would pass too. Comparing `fstat(STDIN)['rdev']` with `stat('/dev/null')['rdev']` would pin the null device.
+
+---------------------------------------------------------------------------
+
+by lyrixx at 2026-11-13T17:10:12Z
+
+And a few remarks on the code itself:
+
+- **PTY**: `disableInput()` rejects the TTY mode but not the PTY mode. With `setPty(true)` + `disableInput()`, the child sees a terminal on stdout but not on stdin, and gets EOF right away, without any exception. It should either throw like for the TTY, or be documented and tested.
+- **Pipes**: the descriptor 0 is overridden in `Process` after the Pipes classes built it, with a `NUL` / `/dev/null` ternary that `UnixPipes` and `WindowsPipes` already encapsulate. With `inheritStdio()`, `php://stdin` is also opened on each `start()` just to be discarded. Passing the flag to the Pipes constructors (they are internal) would keep the decision in one place.
+- **No `enableInput()`**: unlike `disableOutput()` / `enableOutput()`, there is no way back, even after a clone or a `restart()`. Is that on purpose?
+- **`open_basedir`**: when `/dev/null` is outside `open_basedir`, the process fails to start (`proc_open(/dev/null): Failed to open stream: Operation not permitted`). `disableOutput()` has the same limitation, but it is worth a note in the docblock.
+- **Docblocks**: `inheritStdio()`, `isStdioInherited()` and `AbstractPipes::getInheritedStdioDescriptors()` still say stdin is inherited unless an input is set. `disableInput()` is now a second exception.
+- **Test**: `testDisableInputWhileStdioIsInherited` rebuilds inline what `Tests/InheritStdioProcess.php` already provides (autoload lookup, inner process with `inheritStdio()`). Adding an option to that script would avoid the PHP code built with `sprintf()`.
+
+---------------------------------------------------------------------------
+
+by Amoifr at 2026-11-14T07:47:22Z
+
+Thanks a lot for the thorough review, @lyrixx! All points are addressed in f6bd3aaf86d:
+
+- PTY: `disableInput()` and `setPty(true)` now throw in both directions, like the TTY mode.
+- The Pipes classes now take an `$inputDisabled` flag and build the descriptor themselves (`getInputDescriptor()`, with the null device from each class), and `php://stdin` is no longer opened for nothing.
+- Added `enableInput()`. Not on purpose, just forgotten. 🙈
+- Docblocks: an `open_basedir` note on `disableInput()`, and the disabled input is now mentioned on `inheritStdio()`, `isStdioInherited()` and `getInheritedStdioDescriptors()`.
+- Tests: the guards are now in one data provider, `rdev` is compared with `/dev/null`, there's a portable test reading EOF from STDIN, and `InheritStdioProcess.php` got a `-d` option.
+
+Note: the EOF test would also pass with an empty pipe, so it mostly proves that `NUL` opens fine on Windows. The `rdev` test is the one pinning the null device (checked by breaking the code on purpose).
+
+---------------------------------------------------------------------------
+
+by Amoifr at 2026-11-18T08:39:55Z
+
+Thanks for the approval, @lyrixx! Both points are fixed in d1f4d6d935e: the CHANGELOG now lists `enableInput()`, and its docblock says it gives back the usual standard input (a pipe, or the inherited one with `inheritStdio()`). 🙂
+
+While at it, I also fixed the `disableInput()` docblock, which claimed the process sees no input "whatever the standard input of the current process is": with `inheritStdio()`, the inherited streams win and `disableInput()` has no effect, so it now says so.
+
+---------------------------------------------------------------------------
+
+by Amoifr at 2026-11-28T19:59:17Z
+
+Thanks @nicolas-grekas, that's much simpler! I tried it as well (`['null']` in `AbstractPipes::getInputDescriptor()` when there is no input) and got the same result: 244 tests green, except `testDisableInputGivesTheNullDeviceAsStandardInput`. A few things I noticed:
+
+- `setInput('')` still gives a pipe (closed right away), so whoever relies on the current behaviour keeps a way to get it. Worth a line in the CHANGELOG, since a child that checks for a pipe will now behave differently.
+- `inheritStdio()` without input keeps inheriting STDIN, as it should.
+- `proc_open()` opens the `['null']` descriptor itself, so `open_basedir` doesn't get in the way.
+
+Happy to rework the PR that way once @lyrixx agrees: the three methods go away, and it shrinks to the descriptor change, a CHANGELOG entry and a test. 🙂
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-28T20:02:47Z
+
+No need to wait ;)
+
+---------------------------------------------------------------------------
+
+by Amoifr at 2026-11-28T20:44:08Z
+
+Done in d8c2a77449d: the three methods are gone, a process without input now gets the null device, and `setInput('')` keeps the pipe. The PR description is updated. 🙂
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-29T11:29:33Z
+
+I pushed two changes. On Windows, NUL is now opened as a file. Before PHP 8.4.28 and 8.5.13, proc_open() gives the child a null handle that it cannot inherit (php/php-src#24335). Our Windows job runs PHP 8.4.1, where a PHP child reads this invalid stdin as empty, so the tests cannot see the difference. I also added a note in UPGRADE-8.3.md.
+
+/cc @lyrixx since you preferred an opt-in on the issue, WDYT of the new default?
+
+---------------------------------------------------------------------------
+
+by lyrixx at 2026-12-03T08:22:21Z
+
+Sorry. I was on holidays.i'll check this ASAP. Thanks
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-05T14:01:10Z
+
+I rebased to fix the conflicts with #68694 and in UPGRADE-8.3.md, and added a line to the UPGRADE note. A Python script that reads its stdin with `loop.connect_read_pipe()` from asyncio now hangs until the timeout, because epoll cannot watch /dev/null. The same script hangs with `</dev/null` in a shell or as a systemd service, so I'm fine with the change.
+
+I also completed the docblock of `setInput()`, since the null device isn't used in TTY or PTY mode, or with `inheritStdio()`.

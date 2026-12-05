@@ -292,6 +292,25 @@ class HttplugClientTest extends TestCase
         $this->assertCount(1, $resultResponse->getHeaders());
     }
 
+    public function testAsyncTooManyResponseHeaders()
+    {
+        $responseHeaders = [];
+        for ($i = 0; $i <= 1000; ++$i) {
+            $responseHeaders[] = 'X-Foo-'.$i.': bar';
+        }
+
+        $client = new HttplugClient(new MockHttpClient(new MockResponse('body', ['response_headers' => $responseHeaders])));
+        $promise = $client->sendAsyncRequest($client->createRequest('GET', 'http://localhost:8057'));
+        $client->wait();
+
+        $this->assertSame(Promise::REJECTED, $promise->getState());
+
+        $this->expectException(NetworkException::class);
+        $this->expectExceptionMessage('The response has more than 1000 headers.');
+
+        $promise->wait();
+    }
+
     public function testResponseReasonPhrase()
     {
         $responseHeaders = [

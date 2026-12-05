@@ -701,7 +701,7 @@ final class PhpGenerator
             .$this->line('    }', $context)
             // duplicated keys are tolerated inside the values of unmapped keys, so the validators decide
             .$this->line('    if (\\'.Decoder::class.'::hasDuplicateKeys($stream, $offset, $length, $data)) {', $context)
-            .$this->line('        $validators['.$identifier.']($stream, $offset, $length, $data);', $context)
+            .$this->line('        $validators['.$identifier.']($stream, $offset, $length, $data, []);', $context)
             .$this->line('    }', $context)
             .$this->line('    return $denormalizers['.$identifier.']($data);', $context)
             .$this->line('};', $context);
@@ -723,7 +723,8 @@ final class PhpGenerator
         }
         $context['validators'][$node->getIdentifier()] = true;
         $accessor = '$validators['.var_export($node->getIdentifier(), true).']';
-        $php = $this->line("$accessor = static function (\$stream, \$offset, \$length, \$data) use (&\$validators) {", $context);
+        // $nested is what splitting the parent value returned about the value, so that splitting the value skips the nested collections read already
+        $php = $this->line("$accessor = static function (\$stream, \$offset, \$length, \$data, \$nested) use (&\$validators) {", $context);
         ++$context['indentation_level'];
         $children = [];
 
@@ -735,7 +736,7 @@ final class PhpGenerator
                 }
 
                 $php .= $this->line('if ('.$this->generateCompositeNodeItemCondition($child, '$data', true).') {', $context)
-                    .$this->line('    $validators['.var_export($child->getIdentifier(), true).']($stream, $offset, $length, $data);', $context)
+                    .$this->line('    $validators['.var_export($child->getIdentifier(), true).']($stream, $offset, $length, $data, $nested);', $context)
                     .$this->line('    return;', $context)
                     .$this->line('}', $context);
                 $children[] = $child;
@@ -748,17 +749,17 @@ final class PhpGenerator
                 default => 'splitCollection',
             };
             $php .= $this->line('if ('.$this->generateCollectionCondition($node->getType(), '$data').') {', $context)
-                .$this->line('    foreach (\\'.Splitter::class.'::'.$splitMethod.'($stream, $offset, $length) as $k => $v) {', $context);
+                .$this->line('    foreach (\\'.Splitter::class.'::'.$splitMethod.'($stream, $offset, $length, $nested) as $k => $v) {', $context);
             $child = $node->getItemNode();
             if ($this->isStructured($child)) {
                 // json_decode() keeps the last value of a duplicated key, so the keys of the first value can be missing
-                $php .= $this->line('        $validators['.var_export($child->getIdentifier(), true).']($stream, $v[0], $v[1], \\is_array($data) ? ($data[$k] ?? null) : ($data->{$k} ?? null));', $context);
+                $php .= $this->line('        $validators['.var_export($child->getIdentifier(), true).']($stream, $v[0], $v[1], \\is_array($data) ? ($data[$k] ?? null) : ($data->{$k} ?? null), $v[2]);', $context);
             }
             $php .= $this->line('    }', $context).$this->line('}', $context);
             $children[] = $child;
         } elseif ($node instanceof ObjectNode) {
             $php .= $this->line('if ($data instanceof \\stdClass) {', $context)
-                .$this->line('    foreach (\\'.Splitter::class.'::splitDict($stream, $offset, $length) as $k => $v) {', $context);
+                .$this->line('    foreach (\\'.Splitter::class.'::splitDict($stream, $offset, $length, $nested) as $k => $v) {', $context);
             $structured = [];
             foreach ($node->getProperties() as $name => $property) {
                 if ($this->isStructured($property['value'])) {
@@ -768,7 +769,7 @@ final class PhpGenerator
             if ($structured) {
                 $php .= $this->line('        match ($k) {', $context);
                 foreach ($structured as $name => $child) {
-                    $php .= $this->line('            '.var_export((string) $name, true).' => $validators['.var_export($child->getIdentifier(), true).']($stream, $v[0], $v[1], $data->{$k} ?? null),', $context);
+                    $php .= $this->line('            '.var_export((string) $name, true).' => $validators['.var_export($child->getIdentifier(), true).']($stream, $v[0], $v[1], $data->{$k} ?? null, $v[2]),', $context);
                     $children[] = $child;
                 }
                 $php .= $this->line('            default => null,', $context).$this->line('        };', $context);

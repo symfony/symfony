@@ -232,6 +232,10 @@ Remove the old secret after that run.
 Removing it earlier makes the keys bound under it unreadable.
 This includes changing `kernel.secret` when the store uses it.
 
+The store derives the salt of the binding from the secret.
+It refuses the keys bound by 8.2.0: run `key-management:rewrap-data-keys --accept-v1-bindings` once to bind them again.
+That run also binds again a row that a database writer forged, so use a trusted copy of the table if the database may have been written to.
+
 The table holds exactly what the store needs and nothing else:
 
 | Column | Type | Role |

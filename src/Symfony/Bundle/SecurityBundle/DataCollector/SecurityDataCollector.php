@@ -208,10 +208,8 @@ class SecurityDataCollector extends DataCollector implements LateDataCollectorIn
                 if ($this->data['impersonated'] && null !== $switchUserConfig = $firewallConfig->getSwitchUser()) {
                     $exitPath = $request->getRequestUri();
 
-                    // a leading "//" would make the path point to another host
-                    if (str_starts_with($exitPath, '//')) {
-                        $exitPath = '/%2F'.substr($exitPath, 2);
-                    }
+                    // a leading "//" or "/\", even with tabs or newlines in between, would make the path point to another host
+                    $exitPath = preg_replace(['#^/[\t\n\r]*+\K/#', '#^/[\t\n\r]*+\K\\\\#'], ['%2F', '%5C'], $exitPath);
 
                     $exitPath .= null === $request->getQueryString() ? '?' : '&';
                     $exitPath .= sprintf('%s=%s', urlencode($switchUserConfig['parameter']), SwitchUserListener::EXIT_VALUE);

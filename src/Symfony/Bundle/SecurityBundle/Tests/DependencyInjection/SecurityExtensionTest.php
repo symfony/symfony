@@ -353,6 +353,45 @@ class SecurityExtensionTest extends TestCase
         );
     }
 
+    /**
+     * @dataProvider provideFalsyAllowIf
+     */
+    public function testFalsyAllowIfIsKeptAsAnExpression($allowIf, string $expectedExpression)
+    {
+        $container = $this->getRawContainer();
+        $container->setParameter('closed', false);
+
+        $container->loadFromExtension('security', [
+            'enable_authenticator_manager' => true,
+            'providers' => [
+                'default' => ['id' => 'foo'],
+            ],
+            'firewalls' => [
+                'some_firewall' => [
+                    'pattern' => '/.*',
+                    'http_basic' => [],
+                ],
+            ],
+            'access_control' => [
+                ['path' => '/', 'allow_if' => $allowIf],
+            ],
+        ]);
+
+        $container->compile();
+        $args = $container->getDefinition('security.access_map')->getMethodCalls()[0][1];
+        $this->assertCount(1, $args[1]);
+        $this->assertSame($expectedExpression, $container->getDefinition((string) $args[1][0])->getArgument(0));
+    }
+
+    public static function provideFalsyAllowIf(): iterable
+    {
+        yield 'false' => [false, 'false'];
+        yield 'true' => [true, 'true'];
+        yield 'int 0' => [0, '0'];
+        yield 'string 0' => ['0', '0'];
+        yield 'parameter' => ['%closed%', 'false'];
+    }
+
     public function testAccessControlRuleRestrictedToGetAppliesToHeadRequests()
     {
         $container = $this->getRawContainer();

@@ -94,6 +94,9 @@ Most backends wrap a data key the way they encrypt a value.
 This is the case of `OpenSslKms`, `SodiumKms`, `SealedBoxKms`, AWS KMS, Google Cloud KMS, HashiCorp Vault Transit, KMIP and Scaleway Key Manager, and of the members of a `CompositeKms` after the first.
 To keep direct mode apart, pass an AAD to each direct `encrypt()` and `decrypt()`.
 Or use a separate master key, and name it when decrypting instead of reading it from the database.
+A `CompositeKms` decrypts under the key ids stored in its ciphertexts and ignores the key that you name.
+So only an AAD works there.
+`SealedBoxKms` accepts no AAD, so only a separate master key works there.
 `bind_wrapping_context` does the same for the keys of a data key store, where the backend accepts an AAD.
 Self-contained envelopes wrap their data key without one.
 

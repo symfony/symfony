@@ -35,6 +35,9 @@ use Symfony\Component\KeyManagement\Exception\UnsupportedOperationException;
  * Every shipped backend but Azure Key Vault unwraps through the operation that decrypts, and so does a {@see CompositeKms} for its members after the first.
  * {@see DecrypterInterface::decrypt()} then returns a wrapped data key, and {@see unwrapDataKey()} accepts a value that {@see EncrypterInterface::encrypt()} wrote.
  * Pass an AAD to direct encryption, or use a separate master key that the caller names when decrypting.
+ * A {@see CompositeKms} decrypts under the key ids stored in its ciphertexts and ignores the key that the caller names.
+ * So only an AAD works there.
+ * {@see Local\SealedBoxKms} accepts no AAD, so only a separate master key works there.
  *
  * Supported `$length` values vary by bridge.
  * HashiCorp Vault Transit accepts only 16, 32 or 64 bytes.

@@ -323,10 +323,19 @@ class RegisterListenersPass implements CompilerPassInterface
         $aliases = $keysById + $aliases;
 
         // a container alias designates the registrations of the service it points to
-        foreach ($constraints as $constraint) {
-            foreach ($constraint as $targets) {
+        foreach ($constraints as $key => $constraint) {
+            foreach ($constraint as $direction => $targets) {
                 foreach ($targets as $target) {
                     $service = false === ($i = strrpos($target, '::')) ? $target : substr($target, 0, $i);
+
+                    if (!$container->hasAlias($service)) {
+                        continue;
+                    }
+
+                    if (($alias = $container->getAlias($service))->isDeprecated() && !$container->getDefinition($listenerId = $calls[$indexes[$key]][1])->isDeprecated()) {
+                        $deprecation = $alias->getDeprecation($service);
+                        trigger_deprecation($deprecation['package'], $deprecation['version'], rtrim($deprecation['message'], '. ').'. It is being referenced by the "%s" constraint of the "%s" service.', $direction, $listenerId);
+                    }
 
                     $id = $service;
                     $seen = [];

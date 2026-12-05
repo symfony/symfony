@@ -810,6 +810,35 @@ class RegisterListenersPassTest extends TestCase
         (new RegisterListenersPass())->process($container);
     }
 
+    #[IgnoreDeprecations]
+    public function testAConstraintOnADeprecatedAliasTriggersItsDeprecation()
+    {
+        $container = new ContainerBuilder();
+        $container->register('event_dispatcher', \stdClass::class);
+        $container->register('firewall', InvokableListenerService::class)->addTag('kernel.event_listener', ['event' => 'event', 'method' => 'onEvent', 'priority' => 8]);
+        $container->setAlias('old', 'firewall')->setDeprecated('vendor/pkg', '1.0', 'The "%alias_id%" alias is deprecated.');
+        $container->register('a', InvokableListenerService::class)->addTag('kernel.event_listener', ['event' => 'event', 'method' => 'onEvent', 'before' => 'old::onEvent']);
+
+        $this->expectUserDeprecationMessage('Since vendor/pkg 1.0: The "old" alias is deprecated. It is being referenced by the "before" constraint of the "a" service.');
+
+        (new RegisterListenersPass())->process($container);
+
+        $this->assertSame([['event', 'a', 8], ['event', 'firewall', 8]], $this->getListenerCalls($container));
+    }
+
+    public function testAConstraintOfADeprecatedListenerOnADeprecatedAliasTriggersNoDeprecation()
+    {
+        $container = new ContainerBuilder();
+        $container->register('event_dispatcher', \stdClass::class);
+        $container->register('firewall', InvokableListenerService::class)->addTag('kernel.event_listener', ['event' => 'event', 'method' => 'onEvent', 'priority' => 8]);
+        $container->setAlias('old', 'firewall')->setDeprecated('vendor/pkg', '1.0', 'The "%alias_id%" alias is deprecated.');
+        $container->register('a', InvokableListenerService::class)->setDeprecated('vendor/pkg', '1.0', 'The "%service_id%" service is deprecated.')->addTag('kernel.event_listener', ['event' => 'event', 'method' => 'onEvent', 'after' => 'old']);
+
+        (new RegisterListenersPass())->process($container);
+
+        $this->assertSame([['event', 'firewall', 8], ['event', 'a', 0]], $this->getListenerCalls($container));
+    }
+
     #[RequiresMethod(ServicesBundle::class, 'build')]
     public function testAConstraintCanTargetADecoratedListener()
     {

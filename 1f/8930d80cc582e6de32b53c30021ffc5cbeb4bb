@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by KalimeroMK at 2026-12-05T15:57:35Z
+
+The "separate master key, named when decrypting" tip doesn't hold for CompositeKms: `readThroughAny()` decrypts under the key id stored in the frame and ignores the one on the outer Ciphertext, so a wrapped data key copied into a direct column still decrypts. And SealedBoxKms is listed but throws on any AAD, so only the separate key works there.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-05T16:01:10Z
+
+Good catch, thank you @KalimeroMK. PR updated: with a `CompositeKms`, only an AAD keeps direct mode apart. With `SealedBoxKms`, only a separate master key does.

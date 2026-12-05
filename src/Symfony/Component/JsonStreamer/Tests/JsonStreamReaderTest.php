@@ -160,6 +160,11 @@ class JsonStreamReaderTest extends TestCase
         }, '[true, false]', Type::iterable(Type::bool(), Type::int()));
 
         $this->assertRead($reader, function (mixed $read) {
+            $this->assertInstanceOf(\Generator::class, $read);
+            $this->assertSame([true, false], iterator_to_array($read));
+        }, '[true, false]', Type::collection(Type::object(\Traversable::class), Type::bool(), Type::int()));
+
+        $this->assertRead($reader, function (mixed $read) {
             $this->assertSame([3 => true, 7 => false], $read);
         }, '{"3": true, "7": false}', Type::array(Type::bool(), Type::int()));
 

@@ -457,7 +457,8 @@ final class PhpGenerator
         }
 
         if ($node instanceof CollectionNode) {
-            if ($decodeFromStream) {
+            // json_decode() returns arrays, while collection objects are read as generators
+            if ($decodeFromStream || $node->getType()->isIdentifiedBy(TypeIdentifier::OBJECT)) {
                 return false;
             }
 

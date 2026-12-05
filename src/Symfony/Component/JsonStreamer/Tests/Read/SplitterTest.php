@@ -61,7 +61,7 @@ class SplitterTest extends TestCase
 
         $this->assertSame([
             [1, 1, []],
-            [3, 618, [pack('q3', 17, 603, 1), 1, 3]],
+            [3, 618, [self::packEntry(17, 603, 1), 1, 3]],
             [622, 2, ['', 0, 1]],
         ], iterator_to_array(Splitter::splitList($resource, 0, null, [])));
     }
@@ -107,8 +107,8 @@ class SplitterTest extends TestCase
 
         $this->assertSame(
             // the skipped collection is described by the rest of the heavy path, which it shares
-            ['a' => [6, 6, ['', 0, 1]], 'b' => [19, 603, [pack('q3', 19, 603, 1), 0, 1]]],
-            iterator_to_array(Splitter::splitDict($resource, 0, null, [pack('q3', 19, 603, 1), 1, 2])),
+            ['a' => [6, 6, ['', 0, 1]], 'b' => [19, 603, [self::packEntry(19, 603, 1), 0, 1]]],
+            iterator_to_array(Splitter::splitDict($resource, 0, null, [self::packEntry(19, 603, 1), 1, 2])),
         );
     }
 
@@ -250,5 +250,10 @@ class SplitterTest extends TestCase
         $boundaries = null !== $boundaries ? iterator_to_array($boundaries) : null;
 
         $this->assertSame($expectedBoundaries, $boundaries);
+    }
+
+    private static function packEntry(int $offset, int $length, int $depth): string
+    {
+        return pack(8 === \PHP_INT_SIZE ? 'q3' : 'l3', $offset, $length, $depth);
     }
 }

@@ -23,6 +23,9 @@ final class Splitter
     private const NESTING_CHARS = ['{' => true, '[' => true];
     // nested collections smaller than this are read again rather than tracked
     private const MIN_TRACKED_LENGTH = 512;
+    // 64-bit format codes are not available on 32-bit PHP
+    private const PACK_FORMAT = 8 === \PHP_INT_SIZE ? 'q3' : 'l3';
+    private const PACK_SIZE = 3 * \PHP_INT_SIZE;
     private const UNNESTING_CHARS = ['}' => true, ']' => true];
 
     private static ?Lexer $lexer = null;
@@ -288,14 +291,14 @@ final class Splitter
         }
 
         if (0 === $level) {
-            return [$path, intdiv(\strlen($path), 24), $depth];
+            return [$path, intdiv(\strlen($path), self::PACK_SIZE), $depth];
         }
 
         $parent = $level - 1;
         $tracker['depths'][$parent] = max($tracker['depths'][$parent] ?? 0, $depth);
 
         if (($length = $position + 1 - $start) >= self::MIN_TRACKED_LENGTH && $length > ($tracker['lengths'][$parent] ?? 0)) {
-            $path .= pack('q3', $start, $length, $depth);
+            $path .= pack(self::PACK_FORMAT, $start, $length, $depth);
             $tracker['paths'][$parent] = $path;
             $tracker['lengths'][$parent] = $length;
         }
@@ -312,6 +315,6 @@ final class Splitter
             return null;
         }
 
-        return [...array_values(unpack('q3', $nested[0], ($nested[1] - 1) * 24)), $nested[0], $nested[1]];
+        return [...array_values(unpack(self::PACK_FORMAT, $nested[0], ($nested[1] - 1) * self::PACK_SIZE)), $nested[0], $nested[1]];
     }
 }

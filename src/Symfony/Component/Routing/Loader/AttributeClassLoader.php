@@ -121,7 +121,7 @@ abstract class AttributeClassLoader implements LoaderInterface
                 }
             }
 
-            $this->addRedirectRoutes($redirectRoutes, $collection, $routeNamesBefore, $method);
+            $this->addRedirectRoutes($redirectRoutes, $collection, $routeNamesBefore, $method, $globals['name']);
         }
         if (0 === $collection->count() && $class->hasMethod('__invoke')) {
             $globals = $this->resetGlobals();
@@ -130,7 +130,7 @@ abstract class AttributeClassLoader implements LoaderInterface
                 $fqcnAlias = true;
             }
 
-            $this->addRedirectRoutes($redirectRoutes, $collection, [], $class);
+            $this->addRedirectRoutes($redirectRoutes, $collection, [], $class, $globals['name']);
         } elseif ($class->getAttributes(RedirectFrom::class)) {
             throw new InvalidArgumentException(\sprintf('The #[RedirectFrom] attribute of class "%s" must be moved to the method that defines the route to redirect to.', $class->name));
         }
@@ -147,7 +147,7 @@ abstract class AttributeClassLoader implements LoaderInterface
 
         foreach ($redirectRoutes as [$name, $route, $context]) {
             if (null !== $collection->get($name) || null !== $collection->getAlias($name)) {
-                throw new InvalidArgumentException(\sprintf('The route name "%s" of the #[RedirectFrom] attribute on "%s" is already used.', $name, $context));
+                throw new InvalidArgumentException(\sprintf('The route name "%s" of the #[RedirectFrom] attribute on "%s" is already used. Set the "name" argument of the attribute to choose another one.', $name, $context));
             }
 
             $collection->add($name, $route);
@@ -394,7 +394,7 @@ abstract class AttributeClassLoader implements LoaderInterface
      * @param list<array{string, Route, string}> $redirectRoutes   The redirect routes to add after the other routes of the class, with their name and context
      * @param list<string>                       $routeNamesBefore The names of the routes added before the ones of the class or method
      */
-    private function addRedirectRoutes(array &$redirectRoutes, RouteCollection $collection, array $routeNamesBefore, \ReflectionClass|\ReflectionMethod $reflection): void
+    private function addRedirectRoutes(array &$redirectRoutes, RouteCollection $collection, array $routeNamesBefore, \ReflectionClass|\ReflectionMethod $reflection, string $namePrefix): void
     {
         if (!$attributes = $reflection->getAttributes(RedirectFrom::class)) {
             return;
@@ -427,7 +427,15 @@ abstract class AttributeClassLoader implements LoaderInterface
         $target = (string) key($targets);
         $options = array_intersect_key(current($targets)->getOptions(), ['utf8' => true]);
 
-        foreach ($redirects as $i => $redirect) {
+        $index = 0;
+        foreach ($redirects as $redirect) {
+            if (null !== $redirect->name) {
+                $name = $namePrefix.$redirect->name;
+            } else {
+                $name = $target.'_redirect'.($index ? '_'.$index : '');
+                ++$index;
+            }
+
             $defaults = ['_controller' => RedirectController::class.'::redirectAction', 'route' => $target] + array_filter([
                 'permanent' => $redirect->permanent,
                 'ignoreAttributes' => $redirect->ignoreAttributes,
@@ -435,7 +443,7 @@ abstract class AttributeClassLoader implements LoaderInterface
                 'keepQueryParams' => $redirect->keepQueryParams,
             ]);
 
-            $redirectRoutes[] = [$target.'_redirect'.($i ? '_'.$i : ''), $this->createRoute($redirect->path, $defaults, [], $options, '', [], [], ''), $context];
+            $redirectRoutes[] = [$name, $this->createRoute($redirect->path, $defaults, [], $options, '', [], [], ''), $context];
         }
     }
 }

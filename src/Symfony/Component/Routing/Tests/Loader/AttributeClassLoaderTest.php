@@ -51,6 +51,8 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromContr
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromInvokableController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromOnClassController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromUtf8Controller;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithDuplicateNameController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithoutRouteController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRoutePlaceholderController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRoutePlaceholderInAnotherEnvController;
@@ -551,6 +553,17 @@ class AttributeClassLoaderTest extends TestCase
         $this->assertNull($routes->get('tea_redirect')->getOption('utf8'));
     }
 
+    public function testRedirectFromWithName()
+    {
+        $routes = $this->loader->load(RedirectFromWithNameController::class);
+
+        $this->assertCount(3, $routes);
+        $this->assertSame('/articles/{slug}', $routes->get('blog_show_articles')->getPath());
+        $this->assertSame('blog_show', $routes->get('blog_show_articles')->getDefault('route'));
+        $this->assertSame('/posts/{slug}', $routes->get('blog_show_redirect')->getPath());
+        $this->assertSame('blog_show', $routes->get('blog_show_redirect')->getDefault('route'));
+    }
+
     #[DataProvider('provideInvalidRedirectFrom')]
     public function testInvalidRedirectFrom(string $class, string $message)
     {
@@ -594,7 +607,12 @@ class AttributeClassLoaderTest extends TestCase
 
         yield 'with a name used by another route' => [
             RedirectFromWithUsedNameController::class,
-            'The route name "show_redirect" of the #[RedirectFrom] attribute on "'.RedirectFromWithUsedNameController::class.'::show()" is already used.',
+            'The route name "show_redirect" of the #[RedirectFrom] attribute on "'.RedirectFromWithUsedNameController::class.'::show()" is already used. Set the "name" argument of the attribute to choose another one.',
+        ];
+
+        yield 'with a name used by another redirect' => [
+            RedirectFromWithDuplicateNameController::class,
+            'The route name "old" of the #[RedirectFrom] attribute on "'.RedirectFromWithDuplicateNameController::class.'::action()" is already used. Set the "name" argument of the attribute to choose another one.',
         ];
     }
 }

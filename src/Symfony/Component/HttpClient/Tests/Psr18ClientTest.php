@@ -133,7 +133,8 @@ class Psr18ClientTest extends TestCase
             return $best;
         };
 
-        $this->assertLessThan(8 * $time(2500), $time(10000));
+        // 16 times more values: linear conversion takes about 16 times longer, quadratic conversion 256 times longer
+        $this->assertLessThan(64 * $time(1250), $time(20000));
     }
 
     public function testTooManyResponseHeaders()

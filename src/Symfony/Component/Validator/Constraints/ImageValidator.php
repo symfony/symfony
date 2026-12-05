@@ -27,7 +27,9 @@ use Symfony\Component\Validator\Exception\UnexpectedTypeException;
  */
 class ImageValidator extends FileValidator
 {
-    private const SVG_NUMBER = '-?[0-9]*\.?[0-9]+(?:e[+-]?[0-9]+)?';
+    // Possessive quantifiers: a run of digits can be matched in one way only, so that a number
+    // followed by something unexpected is rejected without trying every split of its digits
+    private const SVG_NUMBER = '-?(?:[0-9]*+\.)?[0-9]++(?:e[+-]?[0-9]++)?';
     private const SVG_LENGTH = self::SVG_NUMBER.'(?i:px|in|cm|mm|pt|pc|q)?';
 
     public function validate(mixed $value, Constraint $constraint): void
@@ -269,15 +271,16 @@ class ImageValidator extends FileValidator
             $content = (new File($value))->getContent();
         }
 
-        if (preg_match('/<svg[^<>]+width="(?<width>'.self::SVG_LENGTH.')"[^<>]*>/', $content, $widthMatches)) {
+        // The lookaheads check once per tag that it is closed, instead of once per attribute found in it
+        if (preg_match('/<svg(?=[^<>]++>)[^<>]+width="(?<width>'.self::SVG_LENGTH.')"/', $content, $widthMatches)) {
             $width = self::convertSvgLengthToPixels($widthMatches['width']);
         }
 
-        if (preg_match('/<svg[^<>]+height="(?<height>'.self::SVG_LENGTH.')"[^<>]*>/', $content, $heightMatches)) {
+        if (preg_match('/<svg(?=[^<>]++>)[^<>]+height="(?<height>'.self::SVG_LENGTH.')"/', $content, $heightMatches)) {
             $height = self::convertSvgLengthToPixels($heightMatches['height']);
         }
 
-        if (preg_match('/<svg[^<>]+viewBox="'.self::SVG_NUMBER.' '.self::SVG_NUMBER.' (?<width>'.self::SVG_NUMBER.') (?<height>'.self::SVG_NUMBER.')"[^<>]*>/', $content, $viewBoxMatches)) {
+        if (preg_match('/<svg(?=[^<>]++>)[^<>]+viewBox="'.self::SVG_NUMBER.' '.self::SVG_NUMBER.' (?<width>'.self::SVG_NUMBER.') (?<height>'.self::SVG_NUMBER.')"/', $content, $viewBoxMatches)) {
             $width ??= self::convertSvgLengthToPixels($viewBoxMatches['width']);
             $height ??= self::convertSvgLengthToPixels($viewBoxMatches['height']);
         }

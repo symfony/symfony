@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `ExpirationStamp` and `ExpirationMiddleware` to discard a message whose deadline has passed instead of sending or handling it
+
 8.2
 ---
 

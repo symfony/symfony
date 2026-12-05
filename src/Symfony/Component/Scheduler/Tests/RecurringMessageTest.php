@@ -73,6 +73,19 @@ class RecurringMessageTest extends TestCase
         $this->assertSame($message1->getId(), (clone $message1)->getId());
         $this->assertNotSame($message1->getId(), $message2->getId());
     }
+
+    public function testCronMessageIdDependsOnTheTimezone()
+    {
+        $message = new \stdClass();
+        $paris = RecurringMessage::cron('0 9 * * *', $message, 'Europe/Paris');
+        $tokyo = RecurringMessage::cron('0 9 * * *', $message, 'Asia/Tokyo');
+
+        $this->assertSame('e78bf012', RecurringMessage::cron('0 9 * * *', $message)->getId());
+        $this->assertSame('0 9 * * *', (string) $paris->getTrigger());
+        $this->assertNotSame($paris->getId(), $tokyo->getId());
+        $this->assertNotSame($paris->withJitter()->getId(), $tokyo->withJitter()->getId());
+        $this->assertSame($paris->getId(), RecurringMessage::cron('0 9 * * *', $message, new \DateTimeZone('Europe/Paris'))->getId());
+    }
 }
 
 class DummyStringableMessage implements \Stringable

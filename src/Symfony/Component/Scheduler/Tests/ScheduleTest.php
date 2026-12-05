@@ -18,6 +18,18 @@ use Symfony\Component\Scheduler\Schedule;
 
 class ScheduleTest extends TestCase
 {
+    public function testCanAddCronMessagesWithDifferentTimezones()
+    {
+        $message = new \stdClass();
+        $paris = RecurringMessage::cron('0 9 * * *', $message, 'Europe/Paris');
+        $tokyo = RecurringMessage::cron('0 9 * * *', $message, 'Asia/Tokyo');
+        $local = RecurringMessage::cron('0 9 * * *', $message);
+
+        $schedule = (new Schedule())->add($paris, $tokyo, $local);
+
+        $this->assertSame([$paris, $tokyo, $local], $schedule->getRecurringMessages());
+    }
+
     public function testCannotAddDuplicateMessage()
     {
         $schedule = new Schedule();

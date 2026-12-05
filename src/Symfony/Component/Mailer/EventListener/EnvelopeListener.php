@@ -32,8 +32,8 @@ class EnvelopeListener implements EventSubscriberInterface
     private ?array $recipients = null;
 
     /**
-     * @param array<Address|string> $recipients
-     * @param string[]              $allowedRecipients An array of regex to match the allowed recipients
+     * @param array<Address|string|null|array<Address|string|null>> $recipients
+     * @param string[]                                              $allowedRecipients An array of regex to match the allowed recipients
      */
     public function __construct(
         Address|string|null $sender = null,
@@ -44,7 +44,14 @@ class EnvelopeListener implements EventSubscriberInterface
             $this->sender = Address::create($sender);
         }
         if (null !== $recipients) {
-            $this->recipients = Address::createArray($recipients);
+            $this->recipients = [];
+            foreach ($recipients as $recipient) {
+                foreach (\is_array($recipient) ? $recipient : [$recipient] as $address) {
+                    if (null !== $address && '' !== $address) {
+                        $this->recipients[] = Address::create($address);
+                    }
+                }
+            }
         }
     }
 

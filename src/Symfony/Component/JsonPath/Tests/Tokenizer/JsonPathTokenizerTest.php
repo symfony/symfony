@@ -58,6 +58,51 @@ class JsonPathTokenizerTest extends TestCase
                     [TokenType::Name, 'book'],
                 ],
             ],
+            'nested properties with underscore and digit' => [
+                '$._a1.b',
+                [
+                    [TokenType::Name, '_a1'],
+                    [TokenType::Name, 'b'],
+                ],
+            ],
+            'nested properties with non-ASCII characters' => [
+                '$.ä.😀.b',
+                [
+                    [TokenType::Name, 'ä'],
+                    [TokenType::Name, '😀'],
+                    [TokenType::Name, 'b'],
+                ],
+            ],
+            'nested property after wildcard' => [
+                '$.*.b',
+                [
+                    [TokenType::Name, '*'],
+                    [TokenType::Name, 'b'],
+                ],
+            ],
+            'nested properties after whitespace' => [
+                '$ .a .b',
+                [
+                    [TokenType::Name, 'a'],
+                    [TokenType::Name, 'b'],
+                ],
+            ],
+            'recursive descent after name' => [
+                '$.a..b',
+                [
+                    [TokenType::Name, 'a'],
+                    [TokenType::Recursive, '..'],
+                    [TokenType::Name, 'b'],
+                ],
+            ],
+            'recursive descent before bracket' => [
+                '$.a..[0]',
+                [
+                    [TokenType::Name, 'a'],
+                    [TokenType::Recursive, '..'],
+                    [TokenType::Bracket, '0'],
+                ],
+            ],
         ];
     }
 
@@ -255,6 +300,38 @@ class JsonPathTokenizerTest extends TestCase
         JsonPathTokenizer::tokenize(new JsonPath('$.store.'));
     }
 
+    #[DataProvider('provideBracketAfterSingleDot')]
+    public function testTokenizeThrowsExceptionForBracketAfterSingleDot(string $path, int $position)
+    {
+        $this->expectException(InvalidJsonPathException::class);
+        $this->expectExceptionMessage(\sprintf('JSONPath syntax error at position %d: a dot must be followed by a member name or a wildcard.', $position));
+
+        JsonPathTokenizer::tokenize(new JsonPath($path));
+    }
+
+    public static function provideBracketAfterSingleDot(): iterable
+    {
+        yield 'after root' => ['$.[0]', 2];
+        yield 'after name' => ['$.a.[0]', 4];
+        yield 'after descendant name' => ['$..a.["b"]', 5];
+    }
+
+    #[DataProvider('provideTrailingDescendantSegment')]
+    public function testTokenizeThrowsExceptionForTrailingDescendantSegment(string $path)
+    {
+        $this->expectException(InvalidJsonPathException::class);
+        $this->expectExceptionMessage('JSONPath syntax error: descendant segment must be followed by a selector.');
+
+        JsonPathTokenizer::tokenize(new JsonPath($path));
+    }
+
+    public static function provideTrailingDescendantSegment(): iterable
+    {
+        yield 'bald' => ['$..'];
+        yield 'after name' => ['$.a..'];
+        yield 'after bracket' => ['$[0]..'];
+    }
+
     public function testTokenizeThrowsExceptionForUnclosedBracket()
     {
         $this->expectException(InvalidJsonPathException::class);
@@ -370,7 +447,30 @@ class JsonPathTokenizerTest extends TestCase
             'at sign not allowed' => ['@test'],
             'ending control char' => ["test\xFF\xFA"],
             'dash sign' => ['-test'],
+            'wildcard followed by name' => ['*a.b'],
+            'name followed by wildcard' => ['a*.b'],
+            'dash sign in intermediate name' => ['a-b.c'],
+            'quoted intermediate name' => ["'a'.b"],
+            'quotes in intermediate name' => ["a'b'.c"],
+            'invalid name before bracket' => ['a-b[0]'],
+            'invalid name before whitespace' => ['a-b .c'],
         ];
+    }
+
+    #[DataProvider('provideWhitespaceAfterDot')]
+    public function testTokenizeThrowsExceptionForWhitespaceAfterDot(string $path, int $position)
+    {
+        $this->expectException(InvalidJsonPathException::class);
+        $this->expectExceptionMessage(\sprintf('JSONPath syntax error at position %d: whitespace is not allowed after a dot.', $position));
+
+        JsonPathTokenizer::tokenize(new JsonPath($path));
+    }
+
+    public static function provideWhitespaceAfterDot(): iterable
+    {
+        yield 'between segments' => ['$.a. .b', 4];
+        yield 'before bracket' => ['$. [0]', 2];
+        yield 'after descendant before bracket' => ['$.. [0]', 3];
     }
 
     public function testQuotedTrueFalseNullShouldNotThrow()

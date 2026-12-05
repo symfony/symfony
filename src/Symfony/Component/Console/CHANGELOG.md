@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `ChoiceQuestion::setReturnKeys()` to select whether answers return keys or values
+
 8.2
 ---
 

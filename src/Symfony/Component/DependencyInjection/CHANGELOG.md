@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Allow passing extensions to `ContainerBuilder::log()` and `Compiler::log()` and preserve compiler logs when merging containers
+
 8.2
 ---
 

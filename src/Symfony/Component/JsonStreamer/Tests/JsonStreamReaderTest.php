@@ -700,6 +700,44 @@ class JsonStreamReaderTest extends TestCase
         }, $json, Type::object(DummyWithIterable::class));
     }
 
+    #[DataProvider('throwWhenReadingValueObjectFromNonScalarDataProvider')]
+    public function testThrowWhenReadingValueObjectFromNonScalar(string $json, Type $type)
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $resource = fopen('php://temp', 'w');
+        fwrite($resource, $json);
+        rewind($resource);
+
+        foreach ([$json, $resource] as $input) {
+            try {
+                $read = $reader->read($input, $type);
+
+                // collections and objects are read lazily from streams
+                match (true) {
+                    $read instanceof \Traversable => iterator_to_array($read),
+                    $read instanceof DummyWithDateTimes => $read->immutable,
+                    default => $read,
+                };
+
+                $this->fail('An exception should have been thrown.');
+            } catch (UnexpectedValueException $e) {
+                $this->assertStringStartsWith('Unexpected "array" value for "DateTime', $e->getMessage());
+            }
+        }
+    }
+
+    /**
+     * @return iterable<array{0: string, 1: Type}>
+     */
+    public static function throwWhenReadingValueObjectFromNonScalarDataProvider(): iterable
+    {
+        yield ['[]', Type::object(\DateTimeImmutable::class)];
+        yield ['{"a": 1}', Type::object(\DateTimeImmutable::class)];
+        yield ['[[]]', Type::list(Type::object(\DateTimeImmutable::class))];
+        yield ['{"interface": [], "immutable": []}', Type::object(DummyWithDateTimes::class)];
+    }
+
     private function assertRead(JsonStreamReader $reader, mixed $readOrAssert, string $json, Type $type, array $options = []): void
     {
         $assert = \is_callable($readOrAssert, syntax_only: true) ? $readOrAssert : fn (mixed $read) => $this->assertEquals($readOrAssert, $read);

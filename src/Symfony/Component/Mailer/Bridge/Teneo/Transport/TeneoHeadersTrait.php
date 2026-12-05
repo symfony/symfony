@@ -27,7 +27,7 @@ use Symfony\Component\Mime\RawMessage;
 trait TeneoHeadersTrait
 {
     /**
-     * The longest value that keeps the "X-Metadata" header on one line of 998 bytes; the relay itself keeps up to 1000 bytes of a header value.
+     * The longest value that keeps the "X-Tag" and the "X-Metadata" header on one line of 998 bytes; the relay itself keeps up to 1000 bytes of a header value.
      */
     private const MAX_HEADER_VALUE_LENGTH = 986;
 
@@ -69,8 +69,14 @@ trait TeneoHeadersTrait
                 }
             }
 
+            $value = implode(',', $tags);
+
+            if (\strlen($value) > self::MAX_HEADER_VALUE_LENGTH) {
+                throw new TransportException(\sprintf('The Teneo tags are %d bytes as a comma-separated list, the limit is %d bytes.', \strlen($value), self::MAX_HEADER_VALUE_LENGTH));
+            }
+
             $headers->remove('X-Tag');
-            $headers->addTextHeader('X-Tag', implode(',', $tags));
+            $headers->addTextHeader('X-Tag', $value);
         }
 
         if ($metadata) {

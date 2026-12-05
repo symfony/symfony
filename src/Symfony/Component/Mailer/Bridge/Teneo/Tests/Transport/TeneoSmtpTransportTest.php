@@ -86,6 +86,33 @@ class TeneoSmtpTransportTest extends TestCase
         $this->assertSame(1, preg_match_all('/^X-Metadata/mi', $mime), 'No X-Metadata-<key> header is left.');
     }
 
+    public function testTagsOfMoreThanTheLimitAreRejected()
+    {
+        $email = $this->createEmail();
+        // 141 tags of 6 bytes and 140 commas are 986 bytes, one more byte is too long
+        for ($i = 0; $i < 140; ++$i) {
+            $email->getHeaders()->add(new TagHeader('tag'.(100 + $i)));
+        }
+        $email->getHeaders()->add(new TagHeader('tag1000'));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('987 bytes as a comma-separated list, the limit is 986 bytes');
+
+        $this->createTransport()->send($email);
+    }
+
+    public function testTagsOfExactlyTheLimitAreSent()
+    {
+        $email = $this->createEmail();
+        for ($i = 0; $i < 141; ++$i) {
+            $email->getHeaders()->add(new TagHeader('tag'.(100 + $i)));
+        }
+
+        $mime = $this->createTransport()->send($email)->toString();
+
+        $this->assertSame(1, preg_match('/^X-Tag: ([^\r\n]{986})\r$/m', $mime));
+    }
+
     public function testMetadataOfMoreThanTheLimitIsRejected()
     {
         $email = $this->createEmail();

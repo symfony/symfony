@@ -65,12 +65,13 @@ Teneo returns two fixed headers in every webhook event, `X-Tag` and
 in exactly those two headers:
 
  * all `TagHeader`s become one `X-Tag` header, joined by a comma. A tag cannot
-   contain a comma: the transport throws a `TransportException`.
+   contain a comma, and the joined list can be at most 986 bytes: the transport
+   throws a `TransportException` before sending.
  * all `MetadataHeader`s become one `X-Metadata` header that holds a JSON
    object (ASCII only). The per-key `X-Metadata-<key>` headers are not sent.
-   The JSON can be at most 986 bytes, so that the header fits on one line:
-   the transport throws a `TransportException` before sending when it is
-   longer.
+   The JSON can be at most 986 bytes as well, so that each header fits on
+   one line: the transport throws a `TransportException` before sending when
+   it is longer.
 
 A message without tags and metadata is sent as it is, and the `Email` you pass
 is never changed, so it can be sent again.

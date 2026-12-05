@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\JsonStreamer\Exception\ExceptionInterface;
 use Symfony\Component\JsonStreamer\Exception\NotEncodableValueException;
 use Symfony\Component\JsonStreamer\JsonStreamReader;
 use Symfony\Component\JsonStreamer\JsonStreamWriter;
@@ -33,6 +34,8 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDateTimes;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDictValueTransformer;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDollarNamedProperties;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithGenerics;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithInvalidGenerics;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithInvalidTypeAliasImport;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithList;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithNameAttributes;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithNestedArray;
@@ -50,6 +53,8 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithSpecialCharacte
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithStaticProperty;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithSyntheticProperties;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithUnionProperties;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithUnresolvableType;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithUnresolvableValueTransformerType;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithValueTransformerAttributes;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithVirtualProperties;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummy;
@@ -905,6 +910,29 @@ class JsonStreamWriterTest extends TestCase
         );
 
         $this->assertSame('CACHED', (string) $writer->write(true, Type::bool()));
+    }
+
+    /**
+     * @param class-string $className
+     */
+    #[DataProvider('throwWhenTypesCannotBeResolvedDataProvider')]
+    public function testThrowWhenTypesCannotBeResolvedOnWrite(string $className, string $message)
+    {
+        $this->expectException(ExceptionInterface::class);
+        $this->expectExceptionMessage($message);
+
+        (string) JsonStreamWriter::create([], $this->streamWritersDir)->write(new $className(), Type::object($className));
+    }
+
+    /**
+     * @return iterable<array{0: class-string, 1: string}>
+     */
+    public static function throwWhenTypesCannotBeResolvedDataProvider(): iterable
+    {
+        yield [DummyWithUnresolvableType::class, \sprintf('"%s::$value"', DummyWithUnresolvableType::class)];
+        yield [DummyWithInvalidGenerics::class, \sprintf('but 0 templates are defined in "%s"', ClassicDummy::class)];
+        yield [DummyWithUnresolvableValueTransformerType::class, \sprintf('"%s::$value"', DummyWithUnresolvableValueTransformerType::class)];
+        yield [DummyWithInvalidTypeAliasImport::class, \sprintf('"%s"', DummyWithInvalidTypeAliasImport::class)];
     }
 
     /**

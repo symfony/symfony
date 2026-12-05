@@ -16,6 +16,7 @@ use Symfony\Component\JsonStreamer\CacheWarmer\StreamerCacheWarmer;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoader;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\ClassicDummy;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithNameAttributes;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithUnresolvableType;
 use Symfony\Component\TypeInfo\TypeResolver\TypeResolver;
 
 class StreamerCacheWarmerTest extends TestCase
@@ -62,6 +63,17 @@ class StreamerCacheWarmerTest extends TestCase
             \sprintf('%s/3d6bea319060b50305c349746ac6cabc.json.php', $this->streamReadersDir),
             \sprintf('%s/3d6bea319060b50305c349746ac6cabc.json.stream.php', $this->streamReadersDir),
         ], glob($this->streamReadersDir.'/*'));
+    }
+
+    public function testWarmUpSkipsTypesThatCannotBeResolved()
+    {
+        $this->cacheWarmer([
+            DummyWithUnresolvableType::class => ['object' => true, 'list' => false],
+            ClassicDummy::class => ['object' => true, 'list' => false],
+        ])->warmUp('useless');
+
+        $this->assertCount(1, glob($this->streamWritersDir.'/*'));
+        $this->assertCount(2, glob($this->streamReadersDir.'/*'));
     }
 
     /**

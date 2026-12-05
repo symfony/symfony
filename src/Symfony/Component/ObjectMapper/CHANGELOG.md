@@ -1,6 +1,12 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Resolve a concrete subclass when mapping to an abstract class or an interface
+ * Make `ReverseClassObjectMapperMetadataFactory` apply `#[Map(source: ...)]` attributes to the subclasses of their source class
+
 8.2
 ---
 

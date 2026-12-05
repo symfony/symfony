@@ -52,13 +52,18 @@ class NoSuspiciousCharactersValidator extends ConstraintValidator
      * Matches the default ignorable code points that restriction levels let through as part of the Common script:
      * zero-width spaces, word joiner, invisible operators, bidirectional embeddings, overrides and isolates, deprecated,
      * shorthand and musical format characters, tag characters, and the code points reserved for such characters.
+     * Also matches the Hangul fillers and the deprecated Khmer inherent vowels, as restriction levels allow them next to
+     * Latin letters.
      *
-     * Tag characters are skipped in the flags of England, Scotland and Wales. Soft hyphens, direction marks, joiners and
-     * variation selectors are not matched, as some scripts and emoji need them.
+     * Tag characters are skipped in the flags of England, Scotland and Wales. Hangul choseong and jungseong fillers are
+     * skipped when they are part of a syllable. Soft hyphens, direction marks, joiners, variation selectors and the
+     * Mongolian vowel separator are not matched, as some scripts and emoji need them.
      */
     private const INVISIBLE_CHARACTERS = '/
         \x{1F3F4}\x{E0067}\x{E0062}(?:\x{E0065}\x{E006E}\x{E0067}|\x{E0073}\x{E0063}\x{E0074}|\x{E0077}\x{E006C}\x{E0073})\x{E007F}(*SKIP)(*FAIL)
-        | [\x{200B}\x{202A}-\x{202E}\x{2060}-\x{206F}\x{FEFF}\x{FFF0}-\x{FFF8}\x{1BCA0}-\x{1BCA3}\x{1D173}-\x{1D17A}\x{E0000}-\x{E00FF}\x{E01F0}-\x{E0FFF}]
+        | [\x{17B4}\x{17B5}\x{200B}\x{202A}-\x{202E}\x{2060}-\x{206F}\x{3164}\x{FEFF}\x{FFA0}\x{FFF0}-\x{FFF8}\x{1BCA0}-\x{1BCA3}\x{1D173}-\x{1D17A}\x{E0000}-\x{E00FF}\x{E01F0}-\x{E0FFF}]
+        | \x{115F}(?![\x{1161}-\x{11A7}\x{D7B0}-\x{D7C6}]|\x{1160}[\x{11A8}-\x{11FF}\x{D7CB}-\x{D7FB}])
+        | (?<![\x{1100}-\x{115F}\x{A960}-\x{A97C}])\x{1160}
     /xu';
 
     /**

@@ -74,6 +74,12 @@ class PhpSerializer implements SerializerInterface, MessageTypeAwareSerializerIn
             $envelope = $envelope->withoutStampsOfType(NonSendableStampInterface::class);
 
             if ($envelope->getMessage() instanceof \__PHP_Incomplete_Class) {
+                // a missing class makes unserialize() throw unless incomplete classes are accepted, so the body itself names this class,
+                // and serialize() would write the message back under the class held by its "__PHP_Incomplete_Class_Name" property
+                if (!$this->acceptPhpIncompleteClass) {
+                    throw new InvalidArgumentException('The message cannot be an instance of "__PHP_Incomplete_Class".');
+                }
+
                 $envelope = $envelope->with(new MessageDecodingFailedStamp());
             }
         } catch (\Throwable $e) {

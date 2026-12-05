@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Show a hint about global options after the command synopsis when rendering an error
+
 8.2
 ---
 

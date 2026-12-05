@@ -88,9 +88,12 @@ final class ScopedEventDispatcher extends EventDispatcher
         }
 
         $this->merged[$eventName] = true;
+        $priority = \PHP_INT_MAX;
 
         foreach ($this->dispatcher->getListeners($eventName) as $listener) {
-            parent::addListener($eventName, $listener, $this->dispatcher->getListenerPriority($eventName, $listener) ?? 0);
+            // Capping keeps the order of the wrapped dispatcher when a listener was added twice with different priorities
+            $priority = min($priority, $this->dispatcher->getListenerPriority($eventName, $listener) ?? 0);
+            parent::addListener($eventName, $listener, $priority);
         }
     }
 }

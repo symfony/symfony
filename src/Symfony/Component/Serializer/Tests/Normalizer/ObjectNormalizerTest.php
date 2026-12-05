@@ -1870,6 +1870,43 @@ class ObjectNormalizerTest extends TestCase
         $this->assertSame(['a'], $object->categories);
     }
 
+    /**
+     * @dataProvider provideExcludedCollections
+     */
+    public function testExcludedCollectionCannotBeWrittenThroughAnotherNameOfItsAdder(string $class, string $key, array $context)
+    {
+        $normalizer = new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()));
+
+        $object = $normalizer->denormalize([$key => ['ROLE_ADMIN']], $class, null, $context);
+
+        $this->assertSame(['ROLE_USER'], $object->getCollection());
+    }
+
+    public static function provideExcludedCollections(): iterable
+    {
+        yield 'groups' => [ObjectWithGroupedCollection::class, 'role', ['groups' => ['user']]];
+        yield 'ignored attributes' => [ObjectWithGroupedCollection::class, 'role', ['ignored_attributes' => ['roles']]];
+        yield 'ignore' => [ObjectWithIgnoredCollection::class, 'role', []];
+        yield 'irregular plural' => [ObjectWithGroupedPeople::class, 'persons', ['groups' => ['user']]];
+        yield 'property named after the adder' => [ObjectWithRoleAndRoles::class, 'role', ['groups' => ['user']]];
+    }
+
+    public function testCollectionCanBeWrittenThroughAnotherNameOfItsAdderWhenNoneIsExcluded()
+    {
+        $normalizer = new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()));
+
+        $object = $normalizer->denormalize(['role' => ['ROLE_ADMIN']], ObjectWithGroupedCollection::class, null, ['groups' => ['user', 'admin']]);
+        $this->assertSame(['ROLE_USER', 'ROLE_ADMIN'], $object->getCollection());
+
+        // the name the adder is made of doesn't own the collection
+        $object = $normalizer->denormalize(['roles' => ['ROLE_ADMIN']], ObjectWithGroupedCollection::class, null, ['groups' => ['admin']]);
+        $this->assertSame(['ROLE_USER', 'ROLE_ADMIN'], $object->getCollection());
+
+        // a name that isn't a property doesn't own the collection of the property
+        $object = $normalizer->denormalize(['people' => ['ROLE_ADMIN']], ObjectWithGroupedPeople::class, null, ['groups' => ['admin']]);
+        $this->assertSame(['ROLE_USER', 'ROLE_ADMIN'], $object->getCollection());
+    }
+
     public function testMetadataIsAppliedToTheRightValue()
     {
         $obj = new ObjectWithMetadata();
@@ -2922,4 +2959,131 @@ class DiscriminatorWithIgnoredAttribute
 class DiscriminatorWithoutIgnoredAttribute
 {
     public string $bar = 'bar';
+}
+
+class ObjectWithGroupedCollection
+{
+    #[Groups(['admin'])]
+    private $roles = ['ROLE_USER'];
+
+    #[Groups(['user'])]
+    public function getRole(): string
+    {
+        return $this->roles[0];
+    }
+
+    #[Groups(['admin'])]
+    public function getRoles(): array
+    {
+        return $this->roles;
+    }
+
+    public function addRole(string $role): void
+    {
+        $this->roles[] = $role;
+    }
+
+    public function removeRole(string $role): void
+    {
+    }
+
+    public function getCollection(): array
+    {
+        return $this->roles;
+    }
+}
+
+class ObjectWithIgnoredCollection
+{
+    #[Ignore]
+    private $roles = ['ROLE_USER'];
+
+    public function getRole(): string
+    {
+        return $this->roles[0];
+    }
+
+    #[Ignore]
+    public function getRoles(): array
+    {
+        return $this->roles;
+    }
+
+    public function addRole(string $role): void
+    {
+        $this->roles[] = $role;
+    }
+
+    public function removeRole(string $role): void
+    {
+    }
+
+    #[Ignore]
+    public function getCollection(): array
+    {
+        return $this->roles;
+    }
+}
+
+class ObjectWithGroupedPeople
+{
+    #[Groups(['admin'])]
+    private $people = ['ROLE_USER'];
+
+    #[Groups(['user'])]
+    public function getPersons(): array
+    {
+        return $this->people;
+    }
+
+    #[Groups(['admin'])]
+    public function getPeople(): array
+    {
+        return $this->people;
+    }
+
+    public function addPerson(string $person): void
+    {
+        $this->people[] = $person;
+    }
+
+    public function removePerson(string $person): void
+    {
+    }
+
+    #[Ignore]
+    public function getCollection(): array
+    {
+        return $this->people;
+    }
+}
+
+class ObjectWithRoleAndRoles
+{
+    #[Groups(['user'])]
+    public $role = 'ROLE_USER';
+
+    #[Groups(['admin'])]
+    private $roles = ['ROLE_USER'];
+
+    #[Groups(['admin'])]
+    public function getRoles(): array
+    {
+        return $this->roles;
+    }
+
+    public function addRole(string $role): void
+    {
+        $this->roles[] = $role;
+    }
+
+    public function removeRole(string $role): void
+    {
+    }
+
+    #[Ignore]
+    public function getCollection(): array
+    {
+        return $this->roles;
+    }
 }

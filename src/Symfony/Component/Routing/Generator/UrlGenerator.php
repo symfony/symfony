@@ -108,8 +108,9 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
 
         if (null !== $locale) {
             do {
-                $route = $this->routes->get($name.'.'.$locale);
-                if ($route && ($route->getDefault('_canonical_route') === $name || $this->routes->getAlias($name.'.'.$locale))) {
+                $localizedRoute = $this->routes->get($name.'.'.$locale);
+                if ($localizedRoute && ($localizedRoute->getDefault('_canonical_route') === $name || ($this->routes->getAlias($name.'.'.$locale) && $localizedRoute->getDefault('_locale') === $locale))) {
+                    $route = $localizedRoute;
                     break;
                 }
             } while (false !== $locale = strstr($locale, '_', true));

@@ -26,6 +26,7 @@ use Symfony\Component\Serializer\Tests\Fixtures\Attributes\AbstractDummyThirdChi
 use Symfony\Component\Serializer\Tests\Fixtures\Attributes\AccessorishGetters;
 use Symfony\Component\Serializer\Tests\Fixtures\Attributes\BadAttributeDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\Attributes\BadMethodContextDummy;
+use Symfony\Component\Serializer\Tests\Fixtures\Attributes\ContextClassDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\Attributes\ContextDummyParent;
 use Symfony\Component\Serializer\Tests\Fixtures\Attributes\ContextDummyPromotedProperties;
 use Symfony\Component\Serializer\Tests\Fixtures\Attributes\Entity45016;
@@ -219,6 +220,34 @@ class AttributeLoaderTest extends TestCase
         self::assertSame(['a', 'b'], $attributesMetadata['foo']->getGroups());
         self::assertSame(['a', 'c', 'd'], $attributesMetadata['bar']->getGroups());
         self::assertSame(['a'], $attributesMetadata['baz']->getGroups());
+    }
+
+    public function testLoadContextsOnClass()
+    {
+        $classMetadata = new ClassMetadata(ContextClassDummy::class);
+        $this->loader->loadClassMetadata($classMetadata);
+
+        $attributesMetadata = $classMetadata->getAttributesMetadata();
+
+        self::assertSame([
+            '*' => ['foo' => 'value'],
+            'a' => ['foo' => 'value_for_group_a'],
+            'b' => ['bar' => 'value_for_group_b'],
+        ], $attributesMetadata['foo']->getNormalizationContexts());
+        self::assertSame([
+            '*' => ['foo' => 'value'],
+            'a' => ['foo' => 'value_for_group_a'],
+        ], $attributesMetadata['foo']->getDenormalizationContexts());
+
+        self::assertSame([
+            '*' => ['foo' => 'value'],
+            'a' => ['foo' => 'property_value_for_group_a'],
+            'b' => ['bar' => 'value_for_group_b'],
+        ], $attributesMetadata['bar']->getNormalizationContexts());
+        self::assertSame([
+            '*' => ['foo' => 'value'],
+            'a' => ['foo' => 'property_value_for_group_a'],
+        ], $attributesMetadata['bar']->getDenormalizationContexts());
     }
 
     public function testLoadWithInvalidAttribute()

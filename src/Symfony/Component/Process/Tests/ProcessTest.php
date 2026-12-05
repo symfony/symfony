@@ -1155,6 +1155,22 @@ class ProcessTest extends TestCase
         $this->assertFalse($p->isOutputDisabled());
     }
 
+    public function testDisableOutputWithOpenBasedir()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('Windows opens the null device as a file, which open_basedir restricts.');
+        }
+
+        if (\ini_get('open_basedir')) {
+            $this->markTestSkipped('Cannot test when open_basedir is set');
+        }
+
+        $process = new Process([\PHP_BINARY, '-d', 'open_basedir='.\dirname(__DIR__), __DIR__.'/Fixtures/disabled_output_open_basedir.php']);
+        $process->run();
+
+        $this->assertSame('0', $process->getOutput(), $process->getErrorOutput());
+    }
+
     public function testDisableOutputWhileRunningThrowsException()
     {
         $p = $this->getProcessForCode('sleep(39);');

@@ -50,7 +50,7 @@ class SymfonyQuestionHelper extends QuestionHelper
                 $default = explode(',', $default);
 
                 foreach ($default as $key => $value) {
-                    $default[$key] = $choices[trim($value)];
+                    $default[$key] = $choices[trim($value)] ?? trim($value);
                 }
 
                 $text = \sprintf(' <info>%s</info> [<comment>%s</comment>]:', $text, OutputFormatter::escapeTrailingBackslash(implode(', ', $default)));

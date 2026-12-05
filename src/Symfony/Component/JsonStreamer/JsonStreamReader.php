@@ -83,7 +83,7 @@ final class JsonStreamReader implements StreamReaderInterface
      */
     public static function create(array $transformers = [], ?string $streamReadersDir = null): self
     {
-        $streamReadersDir ??= sys_get_temp_dir().'/json_streamer/read';
+        $streamReadersDir ??= sys_get_temp_dir().'/json_streamer_'.hash('xxh128', __DIR__).'/read';
         $transformers += [
             \DateTimeInterface::class => new DateTimeValueObjectTransformer(),
             \DateInterval::class => new DateIntervalValueObjectTransformer(),

@@ -1188,7 +1188,7 @@ class Configuration implements ConfigurationInterface
                                 ->ifArray()
                                 ->then(static function ($values) {
                                     foreach ($values as $k => $v) {
-                                        if (isset($v['service'])) {
+                                        if (isset($v['service']) || \is_array($v['services'] ?? null)) {
                                             continue;
                                         }
 
@@ -2296,13 +2296,14 @@ class Configuration implements ConfigurationInterface
                         ->beforeNormalization()
                             ->ifArray()
                             ->then(static function ($v) {
+                                $isList = array_is_list($v);
                                 $list = [];
                                 foreach ($v as $key => $val) {
                                     if (is_numeric($val)) {
                                         $list[] = ['code' => $val];
                                     } elseif (\is_array($val)) {
                                         if (isset($val['code']) || isset($val['methods'])) {
-                                            $list[] = $val;
+                                            $list[] = $isList ? $val : $val + ['code' => $key];
                                         } else {
                                             $list[] = ['code' => $key, 'methods' => $val];
                                         }

@@ -284,9 +284,18 @@ class DumperTest extends TestCase
 
     public function testDumpNullAsEmptyWhenInInlineSequence()
     {
-        $expected = "foo: \nqux: [foo, , bar]\n";
+        $expected = "foo: \nqux: [foo, null, bar]\n";
 
         $this->assertSame($expected, $this->dumper->dump(['foo' => null, 'qux' => ['foo', null, 'bar']], 1, flags: Yaml::DUMP_NULL_AS_EMPTY));
+    }
+
+    public function testDumpNullAsEmptyKeepsTrailingNullInInlineSequence()
+    {
+        $data = ['foo' => [null], 'bar' => ['foo', null], 'baz' => [null, 'foo', null]];
+        $expected = "foo: [null]\nbar: [foo, null]\nbaz: [null, foo, null]\n";
+
+        $this->assertSame($expected, $yaml = $this->dumper->dump($data, 1, 0, Yaml::DUMP_NULL_AS_EMPTY));
+        $this->assertSame($data, $this->parser->parse($yaml));
     }
 
     public function testDumpNullAsEmptyAtRoot()

@@ -19,8 +19,9 @@ use PHPStan\PhpDocParser\Parser\PhpDocParser;
 use PHPStan\PhpDocParser\Parser\TokenIterator;
 use PHPStan\PhpDocParser\Parser\TypeParser;
 use PHPStan\PhpDocParser\ParserConfig;
+use Symfony\Component\JsonStreamer\Exception\InvalidArgumentException;
+use Symfony\Component\JsonStreamer\Exception\UnsupportedException;
 use Symfony\Component\TypeInfo\Exception\ExceptionInterface;
-use Symfony\Component\TypeInfo\Exception\InvalidArgumentException;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\ArrayShapeType;
 use Symfony\Component\TypeInfo\Type\BuiltinType;
@@ -58,19 +59,24 @@ final class GenericTypePropertyMetadataLoader implements PropertyMetadataLoaderI
     public function load(string $className, array $options = [], array $context = []): array
     {
         $result = $this->decorated->load($className, $options, $context);
-        $classVariableTypes = $this->getClassVariableTypes($className, $context['original_type']);
 
-        foreach ($result as &$metadata) {
-            $variableTypes = [];
+        try {
+            $classVariableTypes = $this->getClassVariableTypes($className, $context['original_type']);
 
-            if ($classVariableTypes) {
-                // template names are the ones of the class that declares the property
-                $name = $metadata->getName();
-                $declaringClassName = null !== $name && property_exists($className, $name) ? (new \ReflectionProperty($className, $name))->class : (new \ReflectionClass($className))->name;
-                $variableTypes = $classVariableTypes[$declaringClassName] ?? [];
+            foreach ($result as &$metadata) {
+                $variableTypes = [];
+
+                if ($classVariableTypes) {
+                    // template names are the ones of the class that declares the property
+                    $name = $metadata->getName();
+                    $declaringClassName = null !== $name && property_exists($className, $name) ? (new \ReflectionProperty($className, $name))->class : (new \ReflectionClass($className))->name;
+                    $variableTypes = $classVariableTypes[$declaringClassName] ?? [];
+                }
+
+                $metadata = $metadata->withType($this->replaceVariableTypes($metadata->getType(), $variableTypes));
             }
-
-            $metadata = $metadata->withType($this->replaceVariableTypes($metadata->getType(), $variableTypes));
+        } catch (ExceptionInterface $e) {
+            throw new UnsupportedException(\sprintf('Cannot resolve the generic types of "%s": %s', $className, $e->getMessage()), 0, $e);
         }
 
         return $result;

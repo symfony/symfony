@@ -56,6 +56,7 @@ use Symfony\Component\Serializer\Serializer;
 use Symfony\Component\Serializer\SerializerInterface;
 use Symfony\Component\Serializer\Tests\Fixtures\Attributes\GroupDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\Attributes\GroupDummyWithIsPrefixedProperty;
+use Symfony\Component\Serializer\Tests\Fixtures\Attributes\MaxDepthDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\CircularReferenceDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\DummyFirstChildQuux;
 use Symfony\Component\Serializer\Tests\Fixtures\DummyPrivatePropertyWithoutGetter;
@@ -792,6 +793,34 @@ class ObjectNormalizerTest extends TestCase
         $normalizer->setSerializer($serializer);
 
         return $normalizer;
+    }
+
+    public function testMaxDepthHandlerInDefaultContext()
+    {
+        $level1 = new MaxDepthDummy();
+        $level1->bar = 'level1';
+
+        $level2 = new MaxDepthDummy();
+        $level2->bar = 'level2';
+        $level1->child = $level2;
+
+        $level3 = new MaxDepthDummy();
+        $level3->bar = 'level3';
+        $level2->child = $level3;
+
+        $level4 = new MaxDepthDummy();
+        $level4->bar = 'level4';
+        $level3->child = $level4;
+
+        $normalizer = new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()), null, null, null, null, null, [
+            AbstractObjectNormalizer::ENABLE_MAX_DEPTH => true,
+            AbstractObjectNormalizer::MAX_DEPTH_HANDLER => static fn ($object, $parentObject, $attributeName) => 'bar' === $attributeName ? 'handler' : null,
+        ]);
+        new Serializer([$normalizer]);
+
+        $result = $normalizer->normalize($level1);
+
+        $this->assertSame('handler', $result['child']['child']['child']['bar']);
     }
 
     // object to populate

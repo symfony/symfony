@@ -239,7 +239,7 @@ class GraphvizDumper extends Dumper
     {
         $aliases = [];
         foreach ($this->container->getAliases() as $alias => $origin) {
-            if ($id == $origin) {
+            if ($id === (string) $origin) {
                 $aliases[] = $alias;
             }
         }

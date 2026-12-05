@@ -90,6 +90,10 @@ class AddScheduleMessengerPass implements CompilerPassInterface
                     if ('' === $commandName = array_shift($aliases)) {
                         $commandName = array_shift($aliases) ?? '';
                     }
+                    // a name set in configure() or in the constructor is only known once the command is instantiated
+                    if ('' === $commandName) {
+                        throw new InvalidArgumentException(\sprintf('Tag "scheduler.task" on service "%s" cannot resolve the name of the command to run: add a "command" attribute to its "console.command" tag, or an #[AsCommand] attribute to "%s".', $serviceId, $serviceDefinition->getClass()));
+                    }
                     if (\is_array($arguments = $tagAttributes['arguments'] ?? '')) {
                         $input = (string) new ArrayInput(['command' => $commandName, ...$arguments]);
                     } else {

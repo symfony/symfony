@@ -95,6 +95,46 @@ class EsmtpTransportTest extends TestCase
         $transport->send($message);
     }
 
+    public function testMissingSmtpUtf8WhenServerRejectsEhlo()
+    {
+        $stream = new DummyStream();
+        $transport = new HeloOnlyEsmtpTransport('localhost', 0, null, null, null, $stream);
+
+        $message = new Email();
+        $message->from('info@dømi.fo');
+        $message->addTo('dømi@dømi.fo');
+        $message->text('.');
+
+        $this->expectException(InvalidArgumentException::class);
+        $transport->send($message);
+    }
+
+    public function testCapabilitiesAreResetWhenServerRejectsEhloOnReconnect()
+    {
+        $stream = new DummyStream();
+        $transport = new SmtpUtf8ThenHeloOnlyEsmtpTransport('localhost', 0, null, null, null, $stream);
+
+        $message = new Email();
+        $message->from('info@dømi.fo');
+        $message->addTo('dømi@dømi.fo');
+        $message->text('.');
+
+        $transport->send($message);
+        $this->assertContains("MAIL FROM:<info@xn--dmi-0na.fo> SMTPUTF8\r\n", $stream->getCommands());
+
+        $transport->stop();
+        $transport->rejectEhlo = true;
+        $stream->clearCommands();
+
+        try {
+            $transport->send($message);
+            $this->fail('An InvalidArgumentException should have been thrown.');
+        } catch (InvalidArgumentException) {
+        }
+
+        $this->assertSame(["HELO [127.0.0.1]\r\n"], $stream->getCommands());
+    }
+
     public function testSmtpUtf8FallbackToIDN()
     {
         $stream = new DummyStream();
@@ -403,6 +443,24 @@ class HeloOnlyEsmtpTransport extends EsmtpTransport
         }
 
         return parent::executeCommand($command, $codes);
+    }
+}
+
+class SmtpUtf8ThenHeloOnlyEsmtpTransport extends EsmtpTransport
+{
+    public bool $rejectEhlo = false;
+
+    public function executeCommand(string $command, array $codes): string
+    {
+        if (!str_starts_with($command, 'EHLO ')) {
+            return parent::executeCommand($command, $codes);
+        }
+
+        if ($this->rejectEhlo) {
+            throw new UnexpectedResponseException('Expected response code "250" but got code "502", with message "502 5.5.2 Command not implemented".', 502);
+        }
+
+        return parent::executeCommand($command, $codes)."250 SMTPUTF8\r\n";
     }
 }
 

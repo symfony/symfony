@@ -9,14 +9,15 @@ return static function (mixed $data, \Psr\Container\ContainerInterface $transfor
             throw new \Symfony\Component\JsonStreamer\Exception\NotEncodableValueException('Maximum stack depth exceeded');
         }
         $prefix1 = '';
+        $property1 = $data->self;
         yield "{";
-        if (null === $data->self && ($options['include_null_properties'] ?? false)) {
+        if (null === $property1 && ($options['include_null_properties'] ?? false)) {
             yield "{$prefix1}\"self\":null";
             $prefix1 = ',';
         }
-        if (null !== $data->self) {
+        if (null !== $property1) {
             yield "{$prefix1}\"self\":";
-            yield from $generators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithCollections']($data->self, $depth + 1);
+            yield from $generators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithCollections']($property1, $depth + 1);
             $prefix1 = ',';
         }
         yield "{$prefix1}\"mixed\":";
@@ -34,29 +35,31 @@ return static function (mixed $data, \Psr\Container\ContainerInterface $transfor
         }
         yield $encoded;
         unset($encoded);
-        if (null === $data->dict && ($options['include_null_properties'] ?? false)) {
+        $property1 = $data->dict;
+        if (null === $property1 && ($options['include_null_properties'] ?? false)) {
             yield "{$prefix1}\"dict\":null";
         }
-        if (null !== $data->dict) {
+        if (null !== $property1) {
             yield "{$prefix1}\"dict\":";
-            $encoded = \json_encode(\array_is_list($dict = $data->dict) ? (object) $dict : $dict, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, \max(1, 511 - $depth));
+            $encoded = \json_encode(\array_is_list($dict = $property1) ? (object) $dict : $dict, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, \max(1, 511 - $depth));
             if ($depth >= 511 && ('[' === $encoded[0] || '{' === $encoded[0])) {
                 throw new \Symfony\Component\JsonStreamer\Exception\NotEncodableValueException('Maximum stack depth exceeded');
             }
             yield $encoded;
             unset($encoded);
         }
-        if (null === $data->listOfDicts && ($options['include_null_properties'] ?? false)) {
+        $property1 = $data->listOfDicts;
+        if (null === $property1 && ($options['include_null_properties'] ?? false)) {
             yield "{$prefix1}\"listOfDicts\":null";
         }
-        if (null !== $data->listOfDicts) {
+        if (null !== $property1) {
             yield "{$prefix1}\"listOfDicts\":";
             if ($depth + 1 >= 512) {
                 throw new \Symfony\Component\JsonStreamer\Exception\NotEncodableValueException('Maximum stack depth exceeded');
             }
             yield "[";
             $prefix2 = '';
-            foreach ($data->listOfDicts as $value1) {
+            foreach ($property1 as $value1) {
                 $encoded = \json_encode($value1, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_FORCE_OBJECT, \max(1, 510 - $depth));
                 if ($depth >= 510 && ('[' === $encoded[0] || '{' === $encoded[0])) {
                     throw new \Symfony\Component\JsonStreamer\Exception\NotEncodableValueException('Maximum stack depth exceeded');
@@ -68,17 +71,18 @@ return static function (mixed $data, \Psr\Container\ContainerInterface $transfor
             }
             yield "]";
         }
-        if (null === $data->listsOfObjects && ($options['include_null_properties'] ?? false)) {
+        $property1 = $data->listsOfObjects;
+        if (null === $property1 && ($options['include_null_properties'] ?? false)) {
             yield "{$prefix1}\"listsOfObjects\":null";
         }
-        if (null !== $data->listsOfObjects) {
+        if (null !== $property1) {
             yield "{$prefix1}\"listsOfObjects\":";
             if ($depth + 1 >= 512) {
                 throw new \Symfony\Component\JsonStreamer\Exception\NotEncodableValueException('Maximum stack depth exceeded');
             }
             yield "[";
             $prefix2 = '';
-            foreach ($data->listsOfObjects as $value1) {
+            foreach ($property1 as $value1) {
                 if ($depth + 2 >= 512) {
                     throw new \Symfony\Component\JsonStreamer\Exception\NotEncodableValueException('Maximum stack depth exceeded');
                 }

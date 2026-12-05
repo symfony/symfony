@@ -44,8 +44,19 @@ class WeekType extends AbstractType
             // so we need to handle the cascade setting here
             $emptyData = $builder->getEmptyData() ?: [];
 
-            $yearOptions['empty_data'] = $emptyData['year'] ?? '';
-            $weekOptions['empty_data'] = $emptyData['week'] ?? '';
+            if ($emptyData instanceof \Closure) {
+                $lazyEmptyData = static fn ($option) => static function (FormInterface $form) use ($emptyData, $option) {
+                    $emptyData = $emptyData($form->getParent());
+
+                    return $emptyData[$option] ?? '';
+                };
+
+                $yearOptions['empty_data'] = $lazyEmptyData('year');
+                $weekOptions['empty_data'] = $lazyEmptyData('week');
+            } else {
+                $yearOptions['empty_data'] = $emptyData['year'] ?? '';
+                $weekOptions['empty_data'] = $emptyData['week'] ?? '';
+            }
 
             if (isset($options['invalid_message'])) {
                 $yearOptions['invalid_message'] = $options['invalid_message'];

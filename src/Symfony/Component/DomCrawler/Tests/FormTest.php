@@ -805,6 +805,18 @@ class FormTest extends TestCase
                 '/foo?bar=bar&foo=foo',
             ],
             [
+                'inserts the form values before the fragment',
+                '<form action="/foo#section?details"><input type="text" name="foo" value="foo" /><input type="submit" /></form>',
+                [],
+                '/foo?foo=foo#section?details',
+            ],
+            [
+                'preserves the fragment when merging the form values with an existing query',
+                '<form action="/foo?bar=bar#section"><input type="text" name="foo" value="foo" /><input type="submit" /></form>',
+                [],
+                '/foo?bar=bar&foo=foo#section',
+            ],
+            [
                 'replaces query values with the form values',
                 '<form action="/foo?bar=bar"><input type="text" name="bar" value="foo" /><input type="submit" /></form>',
                 [],

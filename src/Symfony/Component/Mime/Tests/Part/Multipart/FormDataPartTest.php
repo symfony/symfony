@@ -50,6 +50,27 @@ class FormDataPartTest extends TestCase
         $this->assertEquals([$t, $b, $c], $f->getParts());
     }
 
+    public function testReusedDataPartKeepsBothFieldNames()
+    {
+        $file = new DataPart('contents', 'scan.pdf');
+        $form = new FormDataPart(['front' => $file, 'back' => $file]);
+
+        $body = $form->bodyToString();
+
+        $this->assertStringContainsString("Content-Disposition: form-data; name=\"front\"; filename=\"scan.pdf\"\r\n\r\ncontents\r\n", $body);
+        $this->assertStringContainsString("Content-Disposition: form-data; name=\"back\"; filename=\"scan.pdf\"\r\n\r\ncontents\r\n", $body);
+    }
+
+    public function testGivenPartsAreNotModified()
+    {
+        $file = new DataPart("\x00\xff", 'scan.bin');
+        $expected = $file->toString();
+
+        (new FormDataPart(['front' => $file]))->bodyToString();
+
+        $this->assertSame($expected, $file->toString());
+    }
+
     public function testNestedArrayParts()
     {
         $p1 = new TextPart('content', 'utf-8', 'plain', '8bit');

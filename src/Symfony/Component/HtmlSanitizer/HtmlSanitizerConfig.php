@@ -168,7 +168,8 @@ class HtmlSanitizerConfig
 
         foreach (W3CReference::BODY_ELEMENTS as $element => $isSafe) {
             if ($isSafe) {
-                $clone = $clone->allowElement($element, $attributes);
+                // usemap finds an image map by its name, and browsers expose no named property for map elements
+                $clone = $clone->allowElement($element, 'map' === $element ? [...$attributes, 'name'] : $attributes);
             }
         }
 

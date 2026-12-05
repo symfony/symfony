@@ -20,7 +20,7 @@
         "composer-runtime-api": ">=2.1",
         "symfony/config": "^7.4|^8.0",
         "symfony/dependency-injection": "^7.4|^8.0",
-        "symfony/twig-bridge": "^7.4|^8.0",
+        "symfony/twig-bridge": "^7.4.26|~8.1.14|^8.2.1",
         "symfony/http-foundation": "^7.4|^8.0",
         "symfony/http-kernel": "^7.4|^8.0"
     },

@@ -175,6 +175,55 @@ class GlobResourceTest extends TestCase
         $this->assertFalse($resource->isFresh(0));
     }
 
+    public function testIsFreshWithGlobstarDetectsNewNestedFile()
+    {
+        $workspace = sys_get_temp_dir().'/sf_glob_'.bin2hex(random_bytes(4));
+        $dir = $workspace.'/src';
+        mkdir($dir.'/Module/Domain', 0o777, true);
+        mkdir($dir.'/Module/Controller/Admin', 0o777, true);
+        touch($dir.'/Module/Domain/Model.php');
+        touch($dir.'/Module/Controller/Admin/FooController.php');
+
+        try {
+            $resource = new GlobResource($dir, '/**/Controller/**/*Controller.php', false);
+            $prefix = str_replace('\\', '/', $resource->getPrefix());
+            $paths = array_map(static fn ($path) => str_replace('\\', '/', $path), array_keys(iterator_to_array($resource)));
+
+            $this->assertSame([$prefix.'/Module/Controller/Admin/FooController.php'], $paths);
+            $this->assertTrue($resource->isFresh(0));
+
+            touch($dir.'/Module/Domain/OtherModel.php');
+            $this->assertTrue($resource->isFresh(0));
+
+            mkdir($dir.'/Module/Domain/Controller');
+            touch($dir.'/Module/Domain/Controller/BarController.php');
+            $this->assertFalse($resource->isFresh(0));
+        } finally {
+            (new Filesystem())->remove($workspace);
+        }
+    }
+
+    public function testGlobstarFollowsSymlinkedDirectories()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('Symlinks to directories need the "Create symbolic links" privilege on Windows.');
+        }
+
+        $workspace = sys_get_temp_dir().'/sf_glob_'.bin2hex(random_bytes(4));
+        mkdir($workspace.'/src/Module', 0o777, true);
+        mkdir($workspace.'/Linked/Controller', 0o777, true);
+        touch($workspace.'/Linked/Controller/FooController.php');
+        symlink($workspace.'/Linked', $workspace.'/src/Module/Linked');
+
+        try {
+            $resource = new GlobResource($workspace.'/src', '/**/Controller/**/*Controller.php', false);
+
+            $this->assertSame([$resource->getPrefix().'/Module/Linked/Controller/FooController.php'], array_keys(iterator_to_array($resource)));
+        } finally {
+            (new Filesystem())->remove($workspace);
+        }
+    }
+
     public function testBraceFallback()
     {
         $dir = \dirname(__DIR__).\DIRECTORY_SEPARATOR.'Fixtures';

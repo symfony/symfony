@@ -17,6 +17,7 @@ use Symfony\Component\Config\Resource\ReflectionClassResource;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoaderInterface;
 use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\Type\CollectionType;
 use Symfony\Component\TypeInfo\Type\GenericType;
 use Symfony\Component\TypeInfo\Type\ObjectType;
 
@@ -83,23 +84,30 @@ final class StreamerDumper
     {
         $context['original_type'] ??= $type;
 
-        foreach ($type->traverse() as $t) {
-            if ($t instanceof ObjectType) {
-                if (isset($classNames[$className = $t->getClassName()])) {
-                    continue;
-                }
+        // streamers iterate collections, they never read the properties of a collection class
+        if ($type instanceof CollectionType) {
+            $classNames += $this->getResourceClassNames($type->getCollectionKeyType(), $classNames, $context);
 
-                $classNames[$className] = $className;
+            return $classNames + $this->getResourceClassNames($type->getCollectionValueType(), $classNames, $context);
+        }
 
-                foreach ($this->propertyMetadataLoader->load($className, [], $context) as $property) {
-                    $classNames += $this->getResourceClassNames($property->getType(), $classNames, $context);
-                }
+        if ($type instanceof ObjectType && !isset($classNames[$className = $type->getClassName()])) {
+            $classNames[$className] = $className;
+
+            foreach ($this->propertyMetadataLoader->load($className, [], $context) as $property) {
+                $classNames += $this->getResourceClassNames($property->getType(), $classNames, $context);
             }
+        }
 
-            if ($t instanceof GenericType) {
-                foreach ($t->getVariableTypes() as $variableType) {
-                    $classNames += $this->getResourceClassNames($variableType, $classNames, $context);
-                }
+        if ($type instanceof GenericType) {
+            foreach ($type->getVariableTypes() as $variableType) {
+                $classNames += $this->getResourceClassNames($variableType, $classNames, $context);
+            }
+        }
+
+        foreach ($type->traverse() as $t) {
+            if ($t !== $type) {
+                $classNames += $this->getResourceClassNames($t, $classNames, $context);
             }
         }
 

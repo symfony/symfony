@@ -1,0 +1,4 @@
+Symfony\Component\Serializer\Tests\OrderWithFileMappedAddress:
+    attributes:
+        address:
+            unwrapped_prefix: 'address_'

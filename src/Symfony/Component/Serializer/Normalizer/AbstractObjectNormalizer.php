@@ -62,11 +62,6 @@ use Symfony\Component\TypeInfo\TypeResolver\StringTypeResolver;
 abstract class AbstractObjectNormalizer extends AbstractNormalizer
 {
     /**
-     * Maps serialized child keys to flat input keys on the parent during denormalization.
-     */
-    public const FLAT_FIELD_MAP = 'flat_field_map';
-
-    /**
      * Set to true to respect the max depth metadata on fields.
      */
     public const ENABLE_MAX_DEPTH = 'enable_max_depth';
@@ -197,7 +192,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             return $this->handleCircularReference($data, $format, $context);
         }
 
-        $normalizedData = [];
+        $normalizedData = $unwrappedKeys = [];
         $stack = [];
         $attributeContexts = [];
         $attributes = $this->getAttributes($data, $format, $context);
@@ -249,7 +244,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
 
             if (!$this->serializer instanceof NormalizerInterface) {
                 if (null === $attributeValue || \is_scalar($attributeValue)) {
-                    $this->updateData($normalizedData, $attribute, $attributeValue, $class, $format, $context, $attributeContext, $attributesMetadata, $groups);
+                    $this->updateData($normalizedData, $unwrappedKeys, $attribute, $attributeValue, $class, $format, $context, $attributeContext, $attributesMetadata, $groups);
                     continue;
                 }
                 throw new LogicException(\sprintf('Cannot normalize attribute "%s" because the injected serializer is not a normalizer.', $attribute));
@@ -257,7 +252,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
 
             $childContext = $this->createChildContext($attributeContext, $attribute, $format);
 
-            $this->updateData($normalizedData, $attribute, $this->serializer->normalize($attributeValue, $format, $childContext), $class, $format, $context, $attributeContext, $attributesMetadata, $groups);
+            $this->updateData($normalizedData, $unwrappedKeys, $attribute, $this->serializer->normalize($attributeValue, $format, $childContext), $class, $format, $context, $attributeContext, $attributesMetadata, $groups);
         }
 
         $preserveEmptyObjects = $context[self::PRESERVE_EMPTY_OBJECTS] ?? $this->defaultContext[self::PRESERVE_EMPTY_OBJECTS] ?? false;
@@ -441,7 +436,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             $allowedAttributes = array_diff($allowedAttributes, array_keys($excludedTypeProperties));
         }
 
-        $normalizedData = $this->foldFlatFields($normalizedData, $mappedClass, $allowedAttributes, $format, $context);
+        $normalizedData = $this->wrapPrefixedFields($normalizedData, $mappedClass, $allowedAttributes, $format, $context);
         $originalNormalizedData = $normalizedData;
         $object = $this->instantiateObject($normalizedData, $mappedClass, $context, new \ReflectionClass($mappedClass), $allowedAttributes, $format);
         unset($context['template_types']);
@@ -1373,9 +1368,31 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
     /**
      * Sets an attribute and apply the name converter if necessary.
      */
-    private function updateData(array &$data, string $attribute, mixed $attributeValue, string $class, ?string $format, array $context, array $attributeContext, ?array $attributesMetadata, array $groups): void
+    private function updateData(array &$data, array &$unwrappedKeys, string $attribute, mixed $attributeValue, string $class, ?string $format, array $context, array $attributeContext, ?array $attributesMetadata, array $groups): void
     {
         if (null === $attributeValue && ($attributeContext[self::SKIP_NULL_VALUES] ?? $this->defaultContext[self::SKIP_NULL_VALUES] ?? false)) {
+            return;
+        }
+
+        if (($metadata = $attributesMetadata[$attribute] ?? null) instanceof AttributeMetadata && null !== $prefix = $metadata->getUnwrappedPrefix()) {
+            if (null === $attributeValue) {
+                return;
+            }
+
+            if (!\is_array($attributeValue)) {
+                throw new LogicException(\sprintf('Unwrapped property "%s::%s" must normalize to an array.', $class, $attribute));
+            }
+
+            foreach ($attributeValue as $key => $value) {
+                $key = $prefix.$key;
+                if (\array_key_exists($key, $data)) {
+                    throw new LogicException(\sprintf('The unwrapped field "%s" is already populated.', $key));
+                }
+
+                $data[$key] = $value;
+                $unwrappedKeys[$key] = true;
+            }
+
             return;
         }
 
@@ -1403,6 +1420,10 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 }
             }
             $attribute = $this->nameConverter->normalize($attribute, $class, $format, $nameContext);
+        }
+
+        if (isset($unwrappedKeys[$attribute])) {
+            throw new LogicException(\sprintf('The unwrapped field "%s" is already populated.', $attribute));
         }
 
         $data[$attribute] = $attributeValue;
@@ -1529,6 +1550,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         unset($context['not_normalizable_value_exceptions']); // grows with every collected error
         unset($context['debug_trace_id']); // unique per call when the serializer is traced
         unset($context['deserialization_path']); // differs for each item of a collection
+        unset($context['_unwrapped_properties'], $context['_unwrapped_path']);
 
         try {
             return hash('xxh128', $format.serialize([
@@ -1568,16 +1590,15 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         return $properties;
     }
 
-    private function foldFlatFields(array $data, string $class, array|bool $allowedAttributes, ?string $format, array $context): array
+    private function wrapPrefixedFields(array $data, string $class, array|bool $allowedAttributes, ?string $format, array &$context): array
     {
         if (!$this->classMetadataFactory?->hasMetadataFor($class)) {
             return $data;
         }
 
-        $groups = $this->getGroups($context);
         $folded = $consumed = [];
         foreach ($this->classMetadataFactory->getMetadataFor($class)->getAttributesMetadata() as $name => $metadata) {
-            if (!$metadata->getDenormalizationContexts() || null === $fields = $metadata->getDenormalizationContextForGroups($groups)[self::FLAT_FIELD_MAP] ?? null) {
+            if (!$metadata instanceof AttributeMetadata || null === $prefix = $metadata->getUnwrappedPrefix()) {
                 continue;
             }
 
@@ -1590,18 +1611,15 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 continue;
             }
 
-            if (!\is_array($fields)) {
-                throw new InvalidArgumentException(\sprintf('The "%s" context option for "%s::%s" must be an array of serialized child keys mapped to input keys.', self::FLAT_FIELD_MAP, $class, $name));
-            }
+            foreach ($data as $inputKey => $value) {
+                if (\is_string($inputKey) && str_starts_with($inputKey, $prefix) && $inputKey !== $prefix) {
+                    if (isset($consumed[$inputKey])) {
+                        throw new LogicException(\sprintf('Input field "%s" matches more than one unwrapped property of "%s".', $inputKey, $class));
+                    }
 
-            foreach ($fields as $childKey => $inputKey) {
-                if (!\is_string($childKey) || '' === $childKey || !\is_string($inputKey) || '' === $inputKey) {
-                    throw new InvalidArgumentException(\sprintf('The "%s" context option for "%s::%s" must map non-empty string keys to non-empty string keys.', self::FLAT_FIELD_MAP, $class, $name));
-                }
-
-                if (\array_key_exists($inputKey, $data)) {
-                    $folded[$key][$childKey] = $data[$inputKey];
+                    $folded[$key][substr($inputKey, \strlen($prefix))] = $value;
                     $consumed[$inputKey] = true;
+                    $context['_unwrapped_properties'][$name] = [$prefix, $format];
                 }
             }
         }

@@ -13,11 +13,13 @@ namespace Symfony\Component\AssetMapper\Command;
 
 use Symfony\Component\AssetMapper\ImportMap\ImportMapEntry;
 use Symfony\Component\AssetMapper\ImportMap\ImportMapManager;
+use Symfony\Component\AssetMapper\ImportMap\ImportMapUpdateTarget;
 use Symfony\Component\AssetMapper\ImportMap\ImportMapVersionChecker;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
@@ -40,15 +42,28 @@ final class ImportMapUpdateCommand extends Command
     {
         $this
             ->addArgument('packages', InputArgument::IS_ARRAY | InputArgument::OPTIONAL, 'List of packages\' names')
+            ->addOption('target', null, InputOption::VALUE_REQUIRED, 'Allowed updates: patch, minor, major or compatible (defaults to major until Symfony 9.0)', null, array_column(ImportMapUpdateTarget::cases(), 'value'))
             ->setHelp(<<<'EOT'
-                The <info>%command.name%</info> command will update all from the 3rd part packages
-                in <comment>importmap.php</comment> to their latest version, including downloaded packages.
+                The <info>%command.name%</info> command updates third-party packages in <comment>importmap.php</comment>.
 
-                   <info>%command.invocation%</info>
+                    <info>%command.invocation% --target=compatible</info>
 
                 Or specific packages only:
 
-                    <info>%command.invocation% <packages></info>
+                    <info>%command.invocation% --target=patch <packages></info>
+
+                The target controls which versions can be selected:
+
+                  * <comment>patch</comment>: patch releases within the installed minor version;
+                  * <comment>minor</comment>: minor and patch releases within the installed major version;
+                  * <comment>major</comment>: the latest version, including major releases;
+                  * <comment>compatible</comment>: releases allowed by a Composer-style caret constraint based on the installed version.
+
+                For example, <comment>compatible</comment> allows 1.x updates for 1.2.3, 0.2.x updates for 0.2.3, and keeps 0.0.3 at that version.
+                The minimum release age applies to every target.
+
+                Omitting <comment>--target</comment> is deprecated.
+                It defaults to <comment>major</comment> until Symfony 9.0, when it will default to <comment>compatible</comment>.
                 EOT
             )
         ;
@@ -57,9 +72,10 @@ final class ImportMapUpdateCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $packages = $input->getArgument('packages');
+        $target = $this->parseTarget($input->getOption('target'));
 
         $io = new SymfonyStyle($input, $output);
-        $updatedPackages = $this->importMapManager->update($packages);
+        $updatedPackages = $this->importMapManager->update($packages, $target);
 
         $this->renderVersionProblems($this->importMapVersionChecker, $output);
 
@@ -74,5 +90,16 @@ final class ImportMapUpdateCommand extends Command
         }
 
         return Command::SUCCESS;
+    }
+
+    private function parseTarget(?string $target): ImportMapUpdateTarget
+    {
+        if (null === $target) {
+            trigger_deprecation('symfony/asset-mapper', '8.3', 'Not passing the "--target" option to the "importmap:update" command is deprecated. Its default will change from "major" to "compatible" in Symfony 9.0.');
+
+            return ImportMapUpdateTarget::MAJOR;
+        }
+
+        return ImportMapUpdateTarget::tryFrom($target) ?? throw new \InvalidArgumentException(\sprintf('Invalid update target "%s". Expected "patch", "minor", "major" or "compatible".', $target));
     }
 }

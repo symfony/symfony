@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-06T12:38:34Z
+
+Thanks @pcbeingused33. I pushed two changes. UID properties now also work when the DTO has an `#[Ask]` property or an `#[Interact]` method. Before, the DTO built for these interactions got the raw string. And `InputFile` properties had the same issue on 8.1, so I fixed them too. That puts `$inputFileResolver` before `$uidResolver` in the constructor, at the same position as on 8.2.

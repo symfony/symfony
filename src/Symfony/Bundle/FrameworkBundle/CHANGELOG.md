@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Run the `configure_container` callback before bundles boot and support it in `KernelTestCase::bootKernel()`
+
 8.2
 ---
 

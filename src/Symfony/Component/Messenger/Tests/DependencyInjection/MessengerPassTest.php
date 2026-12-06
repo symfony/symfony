@@ -274,7 +274,21 @@ class MessengerPassTest extends TestCase
         $this->assertHandlerDescriptor($container, $handlerDescriptionMapping, DummyMessage::class, ['handler_a', 'handler_b'], [['alias' => 'handler_a'], ['alias' => 'handler_b']]);
     }
 
-    public function testHandlersOfTheSameClassHandlingDifferentMessagesAreNotAliased()
+    public function testHandlersOfTheSameClassHandlingDifferentMessagesAreAliased()
+    {
+        $container = $this->getContainerBuilder($busId = 'message_bus');
+        $container->register('handler_a', DummyHandler::class)->addTag('messenger.message_handler', ['handles' => DummyMessage::class]);
+        $container->register('handler_b', DummyHandler::class)->addTag('messenger.message_handler', ['handles' => DummyMessageInterface::class]);
+
+        (new MessengerPass())->process($container);
+
+        $handlerDescriptionMapping = $container->getDefinition($busId.'.messenger.handlers_locator')->getArgument(0);
+
+        $this->assertHandlerDescriptor($container, $handlerDescriptionMapping, DummyMessage::class, ['handler_a'], [['alias' => 'handler_a']]);
+        $this->assertHandlerDescriptor($container, $handlerDescriptionMapping, DummyMessageInterface::class, ['handler_b'], [['alias' => 'handler_b']]);
+    }
+
+    public function testHandlersOfTheSameClassHandlingUnrelatedMessagesAreAliased()
     {
         $container = $this->getContainerBuilder($busId = 'message_bus');
         $container->register('handler_a', DummyHandler::class)->addTag('messenger.message_handler', ['handles' => DummyMessage::class]);
@@ -284,8 +298,39 @@ class MessengerPassTest extends TestCase
 
         $handlerDescriptionMapping = $container->getDefinition($busId.'.messenger.handlers_locator')->getArgument(0);
 
+        $this->assertHandlerDescriptor($container, $handlerDescriptionMapping, DummyMessage::class, ['handler_a'], [['alias' => 'handler_a']]);
+        $this->assertHandlerDescriptor($container, $handlerDescriptionMapping, SecondMessage::class, ['handler_b'], [['alias' => 'handler_b']]);
+    }
+
+    public function testHandlerOfASharedClassIsAliasedOnEveryMessage()
+    {
+        $container = $this->getContainerBuilder($busId = 'message_bus');
+        $container->register('handler_a', DummyHandler::class)
+            ->addTag('messenger.message_handler', ['handles' => DummyMessage::class])
+            ->addTag('messenger.message_handler', ['handles' => DummyMessageInterface::class]);
+        $container->register('handler_b', DummyHandler::class)->addTag('messenger.message_handler', ['handles' => DummyMessage::class]);
+
+        (new MessengerPass())->process($container);
+
+        $handlerDescriptionMapping = $container->getDefinition($busId.'.messenger.handlers_locator')->getArgument(0);
+
+        $this->assertHandlerDescriptor($container, $handlerDescriptionMapping, DummyMessage::class, ['handler_a', 'handler_b'], [['alias' => 'handler_a'], ['alias' => 'handler_b']]);
+        $this->assertHandlerDescriptor($container, $handlerDescriptionMapping, DummyMessageInterface::class, ['handler_a'], [['alias' => 'handler_a']]);
+    }
+
+    public function testHandlerOfAnUnsharedClassIsNotAliased()
+    {
+        $container = $this->getContainerBuilder($busId = 'message_bus');
+        $container->register('handler_a', DummyHandler::class)
+            ->addTag('messenger.message_handler', ['handles' => DummyMessage::class])
+            ->addTag('messenger.message_handler', ['handles' => DummyMessageInterface::class]);
+
+        (new MessengerPass())->process($container);
+
+        $handlerDescriptionMapping = $container->getDefinition($busId.'.messenger.handlers_locator')->getArgument(0);
+
         $this->assertHandlerDescriptor($container, $handlerDescriptionMapping, DummyMessage::class, ['handler_a']);
-        $this->assertHandlerDescriptor($container, $handlerDescriptionMapping, SecondMessage::class, ['handler_b']);
+        $this->assertHandlerDescriptor($container, $handlerDescriptionMapping, DummyMessageInterface::class, ['handler_a']);
     }
 
     public function testHandlersOfTheSameClassOnDifferentBusesAreNotAliased()

@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add the `reuse_entry_prototype` option to `CollectionType`
  * Allow closures in the options of the `#[AsFormType]` and `#[FormField]` attributes
 
 8.2

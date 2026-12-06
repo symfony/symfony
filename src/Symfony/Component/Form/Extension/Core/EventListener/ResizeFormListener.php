@@ -17,7 +17,9 @@ use Symfony\Component\Form\Event\PostSetDataEvent;
 use Symfony\Component\Form\Event\PreSetDataEvent;
 use Symfony\Component\Form\Exception\RuntimeException;
 use Symfony\Component\Form\Exception\UnexpectedTypeException;
+use Symfony\Component\Form\Form;
 use Symfony\Component\Form\FormConfigBuilder;
+use Symfony\Component\Form\FormConfigInterface;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
 use Symfony\Component\Form\FormInterface;
@@ -58,6 +60,7 @@ class ResizeFormListener implements EventSubscriberInterface
         private bool $keepAsList = false,
         private ?EntryTypeProviderInterface $entryTypeProvider = null,
         string|PropertyPathInterface|callable|null $entryName = null,
+        private bool $reuseEntryPrototype = false,
     ) {
         $this->deleteEmpty = \is_bool($deleteEmpty) ? $deleteEmpty : $deleteEmpty(...);
         $this->prototypeOptions = $prototypeOptions ?? $options;
@@ -167,6 +170,10 @@ class ResizeFormListener implements EventSubscriberInterface
 
         // Add all additional rows
         if ($this->allowAdd) {
+            $prototype = null;
+            $reusePrototype = $this->reuseEntryPrototype && Form::class === $form::class
+                && \is_string($this->type) && null === $this->entryName
+                && !\array_key_exists('property_path', $this->prototypeOptions);
             $usedKeys = null;
             foreach ($data as $name => $value) {
                 if ($form->has($name) || '' === $name || !FormConfigBuilder::isValidName((string) $name)) {
@@ -183,6 +190,25 @@ class ResizeFormListener implements EventSubscriberInterface
                         ++$key;
                     }
                     $usedKeys[$key] = true;
+                }
+
+                if ($reusePrototype) {
+                    $path = '['.$key.']';
+                    if (null === $prototype) {
+                        $entry = $form->getConfig()->getFormFactory()->createNamed($name, $this->type, null, ['auto_initialize' => false, 'property_path' => $path] + $this->prototypeOptions);
+                        $config = $entry->getConfig();
+                        if (Form::class === $entry::class && $config instanceof FormConfigBuilder && $path === (string) $config->getPropertyPath() && $path === $config->getOption('property_path')) {
+                            if (null !== $tree = $this->getEntryPrototype($entry)) {
+                                $prototype = [$config, $tree];
+                            }
+                        }
+                        $reusePrototype = null !== $prototype;
+                        $form->add($entry);
+                    } else {
+                        $form->add($this->createEntryFromPrototype($prototype[1], $prototype[0]->withCollectionEntryName((string) $name, $path)));
+                    }
+
+                    continue;
                 }
 
                 $form->add($name, $this->forSubmittedData($this->type, $value), $this->withPropertyPath($this->forSubmittedData($this->prototypeOptions, $value), $key));
@@ -282,6 +308,40 @@ class ResizeFormListener implements EventSubscriberInterface
         }
 
         $event->setData($data);
+    }
+
+    /**
+     * @return array{FormConfigInterface, array}|null
+     */
+    private function getEntryPrototype(FormInterface $form): ?array
+    {
+        if (Form::class !== $form::class || $form->getConfig()->hasAttribute('prototype')) {
+            return null;
+        }
+
+        $children = [];
+        foreach ($form as $child) {
+            if (null === $childPrototype = $this->getEntryPrototype($child)) {
+                return null;
+            }
+
+            $children[] = $childPrototype;
+        }
+
+        return [$form->getConfig(), $children];
+    }
+
+    /**
+     * @param array{FormConfigInterface, array} $prototype
+     */
+    private function createEntryFromPrototype(array $prototype, ?FormConfigInterface $config = null): Form
+    {
+        $entry = new Form($config ?? $prototype[0]);
+        foreach ($prototype[1] as $child) {
+            $entry->add($this->createEntryFromPrototype($child));
+        }
+
+        return $entry;
     }
 
     private function forModelData(string|array $value, mixed $data): string|array

@@ -1094,13 +1094,13 @@ class OidcTokenHandlerTest extends TestCase
         }
     }
 
-    private static function buildJWSWithKey(string $payload, JWK $jwk): string
+    private static function buildJWSWithKey(string $payload, JWK $jwk, array $header = []): string
     {
         return (new CompactSerializer())->serialize((new JWSBuilder(new AlgorithmManager([
             new ES256(),
         ])))
             ->withPayload($payload)
-            ->addSignature($jwk, ['alg' => 'ES256', 'typ' => 'at+jwt'])
+            ->addSignature($jwk, $header + ['alg' => 'ES256', 'typ' => 'at+jwt'])
             ->build()
         );
     }
@@ -1148,6 +1148,171 @@ class OidcTokenHandlerTest extends TestCase
         $this->assertSame(2, $requestCount);
         $this->assertSame('user-cache-control', $handler->getUserBadgeFrom($token)->getUserIdentifier());
         $this->assertSame(2, $requestCount);
+    }
+
+    public function testDiscoveryRefetchesTheJwksWhenTheTokenIsSignedWithAnUnknownKey()
+    {
+        $publishedKeys = [self::getJWK()->all() + ['kid' => 'key-1', 'use' => 'sig']];
+        $jwksRequests = 0;
+        $httpClient = self::createRotatingProvider($publishedKeys, $jwksRequests);
+
+        $handler = new OidcTokenHandler(new AlgorithmManager([new ES256()]), null, self::AUDIENCE, ['https://www.example.com'], 'sub', null, new Clock(), 0, true);
+        $handler->enableDiscovery(new ArrayAdapter(), $httpClient, 'oidc_config');
+
+        $this->assertSame('e21bf182-1538-406e-8ccb-e25a17aba39f', $handler->getUserBadgeFrom(self::buildJWSWithKey(json_encode(self::getValidClaims()), self::getJWK(), ['kid' => 'key-1']))->getUserIdentifier());
+
+        $publishedKeys[] = self::getSecondJWK()->all() + ['kid' => 'key-2', 'use' => 'sig'];
+
+        $this->assertSame('e21bf182-1538-406e-8ccb-e25a17aba39f', $handler->getUserBadgeFrom(self::buildJWSWithKey(json_encode(self::getValidClaims()), self::getSecondJWK(), ['kid' => 'key-2']))->getUserIdentifier());
+        $this->assertSame('e21bf182-1538-406e-8ccb-e25a17aba39f', $handler->getUserBadgeFrom(self::buildJWSWithKey(json_encode(self::getValidClaims()), self::getSecondJWK(), ['kid' => 'key-2']))->getUserIdentifier());
+        $this->assertSame(2, $jwksRequests);
+    }
+
+    public function testDiscoveryRefetchesTheJwksForAnUnknownKeyAtMostOncePerCooldown()
+    {
+        $publishedKeys = [self::getJWK()->all() + ['kid' => 'key-1', 'use' => 'sig']];
+        $jwksRequests = 0;
+        $httpClient = self::createRotatingProvider($publishedKeys, $jwksRequests);
+
+        $clock = new MockClock();
+        $handler = new OidcTokenHandler(new AlgorithmManager([new ES256()]), null, self::AUDIENCE, ['https://www.example.com'], 'sub', null, $clock, 0, true);
+        $handler->enableDiscovery(new ArrayAdapter(0, true, 0, 0, $clock), $httpClient, 'oidc_config');
+
+        for ($i = 0; $i < 3; ++$i) {
+            try {
+                $handler->getUserBadgeFrom(self::buildJWSWithKey(json_encode(self::getValidClaims()), self::getSecondJWK(), ['kid' => 'unknown-'.$i]));
+                $this->fail('A token signed with a key the provider does not publish must be rejected.');
+            } catch (BadCredentialsException) {
+            }
+        }
+
+        $this->assertSame(2, $jwksRequests);
+
+        $clock->sleep(60);
+        $publishedKeys[] = self::getSecondJWK()->all() + ['kid' => 'key-2', 'use' => 'sig'];
+
+        $this->assertSame('e21bf182-1538-406e-8ccb-e25a17aba39f', $handler->getUserBadgeFrom(self::buildJWSWithKey(json_encode(self::getValidClaims()), self::getSecondJWK(), ['kid' => 'key-2']))->getUserIdentifier());
+        $this->assertSame(3, $jwksRequests);
+    }
+
+    public function testDiscoveryDoesNotRefetchTheJwksForAKnownKidNorWithoutKid()
+    {
+        $publishedKeys = [self::getJWK()->all() + ['kid' => 'key-1', 'use' => 'sig']];
+        $jwksRequests = 0;
+        $httpClient = self::createRotatingProvider($publishedKeys, $jwksRequests);
+
+        $handler = new OidcTokenHandler(new AlgorithmManager([new ES256()]), null, self::AUDIENCE, ['https://www.example.com'], 'sub', null, new Clock(), 0, true);
+        $handler->enableDiscovery(new ArrayAdapter(), $httpClient, 'oidc_config');
+
+        foreach ([['kid' => 'key-1'], []] as $header) {
+            try {
+                $handler->getUserBadgeFrom(self::buildJWSWithKey(json_encode(self::getValidClaims()), self::getSecondJWK(), $header));
+                $this->fail('A token whose signature does not match the published key must be rejected.');
+            } catch (BadCredentialsException) {
+            }
+        }
+
+        $this->assertSame(1, $jwksRequests);
+    }
+
+    public function testDiscoveryLooksTheKeyUpAmongTheKeysOfTheTokenIssuer()
+    {
+        $publishedKeys = [self::getJWK()->all() + ['kid' => 'key-1', 'use' => 'sig']];
+        $jwksRequests = 0;
+        $httpClient = self::createRotatingProvider($publishedKeys, $jwksRequests, 'https://www.example.com');
+
+        $otherKeys = [self::getSecondJWK()->all() + ['kid' => 'key-2', 'use' => 'sig']];
+        $otherJwksRequests = 0;
+        $otherHttpClient = self::createRotatingProvider($otherKeys, $otherJwksRequests, 'https://other.example.com');
+
+        $handler = new OidcTokenHandler(new AlgorithmManager([new ES256()]), null, self::AUDIENCE, ['https://www.example.com', 'https://other.example.com'], 'sub', null, new Clock(), 0, true);
+        $handler->enableDiscovery(new ArrayAdapter(), [$httpClient, $otherHttpClient], 'oidc_config');
+
+        $this->assertSame('e21bf182-1538-406e-8ccb-e25a17aba39f', $handler->getUserBadgeFrom(self::buildJWSWithKey(json_encode(self::getValidClaims()), self::getJWK(), ['kid' => 'key-1']))->getUserIdentifier());
+
+        $publishedKeys[] = self::getSecondJWK()->all() + ['kid' => 'key-2', 'use' => 'sig'];
+
+        $this->assertSame('e21bf182-1538-406e-8ccb-e25a17aba39f', $handler->getUserBadgeFrom(self::buildJWSWithKey(json_encode(self::getValidClaims()), self::getSecondJWK(), ['kid' => 'key-2']))->getUserIdentifier());
+        $this->assertSame(2, $jwksRequests);
+        $this->assertSame(2, $otherJwksRequests);
+    }
+
+    public function testDiscoveryRefetchesTheJwksOfAllIssuersAtMostOncePerCooldown()
+    {
+        $keys = [self::getJWK()->all() + ['kid' => 'key-1', 'use' => 'sig']];
+        $jwksRequests = 0;
+        $otherKeys = [self::getSecondJWK()->all() + ['kid' => 'key-2', 'use' => 'sig']];
+        $otherJwksRequests = 0;
+
+        $handler = new OidcTokenHandler(new AlgorithmManager([new ES256()]), null, self::AUDIENCE, ['https://www.example.com', 'https://other.example.com'], 'sub', null, new Clock(), 0, true);
+        $handler->enableDiscovery(new ArrayAdapter(), [self::createRotatingProvider($keys, $jwksRequests), self::createRotatingProvider($otherKeys, $otherJwksRequests, 'https://other.example.com')], 'oidc_config');
+
+        foreach (['https://www.example.com', 'https://other.example.com', 'https://www.example.com', 'https://other.example.com'] as $i => $issuer) {
+            try {
+                $handler->getUserBadgeFrom(self::buildJWSWithKey(json_encode(['iss' => $issuer] + self::getValidClaims()), 'https://www.example.com' === $issuer ? self::getSecondJWK() : self::getJWK(), ['kid' => 'unknown-'.$i]));
+                $this->fail('A token signed with a key its issuer does not publish must be rejected.');
+            } catch (BadCredentialsException) {
+            }
+        }
+
+        $this->assertSame(2, $jwksRequests);
+        $this->assertSame(2, $otherJwksRequests);
+    }
+
+    public function testDiscoveryDoesNotRefetchTheJwksForAnIssuerNoDiscoveryDocumentAnnounces()
+    {
+        $publishedKeys = [self::getJWK()->all() + ['kid' => 'key-1', 'use' => 'sig']];
+        $jwksRequests = 0;
+        $httpClient = self::createRotatingProvider($publishedKeys, $jwksRequests);
+
+        $handler = new OidcTokenHandler(new AlgorithmManager([new ES256()]), null, self::AUDIENCE, [], 'sub', null, new Clock(), 0, true);
+        $handler->enableDiscovery(new ArrayAdapter(), $httpClient, 'oidc_config');
+
+        try {
+            $handler->getUserBadgeFrom(self::buildJWSWithKey(json_encode(['iss' => 'https://other.example.com'] + self::getValidClaims()), self::getSecondJWK(), ['kid' => 'key-2']));
+            $this->fail('A token from an issuer no discovery document announces must be rejected.');
+        } catch (BadCredentialsException) {
+        }
+
+        $this->assertSame(1, $jwksRequests);
+    }
+
+    public function testDiscoveryKeepsTheCachedJwksWhenTheRefetchFails()
+    {
+        $jwksRequests = 0;
+        $httpClient = new MockHttpClient(static function ($method, $url) use (&$jwksRequests): MockResponse {
+            if (str_contains($url, 'openid-configuration')) {
+                return new JsonMockResponse(['issuer' => 'https://www.example.com', 'jwks_uri' => 'https://www.example.com/jwks.json']);
+            }
+
+            // the published key has no "kid", so the "kid" of every token is unknown, while the key still verifies the token
+            return 1 === ++$jwksRequests ? new JsonMockResponse(['keys' => [self::getJWK()->all() + ['use' => 'sig']]]) : new MockResponse('', ['http_code' => 503]);
+        });
+
+        $handler = new OidcTokenHandler(new AlgorithmManager([new ES256()]), null, self::AUDIENCE, ['https://www.example.com'], 'sub', null, new Clock(), 0, true);
+        $handler->enableDiscovery(new ArrayAdapter(), $httpClient, 'oidc_config');
+
+        for ($i = 0; $i < 3; ++$i) {
+            $this->assertSame('e21bf182-1538-406e-8ccb-e25a17aba39f', $handler->getUserBadgeFrom(self::buildJWSWithKey(json_encode(self::getValidClaims()), self::getJWK(), ['kid' => 'key-1']))->getUserIdentifier());
+        }
+
+        $this->assertSame(2, $jwksRequests);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $publishedKeys
+     */
+    private static function createRotatingProvider(array &$publishedKeys, int &$jwksRequests, string $issuer = 'https://www.example.com'): MockHttpClient
+    {
+        return new MockHttpClient(static function ($method, $url) use (&$publishedKeys, &$jwksRequests, $issuer): JsonMockResponse {
+            if (str_contains($url, 'openid-configuration')) {
+                return new JsonMockResponse(['issuer' => $issuer, 'jwks_uri' => $issuer.'/jwks.json']);
+            }
+
+            ++$jwksRequests;
+
+            return new JsonMockResponse(['keys' => $publishedKeys]);
+        });
     }
 
     public function testResetForcesANewDiscoveryOnTheNextAuthentication()

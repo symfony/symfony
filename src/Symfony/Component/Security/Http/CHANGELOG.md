@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Make `OidcTokenHandler` fetch the discovered JWKS again when a token names a `kid` that the cached keys do not hold, at most once per minute
+
 8.2
 ---
 

@@ -205,7 +205,7 @@ class ResizeFormListener implements EventSubscriberInterface
                         $reusePrototype = null !== $prototype;
                         $form->add($entry);
                     } else {
-                        $form->add($this->createEntryFromPrototype($prototype[1], $prototype[0]->withCollectionEntryName((string) $name, $path)));
+                        $form->add($this->createEntryFromPrototype($prototype[1], $prototype[0]->withCollectionEntryName((string) $name)));
                     }
 
                     continue;

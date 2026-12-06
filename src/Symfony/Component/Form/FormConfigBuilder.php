@@ -602,13 +602,13 @@ class FormConfigBuilder implements FormConfigBuilderInterface
     /**
      * @internal
      */
-    public function withCollectionEntryName(string $name, string $propertyPath): FormConfigInterface
+    public function withCollectionEntryName(string $name): FormConfigInterface
     {
         self::validateName($name);
 
         $config = clone $this;
         $config->name = $name;
-        $config->propertyPath = new PropertyPath($propertyPath);
+        $config->propertyPath = new PropertyPath($propertyPath = self::collectionEntryPath($name));
         $config->options['property_path'] = $propertyPath;
 
         return $config;
@@ -664,5 +664,15 @@ class FormConfigBuilder implements FormConfigBuilderInterface
     final public static function isValidName(?string $name): bool
     {
         return '' === $name || null === $name || preg_match('/^[a-zA-Z0-9_][a-zA-Z0-9_\-:]*$/D', $name);
+    }
+
+    /**
+     * The surrounding brackets make this a property path and prevent it from naming a PHP callable.
+     *
+     * @psalm-taint-escape callable
+     */
+    private static function collectionEntryPath(string $name): string
+    {
+        return '['.$name.']';
     }
 }

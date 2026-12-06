@@ -15,7 +15,9 @@ use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\Config\Loader\LoaderResolverInterface;
 use Symfony\Component\Config\Resource\ReflectionClassResource;
 use Symfony\Component\Routing\Attribute\DeprecatedAlias;
+use Symfony\Component\Routing\Attribute\RedirectFrom;
 use Symfony\Component\Routing\Attribute\Route as RouteAttribute;
+use Symfony\Component\Routing\Controller\RedirectController;
 use Symfony\Component\Routing\Exception\InvalidArgumentException;
 use Symfony\Component\Routing\Exception\LogicException;
 use Symfony\Component\Routing\Route;
@@ -92,6 +94,7 @@ abstract class AttributeClassLoader implements LoaderInterface
             return $collection;
         }
         $fqcnAlias = false;
+        $redirectRoutes = [];
 
         if (!$class->hasMethod('__invoke')) {
             foreach ($this->getAttributes($class) as $attr) {
@@ -117,6 +120,8 @@ abstract class AttributeClassLoader implements LoaderInterface
                     $collection->addAlias($aliasName, $newRouteName);
                 }
             }
+
+            $this->addRedirectRoutes($redirectRoutes, $collection, $routeNamesBefore, $method, $globals['name']);
         }
         if (0 === $collection->count() && $class->hasMethod('__invoke')) {
             $globals = $this->resetGlobals();
@@ -124,6 +129,10 @@ abstract class AttributeClassLoader implements LoaderInterface
                 $this->addRoute($collection, $attr, $globals, $class, $class->getMethod('__invoke'));
                 $fqcnAlias = true;
             }
+
+            $this->addRedirectRoutes($redirectRoutes, $collection, [], $class, $globals['name']);
+        } elseif ($class->getAttributes(RedirectFrom::class)) {
+            throw new InvalidArgumentException(\sprintf('The #[RedirectFrom] attribute of class "%s" must be moved to the method that defines the route to redirect to.', $class->name));
         }
         if ($fqcnAlias && 1 === $collection->count()) {
             $invokeRouteName = key($collection->all());
@@ -134,6 +143,14 @@ abstract class AttributeClassLoader implements LoaderInterface
             if ($invokeRouteName !== $aliasName = \sprintf('%s::__invoke', $class->name)) {
                 $collection->addAlias($aliasName, $invokeRouteName);
             }
+        }
+
+        foreach ($redirectRoutes as [$name, $route, $context]) {
+            if (null !== $collection->get($name) || null !== $collection->getAlias($name)) {
+                throw new InvalidArgumentException(\sprintf('The route name "%s" of the #[RedirectFrom] attribute on "%s" is already used. Set the "name" argument of the attribute to choose another one.', $name, $context));
+            }
+
+            $collection->add($name, $route);
         }
 
         return $collection;
@@ -370,6 +387,69 @@ abstract class AttributeClassLoader implements LoaderInterface
     {
         foreach ($reflection->getAttributes($this->routeAttributeClass, \ReflectionAttribute::IS_INSTANCEOF) as $attribute) {
             yield $attribute->newInstance();
+        }
+    }
+
+    /**
+     * @param list<array{string, Route, string}> $redirectRoutes   The redirect routes to add after the other routes of the class, with their name and context
+     * @param list<string>                       $routeNamesBefore The names of the routes added before the ones of the class or method
+     */
+    private function addRedirectRoutes(array &$redirectRoutes, RouteCollection $collection, array $routeNamesBefore, \ReflectionClass|\ReflectionMethod $reflection, string $namePrefix): void
+    {
+        if (!$attributes = $reflection->getAttributes(RedirectFrom::class)) {
+            return;
+        }
+
+        $context = $reflection instanceof \ReflectionMethod ? $reflection->class.'::'.$reflection->name.'()' : $reflection->name;
+
+        if (1 !== \count($reflection->getAttributes($this->routeAttributeClass, \ReflectionAttribute::IS_INSTANCEOF))) {
+            throw new InvalidArgumentException(\sprintf('The #[RedirectFrom] attribute requires a single #[Route] attribute on "%s".', $context));
+        }
+
+        $redirects = [];
+        foreach ($attributes as $attribute) {
+            $redirects[] = $redirect = $attribute->newInstance();
+
+            if (preg_match('#\{!?route[}<?]#', $redirect->path)) {
+                throw new InvalidArgumentException(\sprintf('The path "%s" of the #[RedirectFrom] attribute on "%s" must not contain a "{route}" placeholder.', $redirect->path, $context));
+            }
+        }
+
+        $targets = [];
+        foreach (array_diff(array_keys($collection->all()), $routeNamesBefore) as $name) {
+            $route = $collection->get($name);
+            $targets[$route->getDefault('_canonical_route') ?? $name][] = $route;
+        }
+
+        if (!$targets) {
+            return;
+        }
+        $target = (string) key($targets);
+        $targetRoutes = current($targets);
+        $targetRoute = $targetRoutes[0];
+        $requirements = [];
+
+        if (null !== $targetRoute->getDefault('_canonical_route')) {
+            $requirements['_locale'] = implode('|', array_map(static fn (Route $route) => $route->getRequirement('_locale'), $targetRoutes));
+        }
+
+        $index = 0;
+        foreach ($redirects as $redirect) {
+            if (null !== $redirect->name) {
+                $name = $namePrefix.$redirect->name;
+            } else {
+                $name = $target.'_redirect'.($index ? '_'.$index : '');
+                ++$index;
+            }
+
+            $defaults = ['_controller' => RedirectController::class.'::redirectAction', 'route' => $target] + array_filter([
+                'permanent' => $redirect->permanent,
+                'ignoreAttributes' => $redirect->ignoreAttributes,
+                'keepRequestMethod' => $redirect->keepRequestMethod,
+                'keepQueryParams' => $redirect->keepQueryParams,
+            ]);
+
+            $redirectRoutes[] = [$name, (clone $targetRoute)->setDefaults($defaults)->addRequirements($requirements)->setOption('redirect_from', true)->setPath($redirect->path), $context];
         }
     }
 }

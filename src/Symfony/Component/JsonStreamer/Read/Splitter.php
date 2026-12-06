@@ -76,6 +76,16 @@ final class Splitter
     }
 
     /**
+     * @param resource $stream
+     *
+     * @return \Iterator<array-key, mixed>|null
+     */
+    public static function decodeCollection($stream, int $offset, ?int $length, ?bool $dict): ?\Iterator
+    {
+        return self::split($stream, $offset, $length, $dict, null, true);
+    }
+
+    /**
      * Tells if the keys of a valid JSON object are "0", "1", and so on, which "json_decode" turns into a list.
      *
      * @param resource $stream
@@ -102,8 +112,10 @@ final class Splitter
 
     /**
      * @param resource $stream
+     *
+     * @return ($decode is true ? \Iterator<array-key, mixed>|null : \Iterator<array-key, array{0: int, 1: int, 2?: array}>|null)
      */
-    private static function split($stream, int $offset, ?int $length, ?bool $dict, ?array $nested): ?\Iterator
+    private static function split($stream, int $offset, ?int $length, ?bool $dict, ?array $nested, bool $decode = false): ?\Iterator
     {
         // non-seekable streams cannot be read twice, so their root is checked eagerly
         if (stream_get_meta_data($stream)['seekable']) {
@@ -111,11 +123,11 @@ final class Splitter
             $dict ??= '{' === $opening;
 
             if (($dict ? '{' : '[') === $opening) {
-                return self::scan($stream, $offset, $length, $nested, $opening);
+                return self::scan($stream, $offset, $length, $nested, $opening, $decode);
             }
         }
 
-        $scan = self::scan($stream, $offset, $length, $nested);
+        $scan = self::scan($stream, $offset, $length, $nested, null, $decode);
         $opening = $scan->current();
 
         if ('null' === $opening) {
@@ -134,9 +146,11 @@ final class Splitter
     }
 
     /**
-     * @param \Generator<array-key, string|array{0: int, 1: int, 2?: array}> $scan
+     * @template T
      *
-     * @return \Iterator<array-key, array{0: int, 1: int, 2?: array}>
+     * @param \Generator<array-key, T> $scan
+     *
+     * @return \Iterator<array-key, T>
      */
     private static function createBoundaries(\Generator $scan, bool $dict): \Iterator
     {
@@ -175,16 +189,17 @@ final class Splitter
     }
 
     /**
-     * Yields the boundaries of the root collection elements, preceded by the root token if $opening is null.
+     * Yields the boundaries or decoded values of the root collection elements, preceded by the root token if $opening is null.
      *
      * When $nested is given, the boundaries of each element come with the description of the element, see createTracker().
      *
      * @param resource $stream
      *
-     * @return ($opening is null ? \Generator<array-key, string|array{0: int, 1: int, 2?: array}> : \Generator<array-key, array{0: int, 1: int, 2?: array}>)
+     * @return ($decode is true ? \Generator<array-key, mixed> : ($opening is null ? \Generator<array-key, string|array{0: int, 1: int, 2?: array}> : \Generator<array-key, array{0: int, 1: int, 2?: array}>))
      */
-    private static function scan($stream, int $offset, ?int $length, ?array $nested = null, ?string $opening = null): \Generator
+    private static function scan($stream, int $offset, ?int $length, ?array $nested = null, ?string $opening = null, bool $decode = false): \Generator
     {
+        $decodeFromChunk = $decode && null !== $opening;
         $depth = $index = 0;
         $expected = self::EXPECT_VALUE;
         $inString = $escaping = false;
@@ -410,7 +425,9 @@ final class Splitter
                         }
 
                         if (self::EXPECT_SEPARATOR === $expected) {
-                            yield ($dict ? $key : $index++) => null !== $tracker ? [$valueStart, $position - $valueStart, $element] : [$valueStart, $position - $valueStart];
+                            yield ($dict ? $key : $index++) => $decode
+                                ? ($decodeFromChunk && $valueStart >= $chunkOffset ? Decoder::decodeStreamContents(substr($chunk, $valueStart - $chunkOffset, $position - $valueStart)) : Decoder::decodeStream($stream, $valueStart, $position - $valueStart))
+                                : (null !== $tracker ? [$valueStart, $position - $valueStart, $element] : [$valueStart, $position - $valueStart]);
                         }
 
                         $depth = 0;
@@ -423,7 +440,9 @@ final class Splitter
                             throw new InvalidStreamException(\sprintf('Unexpected "%s" token.', $char));
                         }
 
-                        yield ($dict ? $key : $index++) => null !== $tracker ? [$valueStart, $position - $valueStart, $element] : [$valueStart, $position - $valueStart];
+                        yield ($dict ? $key : $index++) => $decode
+                            ? ($decodeFromChunk && $valueStart >= $chunkOffset ? Decoder::decodeStreamContents(substr($chunk, $valueStart - $chunkOffset, $position - $valueStart)) : Decoder::decodeStream($stream, $valueStart, $position - $valueStart))
+                            : (null !== $tracker ? [$valueStart, $position - $valueStart, $element] : [$valueStart, $position - $valueStart]);
 
                         $expected = $dict ? self::EXPECT_KEY : self::EXPECT_VALUE;
                         $element = [];

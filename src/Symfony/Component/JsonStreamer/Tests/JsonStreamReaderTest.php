@@ -1434,6 +1434,7 @@ class JsonStreamReaderTest extends TestCase
 
     #[DataProvider('provideDeeplyNestedSelfReferencingDocuments')]
     #[DataProvider('provideDeeplyNestedSelfReferencingItems')]
+    #[DataProvider('provideDeeplyNestedSelfReferencingItemsWithNulKeys')]
     public function testReadTimeOfSelfReferencingObjectsFromStreamDoesNotDependOnDepth(Type $type, \Closure $document, \Closure $walk)
     {
         $reader = JsonStreamReader::create([], $this->streamReadersDir);
@@ -1509,6 +1510,14 @@ class JsonStreamReaderTest extends TestCase
         foreach (self::provideDeeplyNestedSelfReferencingDocuments() as $name => [$type, $document, $walk]) {
             // a duplicated key in an unmapped value is accepted, but it makes the reader validate the items that it reads at once
             yield 'items with duplicated keys, '.$name => [Type::list($type), static fn (int $depth, string $padding): string => '['.$document($depth, $padding.',"unmapped":{"a":1,"a":2}').']', static fn (array $items) => $walk($items[0])];
+        }
+    }
+
+    public static function provideDeeplyNestedSelfReferencingItemsWithNulKeys(): iterable
+    {
+        foreach (self::provideDeeplyNestedSelfReferencingDocuments() as $name => [$type, $document, $walk]) {
+            // keys starting with a NUL byte cannot be decoded as object properties, so the items fall back to their stream providers
+            yield 'items with NUL keys, '.$name => [Type::list($type), static fn (int $depth, string $padding): string => '['.$document($depth, '{"\\u0000unmapped":1,"padding":'.$padding.'}').']', static fn (array $items) => $walk($items[0])];
         }
     }
 

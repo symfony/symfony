@@ -14,7 +14,7 @@ namespace Symfony\Component\Mailer\Transport\Smtp\Stream;
 use Symfony\Component\Mailer\Exception\TransportException;
 
 /**
- * A stream supporting remote sockets.
+ * A stream supporting TCP and Unix sockets.
  *
  * @author Fabien Potencier <fabien@symfony.com>
  * @author Chris Corbyn
@@ -24,6 +24,7 @@ use Symfony\Component\Mailer\Exception\TransportException;
 final class SocketStream extends AbstractStream
 {
     private string $url;
+    private ?string $unixSocket = null;
     private string $host = 'localhost';
     private int $port = 465;
     private float $timeout;
@@ -61,6 +62,21 @@ final class SocketStream extends AbstractStream
     public function getHost(): string
     {
         return $this->host;
+    }
+
+    /**
+     * @return $this
+     */
+    public function setUnixSocket(string $path): static
+    {
+        $this->unixSocket = $path;
+
+        return $this->disableTls();
+    }
+
+    public function getUnixSocket(): ?string
+    {
+        return $this->unixSocket;
     }
 
     /**
@@ -134,7 +150,7 @@ final class SocketStream extends AbstractStream
 
     public function initialize(): void
     {
-        $this->url = $this->host.':'.$this->port;
+        $this->url = null !== $this->unixSocket ? 'unix://'.$this->unixSocket : $this->host.':'.$this->port;
         if ($this->tls) {
             $this->url = 'ssl://'.$this->url;
         }

@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `unix_socket` DSN option to connect to an SMTP server through a Unix socket
+
 8.2
 ---
 

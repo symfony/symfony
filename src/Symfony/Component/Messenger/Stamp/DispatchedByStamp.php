@@ -20,6 +20,8 @@ use Symfony\Component\Messenger\Middleware\DispatchedByMiddleware;
  * the message is handled. Every message dispatched while that one is handled inherits it.
  *
  * @see DispatchedByMiddleware
+ *
+ * @author Oskar Stark <oskarstark@googlemail.com>
  */
 final class DispatchedByStamp implements PropagatedStampInterface
 {

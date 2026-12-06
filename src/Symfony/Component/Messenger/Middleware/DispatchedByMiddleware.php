@@ -26,6 +26,8 @@ use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
  * This middleware must run before FlowContextMiddleware, so that the attribution is part of the context of the messages dispatched while this one is handled.
  *
  * @see FlowContextMiddleware
+ *
+ * @author Oskar Stark <oskarstark@googlemail.com>
  */
 final class DispatchedByMiddleware implements MiddlewareInterface
 {

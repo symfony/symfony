@@ -37,7 +37,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: '|_complete', description: 'Internal command to provide shell completion suggestions')]
 final class CompleteCommand extends Command
 {
-    public const COMPLETION_API_VERSION = '2';
+    public const COMPLETION_API_VERSION = '3';
 
     private const MINIMUM_COMPLETION_API_VERSION = '1';
 
@@ -241,7 +241,9 @@ final class CompleteCommand extends Command
             }
 
             if ($paths) {
-                $output->writeln(':'.$paths);
+                // Version 2 scripts can still complete paths without filtering by extension.
+                $extensions = $suggestions->getPathExtensions();
+                $output->writeln($extensions && version_compare($version, '3', '>=') ? ':files:'.implode('|', $extensions) : ':'.$paths);
             }
             $completionOutput->write($suggestions, $output);
         } catch (\Throwable $e) {

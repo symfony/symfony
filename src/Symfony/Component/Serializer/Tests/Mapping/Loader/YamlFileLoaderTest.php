@@ -181,6 +181,14 @@ class YamlFileLoaderTest extends TestCase
         (new YamlFileLoader(__DIR__.'/../../Fixtures/invalid-serialized-group-name.yml'))->loadClassMetadata(new ClassMetadata(SerializedNameDummy::class));
     }
 
+    public function testLoadInvalidUnwrappedPrefix()
+    {
+        $this->expectException(MappingException::class);
+        $this->expectExceptionMessage('The "unwrapped_prefix" value must be a non-empty string');
+
+        (new YamlFileLoader(__DIR__.'/../../Fixtures/invalid-unwrapped-prefix.yml'))->loadClassMetadata(new ClassMetadata(IgnoreDummy::class));
+    }
+
     protected function getLoaderForContextMapping(): LoaderInterface
     {
         return $this->loader;

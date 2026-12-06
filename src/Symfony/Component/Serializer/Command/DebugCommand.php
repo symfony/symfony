@@ -137,6 +137,10 @@ class DebugCommand extends Command
                 }
             }
 
+            if ($attributeMetadata instanceof AttributeMetadata && null !== $prefix = $attributeMetadata->getUnwrappedPrefix()) {
+                $data[$property]['unwrappedPrefix'] = $prefix;
+            }
+
             if ($mapping && $typeProperty === $property) {
                 $data[$property]['discriminatorMap'] = $mapping->getTypesMapping();
             }

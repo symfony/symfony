@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<serializer xmlns="http://symfony.com/schema/dic/serializer-mapping">
+    <class name="Symfony\Component\Serializer\Tests\OrderWithFileMappedAddress">
+        <attribute name="address" unwrapped-prefix="address_" />
+    </class>
+</serializer>

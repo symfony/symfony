@@ -206,7 +206,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             return $this->handleCircularReference($data, $format, $context);
         }
 
-        $normalizedData = [];
+        $normalizedData = $unwrappedKeys = [];
         $stack = [];
         $attributeContexts = [];
         $attributes = $this->getAttributes($data, $format, $context);
@@ -259,7 +259,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
 
             if (!$this->serializer instanceof NormalizerInterface) {
                 if (null === $attributeValue || \is_scalar($attributeValue)) {
-                    $this->updateData($normalizedData, $attribute, $attributeValue, $class, $format, $context, $attributeContext, $attributesMetadata, $groups);
+                    $this->updateData($normalizedData, $unwrappedKeys, $attribute, $attributeValue, $class, $format, $context, $attributeContext, $attributesMetadata, $groups);
                     continue;
                 }
                 throw new LogicException(\sprintf('Cannot normalize attribute "%s" because the injected serializer is not a normalizer.', $attribute));
@@ -303,7 +303,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 }
             }
 
-            $this->updateData($normalizedData, $attribute, $normalizedValue, $class, $format, $context, $attributeContext, $attributesMetadata, $groups);
+            $this->updateData($normalizedData, $unwrappedKeys, $attribute, $normalizedValue, $class, $format, $context, $attributeContext, $attributesMetadata, $groups);
         }
 
         if ($externalTypes) {
@@ -570,6 +570,9 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             $allowedAttributes = array_diff($allowedAttributes, array_keys($excludedTypeProperties));
         }
 
+        if ($unwrappedProperties = $this->wrapPrefixedFields($normalizedData, $extraAttributes, $mappedClass, $allowedAttributes, $format, $context)) {
+            $context['_unwrapped_properties'] = $unwrappedProperties;
+        }
         $originalNormalizedData = $normalizedData;
         unset($context['_denormalized_constructor_arguments']);
         $object = $this->instantiateObject($normalizedData, $mappedClass, $context, new \ReflectionClass($mappedClass), $allowedAttributes, $format);
@@ -739,7 +742,8 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         }
 
         if ($extraAttributes && !(isset($context['extra_attributes_exceptions'], $context['_max_collected_denormalization_errors']) && \count($context['not_normalizable_value_exceptions'] ?? []) + \count($context['extra_attributes_exceptions']) >= $context['_max_collected_denormalization_errors'])) {
-            $extraAttributeException = new ExtraAttributesException(\array_map(static fn (string $extraAttribute) => PropertyPath::append($context['deserialization_path'] ?? '', $extraAttribute), $extraAttributes));
+            [$path, $prefix] = $context['_unwrapped_path'] ?? [$context['deserialization_path'] ?? '', ''];
+            $extraAttributeException = new ExtraAttributesException(\array_map(static fn (string $extraAttribute) => PropertyPath::append($path, $prefix.$extraAttribute), $extraAttributes));
             if (!isset($context['extra_attributes_exceptions'])) {
                 throw $extraAttributeException;
             }
@@ -1691,9 +1695,35 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
     /**
      * Sets an attribute and apply the name converter if necessary.
      */
-    private function updateData(array &$data, string $attribute, mixed $attributeValue, string $class, ?string $format, array $context, array $attributeContext, ?array $attributesMetadata, array $groups): void
+    private function updateData(array &$data, array &$unwrappedKeys, string $attribute, mixed $attributeValue, string $class, ?string $format, array $context, array $attributeContext, ?array $attributesMetadata, array $groups): void
     {
         if (null === $attributeValue && ($attributeContext[self::SKIP_NULL_VALUES] ?? $this->defaultContext[self::SKIP_NULL_VALUES] ?? false)) {
+            return;
+        }
+
+        if (($metadata = $attributesMetadata[$attribute] ?? null) instanceof AttributeMetadata && null !== $prefix = $metadata->getUnwrappedPrefix()) {
+            if (null === $attributeValue) {
+                return;
+            }
+
+            if ($attributeValue instanceof \ArrayObject) {
+                $attributeValue = $attributeValue->getArrayCopy();
+            }
+
+            if (!\is_array($attributeValue)) {
+                throw new LogicException(\sprintf('Unwrapped property "%s::%s" must normalize to an array.', $class, $attribute));
+            }
+
+            foreach ($attributeValue as $key => $value) {
+                $key = $prefix.$key;
+                if (\array_key_exists($key, $data)) {
+                    throw new LogicException(\sprintf('The unwrapped field "%s" is already populated.', $key));
+                }
+
+                $data[$key] = $value;
+                $unwrappedKeys[$key] = true;
+            }
+
             return;
         }
 
@@ -1721,6 +1751,10 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 }
             }
             $attribute = $this->nameConverter->normalize($attribute, $class, $format, $nameContext);
+        }
+
+        if (isset($unwrappedKeys[$attribute])) {
+            throw new LogicException(\sprintf('The unwrapped field "%s" is already populated.', $attribute));
         }
 
         $data[$attribute] = $attributeValue;
@@ -1940,6 +1974,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         unset($context['extra_attributes_exceptions']); // grows with every collected error
         unset($context['debug_trace_id']); // unique per call when the serializer is traced
         unset($context['deserialization_path']); // differs for each item of a collection
+        unset($context['_unwrapped_properties'], $context['_unwrapped_path']);
         // handlers and callbacks don't change which attributes are handled, and closures cannot be serialized
         unset($context[self::CALLBACKS], $context[self::CIRCULAR_REFERENCE_HANDLER], $context[self::MAX_DEPTH_HANDLER]);
         unset($context['_external_discriminator']);
@@ -1998,6 +2033,61 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         }
 
         return false;
+    }
+
+    private function wrapPrefixedFields(array &$data, array &$extraAttributes, string $class, array|bool $allowedAttributes, ?string $format, array $context): array
+    {
+        if (!$this->classMetadataFactory?->hasMetadataFor($class)) {
+            return [];
+        }
+
+        $attributesMetadata = $this->classMetadataFactory->getMetadataFor($class)->getAttributesMetadata();
+        $folded = $consumed = $unwrappedProperties = [];
+        $ownKeys = null;
+        foreach ($attributesMetadata as $name => $metadata) {
+            if (!$metadata instanceof AttributeMetadata || null === $prefix = $metadata->getUnwrappedPrefix()) {
+                continue;
+            }
+
+            if ((false !== $allowedAttributes && !\in_array($name, $allowedAttributes, true)) || !$this->isAllowedAttribute($class, $name, $format, $context)) {
+                continue;
+            }
+
+            $key = $this->nameConverter?->normalize($name, $class, $format, $context) ?? $name;
+            if (null === $ownKeys) {
+                $ownKeys = [];
+                foreach ($attributesMetadata as $attribute => $attributeMetadata) {
+                    if (!$attributeMetadata instanceof AttributeMetadata || null === $attributeMetadata->getUnwrappedPrefix()) {
+                        $ownKeys[$this->nameConverter?->normalize($attribute, $class, $format, $context) ?? $attribute] = true;
+                    }
+                }
+            }
+
+            // only the flat form is supported: the nested one is an unknown field
+            foreach ([$key, $name] as $nestedKey) {
+                if (\array_key_exists($nestedKey, $data) && !isset($ownKeys[$nestedKey]) && !str_starts_with($nestedKey, $prefix)) {
+                    unset($data[$nestedKey]);
+
+                    if (!($context[self::ALLOW_EXTRA_ATTRIBUTES] ?? $this->defaultContext[self::ALLOW_EXTRA_ATTRIBUTES])) {
+                        $extraAttributes[] = $nestedKey;
+                    }
+                }
+            }
+
+            foreach ($data as $inputKey => $value) {
+                if (\is_string($inputKey) && str_starts_with($inputKey, $prefix) && $inputKey !== $prefix && !isset($ownKeys[$inputKey])) {
+                    $folded[$key][substr($inputKey, \strlen($prefix))] = $value;
+                    $consumed[$inputKey] = true;
+                    $unwrappedProperties[$name] = [$prefix, $format];
+                }
+            }
+        }
+
+        if ($folded) {
+            $data = $folded + array_diff_key($data, $consumed);
+        }
+
+        return $unwrappedProperties;
     }
 
     private function removeNestedValue(array $path, array $data): array

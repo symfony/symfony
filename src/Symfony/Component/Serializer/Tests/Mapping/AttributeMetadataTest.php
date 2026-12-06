@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Serializer\Tests\Mapping;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\PropertyAccess\PropertyPath;
 use Symfony\Component\Serializer\Mapping\AttributeMetadata;
@@ -205,15 +206,18 @@ class AttributeMetadataTest extends TestCase
         $attributeMetadata->setSerializedName('serialized_name');
         $serializedPath = new PropertyPath('[serialized][path]');
         $attributeMetadata->setSerializedPath($serializedPath);
+        $attributeMetadata->setUnwrappedPrefix('prefix_');
 
         $serialized = serialize($attributeMetadata);
         $this->assertEquals($attributeMetadata, unserialize($serialized));
     }
 
-    public function testUnserializeRejectsAStringableName()
+    #[TestWith(['name'])]
+    #[TestWith(['unwrappedPrefix'])]
+    public function testUnserializeRejectsAStringable(string $key)
     {
         $data = (new AttributeMetadata('attribute'))->__serialize();
-        $data['name'] = new AttributeMetadataTestToStringGadget();
+        $data[$key] = new AttributeMetadataTestToStringGadget();
         $payload = \sprintf('O:%d:"%s":%d:{', \strlen(AttributeMetadata::class), AttributeMetadata::class, \count($data));
         foreach ($data as $key => $value) {
             $payload .= serialize($key).serialize($value);

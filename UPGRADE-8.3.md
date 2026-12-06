@@ -177,6 +177,11 @@ Process
    Commands that wait for data on their standard input with epoll can hang, for example Python scripts that use `loop.connect_read_pipe()` from `asyncio`.
    Call `setInput('')` to keep the pipe
 
+RateLimiter
+-----------
+
+ * Deprecate the `RateLimiterBuilder` autowiring alias, use `RateLimiterBuilderInterface` instead
+
 Validator
 ---------
 

@@ -14,7 +14,7 @@ namespace Symfony\Component\Security\Http\RateLimiter;
 use Symfony\Component\HttpFoundation\RateLimiter\AbstractRequestRateLimiter;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\RateLimiter\LimiterInterface;
-use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Security\Core\Exception\InvalidArgumentException;
 use Symfony\Component\Security\Http\SecurityRequestAttributes;
 
@@ -39,8 +39,8 @@ final class DefaultLoginRateLimiter extends AbstractRequestRateLimiter
      * @param non-empty-string $secret A secret to use for hashing the IP address and username
      */
     public function __construct(
-        private RateLimiterFactory $globalFactory,
-        private RateLimiterFactory $localFactory,
+        private RateLimiterFactoryInterface $globalFactory,
+        private RateLimiterFactoryInterface $localFactory,
         #[\SensitiveParameter] private string $secret,
     ) {
         if (!$secret) {

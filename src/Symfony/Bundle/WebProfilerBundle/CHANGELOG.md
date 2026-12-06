@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add a Rate Limiter panel
+
 8.2
 ---
 

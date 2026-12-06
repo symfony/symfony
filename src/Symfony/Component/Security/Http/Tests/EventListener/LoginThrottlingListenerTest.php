@@ -21,10 +21,12 @@ use Symfony\Component\HttpFoundation\RateLimiter\RequestRateLimiterInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\RateLimiter\Event\RateLimitExceededEvent;
+use Symfony\Component\RateLimiter\LimiterInterface;
 use Symfony\Component\RateLimiter\LimiterStateInterface;
 use Symfony\Component\RateLimiter\Policy\TokenBucketLimiter;
 use Symfony\Component\RateLimiter\RateLimit;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 use Symfony\Component\RateLimiter\Storage\StorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\NullToken;
@@ -71,6 +73,37 @@ class LoginThrottlingListenerTest extends TestCase
 
         $this->expectException(TooManyLoginAttemptsAuthenticationException::class);
         $this->listener->checkPassport($this->createCheckPassportEvent($passport));
+    }
+
+    public function testAcceptsDecoratedFactories()
+    {
+        $decorate = static fn (RateLimiterFactoryInterface $inner) => new class($inner) implements RateLimiterFactoryInterface {
+            public function __construct(private RateLimiterFactoryInterface $inner)
+            {
+            }
+
+            public function create(?string $key = null): LimiterInterface
+            {
+                return $this->inner->create($key);
+            }
+        };
+        $storage = new InMemoryStorage();
+        $limiter = new DefaultLoginRateLimiter(
+            $decorate(new RateLimiterFactory(['id' => 'global', 'policy' => 'fixed_window', 'limit' => 6, 'interval' => '1 minute'], $storage)),
+            $decorate(new RateLimiterFactory(['id' => 'local', 'policy' => 'fixed_window', 'limit' => 3, 'interval' => '1 minute'], $storage)),
+            '$3cre7',
+        );
+        $listener = new LoginThrottlingListener($this->requestStack, $limiter, null, false);
+        $passport = $this->createPassport('wouter');
+        $this->requestStack->push($this->createRequest());
+
+        for ($i = 0; $i < 3; ++$i) {
+            $listener->checkPassport($this->createCheckPassportEvent($passport));
+            $listener->onFailedLogin($this->createLoginFailedEvent($passport));
+        }
+
+        $this->expectException(TooManyLoginAttemptsAuthenticationException::class);
+        $listener->checkPassport($this->createCheckPassportEvent($passport));
     }
 
     #[Group('time-sensitive')]

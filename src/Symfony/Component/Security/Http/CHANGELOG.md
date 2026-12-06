@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Change the arguments of `DefaultLoginRateLimiter::__construct()` to accept `RateLimiterFactoryInterface`
+
 8.2
 ---
 

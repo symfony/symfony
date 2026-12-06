@@ -341,7 +341,13 @@ final class TypeContextFactory
             return [];
         }
 
-        $extraAliases = array_map($this->stringTypeResolver->resolve(...), $this->extraTypeAliases);
+        $extraAliases = [];
+        foreach ($this->extraTypeAliases as $alias => $type) {
+            try {
+                $extraAliases[$alias] = $this->stringTypeResolver->resolve($type);
+            } catch (ExceptionInterface) {
+            }
+        }
 
         if (!$rawDocNode = $reflection->getDocComment()) {
             return $extraAliases;

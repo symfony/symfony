@@ -18,6 +18,7 @@ use Symfony\Component\DependencyInjection\Argument\RewindableGenerator;
 use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireCallable;
+use Symfony\Component\DependencyInjection\Attribute\AutowireInline;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 use Symfony\Component\DependencyInjection\Attribute\Target;
@@ -539,6 +540,29 @@ class RegisterControllerArgumentLocatorsPassTest extends TestCase
         $this->assertFalse($locator->has('service2'));
     }
 
+    public function testAutowireInlineAttribute()
+    {
+        $container = new ContainerBuilder();
+        $resolver = $container->register('argument_resolver.service', 'stdClass')->addArgument([]);
+
+        $container->register('some.id', \stdClass::class);
+
+        $container->register('foo', WithAutowireInlineAttribute::class)
+            ->addTag('controller.service_arguments');
+
+        (new RegisterControllerArgumentLocatorsPass())->process($container);
+
+        $locatorId = (string) $resolver->getArgument(0);
+        $container->getDefinition($locatorId)->setPublic(true);
+
+        $container->compile();
+
+        $locator = $container->get($locatorId)->get('foo::fooAction');
+
+        $this->assertInstanceOf(AutowireInlineService::class, $inline = $locator->get('inline'));
+        $this->assertInstanceOf(\stdClass::class, $inline->service);
+    }
+
     public function testAutowireAttributeInvalidReference()
     {
         $container = new ContainerBuilder();
@@ -800,6 +824,23 @@ class WithAutowireAttribute
         string $customAutowire,
         #[AutowireCallable(service: 'some.id', method: 'bar')]
         FooInterface $autowireCallable,
+    ) {
+    }
+}
+
+class WithAutowireInlineAttribute
+{
+    public function fooAction(
+        #[AutowireInline(AutowireInlineService::class, ['@some.id'])]
+        AutowireInlineService $inline,
+    ) {
+    }
+}
+
+class AutowireInlineService
+{
+    public function __construct(
+        public \stdClass $service,
     ) {
     }
 }

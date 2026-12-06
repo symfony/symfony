@@ -322,6 +322,9 @@ class Connection
                     throw new InvalidArgumentException('Invalid Redis DSN: query parameter "host" must be an array.');
                 }
                 foreach ($hosts as $host => $parameters) {
+                    if (\is_int($host)) {
+                        throw new InvalidArgumentException('Invalid Redis DSN: query parameter "host" must list hosts as keys, like "host[hostname:port]".');
+                    }
                     if (\is_string($parameters)) {
                         parse_str($parameters, $parameters);
                     }

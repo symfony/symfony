@@ -14,6 +14,7 @@ namespace Symfony\Component\Serializer\Tests\Normalizer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\PropertyInfo\Extractor\PhpDocExtractor;
+use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
 use Symfony\Component\Serializer\Exception\MissingConstructorArgumentsException;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
@@ -35,6 +36,8 @@ use Symfony\Component\Serializer\Tests\Fixtures\StaticConstructorDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\StaticConstructorNormalizer;
 use Symfony\Component\Serializer\Tests\Fixtures\UnitEnumDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\VariadicConstructorTypedArgsDummy;
+use Symfony\Component\Serializer\Tests\Normalizer\Features\ObjectInner;
+use Symfony\Component\Serializer\Tests\Normalizer\Features\ObjectOuter;
 
 /**
  * Provides a dummy Normalizer which extends the AbstractNormalizer.
@@ -313,5 +316,29 @@ class AbstractNormalizerTest extends TestCase
         $normalizer = new ObjectNormalizer();
 
         $normalizer->denormalize('{}', UnitEnumDummy::class);
+    }
+
+    public function testNestedAttributesInDefaultContext()
+    {
+        $normalizer = new ObjectNormalizer(null, null, null, new ReflectionExtractor(), null, null, [AbstractNormalizer::ATTRIBUTES => ['bar', 'inner' => ['foo']]]);
+        $serializer = new Serializer([$normalizer]);
+
+        $inner = new ObjectInner();
+        $inner->foo = 'innerFoo';
+        $inner->bar = 'innerBar';
+
+        $outer = new ObjectOuter();
+        $outer->foo = 'foo';
+        $outer->bar = 'bar';
+        $outer->setInner($inner);
+
+        $this->assertEquals(['bar' => 'bar', 'inner' => ['foo' => 'innerFoo']], $serializer->normalize($outer));
+
+        $outer = $serializer->denormalize(['foo' => 'foo', 'bar' => 'bar', 'inner' => ['foo' => 'innerFoo', 'bar' => 'innerBar']], ObjectOuter::class);
+
+        $this->assertNull($outer->foo);
+        $this->assertSame('bar', $outer->bar);
+        $this->assertSame('innerFoo', $outer->getInner()->foo);
+        $this->assertNull($outer->getInner()->bar);
     }
 }

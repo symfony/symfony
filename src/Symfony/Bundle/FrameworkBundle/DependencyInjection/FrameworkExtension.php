@@ -501,7 +501,7 @@ class FrameworkExtension extends Extension
 
         if ($this->readConfigEnabled('web_link', $container, $config['web_link'])) {
             if (!class_exists(HttpHeaderSerializer::class)) {
-                throw new LogicException('WebLink support cannot be enabled as the WebLink component is not installed. Try running "composer require symfony/weblink".');
+                throw new LogicException('WebLink support cannot be enabled as the WebLink component is not installed. Try running "composer require symfony/web-link".');
             }
 
             $loader->load('web_link.php');
@@ -3286,13 +3286,15 @@ class FrameworkExtension extends Extension
             }
 
             // as we have a bus, the channels don't need the transports
-            $container->getDefinition('notifier.channel.chat')->setArgument(0, null);
-            if ($container->hasDefinition('notifier.channel.email')) {
-                $container->getDefinition('notifier.channel.email')->setArgument(0, null);
+            if (false !== $config['message_bus']) {
+                $container->getDefinition('notifier.channel.chat')->setArgument(0, null);
+                if ($container->hasDefinition('notifier.channel.email')) {
+                    $container->getDefinition('notifier.channel.email')->setArgument(0, null);
+                }
+                $container->getDefinition('notifier.channel.sms')->setArgument(0, null);
+                $container->getDefinition('notifier.channel.push')->setArgument(0, null);
+                $container->getDefinition('notifier.channel.desktop')->setArgument(0, null);
             }
-            $container->getDefinition('notifier.channel.sms')->setArgument(0, null);
-            $container->getDefinition('notifier.channel.push')->setArgument(0, null);
-            $container->getDefinition('notifier.channel.desktop')->setArgument(0, null);
         }
 
         $container->getDefinition('notifier.channel_policy')->setArgument(0, $config['channel_policy']);

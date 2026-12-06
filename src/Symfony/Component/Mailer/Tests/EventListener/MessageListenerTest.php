@@ -113,4 +113,37 @@ class MessageListenerTest extends TestCase
         ];
         yield 'Capitalized header rule (case-insensitive), replace if set' => [$initialHeaders, $defaultHeaders, $defaultHeaders, $rules];
     }
+
+    public function testDefaultHeadersAreNotSharedBetweenMessages()
+    {
+        $defaultHeaders = (new Headers())
+            ->add(new MailboxListHeader('bcc', [new Address('bcc-default@example.com')]))
+            ->add(new UnstructuredHeader('foo', 'default'))
+            ->add(new UnstructuredHeader('bar', 'default'))
+        ;
+        $listener = new MessageListener($defaultHeaders, null, ['foo' => MessageListener::HEADER_REPLACE, 'bar' => MessageListener::HEADER_ADD]);
+        $envelope = new Envelope(new Address('sender@example.com'), [new Address('recipient@example.com')]);
+
+        $message = new Message((new Headers())->addTextHeader('foo', 'initial')->addTextHeader('bar', 'initial'));
+        $listener->onMessage(new MessageEvent($message, $envelope, 'smtp'));
+
+        foreach ($message->getHeaders()->all() as $header) {
+            if ($header instanceof MailboxListHeader) {
+                $header->addAddress(new Address('bcc-first-message@example.com'));
+            } else {
+                $header->setBody('changed');
+            }
+        }
+
+        $message = new Message((new Headers())->addTextHeader('foo', 'initial')->addTextHeader('bar', 'initial'));
+        $listener->onMessage(new MessageEvent($message, $envelope, 'smtp'));
+
+        $expectedHeaders = (new Headers())
+            ->addTextHeader('bar', 'initial')
+            ->add(new MailboxListHeader('bcc', [new Address('bcc-default@example.com')]))
+            ->add(new UnstructuredHeader('foo', 'default'))
+            ->add(new UnstructuredHeader('bar', 'default'))
+        ;
+        $this->assertEquals($expectedHeaders, $message->getHeaders());
+    }
 }

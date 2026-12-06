@@ -2201,6 +2201,29 @@ class ViolationMapperTest extends TestCase
         $this->assertCount(0, $child->getErrors());
     }
 
+    #[DataProvider('provideUploadErrorCodes')]
+    public function testFileUploadErrorIsRemovedIfFileUploadConstraintViolationWasRaised(int $uploadErrorCode)
+    {
+        $form = $this->getForm('form');
+        $form->addError(new FileUploadError('The file could not be uploaded.', 'The file could not be uploaded.'));
+
+        $violation = new ConstraintViolation('Upload failed.', 'Upload failed.', [], '', 'data', null, null, (string) $uploadErrorCode, new File());
+        $this->mapper->mapViolation($violation, $form);
+
+        $this->assertCount(1, $form->getErrors());
+        $this->assertSame('Upload failed.', $form->getErrors()[0]->getMessage());
+    }
+
+    public static function provideUploadErrorCodes(): iterable
+    {
+        yield [\UPLOAD_ERR_INI_SIZE];
+        yield [\UPLOAD_ERR_FORM_SIZE];
+        yield [\UPLOAD_ERR_PARTIAL];
+        yield [\UPLOAD_ERR_NO_TMP_DIR];
+        yield [\UPLOAD_ERR_CANT_WRITE];
+        yield [\UPLOAD_ERR_EXTENSION];
+    }
+
     private function assertErrorMappedWithSharedPropertyPath(string $violationPath, string $propertyPath, string $expectedTarget, bool $inheritData = false, array $errorMapping = []): void
     {
         $parent = $this->getForm('parent', null, null, $errorMapping);

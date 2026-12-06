@@ -299,6 +299,10 @@ class AttributeMetadata implements AttributeMetadataInterface
 
     public function __unserialize(array $data): void
     {
+        if (($data['name'] ?? null) instanceof \Stringable) {
+            throw new \BadMethodCallException('Cannot unserialize '.self::class);
+        }
+
         // a cache warmed before the names and paths became per-group holds the single-value keys
         if (\array_key_exists('serializedName', $data)) {
             $data['serializedNames'] = null !== $data['serializedName'] ? ['*' => $data['serializedName']] : [];

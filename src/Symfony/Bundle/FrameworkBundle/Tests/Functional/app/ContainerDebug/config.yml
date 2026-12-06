@@ -3,6 +3,7 @@ imports:
 
 parameters:
     env(JSON): '[1, "2.5", 3]'
+    percent: '50%%off%%'
 
 services:
     _defaults: { public: true }

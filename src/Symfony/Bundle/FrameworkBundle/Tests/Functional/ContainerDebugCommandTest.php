@@ -13,6 +13,7 @@ namespace Symfony\Bundle\FrameworkBundle\Tests\Functional;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Tests\Fixtures\BackslashClass;
 use Symfony\Bundle\FrameworkBundle\Tests\Fixtures\ContainerExcluded;
@@ -203,6 +204,26 @@ class ContainerDebugCommandTest extends AbstractWebTestCase
         $tester->run(['command' => 'debug:container', '--env-var' => 'js'], ['decorated' => false]);
 
         $this->assertStringContainsString(file_get_contents(__DIR__.'/Fixtures/describe_env_vars.txt'), $tester->getDisplay(true));
+    }
+
+    #[TestWith([true, 'config.yml'])]
+    #[TestWith([false, 'config.yml'])]
+    #[TestWith([true, 'no_dump.yml'])]
+    public function testDescribeParameterWithPercentSigns(bool $debug, string $rootConfig)
+    {
+        static::bootKernel(['test_case' => 'ContainerDebug', 'root_config' => $rootConfig, 'debug' => $debug]);
+
+        $application = new Application(static::$kernel);
+        $application->setAutoExit(false);
+
+        $tester = new ApplicationTester($application);
+        $tester->run(['command' => 'debug:container', '--parameter' => 'percent'], ['decorated' => false]);
+
+        $this->assertStringContainsString(' 50%off% ', $tester->getDisplay());
+
+        $tester->run(['command' => 'debug:container', '--parameters' => true], ['decorated' => false]);
+
+        $this->assertMatchesRegularExpression('/ percent +50%off% /', $tester->getDisplay());
     }
 
     public function testGetDeprecation()

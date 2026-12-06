@@ -27,6 +27,7 @@ use Symfony\Component\Console\Output\ConsoleSectionOutput;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Output\StreamOutput;
+use Symfony\Component\Console\Question\ConfirmationQuestion;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -480,6 +481,32 @@ class SymfonyStyleTest extends TestCase
 
         $this->assertSame("\e[37;41m [ERROR] ".str_repeat('a', 110)."\\\e[39;49m", $lines[2]);
         $this->assertSame('after', $lines[6]);
+    }
+
+    #[DataProvider('localizedConfirmationProvider')]
+    public function testLocalizedConfirmation(string $answer, bool $default, bool $expected)
+    {
+        $this->command->setCode(static function (InputInterface $input, OutputInterface $output) use ($default): int {
+            $io = new SymfonyStyle($input, $output);
+
+            return $io->askQuestion(new ConfirmationQuestion('Continuer ?', $default, null, 'oui', 'non')) ? Command::SUCCESS : Command::FAILURE;
+        });
+
+        $this->tester->setInputs([$answer]);
+        $this->assertSame($expected ? Command::SUCCESS : Command::FAILURE, $this->tester->execute([], ['interactive' => true, 'decorated' => false]));
+        $this->assertStringContainsString('Continuer ? (oui/non) ['.($default ? 'oui' : 'non').']:', $this->tester->getDisplay());
+    }
+
+    public static function localizedConfirmationProvider(): iterable
+    {
+        yield ['oui', false, true];
+        yield ['y', false, true];
+        yield ['yes', false, true];
+        yield ['YES', false, true];
+        yield ['non', true, false];
+        yield ['no', true, false];
+        yield ['', true, true];
+        yield ['', false, false];
     }
 
     public function testAskAndClearExpectFullSectionCleared()

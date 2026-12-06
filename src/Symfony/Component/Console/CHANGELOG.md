@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Allow customizing the displayed yes/no labels of `ConfirmationQuestion`
+
 8.2
 ---
 

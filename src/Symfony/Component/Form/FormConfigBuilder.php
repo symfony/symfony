@@ -599,6 +599,21 @@ class FormConfigBuilder implements FormConfigBuilderInterface
         return $this;
     }
 
+    /**
+     * @internal
+     */
+    public function withCollectionEntryName(string $name, string $propertyPath): FormConfigInterface
+    {
+        self::validateName($name);
+
+        $config = clone $this;
+        $config->name = $name;
+        $config->propertyPath = new PropertyPath($propertyPath);
+        $config->options['property_path'] = $propertyPath;
+
+        return $config;
+    }
+
     public function getFormConfig(): FormConfigInterface
     {
         if ($this->locked) {

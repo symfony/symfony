@@ -110,6 +110,18 @@ class MessengerPassTest extends TestCase
         );
     }
 
+    public function testExecuteCommandMapsRegisteredMessageTypesToTheirBuses()
+    {
+        $container = $this->getContainerBuilder('message_bus');
+        $container->register('console.command.messenger_execute')->setArguments([null, null, []]);
+        $container->register(DummyHandler::class, DummyHandler::class)->addTag('messenger.message_handler');
+        $container->register(MissingArgumentTypeHandler::class, MissingArgumentTypeHandler::class)->addTag('messenger.message_handler', ['handles' => DummyMessageInterface::class]);
+
+        (new MessengerPass())->process($container);
+
+        $this->assertSame([DummyMessage::class => ['message_bus'], DummyMessageInterface::class => ['message_bus']], $container->getDefinition('console.command.messenger_execute')->getArgument(2));
+    }
+
     public function testFromTransportViaTagAttribute()
     {
         $container = $this->getContainerBuilder($busId = 'message_bus');

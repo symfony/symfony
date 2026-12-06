@@ -142,7 +142,7 @@ final class Splitter
             throw new InvalidStreamException('JSON is not valid.');
         }
 
-        return self::createBoundaries($scan, $dict);
+        return self::createBoundaries($scan);
     }
 
     /**
@@ -152,14 +152,10 @@ final class Splitter
      *
      * @return \Iterator<array-key, T>
      */
-    private static function createBoundaries(\Generator $scan, bool $dict): \Iterator
+    private static function createBoundaries(\Generator $scan): \Iterator
     {
         for ($scan->next(); $scan->valid(); $scan->next()) {
-            if ($dict) {
-                yield $scan->key() => $scan->current();
-            } else {
-                yield $scan->current();
-            }
+            yield $scan->key() => $scan->current();
         }
     }
 

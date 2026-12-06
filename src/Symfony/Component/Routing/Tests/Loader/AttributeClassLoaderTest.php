@@ -66,6 +66,7 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithN
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithOptionalPlaceholderController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithoutRouteController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithPreviouslyUsedNameController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithPriorityController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRequirementController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRoutePlaceholderController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRoutePlaceholderInAnotherEnvController;
@@ -607,6 +608,13 @@ class AttributeClassLoaderTest extends TestCase
         $this->assertNull($routes->get('blog_list_redirect_2')->getDefault('page'));
     }
 
+    public function testRedirectFromGetsThePriorityOfItsRoute()
+    {
+        $routes = $this->loader->load(RedirectFromWithPriorityController::class);
+
+        $this->assertSame(2, $routes->getPriority('blog_list_redirect'));
+    }
+
     public function testRedirectFromAcceptsTheLocalesOfItsRoute()
     {
         $routes = $this->loader->load(RedirectFromWithLocalePlaceholderController::class);
@@ -633,6 +641,7 @@ class AttributeClassLoaderTest extends TestCase
         yield 'with a default of its route' => [RedirectFromWithOptionalPlaceholderController::class, 'http://localhost/old-blog', 'http://localhost/blog'];
         yield 'with a default of its own' => [RedirectFromWithOptionalPlaceholderController::class, 'http://localhost/older-blog', 'http://localhost/blog/2'];
         yield 'with a query parameter for a variable of its route' => [RedirectFromWithOptionalPlaceholderController::class, 'http://localhost/blog-archive?page=3', 'http://localhost/blog/3'];
+        yield 'with the priority of its route' => [RedirectFromWithPriorityController::class, 'http://localhost/blog/all', 'http://localhost/blog/list'];
     }
 
     #[DataProvider('provideRedirectFromRequestsRejectedByItsRoute')]
@@ -724,6 +733,7 @@ class AttributeClassLoaderTest extends TestCase
         $request = Request::create($uri);
         $context = (new RequestContext())->fromRequest($request);
         $parameters = (new UrlMatcher($routes, $context))->matchRequest($request);
+        $this->assertSame(RedirectController::class.'::redirectAction', $parameters['_controller'] ?? null, \sprintf('"%s" matches the "%s" route.', $uri, $parameters['_route']));
         $request->attributes->set('_route_params', array_diff_key($parameters, ['_route' => true, '_controller' => true]));
 
         return (new RedirectController(new UrlGenerator($routes, $context)))->redirectAction($request, ...array_intersect_key($parameters, array_flip(['route', 'permanent', 'ignoreAttributes', 'keepRequestMethod', 'keepQueryParams'])));

@@ -145,12 +145,12 @@ abstract class AttributeClassLoader implements LoaderInterface
             }
         }
 
-        foreach ($redirectRoutes as [$name, $route, $context]) {
+        foreach ($redirectRoutes as [$name, $route, $context, $priority]) {
             if (null !== $collection->get($name) || null !== $collection->getAlias($name)) {
                 throw new InvalidArgumentException(\sprintf('The route name "%s" of the #[RedirectFrom] attribute on "%s" is already used. Set the "name" argument of the attribute to choose another one.', $name, $context));
             }
 
-            $collection->add($name, $route);
+            $collection->add($name, $route, $priority);
         }
 
         return $collection;
@@ -391,8 +391,8 @@ abstract class AttributeClassLoader implements LoaderInterface
     }
 
     /**
-     * @param list<array{string, Route, string}> $redirectRoutes   The redirect routes to add after the other routes of the class, with their name and context
-     * @param list<string>                       $routeNamesBefore The names of the routes added before the ones of the class or method
+     * @param list<array{string, Route, string, int}> $redirectRoutes   The redirect routes to add after the other routes of the class, with their name, context and priority
+     * @param list<string>                            $routeNamesBefore The names of the routes added before the ones of the class or method
      */
     private function addRedirectRoutes(array &$redirectRoutes, RouteCollection $collection, array $routeNamesBefore, \ReflectionClass|\ReflectionMethod $reflection, string $namePrefix): void
     {
@@ -416,9 +416,11 @@ abstract class AttributeClassLoader implements LoaderInterface
         }
 
         $targets = [];
+        $priority = 0;
         foreach (array_diff(array_keys($collection->all()), $routeNamesBefore) as $name) {
             $route = $collection->get($name);
             $targets[$route->getDefault('_canonical_route') ?? $name][] = $route;
+            $priority = $collection->getPriority($name) ?? 0;
         }
 
         if (!$targets) {
@@ -453,7 +455,7 @@ abstract class AttributeClassLoader implements LoaderInterface
 
             $route = (clone $targetRoute)->setDefaults($defaults)->addRequirements($requirements)->setOption('redirect_from', true)->setPath($redirect->path);
 
-            $redirectRoutes[] = [$name, $route->setDefaults($route->getDefaults() + self::filterPathVariables($variableDefaults, $route)), $context];
+            $redirectRoutes[] = [$name, $route->setDefaults($route->getDefaults() + self::filterPathVariables($variableDefaults, $route)), $context, $priority];
         }
     }
 

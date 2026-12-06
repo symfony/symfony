@@ -84,7 +84,7 @@ final class UnsupportedSchemeExceptionTest extends TestCase
         yield ['brevo', 'symfony/brevo-mailer'];
         yield ['gmail', 'symfony/google-mailer'];
         yield ['infobip', 'symfony/infobip-mailer'];
-        yield ['mailersend', 'symfony/mailersend-mailer'];
+        yield ['mailersend', 'symfony/mailer-send-mailer'];
         yield ['mailgun', 'symfony/mailgun-mailer'];
         yield ['mailjet', 'symfony/mailjet-mailer'];
         yield ['mailomat', 'symfony/mailomat-mailer'];

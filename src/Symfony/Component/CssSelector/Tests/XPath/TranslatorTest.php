@@ -47,6 +47,17 @@ class TranslatorTest extends TestCase
         $translator->cssToXPath('e::first-line');
     }
 
+    #[DataProvider('getOfTypeWithoutTypeTestData')]
+    public function testOfTypeWithoutType(string $css, string $message)
+    {
+        $translator = new Translator();
+
+        $this->expectException(ExpressionErrorException::class);
+        $this->expectExceptionMessage($message);
+
+        $translator->cssToXPath($css);
+    }
+
     public function testGetExtensionNotExistsExtension()
     {
         $translator = new Translator();
@@ -337,6 +348,17 @@ class TranslatorTest extends TestCase
         ];
     }
 
+    public static function getOfTypeWithoutTypeTestData(): iterable
+    {
+        yield ['*:first-of-type', '"*:first-of-type" is not implemented.'];
+        yield ['*:last-of-type', '"*:last-of-type" is not implemented.'];
+        yield ['*:nth-of-type(2)', '"*:nth-of-type()" is not implemented.'];
+        yield ['p > :nth-of-type(2)', '"*:nth-of-type()" is not implemented.'];
+        yield ['*:nth-last-of-type(2)', '"*:nth-last-of-type()" is not implemented.'];
+        yield [':is(:nth-of-type(2))', '"*:nth-of-type()" is not implemented.'];
+        yield ['e:is(:nth-of-type(2) + e)', '"*:nth-of-type()" is not implemented.'];
+    }
+
     public static function getXmlLangTestData()
     {
         return [
@@ -508,6 +530,15 @@ class TranslatorTest extends TestCase
             ['ol:nth-child(4):is(:nth-of-type(1))', ['first-ol']],
             ['ol:where(:not(.a)):nth-last-child(2):is(:nth-of-type(2))', ['second-ol']],
             ['ol:is(.a):where(:nth-of-type(1))', ['first-ol']],
+            ['li:is(:first-of-type)', ['first-li']],
+            ['ol:where(:last-of-type)', ['second-ol']],
+            ['ol:is(:nth-last-of-type(2))', ['first-ol']],
+            ['em:is(:only-of-type)', ['p-em']],
+            ['b:where(:only-of-type)', []],
+            ['b:is(:not(:nth-of-type(1)))', ['p-b2']],
+            ['b:not(:is(:nth-of-type(1)))', ['p-b2']],
+            ['li:is(li + :nth-of-type(3))', ['third-li']],
+            ['b:is(:is(:last-of-type))', ['p-b2']],
             [':is(#first-li, #second-li)', ['first-li', 'second-li']],
             ['a:is(#name-anchor, #tag-anchor)', ['name-anchor', 'tag-anchor']],
             [':is(.c)', ['first-ol', 'third-li', 'fourth-li']],
@@ -519,6 +550,12 @@ class TranslatorTest extends TestCase
             ['a:where(:not(#name-anchor))', ['tag-anchor', 'nofollow-anchor']],
             ['a:not(:where(#name-anchor))', ['tag-anchor', 'nofollow-anchor']],
             ['a:where(:is(#name-anchor), :where(#tag-anchor))', ['name-anchor', 'tag-anchor']],
+            ['li:is()', []],
+            ['li:where()', []],
+            ['li:is(::before)', []],
+            ['li:is(#first-li, ::before)', ['first-li']],
+            ['li:where(::after, #second-li)', ['second-li']],
+            ['li:not(:is(::before))', ['first-li', 'second-li', 'third-li', 'fourth-li', 'fifth-li', 'sixth-li', 'seventh-li']],
             // HTML-specific
             [':link', ['link-href', 'tag-anchor', 'nofollow-anchor', 'area-href']],
             [':visited', []],

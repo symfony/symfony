@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `#[Unwrapped]` attribute and mapping to flatten nested objects under a prefix
+
 8.2
 ---
 

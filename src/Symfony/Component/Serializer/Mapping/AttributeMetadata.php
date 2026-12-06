@@ -25,6 +25,7 @@ class AttributeMetadata implements AttributeMetadataInterface
     private ?int $maxDepth = null;
     private array $serializedNames = [];
     private array $serializedPaths = [];
+    private ?string $unwrappedPrefix = null;
     private bool $ignore = false;
 
     /**
@@ -136,6 +137,20 @@ class AttributeMetadata implements AttributeMetadataInterface
         return $this->serializedPaths['*'] ?? null;
     }
 
+    public function setUnwrappedPrefix(string $prefix): void
+    {
+        if ('' === $prefix) {
+            throw new \InvalidArgumentException('An unwrapped property requires a non-empty prefix.');
+        }
+
+        $this->unwrappedPrefix = $prefix;
+    }
+
+    public function getUnwrappedPrefix(): ?string
+    {
+        return $this->unwrappedPrefix;
+    }
+
     public function getSerializedPaths(): array
     {
         return $this->serializedPaths;
@@ -230,6 +245,10 @@ class AttributeMetadata implements AttributeMetadataInterface
             $this->serializedPaths = self::getSerializedPathsFromAttributeMetadata($attributeMetadata);
         }
 
+        if ($attributeMetadata instanceof self) {
+            $this->unwrappedPrefix ??= $attributeMetadata->unwrappedPrefix;
+        }
+
         // Overwrite only if both contexts are empty
         if (!$this->normalizationContexts && !$this->denormalizationContexts) {
             $this->normalizationContexts = $attributeMetadata->getNormalizationContexts();
@@ -291,6 +310,7 @@ class AttributeMetadata implements AttributeMetadataInterface
             'maxDepth' => $this->maxDepth,
             'serializedNames' => $this->serializedNames,
             'serializedPaths' => $this->serializedPaths,
+            'unwrappedPrefix' => $this->unwrappedPrefix,
             'ignore' => $this->ignore,
             'normalizationContexts' => $this->normalizationContexts,
             'denormalizationContexts' => $this->denormalizationContexts,
@@ -304,6 +324,10 @@ class AttributeMetadata implements AttributeMetadataInterface
             $data['serializedNames'] = null !== $data['serializedName'] ? ['*' => $data['serializedName']] : [];
             $data['serializedPaths'] = null !== ($data['serializedPath'] ?? null) ? ['*' => $data['serializedPath']] : [];
             unset($data['serializedName'], $data['serializedPath']);
+        }
+
+        if (isset($data['unwrappedPrefix']) && !\is_string($data['unwrappedPrefix'])) {
+            throw new \UnexpectedValueException('The unwrapped prefix must be a string.');
         }
 
         foreach ($data as $property => $value) {

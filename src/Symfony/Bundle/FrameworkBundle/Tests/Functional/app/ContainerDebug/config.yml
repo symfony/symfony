@@ -5,6 +5,7 @@ parameters:
     env(JSON): '[1, "2.5", 3]'
     env(APP_FOO): 'foo'
     env(FORM_ENABLED): 'true'
+    percent: '50%%off%%'
 
 framework:
     form:

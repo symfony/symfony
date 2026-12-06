@@ -370,6 +370,10 @@ class AutowirePass extends AbstractRecursivePass
                         $value = $attribute->buildDefinition($value, $type, $parameter);
                         $value = $this->doProcessValue($value);
                     } elseif ($lazy = $attribute->lazy) {
+                        if (true === $lazy && !$type) {
+                            throw new AutowiringFailedException($this->currentId, \sprintf('Cannot use #[Autowire] with option "lazy: true" on untyped argument "$%s" for service "%s"; set the option to the interface(s) that should be proxied instead.', $parameter->name, $this->currentId));
+                        }
+
                         if (true === $lazy && str_contains($type, '|')) {
                             throw new AutowiringFailedException($this->currentId, \sprintf('Cannot use #[Autowire] with option "lazy: true" on union types for service "%s"; set the option to the interface(s) that should be proxied instead.', $this->currentId));
                         }
@@ -382,7 +386,7 @@ class AutowirePass extends AbstractRecursivePass
                             continue 2;
                         }
 
-                        $value = new LazyProxyArgument(new TypedReference((string) $value, $type, $value->getInvalidBehavior()), true === $lazy || \is_string($lazy) && str_contains($type, '&') && !str_contains($type, '|') ? [] : $lazy);
+                        $value = new LazyProxyArgument($type ? new TypedReference((string) $value, $type, $value->getInvalidBehavior()) : $value, true === $lazy || \is_string($lazy) && str_contains($type, '&') && !str_contains($type, '|') ? [] : $lazy);
                     }
                     $arguments[$index] = $value;
 

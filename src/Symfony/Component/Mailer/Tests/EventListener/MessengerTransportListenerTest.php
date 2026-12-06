@@ -60,4 +60,15 @@ class MessengerTransportListenerTest extends TestCase
         $this->assertSame(['async', 'async1', $name], $stamp->getTransportNames());
         $this->assertFalse($message->getHeaders()->has('X-Bus-Transport'));
     }
+
+    public function testMessengerTransportHeaderIsRemovedBeforeSending()
+    {
+        $l = new MessengerTransportListener();
+        $envelope = new Envelope(new Address('sender@example.com'), [new Address('recipient@example.com')]);
+        $headers = (new Headers())->addTextHeader('X-Bus-Transport', 'async');
+        $message = new Message($headers);
+        $event = new MessageEvent($message, $envelope, 'smtp');
+        $l->onMessage($event);
+        $this->assertFalse($message->getHeaders()->has('X-Bus-Transport'));
+    }
 }

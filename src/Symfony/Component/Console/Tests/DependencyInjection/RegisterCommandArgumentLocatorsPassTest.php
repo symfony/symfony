@@ -19,6 +19,7 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\DependencyInjection\RegisterCommandArgumentLocatorsPass;
 use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\AutowireInline;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -83,6 +84,30 @@ class RegisterCommandArgumentLocatorsPassTest extends TestCase
 
         $pass->process($container);
         $container->compile();
+    }
+
+    public function testProcessServiceArgumentWithAutowireInlineAttribute()
+    {
+        $container = new ContainerBuilder();
+        $resolver = $container->register('console.argument_resolver.service', \stdClass::class)->addArgument(null);
+        $container->register('some.id', \stdClass::class);
+
+        $command = new Definition(CommandWithAutowireInlineAttribute::class);
+        $command->addTag('console.command', ['command' => 'test:command']);
+        $command->addTag('console.command.service_arguments');
+        $container->setDefinition('test.command', $command);
+
+        (new RegisterCommandArgumentLocatorsPass())->process($container);
+
+        $locatorId = (string) $resolver->getArgument(0);
+        $container->getDefinition($locatorId)->setPublic(true);
+
+        $container->compile();
+
+        $locator = $container->get($locatorId)->get('test:command');
+
+        $this->assertInstanceOf(AutowireInlineService::class, $inline = $locator->get('inline'));
+        $this->assertInstanceOf(\stdClass::class, $inline->service);
     }
 
     #[DoesNotPerformAssertions]
@@ -390,6 +415,23 @@ class CommandWithAutowireAttribute
     public function __invoke(
         #[Autowire(service: 'logger')]
         LoggerInterface $logger,
+    ) {
+    }
+}
+
+class CommandWithAutowireInlineAttribute
+{
+    public function __invoke(
+        #[AutowireInline(AutowireInlineService::class, ['@some.id'])]
+        AutowireInlineService $inline,
+    ) {
+    }
+}
+
+class AutowireInlineService
+{
+    public function __construct(
+        public \stdClass $service,
     ) {
     }
 }

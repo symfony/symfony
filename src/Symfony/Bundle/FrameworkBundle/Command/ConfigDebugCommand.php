@@ -296,11 +296,13 @@ class ConfigDebugCommand extends AbstractConfigCommand
 
     private function getConfig(ExtensionInterface $extension, ContainerBuilder $container, bool $resolveEnvs = false): mixed
     {
-        return $container->resolveEnvPlaceholders(
+        $config = $container->resolveEnvPlaceholders(
             $container->getParameterBag()->resolveValue(
                 $this->getConfigForExtension($extension, $container)
             ), $resolveEnvs ?: null
         );
+
+        return $resolveEnvs ? $container->getParameterBag()->unescapeValue($config) : $config;
     }
 
     private static function buildPathsCompletion(array $paths, string $prefix = ''): array

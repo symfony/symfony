@@ -72,7 +72,7 @@ class Configuration implements ConfigurationInterface
                     ->stringPrototype()->end()
                     ->defaultNull()
                     ->validate()
-                        ->ifTrue(static fn ($v) => array_intersect($v, ['GET', 'HEAD', 'CONNECT', 'TRACE']))
+                        ->ifTrue(static fn ($v) => null !== $v && array_intersect($v, ['GET', 'HEAD', 'CONNECT', 'TRACE']))
                         ->thenInvalid('The HTTP methods "GET", "HEAD", "CONNECT", and "TRACE" cannot be overridden.')
                     ->end()
                 ->end()

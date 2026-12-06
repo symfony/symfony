@@ -50,7 +50,7 @@ enum AnsiColorMode
             $hexColor = $hexColor[0].$hexColor[0].$hexColor[1].$hexColor[1].$hexColor[2].$hexColor[2];
         }
 
-        if (6 !== \strlen($hexColor)) {
+        if (6 !== \strlen($hexColor) || 6 !== strspn($hexColor, '0123456789abcdefABCDEF')) {
             throw new InvalidArgumentException(\sprintf('Invalid "#%s" color.', $hexColor));
         }
 

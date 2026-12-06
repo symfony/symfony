@@ -258,6 +258,11 @@ class InputWidget extends AbstractWidget implements FocusableInterface
             // Regular character input
             $data = $kb->getParser()->decodePrintable($data) ?? $data;
             if (!StringUtils::hasControlChars($data)) {
+                $data = StringUtils::sanitizeUtf8($data);
+                if ('' === $data) {
+                    return;
+                }
+
                 $this->line->insert($data);
                 $this->notifyChange();
             }

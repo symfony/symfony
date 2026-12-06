@@ -1671,7 +1671,7 @@ class WorkerTest extends TestCase
             [new Envelope($expectedMessages[0])],
         ]);
 
-        $handler = new DummyBatchHandler();
+        $handler = new DummyBatchHandler(idleTimeout: null);
 
         $middleware = new HandleMessageMiddleware(new HandlersLocator([
             DummyMessage::class => [new HandlerDescriptor($handler)],

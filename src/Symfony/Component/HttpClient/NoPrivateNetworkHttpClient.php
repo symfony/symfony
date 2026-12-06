@@ -88,7 +88,7 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, ShutdownI
         [$url, $options] = self::prepareRequest($method, $url, $options, $this->defaultOptions, true);
 
         // Pass only the options given to this decorator and the ones it needs, so that the decorated client applies its default options to the others
-        $options = array_intersect_key($options, $givenOptions + $this->configuredOptions + ['headers' => true, 'normalized_headers' => true, 'body' => true, 'resolve' => true, 'max_redirects' => true]);
+        $options = array_intersect_key($options, $givenOptions + $this->configuredOptions + ['headers' => true, 'normalized_headers' => true, 'body' => true, 'resolve' => true, 'max_redirects' => true, 'follow_cross_origin_redirects' => true]);
 
         if (!isset(self::normalizeHeaders($givenOptions['headers'] ?? [])['accept'])) {
             unset($options['normalized_headers']['accept']);

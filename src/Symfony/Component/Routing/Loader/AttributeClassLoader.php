@@ -449,7 +449,7 @@ abstract class AttributeClassLoader implements LoaderInterface
                 'keepQueryParams' => $redirect->keepQueryParams,
             ]);
 
-            $redirectRoutes[] = [$name, (clone $targetRoute)->setDefaults($defaults)->addRequirements($requirements)->setPath($redirect->path), $context];
+            $redirectRoutes[] = [$name, (clone $targetRoute)->setDefaults($defaults)->addRequirements($requirements)->setOption('redirect_from', true)->setPath($redirect->path), $context];
         }
     }
 }

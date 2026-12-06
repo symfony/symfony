@@ -556,6 +556,15 @@ class AttributeClassLoaderTest extends TestCase
         $this->assertEquals(new Alias('contact'), $routes->getAlias(RedirectFromInvokableController::class));
     }
 
+    public function testRedirectFromFollowsTheNamePrefixOfItsImport()
+    {
+        $routes = $this->loader->load(RedirectFromController::class);
+        $routes->addNamePrefix('app_');
+
+        $this->assertSame('app_blog_show', $routes->get('app_blog_show_redirect')->getDefault('route'));
+        $this->assertSame('app_blog_about', $routes->get('app_blog_about_redirect')->getDefault('route'));
+    }
+
     public function testRedirectFromCopiesTheUtf8OptionOfItsRoute()
     {
         $routes = $this->loader->load(RedirectFromUtf8Controller::class);

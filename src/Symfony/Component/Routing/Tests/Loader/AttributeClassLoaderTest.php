@@ -59,6 +59,7 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromInvok
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromOnClassController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromUtf8Controller;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithDuplicateNameController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithFallbackPathController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithHostController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithInlineDefaultController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithLocalePlaceholderController;
@@ -627,6 +628,13 @@ class AttributeClassLoaderTest extends TestCase
         $this->assertSame(['_locale' => 'en', '_canonical_route' => 'about'], $routes->get('about.en')->getDefaults());
     }
 
+    public function testRedirectFromAcceptsAnyLocaleWhenItsRouteHasAFallbackPath()
+    {
+        $route = $this->loader->load(RedirectFromWithFallbackPathController::class)->get('about_us_redirect');
+
+        $this->assertNull($route->getRequirement('_locale'));
+    }
+
     #[DataProvider('provideRedirectFromRequests')]
     public function testRedirectFromRedirectsToItsRoute(string $class, string $uri, string $location)
     {
@@ -642,6 +650,8 @@ class AttributeClassLoaderTest extends TestCase
         yield 'with a default of its own' => [RedirectFromWithOptionalPlaceholderController::class, 'http://localhost/older-blog', 'http://localhost/blog/2'];
         yield 'with a query parameter for a variable of its route' => [RedirectFromWithOptionalPlaceholderController::class, 'http://localhost/blog-archive?page=3', 'http://localhost/blog/3'];
         yield 'with the priority of its route' => [RedirectFromWithPriorityController::class, 'http://localhost/blog/all', 'http://localhost/blog/list'];
+        yield 'with a locale of a route with a fallback path' => [RedirectFromWithFallbackPathController::class, 'http://localhost/nl/company', 'http://localhost/over-ons'];
+        yield 'with another locale of a route with a fallback path' => [RedirectFromWithFallbackPathController::class, 'http://localhost/de/company', 'http://localhost/about-us?_locale=de'];
     }
 
     #[DataProvider('provideRedirectFromRequestsRejectedByItsRoute')]
@@ -657,6 +667,7 @@ class AttributeClassLoaderTest extends TestCase
         yield 'on another host' => [RedirectFromWithHostController::class, 'http://localhost/old'];
         yield 'with a value rejected by its route' => [RedirectFromWithRequirementController::class, 'http://localhost/old-item/abc'];
         yield 'with another locale' => [RedirectFromWithLocalePlaceholderController::class, 'http://localhost/de/about-us'];
+        yield 'with an empty locale' => [RedirectFromWithFallbackPathController::class, 'http://localhost//company'];
     }
 
     public function testRedirectFromWithName()

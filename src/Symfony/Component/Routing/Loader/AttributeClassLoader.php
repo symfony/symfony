@@ -417,8 +417,7 @@ abstract class AttributeClassLoader implements LoaderInterface
 
         $targets = [];
         $priority = 0;
-        foreach (array_diff(array_keys($collection->all()), $routeNamesBefore) as $name) {
-            $route = $collection->get($name);
+        foreach (array_diff_key($collection->all(), array_flip($routeNamesBefore)) as $name => $route) {
             $targets[$route->getDefault('_canonical_route') ?? $name][] = $route;
             $priority = $collection->getPriority($name) ?? 0;
         }
@@ -428,7 +427,7 @@ abstract class AttributeClassLoader implements LoaderInterface
         }
         $target = (string) key($targets);
         $targetRoutes = current($targets);
-        $targetRoute = $targetRoutes[0];
+        $targetRoute = array_find($targetRoutes, static fn (Route $route) => null === $route->getDefault('_canonical_route')) ?? $targetRoutes[0];
         $requirements = [];
 
         if (null !== $targetRoute->getDefault('_canonical_route')) {

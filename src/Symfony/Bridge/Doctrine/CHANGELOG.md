@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Deprecate the `getName()` methods of `UuidType`, `UlidType`, `DatePointType`, `DayPointType` and `TimePointType`, use their `NAME` constants instead
+ * Deprecate `AbstractUidType::requiresSQLCommentHint()` without replacement, as it is not used by Doctrine DBAL 4
 
 8.2
 ---

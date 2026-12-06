@@ -39,6 +39,7 @@ class ConfigurationTest extends TestCase
             'reject_redelivered_messages' => true,
             'deduplication' => ['lock_factory' => null],
             'identity_stamps' => false,
+            'dispatched_by_stamp' => false,
             'default_bus' => null,
             'buses' => ['messenger.bus.default' => ['default_middleware' => ['enabled' => true, 'allow_no_handlers' => false, 'allow_no_senders' => true], 'middleware' => [], 'messages' => [], 'unwrap_exceptions' => false]],
         ], $this->process([]));

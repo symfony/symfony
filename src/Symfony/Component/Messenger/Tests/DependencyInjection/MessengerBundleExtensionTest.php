@@ -45,6 +45,7 @@ use Symfony\Component\Messenger\Failure\FailedMessageRepository;
 use Symfony\Component\Messenger\Message\RedispatchMessage;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\MessengerBundle;
+use Symfony\Component\Messenger\Middleware\DispatchedByMiddleware;
 use Symfony\Component\Messenger\Middleware\FlowContextMiddleware;
 use Symfony\Component\Messenger\Middleware\InboxMiddleware;
 use Symfony\Component\Messenger\Middleware\StackMiddleware;
@@ -267,6 +268,39 @@ class MessengerBundleExtensionTest extends TestCase
         $container->compile();
 
         $this->assertTrue($container->getDefinition('messenger.middleware.flow_context')->getArgument(0));
+    }
+
+    public function testMessengerDispatchedByStampIsDisabledByDefault()
+    {
+        $container = $this->createContainerFromFile('messenger', false);
+        $container->compile();
+
+        $this->assertFalse($container->hasDefinition('messenger.middleware.dispatched_by'));
+        $this->assertNotContains('dispatched_by', array_column($container->getParameter('messenger.bus.default.middleware'), 'id'));
+    }
+
+    public function testMessengerDispatchedByMiddlewareRunsRightBeforeFlowContext()
+    {
+        $container = $this->createContainerFromFile('messenger_dispatched_by_stamp', false);
+        $container->compile();
+
+        $middleware = array_values($container->getParameter('messenger.bus.default.middleware'));
+        $position = array_search(['id' => 'dispatched_by'], $middleware, true);
+
+        $this->assertNotFalse($position, 'The dispatched_by middleware is listed.');
+        $this->assertSame(['id' => 'flow_context'], $middleware[$position + 1]);
+
+        $definition = $container->getDefinition('messenger.middleware.dispatched_by');
+        $this->assertSame(DispatchedByMiddleware::class, $definition->getClass());
+        $this->assertEquals([new Reference('security.token_storage'), new Reference('messenger.middleware.flow_context')], $definition->getArguments());
+    }
+
+    public function testMessengerFlowContextMiddlewareIsAutowirable()
+    {
+        $container = $this->createContainerFromFile('messenger', false);
+        $container->compile();
+
+        $this->assertSame('messenger.middleware.flow_context', (string) $container->getAlias(FlowContextMiddleware::class));
     }
 
     public function testMessengerFlowContextMiddlewareRunsBetweenDecodingFailedMessagesAndDispatchAfterCurrentBus()

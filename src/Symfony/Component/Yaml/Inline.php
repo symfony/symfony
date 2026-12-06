@@ -93,7 +93,7 @@ class Inline
         }
 
         // some comments are allowed at the end
-        if (preg_replace('/\s*#.*$/A', '', substr($value, $i))) {
+        if ($i < \strlen($value) && preg_replace('/\s*#.*$/A', '', substr($value, $i))) {
             throw new ParseException(\sprintf('Unexpected characters near "%s".', substr($value, $i)), self::$parsedLineNumber + 1, $value, self::$parsedFilename);
         }
 
@@ -310,7 +310,7 @@ class Inline
                 $i += \strlen($output);
 
                 // remove comments
-                if (Parser::preg_match('/(?<![ \t])[ \t]++#/', $output, $match, \PREG_OFFSET_CAPTURE)) {
+                if (str_contains($output, '#') && Parser::preg_match('/(?<![ \t])[ \t]++#/', $output, $match, \PREG_OFFSET_CAPTURE)) {
                     $output = substr($output, 0, $match[0][1]);
                 }
             } elseif (\strlen($characters = implode('', $delimiters)) === \count($delimiters)) {
@@ -337,7 +337,6 @@ class Inline
             }
 
             if ($evaluate) {
-                $state ??= new ParserState();
                 $output = self::evaluateScalar($state, $output, $flags, $references, $isQuoted);
             }
         }
@@ -809,7 +808,7 @@ class Inline
      *
      * @throws ParseException when object parsing support was disabled and the parser detected a PHP object or when a reference could not be resolved
      */
-    private static function evaluateScalar(ParserState $state, string $scalar, int $flags, array &$references = [], bool &$isQuotedString = false): mixed
+    private static function evaluateScalar(?ParserState $state, string $scalar, int $flags, array &$references = [], bool &$isQuotedString = false): mixed
     {
         $isQuotedString = false;
         $scalar = trim($scalar);
@@ -831,7 +830,7 @@ class Inline
                 throw new ParseException(\sprintf('Reference "%s" does not exist.', $value), self::$parsedLineNumber + 1, $value, self::$parsedFilename);
             }
 
-            $state->countAlias($value, $references[$value], self::$parsedLineNumber + 1, null, self::$parsedFilename);
+            ($state ?? new ParserState())->countAlias($value, $references[$value], self::$parsedLineNumber + 1, null, self::$parsedFilename);
 
             return $references[$value];
         }

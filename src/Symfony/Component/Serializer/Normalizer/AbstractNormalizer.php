@@ -516,8 +516,10 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
      */
     protected function createChildContext(array $parentContext, string $attribute, ?string $format): array
     {
-        if (isset($parentContext[self::ATTRIBUTES][$attribute])) {
-            $parentContext[self::ATTRIBUTES] = $parentContext[self::ATTRIBUTES][$attribute];
+        $attributes = $parentContext[self::ATTRIBUTES] ?? $this->defaultContext[self::ATTRIBUTES] ?? null;
+
+        if (isset($attributes[$attribute])) {
+            $parentContext[self::ATTRIBUTES] = $attributes[$attribute];
         } else {
             unset($parentContext[self::ATTRIBUTES]);
         }

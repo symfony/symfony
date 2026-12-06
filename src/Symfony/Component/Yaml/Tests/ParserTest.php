@@ -1658,6 +1658,27 @@ class ParserTest extends TestCase
         ];
     }
 
+    #[DataProvider('getBinaryDataThatLooksLikeOtherScalars')]
+    public function testParseBinaryDataThatLooksLikeOtherScalars(string $yaml, array $expected)
+    {
+        $this->assertSame($expected, $this->parser->parse($yaml));
+    }
+
+    public static function getBinaryDataThatLooksLikeOtherScalars(): iterable
+    {
+        yield 'mapping value' => ['data: !!binary true', ['data' => base64_decode('true')]];
+        yield 'mapping value with a comment' => ['data: !!binary null # comment', ['data' => base64_decode('null')]];
+        yield 'sequence items' => ["- !!binary null\n- !!binary 0x10", [base64_decode('null'), base64_decode('0x10')]];
+        yield 'mapping key' => ['!!binary true: data', [base64_decode('true') => 'data']];
+        yield 'flow sequence' => ['data: [!!binary true]', ['data' => [base64_decode('true')]]];
+        yield 'flow mapping' => ['data: { a: !!binary 0x10 }', ['data' => ['a' => base64_decode('0x10')]]];
+        yield 'multi-line plain scalar' => ["data: !!binary tr\n  ue", ['data' => base64_decode('true')]];
+        yield 'double-quoted' => ['data: !!binary "true"', ['data' => base64_decode('true')]];
+        yield 'multi-line single-quoted' => ["data: !!binary 'nu\n  ll'", ['data' => base64_decode('null')]];
+        yield 'literal block scalar' => ["data: !!binary |\n  true", ['data' => base64_decode('true')]];
+        yield 'folded block scalar' => ["data: !!binary >\n  nu\n  ll", ['data' => base64_decode('null')]];
+    }
+
     #[DataProvider('getInvalidBinaryData')]
     public function testParseInvalidBinaryData($data, $expectedMessage)
     {
@@ -1674,6 +1695,7 @@ class ParserTest extends TestCase
             'invalid characters' => ['!!binary "SGVsbG8#d29ybGQ="', '/The base64 encoded data \(.*\) contains invalid characters/'],
             'too many equals characters' => ['data: !!binary "SGVsbG8gd29yb==="', '/The base64 encoded data \(.*\) contains invalid characters/'],
             'misplaced equals character' => ['data: !!binary "SGVsbG8gd29ybG=Q"', '/The base64 encoded data \(.*\) contains invalid characters/'],
+            'not a number' => ['data: !!binary .nan', '/The base64 encoded data \(\.nan\) contains invalid characters/'],
             'length not a multiple of four in block scalar' => [
                 <<<'EOT'
                     data: !!binary |

@@ -4444,6 +4444,14 @@ class ParserTest extends TestCase
         $this->assertSame(['foo' => 'bar'], $this->parser->parse("%YAML 1.2\n\n---\nfoo: bar\n"));
     }
 
+    public function testParseDistinguishesHashesInInlineValuesFromComments()
+    {
+        $this->assertSame(
+            ['items' => ['part#2', 'next##3', 'last']],
+            $this->parser->parse("items: [part#2 # comment\n  , next##3\t# comment\n  , last]"),
+        );
+    }
+
     public function testParseInlineMappingWithAnchoredQuotedValueContainingBraces()
     {
         $this->assertSame(

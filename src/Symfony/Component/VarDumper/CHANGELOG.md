@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add an interactive terminal format to the dump server with `--format=tui`
+
 8.2
 ---
 

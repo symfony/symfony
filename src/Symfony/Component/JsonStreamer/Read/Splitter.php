@@ -111,7 +111,7 @@ final class Splitter
             $dict ??= '{' === $opening;
 
             if (($dict ? '{' : '[') === $opening) {
-                return self::createBoundaries($stream, $offset, $length, $dict, $nested);
+                return self::scan($stream, $offset, $length, $nested, $opening);
             }
         }
 
@@ -130,26 +130,16 @@ final class Splitter
             throw new InvalidStreamException('JSON is not valid.');
         }
 
-        return self::createBoundaries($stream, $offset, $length, $dict, $nested, $scan);
+        return self::createBoundaries($scan, $dict);
     }
 
     /**
-     * @param resource                                                                 $stream
-     * @param \Generator<array-key|null, string|array{0: int, 1: int, 2?: array}>|null $scan
+     * @param \Generator<array-key, string|array{0: int, 1: int, 2?: array}> $scan
      *
      * @return \Iterator<array-key, array{0: int, 1: int, 2?: array}>
      */
-    private static function createBoundaries($stream, int $offset, ?int $length, bool $dict, ?array $nested, ?\Generator $scan = null): \Iterator
+    private static function createBoundaries(\Generator $scan, bool $dict): \Iterator
     {
-        if (null === $scan) {
-            $scan = self::scan($stream, $offset, $length, $nested);
-
-            // the stream may have changed since it has been peeked
-            if (($dict ? '{' : '[') !== $scan->current()) {
-                throw new InvalidStreamException('JSON is not valid.');
-            }
-        }
-
         for ($scan->next(); $scan->valid(); $scan->next()) {
             if ($dict) {
                 yield $scan->key() => $scan->current();
@@ -185,17 +175,17 @@ final class Splitter
     }
 
     /**
-     * Yields the root token first, then the boundaries of the root collection elements.
+     * Yields the boundaries of the root collection elements, preceded by the root token if $opening is null.
      *
      * When $nested is given, the boundaries of each element come with the description of the element, see createTracker().
      *
      * @param resource $stream
      *
-     * @return \Generator<array-key|null, string|array{0: int, 1: int, 2?: array}>
+     * @return ($opening is null ? \Generator<array-key, string|array{0: int, 1: int, 2?: array}> : \Generator<array-key, array{0: int, 1: int, 2?: array}>)
      */
-    private static function scan($stream, int $offset, ?int $length, ?array $nested = null): \Generator
+    private static function scan($stream, int $offset, ?int $length, ?array $nested = null, ?string $opening = null): \Generator
     {
-        $depth = 0;
+        $depth = $index = 0;
         $expected = self::EXPECT_VALUE;
         $inString = $escaping = false;
         $dict = false;
@@ -307,6 +297,10 @@ final class Splitter
                         break;
                     }
 
+                    if (null !== $opening && self::EXPECT_VALUE === $expected && $opening !== $chunk[$i]) {
+                        throw new InvalidStreamException('JSON is not valid.');
+                    }
+
                     if (false === strpbrk($chunk[$i], '"{}[],:')) {
                         if (self::EXPECT_END === $expected) {
                             throw new InvalidStreamException(\sprintf('Expected end, but got "%s".', self::getToken($chunk, $i)));
@@ -362,7 +356,9 @@ final class Splitter
                         throw new InvalidStreamException(\sprintf('Unexpected "%s" token.', $char));
                     }
 
-                    yield $char;
+                    if (null === $opening) {
+                        yield $char;
+                    }
 
                     if ('"' === $char) {
                         return;
@@ -414,7 +410,7 @@ final class Splitter
                         }
 
                         if (self::EXPECT_SEPARATOR === $expected) {
-                            yield ($dict ? $key : null) => null !== $tracker ? [$valueStart, $position - $valueStart, $element] : [$valueStart, $position - $valueStart];
+                            yield ($dict ? $key : $index++) => null !== $tracker ? [$valueStart, $position - $valueStart, $element] : [$valueStart, $position - $valueStart];
                         }
 
                         $depth = 0;
@@ -427,7 +423,7 @@ final class Splitter
                             throw new InvalidStreamException(\sprintf('Unexpected "%s" token.', $char));
                         }
 
-                        yield ($dict ? $key : null) => null !== $tracker ? [$valueStart, $position - $valueStart, $element] : [$valueStart, $position - $valueStart];
+                        yield ($dict ? $key : $index++) => null !== $tracker ? [$valueStart, $position - $valueStart, $element] : [$valueStart, $position - $valueStart];
 
                         $expected = $dict ? self::EXPECT_KEY : self::EXPECT_VALUE;
                         $element = [];

@@ -418,14 +418,20 @@ abstract class AttributeClassLoader implements LoaderInterface
         $targets = [];
         foreach (array_diff(array_keys($collection->all()), $routeNamesBefore) as $name) {
             $route = $collection->get($name);
-            $targets[$route->getDefault('_canonical_route') ?? $name] = $route;
+            $targets[$route->getDefault('_canonical_route') ?? $name][] = $route;
         }
 
         if (!$targets) {
             return;
         }
         $target = (string) key($targets);
-        $options = array_intersect_key(current($targets)->getOptions(), ['utf8' => true]);
+        $targetRoutes = current($targets);
+        $targetRoute = $targetRoutes[0];
+        $requirements = [];
+
+        if (null !== $targetRoute->getDefault('_canonical_route')) {
+            $requirements['_locale'] = implode('|', array_map(static fn (Route $route) => $route->getRequirement('_locale'), $targetRoutes));
+        }
 
         $index = 0;
         foreach ($redirects as $redirect) {
@@ -443,7 +449,7 @@ abstract class AttributeClassLoader implements LoaderInterface
                 'keepQueryParams' => $redirect->keepQueryParams,
             ]);
 
-            $redirectRoutes[] = [$name, $this->createRoute($redirect->path, $defaults, [], $options, '', [], [], ''), $context];
+            $redirectRoutes[] = [$name, (clone $targetRoute)->setDefaults($defaults)->addRequirements($requirements)->setPath($redirect->path), $context];
         }
     }
 }

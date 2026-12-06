@@ -25,6 +25,18 @@ use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigura
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Filesystem\Filesystem;
 
+class AbstractKernelTestToStringGadget
+{
+    public static bool $fired = false;
+
+    public function __toString(): string
+    {
+        self::$fired = true;
+
+        return 'test';
+    }
+}
+
 class AbstractKernelTest extends TestCase
 {
     private string $varDir;
@@ -180,6 +192,25 @@ class AbstractKernelTest extends TestCase
 
         $this->assertSame('test', $unserialized->getEnvironment());
         $this->assertTrue($unserialized->isDebug());
+    }
+
+    public function testUnserializeRejectsStringableEnvironment()
+    {
+        $data = ['environment' => new AbstractKernelTestToStringGadget(), 'debug' => true];
+        $payload = \sprintf('O:%d:"%s":%d:{', \strlen(TestKernel::class), TestKernel::class, \count($data));
+        foreach ($data as $key => $value) {
+            $payload .= serialize($key).serialize($value);
+        }
+        $payload .= '}';
+        AbstractKernelTestToStringGadget::$fired = false;
+
+        try {
+            unserialize($payload);
+            $this->fail('Expected BadMethodCallException.');
+        } catch (\BadMethodCallException $e) {
+        }
+
+        $this->assertFalse(AbstractKernelTestToStringGadget::$fired, '__toString gadget must not fire during unserialize');
     }
 
     public function testBootSetsContainerOnBundles()

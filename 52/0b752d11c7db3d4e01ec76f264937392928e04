@@ -1,0 +1,15 @@
+---------------------------------------------------------------------------
+
+by JoppeDC at 2026-12-03T17:46:56Z
+
+One thing I ran into on #68685 that probably applies here too: with `sodium_compat` and no `ext-sodium`, `sodium_crypto_aead_chacha20poly1305_ietf_decrypt()` throws a `SodiumException ("Invalid MAC")` where the extension returns false.
+
+In `SodiumVault::decrypt()` only the `sodium_crypto_kem_dec()` call is inside the try, so a secret sealed with another key would throw instead of returning false, and the fallback to the old key in reveal() would not run.
+
+Moving the AEAD call into the same try fixes it. I haven't actually verified this by running your branch, this is from reading the diff.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-03T17:53:01Z
+
+Confirmed, thanks! sodium_compat throws "Invalid MAC" where ext-sodium returns false, so `reveal()` threw instead of returning null. Fixed as you suggested.

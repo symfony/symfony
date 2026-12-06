@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpKernel\Controller\ArgumentResolver;
 
+use Psr\Container\ContainerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
@@ -43,6 +44,7 @@ use Symfony\Component\Validator\ConstraintViolationInterface;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Exception\ValidationFailedException;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
+use Symfony\Contracts\Service\ServiceProviderInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
@@ -68,12 +70,16 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
         'collect_denormalization_errors' => true,
     ];
 
+    /**
+     * @param ContainerInterface|null $serializers A service locator of named serializers keyed by name
+     */
     public function __construct(
         private readonly SerializerInterface&DenormalizerInterface $serializer,
         private readonly ?ValidatorInterface $validator = null,
         private readonly ?TranslatorInterface $translator = null,
         private string $translationDomain = 'validators',
         private ?ExpressionLanguage $expressionLanguage = null,
+        private readonly ?ContainerInterface $serializers = null,
     ) {
     }
 
@@ -220,6 +226,8 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
 
     private function mapQueryString(Request $request, ArgumentMetadata $argument, MapQueryString $attribute): ?object
     {
+        $serializer = $this->getSerializer($attribute->serializer);
+
         // a named parameter holding a JSON document, e.g. ?filter={"page":1}
         if (null !== $attribute->key && \is_string($data = $request->query->all()[$attribute->key] ?? null)) {
             if ('' === $data && !$attribute->mapWhenEmpty) {
@@ -227,7 +235,7 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
             }
 
             try {
-                return $this->serializer->deserialize($data, $argument->getType(), 'json', self::CONTEXT_DESERIALIZE + $attribute->serializationContext);
+                return $serializer->deserialize($data, $argument->getType(), 'json', self::CONTEXT_DESERIALIZE + $attribute->serializationContext);
             } catch (NotEncodableValueException $e) {
                 throw new BadRequestHttpException(\sprintf('Query parameter "%s" contains invalid "json" data.', $attribute->key), $e);
             } catch (UnexpectedPropertyException $e) {
@@ -239,11 +247,13 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
             return null;
         }
 
-        return $this->serializer->denormalize($data, $argument->getType(), 'csv', $attribute->serializationContext + self::CONTEXT_DENORMALIZE + ['filter_bool' => true]);
+        return $serializer->denormalize($data, $argument->getType(), 'csv', $attribute->serializationContext + self::CONTEXT_DENORMALIZE + ['filter_bool' => true]);
     }
 
     private function mapRequestPayload(Request $request, ArgumentMetadata $argument, MapRequestPayload $attribute): object|array|null
     {
+        $serializer = $this->getSerializer($attribute->serializer);
+
         if ('' === $data = $request->request->all() ?: $request->getContent()) {
             if ($attribute->mapWhenEmpty) {
                 $data = [];
@@ -261,7 +271,7 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
         }
 
         $suffixFormat = Request::getStructuredSuffixFormat($request->headers->get('CONTENT_TYPE'));
-        if (!$this->serializer instanceof DecoderInterface || !$this->serializer->supportsDecoding($format)) {
+        if (!$serializer instanceof DecoderInterface || !$serializer->supportsDecoding($format)) {
             $format = $suffixFormat ?? $format;
         }
 
@@ -278,7 +288,7 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
         if (\is_array($data)) {
             $data = $this->mergeParamsAndFiles($data, $request->files->all());
 
-            return $this->serializer->denormalize($data, $type, self::hasNonStringScalar($data) ? $format : 'csv', $attribute->serializationContext + self::CONTEXT_DENORMALIZE + ('form' === $format ? ['filter_bool' => true] : []));
+            return $serializer->denormalize($data, $type, self::hasNonStringScalar($data) ? $format : 'csv', $attribute->serializationContext + self::CONTEXT_DENORMALIZE + ('form' === $format ? ['filter_bool' => true] : []));
         }
 
         if ('form' === $format) {
@@ -286,7 +296,7 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
         }
 
         try {
-            return $this->serializer->deserialize($data, $type, $format, self::CONTEXT_DESERIALIZE + $attribute->serializationContext);
+            return $serializer->deserialize($data, $type, $format, self::CONTEXT_DESERIALIZE + $attribute->serializationContext);
         } catch (UnsupportedFormatException $e) {
             throw new UnsupportedMediaTypeHttpException(\sprintf('Unsupported format: "%s".', $format), $e);
         } catch (NotEncodableValueException $e) {
@@ -383,5 +393,26 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
         }
 
         return false;
+    }
+
+    private function getSerializer(?string $name): SerializerInterface&DenormalizerInterface
+    {
+        if (null === $name) {
+            return $this->serializer;
+        }
+
+        if (!$this->serializers?->has($name)) {
+            $availableSerializers = $this->serializers instanceof ServiceProviderInterface ? array_keys($this->serializers->getProvidedServices()) : [];
+
+            throw new \InvalidArgumentException(\sprintf('Serializer "%s" does not exist. Did you forget to configure it?%s', $name, $availableSerializers ? \sprintf(' Available serializers: "%s".', implode('", "', $availableSerializers)) : ''));
+        }
+
+        $serializer = $this->serializers->get($name);
+
+        if (!$serializer instanceof SerializerInterface || !$serializer instanceof DenormalizerInterface) {
+            throw new \LogicException(\sprintf('Serializer "%s" must implement both "%s" and "%s", "%s" given.', $name, SerializerInterface::class, DenormalizerInterface::class, get_debug_type($serializer)));
+        }
+
+        return $serializer;
     }
 }

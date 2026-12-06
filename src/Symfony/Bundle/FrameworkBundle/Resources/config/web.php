@@ -88,6 +88,7 @@ return static function (ContainerConfigurator $container) {
                 service('translator')->nullOnInvalid(),
                 param('validator.translation_domain'),
                 service('controller.expression_language')->nullOnInvalid(),
+                tagged_locator('serializer', 'name'),
             ])
             ->tag('controller.targeted_value_resolver', ['name' => RequestPayloadValueResolver::class])
             ->tag('kernel.event_subscriber')
@@ -242,6 +243,7 @@ return static function (ContainerConfigurator $container) {
             service_closure('json_streamer.stream_writer')->nullOnInvalid(),
             service_closure('type_info.resolver')->nullOnInvalid(),
             service_closure('serialize_controller_result_listener.type_cache')->nullOnInvalid(),
+            tagged_locator('serializer', 'name'),
         ])
         ->tag('kernel.event_subscriber')
 

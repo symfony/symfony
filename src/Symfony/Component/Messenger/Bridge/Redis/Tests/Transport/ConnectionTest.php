@@ -65,6 +65,14 @@ class ConnectionTest extends TestCase
         }
     }
 
+    public function testFromDsnWithHostQueryParameterWithoutHostNames()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid Redis DSN: query parameter "host" must list hosts as keys, like "host[hostname:port]".');
+
+        Connection::fromDsn('redis:?host[]=redis1&sentinel=mymaster&lazy=1', [], $this->createStub(\Redis::class));
+    }
+
     public function testFromDsnWithInvalidOptions()
     {
         $this->expectException(\InvalidArgumentException::class);

@@ -98,6 +98,9 @@ final class EnglishInflector implements InflectorInterface
         // codes (code)
         ['sedoc', 5, false, true, 'code'],
 
+        // cookies (cookie)
+        ['seikooc', 7, true, true, 'cookie'],
+
         // selfies (selfie)
         ['seifles', 7, true, true, 'selfie'],
 

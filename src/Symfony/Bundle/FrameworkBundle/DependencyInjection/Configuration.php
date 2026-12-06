@@ -1675,7 +1675,7 @@ class Configuration implements ConfigurationInterface
             ->children()
                 ->arrayNode('web_link')
                     ->info('Web links configuration')
-                    ->{$enableIfStandalone('symfony/weblink', HttpHeaderSerializer::class)}()
+                    ->{$enableIfStandalone('symfony/web-link', HttpHeaderSerializer::class)}()
                 ->end()
             ->end()
         ;

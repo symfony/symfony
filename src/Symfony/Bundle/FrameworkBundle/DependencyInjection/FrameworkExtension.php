@@ -541,7 +541,7 @@ class FrameworkExtension extends Extension
 
         if ($this->readConfigEnabled('web_link', $container, $config['web_link'])) {
             if (!class_exists(HttpHeaderSerializer::class)) {
-                throw new LogicException('WebLink support cannot be enabled as the WebLink component is not installed. Try running "composer require symfony/weblink".');
+                throw new LogicException('WebLink support cannot be enabled as the WebLink component is not installed. Try running "composer require symfony/web-link".');
             }
 
             $loader->load('web_link.php');

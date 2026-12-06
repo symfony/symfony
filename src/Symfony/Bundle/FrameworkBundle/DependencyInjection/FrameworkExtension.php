@@ -665,6 +665,7 @@ class FrameworkExtension extends Extension
         $secretEnvVar = 1 === \count($usedEnvs ?? []) ? substr(key($usedEnvs), 1 + (strrpos(key($usedEnvs), ':') ?: -1)) : null;
         $container->getDefinition('secrets.vault')->replaceArgument(2, $secretEnvVar);
         $container->getDefinition('secrets.vault')->replaceArgument(0, $config['vault_directory']);
+        $container->getDefinition('secrets.vault')->replaceArgument(3, $config['algorithm']);
 
         if ($config['local_dotenv_file']) {
             $container->getDefinition('secrets.local_vault')->replaceArgument(0, $config['local_dotenv_file']);

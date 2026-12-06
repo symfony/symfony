@@ -2487,6 +2487,27 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertTrue($container->hasDefinition('secrets.vault'));
     }
 
+    public function testSecretsAlgorithm()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('framework', [
+                'secrets' => [
+                    'algorithm' => 'xwing',
+                ],
+            ]);
+        });
+
+        $this->assertSame('xwing', $container->getDefinition('secrets.vault')->getArgument(3));
+
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('framework', [
+                'secrets' => true,
+            ]);
+        });
+
+        $this->assertSame('x25519', $container->getDefinition('secrets.vault')->getArgument(3));
+    }
+
     public function testSecretsDecryptionEnvVarWithInvalidCharacters()
     {
         $this->expectException(\InvalidArgumentException::class);

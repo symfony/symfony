@@ -22,6 +22,7 @@ return static function (ContainerConfigurator $container) {
                 abstract_arg('Secret dir, set in FrameworkExtension'),
                 service('secrets.decryption_key')->ignoreOnInvalid(),
                 abstract_arg('Secret env var, set in FrameworkExtension'),
+                abstract_arg('Key algorithm, set in FrameworkExtension'),
             ])
 
         ->set('secrets.env_var_loader', StaticEnvVarLoader::class)

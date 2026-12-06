@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `csrf_input_field()` function to render a hidden CSRF field without the Form component
+
 8.2
 ---
 

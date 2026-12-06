@@ -436,7 +436,9 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             $allowedAttributes = array_diff($allowedAttributes, array_keys($excludedTypeProperties));
         }
 
-        $normalizedData = $this->wrapPrefixedFields($normalizedData, $mappedClass, $allowedAttributes, $format, $context);
+        if ($unwrappedProperties = $this->wrapPrefixedFields($normalizedData, $mappedClass, $allowedAttributes, $format, $context)) {
+            $context['_unwrapped_properties'] = $unwrappedProperties;
+        }
         $originalNormalizedData = $normalizedData;
         $object = $this->instantiateObject($normalizedData, $mappedClass, $context, new \ReflectionClass($mappedClass), $allowedAttributes, $format);
         unset($context['template_types']);
@@ -1590,13 +1592,13 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         return $properties;
     }
 
-    private function wrapPrefixedFields(array $data, string $class, array|bool $allowedAttributes, ?string $format, array &$context): array
+    private function wrapPrefixedFields(array &$data, string $class, array|bool $allowedAttributes, ?string $format, array $context): array
     {
         if (!$this->classMetadataFactory?->hasMetadataFor($class)) {
-            return $data;
+            return [];
         }
 
-        $folded = $consumed = [];
+        $folded = $consumed = $unwrappedProperties = [];
         foreach ($this->classMetadataFactory->getMetadataFor($class)->getAttributesMetadata() as $name => $metadata) {
             if (!$metadata instanceof AttributeMetadata || null === $prefix = $metadata->getUnwrappedPrefix()) {
                 continue;
@@ -1619,12 +1621,16 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
 
                     $folded[$key][substr($inputKey, \strlen($prefix))] = $value;
                     $consumed[$inputKey] = true;
-                    $context['_unwrapped_properties'][$name] = [$prefix, $format];
+                    $unwrappedProperties[$name] = [$prefix, $format];
                 }
             }
         }
 
-        return $folded ? $folded + array_diff_key($data, $consumed) : $data;
+        if ($folded) {
+            $data = $folded + array_diff_key($data, $consumed);
+        }
+
+        return $unwrappedProperties;
     }
 
     private function removeNestedValue(array $path, array $data): array

@@ -326,6 +326,10 @@ class AttributeMetadata implements AttributeMetadataInterface
             unset($data['serializedName'], $data['serializedPath']);
         }
 
+        if (isset($data['unwrappedPrefix']) && !\is_string($data['unwrappedPrefix'])) {
+            throw new \UnexpectedValueException('The unwrapped prefix must be a string.');
+        }
+
         foreach ($data as $property => $value) {
             $this->$property = $value;
         }

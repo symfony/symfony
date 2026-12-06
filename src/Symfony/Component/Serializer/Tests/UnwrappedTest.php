@@ -17,6 +17,7 @@ use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 use Symfony\Component\Serializer\Attribute\Unwrapped;
 use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
+use Symfony\Component\Serializer\Mapping\AttributeMetadata;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
 use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Serializer\Mapping\Loader\LoaderChain;
@@ -99,6 +100,22 @@ class UnwrappedTest extends TestCase
 
         $this->assertEquals(new FlatAddress('Paris', '75001'), $order->address);
         $this->assertSame($data, $serializer->normalize($order));
+    }
+
+    public function testUnserializeRejectsStringablePrefixWithoutCallingToString()
+    {
+        $metadata = new AttributeMetadata('address');
+        $state = $metadata->__serialize();
+        $state['unwrappedPrefix'] = new class implements \Stringable {
+            public function __toString(): string
+            {
+                throw new \LogicException('The prefix must not be coerced to a string.');
+            }
+        };
+
+        $this->expectException(\UnexpectedValueException::class);
+
+        $metadata->__unserialize($state);
     }
 
     private function createSerializer(): Serializer

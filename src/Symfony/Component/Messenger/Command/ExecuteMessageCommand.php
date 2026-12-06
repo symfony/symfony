@@ -126,9 +126,7 @@ final class ExecuteMessageCommand extends Command
                 return [$reflection->getName()];
             }
 
-            if (str_contains($name, '\\')) {
-                return [];
-            }
+            return [];
         }
 
         foreach (array_keys($this->messageBuses) as $class) {

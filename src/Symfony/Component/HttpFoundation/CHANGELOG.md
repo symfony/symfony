@@ -6,6 +6,7 @@ CHANGELOG
 
  * Make `PdoSessionHandler` create the lifetime and time columns as 64-bit integers on MySQL, PostgreSQL and SQL Server, so that sessions can expire after January 2038
  * Reject a `Cookie` with a `__Http-` or `__Host-Http-` prefix unless its attributes satisfy the prefix requirements
+ * Support the phpser session serializer in session handlers and deprecate igbinary session serialization
 
 8.2
 ---

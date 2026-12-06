@@ -876,6 +876,26 @@ class InlineTest extends TestCase
         ];
     }
 
+    #[DataProvider('getBinaryDataThatLooksLikeOtherScalars')]
+    public function testParseBinaryDataThatLooksLikeOtherScalars(string $data, mixed $expected)
+    {
+        $this->assertSame($expected, Inline::parse($data));
+    }
+
+    public static function getBinaryDataThatLooksLikeOtherScalars(): iterable
+    {
+        yield 'boolean' => ['!!binary true', base64_decode('true')];
+        yield 'null' => ['!!binary NULL', base64_decode('NULL')];
+        yield 'hexadecimal' => ['!!binary 0x10', base64_decode('0x10')];
+        yield 'octal' => ['!!binary 0o12', base64_decode('0o12')];
+        yield 'exponent' => ['!!binary 1e10', base64_decode('1e10')];
+        yield 'containing spaces' => ['!!binary tr ue', base64_decode('true')];
+        yield 'quoted' => ['!!binary "null"', base64_decode('null')];
+        yield 'in a sequence' => ['[!!binary true, !!binary null]', [base64_decode('true'), base64_decode('null')]];
+        yield 'in a mapping' => ['{ a: !!binary 0x10 }', ['a' => base64_decode('0x10')]];
+        yield 'as a mapping key' => ['{ !!binary true: a }', [base64_decode('true') => 'a']];
+    }
+
     #[DataProvider('getInvalidBinaryData')]
     public function testParseInvalidBinaryData($data, $expectedMessage)
     {
@@ -892,7 +912,8 @@ class InlineTest extends TestCase
             'invalid characters' => ['!!binary "SGVsbG8#d29ybGQ="', '/The base64 encoded data \(.*\) contains invalid characters/'],
             'too many equals characters' => ['!!binary "SGVsbG8gd29yb==="', '/The base64 encoded data \(.*\) contains invalid characters/'],
             'misplaced equals character' => ['!!binary "SGVsbG8gd29ybG=Q"', '/The base64 encoded data \(.*\) contains invalid characters/'],
-            'unparsable scalar value' => ['!!binary !php/object a', '/The base64 encoded data \(\) contains invalid characters/'],
+            'unparsable scalar value' => ['!!binary !php/object a', '/The base64 encoded data \(!php\/objecta\) contains invalid characters/'],
+            'not a number' => ['!!binary .nan', '/The base64 encoded data \(\.nan\) contains invalid characters/'],
         ];
     }
 

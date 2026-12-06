@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Suggest matching services when a service subscriber requests a type without an alias
+
 8.2
 ---
 

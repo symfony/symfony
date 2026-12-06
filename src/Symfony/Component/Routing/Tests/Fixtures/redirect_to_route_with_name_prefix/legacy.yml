@@ -1,0 +1,6 @@
+home:
+    path: /legacy
+
+old_home:
+    path: /index.php
+    redirect_to_route: home

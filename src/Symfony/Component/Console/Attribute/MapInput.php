@@ -13,8 +13,10 @@ namespace Symfony\Component\Console\Attribute;
 
 use Symfony\Component\Console\Attribute\Reflection\ReflectionMember;
 use Symfony\Component\Console\Exception\LogicException;
+use Symfony\Component\Console\Input\File\InputFile;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Interaction\Interaction;
+use Symfony\Component\Uid\AbstractUid;
 
 /**
  * Maps a command input into an object (DTO).
@@ -217,6 +219,14 @@ final class MapInput
             } catch (\Exception) {
                 throw new \RuntimeException(\sprintf('Invalid date given for parameter "$%s". Use #[MapDateTime(format: \'your-format\')] to specify a custom format.', $name));
             }
+        }
+
+        if (InputFile::class === $typeName) {
+            return $value instanceof InputFile ? $value : InputFile::fromPath($value);
+        }
+
+        if (is_subclass_of($typeName, AbstractUid::class)) {
+            return $value instanceof $typeName ? $value : $typeName::fromString($value);
         }
 
         return $value;

@@ -291,6 +291,14 @@ class YamlFileLoaderTest extends TestCase
         $this->assertEquals('/api/blog', $routeCollection->get('api_app_blog')->getPath());
     }
 
+    public function testRedirectToRouteKeepsItsTargetInAnImportWithANamePrefix()
+    {
+        $loader = new YamlFileLoader(new FileLocator([__DIR__.'/../Fixtures/redirect_to_route_with_name_prefix']));
+        $routes = $loader->load('routing.yml');
+
+        $this->assertSame('home', $routes->get('legacy_old_home')->getDefault('route'));
+    }
+
     public function testRemoteSourcesAreNotAccepted()
     {
         $loader = new YamlFileLoader(new FileLocatorStub());

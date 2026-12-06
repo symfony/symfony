@@ -1,0 +1,12 @@
+---------------------------------------------------------------------------
+
+by mtarld at 2026-12-06T09:32:38Z
+
+IMO it's worth it.
+
+Indeed, these are generated closures, so their signatures aren't API, and this series already changed them for `$nested` and `$decoded`.
+Plus, the cost is bounded by the `json_decode` depth but not by the payload size, so a few MB nested deep enough still takes seconds.
+
+A solution could be a dedicated argument set by the reader fallback, so that nested readers skip `json_decode` and call their provider directly. I'd rather not encode it as a `null` `$decoded`, as composite branches pass `true` after their associative decode and would reset it.
+
+Can be a follow-up though, this one LGTM as is.

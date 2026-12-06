@@ -12,6 +12,7 @@
 namespace Symfony\Component\Messenger\Middleware;
 
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\HandledEnvelopeProviderInterface;
 use Symfony\Component\Messenger\Stamp\CausationStamp;
 use Symfony\Component\Messenger\Stamp\CorrelationStamp;
 use Symfony\Component\Messenger\Stamp\DispatchAfterCurrentBusStamp;
@@ -37,7 +38,7 @@ use Symfony\Component\Messenger\Stamp\ReceivedStamp;
  * @see DecodeFailedMessageMiddleware
  * @see DispatchAfterCurrentBusMiddleware
  */
-final class FlowContextMiddleware implements MiddlewareInterface
+final class FlowContextMiddleware implements MiddlewareInterface, HandledEnvelopeProviderInterface
 {
     private ?\Closure $generateId = null;
 
@@ -59,7 +60,7 @@ final class FlowContextMiddleware implements MiddlewareInterface
 
     public function handle(Envelope $envelope, StackInterface $stack): Envelope
     {
-        $handled = $this->handling ? end($this->handling) : null;
+        $handled = $this->getHandledEnvelope();
 
         if (null !== $this->generateId) {
             if (null === $messageId = $envelope->last(MessageIdStamp::class)) {
@@ -87,6 +88,14 @@ final class FlowContextMiddleware implements MiddlewareInterface
         }
 
         return $this->track($envelope, $stack, $stack->next());
+    }
+
+    /**
+     * Returns the envelope of the message being handled, as it entered this middleware, or null when no message is being handled.
+     */
+    public function getHandledEnvelope(): ?Envelope
+    {
+        return $this->handling ? end($this->handling) : null;
     }
 
     /**

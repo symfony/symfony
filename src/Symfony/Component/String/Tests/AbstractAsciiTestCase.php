@@ -1169,6 +1169,8 @@ abstract class AbstractAsciiTestCase extends TestCase
             ['XMLHttpRequest', 'XMLHttpRequest'],
             ['IOError', 'IOError'],
             ['iPhone', 'iPhone'],
+            ['iOS', 'iOS'],
+            ['aJSON', 'aJSON'],
         ];
     }
 
@@ -1214,6 +1216,8 @@ abstract class AbstractAsciiTestCase extends TestCase
             ['parse_url_now', 'parseURLNow'],
             ['https_connection', 'HTTPSConnection'],
             ['abcdefghij', 'ABCDEFGHIJ'],
+            ['i_os', 'iOS'],
+            ['a_json', 'aJSON'],
         ];
     }
 
@@ -1254,6 +1258,7 @@ abstract class AbstractAsciiTestCase extends TestCase
             ['symfony-is-great', 'symfonyIsGREAT'],
             ['symfony-is-really-great', 'symfonyIsREALLYGreat'],
             ['symfony', 'SYMFONY'],
+            ['i-os', 'iOS'],
         ];
     }
 

@@ -37,6 +37,7 @@ use Symfony\Component\Mailer\Transport\TransportFactoryInterface;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Exception\RfcComplianceException;
 use Symfony\Component\Webhook\Client\RequestParserInterface;
 
 class MailerBundleTest extends TestCase
@@ -68,6 +69,51 @@ class MailerBundleTest extends TestCase
         $envelope = current($sent)->getEnvelope();
         $this->assertSame('sender@example.org', $envelope->getSender()->getAddress());
         $this->assertSame(['redirected@example.org'], array_map(static fn (Address $address) => $address->getAddress(), $envelope->getRecipients()));
+    }
+
+    #[TestWith(['%env(default::csv:SYMFONY_TEST_MAILER_RECIPIENTS)%', null, ['to@example.org']])]
+    #[TestWith(['%env(default::csv:SYMFONY_TEST_MAILER_RECIPIENTS)%', '', ['to@example.org']])]
+    #[TestWith(['%env(default::csv:SYMFONY_TEST_MAILER_RECIPIENTS)%', 'one@example.org,,two@example.org', ['one@example.org', 'two@example.org']])]
+    #[TestWith(['%env(default::SYMFONY_TEST_MAILER_RECIPIENTS)%', 'one@example.org', ['one@example.org']])]
+    #[TestWith([['static@example.org', '%env(default::csv:SYMFONY_TEST_MAILER_RECIPIENTS)%'], null, ['static@example.org']])]
+    #[TestWith([['static@example.org', '%env(default::csv:SYMFONY_TEST_MAILER_RECIPIENTS)%', 'last@example.org'], 'one@example.org,two@example.org', ['static@example.org', 'one@example.org', 'two@example.org', 'last@example.org']])]
+    #[TestWith(['%env(default::csv:SYMFONY_TEST_MAILER_RECIPIENTS)%', 'one@example.org,not-an-address', null])]
+    public function testEnvelopeRecipientsSupportEnvVarProcessors(string|array $recipients, ?string $value, ?array $expected)
+    {
+        $env = 'SYMFONY_TEST_MAILER_RECIPIENTS';
+        $previous = $_ENV[$env] ?? null;
+        $_ENV[$env] = 'compile-time@example.org';
+
+        $kernel = new TestMailerKernel('test', true, $this->varDir, $recipients);
+
+        try {
+            $kernel->boot();
+
+            if (null === $value) {
+                unset($_ENV[$env]);
+            } else {
+                $_ENV[$env] = $value;
+            }
+
+            $container = $kernel->getContainer();
+            if (null === $expected) {
+                $this->expectException(RfcComplianceException::class);
+            }
+
+            $container->get('test.mailer')->send(new Email()->from('from@example.org')->to('to@example.org')->subject('Hello')->text('World'));
+
+            $events = $container->get('test.message_logger')->getEvents()->getEvents();
+            $sent = array_filter($events, static fn (MessageEvent $event) => !$event->isQueued());
+            $this->assertCount(1, $sent);
+            $this->assertSame($expected, array_map(static fn (Address $address) => $address->getAddress(), current($sent)->getEnvelope()->getRecipients()));
+        } finally {
+            $kernel->shutdown();
+            if (null === $previous) {
+                unset($_ENV[$env]);
+            } else {
+                $_ENV[$env] = $previous;
+            }
+        }
     }
 
     public function testTheSmtpTransportsAreStoppedWhenTheKernelShutsDown()
@@ -359,7 +405,7 @@ class TestMailerKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private string $dir, private string|array $recipients = ['redirected@example.org'])
     {
         parent::__construct($env, $debug);
     }
@@ -380,7 +426,7 @@ class TestMailerKernel extends AbstractKernel
             'dsn' => 'null://null',
             'envelope' => [
                 'sender' => 'sender@example.org',
-                'recipients' => ['redirected@example.org'],
+                'recipients' => $this->recipients,
             ],
         ]);
 

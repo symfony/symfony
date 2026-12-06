@@ -4,7 +4,7 @@ CHANGELOG
 8.3
 ---
 
- * Add the `external_discriminator` context option to select the class of a nested object from a sibling field
+ * Add the `external_discriminator` context option to place the discriminator for a nested object or collection in a sibling field
 
 8.2
 ---

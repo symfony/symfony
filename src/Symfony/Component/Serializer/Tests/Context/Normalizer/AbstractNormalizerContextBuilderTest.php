@@ -98,6 +98,12 @@ class AbstractNormalizerContextBuilderTest extends TestCase
         $this->assertSame([AbstractNormalizer::IGNORED_GROUPS => null], $this->contextBuilder->withIgnoredGroups(null)->toArray());
     }
 
+    public function testWithExternalDiscriminator()
+    {
+        $this->assertSame([AbstractNormalizer::EXTERNAL_DISCRIMINATOR => 'type'], $this->contextBuilder->withExternalDiscriminator('type')->toArray());
+        $this->assertSame([AbstractNormalizer::EXTERNAL_DISCRIMINATOR => null], $this->contextBuilder->withExternalDiscriminator(null)->toArray());
+    }
+
     public function testCannotSetNonStringAttributes()
     {
         $this->expectException(InvalidArgumentException::class);

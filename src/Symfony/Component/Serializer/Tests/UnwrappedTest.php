@@ -11,19 +11,23 @@
 
 namespace Symfony\Component\Serializer\Tests;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
-use Symfony\Component\Serializer\Attribute\Context;
 use Symfony\Component\Serializer\Attribute\SerializedName;
+use Symfony\Component\Serializer\Attribute\Unwrapped;
+use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
 use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
+use Symfony\Component\Serializer\Mapping\Loader\LoaderChain;
+use Symfony\Component\Serializer\Mapping\Loader\XmlFileLoader;
+use Symfony\Component\Serializer\Mapping\Loader\YamlFileLoader;
 use Symfony\Component\Serializer\NameConverter\MetadataAwareNameConverter;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
-use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
 use Symfony\Component\Serializer\Serializer;
 
-class FlatFieldMapTest extends TestCase
+class UnwrappedTest extends TestCase
 {
     public function testDenormalizesFlatFieldsIntoSeparateConstructorArguments()
     {
@@ -37,6 +41,7 @@ class FlatFieldMapTest extends TestCase
         ], OrderWithFlatAddresses::class, null, [AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false]);
 
         $this->assertSame('A-1', $order->reference);
+        $this->assertEquals(['order_reference' => 'A-1', 'billing_city' => 'Paris', 'billing_postcode' => '75001', 'shipping_city' => 'Lyon', 'shipping_postcode' => '69001'], $serializer->normalize($order));
         $this->assertEquals(new FlatAddress('Paris', '75001'), $order->billing);
         $this->assertEquals(new FlatAddress('Lyon', '69001'), $order->shipping);
     }
@@ -64,6 +69,38 @@ class FlatFieldMapTest extends TestCase
         $this->assertEquals(new FlatAddress('Lyon', null), $order->shipping);
     }
 
+    public function testReportsTheFlatInputKeyInCollectedErrors()
+    {
+        $serializer = $this->createSerializer();
+
+        try {
+            $serializer->denormalize([
+                'order_reference' => 'A-1',
+                'billing_city' => 'Paris',
+                'billing_postcode' => ['invalid'],
+                'shipping_city' => 'Lyon',
+                'shipping_postcode' => '69001',
+            ], OrderWithFlatAddresses::class, null, [AbstractNormalizer::COLLECT_DENORMALIZATION_ERRORS => true]);
+            $this->fail('Expected a denormalization error.');
+        } catch (PartialDenormalizationException $e) {
+            $this->assertSame('billing_postcode', $e->getNotNormalizableValueErrors()[0]->getPath());
+        }
+    }
+
+    #[TestWith([YamlFileLoader::class, 'unwrapped.yaml'])]
+    #[TestWith([XmlFileLoader::class, 'unwrapped.xml'])]
+    public function testFileMapping(string $loader, string $file)
+    {
+        $metadata = new ClassMetadataFactory(new LoaderChain([new $loader(__DIR__.'/Fixtures/'.$file), new AttributeLoader()]));
+        $serializer = new Serializer([new ObjectNormalizer($metadata, new MetadataAwareNameConverter($metadata), null, new ReflectionExtractor())]);
+
+        $data = ['address_city' => 'Paris', 'address_postcode' => '75001'];
+        $order = $serializer->denormalize($data, OrderWithFileMappedAddress::class);
+
+        $this->assertEquals(new FlatAddress('Paris', '75001'), $order->address);
+        $this->assertSame($data, $serializer->normalize($order));
+    }
+
     private function createSerializer(): Serializer
     {
         $metadata = new ClassMetadataFactory(new AttributeLoader());
@@ -77,10 +114,10 @@ class OrderWithFlatAddresses
     public function __construct(
         #[SerializedName('order_reference')]
         public string $reference,
-        #[Context(denormalizationContext: [AbstractObjectNormalizer::FLAT_FIELD_MAP => ['city' => 'billing_city', 'postcode' => 'billing_postcode']])]
+        #[Unwrapped(prefix: 'billing_')]
         #[SerializedName('billing_address')]
         public FlatAddress $billing,
-        #[Context(denormalizationContext: [AbstractObjectNormalizer::FLAT_FIELD_MAP => ['city' => 'shipping_city', 'postcode' => 'shipping_postcode']])]
+        #[Unwrapped(prefix: 'shipping_')]
         public FlatAddress $shipping,
     ) {
     }
@@ -98,6 +135,11 @@ class FlatAddress
 
 class OrderWithWritableAddress
 {
-    #[Context(denormalizationContext: [AbstractObjectNormalizer::FLAT_FIELD_MAP => ['city' => 'shipping_city', 'postcode' => 'shipping_postcode']])]
+    #[Unwrapped(prefix: 'shipping_')]
     public FlatAddress $shipping;
+}
+
+class OrderWithFileMappedAddress
+{
+    public FlatAddress $address;
 }

@@ -7,6 +7,7 @@ CHANGELOG
  * Tag the default and named serializer services with `serializer`
  * Use the status code's phrase as default title in `ProblemNormalizer` when the problem type is `about:blank`
  * Add the `flat_field_map` denormalization context option to group flat input fields into a nested object
+ * Add the `#[Unwrapped]` attribute and mapping to flatten nested objects under a prefix
 
 8.2
 ---

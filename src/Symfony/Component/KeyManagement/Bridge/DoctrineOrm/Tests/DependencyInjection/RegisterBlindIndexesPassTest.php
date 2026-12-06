@@ -13,14 +13,19 @@ namespace Symfony\Component\KeyManagement\Bridge\DoctrineOrm\Tests\DependencyInj
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\KeyManagement\BlindIndex;
 use Symfony\Component\KeyManagement\BlindIndex\AbstractBlindIndex;
+use Symfony\Component\KeyManagement\BlindIndex\Projection\Email;
 use Symfony\Component\KeyManagement\BlindIndex\Projection\Verbatim;
+use Symfony\Component\KeyManagement\BlindIndexInterface;
 use Symfony\Component\KeyManagement\Bridge\DoctrineOrm\DependencyInjection\RegisterBlindIndexesPass;
 use Symfony\Component\KeyManagement\Bridge\DoctrineOrm\EventListener\BlindIndexListener;
+use Symfony\Component\KeyManagement\Ciphertext;
 use Symfony\Component\KeyManagement\DataKeyHandle;
 use Symfony\Component\KeyManagement\StoredKeyBlindIndex;
 
@@ -124,6 +129,43 @@ class RegisterBlindIndexesPassTest extends TestCase
         (new RegisterBlindIndexesPass())->process($container);
 
         $this->assertSame('email', $container->getDefinition('app.email_index')->getArgument('$name'));
+    }
+
+    /**
+     * ResolveInstanceofConditionalsPass wraps every autoconfigured service in a child definition.
+     */
+    public function testTheNameOfAnAutoconfiguredIndexIsBound()
+    {
+        $container = $this->createContainer();
+        $definition = (new ChildDefinition('app.email_index_instanceof'))->setClass(BlindIndex::class);
+        $container->setDefinition('app.email_index', $definition);
+        $definition->addTag('key_management.blind_index', ['index' => 'email']);
+
+        (new RegisterBlindIndexesPass())->process($container);
+
+        $this->assertSame('email', $definition->getArgument('$name'));
+    }
+
+    public function testAnAutowiredAndAutoconfiguredIndexCompiles()
+    {
+        $container = $this->createContainer();
+        $container->registerForAutoconfiguration(BlindIndexInterface::class)->addTag('key_management.blind_index');
+        $container->register('key_management.app', \stdClass::class);
+        $container->register('app.index.user_email', BlindIndex::class)
+            ->setAutowired(true)
+            ->setAutoconfigured(true)
+            ->setPublic(true)
+            ->setArguments([
+                '$kms' => new Reference('key_management.app'),
+                '$wrappedKey' => new Definition(Ciphertext::class, ['wrapped', 'app-key']),
+                '$projection' => new Definition(Email::class),
+            ])
+            ->addTag('key_management.blind_index', ['index' => 'user-email']);
+        $container->addCompilerPass(new RegisterBlindIndexesPass());
+
+        $container->compile();
+
+        $this->assertSame('user-email', $container->getDefinition('app.index.user_email')->getArgument(2));
     }
 
     #[DataProvider('provideNameArguments')]

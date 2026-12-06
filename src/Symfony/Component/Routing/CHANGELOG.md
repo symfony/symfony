@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Allow locale-specific route hosts to be configured through a container parameter holding a locale-to-host map
+
 8.2
 ---
 

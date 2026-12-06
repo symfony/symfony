@@ -199,6 +199,13 @@ class LazyAutowireServiceAttributesAutowiring
     }
 }
 
+class LazyAutowireServiceAttributeOnUntypedArgument
+{
+    public function __construct(#[Autowire(service: 'a', lazy: true)] $a)
+    {
+    }
+}
+
 class AutowireInlineAttributesBar
 {
     public function __construct(Foo $foo, string $someString)

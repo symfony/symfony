@@ -849,6 +849,30 @@ class ChoiceTypeTest extends BaseTypeTestCase
         $this->assertFalse($form->isValid());
     }
 
+    #[DataProvider('provideExpanded')]
+    public function testSubmitMultipleInvalidScalarChoiceIgnoresUnknownValuesOfOtherForms(bool $expanded)
+    {
+        $builder = $this->factory->createBuilder(static::TESTED_TYPE, null, [
+            'multiple' => true,
+            'expanded' => $expanded,
+            'choices' => $this->choices,
+        ]);
+        $first = $builder->getForm();
+        $second = $builder->getForm();
+
+        $first->submit(['a', 'foobar']);
+        $second->submit('b');
+
+        $this->assertCount(1, $second->getErrors());
+        $this->assertSame('Expected an array.', $second->getErrors()[0]->getCause()->getMessage());
+    }
+
+    public static function provideExpanded(): iterable
+    {
+        yield 'not expanded' => [false];
+        yield 'expanded' => [true];
+    }
+
     public function testSubmitMultipleNonExpandedObjectChoices()
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, [

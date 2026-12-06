@@ -67,7 +67,7 @@ class ChoiceType extends AbstractType
 
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
-        $unknownValues = [];
+        $unknownValuesByForm = new \WeakMap();
         $choiceList = $this->createChoiceList($options);
         $builder->setAttribute('choice_list', $choiceList);
 
@@ -100,7 +100,7 @@ class ChoiceType extends AbstractType
         if ($options['expanded'] || $options['multiple']) {
             // Make sure that scalar, submitted values are converted to arrays
             // which can be submitted to the checkboxes/radio buttons
-            $builder->addEventListener(FormEvents::PRE_SUBMIT, static function (PreSubmitEvent $event) use ($choiceList, $options, &$unknownValues) {
+            $builder->addEventListener(FormEvents::PRE_SUBMIT, static function (PreSubmitEvent $event) use ($choiceList, $options, $unknownValuesByForm) {
                 $form = $event->getForm();
                 $data = $event->getData();
 
@@ -163,6 +163,10 @@ class ChoiceType extends AbstractType
                     throw new TransformationFailedException(\sprintf('The choices "%s" do not exist in the choice list.', implode('", "', array_keys($unknownValues))));
                 }
 
+                if ($unknownValues) {
+                    $unknownValuesByForm[$form] = $unknownValues;
+                }
+
                 $event->setData($knownValues);
             });
         }
@@ -171,11 +175,13 @@ class ChoiceType extends AbstractType
             $messageTemplate = $options['invalid_message'] ?? 'The value {{ value }} is not valid.';
             $translator = $this->translator;
 
-            $builder->addEventListener(FormEvents::POST_SUBMIT, static function (FormEvent $event) use (&$unknownValues, $messageTemplate, $translator) {
+            $builder->addEventListener(FormEvents::POST_SUBMIT, static function (FormEvent $event) use ($unknownValuesByForm, $messageTemplate, $translator) {
+                $form = $event->getForm();
+                $unknownValues = $unknownValuesByForm[$form] ?? [];
+                unset($unknownValuesByForm[$form]);
+
                 // Throw exception if unknown values were submitted
                 if ($unknownValues) {
-                    $form = $event->getForm();
-
                     $clientDataAsString = \is_scalar($form->getViewData()) ? (string) $form->getViewData() : (\is_array($form->getViewData()) ? implode('", "', array_keys($unknownValues)) : \gettype($form->getViewData()));
 
                     if ($translator) {

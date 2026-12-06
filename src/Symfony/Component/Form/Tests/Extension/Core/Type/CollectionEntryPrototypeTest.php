@@ -20,7 +20,7 @@ use Symfony\Component\Form\Forms;
 
 class CollectionEntryPrototypeTest extends TestCase
 {
-    public function testReusesConfigurationForAddedRowsWithIndependentFormTrees(): void
+    public function testReusesConfigurationForAddedRowsWithIndependentFormTrees()
     {
         $type = new PrototypeChoiceEntryType();
         $factory = Forms::createFormFactoryBuilder()->addType($type)->getFormFactory();
@@ -42,7 +42,7 @@ class CollectionEntryPrototypeTest extends TestCase
         $this->assertSame($form->get('12'), $form->get('12')->get('choice')->getParent());
     }
 
-    public function testInvalidChoiceDoesNotAffectOtherRowsOrTheNextForm(): void
+    public function testInvalidChoiceDoesNotAffectOtherRowsOrTheNextForm()
     {
         $type = new PrototypeChoiceEntryType();
         $factory = Forms::createFormFactoryBuilder()->addType($type)->getFormFactory();

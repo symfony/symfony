@@ -42,6 +42,7 @@ use PHPStan\PhpDocParser\ParserConfig;
 use Symfony\Component\TypeInfo\Exception\InvalidArgumentException;
 use Symfony\Component\TypeInfo\Exception\LogicException;
 use Symfony\Component\TypeInfo\Exception\UnsupportedException;
+use Symfony\Component\TypeInfo\StringRefinement;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\ArrayShapeType;
 use Symfony\Component\TypeInfo\Type\BackedEnumType;
@@ -49,6 +50,7 @@ use Symfony\Component\TypeInfo\Type\BuiltinType;
 use Symfony\Component\TypeInfo\Type\CollectionType;
 use Symfony\Component\TypeInfo\Type\GenericType;
 use Symfony\Component\TypeInfo\Type\ObjectType;
+use Symfony\Component\TypeInfo\Type\StringRefinementType;
 use Symfony\Component\TypeInfo\Type\UnionType;
 use Symfony\Component\TypeInfo\TypeContext\TypeContext;
 use Symfony\Component\TypeInfo\TypeIdentifier;
@@ -76,11 +78,13 @@ final class StringTypeResolver implements TypeResolverInterface
 
     /**
      * @param array<string, string> $extraTypeAliases
+     * @param bool                  $refinements      Whether to keep types more specific than their builtin type, such as "int<0, 100>", "'draft'" or "non-empty-string"
      */
     public function __construct(
         ?Lexer $lexer = null,
         ?TypeParser $parser = null,
         private readonly array $extraTypeAliases = [],
+        private readonly bool $refinements = false,
     ) {
         if (class_exists(ParserConfig::class)) {
             $this->lexer = $lexer ?? new Lexer(new ParserConfig([]));
@@ -100,7 +104,12 @@ final class StringTypeResolver implements TypeResolverInterface
         }
 
         try {
-            return $this->getTypeFromNode($this->parse($subject), $typeContext);
+            [$node, $isComplete] = $this->parse($subject);
+
+            // trailing tokens are ignored, so a literal or a range they follow, such as the "0" of "0o9", stands for its builtin type
+            $resolver = $isComplete || !$this->refinements ? $this : new self($this->lexer, $this->parser, $this->extraTypeAliases);
+
+            return $resolver->getTypeFromNode($node, $typeContext);
         } catch (\DomainException|ParserException $e) {
             throw new UnsupportedException(\sprintf('Cannot resolve "%s".', $subject), $subject, previous: $e);
         }
@@ -175,45 +184,15 @@ final class StringTypeResolver implements TypeResolverInterface
 
         if ($node instanceof ConstTypeNode) {
             if ($node->constExpr instanceof ConstFetchNode) {
-                $classKeyword = strtolower($node->constExpr->className);
-
-                if (null === $typeContext && \in_array($classKeyword, ['self', 'static', 'parent'], true)) {
-                    throw new InvalidArgumentException(\sprintf('A "%s" must be provided to resolve "%s".', TypeContext::class, $classKeyword));
-                }
-
-                $className = match ($classKeyword) {
-                    'self' => $typeContext->getDeclaringClass(),
-                    'static' => $typeContext->getCalledClass(),
-                    'parent' => $typeContext->getParentClass(),
-                    default => null,
-                };
-
-                if (null === $className) {
-                    $classType = $this->resolveCustomIdentifier($node->constExpr->className, $typeContext);
-                    if (!$classType instanceof ObjectType) {
-                        return Type::mixed();
-                    }
-
-                    $className = $classType->getClassName();
-                }
-
-                if (!class_exists($className) && !interface_exists($className)) {
+                if (null === $values = $this->resolveConstantValues($node->constExpr, $typeContext)) {
                     return Type::mixed();
                 }
 
-                $types = [];
+                return CollectionType::mergeCollectionValueTypes(array_map(Type::fromValue(...), $values));
+            }
 
-                foreach ((new \ReflectionClass($className))->getReflectionConstants() as $const) {
-                    if (preg_match('/^'.str_replace('\*', '.*', preg_quote($node->constExpr->name, '/')).'$/', $const->getName())) {
-                        $types[] = Type::fromValue($const->getValue());
-                    }
-                }
-
-                if (!$types) {
-                    throw new \DomainException(\sprintf('No "%s" constant found in "%s".', $node->constExpr->name, $className));
-                }
-
-                return CollectionType::mergeCollectionValueTypes($types);
+            if ($this->refinements && null !== $type = $this->resolveLiteral($node)) {
+                return $type;
             }
 
             return match (true) {
@@ -229,7 +208,7 @@ final class StringTypeResolver implements TypeResolverInterface
         }
 
         if ($node instanceof IdentifierTypeNode) {
-            $type = $this->resolveBuiltinIdentifier($node->name, $typeContext) ?? $this->resolveCustomIdentifier($node->name, $typeContext);
+            $type = $this->resolveKeyword($node->name, $typeContext) ?? $this->resolveCustomIdentifier($node->name, $typeContext);
 
             if ($typeIsCollectionObject($type)) {
                 return Type::collection($type);
@@ -283,12 +262,16 @@ final class StringTypeResolver implements TypeResolverInterface
 
             $type ??= $this->getTypeFromNode($node->type, $typeContext);
 
-            // handle integer ranges as simple integers
+            // handle integer ranges as simple integers, unless refinements are kept
             if ($type->isIdentifiedBy(TypeIdentifier::INT)) {
-                return $type;
+                return $this->refinements && BuiltinType::class === $type::class ? $this->resolveIntRange($node, $typeContext) : $type;
             }
 
             $variableTypes = array_map(fn (TypeNode $t): Type => $this->getTypeFromNode($t, $typeContext), $node->genericTypes);
+
+            if ($type instanceof StringRefinementType && $type->getRefinement()->isClassLike() && 1 === \count($variableTypes) && $variableTypes[0] instanceof ObjectType) {
+                return Type::classString($type->getRefinement(), $variableTypes[0]);
+            }
 
             if ($type instanceof CollectionType) {
                 $asList = $type->isList();
@@ -332,6 +315,7 @@ final class StringTypeResolver implements TypeResolverInterface
 
         if ($node instanceof UnionTypeNode) {
             $types = [];
+            $seen = [];
             $identifiers = [];
 
             foreach ($node->types as $nodeType) {
@@ -342,18 +326,23 @@ final class StringTypeResolver implements TypeResolverInterface
                 }
 
                 foreach ($type instanceof UnionType ? $type->getTypes() : [$type] as $t) {
-                    // "int|positive-int" and "'a'|'b'" mean "int" and "string"
-                    if (\in_array($t, $types)) {
+                    // "int|positive-int" and "'a'|'b'" mean "int" and "string" when refinements are not kept
+                    // compare by string first, as a loose comparison finds "'10'" and "'1e1'" equal
+                    if (\in_array($t, $seen[(string) $t] ?? [])) {
                         continue;
                     }
 
+                    $seen[(string) $t][] = $t;
                     $types[] = $t;
 
-                    if ($t instanceof BuiltinType) {
+                    if (BuiltinType::class === $t::class) {
                         $identifiers[$t->getTypeIdentifier()->value] = true;
                     }
                 }
             }
+
+            // "1|int" and "positive-int|int" mean "int"
+            $types = array_values(array_filter($types, static fn (Type $t): bool => !$t instanceof BuiltinType || BuiltinType::class === $t::class || !isset($identifiers[$t->getTypeIdentifier()->value])));
 
             // "true|false" and "bool|true" mean "bool", "object|Foo" means "object"
             if (isset($identifiers['bool']) || isset($identifiers['true'], $identifiers['false'])) {
@@ -402,6 +391,192 @@ final class StringTypeResolver implements TypeResolverInterface
         throw new \DomainException(\sprintf('Unhandled "%s" node.', $node::class));
     }
 
+    private function resolveKeyword(string $identifier, ?TypeContext $typeContext): ?Type
+    {
+        if ($this->refinements && null !== $type = $this->resolveRefinedIdentifier($identifier)) {
+            return $type;
+        }
+
+        return $this->resolveBuiltinIdentifier($identifier, $typeContext);
+    }
+
+    private function resolveRefinedIdentifier(string $identifier): ?Type
+    {
+        return match ($identifier) {
+            'positive-int' => Type::intRange(1),
+            'negative-int' => Type::intRange(null, -1),
+            'non-positive-int' => Type::intRange(null, 0),
+            'non-negative-int' => Type::intRange(0),
+            'non-zero-int' => Type::union(Type::intRange(null, -1), Type::intRange(1)),
+            default => null !== ($refinement = StringRefinement::tryFrom($identifier)) ? Type::stringRefinement($refinement) : null,
+        };
+    }
+
+    /**
+     * Resolves malformed literals, such as "09", to null, so that they fall back to their builtin type.
+     */
+    private function resolveLiteral(ConstTypeNode $node): ?Type
+    {
+        $expr = $node->constExpr;
+
+        if ($expr instanceof ConstExprIntegerNode) {
+            return null !== ($value = self::parseInteger($expr->value)) ? Type::literal($value) : null;
+        }
+
+        if ($expr instanceof ConstExprFloatNode) {
+            return is_finite($value = (float) str_replace('_', '', $expr->value)) ? Type::literal($value) : null;
+        }
+
+        if ($expr instanceof ConstExprStringNode) {
+            return Type::literal($expr->value);
+        }
+
+        return null;
+    }
+
+    /**
+     * Resolves malformed ranges, such as "int<0>" or "int<5, 1>", to "int", as they would be without refinements.
+     */
+    private function resolveIntRange(GenericTypeNode $node, ?TypeContext $typeContext): Type
+    {
+        if (2 !== \count($node->genericTypes)) {
+            return Type::int();
+        }
+
+        $min = $this->resolveIntRangeBound($node->genericTypes[0], 'min', $typeContext);
+        $max = $this->resolveIntRangeBound($node->genericTypes[1], 'max', $typeContext);
+
+        if (false === $min || false === $max || (null !== $min && null !== $max && $min > $max)) {
+            return Type::int();
+        }
+
+        $type = Type::intRange($min, $max);
+
+        return null === $type->getMin() && null === $type->getMax() ? Type::int() : $type;
+    }
+
+    /**
+     * @param 'min'|'max' $side
+     *
+     * @return int|false|null null for an open end, false for an invalid bound
+     */
+    private function resolveIntRangeBound(TypeNode $node, string $side, ?TypeContext $typeContext): int|false|null
+    {
+        if ($node instanceof IdentifierTypeNode) {
+            if ($side === strtolower($node->name)) {
+                return null;
+            }
+
+            // a global constant, such as "PHP_INT_MAX"
+            return \defined($node->name) && \is_int($value = \constant($node->name)) ? $value : false;
+        }
+
+        if (!$node instanceof ConstTypeNode) {
+            return false;
+        }
+
+        if ($node->constExpr instanceof ConstExprIntegerNode) {
+            return self::parseInteger($node->constExpr->value) ?? false;
+        }
+
+        if (!$node->constExpr instanceof ConstFetchNode || str_contains($node->constExpr->name, '*')) {
+            return false;
+        }
+
+        if (null === $typeContext && \in_array(strtolower($node->constExpr->className), ['self', 'static', 'parent'], true)) {
+            return false;
+        }
+
+        try {
+            $values = $this->resolveConstantValues($node->constExpr, $typeContext);
+        } catch (\DomainException) {
+            return false;
+        }
+
+        return null !== $values && \is_int($values[0]) ? $values[0] : false;
+    }
+
+    /**
+     * Resolves the values of the class constants a constant fetch such as "Foo::BAR" or "Foo::BAR_*" names.
+     *
+     * @return non-empty-list<mixed>|null null if the class does not exist
+     */
+    private function resolveConstantValues(ConstFetchNode $node, ?TypeContext $typeContext): ?array
+    {
+        $classKeyword = strtolower($node->className);
+
+        if (null === $typeContext && \in_array($classKeyword, ['self', 'static', 'parent'], true)) {
+            throw new InvalidArgumentException(\sprintf('A "%s" must be provided to resolve "%s".', TypeContext::class, $classKeyword));
+        }
+
+        $className = match ($classKeyword) {
+            'self' => $typeContext->getDeclaringClass(),
+            'static' => $typeContext->getCalledClass(),
+            'parent' => $typeContext->getParentClass(),
+            default => null,
+        };
+
+        if (null === $className) {
+            $classType = $this->resolveCustomIdentifier($node->className, $typeContext);
+            if (!$classType instanceof ObjectType) {
+                return null;
+            }
+
+            $className = $classType->getClassName();
+        }
+
+        if (!class_exists($className) && !interface_exists($className)) {
+            return null;
+        }
+
+        $values = [];
+
+        foreach ((new \ReflectionClass($className))->getReflectionConstants() as $const) {
+            if (preg_match('/^'.str_replace('\*', '.*', preg_quote($node->name, '/')).'$/', $const->getName())) {
+                $values[] = $const->getValue();
+            }
+        }
+
+        if (!$values) {
+            throw new \DomainException(\sprintf('No "%s" constant found in "%s".', $node->name, $className));
+        }
+
+        return $values;
+    }
+
+    /**
+     * Parses a PHP integer literal, such as "-42", "0x1A", "0o17" or "1_000", or returns null if it is malformed or overflows.
+     */
+    private static function parseInteger(string $literal): ?int
+    {
+        $literal = str_replace('_', '', $literal);
+        $sign = '';
+
+        if ('' !== $literal && \in_array($literal[0], ['-', '+'], true)) {
+            $sign = '-' === $literal[0] ? '-' : '';
+            $literal = substr($literal, 1);
+        }
+
+        $value = match (true) {
+            (bool) preg_match('/^0x([0-9a-f]+)$/i', $literal, $m) => hexdec($m[1]),
+            (bool) preg_match('/^0b([01]+)$/i', $literal, $m) => bindec($m[1]),
+            (bool) preg_match('/^0o?([0-7]+)$/i', $literal, $m) => octdec($m[1]),
+            default => null,
+        };
+
+        // a leading "0" makes an octal number only if all its digits are octal, so "09" is "9", as phpdoc-parser 2.4.2+ reads it
+        if (null === $value && preg_match('/^[0-9]+$/', $literal)) {
+            // the sign is parsed along, as the magnitude of PHP_INT_MIN does not fit in an integer on its own
+            return false !== ($value = filter_var($sign.(ltrim($literal, '0') ?: '0'), \FILTER_VALIDATE_INT)) ? $value : null;
+        }
+
+        if (!\is_int($value)) {
+            return null;
+        }
+
+        return '-' === $sign ? -$value : $value;
+    }
+
     private function resolveBuiltinIdentifier(string $identifier, ?TypeContext $typeContext): ?Type
     {
         return match ($identifier) {
@@ -410,19 +585,7 @@ final class StringTypeResolver implements TypeResolverInterface
             'false' => Type::false(),
             'int', 'integer', 'positive-int', 'negative-int', 'non-positive-int', 'non-negative-int', 'non-zero-int' => Type::int(),
             'float', 'double' => Type::float(),
-            'string',
-            'class-string',
-            'trait-string',
-            'interface-string',
-            'callable-string',
-            'numeric-string',
-            'lowercase-string',
-            'non-empty-lowercase-string',
-            'non-empty-string',
-            'non-falsy-string',
-            'truthy-string',
-            'literal-string',
-            'html-escaped-string' => Type::string(),
+            'string' => Type::string(),
             'resource' => Type::resource(),
             'object' => Type::object(),
             'callable' => Type::callable(),
@@ -440,7 +603,7 @@ final class StringTypeResolver implements TypeResolverInterface
             'parent' => $typeContext ? Type::object($typeContext->getParentClass()) : throw new InvalidArgumentException(\sprintf('A "%s" must be provided to resolve "parent".', TypeContext::class)),
             'void' => Type::void(),
             'never', 'never-return', 'never-returns', 'no-return' => Type::never(),
-            default => null,
+            default => null !== StringRefinement::tryFrom($identifier) ? Type::string() : null,
         };
     }
 
@@ -496,14 +659,17 @@ final class StringTypeResolver implements TypeResolverInterface
             }
         }
 
-        if (($keyword = strtolower($identifier)) !== $identifier && null !== $type = $this->resolveBuiltinIdentifier($keyword, $typeContext)) {
+        if (($keyword = strtolower($identifier)) !== $identifier && null !== $type = $this->resolveKeyword($keyword, $typeContext)) {
             return $type;
         }
 
         throw new \DomainException(\sprintf('Unhandled "%s" identifier.', $identifier));
     }
 
-    private function parse(string $subject): TypeNode
+    /**
+     * @return array{TypeNode, bool} The node, and whether it spans the whole subject
+     */
+    private function parse(string $subject): array
     {
         $lexerTokens = $this->lexer->tokenize($subject);
         $tokens = new TokenIterator($lexerTokens);
@@ -523,7 +689,7 @@ final class StringTypeResolver implements TypeResolverInterface
             }
         }
 
-        return $node;
+        return [$node, $tokens->isCurrentTokenType(Lexer::TOKEN_END)];
     }
 
     /**

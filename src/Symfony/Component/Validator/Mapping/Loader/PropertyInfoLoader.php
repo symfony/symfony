@@ -141,6 +141,7 @@ final class PropertyInfoLoader implements LoaderInterface
     private function getTypeConstraint(TypeInfoType $type): ?Type
     {
         if ($type instanceof CompositeTypeInterface) {
+            $identifier = null;
             foreach ($type->getTypes() as $composedType) {
                 if (!$composedType->isIdentifiedBy(
                     TypeIdentifier::INT,
@@ -153,9 +154,13 @@ final class PropertyInfoLoader implements LoaderInterface
                 )) {
                     return null;
                 }
+
+                $current = $composedType instanceof BuiltinType ? $composedType->getTypeIdentifier()->value : 'scalar';
+                $identifier = null === $identifier || $identifier === $current ? $current : 'scalar';
             }
 
-            return new Type(type: 'scalar');
+            // a union of a single builtin type, such as "non-zero-int" or "'a'|'b'", keeps that type
+            return new Type(type: $identifier);
         }
 
         while ($type instanceof WrappingTypeInterface) {

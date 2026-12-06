@@ -157,6 +157,8 @@ class ParserTest extends TestCase
             [':is(:hover, :visited)', ['Matching[Element[*]:is(Selector[Pseudo[Element[*]:hover]], Selector[Pseudo[Element[*]:visited]])]']],
             ['div:where(.foo, #bar)', ['SpecificityAdjustment[Element[div]:where(Selector[Class[Element[*].foo]], Selector[Hash[Element[*]#bar]])]']],
             [':where(:hover, :visited)', ['SpecificityAdjustment[Element[*]:where(Selector[Pseudo[Element[*]:hover]], Selector[Pseudo[Element[*]:visited]])]']],
+            ['div:is(.foo, ::before)', ['Matching[Element[div]:is(Selector[Class[Element[*].foo]])]']],
+            ['div:where(::after)', ['SpecificityAdjustment[Element[div]:where()]']],
         ];
     }
 
@@ -289,6 +291,7 @@ class ParserTest extends TestCase
             [':is(.foo)', 10],
             [':is(#foo)', 100],
             [':is(#foo, :empty, foo)', 100],
+            [':is(::before)', 0],
             ['#foo:is(#bar:empty)', 210],
             [':where(*)', 0],
             [':where(foo)', 0],

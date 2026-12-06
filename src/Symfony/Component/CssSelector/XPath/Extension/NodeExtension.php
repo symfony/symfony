@@ -133,22 +133,22 @@ class NodeExtension extends AbstractExtension
     private function translateMatchingOrSpecificityAdjustment(Node\NodeInterface $selector, array $arguments, Translator $translator): XPathExpr
     {
         $xpath = $translator->nodeToXPath($selector);
-        $type = $this->getElementType($selector);
+        $element = $this->getElementNode($selector);
 
         $conditions = [];
         foreach ($arguments as $argument) {
-            if ('' === $condition = $this->selectorCondition($argument, $translator, $type)) {
+            if ('' === $condition = $this->selectorCondition($argument, $translator, $element)) {
                 return $xpath;
             }
 
             $conditions[] = $condition;
         }
 
-        if ($conditions) {
-            $xpath->addCondition(1 === \count($conditions) ? $conditions[0] : '('.implode(') or (', $conditions).')');
+        if (!$conditions) {
+            return $xpath->addCondition('0');
         }
 
-        return $xpath;
+        return $xpath->addCondition(1 === \count($conditions) ? $conditions[0] : '('.implode(') or (', $conditions).')');
     }
 
     public function translateFunction(Node\FunctionNode $node, Translator $translator): XPathExpr
@@ -236,35 +236,30 @@ class NodeExtension extends AbstractExtension
         return 'node';
     }
 
-    private function hasNthOfType(Node\NodeInterface $node): bool
-    {
-        while ($node instanceof Node\FunctionNode || $node instanceof Node\PseudoNode || $node instanceof Node\ClassNode || $node instanceof Node\HashNode || $node instanceof Node\AttributeNode || $node instanceof Node\NegationNode || $node instanceof Node\MatchingNode || $node instanceof Node\SpecificityAdjustmentNode) {
-            if ($node instanceof Node\FunctionNode && 'nth-of-type' === $node->getName()) {
-                return true;
-            }
-
-            $node = $node instanceof Node\MatchingNode || $node instanceof Node\SpecificityAdjustmentNode ? $node->selector : $node->getSelector();
-        }
-
-        return false;
-    }
-
-    private function getElementType(Node\NodeInterface $node): string
-    {
-        while ($node instanceof Node\NegationNode || $node instanceof Node\FunctionNode || $node instanceof Node\PseudoNode || $node instanceof Node\ClassNode || $node instanceof Node\HashNode || $node instanceof Node\AttributeNode || $node instanceof Node\MatchingNode || $node instanceof Node\SpecificityAdjustmentNode) {
-            $node = $node instanceof Node\MatchingNode || $node instanceof Node\SpecificityAdjustmentNode ? $node->selector : $node->getSelector();
-        }
-
-        return $node instanceof Node\ElementNode ? $this->translateElement($node)->getElement() : '*';
-    }
-
     private function hasUntypedOfType(Node\NodeInterface $node): bool
     {
         $ofType = false;
 
-        while ($node instanceof Node\FunctionNode || $node instanceof Node\PseudoNode || $node instanceof Node\ClassNode || $node instanceof Node\HashNode || $node instanceof Node\AttributeNode) {
+        while ($node instanceof Node\FunctionNode || $node instanceof Node\PseudoNode || $node instanceof Node\ClassNode || $node instanceof Node\HashNode || $node instanceof Node\AttributeNode || $node instanceof Node\NegationNode || $node instanceof Node\MatchingNode || $node instanceof Node\SpecificityAdjustmentNode) {
             if ($node instanceof Node\FunctionNode && str_ends_with($node->getName(), '-of-type') || $node instanceof Node\PseudoNode && str_ends_with($node->getIdentifier(), '-of-type')) {
                 $ofType = true;
+            } elseif ($node instanceof Node\NegationNode) {
+                $ofType = $ofType || $this->hasUntypedOfType($node->getSubSelector());
+            } elseif ($node instanceof Node\MatchingNode || $node instanceof Node\SpecificityAdjustmentNode) {
+                foreach ($node->arguments as $argument) {
+                    $argument = $argument instanceof Node\SelectorNode ? $argument->getTree() : $argument;
+
+                    // only the subject of the selector is the element
+                    while ($argument instanceof Node\CombinedSelectorNode) {
+                        $argument = $argument->getSubSelector();
+                    }
+
+                    $ofType = $ofType || $this->hasUntypedOfType($argument);
+                }
+
+                $node = $node->selector;
+
+                continue;
             }
 
             $node = $node->getSelector();
@@ -275,8 +270,8 @@ class NodeExtension extends AbstractExtension
 
     private function getElementNode(Node\NodeInterface $node): ?Node\ElementNode
     {
-        while ($node instanceof Node\NegationNode || $node instanceof Node\FunctionNode || $node instanceof Node\PseudoNode || $node instanceof Node\ClassNode || $node instanceof Node\HashNode || $node instanceof Node\AttributeNode) {
-            $node = $node->getSelector();
+        while ($node instanceof Node\NegationNode || $node instanceof Node\FunctionNode || $node instanceof Node\PseudoNode || $node instanceof Node\ClassNode || $node instanceof Node\HashNode || $node instanceof Node\AttributeNode || $node instanceof Node\MatchingNode || $node instanceof Node\SpecificityAdjustmentNode) {
+            $node = $node instanceof Node\MatchingNode || $node instanceof Node\SpecificityAdjustmentNode ? $node->selector : $node->getSelector();
         }
 
         return $node instanceof Node\ElementNode ? $node : null;
@@ -290,6 +285,9 @@ class NodeExtension extends AbstractExtension
             $node instanceof Node\ClassNode => new Node\ClassNode($this->withElement($node->getSelector(), $element), $node->getName()),
             $node instanceof Node\HashNode => new Node\HashNode($this->withElement($node->getSelector(), $element), $node->getId()),
             $node instanceof Node\AttributeNode => new Node\AttributeNode($this->withElement($node->getSelector(), $element), $node->getNamespace(), $node->getAttribute(), $node->getOperator(), $node->getValue()),
+            $node instanceof Node\NegationNode => new Node\NegationNode($this->withElement($node->getSelector(), $element), $node->getSubSelector()),
+            $node instanceof Node\MatchingNode => new Node\MatchingNode($this->withElement($node->selector, $element), $node->arguments),
+            $node instanceof Node\SpecificityAdjustmentNode => new Node\SpecificityAdjustmentNode($this->withElement($node->selector, $element), $node->arguments),
             default => $element,
         };
     }
@@ -302,7 +300,7 @@ class NodeExtension extends AbstractExtension
     /**
      * Returns the condition for the context node to match the selector, using reverse axes for its combinators.
      */
-    private function selectorCondition(Node\NodeInterface $node, Translator $translator, string $type = '*'): string
+    private function selectorCondition(Node\NodeInterface $node, Translator $translator, ?Node\ElementNode $element = null): string
     {
         if ($node instanceof Node\SelectorNode) {
             $node = $node->getTree();
@@ -322,23 +320,27 @@ class NodeExtension extends AbstractExtension
                 default => throw new ExpressionErrorException(\sprintf('Combiner "%s" not supported.', $node->getCombinator())),
             };
 
-            if ('' === $condition = $this->selectorCondition($node->getSubSelector(), $translator, $type)) {
+            if ('' === $condition = $this->selectorCondition($node->getSubSelector(), $translator, $element)) {
                 return $axis;
             }
 
             return \sprintf('(%s) and (%s)', $condition, $axis);
         }
 
+        // without a type, *-of-type pseudo-classes refer to the siblings that have the type of the element
+        if ($ofType = null !== $element?->getElement() && $this->hasUntypedOfType($node)) {
+            $node = $this->withElement($node, $element);
+        }
+
         $xpath = $translator->nodeToXPath($node);
 
         if (str_starts_with($xpath, '*/')) {
-            $siblings = $xpath->getElement();
+            $xpath = new XPathExpr('', $xpath->getElement(), XPathExpr::positionsToSiblings($xpath->getCondition(), $xpath->getElement()));
+        }
 
-            if ('*' === $siblings && $this->hasNthOfType($node)) {
-                $siblings = $type;
-            }
-
-            $xpath = new XPathExpr('', $xpath->getElement(), XPathExpr::positionsToSiblings($xpath->getCondition(), $siblings));
+        if ($ofType) {
+            // the type is already tested on the element
+            $xpath = new XPathExpr('', '*', $xpath->getCondition());
         }
 
         return $xpath->addNameTest()->getCondition();

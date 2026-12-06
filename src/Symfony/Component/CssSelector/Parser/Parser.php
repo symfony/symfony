@@ -309,10 +309,13 @@ class Parser implements ParserInterface
         ++$this->nestingDepth;
 
         try {
-            return $this->parseSelectorList($stream, true);
+            $selectors = $this->parseSelectorList($stream, true);
         } finally {
             --$this->nestingDepth;
         }
+
+        // pseudo-elements are invalid in :is() and :where(), whose forgiving selector list ignores them
+        return array_values(array_filter($selectors, static fn (Node\SelectorNode $selector) => null === $selector->getPseudoElement()));
     }
 
     private function parseElementNode(TokenStream $stream): Node\ElementNode

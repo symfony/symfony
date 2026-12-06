@@ -227,8 +227,21 @@ final class PhpGenerator
                 default => 'splitCollection',
             };
 
+            $canDecodeItem = $this->canBeDecodedWithJsonDecode($itemNode, $keepDecodedCollections);
+            $decodeItems = $decodeFromStream && !$cyclic && $canDecodeItem;
             if ($decodeFromStream) {
-                $php .= $this->line('$data = \\'.Splitter::class.'::'.$splitMethod.'($stream, $offset, $length'.($cyclic ? ', $nested' : '').');', $context)
+                if ($decodeItems) {
+                    $dict = match ($splitMethod) {
+                        'splitList' => 'false',
+                        'splitDict' => 'true',
+                        default => 'null',
+                    };
+                    $split = 'decodeCollection($stream, $offset, $length, '.$dict.')';
+                } else {
+                    $split = $splitMethod.'($stream, $offset, $length'.($cyclic ? ', $nested' : '').')';
+                }
+
+                $php .= $this->line('$data = \\'.Splitter::class.'::'.$split.';', $context)
                     .$this->generateTypeGuard($node, true, $context);
             } elseif ($denormalize) {
                 $php .= $this->line('if (!('.$this->generateCollectionCondition($node->getType(), '$data').')) {', $context)
@@ -238,8 +251,9 @@ final class PhpGenerator
                 $php .= $this->generateTypeGuard($node, false, $context);
             }
 
-            if ($this->canBeDecodedWithJsonDecode($itemNode, $keepDecodedCollections)) {
+            if ($canDecodeItem) {
                 $itemPhp = $this->generateFloatCast($itemNode, match (true) {
+                    $decodeItems => $this->generateValueFormat($itemNode, '$v'),
                     $decodeFromStream => $this->generateValueFormat($itemNode, '\\'.Decoder::class.'::decodeStream($stream, $v[0], $v[1])'),
                     $denormalize => $this->generateCheckedScalarValue($itemNode, '$v'),
                     default => $this->generateValueFormat($itemNode, '$v'),

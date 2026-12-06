@@ -19,6 +19,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Handler\HandlersLocator;
 use Symfony\Component\Messenger\RoutableMessageBus;
 use Symfony\Component\Messenger\Stamp\BusNameStamp;
 use Symfony\Component\Messenger\Stamp\HandledStamp;
@@ -33,11 +34,11 @@ use Symfony\Component\Serializer\SerializerInterface;
 #[AsCommand(name: 'messenger:execute', description: 'Handle a message immediately using a message bus')]
 final class ExecuteMessageCommand extends Command
 {
-    /** @param list<class-string> $messageClasses */
+    /** @param array<class-string, list<string>> $messageBuses */
     public function __construct(
         private readonly RoutableMessageBus $bus,
         private readonly ?SerializerInterface $serializer,
-        private readonly array $messageClasses,
+        private readonly array $messageBuses,
     ) {
         parent::__construct();
     }
@@ -47,7 +48,7 @@ final class ExecuteMessageCommand extends Command
         $this
             ->addArgument('message', InputArgument::REQUIRED, 'The short or fully qualified name of a registered message class')
             ->addArgument('json', InputArgument::OPTIONAL, 'The JSON payload used to construct the message')
-            ->addOption('bus', null, InputOption::VALUE_REQUIRED, 'The message bus to use (defaults to the default bus)')
+            ->addOption('bus', null, InputOption::VALUE_REQUIRED, 'The message bus to use (inferred when only one bus handles the message)')
             ->addOption('from-transport', null, InputOption::VALUE_REQUIRED, 'The transport name to use when selecting handlers', 'sync')
         ;
     }
@@ -70,6 +71,8 @@ final class ExecuteMessageCommand extends Command
         }
 
         $class = $classes[0];
+        $buses = $this->findMessageBuses($class);
+        $bus = $input->getOption('bus') ?? (1 === \count($buses) ? $buses[0] : null);
         $json = $input->getArgument('json');
         if (null === $json) {
             $reflection = new \ReflectionClass($class);
@@ -98,7 +101,7 @@ final class ExecuteMessageCommand extends Command
 
         // the ReceivedStamp keeps the message from being sent, and must not hide that it was created in this process
         $envelope = new Envelope($message, [new ReceivedStamp($input->getOption('from-transport')), TrustStamp::trusted()]);
-        if (null !== $bus = $input->getOption('bus')) {
+        if (null !== $bus) {
             $envelope = $envelope->with(new BusNameStamp($bus));
         }
 
@@ -117,7 +120,22 @@ final class ExecuteMessageCommand extends Command
     private function findMessageClasses(string $name): array
     {
         $matches = [];
-        foreach ($this->messageClasses as $class) {
+        if (str_contains($name, '\\') && class_exists($name)) {
+            $reflection = new \ReflectionClass($name);
+            if ($reflection->isInstantiable() && $this->findMessageBuses($reflection->getName())) {
+                return [$reflection->getName()];
+            }
+
+            if (str_contains($name, '\\')) {
+                return [];
+            }
+        }
+
+        foreach (array_keys($this->messageBuses) as $class) {
+            if (interface_exists($class) || (class_exists($class) && !(new \ReflectionClass($class))->isInstantiable())) {
+                continue;
+            }
+
             if (0 === strcasecmp($name, $class)) {
                 return [$class];
             }
@@ -128,5 +146,18 @@ final class ExecuteMessageCommand extends Command
         }
 
         return $matches;
+    }
+
+    /** @param class-string $class */
+    private function findMessageBuses(string $class): array
+    {
+        $buses = [];
+        foreach (HandlersLocator::listTypesForClass($class) as $type) {
+            foreach ($this->messageBuses[$type] ?? [] as $bus) {
+                $buses[$bus] = true;
+            }
+        }
+
+        return array_keys($buses);
     }
 }

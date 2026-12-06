@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by dunglas at 2026-11-28T09:58:28Z
+
+Thanks @prateekbhujel, fixed!
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-28T20:18:47Z
+
+I rebased on 8.3 now that #68535 is merged up. This PR keeps the boot ahead and the restart of the debug start time. Runtime now conflicts with the HttpKernel versions that don't resolve `REMOTE_ADDR` for each main request. I also removed the HttpKernel CHANGELOG line, since restarting the start time is an internal detail.

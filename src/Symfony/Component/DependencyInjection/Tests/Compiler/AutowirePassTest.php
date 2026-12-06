@@ -1832,6 +1832,18 @@ class AutowirePassTest extends TestCase
         }
     }
 
+    public function testLazyAutowireServiceAttributeOnUntypedArgument()
+    {
+        $container = new ContainerBuilder();
+        $container->register('a', A::class);
+        $container->register('foo', LazyAutowireServiceAttributeOnUntypedArgument::class)->setAutowired(true);
+
+        $this->expectException(AutowiringFailedException::class);
+        $this->expectExceptionMessage('Cannot use #[Autowire] with option "lazy: true" on untyped argument "$a" for service "foo"; set the option to the interface(s) that should be proxied instead.');
+
+        (new AutowirePass())->process($container);
+    }
+
     public function testAutowireAttributeWithEnvVar()
     {
         $container = new ContainerBuilder();

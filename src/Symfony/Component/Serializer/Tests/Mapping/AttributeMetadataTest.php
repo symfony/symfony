@@ -209,4 +209,36 @@ class AttributeMetadataTest extends TestCase
         $serialized = serialize($attributeMetadata);
         $this->assertEquals($attributeMetadata, unserialize($serialized));
     }
+
+    public function testUnserializeRejectsAStringableName()
+    {
+        $data = (new AttributeMetadata('attribute'))->__serialize();
+        $data['name'] = new AttributeMetadataTestToStringGadget();
+        $payload = \sprintf('O:%d:"%s":%d:{', \strlen(AttributeMetadata::class), AttributeMetadata::class, \count($data));
+        foreach ($data as $key => $value) {
+            $payload .= serialize($key).serialize($value);
+        }
+        $payload .= '}';
+        AttributeMetadataTestToStringGadget::$fired = false;
+
+        try {
+            unserialize($payload);
+            $this->fail('Expected BadMethodCallException.');
+        } catch (\BadMethodCallException) {
+        }
+
+        $this->assertFalse(AttributeMetadataTestToStringGadget::$fired, '__toString gadget must not fire during unserialize');
+    }
+}
+
+class AttributeMetadataTestToStringGadget
+{
+    public static bool $fired = false;
+
+    public function __toString(): string
+    {
+        self::$fired = true;
+
+        return '';
+    }
 }

@@ -394,6 +394,22 @@ class ConfigDebugCommandTest extends AbstractWebTestCase
         $this->assertStringContainsString('vault_test_secret: from_loader', $tester->getDisplay());
     }
 
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testResolveEnvDoesNotEscapePercentSigns(bool $debug)
+    {
+        try {
+            StatefulEnvVarLoader::setEnvVar('TEST_VAULT_SECRET', 'p%40ss');
+            $tester = $this->createCommandTester($debug);
+            $ret = $tester->execute(['name' => 'foo', '--resolve-env' => true]);
+
+            $this->assertSame(0, $ret);
+            $this->assertStringContainsString('vault_test_secret: p%40ss', $tester->getDisplay());
+        } finally {
+            StatefulEnvVarLoader::reset();
+        }
+    }
+
     public function testDumpWithMarkupAndInvalidUtf8()
     {
         try {

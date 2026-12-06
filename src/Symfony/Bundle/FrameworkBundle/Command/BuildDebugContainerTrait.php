@@ -63,7 +63,7 @@ trait BuildDebugContainerTrait
 
             $parameterBag = $container->getParameterBag();
             $parameterBag->clear();
-            $parameterBag->add($dumpedContainer->getParameterBag()->all());
+            $parameterBag->add($parameterBag->unescapeValue($dumpedContainer->getParameterBag()->all()));
         }
 
         return $this->container = $container;

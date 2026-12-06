@@ -141,6 +141,10 @@ class NotifierBundleTest extends TestCase
         foreach (['chatter', 'texter', 'notifier.channel.chat', 'notifier.channel.email', 'notifier.channel.sms'] as $id) {
             $this->assertNull($container->getDefinition($id)->getArgument(1), $id);
         }
+
+        foreach (['notifier.channel.chat', 'notifier.channel.email', 'notifier.channel.sms', 'notifier.channel.push', 'notifier.channel.desktop'] as $channelId) {
+            $this->assertNotNull($container->getDefinition($channelId)->getArgument(0), $channelId);
+        }
     }
 
     public function testASpecificMessageBusIsInjectedInTheChannels()

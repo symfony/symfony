@@ -131,7 +131,8 @@ class ViolationMapper implements ViolationMapperInterface
 
         // Only add the error if the form is synchronized
         if ($this->acceptsErrors($scope)) {
-            if ($violation->getConstraint() instanceof File && (string) \UPLOAD_ERR_INI_SIZE === $violation->getCode()) {
+            // the File constraint reports upload errors with their UPLOAD_ERR_* code
+            if ($violation->getConstraint() instanceof File && ctype_digit((string) $violation->getCode())) {
                 $errorsTarget = $scope;
 
                 while (null !== $errorsTarget->getParent() && $errorsTarget->getConfig()->getErrorBubbling()) {

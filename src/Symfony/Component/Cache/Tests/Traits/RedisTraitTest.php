@@ -397,6 +397,18 @@ class RedisTraitTest extends TestCase
         }
     }
 
+    public function testHostQueryParameterWithoutHostNames()
+    {
+        $mock = new class {
+            use RedisTrait;
+        };
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid Redis DSN: query parameter "host" must list hosts as keys, like "host[hostname:port]".');
+
+        $mock::createConnection('redis:?host[]=redis1', ['class' => $this->createPredisCaptureClass()]);
+    }
+
     private function assertAuthMatchesExpected(string|array|null $expectedAuth, array $parameters): void
     {
         if (null === $expectedAuth) {

@@ -189,6 +189,10 @@ class WorkflowBundle extends AbstractBundle
                                 ->stringPrototype()->end()
                                 ->validate()
                                     ->ifTrue(static function ($v) {
+                                        if (null === $v) {
+                                            return false;
+                                        }
+
                                         foreach ($v as $value) {
                                             $name = str_starts_with($value, '!') ? substr($value, 1) : $value;
                                             if (!\in_array($name, WorkflowEvents::ALIASES, true)) {

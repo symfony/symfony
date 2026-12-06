@@ -318,6 +318,30 @@ class ArrayNodeDefinitionTest extends TestCase
         $this->assertNull($tree->getDefaultValue());
     }
 
+    #[DataProvider('provideNullDefaultConfigs')]
+    public function testPrototypedArrayWithNullDefaultAcceptsNull(array $configs, ?array $expected)
+    {
+        $node = new ArrayNodeDefinition('root');
+        $node
+            ->children()
+                ->arrayNode('list')
+                    ->defaultNull()
+                    ->stringPrototype()->end()
+                ->end()
+            ->end()
+        ;
+
+        $this->assertSame(['list' => $expected], (new Processor())->process($node->getNode(), $configs));
+    }
+
+    public static function provideNullDefaultConfigs(): iterable
+    {
+        yield 'unset' => [[[]], null];
+        yield 'null' => [[['list' => null]], null];
+        yield 'list then null' => [[['list' => ['a']], ['list' => null]], null];
+        yield 'null then list' => [[['list' => null], ['list' => ['a']]], ['a']];
+    }
+
     public function testPrototypedArrayRejectsNonArrayDefaultValue()
     {
         $node = new ArrayNodeDefinition('root');

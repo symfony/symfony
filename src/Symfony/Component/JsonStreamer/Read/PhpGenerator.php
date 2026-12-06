@@ -248,7 +248,7 @@ final class PhpGenerator
                 $itemPhp = $this->providerAccessor($itemNode, $itemContext).'($stream, $v[0], $v[1]'.$this->generateNestedArguments($cyclic, $itemNode, $context).')';
             } else {
                 $itemPhp = $decodeFromStream
-                    ? '$readers['.var_export($itemNode->getIdentifier(), true).']($stream, $v[0], $v[1])'
+                    ? '$readers['.var_export($itemNode->getIdentifier(), true).']($stream, $v[0], $v[1]'.$this->generateNestedArguments($cyclic, $itemNode, $context).')'
                     : $this->providerAccessor($itemNode, $itemContext).'($v)';
             }
 
@@ -421,7 +421,7 @@ final class PhpGenerator
     }
 
     /**
-     * Generates the arguments that pass the description of a nested collection to the stream provider of a cyclic node.
+     * Generates the arguments that pass the description of a nested collection to the stream provider or the reader of a cyclic node.
      *
      * @param array<string, mixed> $context
      */
@@ -502,10 +502,8 @@ final class PhpGenerator
         }
 
         if ($node instanceof CollectionNode) {
-            $itemNode = $node->getItemNode();
-
-            // items that are read at once are decoded with "json_decode"
-            return $this->isStructured($itemNode) && $this->canBeReadAtOnce($itemNode, $objectNodes) ? [] : [$itemNode];
+            // items that are read at once fall back to their stream provider when they cannot be decoded
+            return [$node->getItemNode()];
         }
 
         if ($node instanceof ObjectNode && !$this->getValueObjectTransformerId($node->getType()->getClassName())) {
@@ -690,14 +688,14 @@ final class PhpGenerator
             return '';
         }
         $context['readers'][$node->getIdentifier()] = true;
-        $php = $this->line('$readers['.$identifier.'] = static function ($stream, $offset, $length) use (&$providers, &$denormalizers, &$validators) {', $context)
+        $php = $this->line('$readers['.$identifier.'] = static function ($stream, $offset, $length'.($this->isCyclic($node, $context) ? ', $nested, $decoded' : '').') use (&$providers, &$denormalizers, &$validators) {', $context)
             .$this->line('    try {', $context)
             .$this->line('        $data = \\'.Decoder::class.'::decodeStream($stream, $offset, $length, false);', $context)
             .$this->line('    } catch (\\'.InvalidStreamException::class.' $e) {', $context)
             .$this->line('        if (\\JSON_ERROR_INVALID_PROPERTY_NAME !== $e->getPrevious()?->getCode()) {', $context)
             .$this->line('            throw $e;', $context)
             .$this->line('        }', $context)
-            .$this->line('        return $providers['.$identifier.']($stream, $offset, $length'.($this->isCyclic($node, $context) ? ', [], false' : '').');', $context)
+            .$this->line('        return $providers['.$identifier.']($stream, $offset, $length'.($this->isCyclic($node, $context) ? ', $nested, $decoded' : '').');', $context)
             .$this->line('    }', $context)
             // duplicated keys are tolerated inside the values of unmapped keys, so the validators decide
             .$this->line('    if (\\'.Decoder::class.'::hasDuplicateKeys($stream, $offset, $length, $data)) {', $context)

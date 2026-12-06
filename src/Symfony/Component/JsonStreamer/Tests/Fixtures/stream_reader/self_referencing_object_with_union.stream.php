@@ -28,14 +28,14 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $transf
             }
         });
     };
-    $providers['list<Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion>'] = static function ($stream, $offset, $length) use ($options, $transformers, $instantiator, &$providers, &$readers) {
-        $data = \Symfony\Component\JsonStreamer\Read\Splitter::splitList($stream, $offset, $length);
+    $providers['list<Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion>'] = static function ($stream, $offset, $length, $nested, $decoded) use ($options, $transformers, $instantiator, &$providers, &$readers) {
+        $data = \Symfony\Component\JsonStreamer\Read\Splitter::splitList($stream, $offset, $length, $nested);
         if (null === $data) {
             throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value for "%s".', \get_debug_type($data), 'list<Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion>'));
         }
         $collection = [];
         foreach ($data as $k => $v) {
-            $collection[$k] = $readers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion']($stream, $v[0], $v[1]);
+            $collection[$k] = $readers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion']($stream, $v[0], $v[1], $v[2], $decoded);
         }
         return $collection;
     };
@@ -104,14 +104,14 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $transf
             }
         }
     };
-    $readers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion'] = static function ($stream, $offset, $length) use (&$providers, &$denormalizers, &$validators) {
+    $readers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion'] = static function ($stream, $offset, $length, $nested, $decoded) use (&$providers, &$denormalizers, &$validators) {
         try {
             $data = \Symfony\Component\JsonStreamer\Read\Decoder::decodeStream($stream, $offset, $length, false);
         } catch (\Symfony\Component\JsonStreamer\Exception\InvalidStreamException $e) {
             if (\JSON_ERROR_INVALID_PROPERTY_NAME !== $e->getPrevious()?->getCode()) {
                 throw $e;
             }
-            return $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion']($stream, $offset, $length, [], false);
+            return $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion']($stream, $offset, $length, $nested, $decoded);
         }
         if (\Symfony\Component\JsonStreamer\Read\Decoder::hasDuplicateKeys($stream, $offset, $length, $data)) {
             $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion']($stream, $offset, $length, $data, []);
@@ -122,7 +122,7 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $transf
         if ($nested && $decoded) {
             $data = '[' === stream_get_contents($stream, 1, $offset) || \Symfony\Component\JsonStreamer\Read\Splitter::hasListKeys($stream, $offset, $length, $nested) ? [] : [1 => 1];
             if (\is_array($data) && \array_is_list($data)) {
-                return $providers['list<Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion>']($stream, $offset, $length);
+                return $providers['list<Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion>']($stream, $offset, $length, $nested, true);
             }
             if (\is_array($data)) {
                 return $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion']($stream, $offset, $length, $nested, true);
@@ -134,7 +134,7 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $transf
         }
         $data = \Symfony\Component\JsonStreamer\Read\Decoder::decodeStream($stream, $offset, $length);
         if (\is_array($data) && \array_is_list($data)) {
-            return $providers['list<Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion>']($stream, $offset, $length);
+            return $providers['list<Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion>']($stream, $offset, $length, $nested, true);
         }
         if (\is_array($data)) {
             return $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyWithUnion']($stream, $offset, $length, $nested, true);

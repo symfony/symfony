@@ -56,6 +56,11 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
     public const OBJECT_TO_POPULATE = 'object_to_populate';
 
     /**
+     * The name of a sibling property holding the discriminator for this attribute.
+     */
+    public const EXTERNAL_DISCRIMINATOR = 'external_discriminator';
+
+    /**
      * Only (de)normalize attributes that are in the specified groups.
      */
     public const GROUPS = 'groups';
@@ -398,6 +403,10 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
                 $ignored = !$this->isAllowedAttribute($class, $paramName, $format, $context);
                 $provided = $allowed && !$ignored && (isset($data[$key]) || \array_key_exists($key, $data));
 
+                if ($provided) {
+                    $attributeContext = $this->withExternalDiscriminator($attributeContext, $data, $class, $format, $context);
+                }
+
                 if ($constructorParameter->isVariadic()) {
                     if ($provided) {
                         if (!\is_array($data[$key])) {
@@ -597,6 +606,39 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
         }
 
         return $parentContext;
+    }
+
+    /**
+     * @internal
+     */
+    final protected function withExternalDiscriminator(array $context, array $data, string $class, ?string $format, array $parentContext): array
+    {
+        if (null !== $name = $this->getExternalDiscriminatorName($context)) {
+            $key = $this->nameConverter?->normalize($name, $class, $format, $parentContext) ?? $name;
+            $context['_external_discriminator'] = [
+                'key' => $key,
+                'path' => PropertyPath::append($parentContext['deserialization_path'] ?? '', $key),
+                'present' => \array_key_exists($key, $data),
+                'value' => $data[$key] ?? null,
+            ];
+            unset($context[self::EXTERNAL_DISCRIMINATOR]);
+        }
+
+        return $context;
+    }
+
+    /**
+     * @internal
+     */
+    final protected function getExternalDiscriminatorName(array $context): ?string
+    {
+        if (null !== $name = $context[self::EXTERNAL_DISCRIMINATOR] ?? null) {
+            if (!\is_string($name) || '' === $name) {
+                throw new InvalidArgumentException(\sprintf('The "%s" context option must be a non-empty string.', self::EXTERNAL_DISCRIMINATOR));
+            }
+        }
+
+        return $name;
     }
 
     /**

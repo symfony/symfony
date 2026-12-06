@@ -197,4 +197,12 @@ abstract class AbstractNormalizerContextBuilder implements ContextBuilderInterfa
     {
         return $this->with(AbstractNormalizer::ENABLE_DEFAULT_GROUPS, $enableDefaultGroups);
     }
+
+    /**
+     * Sets the sibling property that holds the discriminator for this attribute.
+     */
+    public function withExternalDiscriminator(?string $property): static
+    {
+        return $this->with(AbstractNormalizer::EXTERNAL_DISCRIMINATOR, $property);
+    }
 }

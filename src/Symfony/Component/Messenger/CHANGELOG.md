@@ -1,6 +1,12 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `DispatchedByStamp`, `DispatchedByMiddleware` and the `dispatched_by_stamp` option to attribute messages to the user who caused them to be dispatched
+ * Add `FlowContextMiddleware::getHandledEnvelope()` to read the envelope of the message being handled
+
 8.2
 ---
 

@@ -46,6 +46,7 @@ use Symfony\Component\Messenger\Transport\TransportFactoryInterface;
 use Symfony\Component\Messenger\Transport\TransportInterface;
 use Symfony\Component\RateLimiter\LimiterInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Stopwatch\Stopwatch;
 use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -289,6 +290,11 @@ class MessengerBundle extends AbstractBundle
                     ->defaultFalse()
                     ->info('Adds a message id and a causation id to dispatched messages, and a correlation id at the start of each flow.')
                 ->end()
+                ->booleanNode('dispatched_by_stamp')
+                    ->resolvesAtCompileTime()
+                    ->defaultFalse()
+                    ->info('Adds the identifier of the user of the current security token to dispatched messages, without authenticating that user while they are handled.')
+                ->end()
                 ->scalarNode('default_bus')->resolvesAtCompileTime()->defaultNull()->end()
                 ->arrayNode('buses', 'bus')
                     ->defaultValue(['messenger.bus.default' => ['default_middleware' => ['enabled' => true, 'allow_no_handlers' => false, 'allow_no_senders' => true], 'middleware' => [], 'messages' => [], 'unwrap_exceptions' => false]])
@@ -455,6 +461,7 @@ class MessengerBundle extends AbstractBundle
                 ['id' => 'add_bus_name_stamp_middleware'],
                 ...($config['reject_redelivered_messages'] ? [['id' => 'reject_redelivered_message_middleware']] : []),
                 ['id' => 'decode_failed_message_middleware'],
+                ...($config['dispatched_by_stamp'] ? [['id' => 'dispatched_by']] : []),
                 ['id' => 'flow_context'],
                 ['id' => 'dispatch_on_failure'],
                 ['id' => 'dispatch_after_current_bus'],
@@ -499,6 +506,12 @@ class MessengerBundle extends AbstractBundle
         }
 
         $container->getDefinition('messenger.middleware.flow_context')->replaceArgument(0, $config['identity_stamps']);
+
+        if (!$config['dispatched_by_stamp']) {
+            $container->removeDefinition('messenger.middleware.dispatched_by');
+        } elseif (!ContainerBuilder::willBeAvailable('symfony/security-core', TokenStorageInterface::class, ['symfony/messenger'])) {
+            throw new LogicException('The "dispatched_by_stamp" option is only available when the Security component is installed. Try running "composer require symfony/security-bundle".');
+        }
 
         if (!$config['identity_stamps'] || !ContainerBuilder::willBeAvailable('symfony/uid', Uuid::class, ['symfony/messenger'])) {
             $container->removeDefinition('messenger.message_id_generator');

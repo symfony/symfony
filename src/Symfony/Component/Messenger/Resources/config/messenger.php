@@ -37,6 +37,7 @@ use Symfony\Component\Messenger\Middleware\ChainMiddleware;
 use Symfony\Component\Messenger\Middleware\DecodeFailedMessageMiddleware;
 use Symfony\Component\Messenger\Middleware\DeduplicateMiddleware;
 use Symfony\Component\Messenger\Middleware\DispatchAfterCurrentBusMiddleware;
+use Symfony\Component\Messenger\Middleware\DispatchedByMiddleware;
 use Symfony\Component\Messenger\Middleware\DispatchOnFailureMiddleware;
 use Symfony\Component\Messenger\Middleware\FailedMessageProcessingMiddleware;
 use Symfony\Component\Messenger\Middleware\FlowContextMiddleware;
@@ -173,6 +174,14 @@ return static function (ContainerConfigurator $container) {
             ->args([
                 false,
                 service('messenger.message_id_generator')->nullOnInvalid(),
+            ])
+
+        ->alias(FlowContextMiddleware::class, 'messenger.middleware.flow_context')
+
+        ->set('messenger.middleware.dispatched_by', DispatchedByMiddleware::class)
+            ->args([
+                service('security.token_storage'),
+                service('messenger.middleware.flow_context'),
             ])
 
         ->set('messenger.middleware.dispatch_after_current_bus', DispatchAfterCurrentBusMiddleware::class)

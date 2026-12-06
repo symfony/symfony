@@ -68,9 +68,9 @@ abstract class Kernel extends AbstractKernel implements KernelInterface, Reboota
     }
 
     /**
-     * @param \Closure(ContainerInterface): void $configureContainer
+     * Boots the kernel and configures a newly initialized container before bundles boot.
      *
-     * @internal used by FrameworkBundle to configure the test container before bundles boot
+     * @param \Closure(ContainerInterface): void $configureContainer
      */
     public function bootWithContainerConfigurator(\Closure $configureContainer): void
     {

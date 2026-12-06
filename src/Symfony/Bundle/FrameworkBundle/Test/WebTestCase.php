@@ -54,11 +54,6 @@ abstract class WebTestCase extends KernelTestCase
         }
 
         $containerConfigurator = $options['configure_container'] ?? null;
-        unset($options['configure_container']);
-
-        if (null !== $containerConfigurator && !$containerConfigurator instanceof \Closure) {
-            throw new \InvalidArgumentException(\sprintf('The "configure_container" option must be a closure, "%s" given.', get_debug_type($containerConfigurator)));
-        }
 
         if (!isset($_SERVER['APP_RUNTIME_MODE'])) {
             $_SERVER['APP_RUNTIME_MODE'] = 'web=1';
@@ -79,7 +74,7 @@ abstract class WebTestCase extends KernelTestCase
         $client->setServerParameters($server);
 
         if ($containerConfigurator) {
-            $client->setContainerConfigurator($containerConfigurator);
+            $client->setContainerConfigurator($containerConfigurator, true);
         }
 
         return self::getClient($client);

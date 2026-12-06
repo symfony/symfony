@@ -75,21 +75,21 @@ abstract class KernelTestCase extends TestCase
     /**
      * Boots the Kernel for this test.
      *
-     * The "configure_container_before_boot" option accepts a closure that receives
+     * The "configure_container" option accepts a closure that receives
      * the test container after its initialization and before bundles boot. It is
-     * also called for the fresh kernel when the first boot warms the cache.
+     * called only for the fresh kernel when the first boot warms the cache.
      */
     protected static function bootKernel(array $options = []): KernelInterface
     {
-        $configureContainer = $options['configure_container_before_boot'] ?? null;
-        unset($options['configure_container_before_boot']);
+        $configureContainer = $options['configure_container'] ?? null;
+        unset($options['configure_container']);
 
         if (null !== $configureContainer && !$configureContainer instanceof \Closure) {
-            throw new \InvalidArgumentException(\sprintf('The "configure_container_before_boot" option must be a closure, "%s" given.', get_debug_type($configureContainer)));
+            throw new \InvalidArgumentException(\sprintf('The "configure_container" option must be a closure, "%s" given.', get_debug_type($configureContainer)));
         }
 
         static::ensureKernelShutdown();
-        $kernel = self::createAndBootKernel($options, $configureContainer);
+        $kernel = self::createAndBootKernel($options, $configureContainer, true);
 
         // If the cache warmer is registered, it means that the cache has been
         // warmed up, so the current container is not fresh anymore. Let's
@@ -190,17 +190,24 @@ abstract class KernelTestCase extends TestCase
         }
     }
 
-    private static function createAndBootKernel(array $options, ?\Closure $configureContainer): KernelInterface
+    private static function createAndBootKernel(array $options, ?\Closure $configureContainer, bool $skipWarmedContainer = false): KernelInterface
     {
         $kernel = static::createKernel($options);
         if (null === $configureContainer) {
             $kernel->boot();
         } else {
-            if (!method_exists($kernel, 'bootWithContainerConfigurator') || !$kernel instanceof Kernel) {
-                throw new \LogicException('The "configure_container_before_boot" option requires a Symfony HttpKernel Kernel with support for configuring the container before boot.');
-            }
+            $configure = static function (ContainerInterface $container) use ($configureContainer, $skipWarmedContainer): void {
+                if (!$skipWarmedContainer || !$container->initialized('cache_warmer')) {
+                    $configureContainer(self::getTestContainer($container));
+                }
+            };
 
-            $kernel->bootWithContainerConfigurator(static fn (ContainerInterface $container) => $configureContainer(self::getTestContainer($container)));
+            if (method_exists($kernel, 'bootWithContainerConfigurator') && $kernel instanceof Kernel) {
+                $kernel->bootWithContainerConfigurator($configure);
+            } else {
+                $kernel->boot();
+                $configure($kernel->getContainer());
+            }
         }
 
         static::$kernel = $kernel;

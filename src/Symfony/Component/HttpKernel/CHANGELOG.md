@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add `Kernel::bootWithContainerConfigurator()` to configure the container before bundles boot
  * Deprecate setting the `debug.error_handler.throw_at` parameter to a bit field that throws only some PHP errors
 
 8.2

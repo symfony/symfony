@@ -4,7 +4,7 @@ CHANGELOG
 8.3
 ---
 
- * Add the `configure_container_before_boot` option to `KernelTestCase::bootKernel()` to replace services before bundles boot
+ * Run the `configure_container` callback before bundles boot and support it in `KernelTestCase::bootKernel()`
 
 8.2
 ---

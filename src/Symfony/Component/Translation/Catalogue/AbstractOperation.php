@@ -153,6 +153,11 @@ abstract class AbstractOperation implements OperationInterface
         }
 
         foreach ($this->getDomains() as $domain) {
+            // the messages of intl domains are moved with the ones of their base domain
+            if (str_ends_with($domain, MessageCatalogueInterface::INTL_DOMAIN_SUFFIX)) {
+                continue;
+            }
+
             $intlDomain = $domain.MessageCatalogueInterface::INTL_DOMAIN_SUFFIX;
             $messages = match ($batch) {
                 self::OBSOLETE_BATCH => $this->getObsoleteMessages($domain),

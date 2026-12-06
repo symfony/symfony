@@ -64,6 +64,7 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithI
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithLocalePlaceholderController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithoutRouteController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithPreviouslyUsedNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRequirementController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRoutePlaceholderController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRoutePlaceholderInAnotherEnvController;
@@ -682,6 +683,11 @@ class AttributeClassLoaderTest extends TestCase
         yield 'with a name used by another route' => [
             RedirectFromWithUsedNameController::class,
             'The route name "show_redirect" of the #[RedirectFrom] attribute on "'.RedirectFromWithUsedNameController::class.'::show()" is already used. Set the "name" argument of the attribute to choose another one.',
+        ];
+
+        yield 'with a name used by a route declared before' => [
+            RedirectFromWithPreviouslyUsedNameController::class,
+            'The route name "show_redirect" of the #[RedirectFrom] attribute on "'.RedirectFromWithPreviouslyUsedNameController::class.'::show()" is already used. Set the "name" argument of the attribute to choose another one.',
         ];
 
         yield 'with a name used by another redirect' => [

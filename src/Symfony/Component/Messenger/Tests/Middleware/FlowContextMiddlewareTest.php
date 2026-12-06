@@ -50,6 +50,22 @@ class FlowContextMiddlewareTest extends MiddlewareTestCase
         $this->assertSame($envelope, $middleware->handle($envelope, $this->getStackMock()));
     }
 
+    public function testTheHandledEnvelopeIsExposedWhileItIsHandled()
+    {
+        $middleware = new FlowContextMiddleware();
+        $envelope = new Envelope(new DummyMessage('Hey'), [new TraceStamp('abc')]);
+        $handled = null;
+
+        $this->assertNull($middleware->getHandledEnvelope());
+
+        $middleware->handle($envelope, $this->getNestingStackMock(static function () use ($middleware, &$handled) {
+            $handled = $middleware->getHandledEnvelope();
+        }));
+
+        $this->assertSame($envelope, $handled);
+        $this->assertNull($middleware->getHandledEnvelope());
+    }
+
     public function testPropagatedStampsAreCopiedOnNestedDispatches()
     {
         $middleware = new FlowContextMiddleware();

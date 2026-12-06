@@ -30,6 +30,7 @@ use Symfony\Component\Messenger\EventListener\SendFailedMessageToFailureTranspor
 use Symfony\Component\Messenger\EventListener\StopWorkerOnCustomStopExceptionListener;
 use Symfony\Component\Messenger\EventListener\StopWorkerOnRestartSignalListener;
 use Symfony\Component\Messenger\Failure\FailedMessageRepository;
+use Symfony\Component\Messenger\HandledEnvelopeProviderInterface;
 use Symfony\Component\Messenger\Handler\RedispatchMessageHandler;
 use Symfony\Component\Messenger\Middleware\AddBusNameStampMiddleware;
 use Symfony\Component\Messenger\Middleware\AddDefaultStampsMiddleware;
@@ -43,6 +44,7 @@ use Symfony\Component\Messenger\Middleware\FlowContextMiddleware;
 use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
 use Symfony\Component\Messenger\Middleware\InboxMiddleware;
 use Symfony\Component\Messenger\Middleware\LoggingMiddleware;
+use Symfony\Component\Messenger\Middleware\OnBehalfOfMiddleware;
 use Symfony\Component\Messenger\Middleware\RejectRedeliveredMessageMiddleware;
 use Symfony\Component\Messenger\Middleware\RouterContextMiddleware;
 use Symfony\Component\Messenger\Middleware\SendMessageMiddleware;
@@ -173,6 +175,14 @@ return static function (ContainerConfigurator $container) {
             ->args([
                 false,
                 service('messenger.message_id_generator')->nullOnInvalid(),
+            ])
+
+        ->alias(HandledEnvelopeProviderInterface::class, 'messenger.middleware.flow_context')
+
+        ->set('messenger.middleware.on_behalf_of', OnBehalfOfMiddleware::class)
+            ->args([
+                service('security.untracked_token_storage'),
+                service('messenger.middleware.flow_context'),
             ])
 
         ->set('messenger.middleware.dispatch_after_current_bus', DispatchAfterCurrentBusMiddleware::class)

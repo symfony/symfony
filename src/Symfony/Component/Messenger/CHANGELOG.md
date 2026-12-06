@@ -6,6 +6,8 @@ CHANGELOG
 
  * Add `ReleasableReceiverInterface` to let the worker give back to the transport the messages it fetched but did not start handling when it stops
  * Add the `consumable` option of transports to leave a transport that another application consumes out of `messenger:consume`
+ * Add `OnBehalfOfStamp`, `OnBehalfOfMiddleware` and the `on_behalf_of_stamp` option to attribute messages to the user who caused them to be dispatched
+ * Add `HandledEnvelopeProviderInterface`, implemented by `FlowContextMiddleware`, to read the envelope of the message being handled
 
 8.2
 ---

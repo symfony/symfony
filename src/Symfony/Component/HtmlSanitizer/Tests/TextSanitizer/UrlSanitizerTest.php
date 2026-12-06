@@ -1308,9 +1308,13 @@ class UrlSanitizerTest extends TestCase
 
         if (\PHP_VERSION_ID >= 80500) {
             // The native parser is stricter with the authority
-            $urls['http://f:00000000000000000000080/c'] = null;
             $urls['http://&a:foo(b]c@d:2/'] = null;
             $urls['http://`{}:`{}@h/`{}?`{}'] = null;
+
+            // uriparser < 1.0.3 rejects ports with many leading zeros
+            if (null === \Uri\Rfc3986\Uri::parse('http://f:00000000000000000000080/c')) {
+                $urls['http://f:00000000000000000000080/c'] = null;
+            }
         }
 
         foreach ($urls as $url => $expected) {

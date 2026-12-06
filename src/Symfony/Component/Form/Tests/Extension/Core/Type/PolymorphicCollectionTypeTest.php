@@ -561,6 +561,74 @@ class PolymorphicCollectionTypeTest extends BaseTypeTestCase
         $this->assertFalse($child->createView()->vars['prototypes']['author']->vars['required'], '"prototype" should not be required');
     }
 
+    public function testEntriesKeepTheirRequiredStateWhenInheritRequiredIsFalse()
+    {
+        $form = $this->factory->create(static::TESTED_TYPE, ['foo'], [
+            'entry_types' => [
+                'text' => TextTypeTest::TESTED_TYPE,
+                'author' => AuthorType::class,
+            ],
+            'entry_type_provider' => new AuthorEntryTypeProvider(),
+            'allow_add' => true,
+            'prototype' => true,
+            'prototype_name' => '__test__',
+            'required' => false,
+            'inherit_required' => false,
+        ]);
+
+        $view = $form->createView();
+
+        $this->assertFalse($form->isRequired(), 'collection is not required');
+        $this->assertTrue($form->get('0')->isRequired(), 'entry keeps its own required state');
+        $this->assertTrue($view->vars['prototypes']['text']->vars['required'], '"prototype" keeps its own required state');
+        $this->assertTrue($view->vars['prototypes']['author']->vars['required'], '"prototype" keeps its own required state');
+    }
+
+    public function testEntriesRespectEntryOptionsRequiredWhenInheritRequiredIsFalse()
+    {
+        $form = $this->factory->create(static::TESTED_TYPE, ['foo'], [
+            'entry_types' => [
+                'text' => TextTypeTest::TESTED_TYPE,
+                'author' => AuthorType::class,
+            ],
+            'entry_type_provider' => new AuthorEntryTypeProvider(),
+            'allow_add' => true,
+            'prototype' => true,
+            'prototype_name' => '__test__',
+            'required' => false,
+            'inherit_required' => false,
+            'entry_options' => [
+                'text' => ['required' => false],
+            ],
+        ]);
+
+        $view = $form->createView();
+
+        $this->assertFalse($form->get('0')->isRequired(), 'entry keeps the required state from the entry options');
+        $this->assertFalse($view->vars['prototypes']['text']->vars['required'], '"prototype" keeps the required state from the entry options');
+        $this->assertTrue($view->vars['prototypes']['author']->vars['required'], '"prototype" keeps its own required state');
+    }
+
+    public function testEntriesFollowAnOuterFormThatIsNotRequiredWhenInheritRequiredIsFalse()
+    {
+        $child = $this->factory->create(static::TESTED_TYPE, ['foo'], [
+            'entry_types' => [
+                'text' => TextTypeTest::TESTED_TYPE,
+                'author' => AuthorType::class,
+            ],
+            'entry_type_provider' => new AuthorEntryTypeProvider(),
+            'inherit_required' => false,
+        ]);
+
+        $parent = $this->factory->create(FormTypeTest::TESTED_TYPE, [], [
+            'required' => false,
+        ]);
+
+        $child->setParent($parent);
+
+        $this->assertFalse($child->get('0')->isRequired(), 'entry follows the form holding the collection');
+    }
+
     public function testPrototypeOptionsOverrideEntryOptions()
     {
         $form = $this->factory->create(static::TESTED_TYPE, [], [

@@ -38,10 +38,14 @@ class PolymorphicCollectionType extends AbstractType
             $prototypes = $resizePrototypeOptions = [];
             foreach ($options['entry_types'] as $name => $entryType) {
                 $resizePrototypeOptions[$name] = array_replace($options['entry_options'][$name], $options['prototype_options'][$name]);
-                $prototypeOptions = array_replace([
-                    'required' => $options['required'],
+
+                $prototypeDefaults = [
                     'label' => $options['prototype_name'].'label__',
-                ], $resizePrototypeOptions[$name]);
+                ];
+                if ($options['inherit_required']) {
+                    $prototypeDefaults['required'] = $options['required'];
+                }
+                $prototypeOptions = array_replace($prototypeDefaults, $resizePrototypeOptions[$name]);
 
                 if (null !== $options['prototype_data'][$name]) {
                     $prototypeOptions['data'] = $options['prototype_data'][$name];
@@ -115,6 +119,7 @@ class PolymorphicCollectionType extends AbstractType
             'delete_empty' => false,
             'invalid_message' => 'The collection is invalid.',
             'keep_as_list' => false,
+            'inherit_required' => true,
         ]);
 
         $resolver->setRequired(['entry_types', 'entry_type_provider']);
@@ -139,6 +144,7 @@ class PolymorphicCollectionType extends AbstractType
         $resolver->setAllowedTypes('prototype_data', 'array');
         $resolver->setAllowedTypes('delete_empty', ['bool', 'callable']);
         $resolver->setAllowedTypes('keep_as_list', ['bool']);
+        $resolver->setAllowedTypes('inherit_required', ['bool']);
     }
 
     public function getBlockPrefix(): string

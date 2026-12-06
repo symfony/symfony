@@ -1,0 +1,42 @@
+---------------------------------------------------------------------------
+
+by marcing at 2026-11-09T19:52:27Z
+
+Some numbers on this, and an offer.
+
+With compression selective, a reader has to tell a compressed value from a raw one, and deflate has no header: `DeflateMarshaller` tries `gzinflate()` on every value it reads, and this PR's write path probes raw values so that they cannot be misread. A zstd frame starts with a four-byte magic number, so a reader tells it apart with a compare.
+
+Measured with `benchmarks/marshaller.php` from artigo/versioned-cache (PHP 8.5.12, ext-zstd 0.18.0 with libzstd 1.5.7, the medians of three runs):
+
+| a ~2.6 KB product model | size after | compress | decompress |
+|---|---:|---:|---:|
+| deflate, level −1 | 48 % | 56 µs | 14 µs |
+| zstd, level 3 | 51 % | 24 µs | 6.2 µs |
+
+| telling a raw value from a compressed one | per value |
+|---|---:|
+| a failed `@gzinflate()` (the read today) | 333 ns |
+| `inflate_add()` on 128 bytes (this PR's write probe) | 441 ns |
+| zstd: a four-byte compare | 29 ns |
+
+So zstd keeps about 5 % more bytes on these values and takes less than half of deflate's time to write and to read; a request reading 100 raw values pays 3 µs in compares instead of 33 µs in failed inflates. On a 50 KB rendered fragment it is the same size at an eighth of the write time.
+
+The offer: a `ZstdMarshaller` beside `DeflateMarshaller`, with this PR's write rules (a size threshold, store raw when the frame is not smaller, compress a raw value that would otherwise be misread). It checks the size a frame's header states against a cap before inflating, since `zstd_uncompress()` reserves that size first, and refuses anything but exactly one frame. It runs in [`artigo/versioned-cache`](https://github.com/artigo-dev/versioned-cache) with 25 tests. zstd is already in the tree (AssetMapper pre-compresses with it, #59020). I would open the PR against 8.3 once this one has settled, or now if you would rather review the two together.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-09T19:56:58Z
+
+PR welcome, for 8.3 :)
+
+---------------------------------------------------------------------------
+
+by marcing at 2026-11-09T20:08:29Z
+
+@nicolas-grekas Thank you. Zstd works really good with the cache decompression. Cheers!
+
+---------------------------------------------------------------------------
+
+by marcing at 2026-11-10T18:49:28Z
+
+@nicolas-grekas It's up: https://github.com/symfony/symfony/pull/68083

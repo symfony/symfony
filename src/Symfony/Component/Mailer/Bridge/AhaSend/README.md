@@ -32,7 +32,7 @@ the DSN instead.
 > Since Symfony 8.2, the ID of the [remote events][webhook] received from
 > AhaSend is the `Message-ID` header of the message, without angle brackets.
 > For a message sent through the v2 API or over SMTP, it is the ID that
-> `SentMessage::getMessageId()` returns. This lets you match the events with the
+> `SentMessage::getTransportMessageId()` returns. This lets you match the events with the
 > messages you sent. Before Symfony 8.2, the ID was the `data.id` field of the
 > payload. This field is now AhaSend's own ID for the message, the `id` that the
 > v2 API returns when sending it.

@@ -1,6 +1,13 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `SentMessage::getTransportMessageId()`, `SentMessage::setTransportMessageId()` and `SentMessage::getMessageIdHeader()`
+ * Deprecate `SentMessage::getMessageId()` and `SentMessage::setMessageId()`, use `getTransportMessageId()`/`getMessageIdHeader()` and `setTransportMessageId()` instead
+ * Deprecate `SmtpTransport::parseMessageId()`, use or override `parseTransportMessageId()` instead
+
 8.2
 ---
 

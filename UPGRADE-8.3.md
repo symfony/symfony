@@ -169,6 +169,13 @@ Lock
 
    Tables on MySQL, Oracle and SQLite can be kept as they are, since their column can store timestamps until 2106 at least.
 
+Mailer
+------
+
+ * Deprecate `SentMessage::getMessageId()`, use `getTransportMessageId()` for the id that the transport gave to the message, or `getMessageIdHeader()` for the Message-ID header of the message
+ * Deprecate `SentMessage::setMessageId()`, use `setTransportMessageId()` instead
+ * Deprecate `SmtpTransport::parseMessageId()`, use or override `parseTransportMessageId()` instead
+
 Process
 -------
 

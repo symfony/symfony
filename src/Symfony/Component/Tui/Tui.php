@@ -88,8 +88,9 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
     private ?Suspension $runSuspension = null;
 
     /**
-     * @param Renderer|null                 $renderer        @internal Override the default renderer; framework-internal use only
-     * @param EventDispatcherInterface|null $eventDispatcher Reference dispatcher; the terminal must use the same instance
+     * @param Renderer|null                 $renderer         @internal Override the default renderer; framework-internal use only
+     * @param EventDispatcherInterface|null $eventDispatcher  Reference dispatcher; the terminal must use the same instance
+     * @param bool                          $committedRegions Enable committed/live rendering from the first frame on non-virtual terminals; cannot be changed later
      */
     public function __construct(
         ?StyleSheet $styleSheet = null,
@@ -98,6 +99,7 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
         ?FontRegistry $fontRegistry = null,
         ?Renderer $renderer = null,
         ?EventDispatcherInterface $eventDispatcher = null,
+        bool $committedRegions = false,
     ) {
         $this->eventDispatcher = $eventDispatcher ?? $terminal?->getEventDispatcher() ?? new EventDispatcher();
         $this->terminal = $terminal ?? new Terminal($this->eventDispatcher);
@@ -109,7 +111,7 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
         $this->root = new ContainerWidget();
         $this->root->expandVertically(true);
         $this->renderer = $renderer ?? new Renderer($styleSheet, $fontRegistry);
-        $this->screenWriter = new ScreenWriter($this->terminal);
+        $this->screenWriter = new ScreenWriter($this->terminal, committedRegions: $committedRegions);
 
         // Share the KeyParser so Kitty protocol state is consistent
         $this->focusManager = new FocusManager(
@@ -425,10 +427,20 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
      * A widget's own render() reports the height of its content, not the row the layout gave it,
      * so it cannot place a pointer event. The renderer knows, and already exposes it; this is the
      * way through for a caller that only holds the Tui.
+     *
+     * With committed regions, the top row is mapped to displayed coordinates; dimensions
+     * remain unchanged. Rectangles are not clipped for scrolled-out, covered or clipped content
+     * and may have negative rows. Null means no layout rectangle, not viewport invisibility.
+     * Legacy and virtual-terminal coordinates are unchanged.
      */
     public function getWidgetRect(AbstractWidget $widget): ?WidgetRect
     {
-        return $this->renderer->getWidgetRect($widget);
+        if (null === $rect = $this->renderer->getWidgetRect($widget)) {
+            return null;
+        }
+        $row = $this->screenWriter->getDisplayedRow($rect->row);
+
+        return $row === $rect->row ? $rect : new WidgetRect($row, $rect->col, $rect->columns, $rect->rows);
     }
 
     /**
@@ -468,6 +480,7 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
      * When the content exceeds the viewport, the viewport normally shows
      * the bottom portion. A positive scroll offset shifts the viewport
      * up by that many lines.
+     * Scroll offsets are not supported with committed regions and must be zero.
      */
     public function setScrollOffset(int $offset): void
     {
@@ -513,7 +526,8 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
             $this->renderRequested = false;
             $columns = $this->terminal->getColumns();
             $rows = $this->terminal->getRows();
-            $this->screenWriter->writeFrame($this->renderer->renderFrame($this->root, $columns, $rows));
+            $lines = $this->renderer->renderFrame($this->root, $columns, $rows);
+            $this->screenWriter->writeFrame($lines, $this->renderer->getCommittedLineCount(), $this->renderer->getTransientRowCount());
         }
     }
 

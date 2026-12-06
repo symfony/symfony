@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the opt-in `committedRegions` constructor argument to `Tui`, with `AbstractWidget::finalize()` and `AbstractWidget::transient()` flags, to keep committed transcript lines in native terminal scrollback while repainting live regions in place from the first frame
+
 8.2
 ---
 

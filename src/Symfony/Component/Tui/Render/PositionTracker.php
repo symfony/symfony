@@ -30,6 +30,9 @@ final class PositionTracker
 {
     /** @var \WeakMap<AbstractWidget, WidgetRect> */
     private \WeakMap $widgetPositions;
+    /** @var \WeakMap<AbstractWidget, int> */
+    private \WeakMap $placementPasses;
+    private int $renderPass = 0;
 
     /**
      * Stack of absolute [row, col] offsets for the current rendering context.
@@ -48,6 +51,7 @@ final class PositionTracker
     public function __construct()
     {
         $this->widgetPositions = new \WeakMap();
+        $this->placementPasses = new \WeakMap();
         $this->untracked = new \WeakMap();
     }
 
@@ -75,6 +79,7 @@ final class PositionTracker
      */
     public function reset(): void
     {
+        ++$this->renderPass;
         $this->positionStack = [[0, 0]];
     }
 
@@ -92,6 +97,25 @@ final class PositionTracker
     public function setWidgetRect(AbstractWidget $widget, WidgetRect $rect): void
     {
         $this->widgetPositions[$widget] = $rect;
+        $this->placementPasses[$widget] = $this->renderPass;
+    }
+
+    public function wasPlaced(AbstractWidget $widget): bool
+    {
+        return ($this->placementPasses[$widget] ?? null) === $this->renderPass;
+    }
+
+    /**
+     * Forget the placement of a subtree omitted by the current layout.
+     */
+    public function removeWidgetRect(AbstractWidget $widget): void
+    {
+        unset($this->widgetPositions[$widget], $this->placementPasses[$widget]);
+        if ($widget instanceof ParentInterface) {
+            foreach ($widget->all() as $child) {
+                $this->removeWidgetRect($child);
+            }
+        }
     }
 
     /**

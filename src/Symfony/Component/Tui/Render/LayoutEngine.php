@@ -127,11 +127,10 @@ final class LayoutEngine
                 $fillChildren[$index] = $child;
             } else {
                 $context = new RenderContext($columns, $rows, null, $this->fontRegistry);
-                $revision = $child->getRenderRevision();
-                $hadCachedRender = null !== $child->getRenderCache($columns, $rows);
+                $cached = $child->getRenderCache($columns, $rows);
                 $childLines = $this->widgetRenderer->renderWidgetLines($child, $context);
                 $nonFillRenders[$index] = $childLines;
-                $nonFillCacheHits[$index] = $hadCachedRender && $revision === $child->getRenderRevision();
+                $nonFillCacheHits[$index] = $cached === $childLines;
 
                 $remainingRows -= \count($childLines);
             }
@@ -157,15 +156,14 @@ final class LayoutEngine
                 }
 
                 $context = new RenderContext($columns, $childFillRows, null, $this->fontRegistry);
-                $revision = $child->getRenderRevision();
-                $hadCachedRender = null !== $child->getRenderCache($columns, $childFillRows);
+                $cached = $child->getRenderCache($columns, $childFillRows);
 
                 if ($hasPositionStack) {
                     [$parentAbsRow, $parentAbsCol] = $this->positionTracker->currentOffset();
                     $this->positionTracker->push($parentAbsRow + $lineCount, $parentAbsCol);
                 }
                 $childLines = $this->widgetRenderer->renderWidgetLines($child, $context);
-                $cacheHit = $hadCachedRender && $revision === $child->getRenderRevision();
+                $cacheHit = $cached === $childLines;
                 if ($hasPositionStack) {
                     $this->positionTracker->pop();
                 }
@@ -182,6 +180,9 @@ final class LayoutEngine
                 $cacheHit = $nonFillCacheHits[$index] ?? false;
 
                 if (0 === \count($childLines)) {
+                    if ($hasPositionStack) {
+                        $this->positionTracker->removeWidgetRect($child);
+                    }
                     continue;
                 }
 
@@ -251,6 +252,11 @@ final class LayoutEngine
             $maxChildren = 1;
         }
         if ($count > $maxChildren) {
+            if ($this->positionTracker->isActive()) {
+                foreach (\array_slice($children, $maxChildren) as $child) {
+                    $this->positionTracker->removeWidgetRect($child);
+                }
+            }
             $children = \array_slice($children, 0, $maxChildren);
             $count = $maxChildren;
         }
@@ -296,10 +302,9 @@ final class LayoutEngine
             }
 
             $context = new RenderContext($childColumns, $rows, null, $this->fontRegistry);
-            $revision = $child->getRenderRevision();
-            $hadCachedRender = null !== $child->getRenderCache($childColumns, $rows);
+            $cached = $child->getRenderCache($childColumns, $rows);
             $childLines = $this->widgetRenderer->renderWidgetLines($child, $context);
-            $cacheHits[$index] = $hadCachedRender && $revision === $child->getRenderRevision();
+            $cacheHits[$index] = $cached === $childLines;
             $childContexts[$index] = $context;
             $childRenders[$index] = $childLines;
             $maxRows = max($maxRows, \count($childLines));
@@ -312,6 +317,12 @@ final class LayoutEngine
         }
 
         if (0 === $maxRows) {
+            if ($hasPositionStack) {
+                foreach ($children as $child) {
+                    $this->positionTracker->removeWidgetRect($child);
+                }
+            }
+
             return new ArrayLineBuffer([]);
         }
 

@@ -98,8 +98,8 @@ class PropertyAccessor implements PropertyAccessorInterface
 
     public function getValue(object|array $objectOrArray, string|PropertyPathInterface $propertyPath): mixed
     {
-        if (\is_object($objectOrArray) && (\is_string($propertyPath) || $propertyPath instanceof PropertyPath) && (false === strpbrk((string) $propertyPath, '.[?') || $objectOrArray instanceof \stdClass && property_exists($objectOrArray, $propertyPath))) {
-            return $this->readProperty($objectOrArray, $propertyPath, $this->ignoreInvalidProperty)[self::VALUE];
+        if (\is_object($objectOrArray) && (\is_string($propertyPath) || $propertyPath instanceof PropertyPath) && (false === strpbrk($path = (string) $propertyPath, '.[?') || $objectOrArray instanceof \stdClass && property_exists($objectOrArray, $path))) {
+            return $this->readProperty($objectOrArray, $path, $this->ignoreInvalidProperty, false, false, true);
         }
 
         $propertyPath = $this->getPropertyPath($propertyPath);
@@ -439,15 +439,18 @@ class PropertyAccessor implements PropertyAccessorInterface
     /**
      * Reads the value of a property from an object.
      *
+     * @return ($valueOnly is true ? mixed : array)
+     *
      * @throws NoSuchPropertyException If $ignoreInvalidProperty is false and the property does not exist or is not public
      */
-    private function readProperty(mixed $object, string $property, bool $ignoreInvalidProperty = false, bool $isNullSafe = false, bool $byRef = false): array
+    private function readProperty(mixed $object, string $property, bool $ignoreInvalidProperty = false, bool $isNullSafe = false, bool $byRef = false, bool $valueOnly = false): mixed
     {
         if (!\is_object($object)) {
             throw new NoSuchPropertyException(\sprintf('Cannot read property "%s" from an array. Maybe you intended to write the property path as "[%1$s]" instead.', $property));
         }
 
         $result = self::RESULT_PROTO;
+        $value = null;
         $class = $object::class;
         $access = $this->readPropertyCache[$class][$property] ?? $this->getReadInfo($class, $property);
 
@@ -458,7 +461,7 @@ class PropertyAccessor implements PropertyAccessorInterface
             try {
                 if (PropertyReadInfo::TYPE_METHOD === $type) {
                     try {
-                        $result[self::VALUE] = $object->$name();
+                        $value = $object->$name();
                     } catch (\TypeError $e) {
                         [$trace] = $e->getTrace();
 
@@ -479,7 +482,7 @@ class PropertyAccessor implements PropertyAccessorInterface
                             throw new NoSuchPropertyException(\sprintf('The property "%s" in class "%s" is not publicly readable.', $name, get_debug_type($object)));
                         }
 
-                        return $result;
+                        return $valueOnly ? null : $result;
                     }
 
                     if (!isset($object->$name) && !\array_key_exists($name, get_mangled_object_vars($object))) {
@@ -496,7 +499,7 @@ class PropertyAccessor implements PropertyAccessorInterface
                         }
                     }
 
-                    $result[self::VALUE] = $object->$name;
+                    $value = $object->$name;
 
                     if ($byRef && $access->canBeReference()) {
                         $result[self::REF] = &$object->$name;
@@ -516,21 +519,27 @@ class PropertyAccessor implements PropertyAccessorInterface
                         throw new NoSuchPropertyException(\sprintf('The property "%s" in class "%s" is not publicly readable.', $name, get_debug_type($object)), 0, $e);
                     }
 
-                    return $result;
+                    return $valueOnly ? null : $result;
                 }
 
                 throw $e;
             }
         } elseif (property_exists($object, $property) && \array_key_exists($property, (array) $object)) {
-            $result[self::VALUE] = $object->$property;
+            $value = $object->$property;
             if ($byRef) {
                 $result[self::REF] = &$object->$property;
             }
         } elseif ($isNullSafe) {
-            $result[self::VALUE] = null;
+            $value = null;
         } elseif (!$ignoreInvalidProperty) {
             throw new NoSuchPropertyException(\sprintf('Can\'t get a way to read the property "%s" in class "%s".', $property, $class));
         }
+
+        if ($valueOnly) {
+            return $value;
+        }
+
+        $result[self::VALUE] = $value;
 
         // Objects are always passed around by reference
         if ($byRef && \is_object($result[self::VALUE])) {

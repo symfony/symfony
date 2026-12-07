@@ -12,15 +12,22 @@
 namespace Symfony\Component\HttpKernel\Tests\EventListener;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\RateLimit;
+use Symfony\Component\HttpKernel\Controller\ArgumentResolver;
+use Symfony\Component\HttpKernel\Controller\ControllerResolver;
 use Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent;
 use Symfony\Component\HttpKernel\Event\ControllerAttributeEvent;
 use Symfony\Component\HttpKernel\EventListener\RateLimitAttributeListener;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
+use Symfony\Component\HttpKernel\HttpKernel;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\RateLimiter\LimiterInterface;
 use Symfony\Component\RateLimiter\RateLimit as RateLimitResult;
@@ -202,5 +209,20 @@ class RateLimitAttributeListenerTest extends TestCase
 
         $listener = new RateLimitAttributeListener($locator);
         $listener->onKernelControllerAttribute($this->makeEvent(new RateLimit('api', methods: ['POST']), Request::create('/', 'GET')));
+    }
+
+    #[RunInSeparateProcess]
+    public function testKernelWithoutControllerAttributesListenerConsumesTokens()
+    {
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber($this->makeListener(accept: false));
+        $kernel = new HttpKernel($dispatcher, new ControllerResolver(), new RequestStack(), new ArgumentResolver());
+
+        $request = Request::create('/');
+        $request->attributes->set('_controller', #[RateLimit('api', key: new Expression('request.getPathInfo()'))] static fn () => new Response('done'));
+
+        $this->expectException(TooManyRequestsHttpException::class);
+
+        $kernel->handle($request, HttpKernelInterface::MAIN_REQUEST, false);
     }
 }

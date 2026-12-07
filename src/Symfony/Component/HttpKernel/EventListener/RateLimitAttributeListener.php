@@ -12,6 +12,7 @@
 namespace Symfony\Component\HttpKernel\EventListener;
 
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpKernel\Attribute\RateLimit;
 use Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent;
@@ -28,6 +29,8 @@ use Symfony\Contracts\Service\ServiceProviderInterface;
  */
 final class RateLimitAttributeListener implements EventSubscriberInterface
 {
+    private ?ExpressionLanguage $expressionLanguage = null;
+
     /**
      * @param ServiceProviderInterface<RateLimiterFactoryInterface> $limiters
      */
@@ -72,8 +75,23 @@ final class RateLimitAttributeListener implements EventSubscriberInterface
         }
     }
 
+    /**
+     * @internal
+     */
+    public function onKernelControllerArguments(ControllerArgumentsEvent $event): void
+    {
+        foreach ($event->getAttributes(RateLimit::class) as $attribute) {
+            $this->expressionLanguage ??= class_exists(ExpressionLanguage::class) ? new ExpressionLanguage() : null;
+            $this->onKernelControllerAttribute(new ControllerAttributeEvent($attribute, $event, $this->expressionLanguage));
+        }
+    }
+
     public static function getSubscribedEvents(): array
     {
+        if (!class_exists(ControllerAttributesListener::class, false)) {
+            return [KernelEvents::CONTROLLER_ARGUMENTS => ['onKernelControllerArguments', -10000]];
+        }
+
         return [
             KernelEvents::CONTROLLER_ARGUMENTS.'.'.RateLimit::class => 'onKernelControllerAttribute',
         ];

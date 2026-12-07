@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T20:40:33Z
+
+I added a test for entries that have no `msgstr` at all. That is the case the new `$translated ? ... : 0` check handles.

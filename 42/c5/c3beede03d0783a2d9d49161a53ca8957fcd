@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T20:40:37Z
+
+I added a test for a plural message translated with a single form (`ja`), where the target has no pipe.

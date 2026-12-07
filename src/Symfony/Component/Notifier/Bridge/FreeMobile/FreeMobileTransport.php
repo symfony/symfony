@@ -75,7 +75,7 @@ final class FreeMobileTransport extends AbstractTransport
         try {
             $statusCode = $response->getStatusCode();
         } catch (TransportExceptionInterface $e) {
-            throw new TransportException('Could not reach the remote FreeMobile server.', $response, 0, $e);
+            throw new TransportException('Could not reach the remote FreeMobile server.', $response);
         }
 
         if (200 !== $statusCode) {

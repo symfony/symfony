@@ -11,7 +11,6 @@
 
 namespace Symfony\Component\Notifier\Bridge\GoogleChat;
 
-use Symfony\Component\HttpClient\Exception\JsonException;
 use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Exception\UnsupportedMessageTypeException;
 use Symfony\Component\Notifier\Exception\UnsupportedOptionsException;
@@ -20,6 +19,7 @@ use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -108,13 +108,15 @@ final class GoogleChatTransport extends AbstractTransport
         try {
             $statusCode = $response->getStatusCode();
         } catch (TransportExceptionInterface $e) {
-            throw new TransportException('Could not reach the remote GoogleChat server.', $response, 0, $e);
+            throw new TransportException('Could not reach the remote GoogleChat server.', $response);
         }
 
         try {
             $result = $response->toArray(false);
-        } catch (JsonException $jsonException) {
-            throw new TransportException('Unable to post the Google Chat message: Invalid response.', $response, $statusCode, $jsonException);
+        } catch (DecodingExceptionInterface $e) {
+            throw new TransportException('Unable to post the Google Chat message: Invalid response.', $response, $statusCode);
+        } catch (TransportExceptionInterface $e) {
+            throw new TransportException('Could not reach the remote GoogleChat server.', $response);
         }
 
         if (200 !== $statusCode) {

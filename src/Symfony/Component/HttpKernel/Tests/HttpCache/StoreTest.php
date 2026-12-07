@@ -267,6 +267,29 @@ class StoreTest extends TestCase
         $this->assertNull($this->store->lookup($req2));
     }
 
+    public function testDoesNotStoreResponsesThatVaryOnEverything()
+    {
+        $request = Request::create('/test', 'get', [], [], [], ['HTTP_FOO' => 'Foo']);
+
+        foreach (['*', 'Foo, *', ['Foo', '*']] as $vary) {
+            $key = $this->store->write($request, new Response('test', 200, ['Cache-Control' => 's-maxage=420', 'Vary' => $vary]));
+
+            $this->assertSame([], $this->getStoreMetadata($key));
+            $this->assertNull($this->store->lookup($request));
+        }
+    }
+
+    public function testDoesNotReturnEntriesThatVaryOnEverythingWithLookup()
+    {
+        $key = $this->storeSimpleEntry();
+
+        $entries = $this->getStoreMetadata($key);
+        $entries[0][1]['vary'] = ['*'];
+        file_put_contents($this->getStorePath($key), serialize($entries));
+
+        $this->assertNull($this->store->lookup($this->request));
+    }
+
     public function testStoresMultipleResponsesForEachVaryCombination()
     {
         $req1 = Request::create('/test', 'get', [], [], [], ['HTTP_FOO' => 'Foo', 'HTTP_BAR' => 'Bar']);
@@ -600,6 +623,19 @@ class StoreTest extends TestCase
         $this->assertNotNull($this->store->lookup($request1));
         $this->assertNotNull($this->store->lookup($request2));
         $this->assertNotNull($this->store->lookup($request3));
+    }
+
+    public function testQueryMethodCacheKeyIncludesContentType()
+    {
+        $response = new Response('test', 200, ['Cache-Control' => 'max-age=420']);
+
+        $jsonRequest = Request::create('/', 'QUERY', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{"query": "users"}');
+        $formRequest = Request::create('/', 'QUERY', [], [], [], ['CONTENT_TYPE' => 'application/x-www-form-urlencoded'], '{"query": "users"}');
+
+        $this->store->write($formRequest, $response);
+
+        $this->assertNull($this->store->lookup($jsonRequest));
+        $this->assertNotNull($this->store->lookup($formRequest));
     }
 
     public function testQueryMethodCacheKeyDiffersFromGet()

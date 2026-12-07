@@ -20,7 +20,9 @@ final class NativeParser implements ParserInterface
     {
         // Wrapping the input does not work for these elements: the parser ignores their start tag, turns "image" into "img" or reads "</plaintext>" as text
         if (\in_array($context, ['caption', 'col', 'colgroup', 'image', 'plaintext', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr'], true)) {
-            $element = \Dom\HTMLDocument::createEmpty()->createElement($context);
+            $document = \Dom\HTMLDocument::createEmpty();
+            // PHP frees a detached tree recursively, which overflows the stack on deeply nested input
+            $element = $document->appendChild($document->createElement($context));
             $element->innerHTML = $html;
         } else {
             $document = @\Dom\HTMLDocument::createFromString(\sprintf('<!DOCTYPE html><%s>%s</%1$s>', $context, $html), 0, 'UTF-8');

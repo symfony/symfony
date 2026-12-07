@@ -11,14 +11,17 @@
 
 namespace Symfony\Component\Notifier\Bridge\FreeMobile\Tests;
 
+use Symfony\Component\HttpClient\Exception\TransportException as HttpClientTransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\Notifier\Bridge\FreeMobile\FreeMobileTransport;
 use Symfony\Component\Notifier\Exception\InvalidArgumentException;
+use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Test\TransportTestCase;
 use Symfony\Component\Notifier\Tests\Transport\DummyMessage;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 
 final class FreeMobileTransportTest extends TransportTestCase
 {
@@ -53,5 +56,25 @@ final class FreeMobileTransportTest extends TransportTestCase
         $this->expectExceptionMessage('The "Symfony\Component\Notifier\Bridge\FreeMobile\FreeMobileTransport" transport does not support "from" in "Symfony\Component\Notifier\Message\SmsMessage".');
 
         $transport->send(new SmsMessage('+33611223344', 'test', 'foo'));
+    }
+
+    public function testSendFailureDoesNotExposeCredentials()
+    {
+        $client = new MockHttpClient(function (string $method, string $url): ResponseInterface {
+            $response = $this->createStub(ResponseInterface::class);
+            $response->method('getStatusCode')->willThrowException(new HttpClientTransportException(\sprintf('Could not resolve host for "%s".', $url)));
+
+            return $response;
+        });
+        $transport = new FreeMobileTransport('login', 'secretPassword', '0611223344', $client);
+
+        try {
+            $transport->send(new SmsMessage('0611223344', 'testMessage'));
+            $this->fail('The transport should have thrown.');
+        } catch (TransportException $e) {
+            do {
+                $this->assertStringNotContainsString('secretPassword', $e->getMessage());
+            } while ($e = $e->getPrevious());
+        }
     }
 }

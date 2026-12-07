@@ -482,6 +482,31 @@ class SymfonyStyleTest extends TestCase
         $this->assertSame('after', $lines[6]);
     }
 
+    public function testAskPreservesUtf8Input()
+    {
+        $this->command->setCode(static function (InputInterface $input, OutputInterface $output): int {
+            $io = new SymfonyStyle($input, $output);
+
+            return 'نعم' === $io->ask('Continue?') ? Command::SUCCESS : Command::FAILURE;
+        });
+
+        $this->tester->setInputs(['نعم']);
+
+        $codePage = \function_exists('sapi_windows_cp_get') ? sapi_windows_cp_get() : null;
+
+        try {
+            if (null !== $codePage) {
+                sapi_windows_cp_set(65001);
+            }
+
+            $this->assertSame(Command::SUCCESS, $this->tester->execute([], ['interactive' => true]));
+        } finally {
+            if (null !== $codePage) {
+                sapi_windows_cp_set($codePage);
+            }
+        }
+    }
+
     public function testAskAndClearExpectFullSectionCleared()
     {
         $answer = 'Answer';

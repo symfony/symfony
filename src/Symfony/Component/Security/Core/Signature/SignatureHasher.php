@@ -77,7 +77,7 @@ class SignatureHasher
      */
     public function verifySignatureHash(UserInterface $user, int $expires, string $hash): void
     {
-        if ($expires < time()) {
+        if ($expires < $now = time()) {
             throw new ExpiredSignatureException('Signature has expired.');
         }
 
@@ -85,7 +85,8 @@ class SignatureHasher
             throw new InvalidSignatureException('Invalid or expired signature.');
         }
 
-        if ($this->expiredSignaturesStorage && $this->maxUses && $this->expiredSignaturesStorage->incrementUsages($hash) > $this->maxUses) {
+        // the usages are counted until the signature expires, including the second of its expiry time
+        if ($this->expiredSignaturesStorage && $this->maxUses && $this->expiredSignaturesStorage->incrementUsages($hash, $expires - $now + 1) > $this->maxUses) {
             throw new ExpiredSignatureException(\sprintf('Signature can only be used "%d" times.', $this->maxUses));
         }
     }

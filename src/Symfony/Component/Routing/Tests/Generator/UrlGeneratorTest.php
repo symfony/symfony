@@ -638,6 +638,10 @@ class UrlGeneratorTest extends TestCase
         yield ['/foo/.{suffix}', [], ['suffix' => '.']];
         yield ['/foo/.{suffix}', ['suffix' => '.+'], ['suffix' => '/bar']];
         yield ['/foo/{path}./bar', ['path' => '.+'], ['path' => 'a/']];
+        yield ['/foo/{path}', ['path' => '.+'], ['path' => 'a%2F..%2F..%2Fadmin']];
+        yield ['/foo/{path}', ['path' => '.+'], ['path' => '..%2Fadmin']];
+        yield ['/foo/{path}/bar', ['path' => '.+'], ['path' => 'a/b%2F.']];
+        yield ['/foo/{a}{b}', ['a' => '.+', 'b' => '.+'], ['a' => 'x/..', 'b' => '%2Fy']];
     }
 
     #[DataProvider('provideNonStrictRequirements')]
@@ -679,6 +683,31 @@ class UrlGeneratorTest extends TestCase
         $routes = $this->getRoutes('test', new Route('/get'));
         $this->assertSame('/app.php/get?query=foo/bar', $this->getGenerator($routes)->generate('test', ['query' => 'foo/bar']));
         $this->assertSame('/app.php/get?query=foo%2Fbar', $this->getGenerator($routes)->generate('test', ['query' => 'foo%2Fbar']));
+    }
+
+    public function testRequirementIsCheckedAgainstTheDecodedSlash()
+    {
+        $routes = $this->getRoutes('test', new Route('/dir/{path}/dir2', [], ['path' => '[a-z/]+']));
+        $this->assertSame('/app.php/dir/foo/bar%2Fbaz/dir2', $this->getGenerator($routes)->generate('test', ['path' => 'foo/bar%2Fbaz']));
+    }
+
+    public function testDefaultRequirementOfVariableDisallowsEncodedSlash()
+    {
+        $this->expectException(InvalidParameterException::class);
+        $routes = $this->getRoutes('test', new Route('/{page}.{_format}'));
+        $this->getGenerator($routes)->generate('test', ['page' => 'index', '_format' => 'sl%2Fash']);
+    }
+
+    public function testEncodedSlashInNonStrictMode()
+    {
+        $routes = $this->getRoutes('test', new Route('/{page}.{_format}'));
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())
+            ->method('error');
+        $generator = $this->getGenerator($routes, [], $logger);
+        $generator->setStrictRequirements(false);
+
+        $this->assertSame('', $generator->generate('test', ['page' => 'index', '_format' => 'sl%2Fash']));
     }
 
     public function testAdjacentVariables()

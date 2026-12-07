@@ -210,6 +210,13 @@ final class AmpClientState extends ClientState
             'bindto' => $options['bindto'],
             'local_cert' => $options['local_cert'],
             'local_pk' => $options['local_pk'],
+            'verify_peer' => $options['verify_peer'],
+            'verify_host' => $options['verify_host'],
+            'cafile' => $options['cafile'],
+            'capath' => $options['capath'],
+            'ciphers' => $options['ciphers'],
+            'peer_fingerprint' => $options['peer_fingerprint'],
+            'crypto_method' => $options['crypto_method'],
         ]];
 
         $deferred->getFuture()->await();

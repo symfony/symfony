@@ -35,6 +35,9 @@ use Symfony\Component\DependencyInjection\Exception\RuntimeException;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\DependencyInjection\ServiceLocator;
+use Symfony\Component\DependencyInjection\Tests\Fixtures\AbstractConstantTaggedWithCallable;
+use Symfony\Component\DependencyInjection\Tests\Fixtures\AbstractDelegatingResourceTaggedWithCallable;
+use Symfony\Component\DependencyInjection\Tests\Fixtures\AbstractDelegatingTaggedWithCallable;
 use Symfony\Component\DependencyInjection\Tests\Fixtures\AbstractResourceTaggedWithCallable;
 use Symfony\Component\DependencyInjection\Tests\Fixtures\AbstractResourceTaggedWithClosure;
 use Symfony\Component\DependencyInjection\Tests\Fixtures\Attribute\CustomAnyAttribute;
@@ -51,6 +54,8 @@ use Symfony\Component\DependencyInjection\Tests\Fixtures\BarResourceTaggedWithCl
 use Symfony\Component\DependencyInjection\Tests\Fixtures\BarTagClass;
 use Symfony\Component\DependencyInjection\Tests\Fixtures\BarTaggedWithCallable;
 use Symfony\Component\DependencyInjection\Tests\Fixtures\BarTaggedWithClosure;
+use Symfony\Component\DependencyInjection\Tests\Fixtures\ChildResourceTaggedWithCallable;
+use Symfony\Component\DependencyInjection\Tests\Fixtures\ChildTaggedWithCallable;
 use Symfony\Component\DependencyInjection\Tests\Fixtures\EnumResourceTaggedWithCallable;
 use Symfony\Component\DependencyInjection\Tests\Fixtures\FooBarTaggedClass;
 use Symfony\Component\DependencyInjection\Tests\Fixtures\FooBarTaggedForDefaultPriorityClass;
@@ -463,6 +468,38 @@ class IntegrationTest extends TestCase
         $this->assertSame([['key' => 'private']], $container->getDefinition('private')->getTag('app.handler'));
     }
 
+    public function testAutoconfiguredTagWithCallableArrayAttributesSkipsAbstractClassesThatCannotComputeThem()
+    {
+        $container = new ContainerBuilder();
+        $container->register('child', ChildTaggedWithCallable::class)->setAutoconfigured(true);
+        $container->register('abstract', AbstractDelegatingTaggedWithCallable::class)->setAutoconfigured(true);
+        $container->register('abstract_constant', AbstractConstantTaggedWithCallable::class)->setAutoconfigured(true);
+
+        (new RegisterAutoconfigureAttributesPass())->processClass($container, new \ReflectionClass(TaggedWithCallableInterface::class));
+        (new ResolveInstanceofConditionalsPass())->process($container);
+
+        $this->assertSame([['key' => 'child']], $container->getDefinition('child')->getTag('app.handler'));
+        $this->assertFalse($container->getDefinition('abstract')->hasTag('app.handler'));
+        $this->assertFalse($container->getDefinition('abstract_constant')->hasTag('app.handler'));
+        $this->assertSame([
+            ResolveInstanceofConditionalsPass::class.': Skipping tag "app.handler" on service "abstract" because its attributes cannot be computed on abstract class "'.AbstractDelegatingTaggedWithCallable::class.'": Cannot call abstract method '.AbstractDelegatingTaggedWithCallable::class.'::getKey()',
+            ResolveInstanceofConditionalsPass::class.': Skipping tag "app.handler" on service "abstract_constant" because its attributes cannot be computed on abstract class "'.AbstractConstantTaggedWithCallable::class.'": Undefined constant '.AbstractConstantTaggedWithCallable::class.'::KEY',
+        ], $container->getCompiler()->getLog());
+    }
+
+    public function testAutoconfiguredTagAttributesDoNotSilenceErrorsOnConcreteClasses()
+    {
+        $container = new ContainerBuilder();
+        $container->register('foo', FooTaggedWithCallable::class)->setAutoconfigured(true);
+        $container->registerForAutoconfiguration(TaggedWithCallableInterface::class)
+            ->addTag('app.handler', [static fn (string $class): array => ['key' => $class::KEY]])
+        ;
+
+        $this->expectException(\Error::class);
+        $this->expectExceptionMessage('Undefined constant '.FooTaggedWithCallable::class.'::KEY');
+        (new ResolveInstanceofConditionalsPass())->process($container);
+    }
+
     public function testAutoconfiguredResourceTagWithClosureAttributes()
     {
         if (\PHP_VERSION_ID < 80500) {
@@ -533,6 +570,23 @@ class IntegrationTest extends TestCase
         // on the interface itself the method is abstract: the tag is skipped, only the marker tag is added
         $this->assertFalse($container->getDefinition('interface')->hasTag('foo_bar'));
         $this->assertTrue($container->getDefinition('interface')->hasTag('container.excluded'));
+    }
+
+    public function testAutoconfiguredResourceTagWithCallableArrayAttributesSkipsAbstractClassesThatCannotComputeThem()
+    {
+        $container = new ContainerBuilder();
+        $container->register('child', ChildResourceTaggedWithCallable::class)->setAutoconfigured(true);
+        $container->register('abstract', AbstractDelegatingResourceTaggedWithCallable::class)->setAutoconfigured(true);
+
+        (new RegisterAutoconfigureAttributesPass())->processClass($container, new \ReflectionClass(ResourceTaggedWithCallableInterface::class));
+        (new ResolveInstanceofConditionalsPass())->process($container);
+
+        $this->assertSame([['foo' => 'child']], $container->getDefinition('child')->getTag('foo_bar'));
+        $this->assertSame(['child' => [['foo' => 'child']]], $container->findTaggedResourceIds('foo_bar', false));
+
+        $this->assertFalse($container->getDefinition('abstract')->hasTag('foo_bar'));
+        $this->assertTrue($container->getDefinition('abstract')->hasTag('container.excluded'));
+        $this->assertSame([ResolveInstanceofConditionalsPass::class.': Skipping tag "foo_bar" on service "abstract" because its attributes cannot be computed on abstract class "'.AbstractDelegatingResourceTaggedWithCallable::class.'": Cannot call abstract method '.AbstractDelegatingResourceTaggedWithCallable::class.'::getFoo()'], $container->getCompiler()->getLog());
     }
 
     public function testAutoconfiguredResourceTagWithCallableArrayAttributesViaClassMap()

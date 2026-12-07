@@ -2941,6 +2941,13 @@ class RequestTest extends TestCase
             ['http>://example.com', 'Invalid URI: Scheme is malformed.'],
             ['0http://example.com', 'Invalid URI: Scheme is malformed.'],
             [':path', 'Invalid URI: Path is malformed.'],
+            ['http:example.com/path', 'Invalid URI: Host is missing.'],
+            ['http:/example.com/path', 'Invalid URI: Host is missing.'],
+            ['HTTPS:/example.com/path', 'Invalid URI: Host is missing.'],
+            ['http:@example.com/path', 'Invalid URI: Host is missing.'],
+            ['Https:example.com/path', 'Invalid URI: Host is missing.'],
+            ['http:', 'Invalid URI: Host is missing.'],
+            ['http:?foo=bar', 'Invalid URI: Host is missing.'],
         ];
     }
 

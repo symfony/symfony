@@ -79,7 +79,7 @@ final class DomVisitor
         }
     }
 
-    public function visit(\DOMDocumentFragment $domNode): ?NodeInterface
+    public function visit(\DOMNode $domNode): ?NodeInterface
     {
         $cursor = new Cursor(new DocumentNode());
         $this->visitChildren($domNode, $cursor);

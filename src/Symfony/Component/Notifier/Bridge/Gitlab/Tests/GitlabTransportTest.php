@@ -109,25 +109,25 @@ final class GitlabTransportTest extends TransportTestCase
     {
         yield 'Message options: all with the project ID.' => [
             new ChatMessage('Qux', new GitlabOptions()
-                ->setProjectId('0')
-                ->setTitle('A')
-                ->setAssigneeId(1)
-                ->setAssigneeIds(['C', 'D'])
-                ->setConfidential(true)
-                ->setCreatedAt('2026-12-24T00:00:00Z')
-                ->setDescription('E')
-                ->setDiscussionToResolve('F')
-                ->setDueDate('2026-12-25')
-                ->setEpicId(2)
-                ->setIid(3)
-                ->setIssueType('G')
-                ->setLabels('H,I')
-                ->setMergeRequestToResolveDiscussionsOf(4)
-                ->setMilestoneId(5)
-                ->setMilestone('J')
-                ->setSeverity('K')
-                ->setStartDate('2026-12-25')
-                ->setWeight(6),
+                ->projectId('0')
+                ->title('A')
+                ->assigneeId(1)
+                ->assigneeIds(['C', 'D'])
+                ->confidential(true)
+                ->createdAt('2026-12-24T00:00:00Z')
+                ->description('E')
+                ->discussionToResolve('F')
+                ->dueDate('2026-12-25')
+                ->epicId(2)
+                ->iid(3)
+                ->issueType('G')
+                ->labels('H,I')
+                ->mergeRequestToResolveDiscussionsOf(4)
+                ->milestoneId(5)
+                ->milestone('J')
+                ->severity('K')
+                ->startDate('2026-12-25')
+                ->weight(6),
             ),
             [
                 'id' => '0',
@@ -154,9 +154,9 @@ final class GitlabTransportTest extends TransportTestCase
 
         yield 'Message: title. Message options: project URL-encoded path, assignee IDs as an integer, and internal ID as a string.' => [
             new ChatMessage('Qux', new GitlabOptions()
-                ->setProjectId('foo/bar')
-                ->setAssigneeIds(7)
-                ->setIid('Three'),
+                ->projectId('foo/bar')
+                ->assigneeIds(7)
+                ->iid('Three'),
             ),
             [
                 'id' => 'foo/bar',
@@ -167,7 +167,7 @@ final class GitlabTransportTest extends TransportTestCase
         ];
 
         yield 'Message: title. Message options: project ID.' => [
-            new ChatMessage('Qux', new GitlabOptions()->setProjectId('0')),
+            new ChatMessage('Qux', new GitlabOptions()->projectId('0')),
             [
                 'id' => '0',
                 'title' => 'Qux',
@@ -200,7 +200,7 @@ final class GitlabTransportTest extends TransportTestCase
         ];
 
         yield 'DSN query parameters: project ID. Notification: description. Message options: milestone.' => [
-            ChatMessage::fromNotification(new Notification('Foobar', ['chat/gitlab'])->content('Boom'))->options(new GitlabOptions()->setMilestone('J')),
+            ChatMessage::fromNotification(new Notification('Foobar', ['chat/gitlab'])->content('Boom'))->options(new GitlabOptions()->milestone('J')),
             [
                 'id' => '456',
                 'title' => 'Foobar',
@@ -220,7 +220,7 @@ final class GitlabTransportTest extends TransportTestCase
         });
 
         $this->assertSame('84', $this->createTransport($client, $projectId)->send(new ChatMessage('Qux'))->getMessageId());
-        $this->assertSame('84', $this->createTransport($client)->send(new ChatMessage('Qux', new GitlabOptions()->setProjectId($projectId)))->getMessageId());
+        $this->assertSame('84', $this->createTransport($client)->send(new ChatMessage('Qux', new GitlabOptions()->projectId($projectId)))->getMessageId());
     }
 
     public static function projectPathProvider(): iterable
@@ -293,14 +293,14 @@ final class GitlabTransportTest extends TransportTestCase
         $errorMessage = \sprintf('The "%s" transport requires either the DSN "project_id" query parameter or the "%s" message options "projectId".', GitlabTransport::class, GitlabOptions::class);
         yield [$errorMessage, ['project_id' => null], new ChatMessage('Baz')];
         yield [$errorMessage, ['project_id' => null], new ChatMessage('Baz', new GitlabOptions())];
-        yield [$errorMessage, ['project_id' => null], new ChatMessage('Baz', new GitlabOptions()->setProjectId(''))];
+        yield [$errorMessage, ['project_id' => null], new ChatMessage('Baz', new GitlabOptions()->projectId(''))];
         yield [$errorMessage, ['project_id' => null], ChatMessage::fromNotification(new Notification('Foobar'))];
 
         // No title.
         $errorMessage = \sprintf('The "%s" transport requires either the "%s" message "subject" or the "%s" message options "title" to be a non-empty string.', GitlabTransport::class, ChatMessage::class, GitlabOptions::class);
         yield [$errorMessage, ['project_id' => '0'], new ChatMessage('')];
         yield [$errorMessage, ['project_id' => '0'], new ChatMessage('', new GitlabOptions())];
-        yield [$errorMessage, ['project_id' => '0'], new ChatMessage('', new GitlabOptions()->setTitle(''))];
+        yield [$errorMessage, ['project_id' => '0'], new ChatMessage('', new GitlabOptions()->title(''))];
         yield [$errorMessage, ['project_id' => '0'], ChatMessage::fromNotification(new Notification())];
     }
 }

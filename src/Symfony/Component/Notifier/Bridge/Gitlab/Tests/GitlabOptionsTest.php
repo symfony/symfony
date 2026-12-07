@@ -23,25 +23,25 @@ final class GitlabOptionsTest extends TestCase
     public function testToArrayWithAllOptions()
     {
         $options = new GitlabOptions()
-            ->setProjectId('0')
-            ->setTitle('A')
-            ->setAssigneeId(1)
-            ->setAssigneeIds(['C', 'D'])
-            ->setConfidential(true)
-            ->setCreatedAt('2026-12-24T00:00:00Z')
-            ->setDescription('E')
-            ->setDiscussionToResolve('F')
-            ->setDueDate('2026-12-25')
-            ->setEpicId(2)
-            ->setIid(3)
-            ->setIssueType('G')
-            ->setLabels('H,I')
-            ->setMergeRequestToResolveDiscussionsOf(4)
-            ->setMilestoneId(5)
-            ->setMilestone('J')
-            ->setSeverity('K')
-            ->setStartDate('2026-12-25')
-            ->setWeight(6);
+            ->projectId('0')
+            ->title('A')
+            ->assigneeId(1)
+            ->assigneeIds(['C', 'D'])
+            ->confidential(true)
+            ->createdAt('2026-12-24T00:00:00Z')
+            ->description('E')
+            ->discussionToResolve('F')
+            ->dueDate('2026-12-25')
+            ->epicId(2)
+            ->iid(3)
+            ->issueType('G')
+            ->labels('H,I')
+            ->mergeRequestToResolveDiscussionsOf(4)
+            ->milestoneId(5)
+            ->milestone('J')
+            ->severity('K')
+            ->startDate('2026-12-25')
+            ->weight(6);
 
         $expectedOptions = [
             'id' => '0',
@@ -81,8 +81,8 @@ final class GitlabOptionsTest extends TestCase
     public function testUnionTypeOptions(int|array $assigneeIds, int|string $iid)
     {
         $options = new GitlabOptions()
-            ->setAssigneeIds($assigneeIds)
-            ->setIid($iid);
+            ->assigneeIds($assigneeIds)
+            ->iid($iid);
 
         $expectedOptions = [
             'assignee_ids' => $assigneeIds,

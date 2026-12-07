@@ -72,133 +72,133 @@ final class GitlabOptions implements MessageOptionsInterface
         return $this->projectId;
     }
 
-    public function setProjectId(?string $projectId): static
+    public function projectId(?string $projectId): static
     {
         $this->projectId = $projectId;
 
         return $this;
     }
 
-    public function setAssigneeId(?int $assigneeId): static
+    public function assigneeId(?int $assigneeId): static
     {
         $this->assigneeId = $assigneeId;
 
         return $this;
     }
 
-    public function setAssigneeIds(array|int|null $assigneeIds): static
+    public function assigneeIds(array|int|null $assigneeIds): static
     {
         $this->assigneeIds = $assigneeIds;
 
         return $this;
     }
 
-    public function setConfidential(?bool $confidential): static
+    public function confidential(?bool $confidential): static
     {
         $this->confidential = $confidential;
 
         return $this;
     }
 
-    public function setCreatedAt(?string $createdAt): static
+    public function createdAt(?string $createdAt): static
     {
         $this->createdAt = $createdAt;
 
         return $this;
     }
 
-    public function setDescription(?string $description): static
+    public function description(?string $description): static
     {
         $this->description = $description;
 
         return $this;
     }
 
-    public function setDiscussionToResolve(?string $discussionToResolve): static
+    public function discussionToResolve(?string $discussionToResolve): static
     {
         $this->discussionToResolve = $discussionToResolve;
 
         return $this;
     }
 
-    public function setDueDate(?string $dueDate): static
+    public function dueDate(?string $dueDate): static
     {
         $this->dueDate = $dueDate;
 
         return $this;
     }
 
-    public function setEpicId(?int $epicId): static
+    public function epicId(?int $epicId): static
     {
         $this->epicId = $epicId;
 
         return $this;
     }
 
-    public function setIid(int|string|null $iid): static
+    public function iid(int|string|null $iid): static
     {
         $this->iid = $iid;
 
         return $this;
     }
 
-    public function setIssueType(?string $issueType): static
+    public function issueType(?string $issueType): static
     {
         $this->issueType = $issueType;
 
         return $this;
     }
 
-    public function setLabels(?string $labels): static
+    public function labels(?string $labels): static
     {
         $this->labels = $labels;
 
         return $this;
     }
 
-    public function setMergeRequestToResolveDiscussionsOf(?int $mergeRequestToResolveDiscussionsOf): static
+    public function mergeRequestToResolveDiscussionsOf(?int $mergeRequestToResolveDiscussionsOf): static
     {
         $this->mergeRequestToResolveDiscussionsOf = $mergeRequestToResolveDiscussionsOf;
 
         return $this;
     }
 
-    public function setMilestoneId(?int $milestoneId): static
+    public function milestoneId(?int $milestoneId): static
     {
         $this->milestoneId = $milestoneId;
 
         return $this;
     }
 
-    public function setMilestone(?string $milestone): static
+    public function milestone(?string $milestone): static
     {
         $this->milestone = $milestone;
 
         return $this;
     }
 
-    public function setSeverity(?string $severity): static
+    public function severity(?string $severity): static
     {
         $this->severity = $severity;
 
         return $this;
     }
 
-    public function setStartDate(?string $startDate): static
+    public function startDate(?string $startDate): static
     {
         $this->startDate = $startDate;
 
         return $this;
     }
 
-    public function setTitle(?string $title): static
+    public function title(?string $title): static
     {
         $this->title = $title;
 
         return $this;
     }
 
-    public function setWeight(?int $weight): static
+    public function weight(?int $weight): static
     {
         $this->weight = $weight;
 

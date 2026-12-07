@@ -21,6 +21,7 @@ use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\Internal\CurlClientState;
 use Symfony\Component\Process\Process;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 use Symfony\Contracts\HttpClient\Test\TestHttpServer;
 
 #[RequiresPhpExtension('curl')]
@@ -595,6 +596,47 @@ class CurlHttpClientTest extends HttpClientTestCase
         yield 'other origin' => ['http://localhost:'.self::port().'/custom?'.http_build_query(['status' => 302, 'headers' => ['Location: http://localhost:'.self::port(8067).'/'.$seeOther]]), 'http://localhost:'.self::port(8067).'/', false];
     }
 
+    #[TestWith(['GET', "HTTP/1.1 200 OK\r\n"])]
+    #[TestWith(['POST', "HTTP/1.1 200 OK\r\nContent-Ty"])]
+    #[TestWith(['POST', "HTTP/1.1 201 Created\r\nContent-Length: 0\r\n"])]
+    #[TestWith(['GET', "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\n"])]
+    #[TestWith(['POST', "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\n"])]
+    public function testConnectionClosedBeforeTheEndOfTheHeadersIsATransportError(string $method, string $reply)
+    {
+        $response = $this->respondAndClose($method, $reply);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Connection closed before the end of the response headers');
+
+        $response->getStatusCode();
+    }
+
+    #[TestWith(['POST', "HTTP/1.1 204 No Content\r\n\r\n", 204])]
+    #[TestWith(['GET', "HTTP/1.1 302 Found\r\nLocation: \r\nContent-Length: 0\r\n\r\n", 302])]
+    public function testConnectionClosedAfterTheEndOfTheHeadersIsNotAnError(string $method, string $reply, int $statusCode)
+    {
+        $response = $this->respondAndClose($method, $reply);
+
+        $this->assertSame($statusCode, $response->getStatusCode());
+        $this->assertSame('', $response->getContent(false));
+    }
+
+    public function testNtlmChallengeThatCompletesWhileAnotherResponseIsAwaitedIsNotATransportError()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        $response = $this->respondAndClose('GET', "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: NTLM TlRMTVNTUAACAAAAAwADADgAAAAGgokCB7m5ksVjjAsAAAAAAAAAAHYAdgA7AAAACgB8TwAAAA9QUkQ=\r\nConnection: close\r\nContent-Length: 0\r\n\r\n", ['auth_ntlm' => 'user:pass'], $client);
+
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        $awaited = $client->request('GET', 'http://'.stream_socket_get_name($server, false).'/');
+
+        foreach ($client->stream($awaited, 0.1) as $chunk) {
+            $this->assertTrue($chunk->isTimeout());
+        }
+        $awaited->cancel();
+
+        $this->assertSame(401, $response->getStatusCode());
+    }
+
     #[Group('integration')]
     public function testMaxConnections()
     {
@@ -663,5 +705,45 @@ class CurlHttpClientTest extends HttpClientTestCase
                 false === $envValue ? putenv($name) : putenv($name.'='.$envValue);
             }
         }
+    }
+
+    private function respondAndClose(string $method, string $reply, array $options = [], ?CurlHttpClient $client = null): ResponseInterface
+    {
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        $client ??= $this->getHttpClient(__FUNCTION__);
+        $response = $client->request($method, 'http://'.stream_socket_get_name($server, false).'/', $options + ['body' => 'POST' === $method ? 'foo=bar' : '']);
+
+        stream_set_blocking($server, false);
+        $connection = false;
+        $request = '';
+
+        for ($i = 0; $i < 500; ++$i) {
+            foreach ($client->stream($response, 0.01) as $chunk) {
+                $this->assertTrue($chunk->isTimeout());
+            }
+
+            if (false === $connection) {
+                $connection = @stream_socket_accept($server, 0);
+
+                continue;
+            }
+
+            $request .= fread($connection, 8192);
+
+            // read the whole request first, so that closing does not reset the connection
+            if (false !== $end = strpos($request, "\r\n\r\n")) {
+                $length = preg_match('/^Content-Length: (\d+)\r$/mi', $request, $m) ? (int) $m[1] : 0;
+
+                if (\strlen($request) >= $end + 4 + $length) {
+                    fwrite($connection, $reply);
+                    fclose($connection);
+                    fclose($server);
+
+                    return $response;
+                }
+            }
+        }
+
+        $this->fail('The request was not received.');
     }
 }

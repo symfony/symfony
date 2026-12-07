@@ -343,6 +343,12 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
                 if (\CURLE_RECV_ERROR === $result && 'H' === $waitFor[0] && 400 <= ($responses[(int) $ch]->info['http_code'] ?? 0)) {
                     $multi->handlesActivity[$id][] = new FirstChunk();
                     curl_setopt($ch, \CURLOPT_PRIVATE, 'C'.$waitFor[1]);
+                } elseif (\CURLE_OK === $result && 'H' === $waitFor[0] && (401 !== curl_getinfo($ch, \CURLINFO_RESPONSE_CODE) || !isset($multi->openHandles[$id][1]['auth_ntlm']))) {
+                    // libcurl reports success when the connection closes before the end of the headers; a 401 ends in this state when curl gives up an NTLM handshake
+                    $multi->handlesActivity[$id][] = null;
+                    $multi->handlesActivity[$id][] = new TransportException(\sprintf('Connection closed before the end of the response headers for "%s".', curl_getinfo($ch, \CURLINFO_EFFECTIVE_URL)));
+
+                    continue;
                 }
 
                 $multi->handlesActivity[$id][] = null;
@@ -426,8 +432,9 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
             self::addResponseHeaders([substr($data, 0, -2)], $info, $headers);
 
             if (!str_starts_with($data, 'HTTP/')) {
-                if (null === $location && 0 === stripos($data, 'Location:')) {
-                    $location = trim(substr($data, 9, -2));
+                if (null === $location && 0 === stripos($data, 'Location:') && '' !== $value = trim(substr($data, 9, -2))) {
+                    // curl ignores empty Location headers
+                    $location = $value;
                 }
 
                 return \strlen($data);

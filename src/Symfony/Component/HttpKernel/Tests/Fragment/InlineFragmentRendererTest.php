@@ -139,6 +139,18 @@ class InlineFragmentRendererTest extends TestCase
         $this->assertSame('bar', $strategy->render('/', Request::create('/'), ['alt' => '/foo'])->getContent());
     }
 
+    public function testRenderExceptionWithAltIsLoggedWithoutPlaceholderForTheException()
+    {
+        $exception = new \RuntimeException('Invalid "{exception}".');
+        $kernel = $this->getKernel(static fn (Request $subRequest) => '/foo' === $subRequest->getPathInfo() ? new Response('bar') : throw $exception);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('warning')->with(\sprintf('Exception thrown when rendering the "/" fragment, using its "alt" URI instead (RuntimeException: Invalid "{ exception }". at %s line %d)', basename(__FILE__), $exception->getLine()), ['exception' => $exception]);
+
+        $strategy = new InlineFragmentRenderer($kernel, null, $logger);
+
+        $this->assertSame('bar', $strategy->render('/', Request::create('/'), ['alt' => '/foo'])->getContent());
+    }
+
     public function testRenderControllerReferenceExceptionWithAltIsLogged()
     {
         $exception = new \RuntimeException('foo');

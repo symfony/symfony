@@ -232,4 +232,37 @@ class UrlHelperTest extends TestCase
             ['//example.com/baz', '//example.com/baz', '/'],
         ];
     }
+
+    #[DataProvider('isLocalUrlData')]
+    public function testIsLocalUrl(bool $expected, string $url)
+    {
+        $this->assertSame($expected, UrlHelper::isLocalUrl($url));
+    }
+
+    public static function isLocalUrlData(): iterable
+    {
+        yield 'root' => [true, '/'];
+        yield 'path' => [true, '/companies/42'];
+        yield 'path with query and fragment' => [true, '/companies/42?tab=notes#top'];
+        yield 'URL in the query string' => [true, '/login?next=https://example.com/'];
+        yield 'double slash later in the path' => [true, '/foo//bar'];
+        yield 'backslash later in the path' => [true, '/foo\\bar'];
+        yield 'non-ASCII path' => [true, '/café'];
+
+        yield 'empty' => [false, ''];
+        yield 'relative path' => [false, 'companies/42'];
+        yield 'query only' => [false, '?tab=notes'];
+        yield 'absolute URL' => [false, 'https://evil.example/'];
+        yield 'absolute URL of a host that starts like ours' => [false, 'https://our.host.evil.example/'];
+        yield 'scheme only' => [false, 'javascript:alert(1)'];
+        yield 'protocol-relative' => [false, '//evil.example'];
+        yield 'backslash read as a slash' => [false, '/\\evil.example'];
+        yield 'backslashes only' => [false, '\\\\evil.example'];
+        yield 'leading line break' => [false, "\n//evil.example"];
+        yield 'leading space' => [false, ' //evil.example'];
+        yield 'tab between the slashes' => [false, "/\t/evil.example"];
+        yield 'line break between the slashes' => [false, "/\r\n/evil.example"];
+        yield 'control character in the path' => [false, "/foo\x00bar"];
+        yield 'delete character in the path' => [false, "/foo\x7Fbar"];
+    }
 }

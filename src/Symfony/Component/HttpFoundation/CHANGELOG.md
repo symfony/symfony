@@ -6,6 +6,7 @@ CHANGELOG
 
  * Add `Response::HTTP_PERMANENT_REDIRECT`
  * Deprecate `Response::HTTP_PERMANENTLY_REDIRECT`, use `HTTP_PERMANENT_REDIRECT` instead
+ * Add `UrlHelper::isLocalUrl()` to validate that a redirect target taken from the request is an absolute path on the current site
  * Make `PdoSessionHandler` create the lifetime and time columns as 64-bit integers on MySQL, PostgreSQL and SQL Server, so that sessions can expire after January 2038
  * Reject a `Cookie` with a `__Http-` or `__Host-Http-` prefix unless its attributes satisfy the prefix requirements
 

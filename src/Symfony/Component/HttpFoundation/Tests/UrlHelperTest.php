@@ -232,4 +232,37 @@ class UrlHelperTest extends TestCase
             ['//example.com/baz', '//example.com/baz', '/'],
         ];
     }
+
+    #[DataProvider('getSameSitePathData')]
+    public function testGetSameSitePath(?string $expected, string $url)
+    {
+        $this->assertSame($expected, UrlHelper::getSameSitePath($url));
+    }
+
+    public static function getSameSitePathData(): iterable
+    {
+        yield 'root' => ['/', '/'];
+        yield 'path' => ['/companies/42', '/companies/42'];
+        yield 'path with query and fragment' => ['/companies/42?tab=notes#top', '/companies/42?tab=notes#top'];
+        yield 'URL in the query string' => ['/login?next=https://example.com/', '/login?next=https://example.com/'];
+        yield 'double slash later in the path' => ['/foo//bar', '/foo//bar'];
+        yield 'backslash later in the path' => ['/foo\\bar', '/foo\\bar'];
+        yield 'non-ASCII path' => ['/café', '/café'];
+
+        yield 'empty' => [null, ''];
+        yield 'relative path' => [null, 'companies/42'];
+        yield 'query only' => [null, '?tab=notes'];
+        yield 'absolute URL' => [null, 'https://evil.example/'];
+        yield 'absolute URL of a host that starts like ours' => [null, 'https://our.host.evil.example/'];
+        yield 'scheme only' => [null, 'javascript:alert(1)'];
+        yield 'protocol-relative' => [null, '//evil.example'];
+        yield 'backslash read as a slash' => [null, '/\\evil.example'];
+        yield 'backslashes only' => [null, '\\\\evil.example'];
+        yield 'leading line break' => [null, "\n//evil.example"];
+        yield 'leading space' => [null, ' //evil.example'];
+        yield 'tab between the slashes' => [null, "/\t/evil.example"];
+        yield 'line break between the slashes' => [null, "/\r\n/evil.example"];
+        yield 'control character in the path' => [null, "/foo\x00bar"];
+        yield 'delete character in the path' => [null, "/foo\x7Fbar"];
+    }
 }

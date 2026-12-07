@@ -79,6 +79,31 @@ final class UrlHelper
         return $request->getRelativeUriForPath($path);
     }
 
+    /**
+     * Returns the given URL if it is an absolute path on the current site, null otherwise.
+     *
+     * Use it to validate a redirect target taken from the request, e.g. a "return" query parameter:
+     * anything that a browser could resolve to another host is refused.
+     */
+    public static function getSameSitePath(string $url): ?string
+    {
+        if ('' === $url || '/' !== $url[0]) {
+            return null;
+        }
+
+        // "//host" is protocol-relative, and browsers read "/\host" the same way
+        if (isset($url[1]) && ('/' === $url[1] || '\\' === $url[1])) {
+            return null;
+        }
+
+        // browsers strip tabs and line breaks before resolving a URL, which would turn "/\t/host" into "//host"
+        if (preg_match('/[\x00-\x1F\x7F]/', $url)) {
+            return null;
+        }
+
+        return $url;
+    }
+
     private function getAbsoluteUrlFromContext(string $path): string
     {
         if (null === $context = $this->requestContext) {

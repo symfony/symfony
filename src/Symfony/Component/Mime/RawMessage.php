@@ -118,7 +118,9 @@ class RawMessage
         }
 
         $buffer = fopen('php://temp', 'w+');
+        $size = 0;
         foreach ($this->message as $chunk) {
+            $size += \strlen($chunk);
             if (\strlen($chunk) !== fwrite($buffer, $chunk)) {
                 fclose($buffer);
 
@@ -127,7 +129,7 @@ class RawMessage
         }
         $this->message = $buffer;
 
-        return ftell($buffer);
+        return $size;
     }
 
     /**

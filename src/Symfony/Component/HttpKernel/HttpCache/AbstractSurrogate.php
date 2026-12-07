@@ -90,7 +90,21 @@ abstract class AbstractSurrogate implements SurrogateInterface
      */
     public function handle(HttpCache $cache, string $uri, string $alt, bool $ignoreErrors)
     {
-        $subRequest = Request::create($uri, Request::METHOD_GET, [], $cache->getRequest()->cookies->all(), [], $cache->getRequest()->server->all());
+        $request = $cache->getRequest();
+        $server = $request->server->all();
+
+        // Request::create() derives headers from $server, so headers set on the request must be copied there
+        foreach ($request->headers->all() as $key => $value) {
+            $key = strtoupper(str_replace('-', '_', $key));
+
+            if (\in_array($key, ['CONTENT_TYPE', 'CONTENT_LENGTH', 'CONTENT_MD5'], true)) {
+                $server[$key] = implode(', ', $value);
+            } else {
+                $server['HTTP_'.$key] = implode(', ', $value);
+            }
+        }
+
+        $subRequest = Request::create($uri, Request::METHOD_GET, [], $request->cookies->all(), [], $server);
 
         try {
             $response = $cache->handle($subRequest, HttpKernelInterface::SUB_REQUEST, true);

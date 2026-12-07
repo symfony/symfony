@@ -104,6 +104,7 @@ class SchedulerBundleTest extends TestCase
                     'cache_pool' => 'cache.scheduler',
                     'lock_factory' => 'lock.factory',
                     'process_only_last_missed_run' => true,
+                    'max_run_delay' => '30 minutes',
                 ],
                 'attributes' => [
                     'cache_pool' => 'cache.scheduler',
@@ -118,6 +119,7 @@ class SchedulerBundleTest extends TestCase
         $this->assertCount(1, $schedule->getRecurringMessages());
         $this->assertSame($container->get('test.cache'), $schedule->getState());
         $this->assertTrue($schedule->shouldProcessOnlyLastMissedRun());
+        $this->assertSame(30, $schedule->getMaxRunDelay()->i);
 
         $lock = $container->get('test.lock_factory')->createLock('scheduler_default');
         $this->assertTrue($lock->acquire());
@@ -128,6 +130,7 @@ class SchedulerBundleTest extends TestCase
         $this->assertSame($container->get('test.cache'), $schedule->getState());
         $this->assertNull($schedule->getLock());
         $this->assertFalse($schedule->shouldProcessOnlyLastMissedRun());
+        $this->assertNull($schedule->getMaxRunDelay());
     }
 
     public function testStatefulScheduleUsesTheSchedulerCachePoolAndTheLockFactory()

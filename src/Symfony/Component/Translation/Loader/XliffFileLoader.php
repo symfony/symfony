@@ -197,10 +197,9 @@ class XliffFileLoader implements LoaderInterface
             $catalogue->setCatalogueMetadata($meta->attributes()['type'] ?? '', (string) $meta, $domain);
         }
 
-        $xml->registerXPathNamespace('xliff', $dom->documentElement->namespaceURI);
-
         $messages = [];
-        foreach ($xml->xpath('//xliff:unit') as $unit) {
+        foreach ($dom->getElementsByTagNameNS($dom->documentElement->namespaceURI, 'unit') as $element) {
+            $unit = simplexml_import_dom($element);
             if (null !== $pgsSwitch = $unit->attributes('urn:oasis:names:tc:xliff:pgs:1.0')['switch'] ?? null) {
                 // the unit goes to the ICU domain, which removes its id from $domain: keep the order of both writes
                 $catalogue->add($messages, $domain);

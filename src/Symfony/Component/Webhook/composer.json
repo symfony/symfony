@@ -22,7 +22,7 @@
         "symfony/http-foundation": "^7.4|^8.0",
         "symfony/http-kernel": "^7.4|^8.0",
         "symfony/messenger": "^7.4|^8.0",
-        "symfony/remote-event": "^7.4|^8.0"
+        "symfony/remote-event": "^8.3"
     },
     "require-dev": {
         "symfony/clock": "^7.4|^8.0",

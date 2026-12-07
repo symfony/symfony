@@ -1041,6 +1041,46 @@ class AbstractObjectNormalizerTest extends TestCase
         $this->assertSame('admin_type', $object->getType());
     }
 
+    #[DataProvider('provideDiscriminatorAwareNormalizers')]
+    public function testDenormalizeDiscriminatorMapDoesNotWriteATypePropertyOfIgnoredGroups(AbstractObjectNormalizer $normalizer)
+    {
+        $data = ['type' => 'admin_type', 'name' => 'foo'];
+        $context = [AbstractNormalizer::IGNORED_GROUPS => ['admin'], AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false];
+
+        $object = $normalizer->denormalize($data, RestrictedDiscriminatorBase::class, null, $context);
+
+        $this->assertInstanceOf(AdminTypeDiscriminatorChild::class, $object);
+        $this->assertSame('server', $object->getType());
+        $this->assertSame('foo', $object->getName());
+
+        $object = $normalizer->denormalize($data, RestrictedDiscriminatorBase::class, null, [AbstractNormalizer::GROUPS => ['write', 'admin']] + $context);
+        $this->assertSame('server', $object->getType());
+
+        $object = $normalizer->denormalize(['type' => 'client', 'name' => 'foo'], AdminTypeDiscriminatorChild::class, null, $context);
+        $this->assertSame('server', $object->getType());
+
+        $object = $normalizer->denormalize($data, RestrictedDiscriminatorBase::class, null, [AbstractNormalizer::IGNORED_GROUPS => ['other']] + $context);
+        $this->assertSame('admin_type', $object->getType());
+    }
+
+    #[DataProvider('provideDiscriminatorAwareNormalizers')]
+    public function testDenormalizeDiscriminatorMapDoesNotWriteAnUngroupedTypePropertyOfIgnoredDefaultGroups(AbstractObjectNormalizer $normalizer)
+    {
+        $data = ['type' => 'ungrouped_type', 'name' => 'foo'];
+        $context = [AbstractNormalizer::ENABLE_DEFAULT_GROUPS => true, AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false];
+
+        foreach (['Default', 'UngroupedTypeDiscriminatorChild'] as $ignoredGroup) {
+            $object = $normalizer->denormalize($data, RestrictedDiscriminatorBase::class, null, [AbstractNormalizer::IGNORED_GROUPS => [$ignoredGroup]] + $context);
+
+            $this->assertInstanceOf(UngroupedTypeDiscriminatorChild::class, $object);
+            $this->assertSame('server', $object->getType());
+            $this->assertSame('foo', $object->getName());
+        }
+
+        $object = $normalizer->denormalize($data, RestrictedDiscriminatorBase::class, null, [AbstractNormalizer::IGNORED_GROUPS => ['Default'], AbstractNormalizer::ENABLE_DEFAULT_GROUPS => false] + $context);
+        $this->assertSame('ungrouped_type', $object->getType());
+    }
+
     public static function provideDiscriminatorAwareNormalizers(): iterable
     {
         $classMetadataFactory = new ClassMetadataFactory(new AttributeLoader());
@@ -4514,6 +4554,7 @@ class GenericDrawing
     'restricted' => RestrictedDiscriminatorChild::class,
     'open' => OpenDiscriminatorChild::class,
     'admin_type' => AdminTypeDiscriminatorChild::class,
+    'ungrouped_type' => UngroupedTypeDiscriminatorChild::class,
 ])]
 abstract class RestrictedDiscriminatorBase
 {
@@ -4598,6 +4639,21 @@ class OpenDiscriminatorChild extends RestrictedDiscriminatorBase
 class AdminTypeDiscriminatorChild extends RestrictedDiscriminatorBase
 {
     #[Groups(['admin'])]
+    private string $type = 'server';
+
+    public function getType(): string
+    {
+        return $this->type;
+    }
+
+    public function setType(string $type): void
+    {
+        $this->type = $type;
+    }
+}
+
+class UngroupedTypeDiscriminatorChild extends RestrictedDiscriminatorBase
+{
     private string $type = 'server';
 
     public function getType(): string

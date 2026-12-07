@@ -21,17 +21,16 @@ use Symfony\Component\Translation\MessageCatalogue;
 class PoFileLoader extends FileLoader
 {
     private array $metadata = [];
-    private array $contexts = [];
 
     public function load(mixed $resource, string $locale, string $domain = 'messages'): MessageCatalogue
     {
         $this->metadata = [];
-        $this->contexts = [];
         $catalogue = parent::load($resource, $locale, $domain);
 
         foreach ($this->metadata as $id => $metadata) {
             $catalogue->setMetadata($id, $metadata, $domain);
         }
+        $this->metadata = [];
 
         return $catalogue;
     }
@@ -177,12 +176,9 @@ class PoFileLoader extends FileLoader
             ksort($translated);
 
             $context = null !== $item['context'] ? stripcslashes($item['context']) : null;
-            if (\array_key_exists($id, $this->contexts) && $context !== $this->contexts[$id]) {
-                throw new InvalidResourceException(null === $context || null === $this->contexts[$id]
-                    ? \sprintf('The "%s" message is defined both with and without a context, which is not supported because contexts are ignored in message keys.', $id)
-                    : \sprintf('The "%s" message is defined twice with different contexts ("%s" and "%s"), which is not supported because contexts are ignored in message keys.', $id, $this->contexts[$id], $context));
+            if (isset($messages[$id]) && $context !== ($previousContext = $this->metadata[$id]['context'] ?? null)) {
+                throw new InvalidResourceException(null === $context || null === $previousContext ? \sprintf('The "%s" message is defined both with and without a context, which is not supported because contexts are ignored in message keys.', $id) : \sprintf('The "%s" message is defined twice with different contexts ("%s" and "%s"), which is not supported because contexts are ignored in message keys.', $id, $previousContext, $context));
             }
-            $this->contexts[$id] = $context;
 
             $messages[$id] = stripcslashes(implode('|', $translated));
 

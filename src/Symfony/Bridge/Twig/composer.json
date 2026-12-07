@@ -26,6 +26,7 @@
         "phpdocumentor/reflection-docblock": "^5.2|^6.0",
         "symfony/asset": "^7.4|^8.0",
         "symfony/asset-mapper": "^7.4|^8.0",
+        "symfony/clock": "^7.4|^8.0",
         "symfony/console": "^8.2",
         "symfony/dependency-injection": "^7.4|^8.0",
         "symfony/emoji": "^7.4|^8.0",

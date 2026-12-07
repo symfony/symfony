@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add support for the `now()` and `today()` functions of `TwigBridge`, registered when the `clock` service exists
+
 8.2
 ---
 

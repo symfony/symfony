@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Add the `csrf_input_field()` function to render a hidden CSRF field without the Form component
+ * Add the `now()` and `today()` functions to read the current time from the Clock component
 
 8.2
 ---

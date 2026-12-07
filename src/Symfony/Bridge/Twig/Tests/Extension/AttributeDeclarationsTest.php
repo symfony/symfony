@@ -14,6 +14,7 @@ namespace Symfony\Bridge\Twig\Tests\Extension;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Twig\Extension\AssetExtension;
+use Symfony\Bridge\Twig\Extension\ClockExtension;
 use Symfony\Bridge\Twig\Extension\EmojiExtension;
 use Symfony\Bridge\Twig\Extension\ExpressionExtension;
 use Symfony\Bridge\Twig\Extension\HtmlSanitizerExtension;
@@ -25,6 +26,7 @@ use Symfony\Bridge\Twig\Extension\WebLinkExtension;
 use Symfony\Bridge\Twig\Extension\WorkflowExtension;
 use Symfony\Bridge\Twig\Extension\YamlExtension;
 use Symfony\Component\Asset\Packages;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\UrlHelper;
@@ -50,6 +52,7 @@ class AttributeDeclarationsTest extends TestCase
 
         $extension = match ($class) {
             AssetExtension::class => new AssetExtension(new Packages()),
+            ClockExtension::class => new ClockExtension(new MockClock()),
             EmojiExtension::class => new EmojiExtension(),
             ExpressionExtension::class => new ExpressionExtension(),
             HtmlSanitizerExtension::class => new HtmlSanitizerExtension(new ServiceLocator([])),
@@ -72,6 +75,7 @@ class AttributeDeclarationsTest extends TestCase
     public static function provideExtensions(): iterable
     {
         yield [AssetExtension::class];
+        yield [ClockExtension::class];
         yield [EmojiExtension::class];
         yield [ExpressionExtension::class];
         yield [HtmlSanitizerExtension::class];

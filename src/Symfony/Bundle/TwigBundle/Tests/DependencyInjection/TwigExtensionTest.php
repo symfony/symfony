@@ -12,11 +12,13 @@
 namespace Symfony\Bundle\TwigBundle\Tests\DependencyInjection;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Bridge\Twig\Extension\ClockExtension;
 use Symfony\Bundle\TwigBundle\DependencyInjection\Compiler\RuntimeLoaderPass;
 use Symfony\Bundle\TwigBundle\DependencyInjection\Compiler\SafeClassPass;
 use Symfony\Bundle\TwigBundle\DependencyInjection\TwigExtension;
 use Symfony\Bundle\TwigBundle\Tests\DependencyInjection\AcmeBundle\AcmeBundle;
 use Symfony\Bundle\TwigBundle\Tests\TestCase;
+use Symfony\Component\Clock\Clock;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -368,6 +370,35 @@ class TwigExtensionTest extends TestCase
         $this->compileContainer($container);
 
         $this->assertEquals(new Reference('translator.html', ContainerInterface::NULL_ON_INVALID_REFERENCE), $container->getDefinition('twig.extension.trans')->getArgument(2));
+    }
+
+    public function testClockExtensionIsRegisteredWhenTheClockServiceExists()
+    {
+        if (!class_exists(ClockExtension::class)) {
+            $this->markTestSkipped('symfony/twig-bridge 8.3 or higher is required.');
+        }
+
+        $container = $this->createContainer();
+        $container->registerExtension(new TwigExtension());
+        $container->loadFromExtension('twig');
+        $container->register('clock', Clock::class);
+        $this->compileContainer($container);
+
+        $definition = $container->getDefinition('twig.extension.clock');
+
+        $this->assertSame(ClockExtension::class, $definition->getClass());
+        $this->assertEquals(new Reference('clock'), $definition->getArgument(0));
+        $this->assertTrue($definition->hasTag('twig.extension'));
+    }
+
+    public function testClockExtensionIsRemovedWithoutTheClockService()
+    {
+        $container = $this->createContainer();
+        $container->registerExtension(new TwigExtension());
+        $container->loadFromExtension('twig');
+        $this->compileContainer($container);
+
+        $this->assertFalse($container->hasDefinition('twig.extension.clock'));
     }
 
     public function testDefaultPathContainingAPercentSign()

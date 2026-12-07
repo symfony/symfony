@@ -17,6 +17,7 @@ use Symfony\Bridge\Twig\DataCollector\TwigDataCollector;
 use Symfony\Bridge\Twig\ErrorRenderer\TwigErrorRenderer;
 use Symfony\Bridge\Twig\EventListener\TemplateAttributeListener;
 use Symfony\Bridge\Twig\Extension\AssetExtension;
+use Symfony\Bridge\Twig\Extension\ClockExtension;
 use Symfony\Bridge\Twig\Extension\EmojiExtension;
 use Symfony\Bridge\Twig\Extension\ExpressionExtension;
 use Symfony\Bridge\Twig\Extension\HtmlSanitizerExtension;
@@ -152,6 +153,11 @@ return static function (ContainerConfigurator $container) {
         ->set('twig.extension.emoji', EmojiExtension::class)
             ->tag('container.remove_if_missing', ['class' => \Transliterator::class])
             ->tag('container.remove_if_missing', ['class' => EmojiTransliterator::class])
+
+        ->set('twig.extension.clock', ClockExtension::class)
+            ->args([service('clock')])
+            ->tag('twig.extension')
+            ->tag('container.remove_if_missing', ['service' => 'clock', 'class' => ClockExtension::class])
 
         ->set('twig.extension.htmlsanitizer', HtmlSanitizerExtension::class)
             ->args([tagged_locator('html_sanitizer', 'sanitizer')])

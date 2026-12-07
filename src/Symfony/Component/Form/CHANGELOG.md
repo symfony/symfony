@@ -6,6 +6,8 @@ CHANGELOG
 
  * Allow closures in the options of the `#[AsFormType]` and `#[FormField]` attributes
  * Add `type_extensions` to the data returned by `FormDataExtractor::extractConfiguration()`
+ * Guess the `accept` attribute of `FileType` from the `extensions` option of the `File` and `Image` constraints
+ * Guess `FileType` with the `multiple` option for an `All` constraint that contains a `File` or `Image` constraint
 
 8.2
 ---

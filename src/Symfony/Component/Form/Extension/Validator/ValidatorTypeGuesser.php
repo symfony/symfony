@@ -31,6 +31,7 @@ use Symfony\Component\Form\Guess\Guess;
 use Symfony\Component\Form\Guess\TypeGuess;
 use Symfony\Component\Form\Guess\ValueGuess;
 use Symfony\Component\Validator\Constraint;
+use Symfony\Component\Validator\Constraints\All;
 use Symfony\Component\Validator\Constraints\Count;
 use Symfony\Component\Validator\Constraints\Country;
 use Symfony\Component\Validator\Constraints\Currency;
@@ -141,12 +142,15 @@ class ValidatorTypeGuesser implements FormTypeGuesserInterface
 
             case File::class:
             case Image::class:
-                $options = [];
-                if ($constraint->mimeTypes) {
-                    $options = ['attr' => ['accept' => implode(',', (array) $constraint->mimeTypes)]];
-                }
+                return new TypeGuess(FileType::class, self::guessFileOptions($constraint), Guess::HIGH_CONFIDENCE);
 
-                return new TypeGuess(FileType::class, $options, Guess::HIGH_CONFIDENCE);
+            case All::class:
+                foreach ($constraint->constraints as $nestedConstraint) {
+                    if (\in_array($nestedConstraint::class, [File::class, Image::class], true)) {
+                        return new TypeGuess(FileType::class, ['multiple' => true] + self::guessFileOptions($nestedConstraint), Guess::HIGH_CONFIDENCE);
+                    }
+                }
+                break;
 
             case Language::class:
                 return new TypeGuess(LanguageType::class, [], Guess::HIGH_CONFIDENCE);
@@ -289,5 +293,25 @@ class ValidatorTypeGuesser implements FormTypeGuesserInterface
         }
 
         return Guess::getBestGuess($guesses);
+    }
+
+    private static function guessFileOptions(File $constraint): array
+    {
+        $accept = [];
+
+        if ($constraint->extensions) {
+            foreach ((array) $constraint->extensions as $k => $v) {
+                // as in FileValidator, an extension is either a value or the key of its media types
+                $accept[] = '.'.(\is_string($k) ? $k : $v);
+            }
+        }
+
+        // the validator requires the extension and the media type to match, while a browser offers a file as soon as one of the specifiers matches:
+        // listing both never makes the browser stricter than the validator
+        if ($constraint->mimeTypes) {
+            $accept = array_merge($accept, (array) $constraint->mimeTypes);
+        }
+
+        return $accept ? ['attr' => ['accept' => implode(',', $accept)]] : [];
     }
 }

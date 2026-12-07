@@ -89,6 +89,7 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
 
     /**
      * @param Renderer|null                 $renderer         @internal Override the default renderer; framework-internal use only
+     *                                                        Must have been created with committedRegions: true when $committedRegions is true
      * @param EventDispatcherInterface|null $eventDispatcher  Reference dispatcher; the terminal must use the same instance
      * @param bool                          $committedRegions Enable committed/live rendering from the first frame on non-virtual terminals; cannot be changed later
      */
@@ -110,7 +111,11 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
         $this->keybindings = $keybindings ?? new Keybindings();
         $this->root = new ContainerWidget();
         $this->root->expandVertically(true);
-        $this->renderer = $renderer ?? new Renderer($styleSheet, $fontRegistry);
+        $committedRegions = $committedRegions && !$this->terminal->isVirtual();
+        $this->renderer = $renderer ?? new Renderer($styleSheet, $fontRegistry, committedRegions: $committedRegions);
+        if ($committedRegions && !$this->renderer->isCommittedRegionsEnabled()) {
+            throw new InvalidArgumentException('The renderer must be created with committedRegions: true when Tui renders committed regions.');
+        }
         $this->screenWriter = new ScreenWriter($this->terminal, committedRegions: $committedRegions);
 
         // Share the KeyParser so Kitty protocol state is consistent

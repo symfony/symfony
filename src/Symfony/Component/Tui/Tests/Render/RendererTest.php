@@ -47,8 +47,8 @@ class RendererTest extends TestCase
         $nested->expandVertically($fill);
         $nested->add($text = new TextWidget('Z'));
         $root->add($nested);
-        $first = new Renderer();
-        foreach ([$first, new Renderer(), $first] as $renderer) {
+        $first = new Renderer(committedRegions: true);
+        foreach ([$first, new Renderer(committedRegions: true), $first] as $renderer) {
             $lines = $renderer->renderFrame($root, 40, $expectedRow + 1);
             $this->assertSame($expectedRow, $renderer->getWidgetRect($text)?->row);
             $this->assertStringContainsString('Z', $lines->getLine($expectedRow));
@@ -64,7 +64,7 @@ class RendererTest extends TestCase
 
     public function testRegionCacheDoesNotRetainAnInvalidatedWidgetsBuffer()
     {
-        $renderer = new Renderer();
+        $renderer = new Renderer(committedRegions: true);
         foreach ([false, true] as $hidden) {
             $widget = new TextWidget('old buffer');
             $widget->setStyle(new Style(hidden: $hidden));
@@ -79,14 +79,32 @@ class RendererTest extends TestCase
     {
         $root = new ContainerWidget();
         $root->add($final = (new TextWidget("one\ntwo\nthree"))->finalize());
-        $first = new Renderer();
-        $second = new Renderer();
+        $first = new Renderer(committedRegions: true);
+        $second = new Renderer(committedRegions: true);
         $first->renderFrame($root, 40, 10);
         $this->assertSame(3, $first->getCommittedLineCount());
         $final->setText('short');
         $second->renderFrame($root, 40, 10);
         $this->assertCount(1, $first->renderFrame($root, 40, 10));
         $this->assertSame(1, $first->getCommittedLineCount());
+    }
+
+    public function testRegionsAreOnlyDerivedWhenEnabledAtConstruction()
+    {
+        $root = new ContainerWidget();
+        $root->add((new TextWidget("A\nB"))->finalize());
+        $root->add((new TextWidget('popup'))->transient());
+
+        // Without committed regions nothing is derived: the flags alone cost no bookkeeping.
+        $legacy = new Renderer();
+        $legacy->renderFrame($root, 40, 10);
+        $this->assertSame(0, $legacy->getCommittedLineCount());
+        $this->assertSame(0, $legacy->getTransientRowCount());
+
+        $renderer = new Renderer(committedRegions: true);
+        $renderer->renderFrame($root, 40, 10);
+        $this->assertSame(2, $renderer->getCommittedLineCount());
+        $this->assertSame(1, $renderer->getTransientRowCount());
     }
 
     #[DataProvider('transientGapLayouts')]
@@ -97,7 +115,7 @@ class RendererTest extends TestCase
         foreach ($flags as $transient) {
             $root->add((new TextWidget('row'))->transient($transient));
         }
-        $renderer = new Renderer();
+        $renderer = new Renderer(committedRegions: true);
         for ($i = 0; $i < 2; ++$i) {
             $renderer->renderFrame($root, 40, 10);
             $this->assertSame($expected, $renderer->getTransientRowCount());
@@ -133,7 +151,7 @@ class RendererTest extends TestCase
         $root->add($head);
         $root->add($final = new TextWidget('final'));
         $root->add(new TextWidget('editor'));
-        $renderer = new Renderer();
+        $renderer = new Renderer(committedRegions: true);
         $renderer->renderFrame($root, 40, 10);
         $final->finalize()->setStyle(new Style(hidden: true));
         $head->show = $final;
@@ -162,7 +180,7 @@ class RendererTest extends TestCase
         $root = new ContainerWidget();
         $root->setStyle(new Style(direction: Direction::Horizontal, padding: new Padding(1, 0, 1, 0)));
         $root->add($child = (new TextWidget('A'))->finalize());
-        $renderer = new Renderer();
+        $renderer = new Renderer(committedRegions: true);
         $renderer->renderFrame($root, 40, 10);
         $this->assertSame(2, $renderer->getCommittedLineCount());
         $child->setText('');
@@ -177,7 +195,7 @@ class RendererTest extends TestCase
         $root->setStyle(new Style(direction: Direction::Horizontal));
         $root->add(new TextWidget("A\nA"));
         $root->add((new TextWidget("B\nB"))->finalize()->transient());
-        $renderer = new Renderer();
+        $renderer = new Renderer(committedRegions: true);
         $renderer->renderFrame($root, 3, 10);
         $this->assertSame(2, $renderer->getCommittedLineCount());
         $renderer->renderFrame($root, 1, 10);
@@ -187,7 +205,7 @@ class RendererTest extends TestCase
 
     public function testCompositeDescendantFlagsAreIgnoredEvenWithAnOldLayoutRect()
     {
-        $renderer = new Renderer();
+        $renderer = new Renderer(committedRegions: true);
         $tui = new Tui(terminal: new VirtualTerminal(40, 10), renderer: $renderer);
         $tui->add($content = (new TextWidget('content'))->finalize()->transient());
         $tui->requestRender();
@@ -216,7 +234,7 @@ class RendererTest extends TestCase
             }
         };
         $root->add((new TextWidget('final'))->finalize()->transient());
-        $renderer = new Renderer();
+        $renderer = new Renderer(committedRegions: true);
         $renderer->renderFrame($root, 40, 10);
         $this->assertSame(0, $renderer->getCommittedLineCount());
         $this->assertSame(0, $renderer->getTransientRowCount());
@@ -231,7 +249,7 @@ class RendererTest extends TestCase
 
     public function testRegionCountsSurviveCachedSubtreesAndTheirMovement()
     {
-        $renderer = new Renderer();
+        $renderer = new Renderer(committedRegions: true);
         $root = new ContainerWidget();
         $heading = new TextWidget('heading');
         $transcript = new ContainerWidget();
@@ -272,7 +290,7 @@ class RendererTest extends TestCase
         $root->add($hidden);
         $root->add((new TextWidget('popup'))->transient());
         $root->add(new TextWidget('footer'));
-        foreach ([new Renderer(), new Renderer()] as $renderer) {
+        foreach ([new Renderer(committedRegions: true), new Renderer(committedRegions: true)] as $renderer) {
             $renderer->renderFrame($root, 40, 20);
             $this->assertSame(7, $renderer->getCommittedLineCount());
             $this->assertSame(3, $renderer->getTransientRowCount());
@@ -293,7 +311,7 @@ class RendererTest extends TestCase
         $root->add(new TextWidget('heading'));
         $root->add($final->finalize()->transient());
         $root->add(new TextWidget('footer'));
-        $renderer = new Renderer();
+        $renderer = new Renderer(committedRegions: true);
         $renderer->renderFrame($root, 40, 10);
         $this->assertSame(2, $renderer->getCommittedLineCount());
         $final->empty = true;
@@ -313,7 +331,7 @@ class RendererTest extends TestCase
         $popup->add((new TextWidget("one\ntwo"))->transient());
         $popup->add((new TextWidget('three'))->transient());
         $root->add($popup);
-        $renderer = new Renderer();
+        $renderer = new Renderer(committedRegions: true);
         $renderer->renderFrame($root, 40, 10);
         $this->assertSame(1, $renderer->getCommittedLineCount());
         $this->assertSame(2, $renderer->getTransientRowCount());

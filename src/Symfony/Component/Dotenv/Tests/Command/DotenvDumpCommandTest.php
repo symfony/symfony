@@ -24,6 +24,8 @@ class DotenvDumpCommandTest extends TestCase
     {
         unset($_SERVER['SYMFONY_DOTENV_PATH']);
         unset($_SERVER['APP_RUNTIME_OPTIONS']);
+        $_SERVER['APP_INHERITED'] = 'yes';
+        $_SERVER['SYMFONY_DOTENV_COMMITTED_VARS'] = 'APP_INHERITED';
 
         $this->projectDir = sys_get_temp_dir().'/sf_dotenv_'.hash('xxh32', __FILE__);
         @mkdir($this->projectDir);
@@ -44,6 +46,7 @@ class DotenvDumpCommandTest extends TestCase
     {
         @unlink($this->projectDir.'/.env');
         @unlink($this->projectDir.'/.env.local');
+        @unlink($this->projectDir.'/.env.test');
         @unlink($this->projectDir.'/.env.path');
         @unlink($this->projectDir.'/.env.path.local');
         @unlink($this->projectDir.'/.env.local.php');
@@ -53,6 +56,8 @@ class DotenvDumpCommandTest extends TestCase
 
         unset($_SERVER['SYMFONY_DOTENV_PATH']);
         unset($_SERVER['APP_RUNTIME_OPTIONS']);
+        unset($_SERVER['APP_INHERITED']);
+        unset($_SERVER['SYMFONY_DOTENV_COMMITTED_VARS']);
     }
 
     public function testExecute()
@@ -68,7 +73,36 @@ class DotenvDumpCommandTest extends TestCase
         $this->assertSame([
             'APP_ENV' => 'test',
             'APP_SECRET' => 'abc123',
+            'SYMFONY_DOTENV_COMMITTED_VARS' => 'APP_SECRET',
         ], $vars);
+    }
+
+    public function testExecuteKeepsVarsFromCommittedFiles()
+    {
+        file_put_contents($this->projectDir.'/.env.test', <<<EOF
+            APP_LOCAL=no
+            APP_TEST=yes
+            EOF
+        );
+        file_put_contents($this->projectDir.'/composer.json', <<<EOF
+            {"extra":{"runtime":{"test_envs":[]}}}
+            EOF
+        );
+
+        $command = $this->createCommand();
+        $command->execute([
+            'env' => 'test',
+        ]);
+
+        $vars = require $this->projectDir.'/.env.local.php';
+        $this->assertSame([
+            'APP_ENV' => 'test',
+            'APP_SECRET' => 'abc123',
+            'APP_LOCAL' => 'no',
+            'APP_TEST' => 'yes',
+            'SYMFONY_DOTENV_COMMITTED_VARS' => 'APP_SECRET,APP_LOCAL,APP_TEST',
+        ], $vars);
+        $this->assertSame('APP_INHERITED', $_SERVER['SYMFONY_DOTENV_COMMITTED_VARS']);
     }
 
     public function testExecuteEmpty()
@@ -82,7 +116,7 @@ class DotenvDumpCommandTest extends TestCase
         $this->assertFileExists($this->projectDir.'/.env.local.php');
 
         $vars = require $this->projectDir.'/.env.local.php';
-        $this->assertSame(['APP_ENV' => 'test'], $vars);
+        $this->assertSame(['APP_ENV' => 'test', 'SYMFONY_DOTENV_COMMITTED_VARS' => ''], $vars);
     }
 
     public function testExecuteTestEnvs()
@@ -104,6 +138,7 @@ class DotenvDumpCommandTest extends TestCase
             'APP_ENV' => 'test',
             'APP_SECRET' => 'abc123',
             'APP_LOCAL' => 'yes',
+            'SYMFONY_DOTENV_COMMITTED_VARS' => 'APP_SECRET',
         ], $vars);
     }
 
@@ -133,6 +168,7 @@ class DotenvDumpCommandTest extends TestCase
             'APP_ENV' => 'dev',
             'APP_SECRET' => 'newpath123',
             'LOCAL_PATH' => 'yes',
+            'SYMFONY_DOTENV_COMMITTED_VARS' => 'APP_SECRET',
         ], $vars);
     }
 

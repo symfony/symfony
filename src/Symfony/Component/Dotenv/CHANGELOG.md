@@ -1,6 +1,13 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `SYMFONY_DOTENV_COMMITTED_VARS` variable with the names of the variables that get their value from a dotenv file that is meant to be committed (`.env`, `.env.dist` or `.env.$env`) when using `Dotenv::loadEnv()` or `Dotenv::bootEnv()`
+ * Keep `SYMFONY_DOTENV_COMMITTED_VARS` in the `.env.local.php` file dumped by the `dotenv:dump` command
+ * Add `--fail-on-committed` option to `debug:dotenv` command to fail when a variable gets its value from a committed dotenv file
+
 8.0
 ---
 

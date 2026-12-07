@@ -18,6 +18,7 @@ use Symfony\Component\Console\Completion\CompletionSuggestions;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Dotenv\Dotenv;
@@ -42,6 +43,7 @@ final class DebugCommand extends Command
         $this
             ->setDefinition([
                 new InputArgument('filter', InputArgument::OPTIONAL, 'The name of an environment variable or a filter.', null, $this->getAvailableVars(...)),
+                new InputOption('fail-on-committed', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'The name of an environment variable that must not get its value from a committed dotenv file', [], $this->getAvailableVars(...)),
             ])
             ->setHelp(<<<'EOT'
                 The <info>%command.name%</info> command displays all the environment variables configured by dotenv:
@@ -52,6 +54,13 @@ final class DebugCommand extends Command
 
                     <info>%command.invocation% FOO_BAR</info>
 
+                To check that some variables don't get their value from a dotenv file that is meant
+                to be committed (<comment>.env</comment>, <comment>.env.dist</comment> or e.g. <comment>.env.prod</comment>), use the <info>--fail-on-committed</info> option.
+                No values are displayed then, and the command returns a non-zero exit code when one
+                of the variables does, even when that value is empty:
+
+                    <info>%command.invocation% --fail-on-committed=WEBHOOK_SECRET --fail-on-committed=CAPTCHA_SECRET</info>
+
                 EOT
             );
     }
@@ -60,6 +69,10 @@ final class DebugCommand extends Command
     {
         $io = new SymfonyStyle($input, $output);
         $io->title('Dotenv Variables & Files');
+
+        if ($vars = $input->getOption('fail-on-committed')) {
+            return $this->checkCommittedVars($io, $vars);
+        }
 
         if (!\array_key_exists('SYMFONY_DOTENV_VARS', $_SERVER)) {
             $io->error('Dotenv component is not initialized.');
@@ -106,9 +119,34 @@ final class DebugCommand extends Command
 
     public function complete(CompletionInput $input, CompletionSuggestions $suggestions): void
     {
-        if ($input->mustSuggestArgumentValuesFor('filter')) {
+        if ($input->mustSuggestArgumentValuesFor('filter') || $input->mustSuggestOptionValuesFor('fail-on-committed')) {
             $suggestions->suggestValues($this->getAvailableVars());
         }
+    }
+
+    /**
+     * @param string[] $vars
+     */
+    private function checkCommittedVars(SymfonyStyle $io, array $vars): int
+    {
+        // variables that are not loaded by Dotenv don't get their value from a dotenv file
+        if ($vars = array_intersect($vars, explode(',', $_SERVER['SYMFONY_DOTENV_VARS'] ?? ''))) {
+            if (!isset($_SERVER['SYMFONY_DOTENV_COMMITTED_VARS'])) {
+                $io->error(\sprintf('Unable to tell where the values of "%s" come from: the "%s.local.php" file does not record it, dump it again.', implode('", "', $vars), $this->getRelativeName($this->getDotenvPath())));
+
+                return 1;
+            }
+
+            if ($vars = array_intersect($vars, explode(',', $_SERVER['SYMFONY_DOTENV_COMMITTED_VARS']))) {
+                $io->error(\sprintf('The following variables get their value from a committed dotenv file: "%s".', implode('", "', $vars)));
+
+                return 1;
+            }
+        }
+
+        $io->success('None of the given variables gets its value from a committed dotenv file.');
+
+        return 0;
     }
 
     private function getVariables(array $envFiles, ?string $nameFilter): array
@@ -209,7 +247,10 @@ final class DebugCommand extends Command
     private function loadValues(string $filePath): array
     {
         if (str_ends_with($filePath, '.php')) {
-            return include $filePath;
+            $values = include $filePath;
+            unset($values['SYMFONY_DOTENV_COMMITTED_VARS']);
+
+            return $values;
         }
 
         return (new Dotenv())->parse(file_get_contents($filePath));

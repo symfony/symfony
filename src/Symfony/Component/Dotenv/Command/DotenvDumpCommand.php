@@ -67,7 +67,7 @@ final class DotenvDumpCommand extends Command
         $envKey = $config['env_var_name'] ?? 'APP_ENV';
 
         if ($input->getOption('empty')) {
-            $vars = [$envKey => $env];
+            $vars = [$envKey => $env, 'SYMFONY_DOTENV_COMMITTED_VARS' => ''];
         } else {
             $vars = $this->loadEnv($dotenvPath, $env, $config);
             $env = $vars[$envKey];
@@ -113,16 +113,19 @@ final class DotenvDumpCommand extends Command
         $dotenv = new Dotenv($envKey);
 
         $globalsBackup = [$_SERVER, $_ENV];
-        unset($_SERVER[$envKey]);
+        unset($_SERVER[$envKey], $_SERVER['SYMFONY_DOTENV_COMMITTED_VARS']);
         $_ENV = [$envKey => $env];
         $_SERVER['SYMFONY_DOTENV_VARS'] = implode(',', array_keys($_SERVER));
 
         try {
             $dotenv->loadEnv($dotenvPath, null, 'dev', $testEnvs);
+            $committedVars = $_ENV['SYMFONY_DOTENV_COMMITTED_VARS'] ?? '';
             unset($_ENV['SYMFONY_DOTENV_VARS']);
             unset($_ENV['SYMFONY_DOTENV_PATH']);
+            unset($_ENV['SYMFONY_DOTENV_COMMITTED_VARS']);
 
-            return $_ENV;
+            // tells Dotenv::bootEnv() which variables get their value from a committed file
+            return $_ENV + ['SYMFONY_DOTENV_COMMITTED_VARS' => $committedVars];
         } finally {
             [$_SERVER, $_ENV] = $globalsBackup;
         }

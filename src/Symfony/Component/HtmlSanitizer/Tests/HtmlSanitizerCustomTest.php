@@ -314,6 +314,20 @@ class HtmlSanitizerCustomTest extends TestCase
         );
     }
 
+    public function testSanitizeUnclosedFormattingElements()
+    {
+        $config = (new HtmlSanitizerConfig())->allowSafeElements();
+
+        $input = '<p>';
+        for ($i = 0; $i < 400; ++$i) {
+            $input .= '<b id='.$i.'>';
+        }
+        $input .= str_repeat('<p>x', 1000);
+
+        $this->assertLessThan(2 * \strlen($input), \strlen($this->sanitize($config, $input)));
+        $this->assertLessThan(2 * \strlen($input), \strlen((new HtmlSanitizer($config))->sanitizeFor('td', $input)));
+    }
+
     public function testSanitizeNullByte()
     {
         $this->assertSame('Null byte�', $this->sanitize(new HtmlSanitizerConfig(), "Null byte\0"));

@@ -38,6 +38,26 @@ class NativeParserTest extends TestCase
         $this->assertSame('DIV', $node->childNodes->item(0)->nodeName);
     }
 
+    public function testParseDoesNotCreateUnclosedFormattingElementsAgain()
+    {
+        $html = '<p>';
+        for ($i = 0; $i < 400; ++$i) {
+            $html .= '<b id='.$i.'>';
+        }
+
+        $node = (new NativeParser())->parse($html.str_repeat('<p>x', 1000));
+
+        $this->assertCount(400, $node->getElementsByTagName('b'));
+        $this->assertCount(1001, $node->getElementsByTagName('p'));
+    }
+
+    public function testParseKeepsFormattingElements()
+    {
+        $node = (new NativeParser())->parse('<p><B class="a"><i title="<b>x</b>">y</i></B> <A href="/"><u>z</u></a><textarea><b></textarea></p>');
+
+        $this->assertSame('<p><b class="a"><i title="<b>x</b>">y</i></b> <a href="/"><u>z</u></a><textarea>&lt;b&gt;</textarea></p>', $node->innerHTML);
+    }
+
     public function testParseIgnoresMetaCharset()
     {
         $node = (new NativeParser())->parse('<meta charset="Windows-1252"><p>§ü</p>');

@@ -111,14 +111,18 @@ final class GithubIssueTransport extends AbstractTransport
         }
 
         if (400 <= $statusCode) {
-            $errorMessage = \sprintf('Unable to create the GitHub issue (status code: %d): %s', $statusCode, $data['message'] ?? '');
+            $errorMessage = \sprintf('Unable to create the GitHub issue (status code: %d)%s', $statusCode, isset($data['message']) ? ": \"{$data['message']}\"" : '');
 
             if (422 === $statusCode && \is_array($data['errors'] ?? null)) {
-                $relatedFields = array_map(static fn ($error) => \is_array($error) ? \sprintf('"%s" (error code: %s)', $error['field'] ?? '', $error['code'] ?? '') : $error, $data['errors']);
+                $relatedFields = array_map(static fn ($error) => \is_array($error) ? \sprintf('"%s" (error code: "%s")', $error['field'] ?? '', $error['code'] ?? '') : $error, $data['errors']);
                 $errorMessage .= '. Related fields: '.implode(', ', $relatedFields);
             }
 
             throw new TransportException($errorMessage.'.', $response);
+        }
+
+        if (!\is_scalar($data['id'] ?? null)) {
+            throw new TransportException('Unable to create the GitHub issue: the response contains no issue id.', $response);
         }
 
         $sentMessage = new SentMessage($message, (string) $this);

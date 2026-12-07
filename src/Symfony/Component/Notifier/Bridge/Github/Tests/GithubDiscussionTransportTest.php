@@ -182,22 +182,13 @@ final class GithubDiscussionTransportTest extends TransportTestCase
     }
 
     #[DataProvider('errorProvider')]
-    public function testSendWithErrorResponseThrowsTransportException(int $statusCode, ?bool $hasErrors = false)
+    public function testSendWithErrorResponseThrowsTransportException(int $statusCode, string $errorMessage, string $body)
     {
-        $body = ['message' => 'Boom'];
-        if ($hasErrors) {
-            $body['errors'][] = $body;
-        }
-
-        $client = new MockHttpClient(new MockResponse(json_encode($body), ['http_code' => $statusCode]));
+        $client = new MockHttpClient(new MockResponse($body, ['http_code' => $statusCode]));
         $transport = $this->createTransport($client);
 
-        $expectedMessage = $hasErrors
-            ? 'Unable to create the GitHub discussion: "Boom".'
-            : "Unable to create the GitHub discussion (status code: {$statusCode}): \"Boom\".";
-
         $this->expectException(TransportException::class);
-        $this->expectExceptionMessageIs($expectedMessage);
+        $this->expectExceptionMessageIs($errorMessage);
 
         $options = new GithubDiscussionOptions()->repositoryId('Foo')->categoryId('Bar')->body('Baz');
         $transport->send(new ChatMessage('Qux', $options));
@@ -205,8 +196,10 @@ final class GithubDiscussionTransportTest extends TransportTestCase
 
     public static function errorProvider(): iterable
     {
-        yield [200, true];
-        yield [400];
+        yield [200, 'Unable to create the GitHub discussion: "Boom".', '{"errors":[{"message":"Boom"}]}'];
+        yield [200, 'Unable to create the GitHub discussion: the response contains no discussion id.', '{}'];
+        yield [400, 'Unable to create the GitHub discussion (status code: 400): "Boom".', '{"message":"Boom"}'];
+        yield [403, 'Unable to create the GitHub discussion (status code: 403): "Boom".', '{"message":"Boom"}'];
     }
 
     public function testSendWithForeignOptionsThrows()

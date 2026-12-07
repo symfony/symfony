@@ -116,6 +116,10 @@ final class GithubDiscussionTransport extends AbstractTransport
             throw new TransportException($errorMessage, $response);
         }
 
+        if (!\is_scalar($data['data']['createDiscussion']['discussion']['id'] ?? null)) {
+            throw new TransportException('Unable to create the GitHub discussion: the response contains no discussion id.', $response);
+        }
+
         $sentMessage = new SentMessage($message, (string) $this);
         $sentMessage->setMessageId($data['data']['createDiscussion']['discussion']['id']);
 

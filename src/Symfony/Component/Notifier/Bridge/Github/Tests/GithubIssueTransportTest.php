@@ -185,23 +185,13 @@ final class GithubIssueTransportTest extends TransportTestCase
     }
 
     #[DataProvider('errorProvider')]
-    public function testSendWithErrorResponseThrowsTransportException(int $statusCode, ?array $errors = [])
+    public function testSendWithErrorResponseThrowsTransportException(int $statusCode, string $errorMessage, string $body)
     {
-        $body = ['message' => 'Foo'];
-        if ($errors) {
-            $body['errors'] = $errors;
-        }
-
-        $client = new MockHttpClient(new MockResponse(json_encode($body), ['http_code' => $statusCode]));
+        $client = new MockHttpClient(new MockResponse($body, ['http_code' => $statusCode]));
         $transport = $this->createTransport($client);
 
-        $relatedFields = array_map(static fn ($error) => "\"{$error['field']}\" (error code: {$error['code']})", $errors);
-        $expectedMessage = $errors
-            ? "Unable to create the GitHub issue (status code: {$statusCode}): Foo. Related fields: ".implode(', ', $relatedFields).'.'
-            : "Unable to create the GitHub issue (status code: {$statusCode}): Foo.";
-
         $this->expectException(TransportException::class);
-        $this->expectExceptionMessageIs($expectedMessage);
+        $this->expectExceptionMessageIs($errorMessage);
 
         $options = new GithubIssueOptions()->repository('foo/bar');
         $transport->send(new ChatMessage('Baz', $options));
@@ -209,14 +199,23 @@ final class GithubIssueTransportTest extends TransportTestCase
 
     public static function errorProvider(): iterable
     {
-        yield 'Bad Request.' => [400];
-        yield 'Unauthorized.' => [401];
-        yield 'Forbidden.' => [403];
-        yield 'Resource not found.' => [404];
-        yield 'Issues are disabled in the repository.' => [410];
-        yield 'Validation failed, or the endpoint has been spammed.' => [422];
-        yield 'Validation failed with multiple errors.' => [422, [['value' => 1, 'resource' => 'Issue', 'field' => 'type', 'code' => 'invalid']]];
-        yield 'Service unavailable.' => [503];
+        yield [
+            400,
+            'Unable to create the GitHub issue (status code: 400).',
+            '{}',
+        ];
+
+        yield [
+            400,
+            'Unable to create the GitHub issue (status code: 400): "Boom".',
+            '{"message":"Boom"}',
+        ];
+
+        yield [
+            422,
+            'Unable to create the GitHub issue (status code: 422): "Boom". Related fields: "type" (error code: "invalid").',
+            '{"message":"Boom","errors":[{"value":1,"resource":"Issue","field":"type","code":"invalid"}]}',
+        ];
     }
 
     #[DataProvider('invalidRepositoryProvider')]

@@ -80,14 +80,22 @@ trait CompiledUrlMatcherTrait
     private function doMatch(string $pathinfo, array &$allow = [], array &$allowSchemes = [], array &$trailingSlashSchemes = []): array
     {
         $allow = $allowSchemes = $trailingSlashSchemes = [];
-        $pathinfo = '' === ($pathinfo = rawurldecode($pathinfo)) ? '/' : $pathinfo;
+        if (str_contains($pathinfo, '%')) {
+            $pathinfo = rawurldecode($pathinfo);
+        }
+
+        $pathinfo = '' === $pathinfo ? '/' : $pathinfo;
 
         // browsers resolve "." and ".." segments before sending a request, and URLs that contain them cannot be generated
         if (str_contains($pathinfo, '/.') && preg_match('#/\.\.?(?:/|$)#D', $pathinfo)) {
             return [];
         }
 
-        $trimmedPathinfo = '' === ($trimmedPathinfo = rtrim($pathinfo, '/')) ? '/' : $trimmedPathinfo;
+        $trimmedPathinfo = $pathinfo;
+        if ('/' === $pathinfo[-1] && '' === ($trimmedPathinfo = rtrim($pathinfo, '/'))) {
+            $trimmedPathinfo = '/';
+        }
+
         $context = $this->context;
         $requestMethod = $canonicalMethod = $context->getMethod();
 

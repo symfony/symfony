@@ -47,7 +47,7 @@ class AmpHttpClientTest extends HttpClientTestCase
         $state = $multi->getValue($client);
         $handlePush = new \ReflectionMethod($state, 'handlePush');
         $handlePush->setAccessible(true);
-        $options = ['proxy' => null, 'bindto' => '0', 'local_cert' => null, 'local_pk' => null];
+        $options = HttpClientInterface::OPTIONS_DEFAULTS;
         $response = static function () {
             return class_exists(\Amp\DeferredFuture::class) ? (new \Amp\DeferredFuture())->getFuture() : (new \Amp\Deferred())->promise();
         };

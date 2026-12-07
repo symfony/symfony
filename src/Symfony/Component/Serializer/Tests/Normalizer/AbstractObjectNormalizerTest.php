@@ -998,6 +998,23 @@ class AbstractObjectNormalizerTest extends TestCase
     }
 
     /**
+     * @dataProvider provideNormalizersWritingCaseVariants
+     */
+    public function testDeserializationPathKeepsTheSpellingOfTheKey(AbstractObjectNormalizer $normalizer, array $keys)
+    {
+        $serializer = new Serializer([$normalizer]);
+
+        foreach ($keys as $key) {
+            try {
+                $serializer->denormalize([$key => ['name' => []]], OrderWithCustomerContext::class);
+                $this->fail();
+            } catch (NotNormalizableValueException $e) {
+                $this->assertSame($key.'.name', $e->getPath());
+            }
+        }
+    }
+
+    /**
      * @dataProvider provideNormalizersWritingOtherSpellingsOfName
      */
     public function testCallbacksApplyToOtherSpellingsOfTheAttribute(AbstractObjectNormalizer $normalizer, array $keys)

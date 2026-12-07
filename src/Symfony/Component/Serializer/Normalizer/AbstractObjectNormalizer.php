@@ -474,6 +474,8 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
 
             $declaredAttribute = $this->getAttributeForMetadata($resolvedClass, $attribute, $context);
             $attributeContext = $this->getAttributeDenormalizationContext($resolvedClass, $declaredAttribute, $context);
+            // errors report the key as it was sent
+            $attributeContext['deserialization_path'] = ($context['deserialization_path'] ?? false) ? $context['deserialization_path'].'.'.$attribute : $attribute;
 
             $types = $this->getTypes($resolvedClass, $attribute);
 

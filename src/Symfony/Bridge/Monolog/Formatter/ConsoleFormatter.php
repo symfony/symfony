@@ -161,23 +161,32 @@ class ConsoleFormatter implements FormatterInterface
 
     private function replacePlaceHolder(array $record): array
     {
-        $message = $record['message'] = self::escape($record['message']);
+        $message = $record['message'];
 
         if (!str_contains($message, '{')) {
+            $record['message'] = self::escape($message);
+
             return $record;
         }
 
-        $context = $record['context'];
-
-        $replacements = [];
-        foreach ($context as $k => $v) {
+        // NUL bytes delimit the placeholders matched in the raw message and are removed from the rest of it.
+        $replacements = ["\0" => ''];
+        $values = [];
+        foreach ($record['context'] as $k => $v) {
             // Remove quotes added by the dumper around string.
             $v = trim($this->dumpData($v, false), '"');
             $v = OutputFormatter::escape($v);
-            $replacements['{'.$k.'}'] = sprintf('<comment>%s</>', $v);
+            $replacements['{'.$k.'}'] = "\0".\count($values)."\0";
+            $values[] = sprintf('<comment>%s</>', $v);
         }
 
-        $record['message'] = strtr($message, $replacements);
+        $parts = explode("\0", strtr($message, $replacements));
+
+        foreach ($parts as $i => $part) {
+            $parts[$i] = $i % 2 ? $values[$part] : self::escape($part);
+        }
+
+        $record['message'] = implode('', $parts);
 
         return $record;
     }

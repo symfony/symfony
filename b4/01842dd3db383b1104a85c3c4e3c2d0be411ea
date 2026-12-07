@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T16:46:24Z
+
+I inlined `invalidJson()`. Creating the exception in a helper adds a frame to its stack trace, and its file and line then point to the helper.

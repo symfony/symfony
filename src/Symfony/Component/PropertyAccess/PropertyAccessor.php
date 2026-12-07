@@ -306,35 +306,41 @@ class PropertyAccessor implements PropertyAccessorInterface
             }
 
             if ($isIndex) {
-                $property = $this->unescapeWildcard($property);
-
-                // Create missing nested arrays on demand
-                if (($zval[self::VALUE] instanceof \ArrayAccess && !$zval[self::VALUE]->offsetExists($property))
-                    || (\is_array($zval[self::VALUE]) && !isset($zval[self::VALUE][$property]) && !\array_key_exists($property, $zval[self::VALUE]))
-                ) {
-                    if (!$ignoreInvalidIndices && !$isNullSafe) {
-                        if (!\is_array($zval[self::VALUE])) {
-                            if (!$zval[self::VALUE] instanceof \Traversable) {
-                                throw new NoSuchIndexException(\sprintf('Cannot read index "%s" while trying to traverse path "%s".', $property, (string) $propertyPath));
-                            }
-
-                            $zval[self::VALUE] = iterator_to_array($zval[self::VALUE]);
-                        }
-
-                        throw new NoSuchIndexException(\sprintf('Cannot read index "%s" while trying to traverse path "%s". Available indices are "%s".', $property, (string) $propertyPath, print_r(array_keys($zval[self::VALUE]), true)));
-                    }
-
-                    if ($i + 1 < $propertyPath->getLength()) {
-                        if (isset($zval[self::REF])) {
-                            $zval[self::VALUE][$property] = [];
-                            $zval[self::REF] = $zval[self::VALUE];
-                        } else {
-                            $zval[self::VALUE] = [$property => []];
-                        }
-                    }
+                if ($this->wildcardReads) {
+                    $property = $this->unescapeWildcard($property);
                 }
 
-                $zval = $this->readIndex($zval, $property);
+                if (\is_array($zval[self::VALUE]) && !isset($zval[self::REF]) && isset($zval[self::VALUE][$property])) {
+                    $zval = [self::VALUE => $zval[self::VALUE][$property]];
+                } else {
+                    // Create missing nested arrays on demand
+                    if (($zval[self::VALUE] instanceof \ArrayAccess && !$zval[self::VALUE]->offsetExists($property))
+                        || (\is_array($zval[self::VALUE]) && !isset($zval[self::VALUE][$property]) && !\array_key_exists($property, $zval[self::VALUE]))
+                    ) {
+                        if (!$ignoreInvalidIndices && !$isNullSafe) {
+                            if (!\is_array($zval[self::VALUE])) {
+                                if (!$zval[self::VALUE] instanceof \Traversable) {
+                                    throw new NoSuchIndexException(\sprintf('Cannot read index "%s" while trying to traverse path "%s".', $property, (string) $propertyPath));
+                                }
+
+                                $zval[self::VALUE] = iterator_to_array($zval[self::VALUE]);
+                            }
+
+                            throw new NoSuchIndexException(\sprintf('Cannot read index "%s" while trying to traverse path "%s". Available indices are "%s".', $property, (string) $propertyPath, print_r(array_keys($zval[self::VALUE]), true)));
+                        }
+
+                        if ($i + 1 < $propertyPath->getLength()) {
+                            if (isset($zval[self::REF])) {
+                                $zval[self::VALUE][$property] = [];
+                                $zval[self::REF] = $zval[self::VALUE];
+                            } else {
+                                $zval[self::VALUE] = [$property => []];
+                            }
+                        }
+                    }
+
+                    $zval = $this->readIndex($zval, $property);
+                }
             } elseif ($isNullSafe && !\is_object($zval[self::VALUE])) {
                 $zval[self::VALUE] = null;
             } else {

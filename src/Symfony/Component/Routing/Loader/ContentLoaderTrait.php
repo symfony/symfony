@@ -309,7 +309,7 @@ trait ContentLoaderTrait
     {
         foreach (['path', 'host'] as $key) {
             foreach ((array) ($config[$key] ?? []) as $pattern) {
-                if (preg_match('#\{!?'.$placeholder.'[}<?]#', $pattern)) {
+                if (preg_match('#\{!?'.$placeholder.'[}<?:]#', $pattern)) {
                     return true;
                 }
             }

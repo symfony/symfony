@@ -36,15 +36,25 @@ use Symfony\Component\Notifier\Message\ChatMessage;
 $chatMessage = new ChatMessage('Payment service unavailable');
 
 $options = new GitlabOptions()
-    ->setProjectId('acme/e-commerce')
-    ->setTitle('[Stripe] Payment service unavailable')
-    ->setDescription('The payment webhook failed three times in a row.')
-    ->setIssueType('incident')
-    ->setSeverity('critical')
-    ->setLabels('payment,stripe')
-    ->setAssigneeIds([456])
-    ->setConfidential(true)
-    ->setDueDate('2026-12-25');
+    ->projectId('acme/e-commerce')
+    ->title('[Stripe] Payment service unavailable')
+    ->assigneeId(456)
+    ->assigneeIds([456])
+    ->confidential(true)
+    ->createdAt('2026-12-24T00:00:00Z')
+    ->description('The payment webhook failed three times in a row.')
+    ->discussionToResolve('xyz')
+    ->dueDate('2026-12-25')
+    ->epicId(0)
+    ->iid('xyz')
+    ->issueType('incident')
+    ->labels('payment,stripe')
+    ->mergeRequestToResolveDiscussionsOf(0)
+    ->milestone('V2')
+    ->milestoneId(2)
+    ->severity('critical')
+    ->startDate('2026-12-25')
+    ->weight(999);
 
 $chatMessage->options($options);
 

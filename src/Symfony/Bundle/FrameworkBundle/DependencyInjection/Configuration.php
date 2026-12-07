@@ -416,6 +416,7 @@ class Configuration implements ConfigurationInterface
                             ->info('Maps HTTP status codes whose responses must not be profiled to regular expressions restricting each exclusion to matching path infos.')
                             ->example([404 => null, 400 => ['^/foo', '^/bar']])
                             ->performNoDeepMerging()
+                            ->useAttributeAsKey('code')
                             ->acceptAndWrap(['int', 'string'])
                             ->beforeNormalization()
                                 ->ifArray()
@@ -427,27 +428,22 @@ class Configuration implements ConfigurationInterface
                                         } elseif (null === $val || true === $val) {
                                             $map[$key] = [];
                                         } elseif (false !== $val) {
-                                            $map[$key] = $val;
+                                            $map[$key] = \is_array($val) ? array_values($val) : $val;
+                                        }
+                                    }
+
+                                    foreach (array_keys($map) as $code) {
+                                        if (!\is_int($code) || 100 > $code || 599 < $code) {
+                                            throw new InvalidConfigurationException(\sprintf('The "excluded_http_codes" option only accepts HTTP status codes between 100 and 599, "%s" given.', $code));
                                         }
                                     }
 
                                     return $map;
                                 })
                             ->end()
-                            ->validate()
-                                ->always(static function ($v) {
-                                    foreach (array_keys($v) as $code) {
-                                        if (!\is_int($code) || 100 > $code || 599 < $code) {
-                                            throw new InvalidConfigurationException(\sprintf('The "excluded_http_codes" option only accepts HTTP status codes between 100 and 599, "%s" given.', $code));
-                                        }
-                                    }
-
-                                    return $v;
-                                })
-                            ->end()
                             ->arrayPrototype()
                                 ->info('Regular expressions matched against the url-decoded path info that restrict the exclusion of this status code. When empty, every response having that status code is excluded.')
-                                ->acceptAndWrap(['string'])
+                                ->acceptAndWrap(['string', 'bool'])
                                 ->scalarPrototype()->cannotBeEmpty()->end()
                                 ->validate()
                                     ->ifTrue(static fn ($v) => $v && false === @preg_match('{('.implode('|', $v).')}', ''))

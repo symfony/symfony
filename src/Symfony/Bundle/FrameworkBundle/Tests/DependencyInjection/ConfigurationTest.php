@@ -82,6 +82,16 @@ class ConfigurationTest extends TestCase
         $this->assertSame([404 => ['^/foo']], $config['profiler']['excluded_http_codes']);
     }
 
+    public function testProfilerExcludedHttpCodesDoNotReadTheStatusCodeFromThePaths()
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [[
+            'profiler' => ['excluded_http_codes' => [404 => ['code' => '^/foo']]],
+        ]]);
+
+        $this->assertSame([404], array_keys($config['profiler']['excluded_http_codes']));
+        $this->assertSame(['^/foo'], array_values($config['profiler']['excluded_http_codes'][404]));
+    }
+
     public function testProfilerExcludedHttpCodesSkipsCodesDisabledWithFalse()
     {
         $config = (new Processor())->processConfiguration(new Configuration(), [[
@@ -123,6 +133,7 @@ class ConfigurationTest extends TestCase
 
     public static function provideOutOfRangeHttpCodes(): iterable
     {
+        yield 'zero' => [0, 'only accepts HTTP status codes between 100 and 599, "0" given'];
         yield 'below the lower bound' => [99, 'only accepts HTTP status codes between 100 and 599, "99" given'];
         yield 'above the upper bound' => [600, 'only accepts HTTP status codes between 100 and 599, "600" given'];
         yield 'negative' => [-1, 'only accepts HTTP status codes between 100 and 599, "-1" given'];

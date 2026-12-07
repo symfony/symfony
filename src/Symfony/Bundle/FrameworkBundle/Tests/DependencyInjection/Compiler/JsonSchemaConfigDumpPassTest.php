@@ -415,6 +415,118 @@ class JsonSchemaConfigDumpPassTest extends TestCase
 
     #[RequiresMethod(Validator::class, 'validate')]
     #[RequiresMethod(SchemaValidator::class, 'validate')]
+    public function testGeneratedSchemaAcceptsTheDocumentedShapesOfProfilerExcludedHttpCodes()
+    {
+        $schemaFile = $this->tempDir.'/profiler_excluded_http_codes_schema.json';
+        $container = new ContainerBuilder();
+        $container->setParameter('kernel.debug', true);
+
+        (new JsonSchemaConfigDumpPass($schemaFile, new ExtensionConfigTrees([FrameworkBundle::class => ['all' => true]])))->process($container);
+
+        $validator = new SchemaValidator();
+
+        foreach ($this->validProfilerExcludedHttpCodesConfigs() as $name => $yaml) {
+            $this->assertSame([], $validator->validate(Yaml::parse($yaml), $schemaFile), $name);
+        }
+
+        foreach ($this->invalidProfilerExcludedHttpCodesConfigs() as $name => $yaml) {
+            $this->assertNotSame([], $validator->validate(Yaml::parse($yaml), $schemaFile), $name);
+        }
+    }
+
+    public static function validProfilerExcludedHttpCodesConfigs(): iterable
+    {
+        yield 'documented map' => <<<YAML
+            framework:
+                profiler:
+                    excluded_http_codes:
+                        404: ~
+                        400: ['^/foo', '^/bar']
+                        403: false
+                        405: true
+                        401: '^/baz'
+                        402: []
+            YAML;
+
+        yield 'bare status code' => <<<YAML
+            framework:
+                profiler:
+                    excluded_http_codes: 404
+            when@dev:
+                framework:
+                    profiler:
+                        excluded_http_codes: '404'
+            YAML;
+
+        yield 'list of status codes' => <<<YAML
+            framework:
+                profiler:
+                    excluded_http_codes: [404, 405]
+            when@dev:
+                framework:
+                    profiler:
+                        excluded_http_codes: ['404', '405']
+            YAML;
+
+        yield 'empty, null, and parameterized values' => <<<YAML
+            framework:
+                profiler:
+                    excluded_http_codes: [404, '%extra_code%']
+            when@dev:
+                framework:
+                    profiler:
+                        excluded_http_codes:
+                            404: '%env(PROFILER_EXCLUDED_PATTERN)%'
+                            400: ['%my_pattern%']
+            when@test:
+                framework:
+                    profiler:
+                        excluded_http_codes: ~
+            when@prod:
+                framework:
+                    profiler:
+                        excluded_http_codes: []
+            YAML;
+    }
+
+    public static function invalidProfilerExcludedHttpCodesConfigs(): iterable
+    {
+        yield 'status code mapped to another status code' => <<<YAML
+            framework:
+                profiler:
+                    excluded_http_codes:
+                        404: 500
+            YAML;
+
+        yield 'list of booleans' => <<<YAML
+            framework:
+                profiler:
+                    excluded_http_codes: [true]
+            YAML;
+
+        yield 'list of pattern lists without status codes' => <<<YAML
+            framework:
+                profiler:
+                    excluded_http_codes: [['^/foo']]
+            YAML;
+
+        yield 'list of objects' => <<<YAML
+            framework:
+                profiler:
+                    excluded_http_codes:
+                        - { code: 404 }
+            YAML;
+
+        yield 'status code mapped to a non-scalar pattern' => <<<YAML
+            framework:
+                profiler:
+                    excluded_http_codes:
+                        404: { pattern: ['^/foo'] }
+            YAML;
+    }
+
+    #[RequiresMethod(Validator::class, 'validate')]
+    #[RequiresMethod(SchemaValidator::class, 'validate')]
     public function testGeneratedSchemaAcceptsAListOfTheScalarsWrappedIntoAListByAcceptAndWrap()
     {
         $schemaFile = $this->tempDir.'/wrapped_scalars_schema.json';

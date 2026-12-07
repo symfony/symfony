@@ -410,7 +410,7 @@ abstract class AttributeClassLoader implements LoaderInterface
         foreach ($attributes as $attribute) {
             $redirects[] = $redirect = $attribute->newInstance();
 
-            if (preg_match('#\{!?route[}<?]#', $redirect->path)) {
+            if (preg_match('#\{!?route[}<?:]#', $redirect->path)) {
                 throw new InvalidArgumentException(\sprintf('The path "%s" of the #[RedirectFrom] attribute on "%s" must not contain a "{route}" placeholder.', $redirect->path, $context));
             }
         }

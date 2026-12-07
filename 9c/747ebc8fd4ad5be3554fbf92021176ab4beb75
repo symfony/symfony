@@ -1,0 +1,119 @@
+---------------------------------------------------------------------------
+
+by phcorp at 2026-12-07T01:36:43Z
+
+I measured this on macOS arm64 with PHP 8.5.13 and 8.6.0 and revolt/event-loop `main` (93999a4). On 8.5 the fix works as described, but on 8.6 it turns the busy loop into a fatal error.
+
+CPU used over 3 s:
+
+| Case | 8.5 base | 8.5 PR | 8.6 base | 8.6 PR |
+|---|---|---|---|---|
+| STDIN a pipe at EOF | 1.99 s, 3.01 s | 0.00 s, 0.00 s | 3.00 s, 3.01 s | fatal error |
+| Terminal closed, `SIGHUP` ignored | 2.91 s, 3.02 s | 0.00 s, 0.00 s | 3.00 s, 3.03 s | fatal error |
+| `echo -n \| php lost.php` in a terminal | 2.47 s | 0.00 s | 2.38 s | fatal error, exit 255 |
+
+Once the STDIN watcher is cancelled, the loop of an idle TUI holds only the `SIGWINCH` callback and no timer. Both Revolt drivers then sleep with `\usleep(\PHP_INT_MAX)`, which PHP 8.6 rejects:
+
+```
+PHP Fatal error:  Uncaught ValueError: usleep(): Argument #1 ($microseconds) must be between 0 and 4294967295 in .../revolt/event-loop/src/EventLoop/Driver/IoPollDriver.php:332
+#0 .../IoPollDriver.php(332): usleep(9223372036854775807)
+#1 .../IoPollDriver.php(159): Revolt\EventLoop\Driver\IoPollDriver->poll(NULL)
+```
+
+`StreamSelectDriver` fails the same way at line 313. The terminal is restored before the error is printed. I reported it to Revolt with a 5-line reproducer: revoltphp/event-loop#152. Capping the sleep there keeps the loop alive.
+
+The new test passes on 8.6 anyway: the fixture exits from its deferred callbacks before the loop ever goes idle. A test that lets the loop idle would catch it, for example one where the parent checks after a short wait that the child is still running and wrote nothing to STDERR, then terminates it.
+
+Everything else checked out:
+- the new test fails on 8.1 (`[stdin still watched]`) and passes with the fix, on both PHP versions;
+- the Tui suite passes with the fix, 2185 tests, on both;
+- on a pseudo-terminal in raw mode, `a`, Ctrl-D, `b` still reach `onInput` as `61 04 62`, so Ctrl-D is not mistaken for EOF.
+
+So this needs the Revolt fix first, or a raised `revolt/event-loop` requirement once one is released.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T08:47:44Z
+
+Thanks @phcorp for testing this on 8.6!
+
+There's a second case that revoltphp/event-loop#152 won't fix. Without pcntl, Terminal registers no SIGWINCH watcher. Once STDIN is dropped, an idle TUI has nothing left in the loop. `Tui::run()` then throws Revolt's "Event loop terminated without resuming the current suspension" error.
+
+Both errors come from the loop going idle. Should we keep the loop alive with a long timer while STDIN is gone, or should `run()` return instead? WDYT @ineersa?
+
+---------------------------------------------------------------------------
+
+by ineersa at 2026-12-07T13:58:58Z
+
+Thanks @nicolas-grekas , and thanks @phcorp for catching the 8.6 failure and reporting it to Revolt.
+
+I'd keep the loop alive with a long timer while STDIN is gone.
+
+- It covers both cases with one change: the `usleep(PHP_INT_MAX)` error on 8.6, and the empty loop without pcntl. Neither then depends on a Revolt release.
+- It keeps this as a CPU fix. Returning from `run()` at EOF changes what a TUI started on a pipe does: it would end at once, also for applications that only display progress and never read input.
+- The component's own tests rely on a TUI running with a closed input. [`exit_during_run.php`](https://github.com/symfony/symfony/blob/efaf900a60a130105651973d44faa18fb6efc1cb/src/Symfony/Component/Tui/Tests/Fixtures/exit_during_run.php#L25-L41) calls `run()` and exits from a callback delayed by 50 ms, and [`runFixture()`](https://github.com/symfony/symfony/blob/efaf900a60a130105651973d44faa18fb6efc1cb/src/Symfony/Component/Tui/Tests/TuiTest.php#L712-L717) starts it with STDIN as a pipe. If `run()` returned at EOF, the fixture would reach `[run returned]` before its callback runs.
+
+If that works, I can add the timer.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T14:15:54Z
+
+Yes, works for me.
+
+---------------------------------------------------------------------------
+
+by ineersa at 2026-12-07T15:56:39Z
+
+Added in three commits:
+
+- When the STDIN watcher is cancelled at EOF, `Terminal` registers a repeating 60 s timer that does nothing, and `stop()` cancels it. The loop then always has something to wait for.
+- `testKeepsRunningOnceStdinIsGone` lets the loop go idle, as @phcorp suggested: the parent waits, checks that the child is still running and wrote nothing to STDERR, then terminates it. A second test checks that `stop()` leaves no callback behind.
+
+Both failures reproduce without the timer and pass with it:
+
+| | before | after |
+|---|---|---|
+| PHP 8.6.0 with pcntl | `ValueError` from `usleep()` | passes |
+| PHP 8.6.0 without pcntl | "Event loop terminated without resuming the current suspension" | passes |
+| PHP 8.5.12 without pcntl | same | passes |
+
+On 8.6 this ran in the official Docker image with `IoPollDriver` and `StreamSelectDriver`; I had no ext-uv build for 8.6. CPU on a STDIN at EOF stays at zero.
+
+---------------------------------------------------------------------------
+
+by phcorp at 2026-12-07T16:15:00Z
+
+I checked a4da12547d on macOS arm64 with revolt/event-loop `main` (93999a4, without revoltphp/event-loop#153), and in the official Docker images for the cases without pcntl. Each case ran twice, alternating with the base and with 9e8a54d8ae.
+
+CPU used over 3 s:
+
+| Case | base | 9e8a54d8ae | a4da12547d |
+|---|---|---|---|
+| 8.5.13, pcntl, STDIN a pipe at EOF | 3.01 s, 2.97 s | 0.00 s | 0.00 s |
+| 8.5.13, pcntl, terminal closed, `SIGHUP` ignored | 3.02 s, 3.00 s | 0.00 s | 0.00 s |
+| 8.6.0, pcntl, pipe at EOF (StreamSelect and IoPoll) | 3.00–3.02 s | `ValueError` from `usleep()` | 0.00 s |
+| 8.6.0, pcntl, terminal closed (StreamSelect and IoPoll) | 3.00–3.03 s | `ValueError` from `usleep()` | 0.00 s |
+| 8.5.13 and 8.6.0 without pcntl, pipe at EOF | about 3 s | "Event loop terminated without resuming the current suspension" | 0.02 s, including startup |
+
+In every a4da12547d case the TUI stayed alive until it was killed and wrote nothing to STDERR.
+
+Also checked:
+- **Stopping after STDIN is gone:** an application timer that calls `$tui->stop()` 1 s later makes `run()` return after 1.0 s with no callback left. That holds on 8.5 and 8.6 and with both drivers.
+- **Input in a real terminal:** keys still arrive. `a`, Ctrl+D and `b` give `61 04 62`.
+- **Tests:**
+  - The suite passes, 2187 tests on 8.5 and 8.6.
+  - `testStopsWatchingStdinOnceItReachedEof` fails on the base.
+  - `testKeepsRunningOnceStdinIsGone` fails on 9e8a54d8ae on 8.6 with pcntl.
+  - In the 8.5 image without pcntl, both it and `testLeavesNoCallbackBehindOnceStoppedAfterStdinReachedEof` fail on 9e8a54d8ae. The 8.6 image has no mbstring, so I couldn't run PHPUnit there.
+  - Removing the `cancel()` of the timer in `stop()` makes `testLeavesNoCallbackBehindOnceStoppedAfterStdinReachedEof` fail.
+
+One optional nit: with pcntl, the `[kept alive]` assertion is also satisfied by the `SIGWINCH` watcher. If the `repeat()` is removed, the three tests still pass on 8.5 with pcntl; only 8.6 notices. Checking for a `CallbackType::Repeat` among the identifiers would make the fixture test the timer itself.
+
+LGTM.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T16:27:12Z
+
+Thanks @ineersa, and @phcorp for testing! I pushed one change to the new TuiTest case. It no longer requires an empty STDERR. On Windows, Terminal runs `stty size 2>/dev/null` through cmd.exe, which prints "The system cannot find the path specified." and failed the minimal-exts job. Both failures kill the process, so checking that it still runs is enough.

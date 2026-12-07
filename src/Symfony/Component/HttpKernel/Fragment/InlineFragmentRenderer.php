@@ -113,7 +113,8 @@ class InlineFragmentRenderer extends RoutableFragmentRenderer
         unset($server['HTTP_IF_MODIFIED_SINCE']);
         unset($server['HTTP_IF_NONE_MATCH']);
 
-        $subRequest = Request::create($uri, 'get', [], $cookies, [], $server);
+        // an empty content keeps the sub-request from reading the body of the main request from php://input
+        $subRequest = Request::create($uri, 'get', [], $cookies, [], $server, '');
         if ($request->headers->has('Surrogate-Capability')) {
             $subRequest->headers->set('Surrogate-Capability', $request->headers->get('Surrogate-Capability'));
         }

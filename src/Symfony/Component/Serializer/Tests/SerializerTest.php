@@ -1630,6 +1630,75 @@ class SerializerTest extends TestCase
         $this->assertSame($nameConverter->cacheKeys[0], $nameConverter->cacheKeys[1]);
     }
 
+    public function testPartialDenormalizationStopsOnceEnoughErrorsAreCollectedForVariadicParameter()
+    {
+        $itemDenormalizer = new class implements DenormalizerInterface {
+            public int $calls = 0;
+
+            public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
+            {
+                ++$this->calls;
+
+                throw NotNormalizableValueException::createForUnexpectedDataType('Invalid item.', $data, ['string'], $context['deserialization_path'] ?? null);
+            }
+
+            public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
+            {
+                return DummyWithVariadicParameter::class !== $type;
+            }
+
+            public function getSupportedTypes(?string $format): array
+            {
+                return ['*' => false];
+            }
+        };
+        $serializer = new Serializer([$itemDenormalizer, new ObjectNormalizer()]);
+
+        try {
+            $serializer->denormalize(['variadic' => array_fill(0, 10, 'a')], DummyWithVariadicParameter::class, null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+                '_max_collected_denormalization_errors' => 3,
+            ]);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', PartialDenormalizationException::class));
+        } catch (PartialDenormalizationException) {
+            $this->assertSame(3, $itemDenormalizer->calls);
+        }
+    }
+
+    public function testPartialDenormalizationStopsOnceEnoughErrorsAreCollectedForNestedObjects()
+    {
+        $data = ['value' => 'a'];
+        for ($i = 0; $i < 10; ++$i) {
+            $data = ['value' => 'a', 'child' => $data];
+        }
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, new ReflectionExtractor())]);
+
+        try {
+            $serializer->denormalize($data, NestedObjectDummy::class, null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+                '_max_collected_denormalization_errors' => 3,
+            ]);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', PartialDenormalizationException::class));
+        } catch (PartialDenormalizationException $e) {
+            $this->assertSame(['value', 'child.value', 'child.child.value'], array_map(static fn ($error) => $error->getPath(), $e->getErrors()));
+        }
+    }
+
+    public function testPartialDenormalizationStopsAfter50ErrorsByDefault()
+    {
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(null, null, null, new ReflectionExtractor())]);
+
+        try {
+            $serializer->denormalize(array_fill(0, 100, []), NestedObjectDummy::class.'[]', null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+            ]);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', PartialDenormalizationException::class));
+        } catch (PartialDenormalizationException $e) {
+            $this->assertCount(50, $e->getErrors());
+            $this->assertSame('[49].value', $e->getErrors()[49]->getPath());
+        }
+    }
+
     public function testGroupsOnClassSerialization()
     {
         $obj = new Fixtures\Attributes\GroupClassDummy();
@@ -1876,6 +1945,13 @@ class SerializerTest extends TestCase
 
         $this->assertSame('one', $object->item);
         $this->assertSame('final', $object->type); // Value set in the constructor; must not be changed during deserialization
+    }
+}
+
+class NestedObjectDummy
+{
+    public function __construct(public int $value, public ?NestedObjectDummy $child = null)
+    {
     }
 }
 

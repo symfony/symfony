@@ -50,6 +50,13 @@ class AuthenticatedVoterTest extends TestCase
             ['fully', ['IS_IMPERSONATOR'], VoterInterface::ACCESS_DENIED],
             ['remembered', ['IS_IMPERSONATOR'], VoterInterface::ACCESS_DENIED],
             ['impersonated', ['IS_IMPERSONATOR'], VoterInterface::ACCESS_GRANTED],
+
+            ['impersonated_by_remembered', ['IS_AUTHENTICATED_FULLY'], VoterInterface::ACCESS_DENIED],
+            ['impersonated_by_remembered', ['IS_AUTHENTICATED_REMEMBERED'], VoterInterface::ACCESS_GRANTED],
+            ['impersonated_by_remembered', ['IS_REMEMBERED'], VoterInterface::ACCESS_GRANTED],
+            ['impersonated_by_remembered', ['IS_IMPERSONATOR'], VoterInterface::ACCESS_GRANTED],
+            ['impersonated_by_fully', ['IS_AUTHENTICATED_FULLY'], VoterInterface::ACCESS_GRANTED],
+            ['impersonated_by_fully', ['IS_REMEMBERED'], VoterInterface::ACCESS_DENIED],
         ];
     }
 
@@ -136,6 +143,14 @@ class AuthenticatedVoterTest extends TestCase
 
         if ('remembered' === $authenticated) {
             return new RememberMeToken($user, 'foo', 'bar');
+        }
+
+        if ('impersonated_by_remembered' === $authenticated) {
+            return new SwitchUserToken($user, 'main', ['ROLE_USER'], $this->getToken('remembered'));
+        }
+
+        if ('impersonated_by_fully' === $authenticated) {
+            return new SwitchUserToken($user, 'main', ['ROLE_USER'], $this->getToken('fully'));
         }
 
         if ('impersonated' === $authenticated) {

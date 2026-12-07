@@ -13,6 +13,7 @@ namespace Symfony\Component\Security\Core\Authentication;
 
 use Symfony\Component\Security\Core\Authentication\Token\AnonymousToken;
 use Symfony\Component\Security\Core\Authentication\Token\RememberMeToken;
+use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 
 /**
@@ -46,6 +47,11 @@ class AuthenticationTrustResolver implements AuthenticationTrustResolverInterfac
      */
     public function isRememberMe(?TokenInterface $token = null)
     {
+        // an impersonation is only as trusted as the authentication of the impersonator
+        if ($token instanceof SwitchUserToken) {
+            $token = $token->getOriginalToken();
+        }
+
         return $token && $token instanceof RememberMeToken;
     }
 

@@ -13,6 +13,8 @@ CHANGELOG
  * Keep the numbers that a float cannot hold in `NumberType` and `MoneyType` when the `input` option is `string`; their normalized data is now a numeric string
  * Add `FormDataCollectorInterface::collectRenderingTrace()` to store the form theme blocks rendered for a view
  * Deprecate not implementing `collectRenderingTrace()` in a custom form data collector
+ * Add the `translation_locale` option to `FormType` to translate the error messages of a form in another locale than the one of the translator
+ * Add argument `$translationDomain` to `ViolationMapper`'s constructor
 
 8.2
 ---

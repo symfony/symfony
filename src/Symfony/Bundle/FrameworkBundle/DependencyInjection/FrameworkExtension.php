@@ -389,6 +389,7 @@ class FrameworkExtension extends Extension
             $container->setParameter('form.type_extension.csrf.field_name', $config['form']['csrf_protection']['field_name']);
             $container->setParameter('form.type_extension.csrf.field_attr', $config['form']['csrf_protection']['field_attr']);
             $container->setParameter('.form.type_extension.csrf.token_id', $config['form']['csrf_protection']['token_id']);
+            $container->getDefinition('twig.runtime.security_csrf')->replaceArgument(1, '%form.type_extension.csrf.field_attr%');
         } else {
             $container->setParameter('form.type_extension.csrf.enabled', false);
         }

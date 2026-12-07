@@ -43,7 +43,7 @@ final class PostFormRenderer
         return $html.'<button'.self::renderAttributes($escaper, ['type' => 'submit'] + $attr).'>'.$escaper->escape($label, 'html', null, true).'</button></form>';
     }
 
-    private static function renderAttributes(EscaperRuntime $escaper, array $attributes): string
+    public static function renderAttributes(EscaperRuntime $escaper, array $attributes): string
     {
         $html = '';
 

@@ -1600,6 +1600,23 @@ class JsonCrawlerTest extends TestCase
         $this->assertLessThanOrEqual(5 * \strlen($json), CountingStream::$bytesRead);
     }
 
+    public function testStreamIsNotScannedOnceForEachSegmentOfTheQuery()
+    {
+        CountingStream::$data = $json = str_repeat('{"a":', 200).json_encode(array_fill(0, 1000, [])).str_repeat('}', 200);
+        CountingStream::$bytesRead = 0;
+
+        stream_wrapper_register('jsonpath-counting', CountingStream::class);
+        try {
+            $result = (new JsonCrawler(fopen('jsonpath-counting://', 'r')))->find('$'.str_repeat('.a', 200).'[0]');
+        } finally {
+            stream_wrapper_unregister('jsonpath-counting');
+        }
+
+        $this->assertSame([[]], $result);
+        // 16 scans at most, one read of what they reduced the document to, and as many peeks with the JsonStreamer of 8.2
+        $this->assertLessThanOrEqual(40 * \strlen($json), CountingStream::$bytesRead);
+    }
+
     public function testAbsoluteQueriesInFilterKeepAtMostAsManyValuesAsTheDocument()
     {
         // commas inside a string are not values

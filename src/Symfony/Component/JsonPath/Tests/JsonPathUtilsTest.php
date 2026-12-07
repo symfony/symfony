@@ -223,6 +223,26 @@ class JsonPathUtilsTest extends TestCase
         ], $reduced['tokens']);
     }
 
+    public function testReducesByAtMost16Tokens()
+    {
+        $resource = fopen('php://memory', 'r+');
+        fwrite($resource, str_repeat('{"a":', 20).'[1,2]'.str_repeat('}', 20));
+        rewind($resource);
+
+        $reduced = JsonPathUtils::findSmallestDeserializableStringAndPath(
+            JsonPathTokenizer::tokenize(new JsonPath('$'.str_repeat('.a', 20).'[0]')),
+            $resource
+        );
+
+        fclose($resource);
+
+        $this->assertSame(str_repeat('{"a":', 4).'[1,2]'.str_repeat('}', 4), $reduced['json']);
+        $this->assertEquals([
+            ...array_fill(0, 4, new JsonPathToken(TokenType::Name, 'a')),
+            new JsonPathToken(TokenType::Bracket, '0'),
+        ], $reduced['tokens']);
+    }
+
     #[DataProvider('provideCommaSeparatedValues')]
     public function testParseCommaSeparatedValues(string $expr, array $expected)
     {

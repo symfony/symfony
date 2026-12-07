@@ -22,11 +22,10 @@ class ArrayLoader implements LoaderInterface
 {
     public function load(mixed $resource, string $locale, string $domain = 'messages'): MessageCatalogue
     {
-        $resource = $this->flatten($resource);
-        $catalogue = new MessageCatalogue($locale);
-        $catalogue->add($resource, $domain);
+        $messages = [];
+        $this->flatten($resource, '', $messages);
 
-        return $catalogue;
+        return new MessageCatalogue($locale, $messages ? [$domain => $messages] : []);
     }
 
     /**
@@ -37,21 +36,14 @@ class ArrayLoader implements LoaderInterface
      * Becomes:
      *   'key.key2.key3' => 'value'
      */
-    private function flatten(array $messages): array
+    private function flatten(array $messages, string $prefix, array &$result): void
     {
-        $result = [];
         foreach ($messages as $key => $value) {
             if (\is_array($value)) {
-                foreach ($this->flatten($value) as $k => $v) {
-                    if (null !== $v) {
-                        $result[$key.'.'.$k] = $v;
-                    }
-                }
+                $this->flatten($value, $prefix.$key.'.', $result);
             } elseif (null !== $value) {
-                $result[$key] = $value;
+                $result[$prefix.$key] = $value;
             }
         }
-
-        return $result;
     }
 }

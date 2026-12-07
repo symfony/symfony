@@ -1,0 +1,15 @@
+---------------------------------------------------------------------------
+
+by stof at 2026-12-07T15:40:47Z
+
+> Also skip sorting when the event has fewer than two priority buckets.
+
+This looks like a separate performance optimization. I would suggest to submit it separately (allowing to review the impact of each of them separately)
+
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-12-07T15:46:27Z
+
+Thanks, @stof. I removed the sorting change from #68920 and updated the description with benchmarks for the listener cache change alone. With ten eager listeners, it still saves 320 bytes per dispatcher and reduces first-dispatch time by 13.5% in the benchmark.
+
+I also benchmarked skipping the sort separately. It showed no gain with ten listeners at the same priority, and the two-priority case was about 5% slower. I’ll leave that change out for now.

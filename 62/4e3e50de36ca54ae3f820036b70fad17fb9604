@@ -1,0 +1,55 @@
+---------------------------------------------------------------------------
+
+by smnandre at 2026-11-15T03:23:46Z
+
+Thanks for working on this feature!
+
+I think this should be opt-in, though.
+
+Each downloaded package now needs two more requests (file listing + license), so a required file can take 3 requests instead of 1.
+
+This is most visible on a fresh `importmap:install` (CI, or deployments that don't commit `assets/vendor/`), where every package is downloaded.
+
+It also makes `importmap:install` depend on the `data.jsdelivr.com` API, where it previously only needed `cdn.jsdelivr.net`: a 503 or a rate limit on the listing API now makes the install fail, even though the package code itself was downloaded fine.
+
+As this is useful for some projects but not needed by most, could it be disabled by default and enabled through a config option?
+
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-11-16T05:40:12Z
+
+@smnandre thx for review, updated
+
+---------------------------------------------------------------------------
+
+by smnandre at 2026-12-06T02:06:20Z
+
+> FTR, the license files also end up in `public/assets/` after `asset-map:compile`. I think that's fine, but the docs should say it.
+
+Does it mean they are also versionned ? and cached ? (not that it would make a big number of files to be fair)
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-06T12:39:04Z
+
+@smnandre yes for names with an extension: `LICENSE.md` is compiled to `LICENSE-1I2uAGq.md`, like any other asset. A bare `LICENSE` has no extension, so it keeps its name, without digest. Caching is then up to the web server, as for any other file in `public/assets/`.
+
+@andreybolonin I pushed a shorter `info()` text: `config:dump-reference` prints it next to every other option. The details belong to the docs.
+
+---------------------------------------------------------------------------
+
+by smnandre at 2026-12-06T20:38:54Z
+
+> yes for names with an extension: LICENSE.md is compiled to LICENSE-1I2uAGq.md, like any other asset. A bare LICENSE has no extension, so it keeps its name, without digest.
+
+Hmm, that's what I thought.
+
+The problem I see is: who's going to look for these files or link to them? For people to find them, they need to be referenced somewhere, right ?
+
+So maybe when this PR is merged, we should  mention in the docs how to exclude them from AssetMapper ?
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T09:27:42Z
+
+These files are mainly for the project itself. A build step or an SBOM tool can read them in `assets/vendor/<package>/`, which is what #54177 asks for. In `public/assets`, a bare `LICENSE` keeps its name, while `LICENSE.md` gets a digest like any other asset. An app that wants to show them can link them with `asset()`. Agreed for the docs, they should show how to exclude these files with `excluded_patterns`.

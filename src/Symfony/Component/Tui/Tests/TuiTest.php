@@ -347,6 +347,43 @@ class TuiTest extends TestCase
         return [new Tui(terminal: $terminal, committedRegions: $committedRegions), $screen];
     }
 
+    /**
+     * A committed-regions Tui on a 40x$rows non-virtual terminal that reports resizes like Terminal does on SIGWINCH.
+     * The Tui is started; the returned closure changes the size, delivers the signal, renders and returns the bytes of that frame.
+     *
+     * @return array{Tui, ScreenBuffer, callable(int $columns, int $rows): string}
+     */
+    private function createResizingTui(int $rows): array
+    {
+        $screen = new ScreenBuffer(40, $rows);
+        $size = (object) ['columns' => 40, 'rows' => $rows];
+        $written = '';
+        $terminal = $this->createStub(TerminalInterface::class);
+        $terminal->method('getEventDispatcher')->willReturn(new EventDispatcher());
+        $terminal->method('getColumns')->willReturnCallback(static fn (): int => $size->columns);
+        $terminal->method('getRows')->willReturnCallback(static fn (): int => $size->rows);
+        $terminal->method('isVirtual')->willReturn(false);
+        $terminal->method('write')->willReturnCallback(static function (string $data) use (&$written, $screen): void {
+            $written .= $data;
+            $screen->write($data);
+        });
+        $terminal->method('start')->willReturnCallback(static function (callable $onInput, callable $onResize) use (&$resize): void {
+            $resize = $onResize;
+        });
+        $tui = new Tui(terminal: $terminal, committedRegions: true);
+        $tui->start();
+
+        return [$tui, $screen, static function (int $columns, int $rows) use ($tui, &$written, $size, &$resize): string {
+            $size->columns = $columns;
+            $size->rows = $rows;
+            $written = '';
+            $resize();
+            $tui->processRender();
+
+            return $written;
+        }];
+    }
+
     public function testProcessRenderPassesWidgetRegionsToTheWriter()
     {
         $screen = new ScreenBuffer(40, 5);
@@ -771,35 +808,18 @@ class TuiTest extends TestCase
 
     public function testSameSizeResizeRepaintsTheScreenWithoutReplayingCommittedRows()
     {
-        $screen = new ScreenBuffer(40, 4);
-        $size = (object) ['columns' => 40, 'rows' => 4];
-        $written = '';
-        $terminal = $this->createStub(TerminalInterface::class);
-        $terminal->method('getEventDispatcher')->willReturn(new EventDispatcher());
-        $terminal->method('getColumns')->willReturnCallback(static fn (): int => $size->columns);
-        $terminal->method('getRows')->willReturnCallback(static fn (): int => $size->rows);
-        $terminal->method('isVirtual')->willReturn(false);
-        $terminal->method('write')->willReturnCallback(static function (string $data) use (&$written, $screen): void {
-            $written .= $data;
-            $screen->write($data);
-        });
-        $terminal->method('start')->willReturnCallback(static function (callable $onInput, callable $onResize) use (&$resize): void {
-            $resize = $onResize;
-        });
-        $tui = new Tui(terminal: $terminal, committedRegions: true);
+        [$tui, $screen, $resize] = $this->createResizingTui(4);
         for ($i = 1; $i <= 6; ++$i) {
             $tui->add((new TextWidget("m$i"))->finalize());
         }
         $tui->add(new TextWidget('footer'));
-        $tui->start();
+        $tui->requestRender();
         $tui->processRender();
         $this->assertSame(['m1', 'm2', 'm3'], $screen->getScrollback());
         $this->assertSame(['m4', 'm5', 'm6', 'footer'], array_map('rtrim', $screen->getLines()));
 
         // Nothing moved, so the rows on screen are written again where they are and the scrollback is left alone
-        $written = '';
-        $resize();
-        $tui->processRender();
+        $written = $resize(40, 4);
         $this->assertStringNotContainsString("\x1b[2J", $written);
         $this->assertStringNotContainsString("\x1b[3J", $written);
         $this->assertStringContainsString('m4', $written);
@@ -808,15 +828,43 @@ class TuiTest extends TestCase
         $this->assertSame(['m4', 'm5', 'm6', 'footer'], array_map('rtrim', $screen->getLines()));
 
         // A real size change still replays
-        foreach ([['columns' => 30], ['columns' => 40, 'rows' => 5]] as $change) {
-            $written = '';
-            foreach ($change as $dimension => $value) {
-                $size->{$dimension} = $value;
-            }
-            $resize();
-            $tui->processRender();
-            $this->assertStringContainsString("\x1b[2J\x1b[3J\x1b[H", $written);
+        $this->assertStringContainsString("\x1b[2J\x1b[3J\x1b[H", $resize(30, 4));
+        $this->assertStringContainsString("\x1b[2J\x1b[3J\x1b[H", $resize(40, 5));
+    }
+
+    #[DataProvider('framesOnAnUntrustedScreen')]
+    public function testSameSizeResizeErasesWhatLiesBelowTheFrame(int $messages, int $junkFromRow, array $frame)
+    {
+        [$tui, $screen, $resize] = $this->createResizingTui(12);
+        for ($i = 1; $i <= $messages; ++$i) {
+            $tui->add((new TextWidget("m$i"))->finalize());
         }
+        if ($messages > 0) {
+            $tui->add(new TextWidget('editor'));
+            $tui->add(new TextWidget('footer'));
+        }
+        $tui->requestRender();
+        $tui->processRender();
+
+        // The screen cannot be trusted: something else wrote over it and put the cursor back where the TUI keeps it
+        $junk = '';
+        for ($row = $junkFromRow; $row <= 12; ++$row) {
+            $junk .= "\x1b[{$row};1Hjunk row {$row}";
+        }
+        $screen->write($junk."\x1b[".max(1, \count($frame)).';1H');
+        $this->assertStringContainsString('junk row', implode("\n", $screen->getLines()));
+
+        $written = $resize(40, 12);
+        $this->assertStringNotContainsString("\x1b[3J", $written);
+        $this->assertSame([], $screen->getScrollback());
+        $this->assertSame(array_pad($frame, 12, ''), array_map('rtrim', $screen->getLines()));
+    }
+
+    public static function framesOnAnUntrustedScreen(): iterable
+    {
+        yield 'frame shorter than the screen' => [3, 6, ['m1', 'm2', 'm3', 'editor', 'footer']];
+        yield 'frame as high as the screen' => [10, 1, ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'editor', 'footer']];
+        yield 'empty frame' => [0, 1, []];
     }
 
     public function testInputEventCanConsumeGlobalInputBeforeFocusedWidget()

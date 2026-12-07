@@ -283,7 +283,8 @@ final class ScreenWriter
         $columns = $this->terminal->getColumns();
         $liveCount = \count($lines) - $committed;
         $buffer = "\x1b[?2026h\x1b[?25l";
-        $screen = $this->screenStale ? [] : ($this->previousLines?->toArray() ?? []);
+        $stale = $this->screenStale;
+        $screen = $stale ? [] : ($this->previousLines?->toArray() ?? []);
         $this->screenStale = false;
 
         // A shortened prefix invalidates the old scrollback offset: replay it
@@ -338,6 +339,12 @@ final class ScreenWriter
             if (($screen[$row] ?? null) !== $line) {
                 $buffer .= $this->moveToRow($row)."\r\x1b[2K".$this->prepareLine($line);
             }
+        }
+        // Rows below a frame shorter than the screen are not ours either, but nothing else repaints them
+        if ($stale && $height < $rows) {
+            $buffer .= $height > 0
+                ? $this->moveToRow($height - 1)."\x1b[B\r\x1b[J\x1b[A"
+                : $this->moveToRow(0)."\r\x1b[J";
         }
         if (0 === $this->splitContentLineCount) {
             $buffer .= $this->moveToRow(0)."\r";

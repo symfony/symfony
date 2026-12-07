@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by shuvroroy at 2026-12-07T08:23:03Z
+
+> This fixes the missing case, but a mapped value still doesn't reach the variadic. With `public array $tags = ['a', 'b']` on the source and `string ...$tags` on the target, the mapper calls the constructor with `tags: ['a', 'b']`. PHP then collects `['tags' => ['a', 'b']]` and throws "Argument #2 must be of type string, array given". The Serializer spreads the array in this case, see `AbstractNormalizer::instantiateObject()`. Could you do the same here? And for a value that isn't an array, should we throw like the Serializer does? WDYT?
+
+Thanks, @nicolas-grekas. I agree with following the Serializer here. The mapper now spreads ['a', 'b'] into string ...$tags and throws a MappingException for a non-array value, including explicit null. When the source omits tags, the constructor receives an empty list. I updated the fixture to use string ...$tags and added regression tests for these cases.

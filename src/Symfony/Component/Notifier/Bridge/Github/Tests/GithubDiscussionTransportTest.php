@@ -18,6 +18,7 @@ use Symfony\Component\Notifier\Bridge\Github\GithubDiscussionOptions;
 use Symfony\Component\Notifier\Bridge\Github\GithubDiscussionTransport;
 use Symfony\Component\Notifier\Exception\InvalidArgumentException;
 use Symfony\Component\Notifier\Exception\TransportException;
+use Symfony\Component\Notifier\Exception\UnsupportedOptionsException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\DesktopMessage;
 use Symfony\Component\Notifier\Message\NullMessage;
@@ -25,6 +26,7 @@ use Symfony\Component\Notifier\Message\PushMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Notification\Notification;
 use Symfony\Component\Notifier\Test\TransportTestCase;
+use Symfony\Component\Notifier\Tests\Fixtures\TestOptions;
 use Symfony\Component\Notifier\Tests\Transport\DummyMessage;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -205,6 +207,16 @@ final class GithubDiscussionTransportTest extends TransportTestCase
     {
         yield [200, true];
         yield [400];
+    }
+
+    public function testSendWithForeignOptionsThrows()
+    {
+        $transport = $this->createTransport(new MockHttpClient());
+
+        $this->expectException(UnsupportedOptionsException::class);
+        $this->expectExceptionMessageIsOrContains(GithubDiscussionOptions::class);
+
+        $transport->send(new ChatMessage('F', new TestOptions(['icon_emoji' => ':fire:'])));
     }
 
     #[DataProvider('invalidMessageProvider')]

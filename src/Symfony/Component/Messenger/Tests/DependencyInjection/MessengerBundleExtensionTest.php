@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
+use Symfony\Bridge\Doctrine\SchemaListener\MessengerHistoryDoctrineSchemaListener;
 use Symfony\Bridge\Doctrine\SchemaListener\MessengerInboxDoctrineSchemaListener;
 use Symfony\Bridge\PhpUnit\ExpectUserDeprecationMessageTrait;
 use Symfony\Component\Config\FileLocator;
@@ -36,16 +37,19 @@ use Symfony\Component\Messenger\Bridge\AmazonSqs\Transport\AmazonSqsTransportFac
 use Symfony\Component\Messenger\Bridge\AmpSql\Transport\AmpSqlTransportFactory;
 use Symfony\Component\Messenger\Bridge\Amqp\Transport\AmqpTransportFactory;
 use Symfony\Component\Messenger\Bridge\Beanstalkd\Transport\BeanstalkdTransportFactory;
+use Symfony\Component\Messenger\Bridge\Doctrine\History\DoctrineHistoryStore;
 use Symfony\Component\Messenger\Bridge\Doctrine\Inbox\DoctrineInbox;
 use Symfony\Component\Messenger\Bridge\MongoDb\Transport\MongoDbTransportFactory;
 use Symfony\Component\Messenger\Bridge\Redis\Transport\RedisTransportFactory;
 use Symfony\Component\Messenger\DependencyInjection\MessengerPass;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Failure\FailedMessageRepository;
+use Symfony\Component\Messenger\History\HistoryStoreInterface;
 use Symfony\Component\Messenger\Message\RedispatchMessage;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\MessengerBundle;
 use Symfony\Component\Messenger\Middleware\FlowContextMiddleware;
+use Symfony\Component\Messenger\Middleware\HistoryMiddleware;
 use Symfony\Component\Messenger\Middleware\InboxMiddleware;
 use Symfony\Component\Messenger\Middleware\StackMiddleware;
 use Symfony\Component\Messenger\Stamp\MessageIdStamp;
@@ -902,6 +906,71 @@ class MessengerBundleExtensionTest extends TestCase
                 ],
             ]);
         });
+    }
+
+    public function testMessengerHistory()
+    {
+        $container = $this->createContainerFromFile('messenger_history');
+
+        $store = $container->getDefinition('messenger.history.store');
+        $this->assertSame(DoctrineHistoryStore::class, $store->getClass());
+        $this->assertEquals([new Reference('database_connection'), 'messenger_history', 2592000], $store->getArguments());
+        $this->assertSame('messenger.history.store', (string) $container->getAlias(HistoryStoreInterface::class));
+
+        $middleware = $container->getDefinition('messenger.middleware.history');
+        $this->assertSame(HistoryMiddleware::class, $middleware->getClass());
+        $this->assertEquals(new Reference('messenger.history.store'), $middleware->getArgument(0));
+        $this->assertSame(65536, $middleware->getArgument(2));
+
+        $this->assertTrue($container->hasDefinition('console.command.messenger_history_show'));
+        $this->assertTrue($container->hasDefinition('console.command.messenger_history_replay'));
+
+        // the history is written outside the middleware listed by the bus, which can open a database transaction
+        $middleware = array_column($container->getParameter('messenger.bus.default.middleware'), 'id');
+        $this->assertContains('history', $middleware);
+        $this->assertLessThan(array_search('send_message', $middleware, true), array_search('history', $middleware, true));
+    }
+
+    public function testMessengerHistoryOptions()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('messenger', [
+                'history' => ['connection' => 'audit', 'table_name' => 'handled_messages', 'retention' => 86400, 'max_size' => 1024],
+                'transports' => [
+                    'orders' => 'in-memory:///',
+                ],
+            ]);
+        });
+
+        $this->assertEquals([new Reference('doctrine.dbal.audit_connection'), 'handled_messages', 86400], $container->getDefinition('messenger.history.store')->getArguments());
+        $this->assertSame(1024, $container->getDefinition('messenger.middleware.history')->getArgument(2));
+    }
+
+    public function testMessengerHistoryDoctrineSchemaListener()
+    {
+        if (!class_exists(MessengerHistoryDoctrineSchemaListener::class)) {
+            $this->markTestSkipped('This test requires symfony/doctrine-bridge 8.3 or higher.');
+        }
+
+        $container = $this->createContainerFromFile('messenger_history');
+
+        $schemaListener = $container->getDefinition('messenger.history.doctrine_schema_listener');
+        $this->assertSame(MessengerHistoryDoctrineSchemaListener::class, $schemaListener->getClass());
+        $this->assertEquals([new Reference('messenger.history.store')], $schemaListener->getArguments());
+        $this->assertSame([['event' => 'postGenerateSchema']], $schemaListener->getTag('doctrine.event_listener'));
+    }
+
+    public function testMessengerWithoutHistory()
+    {
+        $container = $this->createContainerFromFile('messenger_inbox');
+
+        $this->assertFalse($container->hasDefinition('messenger.history.store'));
+        $this->assertFalse($container->hasAlias(HistoryStoreInterface::class));
+        $this->assertFalse($container->hasDefinition('messenger.middleware.history'));
+        $this->assertFalse($container->hasDefinition('messenger.history.doctrine_schema_listener'));
+        $this->assertFalse($container->hasDefinition('console.command.messenger_history_show'));
+        $this->assertFalse($container->hasDefinition('console.command.messenger_history_replay'));
+        $this->assertNotContains('history', array_column($container->getParameter('messenger.bus.default.middleware'), 'id'));
     }
 
     public function testMessengerWithoutInbox()

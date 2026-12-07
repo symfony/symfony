@@ -1,6 +1,12 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `HistoryMiddleware`, `HistoryStoreInterface`, the `history` option and the `messenger:history:show` and `messenger:history:replay` commands to record the messages that the workers handle, inspect them and dispatch them again
+ * Add the `#[ExcludeFromHistory]` attribute to keep the messages of a class out of the history
+
 8.2
 ---
 

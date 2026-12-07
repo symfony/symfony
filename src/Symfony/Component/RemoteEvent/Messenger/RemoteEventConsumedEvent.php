@@ -12,14 +12,13 @@
 namespace Symfony\Component\RemoteEvent\Messenger;
 
 use Symfony\Component\RemoteEvent\RemoteEvent;
-use Symfony\Contracts\EventDispatcher\Event;
 
 /**
  * Dispatched after a consumer processed a remote event.
  *
  * @author Oskar Stark <oskarstark@googlemail.com>
  */
-final class RemoteEventConsumedEvent extends Event
+final class RemoteEventConsumedEvent
 {
     public function __construct(
         private readonly string $type,

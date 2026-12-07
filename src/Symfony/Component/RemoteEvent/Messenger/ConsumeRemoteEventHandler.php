@@ -12,10 +12,10 @@
 namespace Symfony\Component\RemoteEvent\Messenger;
 
 use Psr\Container\ContainerInterface;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\RemoteEvent\Consumer\ConsumerInterface;
 use Symfony\Component\RemoteEvent\Exception\LogicException;
 use Symfony\Component\RemoteEvent\Exception\UnhandledRemoteEventException;
-use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * @author Fabien Potencier <fabien@symfony.com>

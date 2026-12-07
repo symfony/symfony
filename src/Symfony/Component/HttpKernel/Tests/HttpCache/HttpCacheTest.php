@@ -1561,6 +1561,35 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->assertTraceContains('store');
     }
 
+    public function testInvalidatesLocationOfRequestWithHeadersOnlyInTheHeaderBag()
+    {
+        $this->setNextResponse(200, [], 'Hello World', function ($request, $response) {
+            if ('POST' === $request->getMethod()) {
+                $response->setStatusCode(303);
+                $response->headers->set('Location', '/');
+            } else {
+                $response->headers->set('Cache-Control', 'public, max-age=500');
+            }
+        });
+
+        // without Forwarded in the trusted header set, the host of the request isn't forwarded in the server bag
+        Request::setTrustedProxies(['10.0.0.1'], Request::HEADER_X_FORWARDED_FOR);
+
+        try {
+            $this->request('GET', '/', [], [], false, ['Host' => 'example.com']);
+            $this->assertTraceContains('store');
+
+            $this->request('POST', '/helloworld', [], [], false, ['Host' => 'example.com']);
+            $this->assertTraceContains('invalidate');
+
+            $this->request('GET', '/', [], [], false, ['Host' => 'example.com']);
+            $this->assertHttpKernelIsCalled();
+            $this->assertTraceContains('stale');
+        } finally {
+            Request::setTrustedProxies([], -1);
+        }
+    }
+
     public function testServesFromCacheWhenHeadersMatch()
     {
         $count = 0;
@@ -1623,6 +1652,23 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->assertEquals(3, $this->response->headers->get('X-Response-Count'));
     }
 
+    public function testDoesNotServeResponsesThatVaryOnEverythingFromTheCache()
+    {
+        $this->setNextResponse(200, [], '', function ($request, $response) {
+            $response->setSharedMaxAge(10);
+            $response->setVary('*');
+            $response->setContent($request->getClientIp());
+        });
+
+        $this->request('GET', '/', ['REMOTE_ADDR' => '198.51.100.1']);
+        $this->assertSame('198.51.100.1', $this->response->getContent());
+
+        $this->request('GET', '/', ['REMOTE_ADDR' => '198.51.100.2']);
+        $this->assertHttpKernelIsCalled();
+        $this->assertTraceContains('miss');
+        $this->assertSame('198.51.100.2', $this->response->getContent());
+    }
+
     public function testShouldCatchExceptions()
     {
         $this->catchExceptions();
@@ -1683,6 +1729,42 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->assertEquals('Hello World! My name is Bobby.', $this->response->getContent());
 
         $this->assertEquals(100, $this->response->getTtl());
+    }
+
+    public function testEsiCacheSendsTheVaryOfEmbeddedResponses()
+    {
+        $responses = [
+            [
+                'status' => 200,
+                'body' => '<esi:include src="/foo" /> <esi:include src="/bar" />',
+                'headers' => [
+                    'Cache-Control' => 'public, s-maxage=300',
+                    'Vary' => 'Accept-Language',
+                    'Surrogate-Control' => 'content="ESI/1.0"',
+                ],
+            ],
+            [
+                'status' => 200,
+                'body' => 'Hello World!',
+                'headers' => ['Cache-Control' => 'public, s-maxage=300', 'Vary' => 'Cookie'],
+            ],
+            [
+                'status' => 200,
+                'body' => 'My name is Bobby.',
+                'headers' => ['Cache-Control' => 'public, s-maxage=300', 'Vary' => 'accept-language'],
+            ],
+        ];
+
+        $this->setNextResponses($responses);
+
+        $this->request('GET', '/', [], [], true);
+        $this->assertEquals('Hello World! My name is Bobby.', $this->response->getContent());
+        $this->assertSame(['Accept-Language', 'Cookie'], $this->response->getVary());
+
+        $this->request('GET', '/', [], [], true);
+        $this->assertTraceContains('fresh');
+        $this->assertEquals('Hello World! My name is Bobby.', $this->response->getContent());
+        $this->assertSame(['Accept-Language', 'Cookie'], $this->response->getVary());
     }
 
     public function testEsiCacheSendsTheLowestTtlForHeadRequests()
@@ -2169,6 +2251,29 @@ class HttpCacheTest extends HttpCacheTestCase
             ['for=10.0.0.2', 'for="10.0.0.2";host="localhost";proto=http, for="10.0.0.1"'],
             ['for=10.0.0.2, for=10.0.0.3', 'for="10.0.0.2";host="localhost";proto=http, for="10.0.0.3", for="10.0.0.1"'],
         ];
+    }
+
+    public function testEsiFragmentVaryingOnCookieIsNotSharedWhenHeadersAreOnlyInTheHeaderBag()
+    {
+        $this->setNextResponse(200, [], '', function ($request, $response) {
+            if ('/greeting' !== $request->getPathInfo()) {
+                $response->setContent('<esi:include src="/greeting" />');
+                $response->headers->set('Surrogate-Control', 'content="ESI/1.0"');
+
+                return;
+            }
+
+            $response->setContent('Hello '.$request->cookies->get('customer').' on '.$request->getHost());
+            $response->setPublic();
+            $response->setSharedMaxAge(600);
+            $response->setVary('Cookie');
+        });
+
+        $this->request('GET', '/', [], ['customer' => 'alice'], true, ['Host' => 'example.com', 'Cookie' => 'customer=alice']);
+        $this->assertSame('Hello alice on example.com', $this->response->getContent());
+
+        $this->request('GET', '/', [], ['customer' => 'bob'], true, ['Host' => 'example.com', 'Cookie' => 'customer=bob']);
+        $this->assertSame('Hello bob on example.com', $this->response->getContent());
     }
 
     public function testEsiCacheRemoveValidationHeadersIfEmbeddedResponses()

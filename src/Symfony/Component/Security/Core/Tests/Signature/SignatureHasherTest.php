@@ -11,9 +11,12 @@
 
 namespace Symfony\Component\Security\Core\Tests\Signature;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemInterface;
 use Psr\Cache\CacheItemPoolInterface;
+use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\PropertyAccess\PropertyAccess;
 use Symfony\Component\Security\Core\Signature\Exception\ExpiredSignatureException;
@@ -39,6 +42,27 @@ class SignatureHasherTest extends TestCase
 
         $this->expectException(ExpiredSignatureException::class);
         $hasher->verifySignatureHash($user, $expires, $hash);
+    }
+
+    #[Group('time-sensitive')]
+    #[TestWith([600, 601])]
+    #[TestWith([86400, 86401])]
+    #[TestWith([60, 600])]
+    public function testVerifySignatureHashCountsUsagesUntilTheSignatureExpires(int $validity, int $counterLifetime)
+    {
+        $user = new InMemoryUser('john', 'pa$$word');
+        $expires = ClockMock::time() + $validity;
+
+        // the counter is kept during the second the signature expires at, since the signature is still valid then, and at least for the configured lifetime
+        $item = $this->createMock(CacheItemInterface::class);
+        $item->expects($this->once())->method('expiresAfter')->with($counterLifetime);
+
+        $cache = $this->createMock(CacheItemPoolInterface::class);
+        $cache->method('getItem')->willReturn($item);
+        $cache->expects($this->once())->method('save')->with($item);
+
+        $hasher = new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], 's3cret', new ExpiredSignatureStorage($cache, 600), 1);
+        $hasher->verifySignatureHash($user, $expires, $hasher->computeSignatureHash($user, $expires));
     }
 }
 

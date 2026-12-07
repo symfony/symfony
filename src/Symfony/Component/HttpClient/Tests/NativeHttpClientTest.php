@@ -48,6 +48,11 @@ class NativeHttpClientTest extends HttpClientTestCase
         $this->markTestSkipped('NativeHttpClient doesn\'t support HTTP/2.');
     }
 
+    public function testHttp2PushVulcainWithOtherTlsOptions()
+    {
+        $this->markTestSkipped('NativeHttpClient doesn\'t support HTTP/2.');
+    }
+
     public function testHttp2PushVulcainWithUnusedResponse()
     {
         $this->markTestSkipped('NativeHttpClient doesn\'t support HTTP/2.');

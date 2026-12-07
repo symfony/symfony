@@ -268,6 +268,40 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         $this->assertStringMatchesFormat($expected, implode("\n", $logger->logs));
     }
 
+    public function testHttp2PushVulcainWithOtherTlsOptions()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        self::startVulcain($client);
+        $logger = new TestLogger();
+        $client->setLogger($logger);
+
+        $client->request('GET', 'https://127.0.0.1:3000/json', [
+            'headers' => [
+                'Preload' => '/documents/*/id',
+            ],
+        ])->toArray();
+
+        $requests = [
+            '/json/1' => ['verify_peer' => true],
+            '/json/2' => ['cafile' => __DIR__.'/Fixtures/tls/server.crt'],
+            '/json/3' => ['ciphers' => 'DEFAULT'],
+        ];
+
+        foreach ($requests as $path => $options) {
+            try {
+                $client->request('GET', 'https://127.0.0.1:3000'.$path, $options)->getStatusCode();
+            } catch (TransportException $e) {
+            }
+        }
+
+        $client->reset();
+
+        foreach ($requests as $path => $options) {
+            $this->assertNotContains('Accepting pushed response: "GET https://127.0.0.1:3000'.$path.'"', $logger->logs);
+            $this->assertContains('Request: "GET https://127.0.0.1:3000'.$path.'"', $logger->logs);
+        }
+    }
+
     public function testPause()
     {
         $client = $this->getHttpClient(__FUNCTION__);

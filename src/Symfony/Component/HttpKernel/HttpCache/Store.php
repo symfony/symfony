@@ -188,6 +188,12 @@ class Store implements StoreInterface
     public function write(Request $request, Response $response): string
     {
         $key = $this->getCacheKey($request);
+
+        // A response that varies on "*" never matches another request, so no entry is written
+        if (\in_array('*', $response->getVary(), true)) {
+            return $key;
+        }
+
         $storedEnv = $this->persistRequest($request);
 
         if ($response->headers->has('X-Body-File')) {
@@ -295,6 +301,11 @@ class Store implements StoreInterface
         }
 
         foreach (preg_split('/[\s,]+/', $vary) as $header) {
+            // "Vary: *" always fails to match, see RFC 9111, section 4.1
+            if ('*' === $header) {
+                return false;
+            }
+
             $key = str_replace('_', '-', strtolower($header));
             $v1 = $env1[$key] ?? null;
             $v2 = $env2[$key] ?? null;

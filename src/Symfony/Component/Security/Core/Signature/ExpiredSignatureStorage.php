@@ -35,16 +35,18 @@ final class ExpiredSignatureStorage
     }
 
     /**
+     * @param int|null $lifetime The number of seconds to keep the counter for, when longer than the configured lifetime
+     *
      * @return int The number of usages once this one is accounted for
      */
-    public function incrementUsages(string $hash): int
+    public function incrementUsages(string $hash, ?int $lifetime = null): int
     {
         $item = $this->cache->getItem(rawurlencode($hash));
         $usages = ($item->get() ?? 0) + 1;
 
         // a fetched item does not carry its expiration, it has to be set on every save
         $item->set($usages);
-        $item->expiresAfter($this->lifetime);
+        $item->expiresAfter(max($this->lifetime, $lifetime ?? 0));
         $this->cache->save($item);
 
         return $usages;

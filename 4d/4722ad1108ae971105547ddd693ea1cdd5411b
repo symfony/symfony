@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T12:17:17Z
+
+Thanks @prateekbhujel. I pushed a change to the test. It now uses the public `JsonSchemaDumper` instead of the internal pass of DependencyInjection, with one data set per case. `App\Entity\: {unknown: foo}` is valid, because such a map goes into `services`. So the unknown key case now puts the key next to `services`.

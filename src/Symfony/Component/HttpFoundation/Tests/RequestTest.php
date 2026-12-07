@@ -1772,6 +1772,10 @@ b'])]
         $request = new Request();
         $request->headers->set('Accept-Charset', 'ISO-8859-1,utf-8;q=0.7,*;q=0.7');
         $this->assertEquals(['ISO-8859-1', 'utf-8', '*'], $request->getCharsets());
+
+        $request = new Request();
+        $request->headers->set('Accept-Charset', 'utf-8, ISO-8859-1;q=0');
+        $this->assertEquals(['utf-8'], $request->getCharsets());
     }
 
     public function testGetEncodings()
@@ -1788,6 +1792,10 @@ b'])]
         $request = new Request();
         $request->headers->set('Accept-Encoding', 'gzip;q=0.4,deflate;q=0.9,compress;q=0.7');
         $this->assertEquals(['deflate', 'compress', 'gzip'], $request->getEncodings());
+
+        $request = new Request();
+        $request->headers->set('Accept-Encoding', 'gzip, identity;q=0');
+        $this->assertEquals(['gzip'], $request->getEncodings());
     }
 
     public function testGetAcceptableContentTypes()
@@ -1822,6 +1830,7 @@ b'])]
         yield 'Test irregular locale' => [['zh', 'cherokee'], 'zh, i-cherokee; q=0.6'];
         yield 'Test with variants, unicode extensions and private information' => [['pt_BR', 'hy_Latn_IT', 'zh_Hans_TW'], 'pt-BR-u-ca-gregory-nu-latn, hy-Latn-IT-arevela, zh-Hans-TW-fonapi-u-islamcal-x-AZE-derbend; q=0.6'];
         yield 'Test multiple regions' => [['en_US', 'en_CA', 'en_GB', 'en'], 'en-us, en-ca, en-gb, en'];
+        yield 'Test quality zero is not acceptable' => [['en'], 'fr;q=0, en'];
     }
 
     public function testGetAcceptHeadersReturnString()
@@ -3316,6 +3325,12 @@ b'])]
             'Text/HTML, Application/JSON',
             ['Text/HTML', 'Application/JSON'],
         ];
+
+        // Quality zero means not acceptable
+        yield 'quality zero excluded' => [
+            'text/html;q=0, application/json, text/plain;q=0.000',
+            ['application/json'],
+        ];
     }
 
     #[DataProvider('providePreferredFormatRfc9110')]
@@ -3462,6 +3477,13 @@ b'])]
         yield 'rss/atom feeds' => [
             'application/atom+xml;q=0.9, application/rss+xml;q=0.8',
             'atom',
+            'html',
+        ];
+
+        // Quality zero means not acceptable
+        yield 'json with quality zero returns default' => [
+            'application/json;q=0',
+            'html',
             'html',
         ];
     }

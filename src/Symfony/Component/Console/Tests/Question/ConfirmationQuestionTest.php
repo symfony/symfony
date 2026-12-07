@@ -29,6 +29,66 @@ class ConfirmationQuestionTest extends TestCase
         }
     }
 
+    public function testLocalizedConfirmationLabelsAndRegex()
+    {
+        $question = new ConfirmationQuestion('هل تريد المتابعة؟', false, '/^(?:نعم|ن)$/u', 'نعم', 'لا');
+
+        $this->assertSame('نعم', $question->getTrueLabel());
+        $this->assertSame('لا', $question->getFalseLabel());
+
+        $normalize = $question->getNormalizer();
+        $this->assertTrue($normalize('نعم'));
+        $this->assertTrue($normalize('ن'));
+        $this->assertFalse($normalize('لا'));
+        $this->assertFalse($normalize(''));
+    }
+
+    public function testLocalizedConfirmationPreservesTrueDefault()
+    {
+        $question = new ConfirmationQuestion('Continue?', true, '/^oui$/iu', 'oui', 'non');
+        $normalize = $question->getNormalizer();
+
+        $this->assertTrue($normalize(''));
+        $this->assertTrue($normalize('OUI'));
+        $this->assertFalse($normalize('non'));
+    }
+
+    public function testDefaultRegexMatchesCustomTrueLabel()
+    {
+        $question = new ConfirmationQuestion('Continue?', false, null, 'oui', 'non');
+        $normalize = $question->getNormalizer();
+
+        $this->assertTrue($normalize('oui'));
+        $this->assertTrue($normalize('OUI'));
+        $this->assertTrue($normalize('y'));
+        $this->assertTrue($normalize('yes'));
+        $this->assertTrue($normalize('YES'));
+        $this->assertFalse($normalize('non'));
+        $this->assertFalse($normalize('no'));
+        $this->assertFalse($normalize(''));
+
+        $question = new ConfirmationQuestion('Continue?', false, null, 'نعم', 'لا');
+        $normalize = $question->getNormalizer();
+
+        $this->assertTrue($normalize('نعم'));
+        $this->assertTrue($normalize('y'));
+        $this->assertTrue($normalize('yes'));
+        $this->assertFalse($normalize('لا'));
+
+        $question = new ConfirmationQuestion('Continue?', false, null, 'y/es');
+        $this->assertTrue(($question->getNormalizer())('y/es'));
+        $this->assertTrue(($question->getNormalizer())('yes'));
+    }
+
+    public function testExplicitRegexTakesPrecedenceOverTrueLabel()
+    {
+        $question = new ConfirmationQuestion('Continue?', false, '/^y/i', 'oui', 'non');
+        $normalize = $question->getNormalizer();
+
+        $this->assertTrue($normalize('yes'));
+        $this->assertFalse($normalize('oui'));
+    }
+
     public static function normalizerUsecases()
     {
         return [

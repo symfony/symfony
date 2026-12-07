@@ -12,8 +12,10 @@
 namespace Symfony\Component\RemoteEvent\Messenger;
 
 use Psr\Container\ContainerInterface;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\RemoteEvent\Consumer\ConsumerInterface;
 use Symfony\Component\RemoteEvent\Exception\LogicException;
+use Symfony\Component\RemoteEvent\Exception\UnhandledRemoteEventException;
 
 /**
  * @author Fabien Potencier <fabien@symfony.com>
@@ -22,6 +24,7 @@ class ConsumeRemoteEventHandler
 {
     public function __construct(
         private readonly ContainerInterface $consumers,
+        private readonly ?EventDispatcherInterface $dispatcher = null,
     ) {
     }
 
@@ -36,6 +39,14 @@ class ConsumeRemoteEventHandler
             throw new LogicException(\sprintf('The consumer "%s" for message of type "%s" must implement "%s".', get_debug_type($consumer), $message->getType(), ConsumerInterface::class));
         }
 
-        $consumer->consume($message->getEvent());
+        try {
+            $consumer->consume($message->getEvent());
+        } catch (UnhandledRemoteEventException $e) {
+            $this->dispatcher?->dispatch(new RemoteEventUnhandledEvent($message->getType(), $message->getEvent(), $e));
+
+            return;
+        }
+
+        $this->dispatcher?->dispatch(new RemoteEventConsumedEvent($message->getType(), $message->getEvent()));
     }
 }

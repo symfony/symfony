@@ -16,9 +16,11 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Kernel\AbstractKernel;
 use Symfony\Component\DependencyInjection\Kernel\KernelTrait;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\RemoteEvent\Messenger\ConsumeRemoteEventHandler;
 use Symfony\Component\RemoteEvent\Messenger\ConsumeRemoteEventMessage;
+use Symfony\Component\RemoteEvent\Messenger\RemoteEventConsumedEvent;
 use Symfony\Component\RemoteEvent\RemoteEvent;
 use Symfony\Component\RemoteEvent\RemoteEventBundle;
 use Symfony\Component\RemoteEvent\Tests\Fixtures\TestConsumer;
@@ -50,6 +52,23 @@ class RemoteEventBundleTest extends TestCase
         $handler(new ConsumeRemoteEventMessage('test', $event));
 
         $this->assertSame([$event], $container->get('test.consumer')->events);
+    }
+
+    public function testTheHandlerDispatchesThroughTheEventDispatcher()
+    {
+        $kernel = new TestRemoteEventKernel('test', true, $this->varDir);
+        $kernel->boot();
+        $container = $kernel->getContainer();
+
+        $consumed = [];
+        $container->get('event_dispatcher')->addListener(RemoteEventConsumedEvent::class, static function (RemoteEventConsumedEvent $event) use (&$consumed) {
+            $consumed[] = $event->getEvent();
+        });
+
+        $event = new RemoteEvent('name', 'id', ['payload']);
+        $container->get('test.remote_event.messenger.handler')(new ConsumeRemoteEventMessage('test', $event));
+
+        $this->assertSame([$event], $consumed);
     }
 
     public function testTheHandlerIsNotRegisteredWhenDisabled()
@@ -84,6 +103,7 @@ class TestRemoteEventKernel extends AbstractKernel
     {
         $container->services()
             ->set('test.consumer', TestConsumer::class)->autoconfigure()->public()
+            ->set('event_dispatcher', EventDispatcher::class)->public()
             ->alias('test.remote_event.messenger.handler', 'remote_event.messenger.handler')->public()
         ;
     }

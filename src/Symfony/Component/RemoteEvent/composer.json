@@ -21,7 +21,8 @@
     },
     "require-dev": {
         "symfony/config": "^7.4|^8.0",
-        "symfony/dependency-injection": "^8.1"
+        "symfony/dependency-injection": "^8.1",
+        "symfony/event-dispatcher": "^7.4|^8.0"
     },
     "conflict": {
         "symfony/dependency-injection": "<8.1"

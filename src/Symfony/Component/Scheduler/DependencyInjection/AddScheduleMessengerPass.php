@@ -11,10 +11,13 @@
 
 namespace Symfony\Component\Scheduler\DependencyInjection;
 
+use Doctrine\DBAL\Connection;
+use Symfony\Bridge\Doctrine\SchemaListener\SchedulerOneTimeTaskStoreSchemaListener;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Messenger\RunCommandMessage;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
+use Symfony\Component\DependencyInjection\Compiler\ServiceLocatorTagPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
@@ -25,8 +28,11 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Message\RedispatchMessage;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\StampInterface;
+use Symfony\Component\Messenger\Stamp\TransportNamesStamp;
 use Symfony\Component\Messenger\Transport\TransportInterface;
 use Symfony\Component\Scheduler\Messenger\ServiceCallMessage;
+use Symfony\Component\Scheduler\OneTimeTask\Store\DoctrineDbalStore;
+use Symfony\Component\Scheduler\OneTimeTask\Store\OneTimeTaskStoreInterface;
 use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\Schedule;
 
@@ -49,6 +55,10 @@ class AddScheduleMessengerPass implements CompilerPassInterface
         if ($container->hasDefinition('scheduler.messenger_transport_factory') && !$container->hasDefinition('messenger.transport_factory')) {
             if ($container->findTaggedServiceIds('scheduler.task') || $container->findTaggedServiceIds('scheduler.schedule_provider')) {
                 throw new LogicException('Scheduler support cannot be enabled as the Messenger component is not '.(interface_exists(MessageBusInterface::class) ? 'enabled.' : 'installed. Try running "composer require symfony/messenger".'));
+            }
+
+            if ($container->hasDefinition('scheduler.one_time_task.runner') || $container->findTaggedServiceIds('scheduler.one_time_task')) {
+                throw new LogicException('One-time tasks cannot be enabled as the Messenger component is not '.(interface_exists(MessageBusInterface::class) ? 'enabled.' : 'installed. Try running "composer require symfony/messenger".'));
             }
 
             // the scheduler only provides Messenger transports, there is nothing to register without it
@@ -89,6 +99,8 @@ class AddScheduleMessengerPass implements CompilerPassInterface
         $knownEnvs = $container->hasParameter('.container.known_envs') ? $container->getParameter('.container.known_envs') : [];
         $currentEnv = $container->hasParameter('kernel.environment') ? $container->getParameter('kernel.environment') : null;
 
+        $this->registerOneTimeTasks($container, $knownEnvs, $currentEnv);
+
         $tasksPerSchedule = [];
         foreach ($container->findTaggedServiceIds('scheduler.task') as $serviceId => $tags) {
             foreach ($tags as $tagAttributes) {
@@ -108,60 +120,7 @@ class AddScheduleMessengerPass implements CompilerPassInterface
                     }
                 }
 
-                $serviceDefinition = $container->getDefinition($serviceId);
-
-                $commandTags = $serviceDefinition->getTag('console.command');
-                $method = $tagAttributes['method'] ?? '__invoke';
-                $commandTag = array_find($commandTags, static fn ($tag) => $method === ($tag['method'] ?? '__invoke'));
-
-                // with no method-level #[AsCommand], the class-level command applies to all tasks
-                if (null === $commandTag && !array_any($commandTags, static fn ($tag) => isset($tag['method']))) {
-                    $commandTag = $commandTags[0] ?? null;
-                }
-
-                if (null !== $commandTag) {
-                    $r = $container->getReflectionClass($serviceDefinition->getClass());
-                    /** @var AsCommand|null $attribute */
-                    $attribute = ($r->getAttributes(AsCommand::class)[0] ?? null)?->newInstance();
-                    $prefix = '';
-
-                    // method-level names are relative to the class-level one, as in AddConsoleCommandPass
-                    if ('__invoke' !== $commandMethod = $commandTag['method'] ?? '__invoke') {
-                        $prefix = array_find($commandTags, static fn ($tag) => '__invoke' === ($tag['method'] ?? '__invoke'))['command'] ?? $attribute?->name ?? '';
-                        $prefix = explode('|', ltrim($prefix, '|'))[0];
-                        $attribute = $r->hasMethod($commandMethod) ? ($r->getMethod($commandMethod)->getAttributes(AsCommand::class)[0] ?? null)?->newInstance() : null;
-                    }
-
-                    $aliases = explode('|', $commandTag['command'] ?? $attribute?->name ?? '');
-                    if ('' !== $prefix) {
-                        $aliases = array_map(static fn (string $name) => '' === $name ? $name : $prefix.':'.$name, $aliases);
-                    }
-                    if ('' === $commandName = array_shift($aliases)) {
-                        $commandName = array_shift($aliases) ?? '';
-                    }
-                    // a name set in configure() or in the constructor is only known once the command is instantiated
-                    if ('' === $commandName) {
-                        throw new InvalidArgumentException(\sprintf('Tag "scheduler.task" on service "%s" cannot resolve the name of the command to run: add a "command" attribute to its "console.command" tag, or an #[AsCommand] attribute to "%s".', $serviceId, $serviceDefinition->getClass()));
-                    }
-                    if (\is_array($arguments = $tagAttributes['arguments'] ?? '')) {
-                        $input = (string) new ArrayInput(['command' => $commandName, ...$arguments]);
-                    } else {
-                        $input = $commandName.('' !== $arguments ? " $arguments" : '');
-                    }
-                    $message = new Definition(RunCommandMessage::class, [$input]);
-                } else {
-                    $r = $container->getReflectionClass($serviceDefinition->getClass(), false);
-
-                    if ($r && !$r->hasMethod($method) && !$r->hasMethod('__call')) {
-                        if (isset($tagAttributes['method'])) {
-                            throw new InvalidArgumentException(\sprintf('Invalid task service "%s": method "%s::%s()" does not exist.', $serviceId, $r->getName(), $method));
-                        }
-
-                        throw new InvalidArgumentException(\sprintf('Invalid task service "%s": class "%s" has no "__invoke()" method, and the task sets no "method" option. To dispatch a message on a schedule, return a "RecurringMessage" from a schedule provider instead.', $serviceId, $r->getName()));
-                    }
-
-                    $message = new Definition(ServiceCallMessage::class, [$serviceId, $method, (array) ($tagAttributes['arguments'] ?? [])]);
-                }
+                $message = $this->createTaskMessage($container, $serviceId, $tagAttributes, 'scheduler.task');
 
                 if ($stamps = (array) ($tagAttributes['stamps'] ?? [])) {
                     $message = new Definition(Envelope::class, [$message, $this->createStampDefinitions($container, $stamps, $serviceId)]);
@@ -265,6 +224,176 @@ class AddScheduleMessengerPass implements CompilerPassInterface
             ;
             $container->setDefinition('messenger.transport.'.$transportName, $transportDefinition);
         }
+    }
+
+    /**
+     * @param string[] $knownEnvs
+     */
+    private function registerOneTimeTasks(ContainerBuilder $container, array $knownEnvs, ?string $currentEnv): void
+    {
+        $taggedServices = $container->findTaggedServiceIds('scheduler.one_time_task');
+
+        if (!$container->hasDefinition('scheduler.one_time_task.runner')) {
+            if ($taggedServices) {
+                throw new LogicException(\sprintf('Service "%s" declares a one-time task but one-time tasks are not enabled: set the "scheduler.one_time_tasks" option to true.', array_key_first($taggedServices)));
+            }
+
+            return;
+        }
+
+        $config = $container->getParameter('.scheduler.one_time_tasks');
+
+        if (null !== $config['store']) {
+            $container->setAlias('scheduler.one_time_task.store', $config['store']);
+        } else {
+            $connectionId = null === $config['connection'] ? 'database_connection' : 'doctrine.dbal.'.$config['connection'].'_connection';
+
+            if (!class_exists(Connection::class) || !$container->has($connectionId)) {
+                if (null !== $config['connection']) {
+                    throw new LogicException(\sprintf('The "%s" Doctrine DBAL connection set in the "scheduler.one_time_tasks.connection" option does not exist.', $config['connection']));
+                }
+
+                throw new LogicException(\sprintf('One-time tasks need a store to remember the tasks that ran: set the "scheduler.one_time_tasks.store" option to the ID of a service implementing "%s", or configure a Doctrine DBAL connection to store them in a database table. Try running "composer require symfony/orm-pack".', OneTimeTaskStoreInterface::class));
+            }
+
+            $container->register('scheduler.one_time_task.store', DoctrineDbalStore::class)
+                ->setArguments([new Reference($connectionId), $config['table_name']]);
+
+            // DoctrineBundle knows nothing of this table: without the listener, a schema diff would drop it
+            if (class_exists(SchedulerOneTimeTaskStoreSchemaListener::class)) {
+                $container->register('scheduler.one_time_task.doctrine_schema_listener', SchedulerOneTimeTaskStoreSchemaListener::class)
+                    ->setArguments([new Reference('scheduler.one_time_task.store')])
+                    ->addTag('doctrine.event_listener', ['event' => 'postGenerateSchema']);
+            }
+        }
+
+        if (!$container->has('event_dispatcher')) {
+            $container->removeDefinition('scheduler.one_time_task.listener');
+        }
+
+        $tasks = [];
+        $taskServices = [];
+        $calledServices = [];
+
+        foreach ($taggedServices as $serviceId => $tags) {
+            foreach ($tags as $tagAttributes) {
+                $id = $tagAttributes['id'] ?? throw new InvalidArgumentException(\sprintf('Tag "scheduler.one_time_task" is missing attribute "id" on service "%s".', $serviceId));
+
+                if (!\is_string($id) || '' === $id || 190 < \strlen($id)) {
+                    throw new InvalidArgumentException(\sprintf('Invalid one-time task on service "%s": the "id" must be a non-empty string of 190 characters at most, got "%s".', $serviceId, \is_string($id) ? $id : get_debug_type($id)));
+                }
+
+                if ($envs = (array) ($tagAttributes['env'] ?? [])) {
+                    if ($knownEnvs && $unknownEnvs = array_diff($envs, $knownEnvs)) {
+                        $container->log($this, \sprintf('One-time task "%s" is restricted to environment(s) "%s", which are not among the known ones ("%s"); check for a typo.', $id, implode('", "', $unknownEnvs), implode('", "', $knownEnvs)));
+                    }
+
+                    if (null !== $currentEnv && !\in_array($currentEnv, $envs, true)) {
+                        continue;
+                    }
+                }
+
+                // an id identifies what an environment remembers: two tasks sharing one would run only one of them
+                if (isset($taskServices[$id])) {
+                    throw new InvalidArgumentException(\sprintf('One-time task "%s" is declared more than once, by service "%s" and by service "%s": give each task its own id.', $id, $taskServices[$id], $serviceId));
+                }
+
+                $message = $this->createTaskMessage($container, $serviceId, $tagAttributes, 'scheduler.one_time_task');
+
+                if (ServiceCallMessage::class === $message->getClass()) {
+                    $calledServices[$serviceId] = new Reference($serviceId);
+                }
+
+                $stamps = $this->createStampDefinitions($container, (array) ($tagAttributes['stamps'] ?? []), $serviceId);
+
+                if ($transports = array_values((array) ($tagAttributes['transports'] ?? $config['transports']))) {
+                    $stamps[] = new Definition(TransportNamesStamp::class, [$transports]);
+                }
+
+                if ($stamps) {
+                    $message = new Definition(Envelope::class, [$message, $stamps]);
+                }
+
+                $tasks[$id] = $message;
+                $taskServices[$id] = $serviceId;
+            }
+        }
+
+        $container->getDefinition('scheduler.one_time_task.runner')->replaceArgument(0, $tasks);
+
+        // the handler of service calls only locates the services of the recurring tasks
+        if ($calledServices && $container->hasDefinition('scheduler.messenger.service_call_message_handler')) {
+            foreach ($container->findTaggedServiceIds('scheduler.task') as $serviceId => $tags) {
+                $calledServices[$serviceId] ??= new Reference($serviceId);
+            }
+
+            $container->getDefinition('scheduler.messenger.service_call_message_handler')
+                ->replaceArgument(0, ServiceLocatorTagPass::register($container, $calledServices));
+        }
+    }
+
+    /**
+     * Creates the message that runs a task: a command when the service is one, a call to the service otherwise.
+     *
+     * @param array<string, mixed> $tagAttributes
+     */
+    private function createTaskMessage(ContainerBuilder $container, string $serviceId, array $tagAttributes, string $tagName): Definition
+    {
+        $serviceDefinition = $container->getDefinition($serviceId);
+
+        $commandTags = $serviceDefinition->getTag('console.command');
+        $method = $tagAttributes['method'] ?? '__invoke';
+        $commandTag = array_find($commandTags, static fn ($tag) => $method === ($tag['method'] ?? '__invoke'));
+
+        // with no method-level #[AsCommand], the class-level command applies to all tasks
+        if (null === $commandTag && !array_any($commandTags, static fn ($tag) => isset($tag['method']))) {
+            $commandTag = $commandTags[0] ?? null;
+        }
+
+        if (null !== $commandTag) {
+            $r = $container->getReflectionClass($serviceDefinition->getClass());
+            /** @var AsCommand|null $attribute */
+            $attribute = ($r->getAttributes(AsCommand::class)[0] ?? null)?->newInstance();
+            $prefix = '';
+
+            // method-level names are relative to the class-level one, as in AddConsoleCommandPass
+            if ('__invoke' !== $commandMethod = $commandTag['method'] ?? '__invoke') {
+                $prefix = array_find($commandTags, static fn ($tag) => '__invoke' === ($tag['method'] ?? '__invoke'))['command'] ?? $attribute?->name ?? '';
+                $prefix = explode('|', ltrim($prefix, '|'))[0];
+                $attribute = $r->hasMethod($commandMethod) ? ($r->getMethod($commandMethod)->getAttributes(AsCommand::class)[0] ?? null)?->newInstance() : null;
+            }
+
+            $aliases = explode('|', $commandTag['command'] ?? $attribute?->name ?? '');
+            if ('' !== $prefix) {
+                $aliases = array_map(static fn (string $name) => '' === $name ? $name : $prefix.':'.$name, $aliases);
+            }
+            if ('' === $commandName = array_shift($aliases)) {
+                $commandName = array_shift($aliases) ?? '';
+            }
+            // a name set in configure() or in the constructor is only known once the command is instantiated
+            if ('' === $commandName) {
+                throw new InvalidArgumentException(\sprintf('Tag "%s" on service "%s" cannot resolve the name of the command to run: add a "command" attribute to its "console.command" tag, or an #[AsCommand] attribute to "%s".', $tagName, $serviceId, $serviceDefinition->getClass()));
+            }
+            if (\is_array($arguments = $tagAttributes['arguments'] ?? '')) {
+                $input = (string) new ArrayInput(['command' => $commandName, ...$arguments]);
+            } else {
+                $input = $commandName.('' !== $arguments ? " $arguments" : '');
+            }
+
+            return new Definition(RunCommandMessage::class, [$input]);
+        }
+
+        $r = $container->getReflectionClass($serviceDefinition->getClass(), false);
+
+        if ($r && !$r->hasMethod($method) && !$r->hasMethod('__call')) {
+            if (isset($tagAttributes['method'])) {
+                throw new InvalidArgumentException(\sprintf('Invalid task service "%s": method "%s::%s()" does not exist.', $serviceId, $r->getName(), $method));
+            }
+
+            throw new InvalidArgumentException(\sprintf('Invalid task service "%s": class "%s" has no "__invoke()" method, and the task sets no "method" option.%s', $serviceId, $r->getName(), 'scheduler.task' === $tagName ? ' To dispatch a message on a schedule, return a "RecurringMessage" from a schedule provider instead.' : ''));
+        }
+
+        return new Definition(ServiceCallMessage::class, [$serviceId, $method, (array) ($tagAttributes['arguments'] ?? [])]);
     }
 
     /**

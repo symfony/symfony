@@ -25,6 +25,7 @@
         "symfony/deprecation-contracts": "^2.5|^3"
     },
     "require-dev": {
+        "doctrine/dbal": "^4.3",
         "dragonmantank/cron-expression": "^3.1",
         "symfony/cache": "^8.2",
         "symfony/config": "^8.2",
@@ -36,6 +37,7 @@
         "symfony/serializer": "^7.4|^8.0"
     },
     "conflict": {
+        "doctrine/dbal": "<4.3",
         "symfony/cache": "<8.2",
         "symfony/cache-contracts": "<3.8.1",
         "symfony/config": "<8.2",

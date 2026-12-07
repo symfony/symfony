@@ -640,6 +640,44 @@ class HtmlSanitizerCustomTest extends TestCase
         );
     }
 
+    /**
+     * @dataProvider provideDataUrlsWithAllowedMediaHosts
+     */
+    public function testAllowMediasHostsWithDataUrls(string $context, string $element, string $attribute, string $input, string $expected)
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->allowElement($element, [$attribute])
+            ->allowMediaHosts(['trusted.com'])
+        ;
+        $sanitizer = new HtmlSanitizer($config);
+
+        $output = $sanitizer->sanitizeFor($context, $input);
+
+        $this->assertSame($expected, $output);
+    }
+
+    public static function provideDataUrlsWithAllowedMediaHosts(): iterable
+    {
+        yield 'iframe' => ['body', 'iframe', 'src', '<iframe src="data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;"></iframe>', '<iframe></iframe>'];
+        yield 'iframe with an upper case scheme' => ['body', 'iframe', 'src', '<iframe src="DATA:text/html,x"></iframe>', '<iframe></iframe>'];
+        yield 'embed' => ['body', 'embed', 'src', '<embed src="data:text/html;base64,eA==">', '<embed />'];
+        yield 'object' => ['body', 'object', 'data', '<object data="data:text/html,x"></object>', '<object></object>'];
+        yield 'portal' => ['body', 'portal', 'src', '<portal src="data:text/html,x"></portal>', '<portal></portal>'];
+        yield 'link' => ['head', 'link', 'href', '<link href="data:text/css,a{}">', '<link />'];
+        yield 'iframe from an allowed host' => ['body', 'iframe', 'src', '<iframe src="https://trusted.com/embed"></iframe>', '<iframe src="https://trusted.com/embed"></iframe>'];
+        yield 'image' => ['body', 'img', 'src', '<img src="data:image/png;base64,eA==">', '<img src="data:image/png;base64,eA&#61;&#61;" />'];
+    }
+
+    public function testDataUrlsInIframesWithoutAllowedMediaHosts()
+    {
+        $config = (new HtmlSanitizerConfig())->allowElement('iframe', ['src']);
+        $sanitizer = new HtmlSanitizer($config);
+
+        $output = $sanitizer->sanitize('<iframe src="data:text/html,x"></iframe>');
+
+        $this->assertSame('<iframe src="data:text/html,x"></iframe>', $output);
+    }
+
     public function testAllowMediasRelative()
     {
         $config = (new HtmlSanitizerConfig())

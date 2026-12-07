@@ -93,6 +93,7 @@ class RememberMeFactory implements SecurityFactoryInterface, AuthenticatorFactor
         $listener = $container->setDefinition($listenerId, new ChildDefinition('security.authentication.listener.rememberme'));
         $listener->replaceArgument(1, new Reference($rememberMeServicesId));
         $listener->replaceArgument(5, $config['catch_exceptions']);
+        $listener->replaceArgument(6, new Reference('security.authentication.session_strategy.'.$id));
 
         // remember-me logout listener
         $container->setDefinition('security.logout.listener.remember_me.'.$id, new Definition(RememberMeLogoutListener::class))

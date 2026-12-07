@@ -178,6 +178,27 @@ class SecurityExtensionTest extends TestCase
 
     /**
      * @group legacy
+     */
+    public function testRememberMeUsesTheFirewallSessionStrategy()
+    {
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', [
+            'providers' => ['default' => ['id' => 'foo']],
+            'firewalls' => [
+                'main' => ['pattern' => '^/', 'form_login' => null, 'remember_me' => []],
+                'api' => ['pattern' => '^/', 'stateless' => true, 'form_login' => null, 'remember_me' => []],
+            ],
+        ]);
+
+        $container->compile();
+
+        $this->assertSame('security.authentication.session_strategy.main', (string) $container->getDefinition('security.authentication.listener.rememberme.main')->getArgument(6));
+        $this->assertSame('security.authentication.session_strategy.api', (string) $container->getDefinition('security.authentication.listener.rememberme.api')->getArgument(6));
+        $this->assertSame('security.authentication.session_strategy_noop', (string) $container->getAlias('security.authentication.session_strategy.api'));
+    }
+
+    /**
+     * @group legacy
      *
      * @testWith [true]
      *           [false]

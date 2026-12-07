@@ -246,6 +246,52 @@ class RememberMeListenerTest extends TestCase
         $listener(new RequestEvent($this->createMock(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST));
     }
 
+    public function testSessionStrategyIsCalledWhenThePreviousSessionWasSaved()
+    {
+        [$listener, $tokenStorage, $service, $manager, , , $sessionStrategy] = $this->getListener(false, true, true);
+
+        $tokenStorage
+            ->expects($this->any())
+            ->method('getToken')
+            ->willReturn(null)
+        ;
+
+        $token = $this->createMock(TokenInterface::class);
+        $service
+            ->expects($this->once())
+            ->method('autoLogin')
+            ->willReturn($token)
+        ;
+
+        $manager
+            ->expects($this->once())
+            ->method('authenticate')
+            ->willReturn($token)
+        ;
+
+        $session = $this->createMock(SessionInterface::class);
+        $session
+            ->method('isStarted')
+            ->willReturn(false)
+        ;
+        $session
+            ->method('getName')
+            ->willReturn('MOCKSESSID')
+        ;
+
+        $request = new Request();
+        $request->cookies->set('MOCKSESSID', 'foo');
+        $request->setSession($session);
+
+        $sessionStrategy
+            ->expects($this->once())
+            ->method('onAuthentication')
+            ->with($request, $token)
+        ;
+
+        $listener(new RequestEvent($this->createMock(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST));
+    }
+
     public function testSessionIsMigratedByDefault()
     {
         [$listener, $tokenStorage, $service, $manager] = $this->getListener(false, true, false);

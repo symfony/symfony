@@ -23,16 +23,16 @@ final class GithubIssueOptionsTest extends TestCase
     public function testToArrayWithAllOptions()
     {
         $options = new GithubIssueOptions()
-            ->setRepository('foo/bar')
-            ->setTitle('Foo')
-            ->setBody('Bar')
-            ->setStatus('A')
-            ->setMilestone('B')
-            ->setLabels(['C'])
-            ->setAssignees(['D'])
-            ->setIssueFieldValues([['field_id' => 1, 'value' => 'E']])
-            ->setType('F')
-            ->setParentIssueId(2);
+            ->repository('foo/bar')
+            ->title('Foo')
+            ->body('Bar')
+            ->status('A')
+            ->milestone('B')
+            ->labels(['C'])
+            ->assignees(['D'])
+            ->issueFieldValues([['field_id' => 1, 'value' => 'E']])
+            ->type('F')
+            ->parentIssueId(2);
 
         $expectedOptions = [
             'title' => 'Foo',
@@ -62,8 +62,8 @@ final class GithubIssueOptionsTest extends TestCase
     public function testUnionTypeOptions(string|int $title, string|int $milestone)
     {
         $options = new GithubIssueOptions()
-            ->setTitle($title)
-            ->setMilestone($milestone);
+            ->title($title)
+            ->milestone($milestone);
 
         $expectedOptions = [
             'title' => (string) $title,
@@ -79,9 +79,9 @@ final class GithubIssueOptionsTest extends TestCase
     public function testToArrayWithArrayOptions(array $labels, array $assignees, array $issueFieldValues)
     {
         $options = new GithubIssueOptions()
-            ->setLabels($labels)
-            ->setAssignees($assignees)
-            ->setIssueFieldValues($issueFieldValues);
+            ->labels($labels)
+            ->assignees($assignees)
+            ->issueFieldValues($issueFieldValues);
 
         $expectedOptions = [
             'labels' => $labels,

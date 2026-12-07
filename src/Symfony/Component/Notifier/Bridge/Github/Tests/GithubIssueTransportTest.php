@@ -105,16 +105,16 @@ final class GithubIssueTransportTest extends TransportTestCase
     {
         yield 'Message options: all.' => [
             new ChatMessage('Baz', new GithubIssueOptions()
-                ->setRepository('foo/bar')
-                ->setTitle('Foo')
-                ->setBody('Bar')
-                ->setStatus('A')
-                ->setMilestone('B')
-                ->setLabels(['C'])
-                ->setAssignees(['D'])
-                ->setIssueFieldValues([['field_id' => 1, 'value' => 'E']])
-                ->setType('F')
-                ->setParentIssueId(2),
+                ->repository('foo/bar')
+                ->title('Foo')
+                ->body('Bar')
+                ->status('A')
+                ->milestone('B')
+                ->labels(['C'])
+                ->assignees(['D'])
+                ->issueFieldValues([['field_id' => 1, 'value' => 'E']])
+                ->type('F')
+                ->parentIssueId(2),
             ),
             [
                 'repository' => 'foo/bar',
@@ -132,8 +132,8 @@ final class GithubIssueTransportTest extends TransportTestCase
 
         yield 'Message options: title as an integer and repository.' => [
             new ChatMessage('Baz', new GithubIssueOptions()
-                ->setRepository('foo/bar')
-                ->setTitle(0)
+                ->repository('foo/bar')
+                ->title(0)
             ),
             [
                 'repository' => 'foo/bar',
@@ -142,7 +142,7 @@ final class GithubIssueTransportTest extends TransportTestCase
         ];
 
         yield 'Message: title. Message options: repository.' => [
-            new ChatMessage('Baz', new GithubIssueOptions()->setRepository('foo/bar')),
+            new ChatMessage('Baz', new GithubIssueOptions()->repository('foo/bar')),
             [
                 'repository' => 'foo/bar',
                 'title' => 'Baz',
@@ -175,7 +175,7 @@ final class GithubIssueTransportTest extends TransportTestCase
         ];
 
         yield 'DSN query parameters: repository. Notification: title and body. Message options: labels.' => [
-            ChatMessage::fromNotification(new Notification('Foobar', ['chat/github'])->content('Boom'))->options(new GithubIssueOptions()->setLabels(['C'])),
+            ChatMessage::fromNotification(new Notification('Foobar', ['chat/github'])->content('Boom'))->options(new GithubIssueOptions()->labels(['C'])),
             [
                 'repository' => 'bar/foo',
                 'title' => 'Foobar',
@@ -204,7 +204,7 @@ final class GithubIssueTransportTest extends TransportTestCase
         $this->expectException(TransportException::class);
         $this->expectExceptionMessageIs($expectedMessage);
 
-        $options = new GithubIssueOptions()->setRepository('foo/bar');
+        $options = new GithubIssueOptions()->repository('foo/bar');
         $transport->send(new ChatMessage('Baz', $options));
     }
 
@@ -239,7 +239,7 @@ final class GithubIssueTransportTest extends TransportTestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessageIs(\sprintf('The GitHub repository must be in the "owner/name" format, "%s" given.', $repository));
 
-        $transport->send(new ChatMessage('Baz', new GithubIssueOptions()->setRepository($repository)));
+        $transport->send(new ChatMessage('Baz', new GithubIssueOptions()->repository($repository)));
     }
 
     public static function invalidRepositoryProvider(): iterable
@@ -269,14 +269,14 @@ final class GithubIssueTransportTest extends TransportTestCase
         $errorMessage = \sprintf('The "%s" transport requires either the DSN "repository" query parameter or the "%s" message options "repository".', GithubIssueTransport::class, GithubIssueOptions::class);
         yield [$errorMessage, ['repository' => null], new ChatMessage('Baz')];
         yield [$errorMessage, ['repository' => null], new ChatMessage('Baz', new GithubIssueOptions())];
-        yield [$errorMessage, ['repository' => null], new ChatMessage('Baz', new GithubIssueOptions()->setRepository(''))];
+        yield [$errorMessage, ['repository' => null], new ChatMessage('Baz', new GithubIssueOptions()->repository(''))];
         yield [$errorMessage, ['repository' => null], ChatMessage::fromNotification(new Notification('Foobar'))];
 
         // No title.
         $errorMessage = \sprintf('The "%s" transport requires either the "%s" message "subject" or the "%s" message options "title" to be a non-empty string.', GithubIssueTransport::class, ChatMessage::class, GithubIssueOptions::class);
         yield [$errorMessage, ['repository' => 'foo/bar'], new ChatMessage('')];
         yield [$errorMessage, ['repository' => 'foo/bar'], new ChatMessage('', new GithubIssueOptions())];
-        yield [$errorMessage, ['repository' => 'foo/bar'], new ChatMessage('', new GithubIssueOptions()->setTitle(''))];
+        yield [$errorMessage, ['repository' => 'foo/bar'], new ChatMessage('', new GithubIssueOptions()->title(''))];
         yield [$errorMessage, ['repository' => 'foo/bar'], ChatMessage::fromNotification(new Notification())];
     }
 }

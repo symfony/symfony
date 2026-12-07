@@ -57,35 +57,35 @@ class GithubDiscussionOptions implements MessageOptionsInterface
         return $this->repositoryId;
     }
 
-    public function setRepositoryId(string $repositoryId): static
+    public function repositoryId(string $repositoryId): static
     {
         $this->repositoryId = $repositoryId;
 
         return $this;
     }
 
-    public function setCategoryId(string $categoryId): static
+    public function categoryId(string $categoryId): static
     {
         $this->categoryId = $categoryId;
 
         return $this;
     }
 
-    public function setTitle(string $title): static
+    public function title(string $title): static
     {
         $this->title = $title;
 
         return $this;
     }
 
-    public function setBody(string $body): static
+    public function body(string $body): static
     {
         $this->body = $body;
 
         return $this;
     }
 
-    public function setClientMutationId(?string $clientMutationId): static
+    public function clientMutationId(?string $clientMutationId): static
     {
         $this->clientMutationId = $clientMutationId;
 

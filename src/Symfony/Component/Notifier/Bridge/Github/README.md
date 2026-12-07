@@ -33,15 +33,15 @@ use Symfony\Component\Notifier\Message\ChatMessage;
 $chatMessage = new ChatMessage('Payment service unavailable');
 
 $options = new GithubIssueOptions()
-    ->setRepository('acme/e-commerce')
-    ->setBody('Logs')
-    ->setStatus('Todo')
-    ->setMilestone('2.0')
-    ->setLabels(['Payment'])
-    ->setAssignees(['foo'])
-    ->setIssueFieldValues([['field_id' => 1, 'value' => 'Bar']])
-    ->setType('Incident')
-    ->setParentIssueId(2);
+    ->repository('acme/e-commerce')
+    ->body('Logs')
+    ->status('Todo')
+    ->milestone('2.0')
+    ->labels(['Payment'])
+    ->assignees(['foo'])
+    ->issueFieldValues([['field_id' => 1, 'value' => 'Bar']])
+    ->type('Incident')
+    ->parentIssueId(2);
 
 $chatMessage->options($options);
 
@@ -78,10 +78,10 @@ use Symfony\Component\Notifier\Message\ChatMessage;
 $chatMessage = new ChatMessage('Payment service unavailable');
 
 $options = new GithubDiscussionOptions()
-    ->setRepositoryId('MDEwOlJlcG9zaXRvcnk0NTgwNTg=') // For example, the "symfony/symfony" repository node id.
-    ->setCategoryId('DIC_kwDOAAb9Ss4B-jSg') // For example, a "symfony/symfony" repository discussion category node id.
-    ->setBody('Logs')
-    ->setClientMutationId('Incident');
+    ->repositoryId('MDEwOlJlcG9zaXRvcnk0NTgwNTg=') // For example, the "symfony/symfony" repository node id.
+    ->categoryId('DIC_kwDOAAb9Ss4B-jSg') // For example, a "symfony/symfony" repository discussion category node id.
+    ->body('Logs')
+    ->clientMutationId('Incident');
 
 $chatMessage->options($options);
 

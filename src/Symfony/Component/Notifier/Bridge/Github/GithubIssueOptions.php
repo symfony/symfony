@@ -53,35 +53,35 @@ final class GithubIssueOptions implements MessageOptionsInterface
         return $this->repository;
     }
 
-    public function setRepository(string $repository): static
+    public function repository(string $repository): static
     {
         $this->repository = $repository;
 
         return $this;
     }
 
-    public function setTitle(string|int $title): static
+    public function title(string|int $title): static
     {
         $this->title = (string) $title;
 
         return $this;
     }
 
-    public function setBody(string $body): static
+    public function body(string $body): static
     {
         $this->body = $body;
 
         return $this;
     }
 
-    public function setStatus(string $status): static
+    public function status(string $status): static
     {
         $this->status = $status;
 
         return $this;
     }
 
-    public function setMilestone(string|int|null $milestone): static
+    public function milestone(string|int|null $milestone): static
     {
         $this->milestone = $milestone;
 
@@ -91,7 +91,7 @@ final class GithubIssueOptions implements MessageOptionsInterface
     /**
      * @param array<string> $labels
      */
-    public function setLabels(array $labels): static
+    public function labels(array $labels): static
     {
         $this->labels = $labels;
 
@@ -101,7 +101,7 @@ final class GithubIssueOptions implements MessageOptionsInterface
     /**
      * @param array<string> $assignees
      */
-    public function setAssignees(array $assignees): static
+    public function assignees(array $assignees): static
     {
         $this->assignees = $assignees;
 
@@ -111,21 +111,21 @@ final class GithubIssueOptions implements MessageOptionsInterface
     /**
      * @param array<array{field_id: int, value: string|int|array}> $issueFieldValues
      */
-    public function setIssueFieldValues(array $issueFieldValues): static
+    public function issueFieldValues(array $issueFieldValues): static
     {
         $this->issueFieldValues = $issueFieldValues;
 
         return $this;
     }
 
-    public function setType(?string $type): static
+    public function type(?string $type): static
     {
         $this->type = $type;
 
         return $this;
     }
 
-    public function setParentIssueId(int $parentIssueId): static
+    public function parentIssueId(int $parentIssueId): static
     {
         $this->parentIssueId = $parentIssueId;
 

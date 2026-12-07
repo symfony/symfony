@@ -104,11 +104,11 @@ final class GithubDiscussionTransportTest extends TransportTestCase
     {
         yield 'Message options: all.' => [
             new ChatMessage('F', new GithubDiscussionOptions()
-                ->setRepositoryId('A')
-                ->setCategoryId('B')
-                ->setTitle('C')
-                ->setBody('D')
-                ->setClientMutationId('E'),
+                ->repositoryId('A')
+                ->categoryId('B')
+                ->title('C')
+                ->body('D')
+                ->clientMutationId('E'),
             ),
             [
                 'repositoryId' => 'A',
@@ -121,10 +121,10 @@ final class GithubDiscussionTransportTest extends TransportTestCase
 
         yield 'Message options: all non-empty strings with 0.' => [
             new ChatMessage('F', new GithubDiscussionOptions()
-                ->setRepositoryId('0')
-                ->setCategoryId('0')
-                ->setTitle('0')
-                ->setBody('0'),
+                ->repositoryId('0')
+                ->categoryId('0')
+                ->title('0')
+                ->body('0'),
             ),
             [
                 'repositoryId' => '0',
@@ -136,9 +136,9 @@ final class GithubDiscussionTransportTest extends TransportTestCase
 
         yield 'Message: title. Message options: repository id, category id, and body.' => [
             new ChatMessage('F', new GithubDiscussionOptions()
-                ->setRepositoryId('A')
-                ->setCategoryId('B')
-                ->setBody('D')
+                ->repositoryId('A')
+                ->categoryId('B')
+                ->body('D')
             ),
             [
                 'repositoryId' => 'A',
@@ -149,7 +149,7 @@ final class GithubDiscussionTransportTest extends TransportTestCase
         ];
 
         yield 'DSN query parameters: repository id and category id. Message: title. Message options: body.' => [
-            new ChatMessage('F', new GithubDiscussionOptions()->setBody('D')),
+            new ChatMessage('F', new GithubDiscussionOptions()->body('D')),
             [
                 'repositoryId' => 'Foo',
                 'categoryId' => 'Bar',
@@ -171,7 +171,7 @@ final class GithubDiscussionTransportTest extends TransportTestCase
         yield 'DSN query parameters: repository id and category id. Notification: title and body. Message options: client mutation id.' => [
             ChatMessage::fromNotification(new Notification('G', ['chat/github'])
                 ->content('H'))
-                ->options(new GithubDiscussionOptions()->setClientMutationId('E')),
+                ->options(new GithubDiscussionOptions()->clientMutationId('E')),
             [
                 'repositoryId' => 'Foo',
                 'categoryId' => 'Bar',
@@ -200,7 +200,7 @@ final class GithubDiscussionTransportTest extends TransportTestCase
         $this->expectException(TransportException::class);
         $this->expectExceptionMessageIs($expectedMessage);
 
-        $options = new GithubDiscussionOptions()->setRepositoryId('Foo')->setCategoryId('Bar')->setBody('Baz');
+        $options = new GithubDiscussionOptions()->repositoryId('Foo')->categoryId('Bar')->body('Baz');
         $transport->send(new ChatMessage('Qux', $options));
     }
 
@@ -227,28 +227,28 @@ final class GithubDiscussionTransportTest extends TransportTestCase
         $errorMessage = \sprintf('The "%s" transport requires either the DSN "repository_id" query parameter or the "%s" message options "repositoryId".', GithubDiscussionTransport::class, GithubDiscussionOptions::class);
         yield [$errorMessage, ['repository_id' => null, 'category_id' => null], new ChatMessage('F')];
         yield [$errorMessage, ['repository_id' => null, 'category_id' => null], new ChatMessage('F', new GithubDiscussionOptions())];
-        yield [$errorMessage, ['repository_id' => null, 'category_id' => null], new ChatMessage('F', new GithubDiscussionOptions()->setRepositoryId(''))];
+        yield [$errorMessage, ['repository_id' => null, 'category_id' => null], new ChatMessage('F', new GithubDiscussionOptions()->repositoryId(''))];
         yield [$errorMessage, ['repository_id' => null, 'category_id' => null], ChatMessage::fromNotification(new Notification())];
 
         // No category id.
         $errorMessage = \sprintf('The "%s" transport requires either the DSN "category_id" query parameter or the "%s" message option "categoryId".', GithubDiscussionTransport::class, GithubDiscussionOptions::class);
         yield [$errorMessage, ['repository_id' => 'A', 'category_id' => null], new ChatMessage('F')];
         yield [$errorMessage, ['repository_id' => 'A', 'category_id' => null], new ChatMessage('F', new GithubDiscussionOptions())];
-        yield [$errorMessage, ['repository_id' => 'A', 'category_id' => null], new ChatMessage('F', new GithubDiscussionOptions()->setCategoryId(''))];
+        yield [$errorMessage, ['repository_id' => 'A', 'category_id' => null], new ChatMessage('F', new GithubDiscussionOptions()->categoryId(''))];
         yield [$errorMessage, ['repository_id' => 'A', 'category_id' => null], ChatMessage::fromNotification(new Notification())];
 
         // No title.
         $errorMessage = \sprintf('The "%s" transport requires either the "%s" message "subject" or the "%s" message options "title" to be a non-empty string.', GithubDiscussionTransport::class, ChatMessage::class, GithubDiscussionOptions::class);
         yield [$errorMessage, ['repository_id' => 'A', 'category_id' => 'B'], new ChatMessage('')];
         yield [$errorMessage, ['repository_id' => 'A', 'category_id' => 'B'], new ChatMessage('', new GithubDiscussionOptions())];
-        yield [$errorMessage, ['repository_id' => 'A', 'category_id' => 'B'], new ChatMessage('', new GithubDiscussionOptions()->setTitle(''))];
+        yield [$errorMessage, ['repository_id' => 'A', 'category_id' => 'B'], new ChatMessage('', new GithubDiscussionOptions()->title(''))];
         yield [$errorMessage, ['repository_id' => 'A', 'category_id' => 'B'], ChatMessage::fromNotification(new Notification())];
 
         // No body.
         $errorMessage = \sprintf('The "%s" transport requires either the "%s" message notification "content" or the "%s" message options "body" to be a non-empty string.', GithubDiscussionTransport::class, ChatMessage::class, GithubDiscussionOptions::class);
         yield [$errorMessage, ['repository_id' => 'A', 'category_id' => 'B'], new ChatMessage('F')];
         yield [$errorMessage, ['repository_id' => 'A', 'category_id' => 'B'], new ChatMessage('F', new GithubDiscussionOptions())];
-        yield [$errorMessage, ['repository_id' => 'A', 'category_id' => 'B'], new ChatMessage('F', new GithubDiscussionOptions()->setBody(''))];
+        yield [$errorMessage, ['repository_id' => 'A', 'category_id' => 'B'], new ChatMessage('F', new GithubDiscussionOptions()->body(''))];
         yield [$errorMessage, ['repository_id' => 'A', 'category_id' => 'B'], ChatMessage::fromNotification(new Notification('F'))];
     }
 }

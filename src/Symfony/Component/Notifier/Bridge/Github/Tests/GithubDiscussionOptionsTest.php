@@ -22,11 +22,11 @@ final class GithubDiscussionOptionsTest extends TestCase
     public function testToArrayWithAllOptions()
     {
         $options = new GithubDiscussionOptions()
-            ->setRepositoryId('MDEwOlJlcG9zaXRvcnk0NTgwNTg=')
-            ->setCategoryId('DIC_kwDOAAb9Ss4B-jSg')
-            ->setTitle('Foo')
-            ->setBody('Bar')
-            ->setClientMutationId('Baz');
+            ->repositoryId('MDEwOlJlcG9zaXRvcnk0NTgwNTg=')
+            ->categoryId('DIC_kwDOAAb9Ss4B-jSg')
+            ->title('Foo')
+            ->body('Bar')
+            ->clientMutationId('Baz');
 
         $expectedOptions = [
             'repositoryId' => 'MDEwOlJlcG9zaXRvcnk0NTgwNTg=',

@@ -301,8 +301,8 @@ class EventDispatcher implements EventDispatcherInterface
 
         foreach ($this->listeners[$eventName] as &$listeners) {
             foreach ($listeners as &$listener) {
-                $closure = &$this->optimized[$eventName][];
                 if (\is_array($listener) && isset($listener[0]) && $listener[0] instanceof \Closure && 2 >= \count($listener)) {
+                    $closure = &$this->optimized[$eventName][];
                     $closure = static function (...$args) use (&$listener, &$closure) {
                         if ($listener[0] instanceof \Closure) {
                             $listener[0] = $listener[0]();
@@ -311,7 +311,7 @@ class EventDispatcher implements EventDispatcherInterface
                         ($closure = $listener(...))(...$args);
                     };
                 } else {
-                    $closure = $listener instanceof WrappedListener ? $listener : $listener(...);
+                    $this->optimized[$eventName][] = $listener instanceof WrappedListener ? $listener : $listener(...);
                 }
             }
         }

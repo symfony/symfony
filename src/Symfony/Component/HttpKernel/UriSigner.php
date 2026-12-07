@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpKernel;
 
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -71,6 +72,30 @@ class UriSigner
         }
 
         if (!\is_string($hash = $params[$this->parameter] ?? null) || '' === $hash) {
+            return false;
+        }
+
+        // parse_url() rewrites every control character to an underscore, while PHP keeps it when it
+        // fills $_GET: such a URI is not the one the application reads, and sign() never returns one.
+        // Check with parse_url() because its C locale can differ from PCRE's.
+        $bytes = 'x'.str_replace('#', '', count_chars($uri, 3));
+        if ($bytes !== parse_url('?'.$bytes, \PHP_URL_QUERY)) {
+            return false;
+        }
+
+        // sign() only writes names as parse_str() returns them. A name that PHP rewrites (e.g. "user.id",
+        // read as "user_id") would merge here with the signed parameter, while its value is the one the
+        // application reads. This also rejects an alias of the hash parameter such as ".hash".
+        if (array_keys($params) !== array_keys(HeaderUtils::parseQuery(isset($url['query']) ? $url['query'] : ''))) {
+            return false;
+        }
+
+        // sign() writes one pair per value. PHP ignores some pairs, lets a later pair replace an earlier one
+        // and stops reading after max_input_vars pairs: none of those is hashed, while another reader of
+        // the same query string can take them into account.
+        $values = 0;
+        array_walk_recursive($params, static function () use (&$values) { ++$values; });
+        if ($values !== \count(preg_split('/['.preg_quote(\ini_get('arg_separator.input'), '/').']/', $url['query'], -1, \PREG_SPLIT_NO_EMPTY))) {
             return false;
         }
 

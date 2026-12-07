@@ -2323,7 +2323,7 @@ class FrameworkExtension extends Extension
         $options = $config['default_options'] ?? [];
         $retryOptions = $options['retry_failed'] ?? ['enabled' => false];
         unset($options['retry_failed']);
-        $container->getDefinition('http_client')->setArguments([$options, $config['max_host_connections'] ?? 6]);
+        $container->getDefinition('http_client')->setArguments([$options, $config['max_host_connections'] ?? 6, 0]);
 
         if (!$hasPsr18 = ContainerBuilder::willBeAvailable('psr/http-client', ClientInterface::class, ['symfony/framework-bundle', 'symfony/http-client'], true)) {
             $container->removeDefinition('psr18.http_client');

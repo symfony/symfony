@@ -1,0 +1,6 @@
+msgctxt "menu"
+msgid "foo"
+msgstr "bar1"
+
+msgid "foo"
+msgstr "bar2"

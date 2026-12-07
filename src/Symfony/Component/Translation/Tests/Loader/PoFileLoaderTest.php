@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Translation\Tests\Loader;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Resource\FileResource;
 use Symfony\Component\Translation\Exception\InvalidResourceException;
@@ -176,10 +177,21 @@ class PoFileLoaderTest extends TestCase
         $loader->load($resource, 'en', 'domain1');
     }
 
-    public function testLoadThrowsWhenTheSameMessageIsDefinedWithAndWithoutContext()
+    public function testLoadKeepsTheSameMessageDefinedTwiceWithTheSameContext()
     {
         $loader = new PoFileLoader();
-        $resource = __DIR__.'/../Fixtures/contexts-with-and-without.po';
+        $catalogue = $loader->load(__DIR__.'/../Fixtures/contexts-repeated.po', 'en', 'domain1');
+
+        $this->assertSame(['foo' => 'bar2'], $catalogue->all('domain1'));
+        $this->assertSame(['context' => 'menu'], $catalogue->getMetadata('foo', 'domain1'));
+    }
+
+    #[TestWith(['contexts-with-and-without.po'])]
+    #[TestWith(['contexts-with-then-without.po'])]
+    public function testLoadThrowsWhenTheSameMessageIsDefinedWithAndWithoutContext(string $fixture)
+    {
+        $loader = new PoFileLoader();
+        $resource = __DIR__.'/../Fixtures/'.$fixture;
 
         $this->expectException(InvalidResourceException::class);
         $this->expectExceptionMessage('The "foo" message is defined both with and without a context, which is not supported because contexts are ignored in message keys.');

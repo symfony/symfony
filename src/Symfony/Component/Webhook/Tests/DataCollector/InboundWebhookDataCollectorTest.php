@@ -26,21 +26,17 @@ use Symfony\Component\Webhook\Event\WebhookRejectedEvent;
 
 class InboundWebhookDataCollectorTest extends TestCase
 {
-    public function testCollectsDeliveriesAndConsumerResults()
+    public function testCollectsDeliveries()
     {
         $collector = new InboundWebhookDataCollector();
         $dispatcher = new EventDispatcher();
         $dispatcher->addListener(WebhookReceivedEvent::class, $collector->onReceived(...));
         $dispatcher->addListener(WebhookRejectedEvent::class, $collector->onRejected(...));
-        $dispatcher->addListener(RemoteEventConsumedEvent::class, $collector->onConsumed(...));
-        $dispatcher->addListener(RemoteEventUnhandledEvent::class, $collector->onUnhandled(...));
 
         $request = Request::create('/webhook/github', 'POST', server: ['CONTENT_TYPE' => 'application/json']);
         $issues = new RemoteEvent('issues', 'id1', ['action' => 'opened']);
         $star = new RemoteEvent('star', 'id2', []);
 
-        $dispatcher->dispatch(new RemoteEventConsumedEvent('github', $issues));
-        $dispatcher->dispatch(new RemoteEventUnhandledEvent('github', $star, new UnhandledRemoteEventException($star)));
         $dispatcher->dispatch(new WebhookReceivedEvent('github', 'abc', $request, [$issues, $star]));
         $dispatcher->dispatch(new WebhookRejectedEvent('stripe', 'def', $request, 'Invalid signature.'));
 
@@ -66,6 +62,33 @@ class InboundWebhookDataCollectorTest extends TestCase
         $this->assertSame('Invalid signature.', $deliveries[1]['reason']);
         $this->assertSame([], $deliveries[1]['remote_events']);
 
+        $this->assertSame([], $collector->getConsumptions());
+        $this->assertSame(1, $collector->getRejectedCount());
+        $this->assertSame(0, $collector->getUnhandledCount());
+    }
+
+    public function testCollectsConsumerResults()
+    {
+        if (!class_exists(RemoteEventConsumedEvent::class)) {
+            $this->markTestSkipped('The consumer events require symfony/remote-event 8.3 or higher.');
+        }
+
+        $collector = new InboundWebhookDataCollector();
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(RemoteEventConsumedEvent::class, $collector->onConsumed(...));
+        $dispatcher->addListener(RemoteEventUnhandledEvent::class, $collector->onUnhandled(...));
+
+        $issues = new RemoteEvent('issues', 'id1', ['action' => 'opened']);
+        $star = new RemoteEvent('star', 'id2', []);
+
+        $dispatcher->dispatch(new RemoteEventConsumedEvent('github', $issues));
+        $dispatcher->dispatch(new RemoteEventUnhandledEvent('github', $star, new UnhandledRemoteEventException($star)));
+
+        $collector->collect(new Request(), new Response());
+        $collector->lateCollect();
+
+        $this->assertSame([], $collector->getDeliveries());
+
         $consumptions = $collector->getConsumptions();
         $this->assertCount(2, $consumptions);
         $this->assertSame(InboundWebhookDataCollector::STATUS_CONSUMED, $consumptions[0]['status']);
@@ -74,7 +97,7 @@ class InboundWebhookDataCollectorTest extends TestCase
         $this->assertSame('star', $consumptions[1]['name']);
         $this->assertSame('The remote event "star" was not handled.', $consumptions[1]['reason']);
 
-        $this->assertSame(1, $collector->getRejectedCount());
+        $this->assertSame(0, $collector->getRejectedCount());
         $this->assertSame(1, $collector->getUnhandledCount());
     }
 

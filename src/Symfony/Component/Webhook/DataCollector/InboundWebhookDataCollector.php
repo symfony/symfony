@@ -25,7 +25,7 @@ use Symfony\Component\Webhook\Event\WebhookRejectedEvent;
  * Collects the inbound webhook deliveries of a request and what the consumers did with their remote events.
  *
  * Consumer results only show up when the remote events are consumed during the request, that is with a
- * synchronous transport.
+ * synchronous transport, and require symfony/remote-event 8.3 or higher.
  *
  * @author Oskar Stark <oskarstark@googlemail.com>
  *

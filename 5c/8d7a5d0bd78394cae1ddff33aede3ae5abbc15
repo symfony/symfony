@@ -1,0 +1,23 @@
+---------------------------------------------------------------------------
+
+by smnandre at 2026-11-15T16:22:29Z
+
+`data-controller="csrf-protection"` is "hardcoded" here, but that controller comes from the [StimulusBundle recipe](https://github.com/symfony/recipes/tree/main/symfony/stimulus-bundle/3.3/assets/controllers), so maybe the bridge shouldn't take it for granted ?
+
+[`LogoutUrlExtension`](https://github.com/symfony/symfony/blob/979969dc83ebb43a7b6cd6447c0945b764af82b2/src/Symfony/Bridge/Twig/Extension/LogoutUrlExtension.php#L30-L34) and [`SecurityExtension`](https://github.com/symfony/symfony/blob/979969dc83ebb43a7b6cd6447c0945b764af82b2/src/Symfony/Bridge/Twig/Extension/SecurityExtension.php#L37-L42) take the CSRF field attributes as a constructor argument instead. Should we adapt `CsrfRuntime` to do the same?
+
+```php
+public function __construct(
+    private CsrfTokenManagerInterface $csrfTokenManager,
+    private array $csrfFieldAttr = [],
+) {
+}
+```
+
+wdyt ?
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-06T20:14:05Z
+
+Done, thanks. The attributes now come from `framework.form.csrf_protection.field_attr`, as for the logout and impersonation buttons. Setting it to `[]` removes them.

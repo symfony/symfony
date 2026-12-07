@@ -41,6 +41,8 @@ final class Lexer
 
     private const SCALAR_REGEX = '/^(?:(?>-?(?>0|[1-9][0-9]*)(?>\.[0-9]+)?(?>[eE][+-]?[0-9]+)?)|true|false|null)$/u';
 
+    private ?array $hashOptions = null;
+
     /**
      * @param resource                   $stream
      * @param array{0: int, 1: int}|null $skip   the offset and the length of a collection that was validated already,
@@ -309,11 +311,14 @@ final class Lexer
                     throw new InvalidStreamException(\sprintf('Expected dict key, but got "%s".', $token));
                 }
 
-                if (isset($context['keys'][$context['pointer']][$token])) {
+                // keys of a PHP array can be chosen to share a bucket, hashes with a random seed cannot
+                $keyHash = hash('xxh128', $token, true, $this->hashOptions ??= ['seed' => random_int(\PHP_INT_MIN, \PHP_INT_MAX)]);
+
+                if (isset($context['keys'][$context['pointer']][$keyHash])) {
                     throw new InvalidStreamException(\sprintf('Got %s dict key twice.', $token));
                 }
 
-                $context['keys'][$context['pointer']][$token] = true;
+                $context['keys'][$context['pointer']][$keyHash] = true;
                 $context['expected_token'] = self::TOKEN_COLUMN;
 
                 return;

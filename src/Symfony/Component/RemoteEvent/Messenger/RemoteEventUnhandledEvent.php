@@ -13,14 +13,13 @@ namespace Symfony\Component\RemoteEvent\Messenger;
 
 use Symfony\Component\RemoteEvent\Exception\UnhandledRemoteEventException;
 use Symfony\Component\RemoteEvent\RemoteEvent;
-use Symfony\Contracts\EventDispatcher\Event;
 
 /**
  * Dispatched when a consumer reported that it does not handle a remote event.
  *
  * @author Oskar Stark <oskarstark@googlemail.com>
  */
-final class RemoteEventUnhandledEvent extends Event
+final class RemoteEventUnhandledEvent
 {
     public function __construct(
         private readonly string $type,

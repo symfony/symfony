@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by momito69 at 2026-12-07T10:29:31Z
+
+This is a bug fix only: the Feature and Deprecation labels come from the unfilled template and can be removed.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T11:07:04Z
+
+Thanks @momito69. I pushed a fix for singular keys. With `fixXmlConfig('rule', 'access_control')`, the new schema accepted `rule: {admin: {path: ^/admin}}`. But normalization wraps that map into a single item, so the processor rejects it.

@@ -16,6 +16,8 @@ use Symfony\Component\Messenger\Command\DebugCommand;
 use Symfony\Component\Messenger\Command\FailedMessagesRemoveCommand;
 use Symfony\Component\Messenger\Command\FailedMessagesRetryCommand;
 use Symfony\Component\Messenger\Command\FailedMessagesShowCommand;
+use Symfony\Component\Messenger\Command\HistoryReplayCommand;
+use Symfony\Component\Messenger\Command\HistoryShowCommand;
 use Symfony\Component\Messenger\Command\SetupTransportsCommand;
 use Symfony\Component\Messenger\Command\ShowMessagesCommand;
 use Symfony\Component\Messenger\Command\StatsCommand;
@@ -89,6 +91,21 @@ return static function (ContainerConfigurator $container) {
                 abstract_arg('Receivers'),
                 service('.messenger.transport.native_php_serializer')->nullOnInvalid(),
                 service('clock'),
+            ])
+            ->tag('console.command')
+
+        ->set('console.command.messenger_history_show', HistoryShowCommand::class)
+            ->args([
+                service('messenger.history.store'),
+                service('messenger.default_serializer'),
+            ])
+            ->tag('console.command')
+
+        ->set('console.command.messenger_history_replay', HistoryReplayCommand::class)
+            ->args([
+                service('messenger.history.store'),
+                service('messenger.default_serializer'),
+                service('messenger.routable_message_bus'),
             ])
             ->tag('console.command')
 

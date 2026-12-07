@@ -35,6 +35,13 @@ class ConfigurationTest extends TestCase
             ],
             'transports' => [],
             'failure_transport' => null,
+            'history' => [
+                'enabled' => false,
+                'connection' => null,
+                'table_name' => 'messenger_history',
+                'retention' => 2592000,
+                'max_size' => 65536,
+            ],
             'stop_worker_on_signals' => [],
             'reject_redelivered_messages' => true,
             'deduplication' => ['lock_factory' => null],

@@ -75,12 +75,13 @@ class KazInfoTehTransport extends AbstractTransport
 
         try {
             $statusCode = $response->getStatusCode();
+            $content = $response->getContent(false);
         } catch (TransportExceptionInterface $e) {
-            throw new TransportException('Could not reach the remote KazInfoTeh server.', $response, 0, $e);
+            throw new TransportException('Could not reach the remote KazInfoTeh server.', $response);
         }
 
         try {
-            $content = @new \SimpleXMLElement($response->getContent(false));
+            $content = @new \SimpleXMLElement($content);
         } catch (\Exception $e) {
             throw new TransportException('Unable to send the SMS: "Couldn\'t read response".', $response, previous: $e);
         }

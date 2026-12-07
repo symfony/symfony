@@ -90,8 +90,11 @@ final class AmpClientStateV5 extends ClientState
         }
 
         $request->addEventListener(new AmpListenerV5($info, $options['peer_fingerprint']['pin-sha256'] ?? [], $onProgress, $handle));
-        $origin = $request->getUri()->getScheme().'://'.$request->getUri()->getAuthority();
-        $request->setPushHandler(fn ($request, $response) => $this->handlePush($request, $response, $options, $origin));
+
+        if (0 < $this->maxPendingPushes) {
+            $origin = $request->getUri()->getScheme().'://'.$request->getUri()->getAuthority();
+            $request->setPushHandler(fn ($request, $response) => $this->handlePush($request, $response, $options, $origin));
+        }
 
         if (0 <= $bodySize = $request->hasHeader('content-length') ? (int) $request->getHeader('content-length') : $request->getBody()->getContentLength() ?? -1) {
             $info['upload_content_length'] = ((1 + $info['upload_content_length']) ?? 1) - 1 + $bodySize;

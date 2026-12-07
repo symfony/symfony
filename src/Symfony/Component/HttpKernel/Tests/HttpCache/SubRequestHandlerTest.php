@@ -131,6 +131,29 @@ class SubRequestHandlerTest extends TestCase
         $this->assertSame($globalState, $this->getGlobalState());
     }
 
+    public function testClientWithoutIpIsNotForwardedAsLocalhost()
+    {
+        foreach (['unix:', '@', '', null] as $remoteAddr) {
+            $request = Request::create('/');
+            $request->headers->set('X-Forwarded-For', '10.0.0.2');
+            if (null === $remoteAddr) {
+                $request->server->remove('REMOTE_ADDR');
+            } else {
+                $request->server->set('REMOTE_ADDR', $remoteAddr);
+            }
+
+            $kernel = new TestSubRequestHandlerKernel(function ($request) use ($remoteAddr) {
+                $this->assertSame($remoteAddr, $request->server->get('REMOTE_ADDR'));
+                $this->assertFalse($request->headers->has('X-Forwarded-For'));
+                $this->assertSame($remoteAddr, $request->getClientIp());
+            });
+
+            SubRequestHandler::handle($kernel, $request, HttpKernelInterface::MAIN_REQUEST, true);
+        }
+
+        $this->assertSame(self::$globalState, $this->getGlobalState());
+    }
+
     public function testOtherRequestsFromLocalhostAreNotTrusted()
     {
         $mainRequest = Request::create('https://example.com/');

@@ -19,6 +19,7 @@ use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -77,11 +78,17 @@ final class DiscordTransport extends AbstractTransport
         try {
             $statusCode = $response->getStatusCode();
         } catch (TransportExceptionInterface $e) {
-            throw new TransportException('Could not reach the remote Discord server.', $response, 0, $e);
+            throw new TransportException('Could not reach the remote Discord server.', $response);
         }
 
         if (204 !== $statusCode) {
-            $result = $response->toArray(false);
+            try {
+                $result = $response->toArray(false);
+            } catch (DecodingExceptionInterface $e) {
+                throw new TransportException('Unable to post the Discord message: Invalid response.', $response, $statusCode);
+            } catch (TransportExceptionInterface $e) {
+                throw new TransportException('Could not reach the remote Discord server.', $response);
+            }
 
             if (401 === $statusCode) {
                 $originalContent = $message->getSubject();

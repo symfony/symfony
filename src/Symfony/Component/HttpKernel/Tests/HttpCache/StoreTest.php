@@ -268,6 +268,29 @@ class StoreTest extends TestCase
         $this->assertNull($this->store->lookup($req2));
     }
 
+    public function testDoesNotStoreResponsesThatVaryOnEverything()
+    {
+        $request = Request::create('/test', 'get', [], [], [], ['HTTP_FOO' => 'Foo']);
+
+        foreach (['*', 'Foo, *', ['Foo', '*']] as $vary) {
+            $key = $this->store->write($request, new Response('test', 200, ['Cache-Control' => 's-maxage=420', 'Vary' => $vary]));
+
+            $this->assertSame([], $this->getStoreMetadata($key));
+            $this->assertNull($this->store->lookup($request));
+        }
+    }
+
+    public function testDoesNotReturnEntriesThatVaryOnEverythingWithLookup()
+    {
+        $key = $this->storeSimpleEntry();
+
+        $entries = $this->getStoreMetadata($key);
+        $entries[0][1]['vary'] = ['*'];
+        file_put_contents($this->getStorePath($key), serialize($entries));
+
+        $this->assertNull($this->store->lookup($this->request));
+    }
+
     public function testStoresMultipleResponsesForEachVaryCombination()
     {
         $req1 = Request::create('/test', 'get', [], [], [], ['HTTP_FOO' => 'Foo', 'HTTP_BAR' => 'Bar']);

@@ -18,6 +18,7 @@ use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -70,25 +71,29 @@ final class RocketChatTransport extends AbstractTransport
 
         try {
             $statusCode = $response->getStatusCode();
+            $content = $response->getContent(false);
         } catch (TransportExceptionInterface $e) {
-            throw new TransportException('Could not reach the remote RocketChat server.', $response, 0, $e);
+            throw new TransportException('Could not reach the remote RocketChat server.', $response);
         }
 
         if (200 !== $statusCode) {
-            throw new TransportException(\sprintf('Unable to post the RocketChat message: %s.', $response->getContent(false)), $response);
+            throw new TransportException(\sprintf('Unable to post the RocketChat message: %s.', $content), $response);
         }
 
-        $result = $response->toArray(false);
+        try {
+            $result = $response->toArray(false);
+        } catch (DecodingExceptionInterface|TransportExceptionInterface $e) {
+            throw new TransportException('Unable to post the RocketChat message: Invalid response.', $response, $statusCode);
+        }
+
         if (!$result['success']) {
             throw new TransportException(\sprintf('Unable to post the RocketChat message: %s.', $result['error']), $response);
         }
 
-        $success = $response->toArray(false);
-
         $sentMessage = new SentMessage($message, (string) $this);
 
-        if (isset($success['message']['_id'])) {
-            $sentMessage->setMessageId($success['message']['_id']);
+        if (isset($result['message']['_id'])) {
+            $sentMessage->setMessageId($result['message']['_id']);
         }
 
         return $sentMessage;

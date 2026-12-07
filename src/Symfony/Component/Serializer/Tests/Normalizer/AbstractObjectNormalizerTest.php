@@ -1593,6 +1593,99 @@ class AbstractObjectNormalizerTest extends TestCase
         $this->assertFalse($normalizer->childContextCacheKey);
     }
 
+    /**
+     * @dataProvider provideNormalizersWithMetadata
+     */
+    public function testAttributeContextIsPartOfTheCacheKeyOfChildren(string $normalizerClass)
+    {
+        $classMetadataFactory = new ClassMetadataFactory(new AttributeLoader());
+        $widening = new ParentWideningChildGroups(new ChildWithGroups('Alice', 'alice@example.com'));
+        $plain = new ParentKeepingChildGroups(new ChildWithGroups('Bob', 'bob@example.com'));
+        $context = ['groups' => ['public']];
+
+        $serializer = new Serializer([new $normalizerClass($classMetadataFactory)]);
+        $this->assertSame([
+            ['child' => ['name' => 'Alice', 'email' => 'alice@example.com']],
+            ['child' => ['name' => 'Bob']],
+        ], $serializer->normalize([$widening, $plain], null, $context));
+
+        $serializer = new Serializer([new $normalizerClass($classMetadataFactory)]);
+        $this->assertSame([
+            ['child' => ['name' => 'Bob']],
+            ['child' => ['name' => 'Alice', 'email' => 'alice@example.com']],
+        ], $serializer->normalize([$plain, $widening], null, $context));
+    }
+
+    public static function provideNormalizersWithMetadata(): iterable
+    {
+        yield [ObjectNormalizer::class];
+        yield [PropertyNormalizer::class];
+        yield [GetSetMethodNormalizer::class];
+    }
+
+    /**
+     * @dataProvider provideNormalizersWritingCaseVariants
+     */
+    public function testAttributeContextAppliesToOtherSpellingsOfTheAttribute(AbstractObjectNormalizer $normalizer, array $keys)
+    {
+        $serializer = new Serializer([$normalizer]);
+
+        foreach ($keys as $key) {
+            $order = $serializer->denormalize([$key => ['name' => 'Alice', 'vip' => true]], OrderWithCustomerContext::class);
+
+            $this->assertSame('Alice', $order->getCustomer()->getName(), $key);
+            $this->assertFalse($order->getCustomer()->isVip(), $key);
+        }
+    }
+
+    /**
+     * @dataProvider provideNormalizersWritingCaseVariants
+     */
+    public function testDeserializationPathKeepsTheSpellingOfTheKey(AbstractObjectNormalizer $normalizer, array $keys)
+    {
+        $serializer = new Serializer([$normalizer]);
+
+        foreach ($keys as $key) {
+            try {
+                $serializer->denormalize([$key => ['name' => []]], OrderWithCustomerContext::class);
+                $this->fail();
+            } catch (NotNormalizableValueException $e) {
+                $this->assertSame($key.'.name', $e->getPath());
+            }
+        }
+    }
+
+    /**
+     * @dataProvider provideNormalizersWritingOtherSpellingsOfName
+     */
+    public function testCallbacksApplyToOtherSpellingsOfTheAttribute(AbstractObjectNormalizer $normalizer, array $keys)
+    {
+        $context = [AbstractNormalizer::CALLBACKS => ['name' => static function (string $name): string {
+            return strtolower($name);
+        }]];
+
+        foreach ($keys as $key) {
+            $customer = $normalizer->denormalize([$key => 'ALICE'], CustomerWithWriteGroups::class, null, $context);
+
+            $this->assertSame('alice', $customer->getName(), $key);
+        }
+    }
+
+    public static function provideNormalizersWritingCaseVariants(): iterable
+    {
+        $classMetadataFactory = new ClassMetadataFactory(new AttributeLoader());
+        $typeExtractor = new ReflectionExtractor();
+
+        yield [new ObjectNormalizer($classMetadataFactory, null, null, $typeExtractor), ['customer', 'Customer', 'CUSTOMER']];
+        yield [new GetSetMethodNormalizer($classMetadataFactory, null, $typeExtractor), ['customer', 'Customer', 'CUSTOMER']];
+    }
+
+    public static function provideNormalizersWritingOtherSpellingsOfName(): iterable
+    {
+        yield [new ObjectNormalizer(), ['name', 'Name', 'na_me']];
+        yield [new GetSetMethodNormalizer(), ['name', 'Name']];
+    }
+
     public function testCollectionItemsShareTheSameCacheKey()
     {
         $nameConverter = new class implements NameConverterInterface {
@@ -2576,5 +2669,108 @@ class ConcreteRestrictedDiscriminatorOther
     public function setRole(string $role): void
     {
         $this->role = $role;
+    }
+}
+
+class ChildWithGroups
+{
+    #[Groups(['public', 'owner'])]
+    private $name;
+
+    #[Groups(['owner'])]
+    private $email;
+
+    public function __construct(string $name, string $email)
+    {
+        $this->name = $name;
+        $this->email = $email;
+    }
+
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
+    public function getEmail(): string
+    {
+        return $this->email;
+    }
+}
+
+class ParentWideningChildGroups
+{
+    #[Groups(['public'])]
+    #[Context(normalizationContext: ['groups' => ['owner']])]
+    private $child;
+
+    public function __construct(ChildWithGroups $child)
+    {
+        $this->child = $child;
+    }
+
+    public function getChild(): ChildWithGroups
+    {
+        return $this->child;
+    }
+}
+
+class ParentKeepingChildGroups
+{
+    #[Groups(['public'])]
+    private $child;
+
+    public function __construct(ChildWithGroups $child)
+    {
+        $this->child = $child;
+    }
+
+    public function getChild(): ChildWithGroups
+    {
+        return $this->child;
+    }
+}
+
+class OrderWithCustomerContext
+{
+    #[Context(denormalizationContext: ['groups' => ['customer:write']])]
+    private $customer;
+
+    public function getCustomer(): ?CustomerWithWriteGroups
+    {
+        return $this->customer;
+    }
+
+    public function setCustomer(?CustomerWithWriteGroups $customer): void
+    {
+        $this->customer = $customer;
+    }
+}
+
+class CustomerWithWriteGroups
+{
+    #[Groups(['customer:write'])]
+    private $name = '';
+
+    #[Groups(['admin:write'])]
+    private $vip = false;
+
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
+    public function setName(string $name): void
+    {
+        $this->name = $name;
+    }
+
+    public function isVip(): bool
+    {
+        return $this->vip;
+    }
+
+    public function setVip(bool $vip): void
+    {
+        $this->vip = $vip;
     }
 }

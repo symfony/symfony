@@ -607,6 +607,7 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
         $rows = $this->terminal->getRows();
         $heightOnly = $columns === $this->resizeColumns && $rows !== $this->resizeRows;
         $previousRows = $this->resizeRows;
+        $unchanged = $columns === $this->resizeColumns && $rows === $previousRows;
         $this->resizeColumns = $columns;
         $this->resizeRows = $rows;
 
@@ -619,7 +620,16 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
             return;
         }
 
-        // A resize forces a full repaint: multiplexers (dtach, tmux) send SIGWINCH on reattach, when the previous screen content cannot be trusted, even at an unchanged size.
+        // Multiplexers (dtach, tmux) send SIGWINCH on reattach, when the previous screen content cannot be trusted, even at an unchanged size.
+        if ($unchanged) {
+            // Nothing moved: the rows on the screen are written again where they are, without replaying committed rows
+            $this->screenWriter->repaintScreen();
+            $this->requestRender();
+
+            return;
+        }
+
+        // A resize forces a full repaint
         $this->requestRender(true);
     }
 }

@@ -769,6 +769,56 @@ class TuiTest extends TestCase
         $this->assertStringContainsString('Hello', $terminal->getOutput());
     }
 
+    public function testSameSizeResizeRepaintsTheScreenWithoutReplayingCommittedRows()
+    {
+        $screen = new ScreenBuffer(40, 4);
+        $size = (object) ['columns' => 40, 'rows' => 4];
+        $written = '';
+        $terminal = $this->createStub(TerminalInterface::class);
+        $terminal->method('getEventDispatcher')->willReturn(new EventDispatcher());
+        $terminal->method('getColumns')->willReturnCallback(static fn (): int => $size->columns);
+        $terminal->method('getRows')->willReturnCallback(static fn (): int => $size->rows);
+        $terminal->method('isVirtual')->willReturn(false);
+        $terminal->method('write')->willReturnCallback(static function (string $data) use (&$written, $screen): void {
+            $written .= $data;
+            $screen->write($data);
+        });
+        $terminal->method('start')->willReturnCallback(static function (callable $onInput, callable $onResize) use (&$resize): void {
+            $resize = $onResize;
+        });
+        $tui = new Tui(terminal: $terminal, committedRegions: true);
+        for ($i = 1; $i <= 6; ++$i) {
+            $tui->add((new TextWidget("m$i"))->finalize());
+        }
+        $tui->add(new TextWidget('footer'));
+        $tui->start();
+        $tui->processRender();
+        $this->assertSame(['m1', 'm2', 'm3'], $screen->getScrollback());
+        $this->assertSame(['m4', 'm5', 'm6', 'footer'], array_map('rtrim', $screen->getLines()));
+
+        // Nothing moved, so the rows on screen are written again where they are and the scrollback is left alone
+        $written = '';
+        $resize();
+        $tui->processRender();
+        $this->assertStringNotContainsString("\x1b[2J", $written);
+        $this->assertStringNotContainsString("\x1b[3J", $written);
+        $this->assertStringContainsString('m4', $written);
+        $this->assertStringContainsString('footer', $written);
+        $this->assertSame(['m1', 'm2', 'm3'], $screen->getScrollback());
+        $this->assertSame(['m4', 'm5', 'm6', 'footer'], array_map('rtrim', $screen->getLines()));
+
+        // A real size change still replays
+        foreach ([['columns' => 30], ['columns' => 40, 'rows' => 5]] as $change) {
+            $written = '';
+            foreach ($change as $dimension => $value) {
+                $size->{$dimension} = $value;
+            }
+            $resize();
+            $tui->processRender();
+            $this->assertStringContainsString("\x1b[2J\x1b[3J\x1b[H", $written);
+        }
+    }
+
     public function testInputEventCanConsumeGlobalInputBeforeFocusedWidget()
     {
         $terminal = new VirtualTerminal(40, 10);

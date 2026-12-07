@@ -54,6 +54,8 @@ final class ScreenWriter
     private int $splitContentLineCount = 0;
     private int $committedLineCount = 0;
     private int $liveRowOffset = 0;
+    /** Whether the rows on the screen have to be written again on the next frame */
+    private bool $screenStale = false;
 
     /** @var array{row: int, col: int, shape: int}|null */
     private ?array $previousCursorPos = null;
@@ -177,6 +179,21 @@ final class ScreenWriter
     }
 
     /**
+     * Repaint on the next write without replaying: the rows on the screen are written again where they are
+     * and the rows already in the scrollback are left alone.
+     */
+    public function repaintScreen(): void
+    {
+        if (!$this->committedRegions) {
+            $this->reset();
+
+            return;
+        }
+
+        $this->screenStale = true;
+    }
+
+    /**
      * Follows the rows that Termux moves between the screen and the scrollback when only its height changes.
      *
      * On shrink, Termux first drops the blank rows below the cursor, then moves the top rows into the scrollback.
@@ -266,7 +283,8 @@ final class ScreenWriter
         $columns = $this->terminal->getColumns();
         $liveCount = \count($lines) - $committed;
         $buffer = "\x1b[?2026h\x1b[?25l";
-        $screen = $this->previousLines?->toArray() ?? [];
+        $screen = $this->screenStale ? [] : ($this->previousLines?->toArray() ?? []);
+        $this->screenStale = false;
 
         // A shortened prefix invalidates the old scrollback offset: replay it
         // so newly committed lines are not hidden behind that obsolete offset.

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T12:17:15Z
+
+Thanks @prateekbhujel. I pushed two small test changes. One checks that a `code` key in a map of paths isn't read as the status code, which is what `array_values()` prevents. The other uses `%extra_code%` instead of `%env(int:EXTRA_CODE)%` in the valid examples, since the processor rejects env vars for this option.

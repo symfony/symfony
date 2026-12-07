@@ -45,17 +45,18 @@ class SignatureHasherTest extends TestCase
     /**
      * @group time-sensitive
      *
-     * @testWith [600]
-     *           [86400]
+     * @testWith [600, 601]
+     *           [86400, 86401]
+     *           [60, 600]
      */
-    public function testVerifySignatureHashCountsUsagesUntilTheSignatureExpires(int $lifetime)
+    public function testVerifySignatureHashCountsUsagesUntilTheSignatureExpires(int $validity, int $counterLifetime)
     {
         $user = new InMemoryUser('john', 'pa$$word');
-        $expires = ClockMock::time() + $lifetime;
+        $expires = ClockMock::time() + $validity;
 
-        // the counter is kept during the second the signature expires at, since the signature is still valid then
+        // the counter is kept during the second the signature expires at, since the signature is still valid then, and at least for the configured lifetime
         $item = $this->createMock(CacheItemInterface::class);
-        $item->expects($this->once())->method('expiresAfter')->with($lifetime + 1);
+        $item->expects($this->once())->method('expiresAfter')->with($counterLifetime);
 
         $cache = $this->createMock(CacheItemPoolInterface::class);
         $cache->method('getItem')->willReturn($item);

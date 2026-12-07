@@ -38,7 +38,7 @@ final class ExpiredSignatureStorage
     }
 
     /**
-     * @param int|null $lifetime The number of seconds to keep the counter for, the configured lifetime by default
+     * @param int|null $lifetime The number of seconds to keep the counter for, when longer than the configured lifetime
      *
      * @return int The number of usages once this one is accounted for
      */
@@ -49,7 +49,7 @@ final class ExpiredSignatureStorage
 
         // a fetched item does not carry its expiration, it has to be set on every save
         $item->set($usages);
-        $item->expiresAfter($lifetime ?? $this->lifetime);
+        $item->expiresAfter(max($this->lifetime, $lifetime ?? 0));
         $this->cache->save($item);
 
         return $usages;

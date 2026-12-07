@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Webhook\Controller;
 
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -20,7 +21,6 @@ use Symfony\Component\Webhook\Event\WebhookReceivedEvent;
 use Symfony\Component\Webhook\Event\WebhookRejectedEvent;
 use Symfony\Component\Webhook\Exception\RejectWebhookException;
 use Symfony\Component\Webhook\Messenger\WebhookDeliveryStamp;
-use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Receives webhooks from a variety of third-party providers.

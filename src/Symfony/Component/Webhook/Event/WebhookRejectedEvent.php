@@ -13,14 +13,13 @@ namespace Symfony\Component\Webhook\Event;
 
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Webhook\Exception\RejectWebhookException;
-use Symfony\Contracts\EventDispatcher\Event;
 
 /**
  * Dispatched when a webhook delivery was rejected by its request parser.
  *
  * @author Oskar Stark <oskarstark@googlemail.com>
  */
-final class WebhookRejectedEvent extends Event
+final class WebhookRejectedEvent
 {
     public function __construct(
         private readonly string $type,

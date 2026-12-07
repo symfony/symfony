@@ -1765,6 +1765,54 @@ class Request
     }
 
     /**
+     * Returns the format among the given ones that the Accept header prefers, or null when it accepts none of them.
+     *
+     * @param string[] $formats The formats the response can be sent in, by order of preference
+     */
+    public function negotiateFormat(array $formats): ?string
+    {
+        $items = AcceptHeader::fromString($this->headers->get('Accept') ?: '*/*')->all();
+        $preferredFormat = null;
+        $preferredRank = null;
+
+        foreach ($formats as $format) {
+            $rank = null;
+            $mainSpecificity = 0;
+            foreach (static::getMimeTypes($format) as $position => $mimeType) {
+                if (null === $item = self::getMostSpecificMediaRange($items, $mimeType)) {
+                    continue;
+                }
+
+                $mimeTypeRank = [$item->getQuality(), self::getMediaRangeSpecificity($item)];
+
+                // the range of the main mime type decides, so that excluding it excludes the format
+                if (0 === $position) {
+                    $rank = $mimeTypeRank;
+                    $mainSpecificity = $mimeTypeRank[1];
+                } elseif ($mimeTypeRank[1] > $mainSpecificity && (null === $rank || $mimeTypeRank > $rank)) {
+                    // another mime type can only raise the rank, through a range more specific than the one of the main mime type
+                    $rank = $mimeTypeRank;
+                }
+            }
+
+            if (null === $rank) {
+                continue;
+            }
+            if (0.0 >= $rank[0]) {
+                continue;
+            }
+
+            // the highest quality first, then the most specific media range, then the first format given
+            if (null === $preferredRank || $rank > $preferredRank) {
+                $preferredFormat = $format;
+                $preferredRank = $rank;
+            }
+        }
+
+        return $preferredFormat;
+    }
+
+    /**
      * Returns the preferred language.
      *
      * @param string[] $locales An array of ordered available locales
@@ -2415,5 +2463,42 @@ class Request
         $pos = strcspn($mimeType, ';');
 
         return strtolower(substr($mimeType, 0, $pos)).substr($mimeType, $pos);
+    }
+
+    /**
+     * Returns the most specific of the media ranges that apply to the mime type.
+     *
+     * @param AcceptHeaderItem[] $items The media ranges, by descending quality
+     */
+    private static function getMostSpecificMediaRange(array $items, string $mimeType): ?AcceptHeaderItem
+    {
+        $mimeTypeItem = AcceptHeaderItem::fromString($mimeType);
+        $type = strtolower($mimeTypeItem->getValue());
+        $matchingRanges = [$type, explode('/', $type, 2)[0].'/*', '*/*', '*'];
+        $mostSpecific = null;
+
+        foreach ($items as $item) {
+            // a media range applies only to the mime types that have all its parameters
+            if (false === \in_array(strtolower($item->getValue()), $matchingRanges, true) || [] !== array_diff_assoc($item->getAttributes(), $mimeTypeItem->getAttributes())) {
+                continue;
+            }
+            // on equal specificity, the first range has the highest quality
+            if (null === $mostSpecific || self::getMediaRangeSpecificity($item) > self::getMediaRangeSpecificity($mostSpecific)) {
+                $mostSpecific = $item;
+            }
+        }
+
+        return $mostSpecific;
+    }
+
+    private static function getMediaRangeSpecificity(AcceptHeaderItem $item): int
+    {
+        $range = $item->getValue();
+
+        return \count($item->getAttributes()) + match (true) {
+            '*' === $range, '*/*' === $range => 1000,
+            str_ends_with($range, '/*') => 2000,
+            default => 3000,
+        };
     }
 }

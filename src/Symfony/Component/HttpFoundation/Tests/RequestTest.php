@@ -545,6 +545,65 @@ b'])]
         $this->assertSame('xml', $request->getPreferredFormat());
     }
 
+    #[DataProvider('provideNegotiateFormat')]
+    public function testNegotiateFormat(?string $expected, ?string $accept, array $formats)
+    {
+        $request = new Request();
+        if (null !== $accept) {
+            $request->headers->set('Accept', $accept);
+        }
+
+        $this->assertSame($expected, $request->negotiateFormat($formats));
+    }
+
+    public static function provideNegotiateFormat(): iterable
+    {
+        yield 'no header accepts the first format' => ['json', null, ['json', 'html']];
+        yield 'browser' => ['html', 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', ['json', 'html']];
+        yield 'wildcard fallback' => ['json', 'text/html,*/*;q=0.8', ['json', 'xml']];
+        yield 'none accepted' => [null, 'application/json', ['html', 'xml']];
+        yield 'no formats' => [null, '*/*', []];
+        yield 'unknown format' => [null, '*/*', ['unknown']];
+        yield 'quality' => ['xml', 'application/json;q=0.8,application/xml;q=0.9', ['json', 'xml']];
+        yield 'q=0 excludes' => [null, 'application/json;q=0', ['json']];
+        yield 'q=0 beats a wildcard' => ['html', 'application/json;q=0,*/*', ['json', 'html']];
+        yield 'type wildcard' => ['json', 'application/*', ['txt', 'json']];
+        yield 'most specific range on equal quality' => ['json', '*/*,application/json', ['html', 'json']];
+        yield 'order of the formats on equal quality' => ['json', 'text/html,application/json', ['json', 'html']];
+        yield 'bare wildcard less specific than a type wildcard' => ['json', '*,application/*', ['txt', 'json']];
+        yield 'any mime type of the format' => ['json', 'application/x-json', ['json']];
+        yield 'the main mime type decides' => ['xml', 'application/json;q=0.5,application/x-json,application/xml;q=0.8', ['json', 'xml']];
+        yield 'another mime type named beats a wildcard on the main one' => ['xml', 'application/xml,*/*;q=0.1', ['json', 'xml']];
+        yield 'xhtml named beats a wildcard on html' => ['html', 'application/xhtml+xml,*/*;q=0.5', ['json', 'html']];
+        yield 'excluding another mime type keeps the main one' => ['json', 'application/x-json;q=0,*/*', ['json']];
+        yield 'excluding the main mime type with a type wildcard' => [null, 'text/*;q=0,*/*', ['html']];
+        yield 'a wildcard on another mime type does not raise the format' => ['json', 'text/*;q=0.8,*/*', ['html', 'json']];
+        yield 'media range parameters must match' => [null, 'application/json; charset=utf-8', ['json']];
+        yield 'a media range with parameters does not apply to a format' => ['json', 'text/plain;format=flowed,application/json;q=0.8,text/plain;q=0.5', ['json', 'txt']];
+    }
+
+    public function testNegotiateFormatWithRegisteredMimeTypes()
+    {
+        $request = new Request();
+        $request->setFormat('xlsm', 'application/vnd.ms-excel.sheet.macroEnabled.12');
+        $request->setFormat('custom', 'application/vnd.foo.api;version=A');
+
+        $request->headers->set('Accept', 'application/vnd.ms-excel.sheet.macroEnabled.12');
+        $this->assertSame('xlsm', $request->negotiateFormat(['xlsm']));
+
+        $request->headers->set('Accept', 'application/vnd.ms-excel.sheet.macroenabled.12;q=0,*/*');
+        $this->assertNull($request->negotiateFormat(['xlsm']));
+
+        $request->headers->set('Accept', 'application/vnd.foo.api;version=A');
+        $this->assertSame('custom', $request->negotiateFormat(['custom']));
+
+        $request->headers->set('Accept', 'application/vnd.foo.api;version=B');
+        $this->assertNull($request->negotiateFormat(['custom']));
+
+        $request->headers->set('Accept', 'application/vnd.foo.api;version=A;q=0,application/vnd.foo.api');
+        $this->assertNull($request->negotiateFormat(['custom']));
+    }
+
     #[DataProvider('getFormatToMimeTypeMapProvider')]
     public function testGetFormatFromMimeType($format, $mimeTypes)
     {

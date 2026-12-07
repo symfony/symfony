@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by mtarld at 2026-12-07T08:12:17Z
+
+@nicolas-grekas, without the deprecation this is now a plain bug fix: today `list<A>|list<int>` writes `[1, $a]` as `[{"id":null,"name":null},…]` with warnings, and a `Box<B>` gets `Box<A>`'s shape. Output only changes for values that were written wrong. Should I retarget 7.4?
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T08:28:23Z
+
+I suppose :)

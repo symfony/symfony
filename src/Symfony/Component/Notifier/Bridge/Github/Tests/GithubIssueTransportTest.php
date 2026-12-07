@@ -14,14 +14,12 @@ namespace Symfony\Component\Notifier\Bridge\Github\Tests;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
-use Symfony\Component\Mime\RawMessage;
 use Symfony\Component\Notifier\Bridge\Github\GithubIssueOptions;
 use Symfony\Component\Notifier\Bridge\Github\GithubIssueTransport;
 use Symfony\Component\Notifier\Exception\InvalidArgumentException;
 use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\DesktopMessage;
-use Symfony\Component\Notifier\Message\EmailMessage;
 use Symfony\Component\Notifier\Message\NullMessage;
 use Symfony\Component\Notifier\Message\PushMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
@@ -63,7 +61,6 @@ final class GithubIssueTransportTest extends TransportTestCase
     {
         yield [new DesktopMessage('Foo', 'Bar')];
         yield [new DummyMessage()];
-        yield [new EmailMessage(new RawMessage('Foo'))];
         yield [new NullMessage(new DummyMessage())];
         yield [new PushMessage('Foo', 'Bar')];
         yield [new SmsMessage('Foo', 'Bar')];

@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by viftode4 at 2026-12-07T01:58:48Z
+
+Fabbot is red only for `Parser.php:752` (`$nextContentLine = $nextContentLine ?? $data[0];` wants `??=`). That line exists on 7.4 unchanged and is outside this diff (4 lines at 431, plus a test). Tests: the new test fails without the fix and passes with it; the Yaml suite is green.
+
+Made by SLIME

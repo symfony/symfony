@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Console\Attribute;
 
+use Symfony\Component\Console\ArgumentResolver\ValueResolver\BackedEnumValueResolver;
 use Symfony\Component\Console\Attribute\Reflection\ReflectionMember;
 use Symfony\Component\Console\Exception\LogicException;
 use Symfony\Component\Console\Input\File\InputFile;
@@ -178,10 +179,10 @@ final class MapInput
                 if ($spec->isRequired() && \in_array($value, [null, []], true)) {
                     continue;
                 }
-                $this->class->getProperty($name)->setValue($instance, $this->resolveValue($name, $spec->typeName, $value, $spec->default));
+                $this->class->getProperty($name)->setValue($instance, $this->resolveValue($input, $name, $spec->typeName, $value, $spec->default));
             } elseif ($spec instanceof Option) {
                 $value = $input->getOption($spec->name);
-                $this->class->getProperty($name)->setValue($instance, $this->resolveValue($name, $spec->typeName, $value, $spec->default));
+                $this->class->getProperty($name)->setValue($instance, $this->resolveValue($input, $name, $spec->typeName, $value, $spec->default));
             } elseif ($spec instanceof self) {
                 $this->class->getProperty($name)->setValue($instance, $spec->createInstance($input));
             }
@@ -190,18 +191,18 @@ final class MapInput
         return $instance;
     }
 
-    private function resolveValue(string $name, string $typeName, mixed $value, mixed $default): mixed
+    private function resolveValue(InputInterface $input, string $name, string $typeName, mixed $value, mixed $default): mixed
     {
         if (null === $value) {
             return $default;
         }
 
-        if ('' === $value) {
-            return $value;
+        if (is_subclass_of($typeName, \BackedEnum::class)) {
+            return iterator_to_array((new BackedEnumValueResolver())->resolve($name, $input, new ReflectionMember($this->class->getProperty($name))))[0];
         }
 
-        if (is_subclass_of($typeName, \BackedEnum::class)) {
-            return $value instanceof $typeName ? $value : $typeName::tryFrom($value);
+        if ('' === $value) {
+            return $value;
         }
 
         if (is_a($typeName, \DateTimeInterface::class, true)) {

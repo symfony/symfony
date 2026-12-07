@@ -20,9 +20,13 @@ use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Stamp\BusNameStamp;
 use Symfony\Component\Messenger\Stamp\CausationStamp;
 use Symfony\Component\Messenger\Stamp\CorrelationStamp;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
+use Symfony\Component\Messenger\Stamp\ErrorDetailsStamp;
+use Symfony\Component\Messenger\Stamp\HandledStamp;
 use Symfony\Component\Messenger\Stamp\MessageIdStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
+use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 use Symfony\Component\Messenger\Stamp\SerializedMessageStamp;
 use Symfony\Component\Messenger\Stamp\TrustStamp;
 use Symfony\Component\Messenger\Tests\Fixtures\DummyMessage;
@@ -50,6 +54,72 @@ class InteropSerializerTest extends TestCase
         $encoded = $serializer->encode(new Envelope(new DummyMessage('Hello'), [new ReceivedStamp('async'), new RedeliveryStamp(2)]));
 
         $this->assertSame(2, RedeliveryStamp::getRetryCountFromEnvelope($serializer->decode($encoded)));
+    }
+
+    public function testRetriesKeepOnlyTheStampsThatCountAndDescribeFailures()
+    {
+        $serializer = new InteropSerializer(Serializer::create());
+        $errorDetails = ErrorDetailsStamp::create(new \RuntimeException('Handling failed.'));
+
+        $encoded = $serializer->encode(new Envelope(new DummyMessage('Hello'), [
+            new ReceivedStamp('async'),
+            new BusNameStamp('command.bus'),
+            new HandledStamp(null, 'App\Handler::__invoke'),
+            new DelayStamp(1000),
+            $errorDetails,
+            new SentToFailureTransportStamp('async'),
+            new RedeliveryStamp(0),
+        ]));
+
+        $this->assertSame([
+            'X-Message-Stamp-'.ErrorDetailsStamp::class,
+            'X-Message-Stamp-'.SentToFailureTransportStamp::class,
+            'X-Message-Stamp-'.RedeliveryStamp::class,
+        ], array_values(array_filter(array_keys($encoded['headers']), static fn ($name) => str_starts_with($name, 'X-Message-Stamp-'))));
+
+        $envelope = $serializer->decode($encoded);
+
+        $this->assertSame(0, RedeliveryStamp::getRetryCountFromEnvelope($envelope));
+        $this->assertSame('async', $envelope->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName());
+        $this->assertTrue($errorDetails->equals($envelope->last(ErrorDetailsStamp::class)));
+        $this->assertSame([ErrorDetailsStamp::class, SentToFailureTransportStamp::class, RedeliveryStamp::class, SerializedMessageStamp::class], array_keys($envelope->all()));
+    }
+
+    public function testDecodeIgnoresNegativeRetryCounts()
+    {
+        $serializer = new InteropSerializer(Serializer::create());
+
+        $envelope = $serializer->decode([
+            'body' => '{"message":"Hello"}',
+            'headers' => [
+                'type' => DummyMessage::class,
+                'X-Message-Stamp-'.RedeliveryStamp::class => '[{"retryCount":-1000000}]',
+            ],
+        ]);
+
+        $this->assertEquals(new DummyMessage('Hello'), $envelope->getMessage());
+        $this->assertNull($envelope->last(RedeliveryStamp::class));
+        $this->assertSame(0, RedeliveryStamp::getRetryCountFromEnvelope($envelope));
+    }
+
+    public function testDecodeIgnoresTheOtherStampsOfRetries()
+    {
+        $serializer = new InteropSerializer(Serializer::create());
+
+        $envelope = $serializer->decode([
+            'body' => '{"message":"Hello"}',
+            'headers' => [
+                'type' => DummyMessage::class,
+                'X-Message-Stamp-'.HandledStamp::class => '[{"result":null,"handlerName":"App\\\\Handler::__invoke"}]',
+                'X-Message-Stamp-'.BusNameStamp::class => '[{"busName":"command.bus"}]',
+                'X-Message-Stamp-'.RedeliveryStamp::class => '[{"retryCount":1}]',
+            ],
+        ]);
+
+        $this->assertEquals(new DummyMessage('Hello'), $envelope->getMessage());
+        $this->assertSame(1, RedeliveryStamp::getRetryCountFromEnvelope($envelope));
+        $this->assertNull($envelope->last(HandledStamp::class));
+        $this->assertNull($envelope->last(BusNameStamp::class));
     }
 
     public function testEncodeSendsNoStampsOfReceivedMessagesRelayedToAnotherTransport()
@@ -173,7 +243,9 @@ class InteropSerializerTest extends TestCase
         $encoded = $serializer->encode(new Envelope(new DummyMessage('Hello'), [new ReceivedStamp('async'), new RedeliveryStamp(1), new MessageIdStamp('message-id')]));
 
         $this->assertSame('message-id', $encoded['headers']['message_id']);
-        $this->assertArrayHasKey('X-Message-Stamp-'.MessageIdStamp::class, $encoded['headers']);
+        $this->assertEquals([new MessageIdStamp('message-id')], $serializer->decode($encoded)->all(MessageIdStamp::class));
+
+        $encoded['headers']['X-Message-Stamp-'.MessageIdStamp::class] = '[{"id":"message-id"}]';
         $this->assertEquals([new MessageIdStamp('message-id')], $serializer->decode($encoded)->all(MessageIdStamp::class));
     }
 

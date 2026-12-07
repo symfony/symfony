@@ -299,6 +299,11 @@ class RouteCompilerTest extends TestCase
             yield ['/go', '{path}.example.com', $toUrl, 'Route host "{path}.example.com" cannot contain "path" as a host parameter: it would override the target of the redirection.'];
             yield ['/doc/{route}', '', $toRoute, 'cannot contain "route" as a path parameter'];
             yield ['/doc', '{route}.example.com', $toRoute, 'cannot contain "route" as a host parameter'];
+            yield ['/go/{path}', '', ['_controller' => $class, 'path' => '/home'], 'cannot contain "path" as a path parameter'];
+            yield ['/doc/{route}', '', ['_controller' => $class, 'route' => 'home'], 'cannot contain "route" as a path parameter'];
+            yield ['/go/{path}', '', ['_controller' => $class.'::__invoke', 'path' => '/home'], 'cannot contain "path" as a path parameter'];
+            yield ['/go/{path}', '', ['_controller' => '\\'.$class.'::urlRedirectAction', 'path' => '/home'], 'cannot contain "path" as a path parameter'];
+            yield ['/go/{path}', '', ['_controller' => [$class, 'urlRedirectAction'], 'path' => '/home'], 'cannot contain "path" as a path parameter'];
         }
     }
 
@@ -310,8 +315,10 @@ class RouteCompilerTest extends TestCase
         $route = new Route('/doc/{version}', ['_controller' => $urlRedirect, 'path' => '/doc/current']);
         $this->assertSame(['version'], $route->compile()->getVariables());
 
-        // the default holding the target is absent, so the route is written for the URL to give it
+        // the default holding the target is absent or null, so the route is written for the URL to give it
         $route = new Route('/go/{path}', ['_controller' => $urlRedirect]);
+        $this->assertSame(['path'], $route->compile()->getVariables());
+        $route = new Route('/go/{path?}', ['_controller' => $urlRedirect]);
         $this->assertSame(['path'], $route->compile()->getVariables());
 
         // another controller reads its "path" argument the way it wants

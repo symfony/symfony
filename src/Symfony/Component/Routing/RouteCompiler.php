@@ -40,13 +40,19 @@ class RouteCompiler implements RouteCompilerInterface
     public const VARIABLE_MAXIMUM_LENGTH = 32;
 
     /**
-     * The controllers that redirect, and the default that holds the target of the redirection for each of them.
+     * The controllers that redirect, and the defaults that can hold the target of the redirection for each of them.
+     *
+     * __invoke() redirects to the "route" default when it is set, to the "path" default otherwise.
      */
     private const REDIRECT_TARGETS = [
-        'Symfony\Bundle\FrameworkBundle\Controller\RedirectController::urlRedirectAction' => 'path',
-        'Symfony\Bundle\FrameworkBundle\Controller\RedirectController::redirectAction' => 'route',
-        'Symfony\Component\Routing\Controller\RedirectController::urlRedirectAction' => 'path',
-        'Symfony\Component\Routing\Controller\RedirectController::redirectAction' => 'route',
+        'Symfony\Bundle\FrameworkBundle\Controller\RedirectController' => ['route', 'path'],
+        'Symfony\Bundle\FrameworkBundle\Controller\RedirectController::__invoke' => ['route', 'path'],
+        'Symfony\Bundle\FrameworkBundle\Controller\RedirectController::urlRedirectAction' => ['path'],
+        'Symfony\Bundle\FrameworkBundle\Controller\RedirectController::redirectAction' => ['route'],
+        'Symfony\Component\Routing\Controller\RedirectController' => ['route', 'path'],
+        'Symfony\Component\Routing\Controller\RedirectController::__invoke' => ['route', 'path'],
+        'Symfony\Component\Routing\Controller\RedirectController::urlRedirectAction' => ['path'],
+        'Symfony\Component\Routing\Controller\RedirectController::redirectAction' => ['route'],
     ];
 
     /**
@@ -132,9 +138,22 @@ class RouteCompiler implements RouteCompilerInterface
     private static function getRedirectTarget(Route $route): ?string
     {
         $controller = $route->getDefault('_controller');
-        $target = \is_string($controller) && isset(self::REDIRECT_TARGETS[$controller]) ? self::REDIRECT_TARGETS[$controller] : null;
 
-        return null !== $target && $route->hasDefault($target) ? $target : null;
+        if (\is_array($controller) && \is_string($controller[0] ?? null) && \is_string($controller[1] ?? null)) {
+            $controller = $controller[0].'::'.$controller[1];
+        }
+
+        if (!\is_string($controller)) {
+            return null;
+        }
+
+        foreach (self::REDIRECT_TARGETS[ltrim($controller, '\\')] ?? [] as $target) {
+            if (null !== $route->getDefault($target)) {
+                return $target;
+            }
+        }
+
+        return null;
     }
 
     private static function compilePattern(Route $route, string $pattern, bool $isHost): array

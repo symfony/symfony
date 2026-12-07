@@ -128,8 +128,10 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
                 if ($this->isReadable($source, $parameterName)) {
                     $ctorArguments[$parameterName] = $this->getRawValue($source, $parameterName);
+                } elseif ($parameter->isDefaultValueAvailable()) {
+                    $ctorArguments[$parameterName] = $parameter->getDefaultValue();
                 } else {
-                    $ctorArguments[$parameterName] = $parameter->isDefaultValueAvailable() ? $parameter->getDefaultValue() : null;
+                    $ctorArguments[$parameterName] = $parameter->isVariadic() ? [] : null;
                 }
             }
         }
@@ -217,6 +219,10 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             if (!isset($explicitTargets[$propertyName])) {
                 $this->storeValue($propertyName, $mapToProperties, $ctorArguments, $value);
             }
+        }
+
+        if ($ctorArguments && !$map?->transform && $targetConstructor?->isVariadic()) {
+            $ctorArguments = $this->expandVariadicArgument($targetConstructor, $ctorArguments);
         }
 
         if ((!$mappingToObject || $constructTarget) && !$map?->transform && $targetConstructor
@@ -595,6 +601,39 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         $clone->pendingConstruction = null;
 
         return $clone;
+    }
+
+    private function expandVariadicArgument(\ReflectionMethod $constructor, array $arguments): array
+    {
+        $parameters = $constructor->getParameters();
+        $name = array_pop($parameters)->name;
+        if (!\array_key_exists($name, $arguments)) {
+            return $arguments;
+        }
+
+        $values = $arguments[$name];
+        unset($arguments[$name]);
+
+        if (!\is_array($values)) {
+            throw new MappingException(\sprintf('The variadic parameter "$%s" of "%s::__construct()" expects an array, "%s" given.', $name, $constructor->class, get_debug_type($values)));
+        }
+
+        if (!$values) {
+            return $arguments;
+        }
+
+        $positionalArguments = [];
+        foreach ($parameters as $parameter) {
+            if (\array_key_exists($parameter->name, $arguments)) {
+                $positionalArguments[] = $arguments[$parameter->name];
+            } elseif ($parameter->isDefaultValueAvailable()) {
+                $positionalArguments[] = $parameter->getDefaultValue();
+            } else {
+                throw new MappingException(\sprintf('Cannot pass variadic arguments to "%s::__construct()" because the required parameter "$%s" is missing.', $constructor->class, $parameter->name));
+            }
+        }
+
+        return array_merge($positionalArguments, $values);
     }
 
     /**

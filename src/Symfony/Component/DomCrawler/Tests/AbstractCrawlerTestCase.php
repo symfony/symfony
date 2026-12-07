@@ -499,6 +499,59 @@ abstract class AbstractCrawlerTestCase extends TestCase
         $this->assertSame('widescreen', $crawler->text());
     }
 
+    public function testFilterXPathWithManuallyRegisteredNamespaceOverridingADiscoveredOne()
+    {
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent('<r><a:b xmlns:a="urn:1"/></r>');
+        $this->assertCount(1, $crawler->filterXPath('//a:b'));
+
+        $crawler->registerNamespace('a', 'urn:2');
+        $this->assertCount(0, $crawler->filterXPath('//a:b'));
+    }
+
+    /**
+     * @dataProvider provideNamespacesDeclaredMoreThanOnce
+     */
+    public function testFilterXPathWithNamespaceDeclaredMoreThanOnce(string $xml, string $xpath, array $expected)
+    {
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent($xml);
+
+        $this->assertSame($expected, $crawler->filterXPath($xpath)->extract(['_name']));
+    }
+
+    public static function provideNamespacesDeclaredMoreThanOnce(): iterable
+    {
+        yield 'last declaration' => ['<r><c xmlns:a="urn:1"><a:b/></c><c xmlns:a="urn:2"><a:d/></c></r>', '//a:*', ['a:d']];
+        yield 'declaration in scope of the last element' => ['<r><c xmlns:a="urn:1"><e xmlns:a="urn:2"><a:d/></e><a:b/></c><f/></r>', '//a:*', ['a:b']];
+        yield 'default namespace' => ['<r xmlns:x="urn:x"><b xmlns="urn:1"/><c xmlns="urn:2"><d/></c></r>', '//default:*', ['c', 'd']];
+        yield 'default namespace in scope of the last element' => ['<r xmlns="urn:1" xmlns:x="urn:x"><c xmlns="urn:2"><d/></c><b/></r>', '//default:*', ['r', 'b']];
+        yield 'xml prefix' => ['<r xmlns:a="urn:1"><a:b xml:lang="en"/></r>', '//*[@xml:lang]', ['a:b']];
+    }
+
+    public function testFilterXPathWithNamespaceInLinearTime()
+    {
+        $xml = '<feed xmlns="urn:feed"';
+        for ($i = 0; $i < 1000; ++$i) {
+            $xml .= ' xmlns:n'.$i.'="urn:n'.$i.'"';
+        }
+        $xml .= '><a:entry xmlns:a="urn:a"/>'.str_repeat('<entry/>', 1000).'</feed>';
+
+        $start = microtime(true);
+        (new \DOMDocument())->loadXML($xml);
+        $parsingTime = microtime(true) - $start;
+
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent($xml);
+
+        $start = microtime(true);
+        $this->assertCount(1, $crawler->filterXPath('//a:entry'));
+        $this->assertCount(1, $crawler->filterXPath('//default:feed'));
+        $filteringTime = microtime(true) - $start;
+
+        $this->assertLessThan(10 * $parsingTime + 1, $filteringTime);
+    }
+
     public function testFilterXPathWithAnUrl()
     {
         $crawler = $this->createTestXmlCrawler();

@@ -1247,10 +1247,30 @@ class Crawler implements \Countable, \IteratorAggregate
             return $this->cachedNamespaces[$prefix];
         }
 
-        // ask for one namespace, otherwise we'd get a collection with an item for each node
-        $namespaces = $domxpath->query(sprintf('(//namespace::*[name()="%s"])[last()]', $this->defaultNamespacePrefix === $prefix ? '' : $prefix));
+        // find the namespace in scope of the last element that has one, like "(//namespace::*)[last()]" but in linear time
+        $name = $this->defaultNamespacePrefix === $prefix ? 'xmlns' : 'xmlns:'.$prefix;
+        $namespace = null;
+        $node = $domxpath->document->documentElement;
 
-        return $this->cachedNamespaces[$prefix] = ($node = $namespaces->item(0)) ? $node->nodeValue : null;
+        while ($node) {
+            if ($node->hasAttribute($name)) {
+                $namespace = $node->getAttribute($name);
+            }
+
+            for ($next = $node->lastChild; $next && !$next instanceof \DOMElement; $next = $next->previousSibling) {
+            }
+
+            // walk back in document order until an element declares the prefix, then only follow the last children
+            while (null === $namespace && !$next && $node instanceof \DOMElement) {
+                for ($next = $node->previousSibling; $next && !$next instanceof \DOMElement; $next = $next->previousSibling) {
+                }
+                $node = $node->parentNode;
+            }
+
+            $node = $next;
+        }
+
+        return $this->cachedNamespaces[$prefix] = '' !== $namespace ? $namespace : null;
     }
 
     private function findNamespacePrefixes(string $xpath): array

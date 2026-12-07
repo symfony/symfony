@@ -8,6 +8,7 @@ CHANGELOG
  * Implement `QueueStatsAwareInterface` to report queue statistics for the Doctrine transport
  * Make `DoctrineReceiver` and `DoctrineTransport` implement `ReleasableReceiverInterface`
  * Make `DoctrineReceiver` and `DoctrineTransport` implement `BatchAcknowledgingReceiverInterface` to acknowledge several messages per statement
+ * Add `DoctrineHistoryStore` to store the history of the handled messages in a database table
 
 8.2
 ---

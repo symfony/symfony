@@ -20,6 +20,8 @@ CHANGELOG
  * Add `--group-by=exception` to `messenger:failed:show --stats` to count messages by their last exception class
  * Add `OnBehalfOfStamp`, `OnBehalfOfMiddleware` and the `on_behalf_of_stamp` option to attribute messages to the user who caused them to be dispatched
  * Add `HandledEnvelopeProviderInterface`, implemented by `FlowContextMiddleware`, to read the envelope of the message being handled
+ * Add `HistoryMiddleware`, `HistoryStoreInterface`, the `history` option and the `messenger:history:show` and `messenger:history:replay` commands to record the messages that the workers handle, inspect them and dispatch them again
+ * Add the `#[ExcludeFromHistory]` attribute to keep the messages of a class out of the history
 
 8.2
 ---

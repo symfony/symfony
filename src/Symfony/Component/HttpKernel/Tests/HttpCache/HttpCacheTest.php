@@ -1182,6 +1182,23 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->assertEquals(3, $this->response->headers->get('X-Response-Count'));
     }
 
+    public function testDoesNotServeResponsesThatVaryOnEverythingFromTheCache()
+    {
+        $this->setNextResponse(200, [], '', function ($request, $response) {
+            $response->setSharedMaxAge(10);
+            $response->setVary('*');
+            $response->setContent($request->getClientIp());
+        });
+
+        $this->request('GET', '/', ['REMOTE_ADDR' => '198.51.100.1']);
+        $this->assertSame('198.51.100.1', $this->response->getContent());
+
+        $this->request('GET', '/', ['REMOTE_ADDR' => '198.51.100.2']);
+        $this->assertHttpKernelIsCalled();
+        $this->assertTraceContains('miss');
+        $this->assertSame('198.51.100.2', $this->response->getContent());
+    }
+
     public function testShouldCatchExceptions()
     {
         $this->catchExceptions();

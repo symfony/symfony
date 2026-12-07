@@ -187,8 +187,17 @@ class RequestMatcher implements RequestMatcherInterface
             return false;
         }
 
-        if (null !== $this->port && 0 < $this->port && $request->getPort() !== $this->port) {
-            return false;
+        if (null !== $this->port && 0 < $this->port) {
+            // match the port the request was received on: Request::getPort() reads the Host header, whose port the client chooses
+            $port = $request->server->get('SERVER_PORT');
+
+            if (null === $port || $request->isFromTrustedProxy() && (Request::getTrustedHeaderSet() & Request::HEADER_X_FORWARDED_PORT) && $request->headers->has('X-Forwarded-Port')) {
+                $port = $request->getPort();
+            }
+
+            if ((int) $port !== $this->port) {
+                return false;
+            }
         }
 
         if (IpUtils::checkIp($request->getClientIp() ?? '', $this->ips)) {

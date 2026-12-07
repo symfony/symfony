@@ -103,6 +103,14 @@ class PoFileLoaderTest extends TestCase
         $this->assertEquals([new FileResource($resource)], $catalogue->getResources());
     }
 
+    public function testLoadMessagesWithoutMsgstr()
+    {
+        $loader = new PoFileLoader();
+        $catalogue = $loader->load(__DIR__.'/../Fixtures/missing-msgstr.po', 'en', 'domain1');
+
+        $this->assertSame(['foo' => '-', 'bar|bars' => '-', 'baz' => 'qux'], $catalogue->all('domain1'));
+    }
+
     public function testEscapedId()
     {
         $loader = new PoFileLoader();

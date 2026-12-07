@@ -164,23 +164,21 @@ class PoFileLoader extends FileLoader
                 $id .= '|'.stripcslashes($item['ids']['plural']);
             }
 
-            $translated = (array) $item['translated'];
-            // PO are by definition indexed so sort by index.
-            ksort($translated);
-            // Make sure every index is filled.
-            end($translated);
-            $count = key($translated);
-            // Fill missing spots with '-'.
-            $empties = array_fill(0, $count + 1, '-');
-            $translated += $empties;
-            ksort($translated);
+            $translation = $item['translated'];
+            if (!\is_string($translation)) {
+                $translated = (array) $translation;
+                // Fill missing plural forms through the highest index.
+                $count = $translated ? max(array_keys($translated)) : 0;
+                $empties = array_fill(0, $count + 1, '-');
+                $translation = implode('|', array_replace($empties, $translated));
+            }
 
             $context = null !== $item['context'] ? stripcslashes($item['context']) : null;
             if (isset($messages[$id]) && $context !== ($previousContext = $this->metadata[$id]['context'] ?? null)) {
                 throw new InvalidResourceException(null === $context || null === $previousContext ? \sprintf('The "%s" message is defined both with and without a context, which is not supported because contexts are ignored in message keys.', $id) : \sprintf('The "%s" message is defined twice with different contexts ("%s" and "%s"), which is not supported because contexts are ignored in message keys.', $id, $previousContext, $context));
             }
 
-            $messages[$id] = stripcslashes(implode('|', $translated));
+            $messages[$id] = stripcslashes($translation);
 
             if (null !== $context) {
                 $this->metadata[$id] = ['context' => $context];

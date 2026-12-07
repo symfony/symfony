@@ -434,7 +434,8 @@ class Store implements StoreInterface
         if ('QUERY' === $request->getMethod()) {
             // add null byte to separate the URI from the body and avoid boundary collisions
             // which could lead to cache poisoning
-            $key .= "\0".$request->getContent();
+            // the content type is added as it tells how the body is read
+            $key .= "\0".$request->headers->get('Content-Type', '')."\0".$request->getContent();
         }
 
         return 'md'.hash('sha256', $key);

@@ -15,14 +15,18 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\Extension\Csrf\CsrfExtension;
 use Symfony\Component\Form\Extension\Validator\ViolationMapper\ViolationMapperInterface;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\Forms;
 use Symfony\Component\Form\Test\TypeTestCase;
 use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Translation\IdentityTranslator;
+use Symfony\Component\Translation\Loader\ArrayLoader;
+use Symfony\Component\Translation\Translator;
 
 class FormTypeCsrfExtensionTest_ChildType extends AbstractType
 {
@@ -419,5 +423,28 @@ class FormTypeCsrfExtensionTest extends TypeTestCase
 
         $this->assertGreaterThan(0, \count($errors));
         $this->assertEquals($expected, $errors[0]);
+    }
+
+    public function testErrorMessageIsTranslatedInTheTranslationLocale()
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', [
+            'The CSRF token is invalid. Please try to resubmit the form.' => 'Der CSRF-Token ist ungültig. Versuchen Sie bitte, das Formular erneut zu senden.',
+        ], 'de', 'validators');
+
+        $this->tokenManager->expects($this->once())
+            ->method('isTokenValid')
+            ->willReturn(false);
+
+        $form = Forms::createFormFactoryBuilder()
+            ->addExtension(new CsrfExtension($this->tokenManager, $translator, 'validators'))
+            ->getFormFactory()
+            ->create(FormType::class, null, ['translation_locale' => 'de']);
+
+        $form->submit(['_token' => 'token']);
+
+        $this->assertSame('Der CSRF-Token ist ungültig. Versuchen Sie bitte, das Formular erneut zu senden.', $form->getErrors()[0]->getMessage());
+        $this->assertSame('en', $translator->getLocale());
     }
 }

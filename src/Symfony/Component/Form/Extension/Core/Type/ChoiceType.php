@@ -46,6 +46,7 @@ use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\FormView;
+use Symfony\Component\Form\Util\FormUtil;
 use Symfony\Component\OptionsResolver\Options;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\PropertyAccess\PropertyPath;
@@ -193,7 +194,7 @@ class ChoiceType extends AbstractType
                     $clientDataAsString = \is_scalar($form->getViewData()) ? (string) $form->getViewData() : (\is_array($form->getViewData()) ? implode('", "', array_keys($unknownValues)) : \gettype($form->getViewData()));
 
                     if ($translator) {
-                        $message = $translator->trans($messageTemplate, ['{{ value }}' => $clientDataAsString], 'validators');
+                        $message = $translator->trans($messageTemplate, ['{{ value }}' => $clientDataAsString], 'validators', FormUtil::getTranslationLocale($form));
                     } else {
                         $message = strtr($messageTemplate, ['{{ value }}' => $clientDataAsString]);
                     }

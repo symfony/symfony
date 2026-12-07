@@ -42,6 +42,7 @@
             "row_attr",
             "setter",
             "translation_domain",
+            "translation_locale",
             "trim",
             "upload_max_size_message"
         ],

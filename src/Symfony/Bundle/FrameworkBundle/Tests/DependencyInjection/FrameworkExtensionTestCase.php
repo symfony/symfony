@@ -166,6 +166,13 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->createContainerFromFile('form_csrf_disabled');
     }
 
+    public function testFormViolationMapperUsesTheTranslationDomainOfTheValidator()
+    {
+        $container = $this->createContainerFromFile('full');
+
+        $this->assertSame('%validator.translation_domain%', $container->getDefinition('form.violation_mapper')->getArgument(2));
+    }
+
     public function testPropertyAccessConfigurationIsForwardedToPropertyAccessBundle()
     {
         $container = $this->createContainer(['kernel.charset' => 'UTF-8', 'kernel.secret' => 'secret', 'kernel.runtime_environment' => 'test']);

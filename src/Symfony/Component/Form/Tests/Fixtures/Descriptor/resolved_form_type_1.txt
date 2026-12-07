@@ -41,6 +41,7 @@ Symfony\Component\Form\Extension\Core\Type\ChoiceType (Block prefix: "choice")
                                                        row_attr                                              
                                                        setter                                                
                                                        translation_domain                                    
+                                                       translation_locale                                    
                                                        upload_max_size_message                               
  ------------------------------- -------------------- ------------------------------ ----------------------- 
 

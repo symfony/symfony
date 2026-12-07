@@ -20,6 +20,7 @@ use Symfony\Component\Validator\Constraints\GroupSequence;
 use Symfony\Component\Validator\Constraints\Valid;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
+use Symfony\Component\Validator\Validator\ContextualValidatorInterface;
 
 /**
  * @author Bernhard Schussek <bschussek@gmail.com>
@@ -157,16 +158,7 @@ class FormValidator extends ConstraintValidator
                 $this->resolvedGroups = new \SplObjectStorage();
             }
         } elseif (!$form->isSynchronized()) {
-            $childrenSynchronized = true;
-
-            /** @var FormInterface $child */
-            foreach ($form as $child) {
-                if (!$child->isSynchronized()) {
-                    $childrenSynchronized = false;
-                    $this->context->setNode($this->context->getValue(), $child, $this->context->getMetadata(), $this->context->getPropertyPath());
-                    $validator->atPath(\sprintf('children[%s]', $child->getName()))->validate($child, $formConstraint);
-                }
-            }
+            $childrenSynchronized = $this->validateUnsynchronizedChildren($form, $validator, $formConstraint);
 
             // Mark the form with an error if it is not synchronized BUT all
             // of its children are synchronized. If any child is not
@@ -208,6 +200,30 @@ class FormValidator extends ConstraintValidator
                 ->setCode(Form::NO_SUCH_FIELD_ERROR)
                 ->addViolation();
         }
+    }
+
+    /**
+     * Validates the unsynchronized children of the form, including the ones of its children that inherit its data.
+     *
+     * @return bool Whether all these children are synchronized
+     */
+    private function validateUnsynchronizedChildren(FormInterface $form, ContextualValidatorInterface $validator, Form $formConstraint, string $path = ''): bool
+    {
+        $synchronized = true;
+
+        foreach ($form as $child) {
+            $childPath = $path.\sprintf('children[%s]', $child->getName());
+
+            if (!$child->isSynchronized()) {
+                $synchronized = false;
+                $this->context->setNode($this->context->getValue(), $child, $this->context->getMetadata(), $this->context->getPropertyPath());
+                $validator->atPath($childPath)->validate($child, $formConstraint);
+            } elseif ($child->getConfig()->getInheritData() && !$this->validateUnsynchronizedChildren($child, $validator, $formConstraint, $childPath.'.')) {
+                $synchronized = false;
+            }
+        }
+
+        return $synchronized;
     }
 
     /**

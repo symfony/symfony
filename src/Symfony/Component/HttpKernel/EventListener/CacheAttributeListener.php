@@ -138,10 +138,17 @@ class CacheAttributeListener implements EventSubscriberInterface
                 return \array_key_exists($key, $this->headerBag->cacheControl);
             }
         };
+        // Checked before the attributes are applied, since setSharedMaxAge() makes the response public
+        $hasPublicOrPrivateCacheControlDirective = $hasCacheControlDirective('public') || $hasCacheControlDirective('private');
 
         foreach (array_reverse($attributes) as $cache) {
             if (null !== $cache->smaxage && !$hasCacheControlDirective('s-maxage')) {
-                $response->setSharedMaxAge($this->toSeconds($cache->smaxage));
+                // setSharedMaxAge() would make public a response that the controller made private
+                if ($hasCacheControlDirective('private')) {
+                    $response->headers->addCacheControlDirective('s-maxage', $this->toSeconds($cache->smaxage));
+                } else {
+                    $response->setSharedMaxAge($this->toSeconds($cache->smaxage));
+                }
             }
 
             if ($cache->mustRevalidate) {
@@ -172,8 +179,6 @@ class CacheAttributeListener implements EventSubscriberInterface
                 $response->setVary($cache->vary, false);
             }
         }
-
-        $hasPublicOrPrivateCacheControlDirective = $hasCacheControlDirective('public') || $hasCacheControlDirective('private');
 
         foreach ($attributes as $cache) {
             if (true === $cache->public && !$hasPublicOrPrivateCacheControlDirective) {

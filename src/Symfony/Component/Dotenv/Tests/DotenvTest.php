@@ -1197,6 +1197,134 @@ class DotenvTest extends TestCase
         $this->assertSame('/var/www', getenv('DOCUMENT_ROOT'));
     }
 
+    public function testMemorizingVarsFromCommittedFilesInSpecialVar()
+    {
+        $vars = ['SYMFONY_DOTENV_VARS', 'SYMFONY_DOTENV_COMMITTED_VARS', 'TEST_APP_ENV', 'FOO', 'BAR', 'BAZ', 'QUX', 'LOCAL_THEN_PROD', 'EXISTING_KEY'];
+        $resetContext = static function () use ($vars): void {
+            foreach ($vars as $name) {
+                unset($_ENV[$name], $_SERVER[$name]);
+                putenv($name);
+            }
+
+            $_ENV['EXISTING_KEY'] = $_SERVER['EXISTING_KEY'] = 'EXISTING_VALUE';
+            $_SERVER['TEST_APP_ENV'] = 'prod';
+        };
+
+        @mkdir($tmpdir = sys_get_temp_dir().'/dotenv');
+        $path = tempnam($tmpdir, 'sf-');
+
+        file_put_contents($path, "FOO=env\nBAR=env\nBAZ=env\nQUX=\${FOO}\nEXISTING_KEY=env");
+        file_put_contents("$path.local", "BAR=local\nLOCAL_THEN_PROD=local");
+        file_put_contents("$path.prod", "BAZ=prod\nLOCAL_THEN_PROD=prod");
+        file_put_contents("$path.prod.local", 'QUX=prod.local');
+
+        try {
+            $resetContext();
+            (new Dotenv('TEST_APP_ENV'))->usePutenv()->loadEnv($path);
+            $this->assertSame('FOO,BAZ,LOCAL_THEN_PROD', $_SERVER['SYMFONY_DOTENV_COMMITTED_VARS']);
+            $this->assertSame('FOO,BAZ,LOCAL_THEN_PROD', $_ENV['SYMFONY_DOTENV_COMMITTED_VARS']);
+            $this->assertSame('FOO,BAZ,LOCAL_THEN_PROD', getenv('SYMFONY_DOTENV_COMMITTED_VARS'));
+            $this->assertSame('FOO,BAR,BAZ,QUX,LOCAL_THEN_PROD', $_SERVER['SYMFONY_DOTENV_VARS']);
+
+            // a variable that was loaded from a committed file by a parent process and that is now passed explicitly
+            $_SERVER['SYMFONY_DOTENV_VARS'] = $_ENV['SYMFONY_DOTENV_VARS'] = 'BAR,BAZ,QUX,LOCAL_THEN_PROD';
+            (new Dotenv('TEST_APP_ENV'))->loadEnv($path);
+            $this->assertSame('BAZ,LOCAL_THEN_PROD', $_SERVER['SYMFONY_DOTENV_COMMITTED_VARS']);
+
+            // real env vars are overridden
+            $resetContext();
+            (new Dotenv('TEST_APP_ENV'))->loadEnv($path, overrideExistingVars: true);
+            $this->assertSame('FOO,BAZ,EXISTING_KEY,LOCAL_THEN_PROD', $_SERVER['SYMFONY_DOTENV_COMMITTED_VARS']);
+
+            // .env.local is ignored in the test env
+            $resetContext();
+            $_SERVER['TEST_APP_ENV'] = 'test';
+            (new Dotenv('TEST_APP_ENV'))->loadEnv($path);
+            $this->assertSame('FOO,BAR,BAZ,QUX', $_SERVER['SYMFONY_DOTENV_COMMITTED_VARS']);
+
+            // files loaded explicitly are not known to be committed
+            (new Dotenv('TEST_APP_ENV'))->load("$path.prod");
+            $this->assertSame('FOO,BAR,QUX', $_SERVER['SYMFONY_DOTENV_COMMITTED_VARS']);
+
+            // .env.dist
+            rename($path, "$path.dist");
+            $resetContext();
+            (new Dotenv('TEST_APP_ENV'))->loadEnv($path);
+            $this->assertSame('FOO,BAZ,LOCAL_THEN_PROD', $_SERVER['SYMFONY_DOTENV_COMMITTED_VARS']);
+
+            // no variable comes from a committed file
+            unlink("$path.dist");
+            touch($path);
+            $resetContext();
+            $_SERVER['TEST_APP_ENV'] = 'local';
+            (new Dotenv('TEST_APP_ENV'))->loadEnv($path);
+            $this->assertSame('', $_SERVER['SYMFONY_DOTENV_COMMITTED_VARS']);
+
+            // no variable is loaded at all
+            $resetContext();
+            $_SERVER['TEST_APP_ENV'] = 'test';
+            (new Dotenv('TEST_APP_ENV'))->loadEnv($path);
+            $this->assertSame('', $_SERVER['SYMFONY_DOTENV_COMMITTED_VARS']);
+            $this->assertArrayNotHasKey('SYMFONY_DOTENV_VARS', $_SERVER);
+        } finally {
+            @unlink($path);
+            @unlink("$path.dist");
+            unlink("$path.local");
+            unlink("$path.prod");
+            unlink("$path.prod.local");
+            rmdir($tmpdir);
+
+            $resetContext();
+            unset($_ENV['EXISTING_KEY'], $_SERVER['EXISTING_KEY'], $_SERVER['TEST_APP_ENV']);
+        }
+    }
+
+    public function testBootEnvMemorizesVarsFromCommittedFilesOfDumpFile()
+    {
+        $vars = ['SYMFONY_DOTENV_VARS', 'SYMFONY_DOTENV_COMMITTED_VARS', 'TEST_APP_ENV', 'TEST_APP_DEBUG', 'FOO', 'BAR', 'EXISTING_KEY'];
+        $resetContext = static function () use ($vars): void {
+            foreach ($vars as $name) {
+                unset($_ENV[$name], $_SERVER[$name]);
+                putenv($name);
+            }
+
+            $_ENV['EXISTING_KEY'] = $_SERVER['EXISTING_KEY'] = 'EXISTING_VALUE';
+        };
+
+        @mkdir($tmpdir = sys_get_temp_dir().'/dotenv');
+        $path = tempnam($tmpdir, 'sf-');
+
+        try {
+            file_put_contents($path.'.local.php', '<?php return ["TEST_APP_ENV" => "prod", "FOO" => "env", "BAR" => "local", "EXISTING_KEY" => "env", "SYMFONY_DOTENV_COMMITTED_VARS" => "FOO,EXISTING_KEY"];');
+
+            $resetContext();
+            (new Dotenv('TEST_APP_ENV', 'TEST_APP_DEBUG'))->usePutenv()->bootEnv($path);
+            $this->assertSame('FOO', $_SERVER['SYMFONY_DOTENV_COMMITTED_VARS']);
+            $this->assertSame('FOO', $_ENV['SYMFONY_DOTENV_COMMITTED_VARS']);
+            $this->assertSame('FOO', getenv('SYMFONY_DOTENV_COMMITTED_VARS'));
+            $this->assertSame('TEST_APP_ENV,FOO,BAR', $_SERVER['SYMFONY_DOTENV_VARS']);
+
+            $resetContext();
+            (new Dotenv('TEST_APP_ENV', 'TEST_APP_DEBUG'))->bootEnv($path, overrideExistingVars: true);
+            $this->assertSame('FOO,EXISTING_KEY', $_SERVER['SYMFONY_DOTENV_COMMITTED_VARS']);
+
+            // a dump file that doesn't tell where its values come from
+            file_put_contents($path.'.local.php', '<?php return ["TEST_APP_ENV" => "prod", "FOO" => "env"];');
+
+            (new Dotenv('TEST_APP_ENV', 'TEST_APP_DEBUG'))->usePutenv()->bootEnv($path);
+            $this->assertArrayNotHasKey('SYMFONY_DOTENV_COMMITTED_VARS', $_SERVER);
+            $this->assertArrayNotHasKey('SYMFONY_DOTENV_COMMITTED_VARS', $_ENV);
+            $this->assertFalse(getenv('SYMFONY_DOTENV_COMMITTED_VARS'));
+        } finally {
+            unlink($path);
+            unlink($path.'.local.php');
+            rmdir($tmpdir);
+
+            $resetContext();
+            unset($_ENV['EXISTING_KEY'], $_SERVER['EXISTING_KEY']);
+        }
+    }
+
     public function testGetVariablesValueFromEnvFirst()
     {
         $_ENV['APP_ENV'] = 'prod';

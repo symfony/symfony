@@ -98,6 +98,9 @@ final class Dotenv
      * .env.local is always ignored in test env because tests should produce the same results for everyone.
      * .env.dist is loaded when it exists and .env is not found.
      *
+     * The names of the variables that get their value from one of the files that are meant to be committed
+     * (.env, .env.dist and .env.$env) are listed in the SYMFONY_DOTENV_COMMITTED_VARS env var.
+     *
      * @param string      $path                 A file to load
      * @param string|null $envKey               The name of the env vars that defines the app env
      * @param string      $defaultEnv           The app env to use when none is defined
@@ -116,9 +119,9 @@ final class Dotenv
             $k = $envKey ?? $this->envKey;
 
             if (is_file($path) || !is_file($p = "$path.dist")) {
-                $this->doLoad($overrideExistingVars, [$path]);
+                $this->doLoad($overrideExistingVars, [$path], true);
             } else {
-                $this->doLoad($overrideExistingVars, [$p]);
+                $this->doLoad($overrideExistingVars, [$p], true);
             }
 
             if (null === $env = $_SERVER[$k] ?? $_ENV[$k] ?? null) {
@@ -140,7 +143,7 @@ final class Dotenv
             }
 
             if (is_file($p = "$path.$env")) {
-                $this->doLoad($overrideExistingVars, [$p]);
+                $this->doLoad($overrideExistingVars, [$p], true);
             }
 
             if (is_file($p = "$path.$env.local")) {
@@ -169,8 +172,22 @@ final class Dotenv
         $k = $this->envKey;
 
         if (\is_array($env) && ($overrideExistingVars || !isset($env[$k]) || ($_SERVER[$k] ?? $_ENV[$k] ?? $env[$k]) === $env[$k])) {
+            $committedVars = $env['SYMFONY_DOTENV_COMMITTED_VARS'] ?? null;
+            unset($env['SYMFONY_DOTENV_COMMITTED_VARS']);
+
             $this->populatePath($path);
             $this->populate($env, $overrideExistingVars);
+
+            if (null !== $committedVars) {
+                $this->populateCommittedVars(array_fill_keys(explode(',', $committedVars), true) + array_fill_keys(array_keys($env), false));
+            } else {
+                // the file doesn't tell where its values come from
+                unset($_ENV['SYMFONY_DOTENV_COMMITTED_VARS'], $_SERVER['SYMFONY_DOTENV_COMMITTED_VARS']);
+
+                if ($this->usePutenv) {
+                    putenv('SYMFONY_DOTENV_COMMITTED_VARS');
+                }
+            }
         } else {
             $this->loadEnv($path, $k, $defaultEnv, $testEnvs, $overrideExistingVars);
         }
@@ -661,7 +678,10 @@ final class Dotenv
         return new FormatException($message, new FormatExceptionContext($this->data, $this->path, $this->lineno, $this->cursor));
     }
 
-    private function doLoad(bool $overrideExistingVars, array $paths): void
+    /**
+     * @param bool $committed Whether the files are meant to be committed, according to the conventions of loadEnv()
+     */
+    private function doLoad(bool $overrideExistingVars, array $paths, bool $committed = false): void
     {
         foreach ($paths as $path) {
             if (!is_readable($path) || is_dir($path)) {
@@ -682,6 +702,7 @@ final class Dotenv
 
             $loadedVars = array_flip(explode(',', $_SERVER['SYMFONY_DOTENV_VARS'] ?? $_ENV['SYMFONY_DOTENV_VARS'] ?? ''));
             unset($loadedVars['']);
+            $populatedVars = [];
 
             foreach ($values as $name => $value) {
                 $alreadyExternal = isset($_ENV[$name]) || isset($_SERVER[$name]) && !str_starts_with($name, 'HTTP_');
@@ -696,10 +717,40 @@ final class Dotenv
                 }
                 if (isset($loadedVars[$name]) || $overrideExistingVars || !$alreadyExternal) {
                     $this->loadedRawVars[$name] = true;
+                    $populatedVars[$name] = $committed;
                 }
             }
 
             $this->populate($values, $overrideExistingVars);
+            $this->populateCommittedVars($populatedVars);
+        }
+    }
+
+    /**
+     * Memorizes in SYMFONY_DOTENV_COMMITTED_VARS the names of the variables that get their value from a committed file.
+     *
+     * @param array<string, bool> $vars The variables that were just populated as keys, whether their value comes from a committed file as values
+     */
+    private function populateCommittedVars(array $vars): void
+    {
+        $loadedVars = array_flip(explode(',', $_SERVER['SYMFONY_DOTENV_VARS'] ?? $_ENV['SYMFONY_DOTENV_VARS'] ?? ''));
+        unset($loadedVars['']);
+        $committedVars = array_flip(explode(',', $_SERVER['SYMFONY_DOTENV_COMMITTED_VARS'] ?? $_ENV['SYMFONY_DOTENV_COMMITTED_VARS'] ?? ''));
+
+        foreach ($vars as $name => $committed) {
+            if ($committed) {
+                $committedVars[$name] = true;
+            } else {
+                unset($committedVars[$name]);
+            }
+        }
+
+        // variables provided by the real environment are not loaded, whatever the files say
+        $committedVars = implode(',', array_keys(array_intersect_key($committedVars, $loadedVars)));
+        $_ENV['SYMFONY_DOTENV_COMMITTED_VARS'] = $_SERVER['SYMFONY_DOTENV_COMMITTED_VARS'] = $committedVars;
+
+        if ($this->usePutenv) {
+            putenv('SYMFONY_DOTENV_COMMITTED_VARS='.$committedVars);
         }
     }
 

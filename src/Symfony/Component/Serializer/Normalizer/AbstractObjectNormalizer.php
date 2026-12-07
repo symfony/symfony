@@ -1164,6 +1164,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         unset($context[self::OBJECT_TO_POPULATE]);
         unset($context['cache_key']); // avoid artificially different keys
         unset($context['not_normalizable_value_exceptions']); // grows with every collected error
+        unset($context['extra_attributes_exceptions']); // grows with every collected error
         unset($context['debug_trace_id']); // unique per call when the serializer is traced
         unset($context['deserialization_path']); // differs for each item of a collection
 

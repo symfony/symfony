@@ -102,7 +102,7 @@ class MailomatApiTransportTest extends TestCase
 
         $message = $transport->send($mail);
 
-        $this->assertSame('foobar', $message->getMessageId());
+        $this->assertSame('foobar', $message->getTransportMessageId());
     }
 
     public function testSendWithInlineAttachments()
@@ -133,7 +133,7 @@ class MailomatApiTransportTest extends TestCase
 
         $message = $transport->send($mail);
 
-        $this->assertSame('foobar', $message->getMessageId());
+        $this->assertSame('foobar', $message->getTransportMessageId());
     }
 
     public function testSendThrowsForErrorResponse()

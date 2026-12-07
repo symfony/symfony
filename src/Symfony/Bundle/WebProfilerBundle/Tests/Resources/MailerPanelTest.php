@@ -66,7 +66,7 @@ class MailerPanelTest extends TestCase
 
         $this->assertStringContainsString('Attachments <span>(1 file / 0 bytes)</span>', $panel);
         $this->assertStringContainsString('(the file is not readable anymore)', $panel);
-        $this->assertStringContainsString('The raw message is not readable anymore.', $panel);
+        $this->assertStringContainsString('The raw message cannot be generated.', $panel);
         $this->assertStringNotContainsString('Download as EML file', $panel);
     }
 
@@ -78,7 +78,50 @@ class MailerPanelTest extends TestCase
         $panel = $this->renderPanel($message, true);
 
         $this->assertStringContainsString('The body is not readable anymore.', $panel);
-        $this->assertStringContainsString('The raw message is not readable anymore.', $panel);
+        $this->assertStringContainsString('The raw message cannot be generated.', $panel);
+    }
+
+    public function testPanelRendersAnEmailWithoutBody()
+    {
+        $email = (new Email())
+            ->from('fabien@example.com')
+            ->to('helene@example.com')
+            ->subject('Hello')
+        ;
+
+        $panel = $this->renderPanel($email, false);
+
+        $this->assertStringContainsString('The text body is empty.', $panel);
+        $this->assertStringContainsString('The HTML body is empty.', $panel);
+        $this->assertSame(2, substr_count($panel, 'The message has no body.'));
+        $this->assertStringNotContainsString('Download as EML file', $panel);
+    }
+
+    public function testPanelRendersAMessageWithoutBody()
+    {
+        $headers = (new Headers())->addMailboxListHeader('From', ['fabien@example.com']);
+
+        $panel = $this->renderPanel(new Message($headers), false);
+
+        $this->assertStringContainsString('The body is empty.', $panel);
+        $this->assertSame(1, substr_count($panel, 'The message has no body.'));
+        $this->assertStringContainsString('Download as EML file', $panel);
+    }
+
+    public function testPanelRendersAnEmailWithoutSender()
+    {
+        $email = (new Email())
+            ->to('helene@example.com')
+            ->subject('Hello')
+            ->text('Hello!')
+        ;
+
+        $panel = $this->renderPanel($email, false);
+
+        $this->assertStringContainsString('text/plain charset: utf-8', $panel);
+        $this->assertStringContainsString('The raw message cannot be generated.', $panel);
+        $this->assertStringNotContainsString('The message has no body.', $panel);
+        $this->assertStringNotContainsString('Download as EML file', $panel);
     }
 
     private function createEmail(): Email

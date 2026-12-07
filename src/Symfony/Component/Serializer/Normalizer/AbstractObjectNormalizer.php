@@ -475,16 +475,21 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             // A type property is read to pick the class, but it's written only when the metadata of the class allows it
             $groups = $this->getGroups($context);
             $ignoredGroups = $this->getIgnoredGroups($context);
-            // as in getAllowedAttributes(), ignoring a synthesized group excludes the ungrouped attributes
+            // as in getAllowedAttributes(), ungrouped attributes belong to the synthesized groups
             $defaultGroups = ($context[self::ENABLE_DEFAULT_GROUPS] ?? $this->defaultContext[self::ENABLE_DEFAULT_GROUPS] ?? false) ? ['Default', (false !== $nsSep = strrpos($mappedClass, '\\')) ? substr($mappedClass, $nsSep + 1) : $mappedClass] : [];
+
+            if ($defaultGroups && array_intersect($groups, $defaultGroups)) {
+                $groups = array_merge($groups, $defaultGroups);
+            }
 
             foreach ($typeProperties as $typeProperty) {
                 $attributeMetadata = $this->getAttributeMetadata($mappedClass, $typeProperty);
+                $attributeGroups = $attributeMetadata?->getGroups() ?: $defaultGroups;
 
                 if ($attributeMetadata && (
                     $attributeMetadata->isIgnored()
-                    || ($ignoredGroups && array_intersect($attributeMetadata->getGroups() ?: $defaultGroups, $ignoredGroups))
-                    || ($groups && $attributeMetadata->getGroups() && !array_intersect(array_merge($attributeMetadata->getGroups(), ['*']), $groups))
+                    || ($ignoredGroups && array_intersect($attributeGroups, $ignoredGroups))
+                    || ($groups && $attributeGroups && !array_intersect(array_merge($attributeGroups, ['*']), $groups))
                 )) {
                     $excludedTypeProperties[$typeProperty] = true;
                 }

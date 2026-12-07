@@ -426,6 +426,30 @@ class Translator implements TranslatorInterface, TranslatorBagInterface, LocaleA
     {
         $allMessages = [];
 
+        if (MessageCatalogue::class === $catalogue::class) {
+            static $getMessages;
+            $getMessages ??= \Closure::bind(static fn ($c) => $c->messages, null, MessageCatalogue::class);
+            $catalogueMessages = $getMessages($catalogue);
+
+            foreach ($catalogue->getDomains() as $domain) {
+                $intlDomain = $domain.MessageCatalogue::INTL_DOMAIN_SUFFIX;
+                $messages = str_ends_with($domain, MessageCatalogue::INTL_DOMAIN_SUFFIX) ? [] : ($catalogueMessages[$domain] ?? []);
+
+                if ($intlMessages = $catalogueMessages[$intlDomain] ?? []) {
+                    $allMessages[$intlDomain] = $intlMessages;
+                    if ($messages && array_intersect_key($messages, $intlMessages)) {
+                        $messages = array_diff_key($messages, $intlMessages);
+                    }
+                }
+
+                if ($messages) {
+                    $allMessages[$domain] = $messages;
+                }
+            }
+
+            return $allMessages;
+        }
+
         foreach ($catalogue->all() as $domain => $messages) {
             if ($intlMessages = $catalogue->all($domain.MessageCatalogue::INTL_DOMAIN_SUFFIX)) {
                 $allMessages[$domain.MessageCatalogue::INTL_DOMAIN_SUFFIX] = $intlMessages;

@@ -461,6 +461,38 @@ class InvokableCommandTest extends TestCase
         self::assertStringContainsString('The value "abc" is not valid for the "enum" argument. Supported values are "1", "2".', $display);
     }
 
+    #[DataProvider('provideInvalidEnumOnMapInput')]
+    public function testInvalidEnumOnMapInputWithInteractMethod(array $input, string $exception, string $message)
+    {
+        $command = new Command('foo');
+        $command->setCode(static fn (#[MapInput] EnumInteractInputDto $input): int => Command::SUCCESS);
+
+        $this->expectException($exception);
+        $this->expectExceptionMessage($message);
+
+        (new CommandTester($command))->execute($input, ['interactive' => true]);
+    }
+
+    public static function provideInvalidEnumOnMapInput(): iterable
+    {
+        yield 'argument' => [['enum' => 'nope'], InvalidArgumentException::class, 'The value "nope" is not valid for the "enum" argument. Supported values are "image", "video".'];
+        yield 'option' => [['enum' => 'image', '--level' => '3'], InvalidOptionException::class, 'The value "3" is not valid for the "level" option. Supported values are "1", "2".'];
+        yield 'non-numeric int-backed option' => [['enum' => 'image', '--level' => 'abc'], InvalidOptionException::class, 'The value "abc" is not valid for the "level" option. Supported values are "1", "2".'];
+        yield 'empty option' => [['enum' => 'image', '--level' => ''], InvalidOptionException::class, 'The value "" is not valid for the "level" option. Supported values are "1", "2".'];
+        yield 'nullable option' => [['enum' => 'image', '--kind' => 'nope'], InvalidOptionException::class, 'The value "nope" is not valid for the "kind" option. Supported values are "image", "video".'];
+    }
+
+    public function testInvalidEnumOnMapInputWithAskProperty()
+    {
+        $command = new Command('foo');
+        $command->setCode(static fn (#[MapInput] IntEnumAskInputDto $input): int => Command::SUCCESS);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The value "abc" is not valid for the "enum" argument. Supported values are "1", "2".');
+
+        (new CommandTester($command))->execute(['enum' => 'abc'], ['interactive' => true]);
+    }
+
     public function testInvalidDateOnMapInputWithInteractMethod()
     {
         $command = new Command('foo');
@@ -1226,6 +1258,24 @@ final class DateInteractInputDto
     #[Interact]
     public function interact(): void
     {
+    }
+}
+
+final class EnumInteractInputDto
+{
+    #[Argument]
+    public StringEnum $enum;
+
+    #[Option]
+    public IntEnum $level = IntEnum::One;
+
+    #[Option]
+    public ?StringEnum $kind = null;
+
+    #[Interact]
+    public function interact(): void
+    {
+        $this->kind ??= StringEnum::Video;
     }
 }
 

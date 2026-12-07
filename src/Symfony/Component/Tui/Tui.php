@@ -91,7 +91,9 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
      * @param Renderer|null                 $renderer         @internal Override the default renderer; framework-internal use only
      *                                                        Must have been created with committedRegions: true when $committedRegions is true
      * @param EventDispatcherInterface|null $eventDispatcher  Reference dispatcher; the terminal must use the same instance
-     * @param bool                          $committedRegions Enable committed/live rendering from the first frame on non-virtual terminals; cannot be changed later
+     * @param bool                          $committedRegions Enable committed/live rendering from the first frame on non-virtual terminals; cannot be changed later.
+     *                                                        Rows above a finalized widget must not change afterwards: an application that changes
+     *                                                        or removes them must call requestRender(true) before rendering again, which replays the frame once
      */
     public function __construct(
         ?StyleSheet $styleSheet = null,

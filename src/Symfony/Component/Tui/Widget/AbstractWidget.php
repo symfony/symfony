@@ -60,6 +60,10 @@ abstract class AbstractWidget
      * Takes effect only when the application constructs Tui with committedRegions: true.
      * Virtual terminals always use the legacy renderer.
      *
+     * Rows above a finalized widget must not change afterwards: an application that changes or removes
+     * them must request a full render with Tui::requestRender(true) before rendering again, which replays
+     * the frame once.
+     *
      * Flags are honored on widgets placed by ContainerWidget layout. Descendants
      * rendered through WidgetContext::renderWidget() by a composite are ignored;
      * flag the composite itself. Any overridden postRender() suppresses descendant

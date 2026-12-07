@@ -209,6 +209,42 @@ class TuiTest extends TestCase
         $this->assertSame(['C', 'input', 'footer'], array_map('rtrim', $screen->getLines()));
     }
 
+    #[DataProvider('changesAboveScrolledCommittedRows')]
+    public function testAFullRenderReplaysRowsChangedAboveScrolledCommittedOnes(string $change, array $expectedScrollback)
+    {
+        [$tui, $screen] = $this->createScreenTui(4);
+        $tui->add($a = (new TextWidget("A1\nA2"))->finalize());
+        $messages = [];
+        for ($i = 1; $i <= 4; ++$i) {
+            $tui->add($messages[$i] = (new TextWidget("m$i"))->finalize());
+        }
+        $tui->add(new TextWidget('footer'));
+        $tui->requestRender();
+        $tui->processRender();
+        $this->assertSame(['A1', 'A2', 'm1'], $screen->getScrollback());
+        $this->assertSame(['m2', 'm3', 'm4', 'footer'], array_map('rtrim', $screen->getLines()));
+
+        // Rows above a finalized widget may only change together with a full render.
+        match ($change) {
+            'shrunk' => $a->setText('Y1'),
+            'grown' => $a->setText("Y1\nY2\nY3"),
+            'changed in place' => $a->setText("X1\nX2"),
+            'removed' => $tui->remove($messages[1]),
+        };
+        $tui->requestRender(true);
+        $tui->processRender();
+        $this->assertSame($expectedScrollback, $screen->getScrollback());
+        $this->assertSame(['m2', 'm3', 'm4', 'footer'], array_map('rtrim', $screen->getLines()));
+    }
+
+    public static function changesAboveScrolledCommittedRows(): iterable
+    {
+        yield 'shrunk' => ['shrunk', ['Y1', 'm1']];
+        yield 'grown' => ['grown', ['Y1', 'Y2', 'Y3', 'm1']];
+        yield 'changed in place' => ['changed in place', ['X1', 'X2', 'm1']];
+        yield 'removed' => ['removed', ['A1', 'A2']];
+    }
+
     public function testTransientPopupBeforeAnyCommittedContentDoesNotScroll()
     {
         [$tui, $screen] = $this->createScreenTui(4);

@@ -377,7 +377,7 @@ class AmpHttpClientTest extends HttpClientTestCase
         $client = new AmpHttpClient();
         $state = (new \ReflectionProperty($client, 'multi'))->getValue($client);
         $handlePush = new \ReflectionMethod($state, 'handlePush');
-        $options = ['proxy' => null, 'bindto' => '0', 'local_cert' => null, 'local_pk' => null];
+        $options = HttpClientInterface::OPTIONS_DEFAULTS;
         $response = static fn () => class_exists(DeferredFuture::class) ? (new DeferredFuture())->getFuture() : (new \Amp\Deferred())->promise();
         $request = new \Amp\Http\Client\Request('https://example.com:8443/pushed');
 

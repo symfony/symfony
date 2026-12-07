@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\SmsBiuras\SmsBiurasTransport;
+use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Test\TransportTestCase;
@@ -74,5 +75,28 @@ final class SmsBiurasTransportTest extends TransportTestCase
     {
         yield [1, true];
         yield [0, false];
+    }
+
+    #[DataProvider('sendFailureProvider')]
+    public function testSendFailureDoesNotExposeCredentials($response)
+    {
+        $transport = new SmsBiurasTransport('uid', 'secretApiKey', 'from', true, new MockHttpClient($response));
+
+        try {
+            $transport->send(new SmsMessage('0037012345678', 'testMessage'));
+            $this->fail('The transport should have thrown.');
+        } catch (TransportException $e) {
+            do {
+                $this->assertStringNotContainsString('secretApiKey', $e->getMessage());
+            } while ($e = $e->getPrevious());
+        }
+    }
+
+    public static function sendFailureProvider(): iterable
+    {
+        yield 'unreachable server' => [static function (string $method, string $url): MockResponse {
+            return new MockResponse('', ['error' => sprintf('Could not resolve host for "%s".', $url)]);
+        }];
+        yield 'success body read failure' => [new MockResponse((static function () { yield ''; })(), ['http_code' => 200])];
     }
 }

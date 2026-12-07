@@ -434,6 +434,10 @@ class Parser
                                 $value = (array) $value;
                             }
 
+                            if (!\is_array($value)) {
+                                throw new ParseException('YAML merge keys used with a scalar value instead of an array.', $realCurrentLineNbKey + 1, $this->currentLine, $this->filename);
+                            }
+
                             $data += $value;
                         } elseif ($allowOverwrite || !isset($data[$key])) {
                             if (!$allowOverwrite && \array_key_exists($key, $data)) {

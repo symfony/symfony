@@ -796,6 +796,35 @@ class TuiTest extends TestCase
         $this->assertStringNotContainsString('[run returned]', $output);
     }
 
+    public function testKeepsRunningOnceStdinIsGone()
+    {
+        $process = proc_open([\PHP_BINARY, __DIR__.'/Fixtures/run_with_stdin_at_eof.php'], [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes);
+        fclose($pipes[0]);
+
+        // Wait until the TUI runs, then give it time to poll STDIN once and to go idle
+        $read = [$pipes[1]];
+        $write = $except = null;
+        stream_select($read, $write, $except, 10);
+        fgets($pipes[1]);
+        usleep(500_000);
+
+        $status = proc_get_status($process);
+        if ($status['running']) {
+            proc_terminate($process);
+        }
+        fclose($pipes[1]);
+        stream_set_blocking($pipes[2], false);
+        $errors = stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+        proc_close($process);
+
+        $this->assertTrue($status['running'], \sprintf('The TUI ended while STDIN was gone (exit code %d, signal %d): %s', $status['exitcode'], $status['termsig'], $errors));
+    }
+
     #[RequiresFunction('pcntl_fork')]
     public function testExitOfAForkedChildDoesNotRestoreTheTerminal()
     {

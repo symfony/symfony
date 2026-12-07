@@ -134,6 +134,33 @@ class NormalizationTest extends TestCase
         return array_map(static fn ($v) => [$v], $configs);
     }
 
+    #[DataProvider('getScalarUnderSingularKeyTests')]
+    public function testScalarUnderSingularKey(string $type, $value)
+    {
+        $tb = new TreeBuilder('root', 'array');
+        $tree = $tb
+            ->getRootNode()
+                ->fixXmlConfig('item')
+                ->children()
+                    ->node('items', 'array')
+                        ->prototype($type)->end()
+                    ->end()
+                ->end()
+            ->end()
+            ->buildTree()
+        ;
+
+        $this->assertNormalized($tree, ['item' => $value], ['items' => [$value]]);
+    }
+
+    public static function getScalarUnderSingularKeyTests(): iterable
+    {
+        yield ['integer', 80];
+        yield ['float', 1.5];
+        yield ['boolean', true];
+        yield ['scalar', 'foo'];
+    }
+
     #[DataProvider('getNumericKeysTests')]
     public function testNumericKeysAsAttributes($denormalized)
     {

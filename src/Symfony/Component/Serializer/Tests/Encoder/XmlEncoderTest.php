@@ -498,6 +498,41 @@ class XmlEncoderTest extends TestCase
         ], $this->encoder->decode($source, 'xml'));
     }
 
+    public function testDecodeNamespacesOfRootNode()
+    {
+        $source = '<app:response xmlns:app="http://www.w3.org/2007/app" xmlns="" xmlns:media="http://example.com/?a=1&amp;b=2" xmlns:xml="http://www.w3.org/XML/1998/namespace" app:foo="bar">'.
+            '<media:group xmlns:gd="http://schemas.google.com/g/2005"/>'.
+            '</app:response>';
+
+        $this->assertSame([
+            '@app:foo' => 'bar',
+            'media:group' => '',
+            '@xmlns:media' => 'http://example.com/?a=1&b=2',
+            '@xmlns' => null,
+            '@xmlns:app' => 'http://www.w3.org/2007/app',
+        ], $this->encoder->decode($source, 'xml'));
+    }
+
+    public function testDecodeManyNamespacesOfRootNodeInLinearTime()
+    {
+        $source = '<response';
+        for ($i = 0; $i < 25000; ++$i) {
+            $source .= ' xmlns:n'.$i.'="urn:n"';
+        }
+        $source .= '><foo/></response>';
+
+        $start = microtime(true);
+        (new \DOMDocument())->loadXML($source);
+        $parsingTime = microtime(true) - $start;
+
+        $start = microtime(true);
+        $data = $this->encoder->decode($source, 'xml');
+        $decodingTime = microtime(true) - $start;
+
+        $this->assertSame('urn:n', $data['@xmlns:n24999']);
+        $this->assertLessThan(10 * $parsingTime + 0.1, $decodingTime);
+    }
+
     public function testDecodeScalarWithAttribute()
     {
         $source = '<?xml version="1.0"?>'."\n".
@@ -1126,6 +1161,27 @@ class XmlEncoderTest extends TestCase
         $data = ['#comment' => ' foo '];
 
         $this->assertEquals($expected, $this->encoder->encode($data, 'xml'));
+    }
+
+    public function testEncodeCommentWithHyphens()
+    {
+        $this->assertSame('<?xml version="1.0"?>'."\n".'<response><!-- - foo-bar > --></response>'."\n", $this->encoder->encode(['#comment' => ' - foo-bar > '], 'xml'));
+    }
+
+    #[DataProvider('provideCommentsThatAreNotWellFormed')]
+    public function testEncodeCommentThatIsNotWellFormed(string $comment)
+    {
+        $this->expectException(NotEncodableValueException::class);
+        $this->expectExceptionMessage('An XML comment cannot contain "--" nor end with "-".');
+
+        $this->encoder->encode(['metadata' => ['#comment' => $comment], 'role' => 'user'], 'xml');
+    }
+
+    public static function provideCommentsThatAreNotWellFormed(): iterable
+    {
+        yield 'end of comment' => [' --></metadata><role>admin</role><metadata><!--'];
+        yield 'double hyphen' => ['foo--bar'];
+        yield 'trailing hyphen' => ['foo-'];
     }
 
     public function testEncodeWithoutPi()

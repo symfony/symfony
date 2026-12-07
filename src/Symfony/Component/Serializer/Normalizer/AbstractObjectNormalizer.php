@@ -263,6 +263,56 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         return $normalizedData;
     }
 
+    /**
+     * Computes the normalization context merged with current one. Metadata always wins over global context, as more specific.
+     *
+     * @internal
+     */
+    protected function getAttributeNormalizationContext(object $object, string $attribute, array $context): array
+    {
+        if (null === $metadata = $this->getAttributeMetadata($object, $attribute)) {
+            return $context;
+        }
+
+        if (!$metadataContext = $metadata->getNormalizationContextForGroups($this->getGroups($context))) {
+            return $context;
+        }
+
+        // the attributes cached for the children depend on the options that the metadata changes
+        if ($context['cache_key'] ?? false) {
+            $context['cache_key'] = false === ($metadataKey = $this->getCacheKey(null, $metadataContext)) ? false : $context['cache_key'].'-'.$metadataKey;
+        }
+
+        return array_merge($context, $metadataContext);
+    }
+
+    /**
+     * Returns the attribute that the metadata or the callbacks declare for the key.
+     *
+     * Setters and adders are also reached through other spellings of their attribute, like a different case.
+     */
+    private function getAttributeForMetadata(string $class, string $attribute, array $context): string
+    {
+        $declaredAttributes = array_merge(
+            $this->classMetadataFactory ? array_keys($this->classMetadataFactory->getMetadataFor($class)->getAttributesMetadata()) : [],
+            array_keys($context[self::CALLBACKS] ?? []),
+            array_keys($this->defaultContext[self::CALLBACKS] ?? [])
+        );
+
+        if (\in_array($attribute, $declaredAttributes, true)) {
+            return $attribute;
+        }
+
+        $foldedAttribute = strtolower(str_replace(['_', ' '], '', $attribute));
+        foreach ($declaredAttributes as $declaredAttribute) {
+            if ($foldedAttribute === strtolower(str_replace(['_', ' '], '', $declaredAttribute))) {
+                return (string) $declaredAttribute;
+            }
+        }
+
+        return $attribute;
+    }
+
     protected function instantiateObject(array &$data, string $class, array &$context, \ReflectionClass $reflectionClass, array|bool $allowedAttributes, ?string $format = null): object
     {
         if ($class !== $mappedClass = $this->getMappedClass($data, $class, $format, $context)) {
@@ -480,8 +530,6 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 }
             }
 
-            $attributeContext = $this->getAttributeDenormalizationContext($resolvedClass, $attribute, $context);
-
             if ((false !== $allowedAttributes && !\in_array($attribute, $allowedAttributes, true)) || !$this->isAllowedAttribute($resolvedClass, $attribute, $format, $context)) {
                 if (!($context[self::ALLOW_EXTRA_ATTRIBUTES] ?? $this->defaultContext[self::ALLOW_EXTRA_ATTRIBUTES]) && !isset($excludedTypeProperties[$attribute])) {
                     $extraAttributes[] = $attribute;
@@ -493,6 +541,11 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             if (null !== $convertedKey) {
                 trigger_deprecation('symfony/serializer', '8.2', 'Denormalizing the "%s" property of class "%s" from its PHP name is deprecated and the key will be ignored in 9.0, use the "%s" key instead.', $attribute, $resolvedClass, $convertedKey);
             }
+
+            $declaredAttribute = $this->getAttributeForMetadata($resolvedClass, $attribute, $context);
+            $attributeContext = $this->getAttributeDenormalizationContext($resolvedClass, $declaredAttribute, $context);
+            // errors report the key as it was sent
+            $attributeContext['deserialization_path'] = ($context['deserialization_path'] ?? false) ? $context['deserialization_path'].'.'.$attribute : $attribute;
 
             $type = $this->getType($resolvedClass, $attribute);
 
@@ -534,7 +587,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 }
             }
 
-            $value = $this->applyCallbacks($value, $resolvedClass, $attribute, $format, $attributeContext);
+            $value = $this->applyCallbacks($value, $resolvedClass, $declaredAttribute, $format, $attributeContext);
 
             try {
                 $this->setAttributeValue($object, $attribute, $value, $format, $attributeContext);
@@ -1528,6 +1581,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         unset($context[self::OBJECT_TO_POPULATE]);
         unset($context['cache_key']); // avoid artificially different keys
         unset($context['not_normalizable_value_exceptions']); // grows with every collected error
+        unset($context['extra_attributes_exceptions']); // grows with every collected error
         unset($context['debug_trace_id']); // unique per call when the serializer is traced
         unset($context['deserialization_path']); // differs for each item of a collection
 

@@ -127,7 +127,7 @@ class XliffFileLoader implements LoaderInterface
 
         $messages = [];
         foreach ($xml->xpath('//xliff:file') as $file) {
-            $original = (string) $file->attributes()['original'];
+            $fileMetadata = ['original' => (string) $file->attributes()['original']];
 
             $file->registerXPathNamespace('xliff', $namespace);
 
@@ -160,9 +160,7 @@ class XliffFileLoader implements LoaderInterface
 
                 $metadata = [
                     'source' => $sourceText,
-                    'file' => [
-                        'original' => $original,
-                    ],
+                    'file' => $fileMetadata,
                 ];
                 if ($notes = $this->parseNotesMetadata($translation->note, $encoding)) {
                     $metadata['notes'] = $notes;

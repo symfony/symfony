@@ -72,13 +72,18 @@ final class Renderer implements WidgetRendererInterface
     private \WeakMap $regionCache;
     private int $committedLineCount = 0;
     private int $transientRowCount = 0;
+    private readonly bool $committedRegions;
 
-    public function __construct(?StyleSheet $styleSheet = null, ?FontRegistry $fontRegistry = null)
+    /**
+     * @param bool $committedRegions Derive committed and transient regions for ScreenWriter's committed mode
+     */
+    public function __construct(?StyleSheet $styleSheet = null, ?FontRegistry $fontRegistry = null, bool $committedRegions = false)
     {
         $this->fontRegistry = $fontRegistry ?? new FontRegistry();
         $this->styleCache = new \WeakMap();
         $this->regionCache = new \WeakMap();
-        $this->positionTracker = new PositionTracker();
+        $this->committedRegions = $committedRegions;
+        $this->positionTracker = new PositionTracker($committedRegions);
         $this->layoutEngine = new LayoutEngine($this, $this->positionTracker, $this->fontRegistry);
         $this->chromeApplier = new ChromeApplier($this);
 
@@ -134,8 +139,10 @@ final class Renderer implements WidgetRendererInterface
 
         $this->positionTracker->setWidgetRect($root, new WidgetRect(0, 0, $columns, \count($result)));
 
-        [, $this->committedLineCount, $transient] = $this->regionCache[$root];
-        $this->transientRowCount = $this->countTransientRows($transient, $this->committedLineCount);
+        if ($this->committedRegions) {
+            [, $this->committedLineCount, $transient] = $this->regionCache[$root];
+            $this->transientRowCount = $this->countTransientRows($transient, $this->committedLineCount);
+        }
 
         return $result;
     }
@@ -150,6 +157,11 @@ final class Renderer implements WidgetRendererInterface
         return $this->transientRowCount;
     }
 
+    public function isCommittedRegionsEnabled(): bool
+    {
+        return $this->committedRegions;
+    }
+
     public function renderWidgetLines(AbstractWidget $widget, RenderContext $context): LineBufferInterface
     {
         $widget->beforeRender();
@@ -157,7 +169,7 @@ final class Renderer implements WidgetRendererInterface
         $cacheColumns = $context->getColumns();
         $cacheRows = $context->getRows();
         $cached = $widget->getRenderCache($cacheColumns, $cacheRows);
-        if (null !== $cached && $cached === ($this->regionCache[$widget][0] ?? null)?->get()) {
+        if (null !== $cached && (!$this->committedRegions || $cached === ($this->regionCache[$widget][0] ?? null)?->get())) {
             return $cached;
         }
 
@@ -166,7 +178,9 @@ final class Renderer implements WidgetRendererInterface
         if ($resolvedStyle->getHidden()) {
             $lines = new ArrayLineBuffer([]);
             $widget->setRenderCache($lines, $cacheColumns, $cacheRows);
-            $this->regionCache[$widget] = [\WeakReference::create($lines), 0, []];
+            if ($this->committedRegions) {
+                $this->regionCache[$widget] = [\WeakReference::create($lines), 0, []];
+            }
 
             return $lines;
         }
@@ -194,7 +208,9 @@ final class Renderer implements WidgetRendererInterface
         $this->validateLines($widget, $lines, $context->getColumns());
         $widget->setRenderCache($lines, $cacheColumns, $cacheRows);
         $this->positionTracker->markRendered($widget);
-        $this->cacheRegions($widget, $lines);
+        if ($this->committedRegions) {
+            $this->cacheRegions($widget, $lines);
+        }
 
         return $lines;
     }

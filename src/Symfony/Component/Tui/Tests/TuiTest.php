@@ -153,6 +153,21 @@ class TuiTest extends TestCase
         }
     }
 
+    public function testAnInjectedRendererMustDeriveCommittedRegions()
+    {
+        $terminal = $this->createStub(TerminalInterface::class);
+        $terminal->method('getEventDispatcher')->willReturn(new EventDispatcher());
+        $terminal->method('isVirtual')->willReturn(false);
+
+        // Virtual terminals never render committed regions, so their renderer needs nothing.
+        new Tui(terminal: new VirtualTerminal(40, 4), renderer: new Renderer(), committedRegions: true);
+        new Tui(terminal: $terminal, renderer: new Renderer(committedRegions: true), committedRegions: true);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The renderer must be created with committedRegions: true when Tui renders committed regions.');
+        new Tui(terminal: $terminal, renderer: new Renderer(), committedRegions: true);
+    }
+
     public function testFlagsDoNotChangeOutputWhenCommittedRegionsAreDisabled()
     {
         $outputs = ['', ''];

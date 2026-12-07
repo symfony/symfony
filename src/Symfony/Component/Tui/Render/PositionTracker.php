@@ -33,6 +33,7 @@ final class PositionTracker
     /** @var \WeakMap<AbstractWidget, int> */
     private \WeakMap $placementPasses;
     private int $renderPass = 0;
+    private readonly bool $tracksPlacements;
 
     /**
      * Stack of absolute [row, col] offsets for the current rendering context.
@@ -48,11 +49,15 @@ final class PositionTracker
      */
     private \WeakMap $untracked;
 
-    public function __construct()
+    /**
+     * @param bool $tracksPlacements Record the pass of each placement, for callers that ask which widgets the current layout placed
+     */
+    public function __construct(bool $tracksPlacements = false)
     {
         $this->widgetPositions = new \WeakMap();
         $this->placementPasses = new \WeakMap();
         $this->untracked = new \WeakMap();
+        $this->tracksPlacements = $tracksPlacements;
     }
 
     /**
@@ -97,9 +102,14 @@ final class PositionTracker
     public function setWidgetRect(AbstractWidget $widget, WidgetRect $rect): void
     {
         $this->widgetPositions[$widget] = $rect;
-        $this->placementPasses[$widget] = $this->renderPass;
+        if ($this->tracksPlacements) {
+            $this->placementPasses[$widget] = $this->renderPass;
+        }
     }
 
+    /**
+     * Whether the current layout pass placed the widget; false unless placements are tracked.
+     */
     public function wasPlaced(AbstractWidget $widget): bool
     {
         return ($this->placementPasses[$widget] ?? null) === $this->renderPass;

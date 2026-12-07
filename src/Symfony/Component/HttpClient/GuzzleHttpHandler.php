@@ -18,10 +18,14 @@ use GuzzleHttp\Promise\Promise;
 use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Promise\Utils as PromiseUtils;
 use GuzzleHttp\Psr7\Response as GuzzleResponse;
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriComparator;
+use GuzzleHttp\Psr7\UriResolver;
 use GuzzleHttp\Psr7\Utils as Psr7Utils;
 use GuzzleHttp\TransferStats;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\UriInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface as SymfonyResponseInterface;
@@ -54,12 +58,19 @@ final class GuzzleHttpHandler
     private readonly HttpClientInterface $client;
 
     /**
-     * Maps each Symfony response (key) to a 3-tuple:
-     *   [Psr7 RequestInterface, Guzzle options array, Guzzle Promise]
+     * Maps each Symfony response (key) to a 4-tuple:
+     *   [Psr7 RequestInterface, Guzzle options array, Guzzle Promise, URI of the first request of its redirects]
      *
-     * @var \SplObjectStorage<SymfonyResponseInterface, array{0: RequestInterface, 1: array, 2: Promise}>
+     * @var \SplObjectStorage<SymfonyResponseInterface, array{0: RequestInterface, 1: array, 2: Promise, 3: ?UriInterface}>
      */
     private readonly \SplObjectStorage $pending;
+
+    /**
+     * Maps each redirect response to the URL it redirects to and to the URI of the first request of its redirects.
+     *
+     * @var \WeakMap<ResponseInterface, array{0: string, 1: ?UriInterface}>
+     */
+    private readonly \WeakMap $redirects;
 
     /**
      * PSR-7 response created eagerly on the first chunk so that the same
@@ -82,6 +93,7 @@ final class GuzzleHttpHandler
         $this->autoUpgradeHttpVersion = $autoUpgradeHttpVersion;
         $this->pending = new \SplObjectStorage();
         $this->psr7Responses = new \SplObjectStorage();
+        $this->redirects = new \WeakMap();
     }
 
     /**
@@ -92,7 +104,18 @@ final class GuzzleHttpHandler
      */
     public function __invoke(RequestInterface $request, array $options): PromiseInterface
     {
+        // Guzzle's RedirectMiddleware follows redirects with new requests: credentials must go only to the origin of the first one
+        $origin = isset($options['__redirect_count']) ? $this->getRedirectOrigin($request) : $request->getUri();
+
+        if ($crossOrigin = !$origin || UriComparator::isCrossOrigin($origin, $request->getUri())) {
+            unset($options['auth']);
+        }
+
         $symfonyOptions = $this->buildSymfonyOptions($request, $options);
+
+        if ($crossOrigin) {
+            $symfonyOptions['extra']['skip_default_credentials'] = true;
+        }
 
         try {
             $symfonyResponse = $this->client->request($request->getMethod(), (string) $request->getUri(), $symfonyOptions);
@@ -118,7 +141,7 @@ final class GuzzleHttpHandler
             },
         );
 
-        $this->pending[$symfonyResponse] = [$request, $options, $promise];
+        $this->pending[$symfonyResponse] = [$request, $options, $promise, $origin];
 
         if (isset($options['delay'])) {
             $pause = $symfonyResponse->getInfo('pause_handler');
@@ -274,9 +297,17 @@ final class GuzzleHttpHandler
 
     private function resolveResponse(SymfonyResponseInterface $response): void
     {
-        [$guzzleRequest, $options, $promise] = $this->pending[$response];
+        [$guzzleRequest, $options, $promise, $origin] = $this->pending[$response];
         $psrResponse = $this->psr7Responses[$response];
         unset($this->pending[$response], $this->psr7Responses[$response]);
+
+        if (300 <= $psrResponse->getStatusCode() && 400 > $psrResponse->getStatusCode() && $psrResponse->hasHeader('Location')) {
+            try {
+                $this->redirects[$psrResponse] = [(string) UriResolver::resolve($guzzleRequest->getUri(), new Uri($psrResponse->getHeaderLine('Location'))), $origin];
+            } catch (\InvalidArgumentException) {
+                // Guzzle won't follow an invalid location
+            }
+        }
 
         $body = $psrResponse->getBody();
         if ($body->isSeekable()) {
@@ -317,6 +348,29 @@ final class GuzzleHttpHandler
         }
 
         $this->settle($promise, $reason);
+    }
+
+    /**
+     * Returns the URI of the first request of the redirects that led to this request, or null when it is unknown.
+     */
+    private function getRedirectOrigin(RequestInterface $request): ?UriInterface
+    {
+        $url = (string) $request->getUri();
+        $origin = null;
+
+        foreach ($this->redirects as [$location, $redirectOrigin]) {
+            if ($url !== $location) {
+                continue;
+            }
+
+            if (!$redirectOrigin || ($origin && UriComparator::isCrossOrigin($origin, $redirectOrigin))) {
+                return null;
+            }
+
+            $origin = $redirectOrigin;
+        }
+
+        return $origin;
     }
 
     /**

@@ -444,6 +444,38 @@ class SplitterTest extends TestCase
         $this->assertSame($retainedAfterFirstBatch, $countRetainedValues());
     }
 
+    #[DataProvider('unexpectedRootDataProvider')]
+    public function testSplitRejectsUnexpectedRoot(string $method, string $json, string $expectedMessage)
+    {
+        $resource = fopen('php://temp', 'w');
+        fwrite($resource, $json);
+        rewind($resource);
+
+        [$nonSeekableResource, $writer] = stream_socket_pair('\\' === \DIRECTORY_SEPARATOR ? \STREAM_PF_INET : \STREAM_PF_UNIX, \STREAM_SOCK_STREAM, \STREAM_IPPROTO_IP);
+        fwrite($writer, $json);
+        fclose($writer);
+
+        foreach ([$resource, $nonSeekableResource] as $r) {
+            try {
+                Splitter::$method($r);
+                $this->fail('An exception should have been thrown.');
+            } catch (InvalidStreamException $e) {
+                $this->assertSame($expectedMessage, $e->getMessage());
+            } finally {
+                fclose($r);
+            }
+        }
+    }
+
+    /**
+     * @return iterable<array{0: string, 1: string, 2: string}>
+     */
+    public static function unexpectedRootDataProvider(): iterable
+    {
+        yield ['splitDict', '[1]', 'Unexpected JSON array, expected a JSON object.'];
+        yield ['splitList', ' {"a": 1}', 'Unexpected JSON object, expected a JSON array.'];
+    }
+
     #[DataProvider('splitDictInvalidDataProvider')]
     public function testSplitDictInvalidThrowException(string $expectedMessage, string $content)
     {

@@ -233,36 +233,36 @@ class UrlHelperTest extends TestCase
         ];
     }
 
-    #[DataProvider('getSameSitePathData')]
-    public function testGetSameSitePath(?string $expected, string $url)
+    #[DataProvider('isLocalUrlData')]
+    public function testIsLocalUrl(bool $expected, string $url)
     {
-        $this->assertSame($expected, UrlHelper::getSameSitePath($url));
+        $this->assertSame($expected, UrlHelper::isLocalUrl($url));
     }
 
-    public static function getSameSitePathData(): iterable
+    public static function isLocalUrlData(): iterable
     {
-        yield 'root' => ['/', '/'];
-        yield 'path' => ['/companies/42', '/companies/42'];
-        yield 'path with query and fragment' => ['/companies/42?tab=notes#top', '/companies/42?tab=notes#top'];
-        yield 'URL in the query string' => ['/login?next=https://example.com/', '/login?next=https://example.com/'];
-        yield 'double slash later in the path' => ['/foo//bar', '/foo//bar'];
-        yield 'backslash later in the path' => ['/foo\\bar', '/foo\\bar'];
-        yield 'non-ASCII path' => ['/café', '/café'];
+        yield 'root' => [true, '/'];
+        yield 'path' => [true, '/companies/42'];
+        yield 'path with query and fragment' => [true, '/companies/42?tab=notes#top'];
+        yield 'URL in the query string' => [true, '/login?next=https://example.com/'];
+        yield 'double slash later in the path' => [true, '/foo//bar'];
+        yield 'backslash later in the path' => [true, '/foo\\bar'];
+        yield 'non-ASCII path' => [true, '/café'];
 
-        yield 'empty' => [null, ''];
-        yield 'relative path' => [null, 'companies/42'];
-        yield 'query only' => [null, '?tab=notes'];
-        yield 'absolute URL' => [null, 'https://evil.example/'];
-        yield 'absolute URL of a host that starts like ours' => [null, 'https://our.host.evil.example/'];
-        yield 'scheme only' => [null, 'javascript:alert(1)'];
-        yield 'protocol-relative' => [null, '//evil.example'];
-        yield 'backslash read as a slash' => [null, '/\\evil.example'];
-        yield 'backslashes only' => [null, '\\\\evil.example'];
-        yield 'leading line break' => [null, "\n//evil.example"];
-        yield 'leading space' => [null, ' //evil.example'];
-        yield 'tab between the slashes' => [null, "/\t/evil.example"];
-        yield 'line break between the slashes' => [null, "/\r\n/evil.example"];
-        yield 'control character in the path' => [null, "/foo\x00bar"];
-        yield 'delete character in the path' => [null, "/foo\x7Fbar"];
+        yield 'empty' => [false, ''];
+        yield 'relative path' => [false, 'companies/42'];
+        yield 'query only' => [false, '?tab=notes'];
+        yield 'absolute URL' => [false, 'https://evil.example/'];
+        yield 'absolute URL of a host that starts like ours' => [false, 'https://our.host.evil.example/'];
+        yield 'scheme only' => [false, 'javascript:alert(1)'];
+        yield 'protocol-relative' => [false, '//evil.example'];
+        yield 'backslash read as a slash' => [false, '/\\evil.example'];
+        yield 'backslashes only' => [false, '\\\\evil.example'];
+        yield 'leading line break' => [false, "\n//evil.example"];
+        yield 'leading space' => [false, ' //evil.example'];
+        yield 'tab between the slashes' => [false, "/\t/evil.example"];
+        yield 'line break between the slashes' => [false, "/\r\n/evil.example"];
+        yield 'control character in the path' => [false, "/foo\x00bar"];
+        yield 'delete character in the path' => [false, "/foo\x7Fbar"];
     }
 }

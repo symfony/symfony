@@ -93,20 +93,26 @@ final class SmsBiurasTransport extends AbstractTransport
         try {
             $statusCode = $response->getStatusCode();
         } catch (TransportExceptionInterface $e) {
-            throw new TransportException('Could not reach the remote SmsBiuras server.', $response, 0, $e);
+            throw new TransportException('Could not reach the remote SmsBiuras server.', $response);
         }
 
         if (200 !== $statusCode) {
             throw new TransportException('Unable to send the SMS.', $response);
         }
 
+        try {
+            $content = $response->getContent();
+        } catch (TransportExceptionInterface $e) {
+            throw new TransportException('Could not reach the remote SmsBiuras server.', $response);
+        }
+
         $matches = [];
-        if (preg_match('/^ERROR: (\d+)$/', $response->getContent(), $matches)) {
+        if (preg_match('/^ERROR: (\d+)$/', $content, $matches)) {
             throw new TransportException('Unable to send the SMS: '.$this->getErrorMsg($matches[1] ?? 999), $response);
         }
 
         $matches = [];
-        if (preg_match('/^OK: (\d+)$/', $response->getContent(), $matches)) {
+        if (preg_match('/^OK: (\d+)$/', $content, $matches)) {
             $sentMessage = new SentMessage($message, (string) $this);
             $sentMessage->setMessageId($matches[1] ?? 0);
 

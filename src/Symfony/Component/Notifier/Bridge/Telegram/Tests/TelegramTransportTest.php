@@ -12,6 +12,7 @@
 namespace Symfony\Component\Notifier\Bridge\Telegram\Tests;
 
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\Telegram\TelegramOptions;
 use Symfony\Component\Notifier\Bridge\Telegram\TelegramTransport;
 use Symfony\Component\Notifier\Exception\TransportException;
@@ -236,5 +237,34 @@ JSON;
         $transport = self::createTransport($client, 'testChannel');
 
         $transport->send(new ChatMessage('I contain special characters _ * [ ] ( ) ~ ` > # + - = | { } . ! to send.'));
+    }
+
+    /**
+     * @dataProvider sendFailureProvider
+     */
+    public function testSendFailureDoesNotExposeCredentials($response)
+    {
+        $transport = new TelegramTransport('secretToken', 'testChannel', new MockHttpClient($response));
+
+        try {
+            $transport->send(new ChatMessage('testMessage'));
+            $this->fail('The transport should have thrown.');
+        } catch (TransportException $e) {
+            do {
+                $this->assertStringNotContainsString('secretToken', $e->getMessage());
+            } while ($e = $e->getPrevious());
+        }
+    }
+
+    public static function sendFailureProvider(): iterable
+    {
+        yield 'unreachable server' => [static function (string $method, string $url): MockResponse {
+            return new MockResponse('', ['error' => sprintf('Could not resolve host for "%s".', $url)]);
+        }];
+        yield 'HTML error page' => [new MockResponse('<html>Bad Gateway</html>', ['http_code' => 502])];
+        yield 'empty error body' => [new MockResponse('', ['http_code' => 502])];
+        yield 'error body read failure' => [new MockResponse((static function () { yield ''; })(), ['http_code' => 502])];
+        yield 'HTML success page' => [new MockResponse('<html>OK</html>', ['http_code' => 200])];
+        yield 'success body read failure' => [new MockResponse((static function () { yield ''; })(), ['http_code' => 200])];
     }
 }

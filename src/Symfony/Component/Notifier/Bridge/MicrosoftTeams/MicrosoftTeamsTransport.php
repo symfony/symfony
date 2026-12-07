@@ -75,7 +75,7 @@ final class MicrosoftTeamsTransport extends AbstractTransport
         try {
             $statusCode = $response->getStatusCode();
         } catch (TransportExceptionInterface $e) {
-            throw new TransportException('Could not reach the remote MicrosoftTeams server.', $response, 0, $e);
+            throw new TransportException('Could not reach the remote MicrosoftTeams server.', $response);
         }
 
         $requestId = $response->getHeaders(false)['request-id'][0] ?? null;
@@ -86,7 +86,12 @@ final class MicrosoftTeamsTransport extends AbstractTransport
         }
 
         if (200 !== $statusCode) {
-            $errorMessage = $response->getContent(false);
+            try {
+                $errorMessage = $response->getContent(false);
+            } catch (TransportExceptionInterface $e) {
+                throw new TransportException('Could not reach the remote MicrosoftTeams server.', $response);
+            }
+
             $originalContent = $message->getSubject();
 
             throw new TransportException(sprintf('Unable to post the Microsoft Teams message: "%s" (%s : "%s").', $originalContent, $requestId, $errorMessage), $response);

@@ -148,6 +148,7 @@ class ValidationBundle extends AbstractBundle
                         })
                     ->end()
                     ->arrayPrototype()
+                        ->acceptAndWrap(['array'], 'services')
                         ->children()
                             ->arrayNode('services', 'service')
                                 ->prototype('scalar')->end()

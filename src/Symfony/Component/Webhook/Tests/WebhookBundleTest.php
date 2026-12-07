@@ -159,6 +159,24 @@ class WebhookBundleTest extends TestCase
         $this->assertFalse($container->hasDefinition('webhook.test.request_factory'));
     }
 
+    public function testTheDataCollectorIsOnlyRegisteredWithTheProfiler()
+    {
+        $container = new ContainerBuilder();
+        new WebhookBundle()->getContainerExtension()->load([[]], $container);
+        new RemoveMissingDependenciesPass()->process($container);
+
+        $this->assertFalse($container->hasDefinition('webhook.data_collector'));
+
+        $container = new ContainerBuilder();
+        $container->register('profiler', \stdClass::class);
+        new WebhookBundle()->getContainerExtension()->load([[]], $container);
+        new RemoveMissingDependenciesPass()->process($container);
+
+        $this->assertTrue($container->hasDefinition('webhook.data_collector'));
+        $this->assertSame([['template' => '@WebProfiler/Collector/webhook.html.twig', 'id' => 'webhook']], $container->getDefinition('webhook.data_collector')->getTag('data_collector'));
+        $this->assertTrue($container->getDefinition('webhook.data_collector')->hasTag('kernel.event_subscriber'));
+    }
+
     public function testTheRequestParserIsAutowiredByTarget()
     {
         $container = new ContainerBuilder();

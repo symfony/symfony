@@ -111,6 +111,7 @@ class WebhookBundle extends AbstractBundle
         }
 
         $configurator->import('Resources/config/webhook.php');
+        $configurator->import('Resources/config/webhook_debug.php');
         $container->registerAliasForArgument('webhook.request_parser', RequestParserInterface::class, 'webhook.request_parser', 'webhook');
 
         $parsers = [];

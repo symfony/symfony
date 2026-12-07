@@ -1,0 +1,144 @@
+{% extends '@WebProfiler/Profiler/layout.html.twig' %}
+
+{% block toolbar %}
+    {% if collector.deliveries is not empty %}
+        {% set status_color = collector.rejectedCount ? 'red' : (collector.unhandledCount ? 'yellow') %}
+
+        {% set icon %}
+            {{ source('@WebProfiler/Icon/webhook.svg') }}
+            <span class="sf-toolbar-value">{{ collector.deliveries|length }}</span>
+        {% endset %}
+
+        {% set text %}
+            <div class="sf-toolbar-info-piece">
+                <b>Received deliveries</b>
+                <span class="sf-toolbar-status">{{ collector.deliveries|length - collector.rejectedCount }}</span>
+            </div>
+            <div class="sf-toolbar-info-piece">
+                <b>Rejected deliveries</b>
+                <span class="sf-toolbar-status{{ collector.rejectedCount ? ' sf-toolbar-status-red' }}">{{ collector.rejectedCount }}</span>
+            </div>
+            {% if collector.consumptions is not empty %}
+                <div class="sf-toolbar-info-piece">
+                    <b>Unhandled remote events</b>
+                    <span class="sf-toolbar-status{{ collector.unhandledCount ? ' sf-toolbar-status-yellow' }}">{{ collector.unhandledCount }}</span>
+                </div>
+            {% endif %}
+        {% endset %}
+
+        {{ include('@WebProfiler/Profiler/toolbar_item.html.twig', {link: profiler_url, status: status_color}) }}
+    {% endif %}
+{% endblock %}
+
+{% block menu %}
+    <span class="label{{ collector.rejectedCount ? ' label-status-error' : (collector.unhandledCount ? ' label-status-warning') }}{{ collector.deliveries is empty ? ' disabled' }}">
+        <span class="icon" aria-hidden="true">{{ source('@WebProfiler/Icon/webhook.svg') }}</span>
+        <strong>Webhooks</strong>
+        {% if collector.rejectedCount > 0 %}
+            <span class="count">
+                <span>{{ collector.rejectedCount }}</span>
+            </span>
+        {% endif %}
+    </span>
+{% endblock %}
+
+{% block panel %}
+    <h2>Inbound Webhooks</h2>
+
+    {% if collector.deliveries is empty %}
+        <div class="empty empty-panel">
+            <p>No webhook was received during this request.</p>
+        </div>
+    {% else %}
+        <div class="metrics">
+            <div class="metric">
+                <span class="value">{{ collector.deliveries|length - collector.rejectedCount }}</span>
+                <span class="label">Received</span>
+            </div>
+            <div class="metric">
+                <span class="value">{{ collector.rejectedCount }}</span>
+                <span class="label">Rejected</span>
+            </div>
+            {% if collector.consumptions is not empty %}
+                <div class="metric-divider"></div>
+                <div class="metric">
+                    <span class="value">{{ collector.consumptions|length - collector.unhandledCount }}</span>
+                    <span class="label">Consumed</span>
+                </div>
+                <div class="metric">
+                    <span class="value">{{ collector.unhandledCount }}</span>
+                    <span class="label">Unhandled</span>
+                </div>
+            {% endif %}
+        </div>
+
+        <h3>Deliveries</h3>
+
+        {% for delivery in collector.deliveries %}
+            <table>
+                <thead>
+                    <tr>
+                        <th colspan="2">
+                            <span class="label {{ delivery.status == 'rejected' ? 'status-error' : 'status-success' }}">{{ delivery.status }}</span>
+                            {{ delivery.type }}
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <th class="font-normal">Delivery ID</th>
+                        <td><code>{{ delivery.delivery_id }}</code></td>
+                    </tr>
+                    <tr>
+                        <th class="font-normal">Request</th>
+                        <td>{{ delivery.method }}{% if delivery.content_type %} <span class="text-muted">({{ delivery.content_type }})</span>{% endif %}</td>
+                    </tr>
+                    {% if delivery.reason is not null %}
+                        <tr>
+                            <th class="font-normal">Reason</th>
+                            <td>{{ delivery.reason }}</td>
+                        </tr>
+                    {% endif %}
+                    {% for remote_event in delivery.remote_events %}
+                        <tr>
+                            <th class="font-normal">Remote event #{{ loop.index }}</th>
+                            <td>
+                                <strong>{{ remote_event.name }}</strong> <span class="text-muted">{{ remote_event.id }}</span>
+                                {{ profiler_dump(remote_event.payload, maxDepth: 1) }}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endfor %}
+
+        <h3>Consumer results</h3>
+
+        {% if collector.consumptions is empty %}
+            <div class="empty">
+                <p>No remote event was consumed during this request. With an asynchronous transport, the consumers run in the worker.</p>
+            </div>
+        {% else %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Status</th>
+                        <th>Type</th>
+                        <th>Remote event</th>
+                        <th>Reason</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for consumption in collector.consumptions %}
+                        <tr>
+                            <td><span class="label {{ consumption.status == 'unhandled' ? 'status-warning' : 'status-success' }}">{{ consumption.status }}</span></td>
+                            <td>{{ consumption.type }}</td>
+                            <td><strong>{{ consumption.name }}</strong> <span class="text-muted">{{ consumption.id }}</span></td>
+                            <td>{{ consumption.reason ?? '-' }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    {% endif %}
+{% endblock %}

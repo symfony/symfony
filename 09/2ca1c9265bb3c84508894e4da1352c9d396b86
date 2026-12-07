@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T20:40:28Z
+
+I added two test cases for the paths this PR changes. They cover a context followed by no context, and the same context twice.
+
+I also reset `$this->metadata` at the end of `load()`. The loader kept about 24MB after loading 50k messages that all have a context.

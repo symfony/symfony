@@ -13,6 +13,7 @@ namespace Symfony\Component\Messenger\Bridge\Redis\Tests\Transport;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Relay\Relay;
@@ -622,8 +623,12 @@ class RedisExtIntegrationTest extends TestCase
         $this->assertSame(['message' => $message, 'note' => $note], $this->connection->get()[0]['data']);
     }
 
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
     public function testTheExtensionDoesNotUnserializeEntriesWhenThePhpSerializerIsConfigured()
     {
+        $this->expectUserDeprecationMessage('Since symfony/redis-messenger 8.3: Setting the "serializer" option of the Redis Messenger transport to another value than 0 (\Redis::SERIALIZER_NONE) is deprecated and will throw in 9.0.');
+
         $connection = Connection::fromDsn(getenv('MESSENGER_REDIS_DSN'), ['serializer' => \Redis::SERIALIZER_PHP]);
         $message = json_encode(['body' => '{"message": "Hi"}', 'headers' => ['type' => DummyMessage::class]]);
         $note = serialize(new \ArrayObject());

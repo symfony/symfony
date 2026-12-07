@@ -94,6 +94,10 @@ class Connection
 
         $options += self::DEFAULT_OPTIONS;
 
+        if ($options['serializer']) {
+            trigger_deprecation('symfony/redis-messenger', '8.3', 'Setting the "serializer" option of the Redis Messenger transport to another value than 0 (\Redis::SERIALIZER_NONE) is deprecated and will throw in 9.0.');
+        }
+
         // the receiver reads the entries added with \Redis::SERIALIZER_PHP without it
         if (1 === $options['serializer']) {
             $options['serializer'] = 0;

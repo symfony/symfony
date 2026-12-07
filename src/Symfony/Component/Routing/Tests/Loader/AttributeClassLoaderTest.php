@@ -635,6 +635,15 @@ class AttributeClassLoaderTest extends TestCase
         $this->assertNull($route->getRequirement('_locale'));
     }
 
+    public function testRedirectFromIgnoresTheLocaleWhenItsRouteHasAFallbackPath()
+    {
+        $routes = $this->loader->load(RedirectFromWithFallbackPathController::class);
+
+        $this->assertSame(['_locale'], $routes->get('about_us_redirect')->getDefault('ignoreAttributes'));
+        $this->assertSame(['ref', '_locale'], $routes->get('about_us_redirect_1')->getDefault('ignoreAttributes'));
+        $this->assertSame(['_locale'], $routes->get('about_us_redirect_2')->getDefault('ignoreAttributes'));
+    }
+
     #[DataProvider('provideRedirectFromRequests')]
     public function testRedirectFromRedirectsToItsRoute(string $class, string $uri, string $location)
     {
@@ -651,7 +660,8 @@ class AttributeClassLoaderTest extends TestCase
         yield 'with a query parameter for a variable of its route' => [RedirectFromWithOptionalPlaceholderController::class, 'http://localhost/blog-archive?page=3', 'http://localhost/blog/3'];
         yield 'with the priority of its route' => [RedirectFromWithPriorityController::class, 'http://localhost/blog/all', 'http://localhost/blog/list'];
         yield 'with a locale of a route with a fallback path' => [RedirectFromWithFallbackPathController::class, 'http://localhost/nl/company', 'http://localhost/over-ons'];
-        yield 'with another locale of a route with a fallback path' => [RedirectFromWithFallbackPathController::class, 'http://localhost/de/company', 'http://localhost/about-us?_locale=de'];
+        yield 'without its ignored attributes' => [RedirectFromWithFallbackPathController::class, 'http://localhost/nl/company-info?ref=newsletter&tab=team', 'http://localhost/over-ons?tab=team'];
+        yield 'with another locale of a route with a fallback path' => [RedirectFromWithFallbackPathController::class, 'http://localhost/de/company', 'http://localhost/about-us'];
     }
 
     #[DataProvider('provideRedirectFromRequestsRejectedByItsRoute')]
@@ -746,6 +756,9 @@ class AttributeClassLoaderTest extends TestCase
         $parameters = (new UrlMatcher($routes, $context))->matchRequest($request);
         $this->assertSame(RedirectController::class.'::redirectAction', $parameters['_controller'] ?? null, \sprintf('"%s" matches the "%s" route.', $uri, $parameters['_route']));
         $request->attributes->set('_route_params', array_diff_key($parameters, ['_route' => true, '_controller' => true]));
+        if (isset($parameters['_locale'])) {
+            $context->setParameter('_locale', $parameters['_locale']);
+        }
 
         return (new RedirectController(new UrlGenerator($routes, $context)))->redirectAction($request, ...array_intersect_key($parameters, array_flip(['route', 'permanent', 'ignoreAttributes', 'keepRequestMethod', 'keepQueryParams'])));
     }

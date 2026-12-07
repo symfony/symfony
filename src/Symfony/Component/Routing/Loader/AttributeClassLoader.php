@@ -429,9 +429,12 @@ abstract class AttributeClassLoader implements LoaderInterface
         $targetRoutes = current($targets);
         $targetRoute = array_find($targetRoutes, static fn (Route $route) => null === $route->getDefault('_canonical_route')) ?? $targetRoutes[0];
         $requirements = [];
+        $ignoredAttributes = [];
 
         if (null !== $targetRoute->getDefault('_canonical_route')) {
             $requirements['_locale'] = implode('|', array_map(static fn (Route $route) => $route->getRequirement('_locale'), $targetRoutes));
+        } elseif (1 < \count($targetRoutes)) {
+            $ignoredAttributes[] = '_locale';
         }
 
         $variableDefaults = self::filterPathVariables($targetRoute->getDefaults(), $targetRoute);
@@ -447,7 +450,7 @@ abstract class AttributeClassLoader implements LoaderInterface
 
             $defaults = ['_controller' => RedirectController::class.'::redirectAction', 'route' => $target] + array_filter([
                 'permanent' => $redirect->permanent,
-                'ignoreAttributes' => $redirect->ignoreAttributes,
+                'ignoreAttributes' => true === $redirect->ignoreAttributes ? true : array_unique([...($redirect->ignoreAttributes ?: []), ...$ignoredAttributes]),
                 'keepRequestMethod' => $redirect->keepRequestMethod,
                 'keepQueryParams' => $redirect->keepQueryParams,
             ]);

@@ -18,6 +18,8 @@ class RedirectFromWithFallbackPathController
 {
     #[Route(['en' => '/about-us', 'nl' => '/over-ons', '/about-us'], name: 'about_us')]
     #[RedirectFrom('/{_locale}/company')]
+    #[RedirectFrom('/{_locale}/company-info', ignoreAttributes: ['ref'], keepQueryParams: true)]
+    #[RedirectFrom('/{_locale}/our-company', ignoreAttributes: ['_locale'])]
     public function about()
     {
     }

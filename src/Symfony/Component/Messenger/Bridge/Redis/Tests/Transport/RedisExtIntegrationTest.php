@@ -622,6 +622,16 @@ class RedisExtIntegrationTest extends TestCase
         $this->assertSame(['message' => $message, 'note' => $note], $this->connection->get()[0]['data']);
     }
 
+    public function testTheExtensionDoesNotUnserializeEntriesWhenThePhpSerializerIsConfigured()
+    {
+        $connection = Connection::fromDsn(getenv('MESSENGER_REDIS_DSN'), ['serializer' => \Redis::SERIALIZER_PHP]);
+        $message = json_encode(['body' => '{"message": "Hi"}', 'headers' => ['type' => DummyMessage::class]]);
+        $note = serialize(new \ArrayObject());
+        $this->redis->rawCommand('XADD', 'messages', '*', 'message', $message, 'note', $note);
+
+        $this->assertSame(['message' => $message, 'note' => $note], $connection->get()[0]['data']);
+    }
+
     public function testItConsumesEntriesAddedWithThePhpSerializerOfTheExtension()
     {
         $this->redis->rawCommand('XADD', 'messages', '*', 'message', serialize(json_encode([

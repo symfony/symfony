@@ -239,12 +239,16 @@ class RedisReceiverTest extends TestCase
             ['id' => '4', 'data' => ['message' => 'foo']],
             ['id' => '5', 'data' => ['foo' => 'bar']],
             ['id' => '6', 'data' => ['message' => '{"body":["foo"],"headers":{"type":"bar"}}']],
+            ['id' => '7', 'data' => ['message' => 's:3:"foo";']],
+            ['id' => '8', 'data' => ['message' => 's:99:"{}";']],
+            ['id' => '9', 'data' => ['message' => 'O:8:"stdClass":0:{}']],
+            ['id' => '10', 'data' => ['message' => 'a:2:{s:4:"body";s:3:"foo";s:7:"headers";a:0:{}}']],
         ]);
 
         $receiver = new RedisReceiver($connection, new PhpSerializer());
-        $envelopes = $receiver->get(6);
+        $envelopes = $receiver->get(10);
 
-        $this->assertCount(6, $envelopes);
+        $this->assertCount(10, $envelopes);
 
         foreach ($envelopes as $i => $envelope) {
             $this->assertInstanceOf(MessageDecodingFailedException::class, $envelope->getMessage());

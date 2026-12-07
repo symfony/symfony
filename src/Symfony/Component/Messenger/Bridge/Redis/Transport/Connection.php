@@ -93,6 +93,12 @@ class Connection
         }
 
         $options += self::DEFAULT_OPTIONS;
+
+        // the receiver reads the entries added with \Redis::SERIALIZER_PHP without it
+        if (1 === $options['serializer']) {
+            $options['serializer'] = 0;
+        }
+
         $host = $options['host'];
         $port = $options['port'];
         $auth = $options['auth'];

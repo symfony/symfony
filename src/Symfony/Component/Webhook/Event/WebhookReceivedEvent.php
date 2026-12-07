@@ -13,14 +13,13 @@ namespace Symfony\Component\Webhook\Event;
 
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\RemoteEvent\RemoteEvent;
-use Symfony\Contracts\EventDispatcher\Event;
 
 /**
  * Dispatched when a webhook delivery was accepted, after its remote events were dispatched to the message bus.
  *
  * @author Oskar Stark <oskarstark@googlemail.com>
  */
-final class WebhookReceivedEvent extends Event
+final class WebhookReceivedEvent
 {
     /**
      * @param list<RemoteEvent> $remoteEvents

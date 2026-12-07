@@ -190,16 +190,36 @@
                     "description": "some info"
                 },
                 "scalar_prototyped": {
-                    "$ref": "#/$defs/types/array_null",
-                    "items": {
-                        "$ref": "#/$defs/types/scalar"
-                    }
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/types/array_null",
+                            "items": {
+                                "$ref": "#/$defs/types/scalar"
+                            }
+                        },
+                        {
+                            "$ref": "#/$defs/types/object_null",
+                            "additionalProperties": {
+                                "$ref": "#/$defs/types/scalar"
+                            }
+                        }
+                    ]
                 },
                 "string_list_default_null": {
-                    "$ref": "#/$defs/types/array_null",
-                    "items": {
-                        "$ref": "#/$defs/types/string_null"
-                    },
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/types/array_null",
+                            "items": {
+                                "$ref": "#/$defs/types/string_null"
+                            }
+                        },
+                        {
+                            "$ref": "#/$defs/types/object_null",
+                            "additionalProperties": {
+                                "$ref": "#/$defs/types/string_null"
+                            }
+                        }
+                    ],
                     "default": null
                 },
                 "variable": {
@@ -219,19 +239,38 @@
                     }
                 },
                 "connections": {
-                    "$ref": "#/$defs/types/array_null",
-                    "items": {
-                        "$ref": "#/$defs/types/object_null",
-                        "properties": {
-                            "user": {
-                                "$ref": "#/$defs/types/scalar"
-                            },
-                            "pass": {
-                                "$ref": "#/$defs/types/scalar"
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/types/array_null",
+                            "items": {
+                                "$ref": "#/$defs/types/object_null",
+                                "properties": {
+                                    "user": {
+                                        "$ref": "#/$defs/types/scalar"
+                                    },
+                                    "pass": {
+                                        "$ref": "#/$defs/types/scalar"
+                                    }
+                                },
+                                "additionalProperties": false
                             }
                         },
-                        "additionalProperties": false
-                    }
+                        {
+                            "$ref": "#/$defs/types/object_null",
+                            "additionalProperties": {
+                                "$ref": "#/$defs/types/object_null",
+                                "properties": {
+                                    "user": {
+                                        "$ref": "#/$defs/types/scalar"
+                                    },
+                                    "pass": {
+                                        "$ref": "#/$defs/types/scalar"
+                                    }
+                                },
+                                "additionalProperties": false
+                            }
+                        }
+                    ]
                 },
                 "cms_pages": {
                     "$ref": "#/$defs/types/object_null",
@@ -254,16 +293,32 @@
                 "pipou": {
                     "$ref": "#/$defs/types/object_null",
                     "additionalProperties": {
-                        "$ref": "#/$defs/types/array_null",
-                        "items": {
-                            "$ref": "#/$defs/types/object_null",
-                            "properties": {
-                                "didou": {
-                                    "$ref": "#/$defs/types/scalar"
+                        "anyOf": [
+                            {
+                                "$ref": "#/$defs/types/array_null",
+                                "items": {
+                                    "$ref": "#/$defs/types/object_null",
+                                    "properties": {
+                                        "didou": {
+                                            "$ref": "#/$defs/types/scalar"
+                                        }
+                                    },
+                                    "additionalProperties": false
                                 }
                             },
-                            "additionalProperties": false
-                        }
+                            {
+                                "$ref": "#/$defs/types/object_null",
+                                "additionalProperties": {
+                                    "$ref": "#/$defs/types/object_null",
+                                    "properties": {
+                                        "didou": {
+                                            "$ref": "#/$defs/types/scalar"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            }
+                        ]
                     }
                 },
                 "array_with_array_example_and_no_default_value": {

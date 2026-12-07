@@ -146,9 +146,7 @@ final class JsonSchemaDumper
                     $schema['minItems'] = $node->getMinNumberOfElements();
                 }
 
-                if (null !== $this->wrapsArraysInto($node)) {
-                    $schema = ['anyOf' => [$schema, $this->dumpWrappedMap($node)]];
-                }
+                $schema = ['anyOf' => [$schema, $this->dumpMapOfItems($node)]];
             }
         } elseif ($node instanceof ArrayNode) {
             $schema = ['$ref' => $node->isNullable() ? '#/$defs/types/object_null' : '#/$defs/types/object'];
@@ -319,7 +317,7 @@ final class JsonSchemaDumper
 
             // a pattern accepts the singular key without proposing it to completion
             $schema['patternProperties']['^'.preg_quote($singular).'$'] = $children[$plural] instanceof PrototypedArrayNode && !$children[$plural]->getKeyAttribute()
-                ? ['anyOf' => [$this->dumpPrototype($children[$plural]), $schema['properties'][$plural]]]
+                ? ['anyOf' => [$this->dumpPrototype($children[$plural]), $this->withoutMapForms($schema['properties'][$plural])]]
                 : ['$ref' => '#/$defs/types/variable'];
         }
 
@@ -456,11 +454,11 @@ final class JsonSchemaDumper
     }
 
     /**
-     * Describes the map whose keys normalization puts into the items of the list.
+     * Describes the map that a node without key attribute accepts in place of a list, as normalization keeps its keys.
      *
      * @return array<string, mixed>
      */
-    private function dumpWrappedMap(PrototypedArrayNode $node): array
+    private function dumpMapOfItems(PrototypedArrayNode $node): array
     {
         $inListItem = $this->inListItem;
         // the items of a map are merged by key, so another file can provide their children
@@ -481,6 +479,25 @@ final class JsonSchemaDumper
         }
 
         return $schema;
+    }
+
+    /**
+     * Removes the map forms from the schema of a list, as normalization wraps a map given to its singular key into a single item.
+     *
+     * @param array<string, mixed> $schema
+     *
+     * @return array<string, mixed>
+     */
+    private function withoutMapForms(array $schema): array
+    {
+        if (!isset($schema['anyOf'])) {
+            return $schema;
+        }
+
+        $forms = array_values(array_filter($schema['anyOf'], static fn (array $form): bool => !str_starts_with($form['$ref'] ?? '', '#/$defs/types/object')));
+        unset($schema['anyOf']);
+
+        return 1 === \count($forms) ? $forms[0] + $schema : ['anyOf' => $forms] + $schema;
     }
 
     private function wrapsArraysInto(ArrayNode $node): ?string

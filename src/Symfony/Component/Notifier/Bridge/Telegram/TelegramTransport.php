@@ -132,7 +132,7 @@ final class TelegramTransport extends AbstractTransport
         try {
             $result = $response->toArray(false);
         } catch (DecodingExceptionInterface $e) {
-            throw new TransportException('Unable to post the Telegram message: Invalid response.', $response, $statusCode);
+            throw new TransportException('Unable to '.$this->getAction($options).' the Telegram message: Invalid response.', $response, $statusCode);
         } catch (TransportExceptionInterface $e) {
             throw new TransportException('Could not reach the remote Telegram server.', $response);
         }

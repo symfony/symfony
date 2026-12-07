@@ -533,6 +533,35 @@ b'])]
         $this->assertSame('xml', $request->getPreferredFormat());
     }
 
+    #[DataProvider('provideNegotiateFormat')]
+    public function testNegotiateFormat(?string $expected, ?string $accept, array $formats)
+    {
+        $request = new Request();
+        if (null !== $accept) {
+            $request->headers->set('Accept', $accept);
+        }
+
+        $this->assertSame($expected, $request->negotiateFormat($formats));
+    }
+
+    public static function provideNegotiateFormat(): iterable
+    {
+        yield 'no header accepts the first format' => ['json', null, ['json', 'html']];
+        yield 'browser' => ['html', 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', ['json', 'html']];
+        yield 'wildcard fallback' => ['json', 'text/html,*/*;q=0.8', ['json', 'xml']];
+        yield 'none accepted' => [null, 'application/json', ['html', 'xml']];
+        yield 'no formats' => [null, '*/*', []];
+        yield 'unknown format' => [null, '*/*', ['unknown']];
+        yield 'quality' => ['xml', 'application/json;q=0.8,application/xml;q=0.9', ['json', 'xml']];
+        yield 'q=0 excludes' => [null, 'application/json;q=0', ['json']];
+        yield 'q=0 beats a wildcard' => ['html', 'application/json;q=0,*/*', ['json', 'html']];
+        yield 'type wildcard' => ['json', 'application/*', ['txt', 'json']];
+        yield 'most specific range on equal quality' => ['json', '*/*,application/json', ['html', 'json']];
+        yield 'header order on equal quality' => ['html', 'text/html,application/json', ['json', 'html']];
+        yield 'any mime type of the format' => ['json', 'application/x-json', ['json']];
+        yield 'the main mime type decides' => ['xml', 'application/json;q=0.5,application/x-json,application/xml;q=0.8', ['json', 'xml']];
+    }
+
     #[DataProvider('getFormatToMimeTypeMapProvider')]
     public function testGetFormatFromMimeType($format, $mimeTypes)
     {

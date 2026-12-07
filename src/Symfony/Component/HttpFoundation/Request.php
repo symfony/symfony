@@ -1755,9 +1755,6 @@ class Request
     /**
      * Returns the format among the given ones that the Accept header prefers, or null when it accepts none of them.
      *
-     * Unlike getPreferredFormat(), this method ignores the request format and never returns a format the header excludes with q=0.
-     * When you use it, send the "Vary: Accept" header in the response.
-     *
      * @param string[] $formats The formats the response can be sent in, by order of preference
      */
     public function negotiateFormat(array $formats): ?string

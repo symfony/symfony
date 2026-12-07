@@ -11,7 +11,6 @@
 
 namespace Symfony\Component\Notifier\Bridge\Github;
 
-use Symfony\Component\Notifier\Exception\IncompleteDsnException;
 use Symfony\Component\Notifier\Exception\UnsupportedSchemeException;
 use Symfony\Component\Notifier\Transport\AbstractTransportFactory;
 use Symfony\Component\Notifier\Transport\Dsn;
@@ -37,11 +36,6 @@ final class GithubTransportFactory extends AbstractTransportFactory
     protected function getSupportedSchemes(): array
     {
         return self::SUPPORTED_SCHEMES;
-    }
-
-    protected function getUser(Dsn $dsn): string
-    {
-        return $dsn->getUser() ?? throw new IncompleteDsnException('access token is missing.', \sprintf('%s://%s', $dsn->getScheme(), $dsn->getHost()));
     }
 
     private function createDiscussionTransport(Dsn $dsn): GithubDiscussionTransport

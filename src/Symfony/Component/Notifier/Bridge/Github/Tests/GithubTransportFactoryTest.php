@@ -58,7 +58,7 @@ final class GithubTransportFactoryTest extends AbstractTransportFactoryTestCase
 
     public static function incompleteDsnProvider(): iterable
     {
-        yield ['github://@default', 'Invalid "github://default" notifier DSN: access token is missing.'];
+        yield ['github://@default', 'Invalid "github://default" notifier DSN: User is not set.'];
     }
 
     public static function unsupportedSchemeProvider(): iterable

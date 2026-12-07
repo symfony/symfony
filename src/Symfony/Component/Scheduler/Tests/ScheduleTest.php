@@ -11,14 +11,17 @@
 
 namespace Symfony\Component\Scheduler\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Lock\LockInterface;
 use Symfony\Component\Scheduler\Event\FailureEvent;
 use Symfony\Component\Scheduler\Event\PostRunEvent;
 use Symfony\Component\Scheduler\Event\PreRunEvent;
+use Symfony\Component\Scheduler\Exception\InvalidArgumentException;
 use Symfony\Component\Scheduler\Exception\LogicException;
 use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\Schedule;
@@ -131,5 +134,70 @@ class ScheduleTest extends TestCase
 
         $this->assertNull($new->getLock());
         $this->assertNull($new->getState());
+    }
+
+    public function testMaxRunDelay()
+    {
+        $schedule = new Schedule();
+
+        $this->assertNull($schedule->getMaxRunDelay());
+        $this->assertSame(30, $schedule->maxRunDelay('30 minutes')->getMaxRunDelay()->i);
+        $this->assertSame(90, $schedule->maxRunDelay(90)->getMaxRunDelay()->s);
+        $this->assertSame(1800, $schedule->maxRunDelay('1800')->getMaxRunDelay()->s);
+        $this->assertSame(30, $schedule->maxRunDelay('PT30M')->getMaxRunDelay()->i);
+        $this->assertSame($interval = new \DateInterval('PT1H'), $schedule->maxRunDelay($interval)->getMaxRunDelay());
+        $this->assertNull($schedule->maxRunDelay(null)->getMaxRunDelay());
+    }
+
+    public function testMaxRunDelayRejectsAnInvalidString()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid maximum run delay "not a delay": a number of seconds, an ISO 8601 duration or a relative date string like "30 minutes" is expected.');
+
+        (new Schedule())->maxRunDelay('not a delay');
+    }
+
+    #[TestWith([-1])]
+    #[TestWith([0])]
+    #[TestWith(['0'])]
+    public function testMaxRunDelayRejectsANonPositiveNumberOfSeconds(int|string $delay)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('The maximum run delay must be a positive number of seconds, %d given.', $delay));
+
+        (new Schedule())->maxRunDelay($delay);
+    }
+
+    #[DataProvider('provideNonPositiveDurations')]
+    public function testMaxRunDelayRejectsANonPositiveDuration(\DateInterval|string $delay)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The maximum run delay must be a positive duration.');
+
+        (new Schedule())->maxRunDelay($delay);
+    }
+
+    #[TestWith(['1 month -30 days'])]
+    #[TestWith(['1 hour -10 minutes'])]
+    public function testMaxRunDelayRejectsADurationThatMixesPositiveAndNegativeParts(string $delay)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The maximum run delay cannot mix positive and negative parts.');
+
+        (new Schedule())->maxRunDelay($delay);
+    }
+
+    public static function provideNonPositiveDurations(): iterable
+    {
+        yield ['0 seconds'];
+        yield ['now'];
+        yield ['-30 minutes'];
+        yield ['1 hour ago'];
+        yield ['PT0S'];
+        yield [new \DateInterval('PT0S')];
+
+        $interval = new \DateInterval('PT30M');
+        $interval->invert = 1;
+        yield [$interval];
     }
 }

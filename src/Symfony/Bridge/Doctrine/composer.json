@@ -44,6 +44,7 @@
         "symfony/messenger": "^7.4|^8.0",
         "symfony/property-access": "^7.4|^8.0",
         "symfony/property-info": "^8.0",
+        "symfony/scheduler": "^8.3",
         "symfony/security-core": "^7.4|^8.0",
         "symfony/serializer": "^8.2",
         "symfony/stopwatch": "^7.4|^8.0",

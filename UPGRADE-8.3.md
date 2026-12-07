@@ -170,6 +170,13 @@ Lock
 
    Tables on MySQL, Oracle and SQLite can be kept as they are, since their column can store timestamps until 2106 at least.
 
+Messenger
+---------
+
+ * Deprecate setting the `serializer` option of the Redis transport to another value than `0` (`\Redis::SERIALIZER_NONE`).
+   The transport now ignores the value `1` (`\Redis::SERIALIZER_PHP`) and still consumes the messages queued with it.
+   With another value, consume the queued messages before removing the option, or they will fail to decode.
+
 Process
 -------
 

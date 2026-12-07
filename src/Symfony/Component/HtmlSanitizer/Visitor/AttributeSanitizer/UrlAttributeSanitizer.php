@@ -19,6 +19,8 @@ use Symfony\Component\HtmlSanitizer\TextSanitizer\UrlSanitizer;
  */
 final class UrlAttributeSanitizer implements AttributeSanitizerInterface
 {
+    private const DOCUMENT_ELEMENTS = ['embed', 'frame', 'iframe', 'link', 'object', 'portal'];
+
     public function getSupportedElements(): ?array
     {
         // Check all elements for URL attributes
@@ -40,6 +42,11 @@ final class UrlAttributeSanitizer implements AttributeSanitizerInterface
             $allowedSchemes = $config->getAllowedMediaSchemes();
             $allowedHosts = $config->getAllowedMediaHosts();
             $allowRelative = $config->getAllowRelativeMedias();
+
+            // A data URL has no host to check, and holds a document written by the author of the HTML
+            if (null !== $allowedHosts && \in_array($element, self::DOCUMENT_ELEMENTS, true)) {
+                $allowedSchemes = array_values(array_diff($allowedSchemes, ['data']));
+            }
         }
 
         if (\in_array($attribute, ['srcset', 'imagesrcset'], true)) {

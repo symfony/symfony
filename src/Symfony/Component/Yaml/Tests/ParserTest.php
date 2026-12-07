@@ -3438,6 +3438,23 @@ class ParserTest extends TestCase
         $this->assertSame($expected, $this->parser->parse($yaml));
     }
 
+    #[DataProvider('provideMergeKeyWithAnchoredScalarBlock')]
+    public function testMergeKeyWithAnchoredScalarBlockThrowsParseException(string $yaml)
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage('YAML merge keys used with a scalar value instead of an array');
+
+        $this->parser->parse($yaml);
+    }
+
+    public static function provideMergeKeyWithAnchoredScalarBlock(): iterable
+    {
+        yield 'string' => ["<<: &a\n  foo\n"];
+        yield 'integer' => ["<<: &a\n  5\n"];
+        yield 'null' => ["<<: &a\n  ~\n"];
+        yield 'nested' => ["a:\n  <<: &r\n    just text\n"];
+    }
+
     public function testParseQuotedMergeKeyAsRegularKey()
     {
         $this->assertSame([

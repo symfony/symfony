@@ -527,6 +527,41 @@ class FormValidatorFunctionalTest extends TestCase
         $this->assertCount(1, $form->get('field2')->getErrors());
     }
 
+    public function testDoNotAddInvalidMessageIfFieldOfChildInheritingDataIsAlreadyNotSynchronized()
+    {
+        $formBuilder = $this->formFactory->createBuilder()
+            ->add('field1')
+            ->addModelTransformer(new CallbackTransformer(
+                static function () {
+                },
+                static function () {
+                    throw new TransformationFailedException('This value is invalid.');
+                }
+            ));
+        $formBuilder->add($formBuilder->create('group', FormType::class, ['inherit_data' => true])->add('field2'));
+        $formBuilder->get('group')->get('field2')->addModelTransformer(new CallbackTransformer(
+            static function () {
+            },
+            static function () {
+                throw new TransformationFailedException('This value is invalid.');
+            }
+        ));
+        $form = $formBuilder->getForm();
+
+        $form->submit([
+            'field1' => 'foo',
+            'group' => ['field2' => 'bar'],
+        ]);
+
+        $this->assertTrue($form->isSubmitted());
+        $this->assertFalse($form->isValid());
+        $this->assertCount(0, $form->getErrors());
+        $this->assertTrue($form->get('field1')->isValid());
+        $this->assertCount(0, $form->get('group')->getErrors());
+        $this->assertFalse($form->get('group')->get('field2')->isValid());
+        $this->assertCount(1, $form->get('group')->get('field2')->getErrors());
+    }
+
     private function assertFieldConstraintStaysInItsCollection(bool $reverseOrder, bool $errorBubbling): void
     {
         $builder = $this->formFactory->createBuilder(FormType::class, ['employees' => ['']]);

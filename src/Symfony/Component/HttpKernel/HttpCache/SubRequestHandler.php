@@ -41,6 +41,11 @@ class SubRequestHandler
                 $request->headers->remove($name);
                 $request->server->remove('HTTP_'.$name);
             }
+
+            // a client address that isn't an IP can't be forwarded: Request would drop it and take 127.0.0.1 instead
+            if (!filter_var($remoteAddr, \FILTER_VALIDATE_IP)) {
+                return $kernel->handle($request, $type, $catch);
+            }
         }
 
         // compute trusted values, taking any trusted proxies into account

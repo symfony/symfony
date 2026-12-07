@@ -42,6 +42,8 @@ final class Splitter
     private const EXPECT_SEPARATOR = 6;
     private const EXPECT_END = 7;
 
+    private static ?array $hashOptions = null;
+
     /**
      * @param resource   $stream
      * @param array|null $nested what a previous split returned about the collection, to track and skip its nested collections, for internal use only
@@ -245,12 +247,14 @@ final class Splitter
 
                     if (null !== $rawKey) {
                         $key = self::decodeKey($rawKey);
+                        // keys of a PHP array can be chosen to share a bucket, hashes with a random seed cannot
+                        $keyHash = hash('xxh128', $key, true, self::$hashOptions ??= ['seed' => random_int(\PHP_INT_MIN, \PHP_INT_MAX)]);
 
-                        if (isset($keys[$key])) {
+                        if (isset($keys[$keyHash])) {
                             throw new InvalidStreamException(\sprintf('Got "%s" dict key twice.', $rawKey));
                         }
 
-                        $keys[$key] = true;
+                        $keys[$keyHash] = true;
                         $rawKey = null;
                         $expected = self::EXPECT_COLON;
                     }

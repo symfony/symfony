@@ -169,6 +169,33 @@ class JsonPathUtilsTest extends TestCase
         $this->assertEquals([new JsonPathToken(TokenType::Name, 'a')], $reduced['tokens']);
     }
 
+    #[DataProvider('provideCollectionsWithManyMembersBeforeTheRequestedOne')]
+    public function testReducingDoesNotKeepTheMembersBeforeTheRequestedOne(string $json, string $path, int $maxMemory)
+    {
+        $resource = fopen('php://memory', 'r+');
+        fwrite($resource, $json);
+        rewind($resource);
+
+        memory_reset_peak_usage();
+        $memory = memory_get_usage();
+
+        $reduced = JsonPathUtils::findSmallestDeserializableStringAndPath(JsonPathTokenizer::tokenize(new JsonPath($path)), $resource);
+
+        $this->assertLessThan($maxMemory, memory_get_peak_usage() - $memory);
+
+        fclose($resource);
+
+        $this->assertSame('{"b":1}', $reduced['json']);
+        $this->assertEquals([new JsonPathToken(TokenType::Name, 'b')], $reduced['tokens']);
+    }
+
+    public static function provideCollectionsWithManyMembersBeforeTheRequestedOne(): iterable
+    {
+        // the JsonStreamer keeps the keys of the dict it reads to reject duplicates
+        yield 'dict' => [json_encode(array_fill(1, 20000, 0) + ['a' => ['b' => 1]]), '$.a.b', 5 * 1024 * 1024];
+        yield 'list' => [json_encode([...array_fill(0, 20000, 0), ['b' => 1]]), '$[20000].b', 2 * 1024 * 1024];
+    }
+
     public function testDoesNotReduceOnUnknownIndex()
     {
         $path = new JsonPath('$.store.book[123].title');
@@ -193,6 +220,26 @@ class JsonPathUtilsTest extends TestCase
         $this->assertEquals([
             new JsonPathToken(TokenType::Bracket, '123'),
             new JsonPathToken(TokenType::Name, 'title'),
+        ], $reduced['tokens']);
+    }
+
+    public function testReducesByAtMost16Tokens()
+    {
+        $resource = fopen('php://memory', 'r+');
+        fwrite($resource, str_repeat('{"a":', 20).'[1,2]'.str_repeat('}', 20));
+        rewind($resource);
+
+        $reduced = JsonPathUtils::findSmallestDeserializableStringAndPath(
+            JsonPathTokenizer::tokenize(new JsonPath('$'.str_repeat('.a', 20).'[0]')),
+            $resource
+        );
+
+        fclose($resource);
+
+        $this->assertSame(str_repeat('{"a":', 4).'[1,2]'.str_repeat('}', 4), $reduced['json']);
+        $this->assertEquals([
+            ...array_fill(0, 4, new JsonPathToken(TokenType::Name, 'a')),
+            new JsonPathToken(TokenType::Bracket, '0'),
         ], $reduced['tokens']);
     }
 

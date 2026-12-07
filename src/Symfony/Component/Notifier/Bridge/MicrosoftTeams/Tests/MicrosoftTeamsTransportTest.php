@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Notifier\Bridge\MicrosoftTeams\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\MicrosoftTeams\MicrosoftTeamsOptions;
@@ -186,5 +187,31 @@ final class MicrosoftTeamsTransportTest extends TransportTestCase
         $transport = self::createTransport($client);
 
         $transport->send($chatMessage);
+    }
+
+    #[DataProvider('sendFailureProvider')]
+    public function testSendFailureDoesNotExposeCredentials($response)
+    {
+        $transport = new MicrosoftTeamsTransport('/webhookb2/secretPath', new MockHttpClient($response));
+
+        try {
+            $transport->send(new ChatMessage('testMessage'));
+            $this->fail('The transport should have thrown.');
+        } catch (TransportException $e) {
+            do {
+                $this->assertStringNotContainsString('secretPath', $e->getMessage());
+            } while ($e = $e->getPrevious());
+        }
+    }
+
+    public static function sendFailureProvider(): iterable
+    {
+        yield 'unreachable server' => [static function (string $method, string $url): MockResponse {
+            return new MockResponse('', ['error' => sprintf('Could not resolve host for "%s".', $url)]);
+        }];
+        yield 'error body read failure' => [new MockResponse((static function () { yield ''; })(), [
+            'http_code' => 502,
+            'response_headers' => ['request-id' => ['testRequestId']],
+        ])];
     }
 }

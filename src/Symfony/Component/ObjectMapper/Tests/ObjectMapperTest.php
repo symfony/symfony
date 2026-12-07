@@ -155,6 +155,7 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\InitializedConstructor\A as In
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InitializedConstructor\B as InitializedConstructorB;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InitializedConstructor\C as InitializedConstructorC;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InitializedConstructor\D as InitializedConstructorD;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\InitializedConstructor\VariadicTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InstanceCallback\A as InstanceCallbackA;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InstanceCallback\B as InstanceCallbackB;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InstanceCallbackWithArguments\A as InstanceCallbackWithArgumentsA;
@@ -504,6 +505,72 @@ final class ObjectMapperTest extends TestCase
 
         $this->assertInstanceOf(InitializedConstructorD::class, $actual);
         $this->assertStringContainsStringIgnoringCase($expected, $actual->barUpperCase);
+    }
+
+    public function testMissingVariadicConstructorArgument()
+    {
+        $mapper = new ObjectMapper();
+        $source = (object) ['name' => 'first'];
+
+        $target = $mapper->map($source, VariadicTarget::class);
+        $this->assertSame('first', $target->name);
+        $this->assertSame([], $target->values);
+    }
+
+    public function testExplicitMappingToVariadicConstructorArgument()
+    {
+        $source = new class {
+            public string $name = 'first';
+
+            #[Map(if: false)]
+            public string $category = 'ignored';
+
+            #[Map(target: 'tags')]
+            public array $labels = ['a', 'b'];
+        };
+
+        $target = (new ObjectMapper())->map($source, VariadicTarget::class);
+        $this->assertSame('default', $target->category);
+        $this->assertSame(['a', 'b'], $target->values);
+    }
+
+    public function testMappedVariadicConstructorArgumentPreservesNamedArguments()
+    {
+        $source = (object) ['name' => 'first', 'tags' => ['a', 'second' => 'b']];
+
+        $target = (new ObjectMapper())->map($source, VariadicTarget::class);
+        $this->assertSame('first', $target->name);
+        $this->assertSame(['a', 'second' => 'b'], $target->values);
+    }
+
+    #[DataProvider('provideNonArrayVariadicConstructorArguments')]
+    public function testNonArrayVariadicConstructorArgument(mixed $tags)
+    {
+        $this->expectException(MappingException::class);
+        $this->expectExceptionMessage(\sprintf('The variadic parameter "$tags" of "%s::__construct()" expects an array, "%s" given.', VariadicTarget::class, get_debug_type($tags)));
+
+        (new ObjectMapper())->map((object) ['name' => 'first', 'tags' => $tags], VariadicTarget::class);
+    }
+
+    public static function provideNonArrayVariadicConstructorArguments(): iterable
+    {
+        yield ['a'];
+        yield [null];
+    }
+
+    public function testVariadicConstructorArgumentsCannotFillASkippedRequiredParameter()
+    {
+        $source = new class {
+            #[Map(if: false)]
+            public string $name = 'ignored';
+
+            public array $tags = ['a', 'b'];
+        };
+
+        $this->expectException(MappingException::class);
+        $this->expectExceptionMessage(\sprintf('Cannot pass variadic arguments to "%s::__construct()" because the required parameter "$name" is missing.', VariadicTarget::class));
+
+        (new ObjectMapper())->map($source, VariadicTarget::class);
     }
 
     public function testMapToWithInstanceHook()

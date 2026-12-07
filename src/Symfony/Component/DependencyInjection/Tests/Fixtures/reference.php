@@ -144,26 +144,26 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     parameters?: ParametersConfig,
  *     services?: ServicesConfig,
  *     test?: TestConfig,
- *     app?: AppConfig,
- *     prototyped_config?: PrototypedConfigConfig,
- *     "when@dev"?: array{
+ *%A   app?: AppConfig,
+ *%A   prototyped_config?: PrototypedConfigConfig,
+ *%A   "when@dev"?: array{
  *         imports?: ImportsConfig,
  *         parameters?: ParametersConfig,
  *         services?: ServicesConfig,
  *         test?: TestConfig,
- *     },
+ *%A   },
  *     "when@prod"?: array{
  *         imports?: ImportsConfig,
  *         parameters?: ParametersConfig,
  *         services?: ServicesConfig,
  *         test?: TestConfig,
- *     },
+ *%A   },
  *     "when@test"?: array{
  *         imports?: ImportsConfig,
  *         parameters?: ParametersConfig,
  *         services?: ServicesConfig,
  *         test?: TestConfig,
- *     },
+ *%A   },
  *     ...<string, ExtensionType|array{ // extra keys must follow the when@%%env%% pattern or match an extension alias
  *         imports?: ImportsConfig,
  *         parameters?: ParametersConfig,

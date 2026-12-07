@@ -983,6 +983,11 @@ class Request
         // the proxy prefix must be prepended to any prefix being needed at the webserver level
         if ($this->isFromTrustedProxy() && $trustedPrefixValues = $this->getTrustedValues(self::HEADER_X_FORWARDED_PREFIX)) {
             $trustedPrefix = rtrim($trustedPrefixValues[0], '/');
+
+            // a prefix that isn't a path could change the host of the URLs built with the base URL
+            if ('' !== $trustedPrefix && !preg_match('#^/(?!/)[^\s\\\\?\#]*+$#D', $trustedPrefix)) {
+                $trustedPrefix = '';
+            }
         }
 
         return $trustedPrefix.$this->getBaseUrlReal();

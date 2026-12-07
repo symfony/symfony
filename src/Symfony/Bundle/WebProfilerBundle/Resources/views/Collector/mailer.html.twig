@@ -462,7 +462,14 @@
             <div class="tab">
                 <h3 class="tab-title">MIME parts</h3>
                 <div class="tab-content">
-                    <pre class="prewrap sf-profiler-mailer-scrollable" style="margin-left: 5px">{{ message.body().asDebugString() }}</pre>
+                    {% set body_part = profiler_mailer_body_part(message) %}
+                    {% if body_part is null %}
+                        <div class="mailer-empty-email-body">
+                            <p>The message has no body.</p>
+                        </div>
+                    {% else %}
+                        <pre class="prewrap sf-profiler-mailer-scrollable" style="margin-left: 5px">{{ body_part.asDebugString() }}</pre>
+                    {% endif %}
                 </div>
             </div>
 
@@ -472,7 +479,7 @@
                     {% set raw_message = profiler_mailer_as_string(message) %}
                     {% if raw_message is null %}
                         <div class="mailer-empty-email-body">
-                            <p>The raw message is not readable anymore.</p>
+                            <p>{{ body_part is null ? 'The message has no body.' : 'The raw message cannot be generated.' }}</p>
                         </div>
                     {% else %}
                         <a class="mailer-message-download-raw" href="data:application/octet-stream;base64,{{ collector.base64Encode(raw_message) }}" download="email.eml">

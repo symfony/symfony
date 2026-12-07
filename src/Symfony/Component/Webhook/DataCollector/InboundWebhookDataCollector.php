@@ -11,7 +11,6 @@
 
 namespace Symfony\Component\Webhook\DataCollector;
 
-use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\DataCollector\DataCollector;
@@ -32,7 +31,7 @@ use Symfony\Component\Webhook\Event\WebhookRejectedEvent;
  *
  * @final
  */
-class WebhookDataCollector extends DataCollector implements LateDataCollectorInterface, EventSubscriberInterface
+class InboundWebhookDataCollector extends DataCollector implements LateDataCollectorInterface
 {
     public const string STATUS_RECEIVED = 'received';
     public const string STATUS_REJECTED = 'rejected';
@@ -48,16 +47,6 @@ class WebhookDataCollector extends DataCollector implements LateDataCollectorInt
      * @var list<array<string, mixed>>
      */
     private array $consumptions = [];
-
-    public static function getSubscribedEvents(): array
-    {
-        return [
-            WebhookReceivedEvent::class => 'onReceived',
-            WebhookRejectedEvent::class => 'onRejected',
-            RemoteEventConsumedEvent::class => 'onConsumed',
-            RemoteEventUnhandledEvent::class => 'onUnhandled',
-        ];
-    }
 
     /**
      * @internal
@@ -128,7 +117,7 @@ class WebhookDataCollector extends DataCollector implements LateDataCollectorInt
 
     public function getName(): string
     {
-        return 'webhook';
+        return 'inbound_webhook';
     }
 
     /**

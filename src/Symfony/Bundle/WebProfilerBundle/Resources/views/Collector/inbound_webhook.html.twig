@@ -33,7 +33,7 @@
 {% block menu %}
     <span class="label{{ collector.rejectedCount ? ' label-status-error' : (collector.unhandledCount ? ' label-status-warning') }}{{ collector.deliveries is empty ? ' disabled' }}">
         <span class="icon" aria-hidden="true">{{ source('@WebProfiler/Icon/webhook.svg') }}</span>
-        <strong>Webhooks</strong>
+        <strong>Inbound Webhooks</strong>
         {% if collector.rejectedCount > 0 %}
             <span class="count">
                 <span>{{ collector.rejectedCount }}</span>

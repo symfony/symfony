@@ -20,17 +20,20 @@ use Symfony\Component\RemoteEvent\Messenger\RemoteEventConsumedEvent;
 use Symfony\Component\RemoteEvent\Messenger\RemoteEventUnhandledEvent;
 use Symfony\Component\RemoteEvent\RemoteEvent;
 use Symfony\Component\VarDumper\Cloner\Data;
-use Symfony\Component\Webhook\DataCollector\WebhookDataCollector;
+use Symfony\Component\Webhook\DataCollector\InboundWebhookDataCollector;
 use Symfony\Component\Webhook\Event\WebhookReceivedEvent;
 use Symfony\Component\Webhook\Event\WebhookRejectedEvent;
 
-class WebhookDataCollectorTest extends TestCase
+class InboundWebhookDataCollectorTest extends TestCase
 {
     public function testCollectsDeliveriesAndConsumerResults()
     {
-        $collector = new WebhookDataCollector();
+        $collector = new InboundWebhookDataCollector();
         $dispatcher = new EventDispatcher();
-        $dispatcher->addSubscriber($collector);
+        $dispatcher->addListener(WebhookReceivedEvent::class, $collector->onReceived(...));
+        $dispatcher->addListener(WebhookRejectedEvent::class, $collector->onRejected(...));
+        $dispatcher->addListener(RemoteEventConsumedEvent::class, $collector->onConsumed(...));
+        $dispatcher->addListener(RemoteEventUnhandledEvent::class, $collector->onUnhandled(...));
 
         $request = Request::create('/webhook/github', 'POST', server: ['CONTENT_TYPE' => 'application/json']);
         $issues = new RemoteEvent('issues', 'id1', ['action' => 'opened']);
@@ -49,7 +52,7 @@ class WebhookDataCollectorTest extends TestCase
 
         $this->assertSame('github', $deliveries[0]['type']);
         $this->assertSame('abc', $deliveries[0]['delivery_id']);
-        $this->assertSame(WebhookDataCollector::STATUS_RECEIVED, $deliveries[0]['status']);
+        $this->assertSame(InboundWebhookDataCollector::STATUS_RECEIVED, $deliveries[0]['status']);
         $this->assertNull($deliveries[0]['reason']);
         $this->assertSame('POST', $deliveries[0]['method']);
         $this->assertSame('application/json', $deliveries[0]['content_type']);
@@ -59,15 +62,15 @@ class WebhookDataCollectorTest extends TestCase
         $this->assertInstanceOf(Data::class, $deliveries[0]['remote_events'][0]['payload']);
 
         $this->assertSame('stripe', $deliveries[1]['type']);
-        $this->assertSame(WebhookDataCollector::STATUS_REJECTED, $deliveries[1]['status']);
+        $this->assertSame(InboundWebhookDataCollector::STATUS_REJECTED, $deliveries[1]['status']);
         $this->assertSame('Invalid signature.', $deliveries[1]['reason']);
         $this->assertSame([], $deliveries[1]['remote_events']);
 
         $consumptions = $collector->getConsumptions();
         $this->assertCount(2, $consumptions);
-        $this->assertSame(WebhookDataCollector::STATUS_CONSUMED, $consumptions[0]['status']);
+        $this->assertSame(InboundWebhookDataCollector::STATUS_CONSUMED, $consumptions[0]['status']);
         $this->assertSame('issues', $consumptions[0]['name']);
-        $this->assertSame(WebhookDataCollector::STATUS_UNHANDLED, $consumptions[1]['status']);
+        $this->assertSame(InboundWebhookDataCollector::STATUS_UNHANDLED, $consumptions[1]['status']);
         $this->assertSame('star', $consumptions[1]['name']);
         $this->assertSame('The remote event "star" was not handled.', $consumptions[1]['reason']);
 
@@ -77,7 +80,7 @@ class WebhookDataCollectorTest extends TestCase
 
     public function testIsEmptyWithoutWebhooks()
     {
-        $collector = new WebhookDataCollector();
+        $collector = new InboundWebhookDataCollector();
         $collector->lateCollect();
 
         $this->assertSame([], $collector->getDeliveries());
@@ -88,7 +91,7 @@ class WebhookDataCollectorTest extends TestCase
 
     public function testReset()
     {
-        $collector = new WebhookDataCollector();
+        $collector = new InboundWebhookDataCollector();
         $collector->onRejected(new WebhookRejectedEvent('github', 'abc', new Request(), 'Invalid signature.'));
         $collector->lateCollect();
         $this->assertCount(1, $collector->getDeliveries());
@@ -101,7 +104,7 @@ class WebhookDataCollectorTest extends TestCase
 
     public function testSurvivesSerialization()
     {
-        $collector = new WebhookDataCollector();
+        $collector = new InboundWebhookDataCollector();
         $collector->onReceived(new WebhookReceivedEvent('github', 'abc', new Request(), [new RemoteEvent('issues', 'id1', ['action' => 'opened'])]));
         $collector->lateCollect();
 

@@ -1,0 +1,17 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T16:36:03Z
+
+I pushed a test that checks that errors still bubble up on concrete classes. I also replaced the inline comment with a compiler log entry, so that a skipped tag can still be found when debugging.
+
+---------------------------------------------------------------------------
+
+by stof at 2026-12-07T16:46:35Z
+
+I suggest also adding a test covering the case of `static::SOME_CONST`, as you mention that supporting it is the reason why you are not matching the message.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T16:48:34Z
+
+Done: the test now also covers an abstract class that reads `static::KEY`.

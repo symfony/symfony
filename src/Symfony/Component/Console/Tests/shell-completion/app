@@ -98,6 +98,11 @@ $file = (new Command('demo:file'))
 
         return [];
     })
+    ->addOption('template', null, InputOption::VALUE_REQUIRED, 'A template file', null, static function (CompletionInput $input, CompletionSuggestions $suggestions): array {
+        $suggestions->suggestPaths('*.twig', '*.yaml');
+
+        return ['default'];
+    })
     // values completed along with the paths
     ->addOption('config', null, InputOption::VALUE_REQUIRED, 'A configuration', null, static function (CompletionInput $input, CompletionSuggestions $suggestions): array {
         $suggestions->suggestPaths();

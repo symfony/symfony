@@ -84,7 +84,7 @@ _sf_{{ COMMAND_NAME }}() {
         # the first line can ask to complete the paths or the directories along
         # with the values. Readline then quotes the values the same way as paths.
         local paths="${sfcomplete%%$'\n'*}"
-        if [[ "$paths" == :paths || "$paths" == :directories ]]; then
+        if [[ "$paths" == :paths || "$paths" == :directories || "$paths" == :files:* ]]; then
             # the word can start with a quote or contain escaped characters
             local word="$cur" s q
             [[ "${cur:0:1}" == [\'\"] ]] && word="${cur:1}"
@@ -97,6 +97,26 @@ _sf_{{ COMMAND_NAME }}() {
             compopt -o filenames 2> /dev/null
             if [[ "$paths" == :directories ]]; then
                 _filedir -d
+            elif [[ "$paths" == :files:* ]]; then
+                # _filedir's extension argument also accepts uppercase extensions.
+                local -a values=("${COMPREPLY[@]}") extensions
+                local extension
+                IFS='|' read -ra extensions <<< "${paths#:files:}"
+                COMPREPLY=()
+                _filedir
+                for s in "${COMPREPLY[@]}"; do
+                    if [[ -d "$s" ]]; then
+                        values+=("$s")
+                        continue
+                    fi
+                    for extension in "${extensions[@]}"; do
+                        if [[ "$s" == *."$extension" ]]; then
+                            values+=("$s")
+                            break
+                        fi
+                    done
+                done
+                COMPREPLY=("${values[@]}")
             else
                 _filedir
             fi

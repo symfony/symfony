@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T18:36:07Z
+
+Thanks @andreybolonin, I pushed a version that reads the messages with a bound closure instead of a new method, plus a test.

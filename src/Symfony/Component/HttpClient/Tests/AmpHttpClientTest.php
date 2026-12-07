@@ -12,6 +12,7 @@
 namespace Symfony\Component\HttpClient\Tests;
 
 use Symfony\Component\HttpClient\AmpHttpClient;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -65,6 +66,44 @@ class AmpHttpClientTest extends HttpClientTestCase
 
             $this->assertSame([], $state->pushedResponses);
         }
+    }
+
+    /**
+     * @testWith [0, false]
+     *           [1, true]
+     */
+    public function testPushesAreRefusedWhenNoneCanBeQueued(int $maxPendingPushes, bool $acceptsPushes)
+    {
+        $pushHandlers = [];
+        $clientConfigurator = static function () use (&$pushHandlers) {
+            return new class($pushHandlers) {
+                private $pushHandlers;
+
+                public function __construct(array &$pushHandlers)
+                {
+                    $this->pushHandlers = &$pushHandlers;
+                }
+
+                public function request(\Amp\Http\Client\Request $request)
+                {
+                    $this->pushHandlers[] = $request->getPushHandler();
+
+                    throw new \RuntimeException('Not sent.');
+                }
+            };
+        };
+
+        $client = new AmpHttpClient([], $clientConfigurator, 6, $maxPendingPushes);
+
+        try {
+            $client->request('GET', 'https://example.com/')->getStatusCode();
+            $this->fail(TransportException::class.' expected');
+        } catch (TransportException $e) {
+        }
+
+        $this->assertCount(1, $pushHandlers);
+        // amphp refuses pushes when the request has no push handler
+        $this->assertSame($acceptsPushes, null !== $pushHandlers[0]);
     }
 
     public function testProxyDoesNotReceiveTheFragment()

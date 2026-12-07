@@ -15,11 +15,15 @@ use Symfony\Component\ErrorHandler\ErrorRenderer\ErrorRendererInterface;
 use Symfony\Component\ErrorHandler\ErrorRenderer\HtmlErrorRenderer;
 use Symfony\Component\ErrorHandler\Exception\FlattenException;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Security\Http\Exception\InvalidCsrfTokenException;
 use Twig\Environment;
 
 /**
  * Provides the ability to render custom Twig-based HTML error pages
  * in non-debug mode, otherwise falls back to HtmlErrorRenderer.
+ *
+ * The template is looked up by status code: "error<code>.html.twig", then "error.html.twig".
+ * A request rejected by the #[IsCsrfTokenValid] attribute tries "error403_csrf.html.twig" first.
  *
  * @author Yonel Ceruto <yonelceruto@gmail.com>
  */
@@ -45,7 +49,7 @@ class TwigErrorRenderer implements ErrorRendererInterface
         $flattenException = FlattenException::createFromThrowable($exception);
         $debug = \is_bool($this->debug) ? $this->debug : ($this->debug)($flattenException);
 
-        if ($debug || !$template = $this->findTemplate($flattenException->getStatusCode())) {
+        if ($debug || !$template = $this->findTemplate($flattenException->getStatusCode(), $exception instanceof InvalidCsrfTokenException)) {
             return $this->fallbackErrorRenderer->render($exception);
         }
 
@@ -67,8 +71,13 @@ class TwigErrorRenderer implements ErrorRendererInterface
         };
     }
 
-    private function findTemplate(int $statusCode): ?string
+    private function findTemplate(int $statusCode, bool $invalidCsrfToken): ?string
     {
+        $template = \sprintf('@Twig/Exception/error%s_csrf.html.twig', $statusCode);
+        if ($invalidCsrfToken && $this->twig->getLoader()->exists($template)) {
+            return $template;
+        }
+
         $template = \sprintf('@Twig/Exception/error%s.html.twig', $statusCode);
         if ($this->twig->getLoader()->exists($template)) {
             return $template;

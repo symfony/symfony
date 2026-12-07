@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Add the `csrf_input_field()` function to render a hidden CSRF field without the Form component
+ * Make `TwigErrorRenderer` look for an `error403_csrf.html.twig` template before `error403.html.twig` when the `#[IsCsrfTokenValid]` attribute rejects a request
 
 8.2
 ---

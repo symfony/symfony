@@ -283,6 +283,35 @@ class ScreenWriterTest extends TestCase
         $this->assertStringContainsString("\x1b[2J", $outputs[0]);
     }
 
+    public function testRepaintScreenErasesTheRowsBelowTheFrameAndKeepsTheCursorRow()
+    {
+        $screen = new ScreenBuffer(40, 8);
+        $output = '';
+        $terminal = $this->createStub(TerminalInterface::class);
+        $terminal->method('getColumns')->willReturn(40);
+        $terminal->method('getRows')->willReturn(8);
+        $terminal->method('isVirtual')->willReturn(false);
+        $terminal->method('write')->willReturnCallback(static function (string $data) use (&$output, $screen): void {
+            $output .= $data;
+            $screen->write($data);
+        });
+        $writer = new ScreenWriter($terminal, committedRegions: true);
+        $marker = AnsiUtils::cursorMarker();
+        $lines = new ArrayLineBuffer(['A', 'B', 'C', 'D', 'input'.$marker, 'footer']);
+        $writer->writeFrame($lines, 4);
+        $this->assertSame(['line_count' => 6, 'cursor_row' => 4], $writer->getState());
+
+        // Something else wrote below the frame and put the cursor back on the input row
+        $screen->write("\x1b[7;1Hjunk\x1b[8;1Hjunk\x1b[5;1H");
+        $output = '';
+        $writer->repaintScreen();
+        $writer->writeFrame($lines, 4);
+        $this->assertStringContainsString("\x1b[B\r\x1b[J\x1b[A", $output);
+        $this->assertSame([], $screen->getScrollback());
+        $this->assertSame(['A', 'B', 'C', 'D', 'input', 'footer', '', ''], array_map('rtrim', $screen->getLines()));
+        $this->assertSame(['line_count' => 6, 'cursor_row' => 4], $writer->getState());
+    }
+
     #[DataProvider('nonzeroScrollOffsets')]
     public function testSplitRegionsRejectScrollOffsets(int $offset)
     {

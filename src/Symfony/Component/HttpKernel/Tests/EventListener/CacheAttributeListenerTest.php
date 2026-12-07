@@ -25,12 +25,15 @@ use Symfony\Component\HttpKernel\Attribute\Cache;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver;
 use Symfony\Component\HttpKernel\Controller\ControllerResolver;
 use Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent;
+use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\EventListener\CacheAttributeListener;
 use Symfony\Component\HttpKernel\EventListener\ControllerAttributesListener;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\HttpKernel;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\HttpKernel\Tests\Fixtures\Attribute\Baz;
 use Symfony\Component\HttpKernel\Tests\Fixtures\Controller\CacheAttributeController;
 
 #[Group('time-sensitive')]
@@ -707,11 +710,78 @@ class CacheAttributeListenerTest extends TestCase
         yield 'public false last' => [#[Cache(smaxage: 60)] #[Cache(public: false)] static fn () => new Response()];
     }
 
-    private function createKernel(): HttpKernel
+    public function testKernelIgnoresTheAttributesDeclaredAfterOneThatDeniesTheRequest()
     {
         $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Baz::class, static fn () => throw new NotFoundHttpException());
+        $dispatcher->addListener(KernelEvents::EXCEPTION, static fn (ExceptionEvent $event) => $event->setResponse(new Response('', 404)));
+
+        $request = new Request();
+        $request->attributes->set('_controller', #[Baz] #[Cache(public: true, smaxage: 600, if: 'false')] #[Cache(etag: '"12345"')] static fn () => new Response());
+
+        $response = $this->createKernel($dispatcher)->handle($request);
+
+        $this->assertSame(404, $response->getStatusCode());
+        $this->assertFalse($response->headers->hasCacheControlDirective('public'));
+        $this->assertFalse($response->headers->hasCacheControlDirective('s-maxage'));
+        $this->assertFalse($response->headers->has('ETag'));
+    }
+
+    #[TestWith([[]])]
+    #[TestWith([['If-None-Match' => '*']])]
+    public function testKernelIgnoresTheAttributesDeclaredBeforeOneThatDeniesTheRequest(array $headers)
+    {
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Baz::class, static fn () => throw new NotFoundHttpException());
+        $dispatcher->addListener(KernelEvents::EXCEPTION, static fn (ExceptionEvent $event) => $event->setResponse(new Response('', 404)));
+
+        $request = new Request();
+        $request->headers->add($headers);
+        $request->attributes->set('_controller', #[Cache(public: true, smaxage: 600, etag: '"12345"')] #[Baz] static fn () => new Response());
+
+        $response = $this->createKernel($dispatcher)->handle($request);
+
+        $this->assertSame(404, $response->getStatusCode());
+        $this->assertFalse($response->headers->hasCacheControlDirective('public'));
+        $this->assertFalse($response->headers->hasCacheControlDirective('s-maxage'));
+        $this->assertFalse($response->headers->has('ETag'));
+    }
+
+    public function testKernelHandlesTheAttributesDeclaredAfterCacheBeforeAnsweringNotModified()
+    {
+        $handled = false;
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS.'.'.Baz::class, static function () use (&$handled) { $handled = true; });
+
+        $request = new Request();
+        $request->headers->set('If-None-Match', '*');
+        $request->attributes->set('_controller', #[Cache(etag: '"12345"')] #[Baz] static fn () => new Response('foo'));
+
+        $response = $this->createKernel($dispatcher)->handle($request);
+
+        $this->assertTrue($handled);
+        $this->assertSame(304, $response->getStatusCode());
+        $this->assertSame('"'.hash('sha256', '12345').'"', $response->getEtag());
+    }
+
+    public function testKernelEvaluatesAllTheAttributesBeforeAnsweringNotModified()
+    {
+        $request = new Request();
+        $request->headers->set('If-None-Match', '"'.hash('sha256', '12345').'"');
+        $request->attributes->set('date', new \DateTimeImmutable('Fri, 23 Aug 2013 00:00:00 GMT'));
+        $request->attributes->set('_controller', #[Cache(etag: '"12345"')] #[Cache(maxage: 60, public: true, lastModified: 'request.attributes.get("date")')] static fn () => new Response());
+
+        $response = $this->createKernel()->handle($request);
+
+        $this->assertSame(304, $response->getStatusCode());
+        $this->assertSame('max-age=60, public', $response->headers->get('Cache-Control'));
+        $this->assertSame('Fri, 23 Aug 2013 00:00:00 GMT', $response->headers->get('Last-Modified'));
+    }
+
+    private function createKernel(EventDispatcher $dispatcher = new EventDispatcher()): HttpKernel
+    {
         $dispatcher->addSubscriber(new ControllerAttributesListener([
-            KernelEvents::CONTROLLER_ARGUMENTS => [Cache::class => true],
+            KernelEvents::CONTROLLER_ARGUMENTS => [Cache::class => true, Baz::class => true],
             KernelEvents::RESPONSE => [Cache::class => true],
         ]));
         $dispatcher->addSubscriber($this->listener);

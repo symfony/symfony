@@ -9,6 +9,9 @@ services:
     Symfony\Bundle\FrameworkBundle\Tests\Functional\WithAttributesController:
         public: true
 
+    Symfony\Bundle\FrameworkBundle\Tests\Functional\WithCacheAttributeFirstController:
+        public: true
+
 security:
     providers:
         main:

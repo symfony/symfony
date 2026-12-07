@@ -1,3 +1,7 @@
 with_attributes_controller:
     path: /
     controller: Symfony\Bundle\FrameworkBundle\Tests\Functional\WithAttributesController
+
+with_cache_attribute_first_controller:
+    path: /cache-first
+    controller: Symfony\Bundle\FrameworkBundle\Tests\Functional\WithCacheAttributeFirstController

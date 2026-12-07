@@ -37,10 +37,18 @@ class CacheAttributeListener implements EventSubscriberInterface
      */
     private \WeakMap $hasPublicOrPrivateCacheControlDirective;
 
+    /**
+     * The attributes dispatched before the controller, mapped to whether they have been evaluated.
+     *
+     * @var \WeakMap<Cache, bool>
+     */
+    private \WeakMap $evaluatedAttributes;
+
     public function __construct(
         private ?ExpressionLanguage $expressionLanguage = null,
     ) {
         $this->hasPublicOrPrivateCacheControlDirective = new \WeakMap();
+        $this->evaluatedAttributes = new \WeakMap();
     }
 
     public function onKernelControllerAttribute(ControllerAttributeEvent $event): void
@@ -50,15 +58,20 @@ class CacheAttributeListener implements EventSubscriberInterface
         $request = $event->kernelEvent->getRequest();
 
         if ($kernelEvent instanceof ControllerArgumentsEvent) {
-            if (null !== $variables = $this->getVariables($cache, $request, $kernelEvent)) {
-                $cache->variables = $variables;
-            }
-            $this->processAttributeBeforeController($cache, $request, $kernelEvent);
+            // Evaluated by evaluateAttributes() once all the attributes of the controller have been handled,
+            // so that the 304 response doesn't skip an attribute declared after this one, like #[IsGranted]
+            $this->evaluatedAttributes[$cache] ??= false;
 
             return;
         }
 
         if ($kernelEvent instanceof ResponseEvent) {
+            // An attribute that wasn't evaluated before the controller doesn't apply,
+            // e.g. when another attribute, like #[IsGranted], denied the request
+            if (!($this->evaluatedAttributes[$cache] ?? false)) {
+                return;
+            }
+
             $response = $kernelEvent->getResponse();
 
             // http://tools.ietf.org/html/draft-ietf-httpbis-p4-conditional-12#section-3.1
@@ -69,6 +82,34 @@ class CacheAttributeListener implements EventSubscriberInterface
             $this->processAttributeAfterController($cache, $response);
 
             return;
+        }
+    }
+
+    /**
+     * @internal
+     */
+    public function evaluateAttributes(ControllerArgumentsEvent $event): void
+    {
+        $request = $event->getRequest();
+        $variables = null;
+        $notModifiedResponse = null;
+
+        foreach ($event->getAttributes(Cache::class) as $cache) {
+            if (false !== ($this->evaluatedAttributes[$cache] ?? null)) {
+                continue;
+            }
+
+            if (null !== $variables ??= $this->getVariables($cache, $request, $event)) {
+                $cache->variables = $variables;
+            }
+            $response = $this->processAttributeBeforeController($cache, $request);
+            $notModifiedResponse ??= $response;
+            $this->evaluatedAttributes[$cache] = true;
+        }
+
+        if ($notModifiedResponse) {
+            $event->setController(static fn () => $notModifiedResponse, $event->getAttributes('*'));
+            $event->stopPropagation();
         }
     }
 
@@ -91,7 +132,11 @@ class CacheAttributeListener implements EventSubscriberInterface
             if (null !== $variables ??= $this->getVariables($cache, $request, $event)) {
                 $cache->variables = $variables;
             }
-            $this->processAttributeBeforeController($cache, $request, $event);
+
+            if ($response = $this->processAttributeBeforeController($cache, $request)) {
+                $event->setController(static fn () => $response, $event->getAttributes('*'));
+                $event->stopPropagation();
+            }
         }
     }
 
@@ -131,6 +176,8 @@ class CacheAttributeListener implements EventSubscriberInterface
 
         return [
             KernelEvents::CONTROLLER_ARGUMENTS.'.'.Cache::class => 'onKernelControllerAttribute',
+            // after ControllerAttributesListener and before RequestPayloadValueResolver
+            KernelEvents::CONTROLLER_ARGUMENTS => ['evaluateAttributes', -10001],
             KernelEvents::RESPONSE.'.'.Cache::class => 'onKernelControllerAttribute',
         ];
     }
@@ -139,7 +186,7 @@ class CacheAttributeListener implements EventSubscriberInterface
     {
     }
 
-    private function processAttributeBeforeController(Cache $cache, Request $request, ControllerArgumentsEvent $event): void
+    private function processAttributeBeforeController(Cache $cache, Request $request): ?Response
     {
         if (!\is_bool($cache->if)) {
             if (!\is_bool($if = $this->evaluate($cache->if, $cache->variables))) {
@@ -150,7 +197,7 @@ class CacheAttributeListener implements EventSubscriberInterface
         }
 
         if (!$cache->if) {
-            return;
+            return null;
         }
 
         $response = null;
@@ -167,10 +214,7 @@ class CacheAttributeListener implements EventSubscriberInterface
             $cache->etag = $etag;
         }
 
-        if ($response?->isNotModified($request)) {
-            $event->setController(static fn () => $response, $event->getAttributes('*'));
-            $event->stopPropagation();
-        }
+        return $response?->isNotModified($request) ? $response : null;
     }
 
     private function processAttributeAfterController(Cache $cache, Response $response, ?callable &$hasCacheControlDirective = null): void

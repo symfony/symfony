@@ -2728,6 +2728,51 @@ class RequestTest extends TestCase
         $this->assertSame('', $request->getBaseUrl());
     }
 
+    /**
+     * @dataProvider provideTrustedPrefixesThatAreNotPaths
+     */
+    public function testTrustedPrefixThatIsNotAPathIsIgnored(string $prefix)
+    {
+        Request::setTrustedProxies(['1.1.1.1'], Request::HEADER_X_FORWARDED_PREFIX);
+
+        $request = Request::create('http://example.com/method');
+        $request->server->set('REMOTE_ADDR', '1.1.1.1');
+        $request->headers->set('X-Forwarded-Prefix', $prefix);
+
+        $this->assertSame('', $request->getBaseUrl());
+        $this->assertSame('', $request->getBasePath());
+        $this->assertSame('/method', $request->getPathInfo());
+        $this->assertSame('http://example.com/method', $request->getUri());
+        $this->assertSame('http://example.com/other', $request->getUriForPath('/other'));
+    }
+
+    public static function provideTrustedPrefixesThatAreNotPaths(): iterable
+    {
+        yield ['prefix'];
+        yield ['.example.net'];
+        yield ['@example.net'];
+        yield [':8080'];
+        yield ['https://example.net'];
+        yield ['//example.net'];
+        yield ['\\example.net'];
+        yield ['/\\example.net'];
+        yield ["/\t/example.net"];
+        yield ['/prefix?a=b'];
+        yield ['/prefix#a'];
+    }
+
+    public function testTrustedPrefixThatIsAPath()
+    {
+        Request::setTrustedProxies(['1.1.1.1'], Request::HEADER_X_FORWARDED_PREFIX);
+
+        $request = Request::create('http://example.com/method');
+        $request->server->set('REMOTE_ADDR', '1.1.1.1');
+        $request->headers->set('X-Forwarded-Prefix', '/my%20prefix/@v1:2/');
+
+        $this->assertSame('/my%20prefix/@v1:2', $request->getBaseUrl());
+        $this->assertSame('http://example.com/my%20prefix/@v1:2/method', $request->getUri());
+    }
+
     public function testTrustedPort()
     {
         Request::setTrustedProxies(['1.1.1.1'], -1);

@@ -431,6 +431,33 @@ class UrlMatcherTest extends TestCase
         $matcher->match('/foo/');
     }
 
+    public function testMoreThanOneTrailingSlash()
+    {
+        $this->expectException(ResourceNotFoundException::class);
+        $coll = new RouteCollection();
+        $coll->add('foo', new Route('/foo/'));
+
+        $matcher = $this->getUrlMatcher($coll);
+        $matcher->match('/foo//');
+    }
+
+    public function testMoreThanOneTrailingSlashWithCatchAllRoute()
+    {
+        $coll = new RouteCollection();
+        $coll->add('a', new Route('/'));
+        $coll->add('b', new Route('/login'));
+        $coll->add('c', new Route('/admin/'));
+        $coll->add('d', new Route('/blog/{slug}/'));
+        $coll->add('e', new Route('/{path}', [], ['path' => '.*']));
+
+        $matcher = $this->getUrlMatcher($coll);
+        $this->assertEquals(['_route' => 'e', 'path' => '/'], $matcher->match('//'));
+        $this->assertEquals(['_route' => 'e', 'path' => 'login//'], $matcher->match('/login//'));
+        $this->assertEquals(['_route' => 'e', 'path' => 'admin//'], $matcher->match('/admin//'));
+        $this->assertEquals(['_route' => 'e', 'path' => 'admin///'], $matcher->match('/admin///'));
+        $this->assertEquals(['_route' => 'e', 'path' => 'blog/foo//'], $matcher->match('/blog/foo//'));
+    }
+
     public function testSchemeRequirement()
     {
         $this->getExpectedException() ?: $this->expectException(ResourceNotFoundException::class);
@@ -1174,6 +1201,57 @@ class UrlMatcherTest extends TestCase
         $matcher = $this->getUrlMatcher($coll);
 
         $this->assertEquals(['_route' => 'a', '_' => '/'], $matcher->match('/hello/'));
+    }
+
+    public function testMoreThanOneTrailingSlashWithTrailingVar()
+    {
+        $coll = new RouteCollection();
+        $coll->add('a', new Route('/{slug}/', [], ['slug' => '.+']));
+
+        $matcher = $this->getUrlMatcher($coll);
+
+        $this->assertEquals(['_route' => 'a', 'slug' => 'members'], $matcher->match('/members/'));
+        $this->assertEquals(['_route' => 'a', 'slug' => 'members//'], $matcher->match('/members//'));
+        $this->assertEquals(['_route' => 'a', 'slug' => 'members///'], $matcher->match('/members///'));
+        $this->assertEquals(['_route' => 'a', 'slug' => 'members/join'], $matcher->match('/members/join/'));
+        $this->assertEquals(['_route' => 'a', 'slug' => 'members/join//'], $matcher->match('/members/join//'));
+    }
+
+    public function testMoreThanOneTrailingSlashWithSeveralTrailingVars()
+    {
+        $coll = new RouteCollection();
+        $coll->add('a', new Route('/{a}/{b}/', [], ['b' => '.+']));
+
+        $matcher = $this->getUrlMatcher($coll);
+
+        $this->assertEquals(['_route' => 'a', 'a' => 'x', 'b' => 'y'], $matcher->match('/x/y/'));
+        $this->assertEquals(['_route' => 'a', 'a' => 'x', 'b' => 'y//'], $matcher->match('/x/y//'));
+    }
+
+    public function testMoreThanOneTrailingSlashWithEmptiableTrailingVar()
+    {
+        $coll = new RouteCollection();
+        $coll->add('a', new Route('/{v}/', [], ['v' => '.*']));
+
+        $matcher = $this->getUrlMatcher($coll);
+
+        $this->assertEquals(['_route' => 'a', 'v' => ''], $matcher->match('/'));
+        $this->assertEquals(['_route' => 'a', 'v' => '/'], $matcher->match('//'));
+        $this->assertEquals(['_route' => 'a', 'v' => '//'], $matcher->match('///'));
+        $this->assertEquals(['_route' => 'a', 'v' => 'a'], $matcher->match('/a/'));
+        $this->assertEquals(['_route' => 'a', 'v' => 'a//'], $matcher->match('/a//'));
+    }
+
+    public function testTrailingSlashRouteWithEmptiableTrailingVarAfterAStaticPart()
+    {
+        $coll = new RouteCollection();
+        $coll->add('a', new Route('/docs/{path}/', [], ['path' => '.*']));
+
+        $matcher = $this->getUrlMatcher($coll);
+
+        $this->assertEquals(['_route' => 'a', 'path' => ''], $matcher->match('/docs/'));
+        $this->assertEquals(['_route' => 'a', 'path' => '/'], $matcher->match('/docs//'));
+        $this->assertEquals(['_route' => 'a', 'path' => '//'], $matcher->match('/docs///'));
     }
 
     protected function getUrlMatcher(RouteCollection $routes, ?RequestContext $context = null)

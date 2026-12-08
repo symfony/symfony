@@ -665,10 +665,9 @@ class Crawler implements \Countable, \IteratorAggregate
         }
 
         $data = [];
-        $domxpath = $this->createDOMXPath($this->document, $this->findNamespacePrefixes($xpath));
 
-        foreach ($this->nodes as $node) {
-            $data[] = $domxpath->evaluate($xpath, $node);
+        foreach ($this->createDOMXPaths($xpath) as $node => $domxpath) {
+            $data[] = $domxpath->evaluate($xpath, $node, false);
         }
 
         if (isset($data[0]) && $data[0] instanceof \DOMNodeList) {
@@ -948,10 +947,8 @@ class Crawler implements \Countable, \IteratorAggregate
             return $crawler;
         }
 
-        $domxpath = $this->createDOMXPath($this->document, $this->findNamespacePrefixes($xpath));
-
-        foreach ($this->nodes as $node) {
-            $crawler->add($domxpath->query($xpath, $node));
+        foreach ($this->createDOMXPaths($xpath) as $node => $domxpath) {
+            $crawler->add($domxpath->query($xpath, $node, false));
         }
 
         return $crawler;
@@ -1122,18 +1119,48 @@ class Crawler implements \Countable, \IteratorAggregate
     /**
      * @throws \InvalidArgumentException
      */
-    private function createDOMXPath(\DOMDocument $document, array $prefixes = []): \DOMXPath
+    private function createDOMXPath(\DOMDocument $document, array $prefixes = [], array $namespaces = []): \DOMXPath
     {
         $domxpath = new \DOMXPath($document);
 
         foreach ($prefixes as $prefix) {
-            $namespace = $this->discoverNamespace($domxpath, $prefix);
+            $namespace = $namespaces[$prefix] ?? $this->discoverNamespace($domxpath, $prefix);
             if (null !== $namespace) {
                 $domxpath->registerNamespace($prefix, $namespace);
             }
         }
 
         return $domxpath;
+    }
+
+    /**
+     * Yields each node with a DOMXPath where the namespaces in scope of the node take precedence.
+     *
+     * DOMXPath::query() does the same when $registerNodeNS is true, but it then collects all the namespaces in scope on each call.
+     *
+     * @return \Generator<\DOMNode, \DOMXPath>
+     */
+    private function createDOMXPaths(string $xpath): \Generator
+    {
+        $prefixes = $this->findNamespacePrefixes($xpath);
+        $domxpath = $key = null;
+
+        foreach ($this->nodes as $node) {
+            $namespaces = [];
+            foreach ($prefixes as $prefix) {
+                if (null !== $namespace = $node->lookupNamespaceURI($prefix)) {
+                    $namespaces[$prefix] = $namespace;
+                }
+            }
+
+            $k = serialize($namespaces);
+            if (null === $domxpath || $key !== $k) {
+                $key = $k;
+                $domxpath = $this->createDOMXPath($this->document, $prefixes, $namespaces);
+            }
+
+            yield $node => $domxpath;
+        }
     }
 
     /**
@@ -1149,15 +1176,35 @@ class Crawler implements \Countable, \IteratorAggregate
             return $this->cachedNamespaces[$prefix];
         }
 
-        // ask for one namespace, otherwise we'd get a collection with an item for each node
-        $namespaces = $domxpath->query(\sprintf('(//namespace::*[name()="%s"])[last()]', $this->defaultNamespacePrefix === $prefix ? '' : $prefix));
+        // find the namespace in scope of the last element that has one, like "(//namespace::*)[last()]" but in linear time
+        $name = $this->defaultNamespacePrefix === $prefix ? 'xmlns' : 'xmlns:'.$prefix;
+        $namespace = null;
+        $node = $domxpath->document->documentElement;
 
-        return $this->cachedNamespaces[$prefix] = $namespaces->item(0)?->nodeValue;
+        while ($node) {
+            if ($node->hasAttribute($name)) {
+                $namespace = $node->getAttribute($name);
+            }
+
+            for ($next = $node->lastChild; $next && !$next instanceof \DOMElement; $next = $next->previousSibling) {
+            }
+
+            // walk back in document order until an element declares the prefix, then only follow the last children
+            while (null === $namespace && !$next && $node instanceof \DOMElement) {
+                for ($next = $node->previousSibling; $next && !$next instanceof \DOMElement; $next = $next->previousSibling) {
+                }
+                $node = $node->parentNode;
+            }
+
+            $node = $next;
+        }
+
+        return $this->cachedNamespaces[$prefix] = '' !== $namespace ? $namespace : null;
     }
 
     private function findNamespacePrefixes(string $xpath): array
     {
-        if (preg_match_all('/(?P<prefix>[a-z_][a-z_0-9\-\.]*+):[^"\/:]/i', $xpath, $matches)) {
+        if (preg_match_all('/(?P<prefix>[a-z_\x80-\xFF][a-z_0-9\-\.\x80-\xFF]*+):[^"\/:]/i', $xpath, $matches)) {
             return array_unique($matches['prefix']);
         }
 
@@ -1215,11 +1262,11 @@ class Crawler implements \Countable, \IteratorAggregate
     }
 
     /**
-     * Returns the topmost ancestor of the node, which is the document unless the node is detached from it.
+     * Returns the topmost ancestor of the node, which is the document unless the node is detached from it or is inside an entity declaration.
      */
     private function rootNode(\DOMNode $node): \DOMNode
     {
-        while (null !== $parent = $node->parentNode) {
+        while (\XML_ENTITY_DECL_NODE !== $node->nodeType && null !== $parent = $node->parentNode) {
             $node = $parent;
         }
 

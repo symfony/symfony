@@ -414,8 +414,16 @@ class Form extends Link implements \ArrayAccess
             }
         }
 
+        $root = $this->node;
+        while (null !== $root->parentNode) {
+            $root = $root->parentNode;
+        }
+
         // find form elements corresponding to the current form
-        if ($this->node->hasAttribute('id')) {
+        if (!$root instanceof \DOMDocument) {
+            // the HTML5 form attribute is ignored outside of a document, so the elements of a detached form are its descendants
+            $fieldNodes = $xpath->query('( descendant::input | descendant::button | descendant::textarea | descendant::select )[( not(ancestor::template) or ancestor::turbo-stream )]', $this->node);
+        } elseif ($this->node->hasAttribute('id')) {
             // corresponding elements are either descendants or have a matching HTML5 form attribute
             $formId = Crawler::xpathLiteral($this->node->getAttribute('id'));
 

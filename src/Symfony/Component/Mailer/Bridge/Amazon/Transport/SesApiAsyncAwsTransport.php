@@ -107,10 +107,15 @@ class SesApiAsyncAwsTransport extends SesHttpAsyncAwsTransport
     private function getRecipients(Email $email, Envelope $envelope): array
     {
         $emailRecipients = array_merge($email->getCc(), $email->getBcc());
+        $getAddress = static function (Address $address) {
+            return $address->getAddress();
+        };
+        // Envelope::setRecipients() copies the addresses, so they are also compared by value, except "To" addresses
+        $emailRecipientAddresses = array_diff(array_map($getAddress, $emailRecipients), array_map($getAddress, $email->getTo()));
 
-        return array_filter($envelope->getRecipients(), function (Address $address) use ($emailRecipients) {
-            return !\in_array($address, $emailRecipients, true);
-        });
+        return array_values(array_filter($envelope->getRecipients(), static function (Address $address) use ($emailRecipients, $emailRecipientAddresses) {
+            return !\in_array($address, $emailRecipients, true) && !\in_array($address->getAddress(), $emailRecipientAddresses, true);
+        }));
     }
 
     protected function stringifyAddresses(array $addresses): array

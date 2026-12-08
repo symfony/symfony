@@ -19,6 +19,7 @@ use Symfony\Component\Mailer\Header\MetadataHeader;
 use Symfony\Component\Mailer\Header\TagHeader;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractApiTransport;
+use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
@@ -146,12 +147,20 @@ class MandrillApiTransport extends AbstractApiTransport
 
     protected function getRecipients(Email $email, Envelope $envelope): array
     {
+        $getAddress = static function (Address $address) {
+            return $address->getAddress();
+        };
+        // Envelope::setRecipients() copies the addresses, so they are also compared by value, except "To" addresses
+        $to = array_map($getAddress, $email->getTo());
+        $bcc = array_diff(array_map($getAddress, $email->getBcc()), $to);
+        $cc = array_diff(array_map($getAddress, $email->getCc()), $to);
+
         $recipients = [];
         foreach ($envelope->getRecipients() as $recipient) {
             $type = 'to';
-            if (\in_array($recipient, $email->getBcc(), true)) {
+            if (\in_array($recipient, $email->getBcc(), true) || \in_array($recipient->getAddress(), $bcc, true)) {
                 $type = 'bcc';
-            } elseif (\in_array($recipient, $email->getCc(), true)) {
+            } elseif (\in_array($recipient, $email->getCc(), true) || \in_array($recipient->getAddress(), $cc, true)) {
                 $type = 'cc';
             }
 

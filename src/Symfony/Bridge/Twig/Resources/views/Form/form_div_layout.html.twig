@@ -474,9 +474,10 @@
 
 {%- block form_flow_stepper -%}
     <ol{% with {attr: stepper_attr|default({})} %}{{ block('attributes') }}{% endwith %}>
+        {%- set step_is_completed = true -%}
         {%- for step in visible_steps -%}
             {%- set step_is_current = step.is_current_step or step.has_current_step_descendant|default(false) -%}
-            {%- set step_is_completed = not step_is_current and step.is_before_current_step -%}
+            {%- set step_is_completed = step_is_completed and not step_is_current -%}
             {{- block('form_flow_stepper_item') -}}
         {%- endfor -%}
     </ol>

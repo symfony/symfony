@@ -25,6 +25,7 @@ use Symfony\Component\Form\Flow\DataStorage\InMemoryDataStorage;
 use Symfony\Component\Form\Flow\FormFlowBuilder;
 use Symfony\Component\Form\Flow\Type\FormFlowType;
 use Symfony\Component\Form\Flow\Type\NavigatorFlowType;
+use Symfony\Component\Form\Flow\Type\ResetFlowType;
 use Symfony\Component\Form\FormRenderer;
 use Symfony\Component\Form\FormView;
 use Twig\Environment;
@@ -46,11 +47,11 @@ class FormExtensionFlowLayoutTest extends FormLayoutTestCase
         $this->assertMatchesXpath($html, '//button', 4);
         $this->assertMatchesXpath($html, '/div/button[1][@name="flow[navigator][previous]"]');
         $this->assertMatchesXpath($html, '/div/button[2][@name="flow[navigator][next]"]');
-        $this->assertMatchesXpath($html, '/div/button[3][@name="flow[navigator][reset]"]');
-        $this->assertMatchesXpath($html, '/div/button[4][@name="flow[navigator][skip]"]');
+        $this->assertMatchesXpath($html, '/div/button[@name="flow[navigator][reset]"]');
+        $this->assertMatchesXpath($html, '/div/button[@name="flow[navigator][skip]"]');
     }
 
-    #[DataProvider('provideThemes')]
+    #[DataProvider('provideThemeNames')]
     public function testNavigatorRendersAChildThatIsNotAButtonAsARow(string $theme)
     {
         $builder = $this->factory->createNamedBuilder('flow', FormFlowType::class, ['currentStep' => 'account'], [
@@ -143,7 +144,7 @@ class FormExtensionFlowLayoutTest extends FormLayoutTestCase
         $this->assertMatchesXpath($html, '/ol/li[3][@aria-current="step"]'.\sprintf($expected['current'], 'Confirmation'));
     }
 
-    #[DataProvider('provideThemes')]
+    #[DataProvider('provideThemeNames')]
     public function testFlowWidgetDoesNotRenderTheStepper(string $theme)
     {
         $html = $this->renderWidget($this->createFlowView($theme, 'credentials'));
@@ -153,7 +154,7 @@ class FormExtensionFlowLayoutTest extends FormLayoutTestCase
         $this->assertMatchesXpath($html, '//div[@id="flow_navigator"]/button', 4);
     }
 
-    #[DataProvider('provideThemes')]
+    #[DataProvider('provideThemeNames')]
     public function testStepperIsEmptyForAFormThatIsNotAFlow(string $theme)
     {
         $view = $this->factory->createNamed('name', FormType::class)->createView();
@@ -191,6 +192,29 @@ class FormExtensionFlowLayoutTest extends FormLayoutTestCase
         $html = $this->renderer->searchAndRenderBlock($view, 'stepper', ['translation_domain' => 'steps']);
 
         $this->assertMatchesXpath($html, '/ol/li[.="[trans]Credentials[/trans]"]');
+    }
+
+    public function testStepperWithStepsOfSymfonyFormBefore82()
+    {
+        $view = $this->createFlowView('form_div_layout.html.twig', 'credentials');
+        $steps = [];
+        foreach (['organization', 'credentials', 'confirmation'] as $index => $name) {
+            $steps[$name] = [
+                'name' => $name,
+                'index' => $index,
+                'position' => $index + 1,
+                'is_current_step' => 'credentials' === $name,
+                'can_be_skipped' => false,
+                'is_skipped' => false,
+            ];
+        }
+
+        $this->setTheme($view, ['bootstrap_5_layout.html.twig'], false);
+        $html = $this->renderer->searchAndRenderBlock($view, 'stepper', ['steps' => $steps, 'visible_steps' => $steps]);
+
+        $this->assertMatchesXpath($html, '/ol/li[1]/span[@class="nav-link"]');
+        $this->assertMatchesXpath($html, '/ol/li[2][@aria-current="step"]/span[@class="nav-link active"]');
+        $this->assertMatchesXpath($html, '/ol/li[3]/span[@class="nav-link disabled"]');
     }
 
     public function testStepGroupIsCurrentWhenOneOfItsStepsIsCurrent()
@@ -246,6 +270,13 @@ class FormExtensionFlowLayoutTest extends FormLayoutTestCase
         $view = $this->factory->createNamed('name', FormType::class)->createView();
 
         $this->assertSame('', $environment->render('flow', ['form' => $view]));
+    }
+
+    public static function provideThemeNames(): iterable
+    {
+        foreach (self::provideThemes() as $name => [$theme]) {
+            yield $name => [$theme];
+        }
     }
 
     public static function provideThemes(): iterable
@@ -376,9 +407,14 @@ class FormExtensionFlowLayoutTest extends FormLayoutTestCase
         $data = new Register();
         $data->currentStep = $currentStep;
 
-        $view = $this->factory->createNamed('flow', RegisterType::class, $data)
-            ->getStepForm()
-            ->createView();
+        $builder = $this->factory->createNamedBuilder('flow', RegisterType::class, $data);
+
+        // the "with_reset" option of the navigator does not exist in symfony/form < 8.1
+        if (!$builder->get('navigator')->has('reset')) {
+            $builder->get('navigator')->add('reset', ResetFlowType::class);
+        }
+
+        $view = $builder->getForm()->getStepForm()->createView();
 
         if (null !== $theme) {
             $this->setTheme($view, [$theme], false);

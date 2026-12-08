@@ -26,6 +26,7 @@ class XPathExpr
     private $path;
     private $element;
     private $condition;
+    private $nextConditions = [];
 
     public function __construct(string $path = '', string $element = '*', string $condition = '', bool $starPrefix = false)
     {
@@ -48,14 +49,18 @@ class XPathExpr
      */
     public function addCondition(string $condition): self
     {
-        $this->condition = $this->condition ? sprintf('(%s) and (%s)', $this->condition, $condition) : $condition;
+        if ($this->nextConditions || $this->condition) {
+            $this->nextConditions[] = ') and ('.$condition.')';
+        } else {
+            $this->condition = $condition;
+        }
 
         return $this;
     }
 
     public function getCondition(): string
     {
-        return $this->condition;
+        return str_repeat('(', \count($this->nextConditions)).$this->condition.implode('', $this->nextConditions);
     }
 
     /**
@@ -88,15 +93,16 @@ class XPathExpr
      */
     public function join(string $combiner, self $expr): self
     {
-        $path = $this->__toString().$combiner;
+        $condition = $this->getCondition();
+        $this->path .= $this->element.('' === $condition ? '' : '['.$condition.']').$combiner;
 
         if ('*/' !== $expr->path) {
-            $path .= $expr->path;
+            $this->path .= $expr->path;
         }
 
-        $this->path = $path;
         $this->element = $expr->element;
         $this->condition = $expr->condition;
+        $this->nextConditions = $expr->nextConditions;
 
         return $this;
     }
@@ -104,7 +110,8 @@ class XPathExpr
     public function __toString(): string
     {
         $path = $this->path.$this->element;
-        $condition = null === $this->condition || '' === $this->condition ? '' : '['.$this->condition.']';
+        $condition = $this->getCondition();
+        $condition = '' === $condition ? '' : '['.$condition.']';
 
         return $path.$condition;
     }

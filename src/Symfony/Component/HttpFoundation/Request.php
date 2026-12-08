@@ -1775,11 +1775,12 @@ class Request
             return $locales[0];
         }
 
-        $combinations = array_merge(...array_map($this->getLanguageCombinations(...), $preferredLanguages));
-        foreach ($combinations as $combination) {
-            foreach ($locales as $locale) {
-                if ($locale === $combination || str_starts_with($locale, $combination.'_')) {
-                    return $locale;
+        foreach ($preferredLanguages as $language) {
+            foreach (self::getLanguageCombinations($language) as $combination) {
+                foreach ($locales as $locale) {
+                    if ($locale === $combination || str_starts_with($locale, $combination.'_')) {
+                        return $locale;
+                    }
                 }
             }
         }

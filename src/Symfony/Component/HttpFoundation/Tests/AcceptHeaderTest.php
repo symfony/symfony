@@ -98,6 +98,20 @@ class AcceptHeaderTest extends TestCase
         ];
     }
 
+    public function testGetPreservesTheOrderOfEquallyRankedMatches()
+    {
+        $first = (new AcceptHeaderItem('text/*', ['format' => 'flowed']))->setQuality(0.5);
+        $second = (new AcceptHeaderItem('text/*', ['charset' => 'utf-8']))->setQuality(0.5);
+        $header = new AcceptHeader([$first, $second]);
+        $query = 'text/plain;format=flowed;charset=utf-8';
+
+        $this->assertSame($first, $header->get($query));
+
+        $first->setIndex(1);
+
+        $this->assertSame($second, $header->get($query));
+    }
+
     #[DataProvider('provideDefaultValueData')]
     public function testDefaultValue($acceptHeader, $value, $expectedQuality)
     {

@@ -87,6 +87,48 @@ class AcceptHeader
             return $this->items[$canonicalKey];
         }
 
+        $best = null;
+        $bestSpecificity = null;
+        $bestQuality = null;
+
+        foreach ($this->items as $item) {
+            // Item subclasses may override the methods used for matching and sorting.
+            if (AcceptHeaderItem::class !== $item::class) {
+                return $this->getBySorting($queryItem);
+            }
+
+            if (!$this->matches($item, $queryItem)) {
+                continue;
+            }
+
+            if (null === $best) {
+                $best = $item;
+
+                continue;
+            }
+
+            $bestSpecificity ??= $this->getSpecificity($best, $queryItem);
+            $bestQuality ??= $best->getQuality();
+            $specificity = $this->getSpecificity($item, $queryItem);
+            $quality = $item->getQuality();
+
+            // NaN does not have a consistent ordering with the other qualities.
+            if (is_nan($quality) || is_nan($bestQuality)) {
+                return $this->getBySorting($queryItem);
+            }
+
+            if (0 < ($specificity <=> $bestSpecificity ?: $quality <=> $bestQuality ?: $best->getIndex() <=> $item->getIndex())) {
+                $best = $item;
+                $bestSpecificity = $specificity;
+                $bestQuality = $quality;
+            }
+        }
+
+        return $best;
+    }
+
+    private function getBySorting(AcceptHeaderItem $queryItem): ?AcceptHeaderItem
+    {
         // Collect and filter matching candidates
         if (!$candidates = array_filter($this->items, fn (AcceptHeaderItem $item) => $this->matches($item, $queryItem))) {
             return null;

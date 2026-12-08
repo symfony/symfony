@@ -1263,11 +1263,11 @@ class Crawler implements \Countable, \IteratorAggregate
     }
 
     /**
-     * Returns the topmost ancestor of the node, which is the document unless the node is detached from it.
+     * Returns the topmost ancestor of the node, which is the document unless the node is detached from it or is inside an entity declaration.
      */
     private function rootNode(\DOMNode $node): \DOMNode
     {
-        while (null !== $parent = $node->parentNode) {
+        while (\XML_ENTITY_DECL_NODE !== $node->nodeType && null !== $parent = $node->parentNode) {
             $node = $parent;
         }
 

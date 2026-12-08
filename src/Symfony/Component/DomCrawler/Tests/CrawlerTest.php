@@ -1148,6 +1148,23 @@ class CrawlerTest extends TestCase
         $this->assertSame(['a', 'b'], $both->children('li')->each(static fn ($node) => $node->attr('class')));
     }
 
+    public function testMatchClosestAndChildrenInsideAnEntityDeclaration()
+    {
+        $dom = new \DOMDocument();
+        $dom->loadXML('<!DOCTYPE r [<!ENTITY e \'<ul class="x"><li class="a"/><li class="b"/></ul><ul class="y"/>\'>]><r>&e;</r>');
+
+        $entity = $dom->documentElement->firstChild->firstChild;
+        $list = $this->createCrawler($entity->firstChild);
+        $items = $list->children();
+
+        $this->assertTrue($list->matches('ul'));
+        $this->assertTrue($this->createCrawler($entity->lastChild)->matches('ul + ul'));
+        $this->assertTrue($items->eq(1)->matches('ul > li:last-child'));
+        $this->assertSame('x', $items->eq(0)->closest('ul')->attr('class'));
+        $this->assertSame('a', $list->children('li:first-child')->attr('class'));
+        $this->assertSame('b', $list->children('li + li')->attr('class'));
+    }
+
     public function testClosestWithPositionalSelector()
     {
         $crawler = $this->createCrawler($this->getDoctype().'<ul><li class="a">One</li><li class="b">Two</li><li class="c">Three</li></ul>');

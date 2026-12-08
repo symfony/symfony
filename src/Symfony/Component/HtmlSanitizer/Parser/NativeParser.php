@@ -32,7 +32,9 @@ final class NativeParser implements ParserInterface
             $element = $document->appendChild($document->createElement($context));
             $element->innerHTML = $html;
         } else {
-            $document = @\Dom\HTMLDocument::createFromString(\sprintf('<!DOCTYPE html><%s>%s</%1$s>', $context, $html), 0, 'UTF-8');
+            // Without an explicit body, a frameset in the input replaces the implied body and the context element with it
+            $body = \in_array($context, ['body', 'frameset', 'head', 'html'], true) ? '' : '<body>';
+            $document = @\Dom\HTMLDocument::createFromString(\sprintf('<!DOCTYPE html>%s<%s>%s</%2$s>', $body, $context, $html), 0, 'UTF-8');
             $element = $document->getElementsByTagName($context)->item(0);
         }
 

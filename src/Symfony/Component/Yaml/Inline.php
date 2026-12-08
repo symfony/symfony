@@ -193,9 +193,9 @@ class Inline
                 $doubleQuoted = Escaper::escapeWithDoubleQuotes($value);
 
                 return \strlen($doubleQuoted) < \strlen($singleQuoted) ? $doubleQuoted : $singleQuoted;
-            case Parser::preg_match('{^[+-]?[0-9][0-9_]*(\.[0-9_]+)?$}', $value):
-            case Parser::preg_match('{^[+-]?0o[0-7_]++$}', $value):
-            case Parser::preg_match(self::getHexRegex(), $value):
+            case !str_contains('0123456789+-', $value[0]):
+                return $value;
+            case Parser::preg_match('{^(?:[+-]?[0-9][0-9_]*(?:\.[0-9_]+)?|[+-]?0o[0-7_]++|0x[0-9a-fA-F_]++)$}', $value):
             case Parser::preg_match(self::getTimestampRegex(), $value):
                 return Escaper::escapeWithSingleQuotes($value);
             default:

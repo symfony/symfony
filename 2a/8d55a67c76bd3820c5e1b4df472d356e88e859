@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by michaljusiega at 2026-12-08T06:36:43Z
+
+What about type aliases like non-negative-float?
+
+---------------------------------------------------------------------------
+
+by pcbeingused33 at 2026-12-08T06:54:26Z
+
+Good catch! Added support for PHPStan's float type aliases (`positive-float`, `negative-float`, `non-positive-float`, `non-negative-float`, and `finite-float`) in `StringTypeResolver::resolveBuiltinIdentifier()`, matching the existing integer aliases, along with tests in `StringTypeResolverTest`.

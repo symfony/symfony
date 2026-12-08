@@ -1739,6 +1739,9 @@ class Request
         $languages = AcceptHeader::fromString($this->headers->get('Accept-Language'))->all();
         $this->languages = [];
         foreach ($languages as $acceptHeaderItem) {
+            if (0 >= $acceptHeaderItem->getQuality()) {
+                continue;
+            }
             $lang = $acceptHeaderItem->getValue();
             $this->languages[] = self::formatLocale($lang);
         }
@@ -1832,7 +1835,7 @@ class Request
      */
     public function getCharsets(): array
     {
-        return $this->charsets ??= array_map('strval', array_keys(AcceptHeader::fromString($this->headers->get('Accept-Charset'))->all()));
+        return $this->charsets ??= array_map('strval', array_keys(array_filter(AcceptHeader::fromString($this->headers->get('Accept-Charset'))->all(), static fn (AcceptHeaderItem $item) => 0 < $item->getQuality())));
     }
 
     /**
@@ -1842,7 +1845,7 @@ class Request
      */
     public function getEncodings(): array
     {
-        return $this->encodings ??= array_map('strval', array_keys(AcceptHeader::fromString($this->headers->get('Accept-Encoding'))->all()));
+        return $this->encodings ??= array_map('strval', array_keys(array_filter(AcceptHeader::fromString($this->headers->get('Accept-Encoding'))->all(), static fn (AcceptHeaderItem $item) => 0 < $item->getQuality())));
     }
 
     /**
@@ -1852,7 +1855,7 @@ class Request
      */
     public function getAcceptableContentTypes(): array
     {
-        return $this->acceptableContentTypes ??= array_map('strval', array_keys(AcceptHeader::fromString($this->headers->get('Accept'))->all()));
+        return $this->acceptableContentTypes ??= array_map('strval', array_keys(array_filter(AcceptHeader::fromString($this->headers->get('Accept'))->all(), static fn (AcceptHeaderItem $item) => 0 < $item->getQuality())));
     }
 
     /**

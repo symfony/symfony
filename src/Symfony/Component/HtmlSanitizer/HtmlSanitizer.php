@@ -79,8 +79,41 @@ final class HtmlSanitizer implements HtmlSanitizerInterface
             return '';
         }
 
+        // PHP frees a detached tree recursively, which overflows the stack on deeply nested input
+        if ($parsed instanceof \DOMDocumentFragment && $parsed->ownerDocument) {
+            $parsed = self::attachToDocument($parsed);
+        }
+
         // Visit the DOM tree and render the sanitized nodes
         return $this->domVisitors[$context]->visit($parsed)?->render() ?? '';
+    }
+
+    private static function attachToDocument(\DOMDocumentFragment $fragment): \DOMElement
+    {
+        $document = $fragment->ownerDocument;
+        $element = $document->appendChild($document->createElement('body'));
+
+        // Moving a whole subtree would add a prefix to the names of its SVG and MathML elements, so nodes are moved one at a time
+        $stack = [[$element, iterator_to_array($fragment->childNodes)]];
+
+        while ($stack) {
+            [$parent, $nodes] = array_pop($stack);
+
+            foreach ($nodes as $node) {
+                $children = [];
+                while ($child = $node->firstChild) {
+                    $children[] = $node->removeChild($child);
+                }
+
+                $parent->appendChild($node);
+
+                if ($children) {
+                    $stack[] = [$node, $children];
+                }
+            }
+        }
+
+        return $element;
     }
 
     private function isValidUtf8(string $html): bool

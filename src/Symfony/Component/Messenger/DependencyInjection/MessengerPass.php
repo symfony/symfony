@@ -157,24 +157,35 @@ class MessengerPass implements CompilerPassInterface
         }
 
         foreach ($handlersByBusAndMessage as $bus => $handlersByMessage) {
+            $messagesByName = $namesByMessage = $aliasedServiceIds = [];
+
             foreach ($handlersByMessage as $message => $handlersByPriority) {
                 krsort($handlersByPriority);
-                $handlers = array_merge(...$handlersByPriority);
-                $serviceIdsByName = [];
+                $handlersByMessage[$message] = array_merge(...$handlersByPriority);
 
-                foreach ($handlers as $key => [$definitionId, $options]) {
+                foreach ($handlersByMessage[$message] as $key => [$definitionId, $options]) {
                     $serviceId = $handlerToOriginalServiceIdMapping[$definitionId];
-                    $name = $this->getServiceClass($container, $serviceId).'::'.($options['method'] ?? '__invoke');
-                    $serviceIdsByName[$name][$key] = $serviceId;
+                    $name = $namesByMessage[$message][$key] = $this->getServiceClass($container, $serviceId).'::'.($options['method'] ?? '__invoke');
+                    $messagesByName[$name][$serviceId][] = $message;
                 }
+            }
 
-                // several services sharing a name cannot be told apart at runtime, name them after their service id
-                foreach ($serviceIdsByName as $serviceIds) {
-                    if (1 === \count(array_unique($serviceIds))) {
-                        continue;
+            // a message also gets the handlers of its parents, interfaces and wildcards, deduped by name
+            foreach ($messagesByName as $name => $messagesByServiceId) {
+                foreach ($messagesByServiceId as $serviceId => $messages) {
+                    foreach ($messagesByServiceId as $otherServiceId => $otherMessages) {
+                        if ($serviceId !== $otherServiceId && $this->canHandleTheSameMessage($messages, $otherMessages)) {
+                            $aliasedServiceIds[$name][$serviceId] = true;
+                        }
                     }
+                }
+            }
 
-                    foreach ($serviceIds as $key => $serviceId) {
+            foreach ($handlersByMessage as $message => $handlers) {
+                foreach ($handlers as $key => [$definitionId]) {
+                    $serviceId = $handlerToOriginalServiceIdMapping[$definitionId];
+
+                    if (isset($aliasedServiceIds[$namesByMessage[$message][$key]][$serviceId])) {
                         $handlers[$key][1]['alias'] ??= $serviceId;
                     }
                 }
@@ -469,5 +480,19 @@ class MessengerPass implements CompilerPassInterface
         }
 
         $container->getDefinition('messenger.transport.symfony_serializer')->setArgument(3, $typeToClassMap);
+    }
+
+    private function canHandleTheSameMessage(array $messages, array $otherMessages): bool
+    {
+        foreach ($messages as $message) {
+            foreach ($otherMessages as $otherMessage) {
+                // an object is an instance of two classes only when one extends the other, while interfaces and wildcards can always meet
+                if (!class_exists($message) || !class_exists($otherMessage) || is_a($message, $otherMessage, true) || is_a($otherMessage, $message, true)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

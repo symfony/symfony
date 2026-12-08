@@ -79,6 +79,13 @@ class DivisibleByValidatorTest extends AbstractComparisonValidatorTestCase
             [4.15, '4.15', 0.1, '0.1', 'float'],
             [10.123, '10.123', 0.01, '0.01', 'float'],
             ['22', '"22"', '10', '"10"', 'string'],
+            [\NAN, 'NAN', 5, '5', 'int'],
+            [\NAN, 'NAN', 0.01, '0.01', 'float'],
+            [\INF, 'INF', 0.5, '0.5', 'float'],
+            [-\INF, '-INF', 0.5, '0.5', 'float'],
+            ['1e999', '"1e999"', 0.5, '0.5', 'float'],
+            [10, '10', \NAN, 'NAN', 'float'],
+            [0, '0', \INF, 'INF', 'float'],
         ];
     }
 

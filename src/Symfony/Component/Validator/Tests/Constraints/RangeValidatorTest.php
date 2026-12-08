@@ -536,6 +536,8 @@ class RangeValidatorTest extends ConstraintValidatorTestCase
      */
     public function testNan(Range $constraint)
     {
+        $this->setObject(new MinMax(\NAN, \NAN));
+
         $this->validator->validate(\NAN, $constraint);
 
         $this->buildViolation($constraint->invalidMessage)
@@ -549,6 +551,8 @@ class RangeValidatorTest extends ConstraintValidatorTestCase
         yield [new Range(['min' => 10, 'max' => 20])];
         yield [new Range(['min' => 10])];
         yield [new Range(['max' => 20])];
+        yield [new Range(['minPropertyPath' => 'min', 'max' => 20])];
+        yield [new Range(['min' => 10, 'maxPropertyPath' => 'max'])];
     }
 
     public function testNonNumericWithParsableDatetimeMinAndMaxNull()
@@ -1097,6 +1101,36 @@ class RangeValidatorTest extends ConstraintValidatorTestCase
         $this->validator->validate(5, new Range(['minPropertyPath' => 'min', 'maxPropertyPath' => 'max']));
 
         $this->assertNoViolation();
+    }
+
+    /**
+     * @dataProvider provideNanLimits
+     */
+    public function testNanLimitFromPropertyPath(Range $constraint, string $message, array $parameters, string $code)
+    {
+        $this->setObject(new MinMax(\NAN, \NAN));
+
+        $this->validator->validate(15, $constraint);
+
+        $this->buildViolation($message)
+            ->setParameters($parameters)
+            ->setCode($code)
+            ->assertRaised();
+    }
+
+    public static function provideNanLimits(): iterable
+    {
+        $constraint = new Range(['minPropertyPath' => 'min', 'max' => 20]);
+        yield [$constraint, $constraint->notInRangeMessage, ['{{ value }}' => '15', '{{ min }}' => 'NAN', '{{ max }}' => '20', '{{ min_limit_path }}' => 'min'], Range::NOT_IN_RANGE_ERROR];
+
+        $constraint = new Range(['min' => 10, 'maxPropertyPath' => 'max']);
+        yield [$constraint, $constraint->notInRangeMessage, ['{{ value }}' => '15', '{{ min }}' => '10', '{{ max }}' => 'NAN', '{{ max_limit_path }}' => 'max'], Range::NOT_IN_RANGE_ERROR];
+
+        $constraint = new Range(['minPropertyPath' => 'min']);
+        yield [$constraint, $constraint->minMessage, ['{{ value }}' => '15', '{{ limit }}' => 'NAN', '{{ min_limit_path }}' => 'min'], Range::TOO_LOW_ERROR];
+
+        $constraint = new Range(['maxPropertyPath' => 'max']);
+        yield [$constraint, $constraint->maxMessage, ['{{ value }}' => '15', '{{ limit }}' => 'NAN', '{{ max_limit_path }}' => 'max'], Range::TOO_HIGH_ERROR];
     }
 
     public static function provideMessageIfMinAndMaxSet(): array

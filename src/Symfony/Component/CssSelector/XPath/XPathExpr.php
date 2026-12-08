@@ -26,6 +26,7 @@ class XPathExpr
     private string $path;
     private string $element;
     private string $condition;
+    private array $nextConditions = [];
 
     public function __construct(string $path = '', string $element = '*', string $condition = '', bool $starPrefix = false)
     {
@@ -48,14 +49,18 @@ class XPathExpr
      */
     public function addCondition(string $condition): static
     {
-        $this->condition = '' !== $this->condition ? \sprintf('(%s) and (%s)', $this->condition, $condition) : $condition;
+        if ($this->nextConditions || '' !== $this->condition) {
+            $this->nextConditions[] = ') and ('.$condition.')';
+        } else {
+            $this->condition = $condition;
+        }
 
         return $this;
     }
 
     public function getCondition(): string
     {
-        return $this->condition;
+        return str_repeat('(', \count($this->nextConditions)).$this->condition.implode('', $this->nextConditions);
     }
 
     /**
@@ -66,7 +71,8 @@ class XPathExpr
         if ('*' !== $this->element) {
             if ('*/' === $this->path) {
                 // after the name test, position() and last() would count the siblings of any type
-                $this->condition = self::positionsToSiblings($this->condition, $this->element);
+                $this->condition = self::positionsToSiblings($this->getCondition(), $this->element);
+                $this->nextConditions = [];
             }
 
             // name() returns the prefix used by the document, which may not be the prefix of the selector
@@ -96,15 +102,16 @@ class XPathExpr
      */
     public function join(string $combiner, self $expr): static
     {
-        $path = $this->__toString().$combiner;
+        $condition = $this->getCondition();
+        $this->path .= $this->element.('' === $condition ? '' : '['.$condition.']').$combiner;
 
         if ('*/' !== $expr->path) {
-            $path .= $expr->path;
+            $this->path .= $expr->path;
         }
 
-        $this->path = $path;
         $this->element = $expr->element;
         $this->condition = $expr->condition;
+        $this->nextConditions = $expr->nextConditions;
 
         return $this;
     }
@@ -146,7 +153,8 @@ class XPathExpr
     public function __toString(): string
     {
         $path = $this->path.$this->element;
-        $condition = null === $this->condition || '' === $this->condition ? '' : '['.$this->condition.']';
+        $condition = $this->getCondition();
+        $condition = '' === $condition ? '' : '['.$condition.']';
 
         return $path.$condition;
     }

@@ -36,6 +36,20 @@ class TranslatorTest extends TestCase
         $this->assertEquals($xpath, $translator->cssToXPath($css, ''));
     }
 
+    /** @dataProvider provideLongChains */
+    public function testTranslateLongChain(string $css, int $classes)
+    {
+        $translator = new Translator();
+        $translator->registerExtension(new HtmlExtension($translator));
+        $selectors = (new Parser())->parse($css);
+
+        $start = microtime(true);
+        $xpath = $translator->selectorToXPath($selectors[0]);
+
+        $this->assertLessThan(1, microtime(true) - $start);
+        $this->assertSame($classes, substr_count($xpath, "' b '"));
+    }
+
     public function testCssToXPathPseudoElement()
     {
         $translator = new Translator();
@@ -271,6 +285,9 @@ class TranslatorTest extends TestCase
             ['e[foo*="bar"]', "e[@foo and contains(@foo, 'bar')]"],
             ['e[foo!="bar"]', "e[not(@foo) or @foo != 'bar']"],
             ['e[foo!="bar"][foo!="baz"]', "e[(not(@foo) or @foo != 'bar') and (not(@foo) or @foo != 'baz')]"],
+            ['e[a][b][c][d]', 'e[(((@a) and (@b)) and (@c)) and (@d)]'],
+            ['e[a]:not([b]):not([c])', 'e[((@a) and (not(@b))) and (not(@c))]'],
+            ['e[a][b] > f[c][d] ~ g[e]', 'e[(@a) and (@b)]/f[(@c) and (@d)]/following-sibling::g[@e]'],
             ['e[hreflang|="en"]', "e[@hreflang and (@hreflang = 'en' or starts-with(@hreflang, 'en-'))]"],
             ['e:nth-child(1)', "*/*[(name() = 'e') and (position() = 1)]"],
             ['e:nth-last-child(1)', "*/*[(name() = 'e') and (position() = last() - 0)]"],
@@ -283,6 +300,7 @@ class TranslatorTest extends TestCase
             ['e:first-child:last-child', "*/*[((name() = 'e') and (position() = 1)) and (position() = last())]"],
             ['f > e:first-of-type:nth-last-of-type(1)', 'f/e[(position() = 1) and (position() = last() - 0)]'],
             ['e:first-of-type:nth-child(2)', "*/*[((not(preceding-sibling::e[1])) and (name() = 'e')) and (position() = 2)]"],
+            ['e[a]:first-of-type:first-child', "*/*[(((@a) and (not(preceding-sibling::e[1]))) and (name() = 'e')) and (position() = 1)]"],
             ['e:first-of-type', '*/e[position() = 1]'],
             ['e:last-of-type', '*/e[position() = last()]'],
             ['e:only-child', "*/*[(name() = 'e') and (last() = 1)]"],
@@ -323,6 +341,12 @@ class TranslatorTest extends TestCase
             [':scope > div[dataimg="<testmessage>"]', "*[1]/div[@dataimg = '<testmessage>']"],
             [':scope', '*[1]'],
         ];
+    }
+
+    public static function provideLongChains(): iterable
+    {
+        yield ['a'.str_repeat('.b', 30000), 30000];
+        yield ['a'.str_repeat(' a.b', 22000), 22000];
     }
 
     public static function getXmlLangTestData()

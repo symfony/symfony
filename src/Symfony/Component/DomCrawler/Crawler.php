@@ -497,6 +497,10 @@ class Crawler implements \Countable, \IteratorAggregate
         }
 
         if (null !== $selector) {
+            if (null !== $this->document && self::class === static::class && 1 === \count($this->nodes) && preg_match('/\A(?:[a-zA-Z_][a-zA-Z0-9_-]*(?:[.#][a-zA-Z_][a-zA-Z0-9_-]*)?|[.#][a-zA-Z_][a-zA-Z0-9_-]*)\z/', $selector)) {
+                return $this->filterRelativeXPath($this->createCssSelectorConverter()->toXPath($selector, 'child::'));
+            }
+
             $parents = [];
             $roots = [];
             foreach ($this->nodes as $node) {

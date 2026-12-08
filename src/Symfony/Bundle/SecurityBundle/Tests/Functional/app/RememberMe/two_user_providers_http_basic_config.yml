@@ -1,0 +1,29 @@
+imports:
+    - { resource: ./../config/framework.yml }
+
+security:
+    enable_authenticator_manager: true
+    password_hashers:
+        Symfony\Component\Security\Core\User\InMemoryUser: plaintext
+
+    providers:
+        admins:
+            memory:
+                users:
+                    johannes: { password: test, roles: [ROLE_ADMIN] }
+        customers:
+            memory:
+                users:
+                    johannes: { password: test, roles: [ROLE_USER] }
+
+    firewalls:
+        default:
+            entry_point: form_login
+            form_login: { check_path: login, provider: customers }
+            http_basic: { provider: admins }
+            remember_me:
+                always_remember_me: true
+
+    access_control:
+        - { path: ^/admin, roles: ROLE_ADMIN }
+        - { path: ^/profile, roles: ROLE_USER }

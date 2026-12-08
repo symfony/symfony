@@ -17,6 +17,7 @@ use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
+use Symfony\Component\Security\Core\Authentication\RememberMe\InMemoryTokenProvider;
 use Symfony\Component\Security\Core\Authentication\RememberMe\PersistentToken;
 use Symfony\Component\Security\Core\Authentication\RememberMe\TokenProviderInterface;
 use Symfony\Component\Security\Core\Authentication\Token\RememberMeToken;
@@ -299,6 +300,59 @@ class PersistentTokenBasedRememberMeServicesTest extends TestCase
         $this->assertEquals('myfoodomain.foo', $cookie->getDomain());
         $this->assertEquals('/foo/path', $cookie->getPath());
         $this->assertSame(Cookie::SAMESITE_STRICT, $cookie->getSameSite());
+    }
+
+    /**
+     * @dataProvider provideRealms
+     */
+    public function testAutoLoginChecksTheRealmOfTheToken(?string $tokenRealm, ?string $realm, bool $accepted)
+    {
+        $userProvider = $this->getProvider();
+        $userProvider->createUser(new InMemoryUser('foouser', null));
+        $tokenProvider = new InMemoryTokenProvider();
+        $options = ['name' => 'foo', 'path' => null, 'domain' => null, 'always_remember_me' => true, 'lifetime' => 3600];
+
+        $token = $this->createMock(TokenInterface::class);
+        $token->method('getUser')->willReturn(new InMemoryUser('foouser', null));
+        $response = new Response();
+        $service = new PersistentTokenBasedRememberMeServices([$userProvider], 'foosecret', 'fookey', $options, null, $tokenRealm);
+        $service->setTokenProvider($tokenProvider);
+        $service->loginSuccess(new Request(), $response, $token);
+
+        $request = new Request();
+        $request->cookies->set('foo', $response->headers->getCookies()[0]->getValue());
+        $service = new PersistentTokenBasedRememberMeServices([$userProvider], 'foosecret', 'fookey', $options, null, $realm);
+        $service->setTokenProvider($tokenProvider);
+
+        if (!$accepted) {
+            $this->expectException(CookieTheftException::class);
+        }
+
+        $this->assertSame('foouser', $service->autoLogin($request)->getUserIdentifier());
+    }
+
+    public static function provideRealms(): iterable
+    {
+        yield 'no realm' => [null, null, true];
+        yield 'same realm' => ['users', 'users', true];
+        yield 'another realm' => ['users', 'admins', false];
+        yield 'token without realm' => [null, 'users', false];
+    }
+
+    public function testAutoLoginDoesNotAcceptATokenStoredInPlainTextWhenARealmIsSet()
+    {
+        $userProvider = $this->getProvider();
+        $userProvider->createUser(new InMemoryUser('foouser', null));
+        $tokenProvider = new InMemoryTokenProvider();
+        $tokenProvider->createNewToken(new PersistentToken(InMemoryUser::class, 'foouser', 'fooseries', 'foovalue', new \DateTime()));
+
+        $service = new PersistentTokenBasedRememberMeServices([$userProvider], 'foosecret', 'fookey', ['name' => 'foo', 'path' => null, 'domain' => null, 'lifetime' => 3600], null, 'users');
+        $service->setTokenProvider($tokenProvider);
+        $request = new Request();
+        $request->cookies->set('foo', $this->encodeCookie(['fooseries', 'foovalue']));
+
+        $this->expectException(CookieTheftException::class);
+        $service->autoLogin($request);
     }
 
     protected function encodeCookie(array $parts)

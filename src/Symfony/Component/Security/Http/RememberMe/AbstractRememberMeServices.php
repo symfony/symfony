@@ -50,11 +50,14 @@ abstract class AbstractRememberMeServices implements RememberMeServicesInterface
     private $firewallName;
     private $secret;
     private $userProviders;
+    private $realmSecret;
 
     /**
+     * @param string|null $realm The users the user providers load, like their service ids; cookies made for another realm or without one are refused
+     *
      * @throws \InvalidArgumentException
      */
-    public function __construct(iterable $userProviders, string $secret, string $firewallName, array $options = [], ?LoggerInterface $logger = null)
+    public function __construct(iterable $userProviders, string $secret, string $firewallName, array $options = [], ?LoggerInterface $logger = null, ?string $realm = null)
     {
         if (empty($secret)) {
             throw new \InvalidArgumentException('$secret must not be empty.');
@@ -74,6 +77,7 @@ abstract class AbstractRememberMeServices implements RememberMeServicesInterface
         $this->firewallName = $firewallName;
         $this->options = array_merge($this->options, $options);
         $this->logger = $logger;
+        $this->realmSecret = null === $realm ? null : hash_hmac('sha256', 'remember_me:'.$realm, $secret, true);
     }
 
     /**
@@ -235,6 +239,14 @@ abstract class AbstractRememberMeServices implements RememberMeServicesInterface
      * cookie and possibly stores a persistent record of it.
      */
     abstract protected function onLoginSuccess(Request $request, Response $response, TokenInterface $token);
+
+    /**
+     * Returns the key that binds the hashes of the cookies to the realm, if any.
+     */
+    final protected function getRealmSecret(): ?string
+    {
+        return $this->realmSecret;
+    }
 
     final protected function getUserProvider(string $class): UserProviderInterface
     {

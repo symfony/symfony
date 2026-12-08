@@ -311,6 +311,116 @@ class SecurityExtensionTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    /**
+     * @dataProvider provideRememberMeProviderConfigs
+     */
+    public function testRememberMeUsesTheProviderOfTheAuthenticatorsThatSupportIt(array $firewall, string $expectedProvider)
+    {
+        $container = $this->getRawContainer();
+        $container->register(TestAuthenticator::class);
+        $container->loadFromExtension('security', [
+            'enable_authenticator_manager' => true,
+            'providers' => [
+                'first' => ['id' => 'foo'],
+                'second' => ['id' => 'bar'],
+            ],
+            'firewalls' => [
+                'main' => $firewall + ['remember_me' => ['secret' => 'baz']],
+            ],
+        ]);
+
+        $container->compile();
+
+        $this->assertEquals(new Reference($expectedProvider), $container->getDefinition('security.authenticator.remember_me_handler.main')->getArgument(1));
+    }
+
+    public static function provideRememberMeProviderConfigs(): iterable
+    {
+        $first = 'foo';
+        $second = 'bar';
+
+        yield 'provider of the firewall' => [['provider' => 'first', 'form_login' => null], $first];
+        yield 'provider of the authenticator' => [['provider' => 'first', 'form_login' => ['provider' => 'second']], $second];
+        yield 'provider of the authenticator, with login throttling' => [['provider' => 'first', 'form_login' => ['provider' => 'second'], 'login_throttling' => ['limiter' => 'app.limiter']], $second];
+        yield 'another provider for http_basic' => [['entry_point' => 'form_login', 'form_login' => ['provider' => 'second'], 'http_basic' => ['provider' => 'first']], $second];
+        yield 'another provider for x509' => [['entry_point' => 'form_login', 'form_login' => ['provider' => 'second'], 'x509' => ['provider' => 'first']], $second];
+        yield 'another provider for remote_user' => [['entry_point' => 'form_login', 'form_login' => ['provider' => 'second'], 'remote_user' => ['provider' => 'first']], $second];
+        yield 'custom authenticator' => [['provider' => 'second', 'custom_authenticators' => [TestAuthenticator::class]], $second];
+        yield 'custom authenticator and form_login' => [['provider' => 'second', 'entry_point' => 'form_login', 'form_login' => null, 'custom_authenticators' => [TestAuthenticator::class]], $second];
+        yield 'no authenticator that supports remember-me' => [['provider' => 'second', 'http_basic' => ['provider' => 'first']], $second];
+        yield 'user_providers option' => [['form_login' => ['provider' => 'first'], 'remember_me' => ['secret' => 'baz', 'user_providers' => ['second']]], $first];
+    }
+
+    /**
+     * @group legacy
+     */
+    public function testRememberMeUsesAllProvidersForCustomAuthenticatorsWithoutProvider()
+    {
+        $this->expectDeprecation('Since symfony/security-bundle 5.4: Not configuring explicitly the provider for the "main" firewall is deprecated because it\'s ambiguous as there is more than one registered provider. Set the "provider" key to one of the configured providers, even if your custom authenticators don\'t use it.');
+
+        $container = $this->getRawContainer();
+        $container->register(TestAuthenticator::class);
+        $container->loadFromExtension('security', [
+            'enable_authenticator_manager' => true,
+            'providers' => [
+                'first' => ['id' => 'foo'],
+                'second' => ['id' => 'bar'],
+            ],
+            'firewalls' => [
+                'main' => [
+                    'custom_authenticators' => [TestAuthenticator::class],
+                    'remember_me' => ['secret' => 'baz'],
+                ],
+            ],
+        ]);
+
+        $container->compile();
+
+        $this->assertEquals(new Reference('security.user_providers'), $container->getDefinition('security.authenticator.remember_me_handler.main')->getArgument(1));
+    }
+
+    /**
+     * @dataProvider provideRememberMeConfigsWithDifferentProviders
+     */
+    public function testRememberMeRejectsDifferentProvidersForTheAuthenticatorsThatSupportIt(array $firewall, string $expectedMessage)
+    {
+        $container = $this->getRawContainer();
+        $container->register(TestAuthenticator::class);
+        $container->loadFromExtension('security', [
+            'enable_authenticator_manager' => true,
+            'providers' => [
+                'first' => ['id' => 'foo'],
+                'second' => ['id' => 'bar'],
+            ],
+            'firewalls' => [
+                'main' => $firewall + ['remember_me' => ['secret' => 'baz']],
+            ],
+        ]);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $container->compile();
+    }
+
+    public static function provideRememberMeConfigsWithDifferentProviders(): iterable
+    {
+        $loginLink = ['check_route' => 'login_check', 'signature_properties' => ['id']];
+
+        yield 'form_login and login_link' => [
+            ['entry_point' => 'form_login', 'form_login' => ['provider' => 'first'], 'login_link' => $loginLink + ['provider' => 'second']],
+            'Remember-me on firewall "main" needs the "login_link", "form_login" authenticators to use the same user provider.',
+        ];
+        yield 'form_login and the provider of the firewall for login_link' => [
+            ['provider' => 'second', 'entry_point' => 'form_login', 'form_login' => ['provider' => 'first'], 'login_link' => $loginLink],
+            'Remember-me on firewall "main" needs the "login_link", "form_login" authenticators to use the same user provider.',
+        ];
+        yield 'form_login and the provider of the firewall for custom authenticators' => [
+            ['provider' => 'second', 'entry_point' => 'form_login', 'form_login' => ['provider' => 'first'], 'custom_authenticators' => [TestAuthenticator::class]],
+            'Remember-me on firewall "main" needs the "custom_authenticators", "form_login" authenticators to use the same user provider.',
+        ];
+    }
+
     public function testRegisterRequestMatchersWithAllowIfExpression()
     {
         $container = $this->getRawContainer();
@@ -626,6 +736,125 @@ class SecurityExtensionTest extends TestCase
 
         $handler = $container->getDefinition('security.authenticator.remember_me_signature_hasher.default');
         $this->assertSame('very', $handler->getArgument(2));
+    }
+
+    public function testRememberMeSignaturesAreBoundToTheUserProvider()
+    {
+        $container = $this->getRawContainer();
+
+        $container->loadFromExtension('security', [
+            'enable_authenticator_manager' => true,
+            'providers' => [
+                'first' => ['id' => 'foo'],
+                'second' => ['id' => 'bar'],
+            ],
+            'firewalls' => [
+                'main' => [
+                    'provider' => 'second',
+                    'form_login' => null,
+                    'remember_me' => ['secret' => 'very'],
+                ],
+            ],
+        ]);
+
+        $container->compile();
+
+        $hasher = $container->getDefinition('security.authenticator.remember_me_signature_hasher.main');
+        $this->assertSame('remember_me:bar', $hasher->getArgument('$purpose'));
+        $this->assertCount(5, array_filter(array_keys($hasher->getArguments()), 'is_int'));
+    }
+
+    /**
+     * @dataProvider providePersistentRememberMeRealms
+     */
+    public function testPersistentRememberMeTokensAreBoundToTheUserProviderWhenThereAreSeveral(array $providers, ?string $expectedRealm)
+    {
+        $container = $this->getRawContainer();
+
+        $container->register('token_provider', \stdClass::class);
+        $container->loadFromExtension('security', [
+            'enable_authenticator_manager' => true,
+            'providers' => $providers,
+            'firewalls' => [
+                'main' => [
+                    'provider' => 'first',
+                    'form_login' => null,
+                    'remember_me' => ['token_provider' => 'token_provider'],
+                ],
+            ],
+        ]);
+
+        $container->compile();
+
+        $this->assertSame($expectedRealm, $container->getDefinition('security.authenticator.remember_me_handler.main')->getArgument(7));
+    }
+
+    public static function providePersistentRememberMeRealms(): iterable
+    {
+        yield 'one provider' => [['first' => ['id' => 'foo']], null];
+        yield 'several providers' => [['first' => ['id' => 'foo'], 'second' => ['id' => 'bar']], 'foo'];
+    }
+
+    /**
+     * @group legacy
+     *
+     * @dataProvider provideLegacyRememberMeRealms
+     */
+    public function testLegacyRememberMeServicesAreBoundToTheirUserProvidersWhenThereAreSeveral(array $providers, array $rememberMe, string $servicesId, ?string $expectedRealm)
+    {
+        $container = $this->getRawContainer();
+
+        $container->register('token_provider', \stdClass::class);
+        $container->loadFromExtension('security', [
+            'enable_authenticator_manager' => false,
+            'providers' => $providers,
+            'firewalls' => [
+                'main' => [
+                    'provider' => 'first',
+                    'form_login' => null,
+                    'remember_me' => $rememberMe + ['secret' => 'baz'],
+                ],
+            ],
+        ]);
+
+        $container->compile();
+
+        $this->assertSame($expectedRealm, $container->getDefinition($servicesId)->getArguments()['$realm'] ?? null);
+    }
+
+    public static function provideLegacyRememberMeRealms(): iterable
+    {
+        $providers = ['first' => ['id' => 'foo'], 'second' => ['id' => 'bar']];
+
+        yield 'one provider' => [['first' => ['id' => 'foo']], [], 'security.authentication.rememberme.services.simplehash.main', null];
+        yield 'several providers' => [$providers, [], 'security.authentication.rememberme.services.simplehash.main', 'foo'];
+        yield 'several providers, persistent tokens' => [$providers, ['token_provider' => 'token_provider'], 'security.authentication.rememberme.services.persistent.main', 'foo'];
+        yield 'user_providers option' => [$providers, ['user_providers' => ['second', 'first']], 'security.authentication.rememberme.services.simplehash.main', "security.user.provider.concrete.second\nsecurity.user.provider.concrete.first"];
+    }
+
+    /**
+     * @group legacy
+     */
+    public function testLegacyRememberMeServiceIsNotGivenARealm()
+    {
+        $container = $this->getRawContainer();
+
+        $container->register('app.remember_me', \stdClass::class)->setArguments([[], '', '', []]);
+        $container->loadFromExtension('security', [
+            'enable_authenticator_manager' => false,
+            'providers' => ['first' => ['id' => 'foo'], 'second' => ['id' => 'bar']],
+            'firewalls' => [
+                'main' => [
+                    'provider' => 'first',
+                    'form_login' => null,
+                    'remember_me' => ['secret' => 'baz', 'service' => 'app.remember_me'],
+                ],
+            ],
+        ]);
+
+        $container->compile();
+
+        $this->assertCount(4, $container->getDefinition('app.remember_me.main')->getArguments());
     }
 
     public function testSecretRememberMeHandler()

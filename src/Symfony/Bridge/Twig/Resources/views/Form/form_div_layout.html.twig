@@ -459,6 +459,48 @@
     {% endif -%}
 {% endblock form_rest %}
 
+{# Flow #}
+
+{%- block navigator_flow_widget -%}
+    <div {{ block('widget_container_attributes') }}>
+        {%- for child in form|filter(child => not child.rendered) -%}
+            {{- loop.first ? '' : ' ' -}}
+            {{- 'button' in child.vars.block_prefixes ? form_widget(child) : form_row(child) -}}
+        {%- endfor -%}
+    </div>
+{%- endblock navigator_flow_widget -%}
+
+{%- block form_stepper -%}{%- endblock form_stepper -%}
+
+{%- block form_flow_stepper -%}
+    <ol{% with {attr: stepper_attr|default({})} %}{{ block('attributes') }}{% endwith %}>
+        {%- set step_is_completed = true -%}
+        {%- for step in visible_steps -%}
+            {#- "has_current_step_descendant" exists since symfony/form 8.2 -#}
+            {%- set step_is_current = step.is_current_step or (step.has_current_step_descendant ?? false) -%}
+            {%- set step_is_completed = step_is_completed and not step_is_current -%}
+            {{- block('form_flow_stepper_item') -}}
+        {%- endfor -%}
+    </ol>
+{%- endblock form_flow_stepper -%}
+
+{%- block form_flow_stepper_item -%}
+    {%- if step_is_current -%}
+        <li aria-current="step"><strong>{{- block('form_flow_stepper_label') -}}</strong></li>
+    {%- else -%}
+        <li>{{- block('form_flow_stepper_label') -}}</li>
+    {%- endif -%}
+{%- endblock form_flow_stepper_item -%}
+
+{%- block form_flow_stepper_label -%}
+    {%- set step_label = step_labels[step.name] ?? step.name|humanize -%}
+    {%- if translation_domain is same as(false) -%}
+        {{- step_label -}}
+    {%- else -%}
+        {{- step_label|trans({}, translation_domain) -}}
+    {%- endif -%}
+{%- endblock form_flow_stepper_label -%}
+
 {# Support #}
 
 {%- block form_rows -%}

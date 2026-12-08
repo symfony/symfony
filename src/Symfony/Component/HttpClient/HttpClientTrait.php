@@ -150,7 +150,7 @@ trait HttpClientTrait
                 throw new InvalidArgumentException(\sprintf('Option "auth_bearer" must be a string, "%s" given.', get_debug_type($options['auth_bearer'])));
             }
             if (preg_match('{[^\x21-\x7E]}', $options['auth_bearer'])) {
-                throw new InvalidArgumentException('Invalid character found in option "auth_bearer": '.json_encode($options['auth_bearer']).'.');
+                throw new InvalidArgumentException('Invalid character found in option "auth_bearer".');
             }
         }
 
@@ -342,7 +342,7 @@ trait HttpClientTrait
                 $normalizedHeaders[$lcName][] = $value = $name.': '.$value;
 
                 if (\strlen($value) !== strcspn($value, "\r\n\0")) {
-                    throw new InvalidArgumentException(\sprintf('Invalid header: CR/LF/NUL found in "%s".', $value));
+                    throw new InvalidArgumentException(\strlen($name) !== strcspn($name, "\r\n\0") ? 'Invalid header name: CR/LF/NUL found.' : \sprintf('Invalid value for header "%s": CR/LF/NUL found.', $name));
                 }
             }
         }
@@ -590,11 +590,11 @@ trait HttpClientTrait
         $givenUrl = $url;
 
         if (null !== $base && '' === ($base['scheme'] ?? '').($base['authority'] ?? '')) {
-            throw new InvalidArgumentException(\sprintf('Invalid "base_uri" option: host or scheme is missing in "%s".', implode('', $base)));
+            throw new InvalidArgumentException(\sprintf('Invalid "base_uri" option: host or scheme is missing%s.', self::quoteUrlForMessage(implode('', $base), ' in ')));
         }
 
         if (null === $url['scheme'] && (null === $base || null === $base['scheme'])) {
-            throw new InvalidArgumentException(\sprintf('Invalid URL: scheme is missing in "%s". Did you forget to add "http(s)://"?', implode('', $base ?? $url)));
+            throw new InvalidArgumentException(\sprintf('Invalid URL: scheme is missing%s. Did you forget to add "http(s)://"?', self::quoteUrlForMessage(implode('', $base ?? $url), ' in ')));
         }
 
         if (null === $base && '' === $url['scheme'].$url['authority']) {
@@ -643,7 +643,7 @@ trait HttpClientTrait
         }
 
         if (null !== $url['scheme'] && null === $url['authority']) {
-            throw new InvalidArgumentException(\sprintf('Invalid URL: host is missing in "%s".', implode('', $givenUrl)));
+            throw new InvalidArgumentException(\sprintf('Invalid URL: host is missing%s.', self::quoteUrlForMessage(implode('', $givenUrl), ' in ')));
         }
 
         return $url;
@@ -659,7 +659,7 @@ trait HttpClientTrait
         $tail = '';
 
         if (false === $parts = parse_url(\strlen($url) !== strcspn($url, '?#') ? $url : $url.$tail = '#')) {
-            throw new InvalidArgumentException(\sprintf('Malformed URL "%s".', $url));
+            throw new InvalidArgumentException(\sprintf('Malformed URL%s.', self::quoteUrlForMessage($url)));
         }
 
         if ($query) {
@@ -679,7 +679,7 @@ trait HttpClientTrait
 
         if (null !== $scheme) {
             if (!isset($allowedSchemes[$scheme = strtolower($scheme)])) {
-                throw new InvalidArgumentException(\sprintf('Unsupported scheme in "%s": "%s" expected.', $url, implode('" or "', array_keys($allowedSchemes))));
+                throw new InvalidArgumentException(\sprintf('Unsupported scheme%s: "%s" expected.', self::quoteUrlForMessage($url, ' in '), implode('" or "', array_keys($allowedSchemes))));
             }
 
             $port = $allowedSchemes[$scheme] === $port ? 0 : $port;
@@ -869,5 +869,13 @@ trait HttpClientTrait
         }
 
         return $contentType && preg_match('#^(?:text/|application/(?:.+\+)?(?:json|xml)$)#i', $contentType);
+    }
+
+    /**
+     * Quotes a URL for an exception message, or returns an empty string when the URL might contain credentials.
+     */
+    private static function quoteUrlForMessage(string $url, string $prefix = ' '): string
+    {
+        return str_contains($url, '@') ? '' : $prefix.'"'.$url.'"';
     }
 }

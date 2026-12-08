@@ -501,7 +501,8 @@ class Email extends Message
         if (null !== $html) {
             $htmlPart = new TextPart($html, $this->htmlCharset, 'html');
             $html = $htmlPart->getBody();
-            preg_match_all('(<img\s++[^>]*src\s*=\s*(?:([\'"])cid:(.+?)\\1|cid:([^>\s]+)))i', $html, $names);
+            // (*SKIP) resumes at the end of a tag that has no reference, instead of scanning the tag again from each "<img" inside it
+            preg_match_all('(<img\s++(?:[^>]*src\s*=\s*(?:([\'"])cid:(.+?)\\1|cid:([^>\s]+))|[^>]*+(*SKIP)(*F)))i', $html, $names);
             $names = array_filter(array_unique(array_merge($names[2], $names[3])));
         }
 

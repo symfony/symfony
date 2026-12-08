@@ -475,6 +475,86 @@ class EmailTest extends TestCase
         $this->assertStringContainsString('<img src="cid:'.$parts[1]->getContentId().'">', $parts[0]->getBody());
     }
 
+    /**
+     * @runInSeparateProcess
+     */
+    public function testGenerateBodyWithManyUnclosedTags()
+    {
+        $e = (new Email())->from('me@example.com')->to('you@example.com');
+        $e->html(str_repeat('<img ', 20000).'><img src="cid:test.gif">');
+        $e->embed(fopen(__DIR__.'/Fixtures/mimetypes/test.gif', 'r'), 'test.gif');
+
+        // regexes compiled before this line keep using the JIT, hence the separate process
+        $jit = ini_set('pcre.jit', '0');
+        try {
+            $time = microtime(true);
+            $body = $e->getBody();
+            $time = microtime(true) - $time;
+        } finally {
+            ini_set('pcre.jit', $jit);
+        }
+
+        $this->assertLessThan(1, $time);
+        $this->assertInstanceOf(RelatedPart::class, $body);
+        $this->assertCount(2, $parts = $body->getParts());
+        $this->assertStringEndsWith('><img src="cid:'.$parts[1]->getContentId().'">', $parts[0]->getBody());
+    }
+
+    /**
+     * @dataProvider provideHtmlReferencingAnEmbeddedImage
+     */
+    public function testGenerateBodyWithHtmlReferencingAnEmbeddedImage(string $html)
+    {
+        $e = (new Email())->from('me@example.com')->to('you@example.com');
+        $e->html($html);
+        $e->embed(fopen(__DIR__.'/Fixtures/mimetypes/test.gif', 'r'), 'test.gif');
+
+        $body = $e->getBody();
+
+        $this->assertInstanceOf(RelatedPart::class, $body);
+        $this->assertCount(2, $parts = $body->getParts());
+        $this->assertSame(str_replace('cid:test.gif', 'cid:'.$parts[1]->getContentId(), $html), $parts[0]->getBody());
+    }
+
+    public static function provideHtmlReferencingAnEmbeddedImage(): iterable
+    {
+        yield 'double quotes' => ['<img src="cid:test.gif">'];
+        yield 'single quotes' => ["<img src='cid:test.gif'>"];
+        yield 'no quotes' => ['<img src=cid:test.gif>'];
+        yield 'no quotes before a slash' => ['<img src=cid:test.gif />'];
+        yield 'upper case' => ['<IMG SRC="cid:test.gif">'];
+        yield 'other attributes' => ['<img alt="logo" src="cid:test.gif" width="10">'];
+        yield 'white space' => ["<img\n  alt=\"logo\"\n  src = \"cid:test.gif\"\n>"];
+        yield 'surrounding tags' => ['<p>Hello</p><img src="cid:test.gif"><p>Bye</p>'];
+        yield 'several references' => ['<img src="cid:test.gif"><br><img src="cid:test.gif">'];
+        yield 'angle bracket after the reference' => ['<img src="cid:test.gif" alt="a > b">'];
+        yield 'angle bracket before the reference' => ['<img alt="a < b" src="cid:test.gif">'];
+    }
+
+    /**
+     * @dataProvider provideHtmlNotReferencingAnEmbeddedImage
+     */
+    public function testGenerateBodyWithHtmlNotReferencingAnEmbeddedImage(string $html)
+    {
+        $e = (new Email())->from('me@example.com')->to('you@example.com');
+        $e->html($html);
+        $e->embed(fopen(__DIR__.'/Fixtures/mimetypes/test.gif', 'r'), 'test.gif');
+
+        $body = $e->getBody();
+
+        $this->assertInstanceOf(MixedPart::class, $body);
+        $this->assertCount(2, $parts = $body->getParts());
+        $this->assertSame($html, $parts[0]->getBody());
+    }
+
+    public static function provideHtmlNotReferencingAnEmbeddedImage(): iterable
+    {
+        yield 'no cid' => ['<img src="test.gif">'];
+        yield 'other attribute' => ['<img alt="cid:test.gif" src="logo.gif">'];
+        yield 'other tag' => ['<a href="cid:test.gif">logo</a>'];
+        yield 'text' => ['<p>cid:test.gif</p>'];
+    }
+
     private function generateSomeParts(): array
     {
         $text = new TextPart('text content');

@@ -1,0 +1,17 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-07T17:45:54Z
+
+What about `@return ($eventName is null ? array<string, list<callable>> : list<callable>)` on `getListeners()`?
+
+---------------------------------------------------------------------------
+
+by stof at 2026-12-08T11:16:16Z
+
+`getListeners` already has this type, inherited from the interface
+
+---------------------------------------------------------------------------
+
+by stof at 2026-12-08T11:19:28Z
+
+I don't know why psalm does not infer it properly (phpstan seems to support it as it does not report an issue, unless it is a matter of level at which we run it)

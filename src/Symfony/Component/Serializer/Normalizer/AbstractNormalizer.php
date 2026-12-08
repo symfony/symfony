@@ -575,6 +575,10 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
                     throw new LogicException(\sprintf('Cannot create an instance of "%s" from serialized data because the serializer inject in "%s" is not a denormalizer.', $parameterClass, static::class));
                 }
 
+                if (isset($context['_external_discriminator'])) {
+                    $context['_external_discriminator']['class'] = $parameterClass;
+                }
+
                 $parameterData = $this->serializer->denormalize($parameterData, $parameterClass, $format, $this->createChildContext($context, $parameterName, $format));
             }
         } catch (\ReflectionException $e) {

@@ -260,7 +260,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             if (null !== $externalName) {
                 $externalKey = $this->nameConverter?->normalize($externalName, $class, $format, $context) ?? $externalName;
                 $attributeType = $this->getType($class, $attribute);
-                $mapping = null !== $attributeType ? $this->getExternalDiscriminatorMapping($attributeType, $attribute) : null;
+                $mapping = null !== $attributeType ? $this->getExternalDiscriminatorTypeAndMapping($attributeType, $attribute)[1] : null;
                 if (null === $mapping && \is_object($attributeValue) && !$attributeValue instanceof \Traversable) {
                     $mapping = $this->classDiscriminatorResolver?->getMappingForMappedObject($attributeValue);
                 }
@@ -463,6 +463,10 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
 
         $normalizedData = $this->prepareForDenormalization($data);
         $extraAttributes = [];
+
+        if (isset($context['_external_discriminator']) && $type !== ($context['_external_discriminator']['class'] ?? null)) {
+            unset($context['_external_discriminator']);
+        }
 
         $mappedClass = $this->getMappedClass($normalizedData, $type, $format, $context);
         $external = $context['_external_discriminator'] ?? null;
@@ -720,7 +724,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         $expectedTypes = [];
 
         if (isset($context['_external_discriminator'])) {
-            $this->getExternalDiscriminatorMapping($type, $attribute);
+            [$context['_external_discriminator']['class']] = $this->getExternalDiscriminatorTypeAndMapping($type, $attribute);
         }
 
         while ($type instanceof TemplateType) {
@@ -1751,14 +1755,17 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         }
     }
 
-    private function getExternalDiscriminatorMapping(Type $type, string $attribute): ClassDiscriminatorMapping
+    /**
+     * @return array{class-string, ClassDiscriminatorMapping}
+     */
+    private function getExternalDiscriminatorTypeAndMapping(Type $type, string $attribute): array
     {
         while ($type instanceof WrappingTypeInterface) {
             $type = $type instanceof CollectionType ? $type->getCollectionValueType() : $type->getWrappedType();
         }
 
         if ($type instanceof ObjectType && null !== $mapping = $this->classDiscriminatorResolver?->getMappingForClass($type->getClassName())) {
-            return $mapping;
+            return [$type->getClassName(), $mapping];
         }
 
         throw new InvalidArgumentException(\sprintf('The "%s" attribute requires a discriminator mapping when using "%s".', $attribute, self::EXTERNAL_DISCRIMINATOR));

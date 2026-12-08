@@ -810,6 +810,55 @@ class AbstractObjectNormalizerTest extends TestCase
         $this->assertEquals(['payload_kind' => 'custom', 'payload' => ['nested' => ['value' => 'Hello']]], $serializer->normalize($record));
     }
 
+    public function testExternalDiscriminatorWorksWithReflectionConstructorType()
+    {
+        $metadata = new ClassMetadataFactory(new AttributeLoader());
+        $serializer = new Serializer([new ObjectNormalizer($metadata, null, null, null, new ClassDiscriminatorFromClassMetadata($metadata))]);
+
+        $record = $serializer->denormalize([
+            'type' => 'text',
+            'payload' => ['message' => 'Hello'],
+        ], ExternalDiscriminatorRecordWithConstructor::class);
+
+        self::assertInstanceOf(ExternalTextPayload::class, $record->payload);
+        self::assertSame('Hello', $record->payload->message);
+    }
+
+    public function testExternalDiscriminatorDoesNotLeakIntoCustomDenormalizer()
+    {
+        $denormalizer = new class implements DenormalizerInterface, DenormalizerAwareInterface {
+            use DenormalizerAwareTrait;
+
+            public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): ExternalTextPayload
+            {
+                $shape = $this->denormalizer->denormalize($data['shape'], ExternalPayloadShape::class, $format, $context);
+
+                $payload = new ExternalTextPayload();
+                $payload->message = $shape::class;
+
+                return $payload;
+            }
+
+            public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
+            {
+                return ExternalPayload::class === $type;
+            }
+
+            public function getSupportedTypes(?string $format): array
+            {
+                return [ExternalPayload::class => true];
+            }
+        };
+        $serializer = $this->createExternalDiscriminatorSerializer($denormalizer);
+
+        $record = $serializer->denormalize([
+            'payload_kind' => 'text',
+            'payload' => ['shape' => ['form' => 'circle']],
+        ], ExternalDiscriminatorRecord::class);
+
+        self::assertSame(ExternalPayloadCircle::class, $record->payload->message);
+    }
+
     public function testExternalDiscriminatorRejectsMixedCollections()
     {
         $serializer = $this->createExternalDiscriminatorSerializer();
@@ -3525,13 +3574,13 @@ class AbstractObjectNormalizerTest extends TestCase
         return new Serializer([new BackedEnumNormalizer(), new DateTimeNormalizer(), new CustomNormalizer(), new ObjectNormalizer($classMetadataFactory, new MetadataAwareNameConverter($classMetadataFactory), null, $extractor)]);
     }
 
-    private function createExternalDiscriminatorSerializer(): Serializer
+    private function createExternalDiscriminatorSerializer(DenormalizerInterface ...$denormalizers): Serializer
     {
         $metadata = new ClassMetadataFactory(new AttributeLoader());
         $types = new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]);
         $normalizer = new ObjectNormalizer($metadata, new CamelCaseToSnakeCaseNameConverter(), null, $types, new ClassDiscriminatorFromClassMetadata($metadata));
 
-        return new Serializer([new CustomNormalizer(), $normalizer, new ArrayDenormalizer()]);
+        return new Serializer([...$denormalizers, new CustomNormalizer(), $normalizer, new ArrayDenormalizer()]);
     }
 }
 
@@ -5304,6 +5353,15 @@ interface ExternalPayload
 class ExternalTextPayload implements ExternalPayload
 {
     public string $message;
+}
+
+#[DiscriminatorMap(typeProperty: 'form', mapping: ['circle' => ExternalPayloadCircle::class])]
+interface ExternalPayloadShape
+{
+}
+
+class ExternalPayloadCircle implements ExternalPayloadShape
+{
 }
 
 class ExternalImagePayload implements ExternalPayload

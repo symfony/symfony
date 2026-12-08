@@ -176,6 +176,10 @@ abstract class AttributeClassLoader implements LoaderInterface
             }
         }
 
+        if (\is_array($globals['requirements']['_query'] ?? null) && \is_array($requirements['_query'] ?? null)) {
+            $requirements['_query'] = array_replace($globals['requirements']['_query'], $requirements['_query']);
+        }
+
         $defaults = array_replace($globals['defaults'], $attr->defaults);
         $requirements = array_replace($globals['requirements'], $requirements);
         $options = array_replace($globals['options'], $attr->options);
@@ -433,6 +437,15 @@ abstract class AttributeClassLoader implements LoaderInterface
 
         if (preg_match(self::ROUTE_PLACEHOLDER, $targetRoute->getHost())) {
             throw new InvalidArgumentException(\sprintf('The #[RedirectFrom] attribute on "%s" cannot redirect to a route whose host "%s" contains a "{route}" placeholder.', $context, $targetRoute->getHost()));
+        }
+
+        // only the query string of the request can give the route the query parameters it requires
+        if ($queryParameters = array_keys(Route::getQueryRequirements($targetRoute->getRequirements()))) {
+            foreach ($redirects as $redirect) {
+                if (!$redirect->keepQueryParams) {
+                    throw new InvalidArgumentException(\sprintf('The #[RedirectFrom] attribute on "%s" must set "keepQueryParams" to true, as its route requires query parameters ("%s").', $context, implode('", "', $queryParameters)));
+                }
+            }
         }
 
         $targetHasLocale = \in_array('_locale', self::getVariables($targetRoute->getHost().$targetRoute->getPath()), true);

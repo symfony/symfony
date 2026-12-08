@@ -110,6 +110,17 @@ class PhpFileLoaderTest extends TestCase
         $this->assertSame('html', $defaultsRoute->getDefault('_format'));
     }
 
+    public function testLoadingRouteWithQueryRequirements()
+    {
+        $loader = new PhpFileLoader(new FileLocator([__DIR__.'/../Fixtures']));
+        $routes = $loader->load('query_requirements.php');
+
+        $this->assertSame(['_query[page]' => 'products|categories'], $routes->get('products')->getRequirements());
+        $this->assertSame(['page' => 'products'], $routes->get('products')->getDefault('_query'));
+        $this->assertSame('legacy', $routes->get('legacy_blog_show')->getRequirement('_query[app]'));
+        $this->assertSame('\\w+', $routes->get('legacy_blog_show')->getRequirement('locale'));
+    }
+
     public function testLoadingRouteWithCollectionDefaults()
     {
         $loader = new PhpFileLoader(new FileLocator([__DIR__.'/../Fixtures']));

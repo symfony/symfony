@@ -144,6 +144,17 @@ class YamlFileLoaderTest extends TestCase
         $this->assertSame('(context.getMethod() == "POST") and (request.isSecure())', $routeCollection->get('replaced_blog_show')->getCondition());
     }
 
+    public function testLoadWithQueryRequirements()
+    {
+        $loader = new YamlFileLoader(new FileLocator([__DIR__.'/../Fixtures']));
+        $routeCollection = $loader->load('query_requirements.yml');
+
+        $this->assertSame(['_query[page]' => 'products|categories'], $routeCollection->get('products')->getRequirements());
+        $this->assertSame(['page' => 'products'], $routeCollection->get('products')->getDefault('_query'));
+        $this->assertSame('legacy', $routeCollection->get('legacy_blog_show')->getRequirement('_query[app]'));
+        $this->assertSame('\\w+', $routeCollection->get('legacy_blog_show')->getRequirement('locale'));
+    }
+
     public function testLoadRouteWithControllerAttribute()
     {
         $loader = new YamlFileLoader(new FileLocator([__DIR__.'/../Fixtures/controller']));

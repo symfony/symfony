@@ -618,6 +618,9 @@ class HtmlSanitizerAllTest extends TestCase
             ['th', '<b>Lorem</b> ipsum', '<b>Lorem</b> ipsum'],
             ['thead', '<tr><th>Lorem ipsum</th></tr>', '<tr><th>Lorem ipsum</th></tr>'],
             ['tr', '<td>Lorem</td><th>ipsum</th>', '<td>Lorem</td><th>ipsum</th>'],
+            ['div', '<frameset>', ''],
+            ['section', '<frameset><frame src="https://trusted.com/"></frameset><b>Lorem</b> ipsum', '<b>Lorem</b> ipsum'],
+            ['p', '<!-- Lorem --> <frameset></frameset>ipsum', ' ipsum'],
         ];
     }
 

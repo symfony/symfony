@@ -316,6 +316,35 @@ class ClassMetadataTest extends TestCase
         $this->assertTrue($metadata->isGroupSequenceProvider());
     }
 
+    public function testMergeConstraintsKeepsGroupProviderOfTheClass()
+    {
+        $parent = new ClassMetadata(self::PROVIDERCLASS);
+        $parent->setGroupProvider('parent_provider');
+        $parent->setGroupSequenceProvider(true);
+
+        $metadata = new ClassMetadata(self::PROVIDERCHILDCLASS);
+        $metadata->setGroupProvider('child_provider');
+        $metadata->setGroupSequenceProvider(true);
+        $metadata->mergeConstraints($parent);
+
+        $this->assertTrue($metadata->isGroupSequenceProvider());
+        $this->assertSame('child_provider', $metadata->getGroupProvider());
+    }
+
+    public function testMergeConstraintsKeepsGroupSequenceProviderOfTheClass()
+    {
+        $parent = new ClassMetadata(self::PROVIDERCLASS);
+        $parent->setGroupProvider('parent_provider');
+        $parent->setGroupSequenceProvider(true);
+
+        $metadata = new ClassMetadata(self::PROVIDERCHILDCLASS);
+        $metadata->setGroupSequenceProvider(true);
+        $metadata->mergeConstraints($parent);
+
+        $this->assertTrue($metadata->isGroupSequenceProvider());
+        $this->assertNull($metadata->getGroupProvider());
+    }
+
     public function testMergeConstraintsMergesTraversalStrategy()
     {
         $traversable = new ClassMetadata(CustomArrayObject::class);

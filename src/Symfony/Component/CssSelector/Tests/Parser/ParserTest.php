@@ -67,6 +67,17 @@ class ParserTest extends TestCase
         $this->assertEquals($value, $selector->getSpecificity()->getValue());
     }
 
+    public function testParseLongChainOfPseudoClasses()
+    {
+        $parser = new Parser();
+        $start = microtime(true);
+        $selectors = $parser->parse('a'.str_repeat(':b:scope', 2000));
+
+        $this->assertLessThan(1, microtime(true) - $start);
+        $this->assertCount(1, $selectors);
+        $this->assertSame(40001, $selectors[0]->getSpecificity()->getValue());
+    }
+
     #[DataProvider('getParseSeriesTestData')]
     public function testParseSeries($series, $a, $b)
     {
@@ -169,6 +180,8 @@ class ParserTest extends TestCase
             [':where(:hover, :visited)', ['SpecificityAdjustment[Element[*]:where(Selector[Pseudo[Element[*]:hover]], Selector[Pseudo[Element[*]:visited]])]']],
             ['div:is(.foo, ::before)', ['Matching[Element[div]:is(Selector[Class[Element[*].foo]])]']],
             ['div:where(::after)', ['SpecificityAdjustment[Element[div]:where()]']],
+            [':SCOPE > foo', ['CombinedSelector[Pseudo[Element[*]:scope] > Element[foo]]']],
+            ['foo:scope:hover:scope', ['Pseudo[Pseudo[Pseudo[Element[foo]:scope]:hover]:scope]']],
         ];
     }
 
@@ -206,6 +219,8 @@ class ParserTest extends TestCase
             ['div:has(::before)', SyntaxErrorException::pseudoElementFound('before', 'inside :has()')->getMessage()],
             ['div:has(a::after)', SyntaxErrorException::pseudoElementFound('after', 'inside :has()')->getMessage()],
             ['div:has(> ::before)', SyntaxErrorException::pseudoElementFound('before', 'inside :has()')->getMessage()],
+            ['div > :SCOPE', SyntaxErrorException::notAtTheStartOfASelector('scope')->getMessage()],
+            ['div *:scope', SyntaxErrorException::notAtTheStartOfASelector('scope')->getMessage()],
         ];
     }
 

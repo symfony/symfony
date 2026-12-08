@@ -30,9 +30,17 @@ use Symfony\Component\HttpKernel\KernelEvents;
  */
 class CacheAttributeListener implements EventSubscriberInterface
 {
+    /**
+     * Whether the public or private directive of a response was set by the controller or by a more specific attribute.
+     *
+     * @var \WeakMap<Response, bool>
+     */
+    private \WeakMap $hasPublicOrPrivateCacheControlDirective;
+
     public function __construct(
         private ?ExpressionLanguage $expressionLanguage = null,
     ) {
+        $this->hasPublicOrPrivateCacheControlDirective = new \WeakMap();
     }
 
     public function onKernelControllerAttribute(ControllerAttributeEvent $event): void
@@ -186,6 +194,8 @@ class CacheAttributeListener implements EventSubscriberInterface
                 return \array_key_exists($key, $this->headerBag->cacheControl);
             }
         };
+        // Checked before the attributes are applied, since setSharedMaxAge() makes the response public
+        $this->hasPublicOrPrivateCacheControlDirective[$response] ??= $hasCacheControlDirective('public') || $hasCacheControlDirective('private');
 
         if (null !== $cache->lastModified && !$response->headers->has('Last-Modified')) {
             $response->setLastModified($cache->lastModified);
@@ -196,7 +206,12 @@ class CacheAttributeListener implements EventSubscriberInterface
         }
 
         if (null !== $cache->smaxage && !$hasCacheControlDirective('s-maxage')) {
-            $response->setSharedMaxAge($this->toSeconds($cache->smaxage));
+            // setSharedMaxAge() would make public a response that the controller or a more specific attribute made private
+            if ($hasCacheControlDirective('private')) {
+                $response->headers->addCacheControlDirective('s-maxage', (string) $this->toSeconds($cache->smaxage));
+            } else {
+                $response->setSharedMaxAge($this->toSeconds($cache->smaxage));
+            }
         }
 
         if ($cache->mustRevalidate) {
@@ -227,14 +242,10 @@ class CacheAttributeListener implements EventSubscriberInterface
             $response->setVary($cache->vary, false);
         }
 
-        $hasPublicOrPrivateCacheControlDirective = \is_bool($cache->public) && ($hasCacheControlDirective('public') || $hasCacheControlDirective('private'));
-
-        if (true === $cache->public && !$hasPublicOrPrivateCacheControlDirective) {
-            $response->setPublic();
-        }
-
-        if (false === $cache->public && !$hasPublicOrPrivateCacheControlDirective) {
-            $response->setPrivate();
+        if (\is_bool($cache->public) && !$this->hasPublicOrPrivateCacheControlDirective[$response]) {
+            $cache->public ? $response->setPublic() : $response->setPrivate();
+            // The attributes are applied from the most specific one, which wins
+            $this->hasPublicOrPrivateCacheControlDirective[$response] = true;
         }
 
         if (true === $cache->noStore) {

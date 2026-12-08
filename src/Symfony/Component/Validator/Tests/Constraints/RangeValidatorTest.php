@@ -392,6 +392,24 @@ class RangeValidatorTest extends ConstraintValidatorTestCase
             ->assertRaised();
     }
 
+    #[DataProvider('provideRangesForNan')]
+    public function testNan(Range $constraint)
+    {
+        $this->validator->validate(\NAN, $constraint);
+
+        $this->buildViolation($constraint->invalidMessage)
+            ->setParameter('{{ value }}', 'NAN')
+            ->setCode(Range::INVALID_CHARACTERS_ERROR)
+            ->assertRaised();
+    }
+
+    public static function provideRangesForNan(): iterable
+    {
+        yield [new Range(min: 10, max: 20)];
+        yield [new Range(min: 10)];
+        yield [new Range(max: 20)];
+    }
+
     public function testNonNumericWithParsableDatetimeMinAndMaxNull()
     {
         $constraint = new Range(

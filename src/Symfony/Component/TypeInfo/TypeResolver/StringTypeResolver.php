@@ -275,8 +275,8 @@ final class StringTypeResolver implements TypeResolverInterface
 
             $type ??= $this->getTypeFromNode($node->type, $typeContext);
 
-            // handle integer ranges as simple integers
-            if ($type->isIdentifiedBy(TypeIdentifier::INT)) {
+            // handle integer and float ranges as simple numbers
+            if ($type->isIdentifiedBy(TypeIdentifier::INT, TypeIdentifier::FLOAT)) {
                 return $type;
             }
 

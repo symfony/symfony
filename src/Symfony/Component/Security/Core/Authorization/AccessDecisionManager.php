@@ -121,9 +121,16 @@ final class AccessDecisionManager implements AccessDecisionManagerInterface
      */
     private function getVoters(array $attributes, $object = null): iterable
     {
+        $singleAttribute = null;
+        if (1 === \count($attributes) && \is_string($attribute = $attributes[array_key_first($attributes)])) {
+            $singleAttribute = $attribute;
+        }
+
         $keyAttributes = [];
-        foreach ($attributes as $attribute) {
-            $keyAttributes[] = \is_string($attribute) ? $attribute : null;
+        if (null === $singleAttribute) {
+            foreach ($attributes as $attribute) {
+                $keyAttributes[] = \is_string($attribute) ? $attribute : null;
+            }
         }
         // use `get_class` to handle anonymous classes
         $keyObject = \is_object($object) ? $object::class : get_debug_type($object);
@@ -133,29 +140,23 @@ final class AccessDecisionManager implements AccessDecisionManagerInterface
                 continue;
             }
 
-            $supports = true;
-            // The voter supports the attributes if it supports at least one attribute of the list
-            foreach ($keyAttributes as $keyAttribute) {
-                if (null === $keyAttribute) {
-                    $supports = true;
-                } elseif (!isset($this->votersCacheAttributes[$keyAttribute][$key])) {
-                    $this->votersCacheAttributes[$keyAttribute][$key] = $supports = $voter->supportsAttribute($keyAttribute);
-                } else {
-                    $supports = $this->votersCacheAttributes[$keyAttribute][$key];
-                }
-                if ($supports) {
-                    break;
+            if (null !== $singleAttribute) {
+                $supports = $this->votersCacheAttributes[$singleAttribute][$key] ??= $voter->supportsAttribute($singleAttribute);
+            } else {
+                $supports = true;
+                // The voter supports the attributes if it supports at least one attribute of the list
+                foreach ($keyAttributes as $keyAttribute) {
+                    $supports = null === $keyAttribute || ($this->votersCacheAttributes[$keyAttribute][$key] ??= $voter->supportsAttribute($keyAttribute));
+                    if ($supports) {
+                        break;
+                    }
                 }
             }
             if (!$supports) {
                 continue;
             }
 
-            if (!isset($this->votersCacheObject[$keyObject][$key])) {
-                $this->votersCacheObject[$keyObject][$key] = $supports = $voter->supportsType($keyObject);
-            } else {
-                $supports = $this->votersCacheObject[$keyObject][$key];
-            }
+            $supports = $this->votersCacheObject[$keyObject][$key] ??= $voter->supportsType($keyObject);
             if (!$supports) {
                 continue;
             }

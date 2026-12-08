@@ -340,6 +340,21 @@ class ClassMetadataTest extends TestCase
         $this->assertTrue($metadata->isGroupSequenceProvider());
     }
 
+    public function testMergeConstraintsMergesCascadeCurrentGroupWithGroupProvider()
+    {
+        $parent = new ClassMetadata(self::PROVIDERCLASS);
+        $parent->setGroupProvider('parent_provider');
+        $parent->setCascadeCurrentGroup(true);
+        $parent->setGroupSequenceProvider(true);
+
+        $metadata = new ClassMetadata(self::PROVIDERCHILDCLASS);
+        $metadata->mergeConstraints($parent);
+
+        $this->assertTrue($metadata->isGroupSequenceProvider());
+        $this->assertSame('parent_provider', $metadata->getGroupProvider());
+        $this->assertTrue($metadata->getCascadeCurrentGroup());
+    }
+
     public function testMergeConstraintsMergesGroupSequenceProvider()
     {
         $parent = new ClassMetadata(self::PROVIDERCLASS);

@@ -326,7 +326,7 @@ class ClassMetadata extends GenericMetadata implements ClassMetadataInterface
      */
     public function mergeConstraints(self $source)
     {
-        if ($source->isGroupSequenceProvider()) {
+        if (!$this->isGroupSequenceProvider() && $source->isGroupSequenceProvider()) {
             $this->setGroupProvider($source->getGroupProvider());
             $this->setGroupSequenceProvider(true);
         }

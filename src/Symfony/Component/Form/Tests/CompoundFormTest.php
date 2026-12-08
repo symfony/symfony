@@ -22,7 +22,9 @@ use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\HttpFoundation\HttpFoundationRequestHandler;
+use Symfony\Component\Form\Form;
 use Symfony\Component\Form\FormBuilder;
+use Symfony\Component\Form\FormConfigInterface;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormErrorIterator;
 use Symfony\Component\Form\FormEvent;
@@ -102,6 +104,70 @@ class CompoundFormTest extends TestCase
         $form->get('name')->addError(new FormError('Invalid'));
 
         $this->assertTrue($form->isValid());
+    }
+
+    /**
+     * @dataProvider provideChildFormClasses
+     */
+    public function testValidIfDisabledChildHasErrors(bool $subclass)
+    {
+        $child = $this->createChildForm($subclass, true);
+        $this->form->add($child);
+
+        $this->form->submit(['name' => 'Jacques Doe']);
+
+        $child->addError(new FormError('Invalid'));
+
+        $this->assertTrue($child->isSubmitted());
+        $this->assertTrue($this->form->isValid());
+    }
+
+    public static function provideChildFormClasses(): iterable
+    {
+        yield 'Form' => [false];
+        yield 'Form subclass' => [true];
+    }
+
+    /**
+     * @dataProvider provideUnsubmittedChildForms
+     */
+    public function testInvalidIfUnsubmittedChildHasErrors(bool $subclass, bool $disabled)
+    {
+        $child = $this->createChildForm($subclass, $disabled);
+        $this->form->add($child);
+
+        $this->form->submit([], false);
+
+        $child->addError(new FormError('Invalid'));
+
+        $this->assertFalse($child->isSubmitted());
+        $this->assertFalse($this->form->isValid());
+    }
+
+    public static function provideUnsubmittedChildForms(): iterable
+    {
+        yield 'Form' => [false, false];
+        yield 'disabled Form' => [false, true];
+        yield 'Form subclass' => [true, false];
+        yield 'disabled Form subclass' => [true, true];
+    }
+
+    public function testInvalidIfOverriddenGetErrorsReturnsErrors()
+    {
+        $form = $this->createFormWithOverriddenGetErrors($this->getBuilder()->setCompound(true)->setDataMapper(new DataMapper())->getFormConfig());
+
+        $form->submit([]);
+
+        $this->assertFalse($form->isValid());
+    }
+
+    public function testInvalidIfOverriddenGetErrorsOfChildReturnsErrors()
+    {
+        $this->form->add($this->createFormWithOverriddenGetErrors($this->getBuilder('name')->getFormConfig()));
+
+        $this->form->submit(['name' => 'Jacques Doe']);
+
+        $this->assertFalse($this->form->isValid());
     }
 
     public function testSubmitForwardsNullIfNotClearMissingButValueIsExplicitlyNull()
@@ -1173,5 +1239,22 @@ class CompoundFormTest extends TestCase
     private function getBuilder(string $name = 'name', ?string $dataClass = null, array $options = []): FormBuilder
     {
         return new FormBuilder($name, $dataClass, new EventDispatcher(), $this->factory, $options);
+    }
+
+    private function createChildForm(bool $subclass, bool $disabled): Form
+    {
+        $config = $this->getBuilder('name')->setDisabled($disabled)->getFormConfig();
+
+        return $subclass ? new class($config) extends Form {} : new Form($config);
+    }
+
+    private function createFormWithOverriddenGetErrors(FormConfigInterface $config): Form
+    {
+        return new class($config) extends Form {
+            public function getErrors(bool $deep = false, bool $flatten = true)
+            {
+                return new FormErrorIterator($this, [new FormError('Invalid')]);
+            }
+        };
     }
 }

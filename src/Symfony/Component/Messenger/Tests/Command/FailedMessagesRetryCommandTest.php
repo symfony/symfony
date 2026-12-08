@@ -13,6 +13,7 @@ namespace Symfony\Component\Messenger\Tests\Command;
 
 use PHPUnit\Framework\Attributes\BackupGlobals;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Clock\Clock;
@@ -29,10 +30,13 @@ use Symfony\Component\Messenger\Event\WorkerStartedEvent;
 use Symfony\Component\Messenger\EventListener\SendFailedMessageToFailureTransportListener;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
+use Symfony\Component\Messenger\Handler\HandlerDescriptor;
+use Symfony\Component\Messenger\Handler\HandlersLocator;
 use Symfony\Component\Messenger\MessageBus;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Middleware\DecodeFailedMessageMiddleware;
 use Symfony\Component\Messenger\Middleware\FailedMessageProcessingMiddleware;
+use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
 use Symfony\Component\Messenger\Middleware\SendMessageMiddleware;
 use Symfony\Component\Messenger\Stamp\ConsumedByWorkerStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
@@ -411,7 +415,9 @@ class FailedMessagesRetryCommandTest extends TestCase
         $this->assertStringContainsString('[OK]', $tester->getDisplay());
     }
 
-    public function testRedispatchDecodesADecodingFailureWithTheSerializerOfItsOriginalTransport()
+    #[TestWith([null])]
+    #[TestWith([['failure_receiver']])]
+    public function testRedispatchDecodesADecodingFailureWithTheSerializerOfItsOriginalTransport(?array $failureTransportNames)
     {
         $serializer = new PhpSerializer();
         $envelope = MessageDecodingFailedException::wrap($serializer->encode(new Envelope(new DummyMessage('a'))), 'Could not decode.')
@@ -424,8 +430,8 @@ class FailedMessagesRetryCommandTest extends TestCase
 
         $async = new InMemoryTransport();
         $bus = new MessageBus([
-            new DecodeFailedMessageMiddleware(new ServiceLocator(['async' => static fn () => $serializer])),
-            new FailedMessageProcessingMiddleware(),
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['async' => static fn () => $serializer]), $failureTransportNames),
+            new FailedMessageProcessingMiddleware($failureTransportNames),
             new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['async']], new ServiceLocator(['async' => static fn () => $async]))),
         ]);
 
@@ -438,6 +444,37 @@ class FailedMessagesRetryCommandTest extends TestCase
         $this->assertCount(1, $sent = $async->getSent());
         $this->assertEquals(new DummyMessage('a'), $sent[0]->getMessage());
         $this->assertSame([], $sent[0]->all(SentToFailureTransportStamp::class));
+    }
+
+    #[TestWith([null])]
+    #[TestWith([['failure_receiver']])]
+    public function testRetryRunsTheHandlersOfTheOriginalTransportOfADecodingFailure(?array $failureTransportNames)
+    {
+        $serializer = new PhpSerializer();
+        $envelope = MessageDecodingFailedException::wrap($serializer->encode(new Envelope(new DummyMessage('a'))), 'Could not decode.')
+            ->with(new SentToFailureTransportStamp('async'), new TransportMessageIdStamp('failed-id'));
+
+        $receiver = $this->createMock(ListableReceiverInterface::class);
+        $receiver->method('find')->willReturn($envelope);
+        $receiver->expects($this->once())->method('ack');
+        $receiver->expects($this->never())->method('reject');
+
+        $handled = [];
+        $bus = new MessageBus([
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['async' => static fn () => $serializer]), $failureTransportNames),
+            new FailedMessageProcessingMiddleware($failureTransportNames),
+            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [
+                new HandlerDescriptor(static function (DummyMessage $message) use (&$handled) { $handled[] = $message->getMessage(); }, ['from_transport' => 'async']),
+            ]])),
+        ]);
+
+        $command = new FailedMessagesRetryCommand('failure_receiver', new ServiceLocator(['failure_receiver' => static fn () => $receiver]), $bus, new EventDispatcher());
+
+        $tester = new CommandTester($command);
+        $tester->execute(['id' => ['failed-id'], '--force' => true]);
+
+        $this->assertStringContainsString('[OK]', $tester->getDisplay());
+        $this->assertSame(['a'], $handled);
     }
 
     public function testRedispatchKeepsTheMessageWhenTheBusThrows()

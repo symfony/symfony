@@ -14,6 +14,7 @@ namespace Symfony\Component\Messenger\Tests\Middleware;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
@@ -78,7 +79,9 @@ class DecodeFailedMessageMiddlewareTest extends TestCase
         $this->assertNotNull($nextMiddleware->envelope?->last(AckStamp::class));
     }
 
-    public function testItUsesOriginalTransportNameWhenRetryingFromFailureTransport()
+    #[TestWith([null])]
+    #[TestWith([['failed']])]
+    public function testItUsesOriginalTransportNameWhenRetryingFromFailureTransport(?array $failureTransportNames)
     {
         $decodedEnvelope = new Envelope(new DummyMessage('decoded'));
 
@@ -90,7 +93,7 @@ class DecodeFailedMessageMiddlewareTest extends TestCase
 
         // 'async' is the original transport, 'failed' is the failure transport
         $locator = new InMemoryLocator(['async' => $serializer]);
-        $middleware = new DecodeFailedMessageMiddleware($locator);
+        $middleware = new DecodeFailedMessageMiddleware($locator, $failureTransportNames);
 
         $nextMiddleware = new class implements MiddlewareInterface {
             public ?Envelope $envelope = null;
@@ -113,12 +116,48 @@ class DecodeFailedMessageMiddlewareTest extends TestCase
         $this->assertNotNull($nextMiddleware->envelope->last(SentToFailureTransportStamp::class));
     }
 
-    public function testItRemovesTheFailureTransportStampOfARedispatchedFailure()
+    public function testItUsesTheSerializerOfTheReceivingTransportWhenTheMessageDoesNotComeFromAFailureTransport()
+    {
+        $serializer = $this->createMock(SerializerInterface::class);
+        $serializer->expects($this->once())
+            ->method('decode')
+            ->with(['body' => 'body', 'headers' => []])
+            ->willReturn(new Envelope(new DummyMessage('decoded')));
+
+        $asyncSerializer = $this->createMock(SerializerInterface::class);
+        $asyncSerializer->expects($this->never())->method('decode');
+
+        $middleware = new DecodeFailedMessageMiddleware(new InMemoryLocator(['interop' => $serializer, 'async' => $asyncSerializer]), ['failed']);
+
+        $nextMiddleware = new class implements MiddlewareInterface {
+            public ?Envelope $envelope = null;
+
+            public function handle(Envelope $envelope, StackInterface $stack): Envelope
+            {
+                return $this->envelope = $envelope;
+            }
+        };
+
+        $envelope = MessageDecodingFailedException::wrap(['body' => 'body', 'headers' => []], 'Could not decode.')
+            ->with(
+                new RedeliveryStamp(0),
+                new SentToFailureTransportStamp('async'),
+                new ReceivedStamp('interop'),
+            );
+
+        $middleware->handle($envelope, new StackMiddleware($nextMiddleware));
+
+        $this->assertInstanceOf(DummyMessage::class, $nextMiddleware->envelope?->getMessage());
+    }
+
+    #[TestWith([null])]
+    #[TestWith([['failed']])]
+    public function testItRemovesTheFailureTransportStampOfARedispatchedFailure(?array $failureTransportNames)
     {
         $serializer = $this->createStub(SerializerInterface::class);
         $serializer->method('decode')->willReturn(new Envelope(new DummyMessage('decoded')));
 
-        $middleware = new DecodeFailedMessageMiddleware(new InMemoryLocator(['async' => $serializer]));
+        $middleware = new DecodeFailedMessageMiddleware(new InMemoryLocator(['async' => $serializer]), $failureTransportNames);
 
         $nextMiddleware = new class implements MiddlewareInterface {
             public ?Envelope $envelope = null;

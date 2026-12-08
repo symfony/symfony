@@ -36,8 +36,12 @@ use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
  */
 final class DecodeFailedMessageMiddleware implements MiddlewareInterface
 {
+    /**
+     * @param string[]|null $failureTransportNames The names of the failure transports, or null to trust the SentToFailureTransportStamp of messages received from any transport
+     */
     public function __construct(
         private ContainerInterface $serializerLocator,
+        private ?array $failureTransportNames = null,
     ) {
     }
 
@@ -49,11 +53,16 @@ final class DecodeFailedMessageMiddleware implements MiddlewareInterface
             return $stack->next()->handle($envelope, $stack);
         }
 
-        // When retrying from the failure transport, use the original transport name
-        // so we can look up the correct serializer; fall back to the current ReceivedStamp.
-        $transportName = $envelope->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName()
-            ?? $envelope->last(ReceivedStamp::class)?->getTransportName()
-            ?? throw new LogicException('A ReceivedStamp is required to decode a serialized envelope message.');
+        $transportName = $envelope->last(ReceivedStamp::class)?->getTransportName();
+
+        // a failure received from a failure transport, or redispatched from it, is decoded by the serializer of its original transport
+        if (null === $transportName || null === $this->failureTransportNames || \in_array($transportName, $this->failureTransportNames, true)) {
+            $transportName = $envelope->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName() ?? $transportName;
+        }
+
+        if (null === $transportName) {
+            throw new LogicException('A ReceivedStamp is required to decode a serialized envelope message.');
+        }
 
         if (!$this->serializerLocator->has($transportName)) {
             throw new LogicException(\sprintf('No serializer is configured for the "%s" transport.', $transportName));

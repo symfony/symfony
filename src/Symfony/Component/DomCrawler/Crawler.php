@@ -418,6 +418,19 @@ class Crawler implements \Countable, \IteratorAggregate
         }
 
         $domNode = $this->getNode(0);
+        if (null !== $this->document
+            && \XML_ELEMENT_NODE === $domNode->nodeType
+            && preg_match('/\A(?:[a-zA-Z_][a-zA-Z0-9_-]*(?:[.#][a-zA-Z_][a-zA-Z0-9_-]*)?|[.#][a-zA-Z_][a-zA-Z0-9_-]*)\z/', $selector)
+        ) {
+            $xpath = $this->createCssSelectorConverter()->toXPath($selector, 'ancestor-or-self::');
+            $domxpath = $this->createDOMXPath($this->document, $this->findNamespacePrefixes($xpath));
+            if (false !== $matches = $domxpath->query($xpath.'[1]', $domNode, false)) {
+                $match = $matches->item(0);
+
+                return null === $match ? null : $this->createSubCrawler($match);
+            }
+        }
+
         $matching = $this->matchingNodes($selector, $this->rootNode($domNode));
 
         while (null !== $domNode && \XML_ELEMENT_NODE === $domNode->nodeType) {

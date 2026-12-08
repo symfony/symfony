@@ -1430,6 +1430,10 @@ class CrawlerTest extends TestCase
         $this->assertInstanceOf(Crawler::class, $lorem2);
         $this->assertSame('lorem2 ok', $lorem2->attr('class'));
 
+        $this->assertSame('newFoo ok', $foo->closest('.ok')->attr('class'));
+        $this->assertSame('newFoo ok', $foo->children()->closest('.ok')->attr('class'));
+        $this->assertSame('lorem1 ko', $foo->children()->closest('div')->attr('class'));
+
         $lorem3 = $foo->closest('.lorem3');
         $this->assertNull($lorem3);
 
@@ -1458,6 +1462,30 @@ class CrawlerTest extends TestCase
 
         $body = $foo->closest('body');
         $this->assertNull($body);
+    }
+
+    public function testClosestWithManyNamespacesInScopeInLinearTime()
+    {
+        $xml = '<feed';
+        for ($i = 0; $i < 3000; ++$i) {
+            $xml .= ' xmlns:n'.$i.'="urn:n'.$i.'"';
+        }
+        $xml .= '>'.str_repeat('<entry class="a"/>', 200).'</feed>';
+
+        $start = microtime(true);
+        (new \DOMDocument())->loadXML($xml);
+        $parsingTime = microtime(true) - $start;
+
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent($xml);
+        $entries = $crawler->children();
+
+        $start = microtime(true);
+        $this->assertSame(array_fill(0, 200, 'feed'), $entries->each(static fn ($entry) => $entry->closest('feed')->nodeName()));
+        $this->assertSame(array_fill(0, 200, 'entry'), $entries->each(static fn ($entry) => $entry->closest('.a')->nodeName()));
+        $filteringTime = microtime(true) - $start;
+
+        $this->assertLessThan(10 * $parsingTime + 1, $filteringTime);
     }
 
     public function testOuterHtml()

@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-08T08:51:11Z
+
+Since the cache is already static, what about making the translators static too? DomCrawler creates a converter per call, so each new selector still builds a full translator.
+
+```php
+$translator = self::$translators[$this->html] ??= self::createTranslator($this->html);
+```
+
+Here that also cuts `filter()` with unique selectors by about 24% (vs about 4% now), and the property no longer needs the `Translator|bool` trick. WDYT?

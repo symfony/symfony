@@ -51,6 +51,7 @@ use Symfony\Component\Validator\Tests\Constraints\Fixtures\ChildB;
 use Symfony\Component\Validator\Tests\Dummy\DummyGroupProvider;
 use Symfony\Component\Validator\Tests\Fixtures\Attribute\GroupProviderDto;
 use Symfony\Component\Validator\Tests\Fixtures\Attribute\GroupSequenceProviderCascadeChild;
+use Symfony\Component\Validator\Tests\Fixtures\Attribute\GroupSequenceProviderCascadeChildEntity;
 use Symfony\Component\Validator\Tests\Fixtures\Attribute\GroupSequenceProviderCascadeEntity;
 use Symfony\Component\Validator\Tests\Fixtures\CascadedChild;
 use Symfony\Component\Validator\Tests\Fixtures\CascadingEntity;
@@ -1277,6 +1278,20 @@ class RecursiveValidatorTest extends TestCase
         $validator = Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator();
 
         $entity = new GroupSequenceProviderCascadeEntity();
+        $entity->child = new GroupSequenceProviderCascadeChild();
+        $entity->child->a = 'too long';
+
+        $violations = $validator->validate($entity);
+
+        $this->assertCount(1, $violations);
+        $this->assertSame('child.a', $violations[0]->getPropertyPath());
+    }
+
+    public function testGroupSequenceProviderInheritedFromParentClassCanCascadeTheCurrentGroup()
+    {
+        $validator = Validation::createValidatorBuilder()->enableAttributeMapping()->getValidator();
+
+        $entity = new GroupSequenceProviderCascadeChildEntity();
         $entity->child = new GroupSequenceProviderCascadeChild();
         $entity->child->a = 'too long';
 

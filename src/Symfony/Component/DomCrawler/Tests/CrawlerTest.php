@@ -1317,6 +1317,30 @@ class CrawlerTest extends TestCase
         $this->assertFalse($items->eq(2)->matches('li:first-child'));
     }
 
+    public function testMatchWithManyNamespacesInScopeInLinearTime()
+    {
+        $xml = '<feed';
+        for ($i = 0; $i < 3000; ++$i) {
+            $xml .= ' xmlns:n'.$i.'="urn:n'.$i.'"';
+        }
+        $xml .= '>'.str_repeat('<entry class="a"/>', 200).'</feed>';
+
+        $start = microtime(true);
+        (new \DOMDocument())->loadXML($xml);
+        $parsingTime = microtime(true) - $start;
+
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent($xml);
+        $entries = $crawler->children();
+
+        $start = microtime(true);
+        $this->assertSame(array_fill(0, 200, true), $entries->each(static fn ($entry) => $entry->matches('entry')));
+        $this->assertSame(array_fill(0, 200, true), $entries->each(static fn ($entry) => $entry->matches('.a')));
+        $filteringTime = microtime(true) - $start;
+
+        $this->assertLessThan(10 * $parsingTime + 1, $filteringTime);
+    }
+
     public function testMatchAndChildrenWithNodeDetachedFromTheDocument()
     {
         $crawler = $this->createCrawler($this->getDoctype().'<html lang="en"><body><div id="foo"><span class="a"></span></div></body></html>');

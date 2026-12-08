@@ -1391,6 +1391,59 @@ class CrawlerTest extends TestCase
         $this->assertNull($body);
     }
 
+    public function testMatchesClosestAndChildrenWithNamespacesInScopeOfADetachedRoot()
+    {
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent('<r><c xmlns:a="urn:1"><a:b><a:d/></a:b></c></r>');
+        $crawler->registerNamespace('a', 'urn:2');
+
+        $c = $crawler->filterXPath('//c');
+        $b = $crawler->filterXPath('//*[local-name()="b"]');
+        $d = $crawler->filterXPath('//*[local-name()="d"]');
+        $c->getNode(0)->parentNode->removeChild($c->getNode(0));
+
+        $this->assertTrue($b->matches('a|b'));
+        $this->assertSame('a:b', $d->closest('a|b')->nodeName());
+        $this->assertSame(['a:b'], $c->children('a|b')->extract(['_name']));
+    }
+
+    public function testMatchesWithManuallyRegisteredNamespaceAndNamespacesDeclaredOnTheRootElement()
+    {
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent('<r xmlns:a="urn:1"><a:b/><c xmlns:a="urn:2"><a:b/></c></r>');
+        $crawler->registerNamespace('a', 'urn:2');
+
+        $b = $crawler->filterXPath('//*[local-name()="b"]');
+
+        $this->assertFalse($b->eq(0)->matches('a|b'));
+        $this->assertTrue($b->eq(1)->matches('a|b'));
+    }
+
+    public function testClosestWithManyNamespacesInScopeOfADetachedRootInLinearTime()
+    {
+        $xml = '<r><c';
+        for ($i = 0; $i < 4000; ++$i) {
+            $xml .= ' xmlns:n'.$i.'="urn:n'.$i.'"';
+        }
+        $xml .= '>'.str_repeat('<p/>', 100).'</c></r>';
+
+        $start = microtime(true);
+        (new \DOMDocument())->loadXML($xml);
+        $parsingTime = microtime(true) - $start;
+
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent($xml);
+        $paragraphs = $crawler->filterXPath('//p');
+        $c = $crawler->filterXPath('//c')->getNode(0);
+        $c->parentNode->removeChild($c);
+
+        $start = microtime(true);
+        $this->assertCount(100, array_filter($paragraphs->each(static fn ($p) => $p->closest('c'))));
+        $filteringTime = microtime(true) - $start;
+
+        $this->assertLessThan(10 * $parsingTime + 1, $filteringTime);
+    }
+
     public function testOuterHtml()
     {
         $html = <<<'HTML'

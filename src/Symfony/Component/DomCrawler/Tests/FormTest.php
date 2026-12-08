@@ -1177,6 +1177,41 @@ class FormTest extends TestCase
         $this->assertEquals(['example' => ''], $form->getPhpValues());
     }
 
+    public function testFormWithManyNamespacesInScopeInLinearTime()
+    {
+        $xml = '<html';
+        for ($i = 0; $i < 4000; ++$i) {
+            $xml .= ' xmlns:n'.$i.'="urn:n'.$i.'"';
+        }
+        $xml .= '><form>';
+        for ($i = 0; $i < 50; ++$i) {
+            $xml .= '<label>Text '.$i.'<input name="text'.$i.'"/></label><select name="choice'.$i.'"><option>a</option><option>b</option></select>';
+        }
+        $xml .= '</form></html>';
+
+        $start = microtime(true);
+        $dom = new \DOMDocument();
+        $dom->loadXML($xml);
+        $parsingTime = microtime(true) - $start;
+
+        $start = microtime(true);
+        $form = new Form($dom->getElementsByTagName('form')->item(0), 'http://example.com');
+        $labels = $options = [];
+        foreach ($form->all() as $name => $field) {
+            $labels[$name] = $field->getLabel()?->textContent;
+            if ($field instanceof ChoiceFormField) {
+                $options[$name] = $field->availableOptionValues();
+            }
+        }
+        $filteringTime = microtime(true) - $start;
+
+        $this->assertCount(100, $labels);
+        $this->assertSame('Text 49', $labels['text49']);
+        $this->assertNull($labels['choice49']);
+        $this->assertSame(['a', 'b'], $options['choice49']);
+        $this->assertLessThan(10 * $parsingTime + 1, $filteringTime);
+    }
+
     public function testGetReturnTypes()
     {
         $dom = new \DOMDocument();

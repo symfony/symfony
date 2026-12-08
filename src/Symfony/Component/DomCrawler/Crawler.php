@@ -1312,9 +1312,21 @@ class Crawler implements \Countable, \IteratorAggregate
 
         $converter = $this->createCssSelectorConverter();
         $xpath = $converter->toXPath($selector);
-        $domxpath = $this->createDOMXPath($this->document, $this->findNamespacePrefixes($xpath));
+        $prefixes = $this->findNamespacePrefixes($xpath);
+        $namespaces = [];
 
-        return iterator_to_array($domxpath->query($xpath, $root), false);
+        // a document has no namespace in scope, but lookupNamespaceURI() looks them up on its root element
+        if (!$root instanceof \DOMDocument) {
+            foreach ($prefixes as $prefix) {
+                if (null !== $namespace = $root->lookupNamespaceURI($prefix)) {
+                    $namespaces[$prefix] = $namespace;
+                }
+            }
+        }
+
+        $domxpath = $this->createDOMXPath($this->document, $prefixes, $namespaces);
+
+        return iterator_to_array($domxpath->query($xpath, $root, false), false);
     }
 
     /**

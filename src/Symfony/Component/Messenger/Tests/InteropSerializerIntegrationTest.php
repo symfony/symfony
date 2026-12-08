@@ -20,10 +20,12 @@ use Symfony\Component\Messenger\EventListener\SendFailedMessageForRetryListener;
 use Symfony\Component\Messenger\EventListener\SendFailedMessageToFailureTransportListener;
 use Symfony\Component\Messenger\EventListener\StopWorkerOnIdleListener;
 use Symfony\Component\Messenger\EventListener\StopWorkerOnMessageLimitListener;
+use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Handler\HandlerDescriptor;
 use Symfony\Component\Messenger\Handler\HandlersLocator;
 use Symfony\Component\Messenger\MessageBus;
 use Symfony\Component\Messenger\Middleware\AddBusNameStampMiddleware;
+use Symfony\Component\Messenger\Middleware\DecodeFailedMessageMiddleware;
 use Symfony\Component\Messenger\Middleware\FailedMessageProcessingMiddleware;
 use Symfony\Component\Messenger\Middleware\FlowContextMiddleware;
 use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
@@ -33,6 +35,7 @@ use Symfony\Component\Messenger\RoutableMessageBus;
 use Symfony\Component\Messenger\Stamp\CorrelationStamp;
 use Symfony\Component\Messenger\Stamp\ErrorDetailsStamp;
 use Symfony\Component\Messenger\Stamp\MessageIdStamp;
+use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 use Symfony\Component\Messenger\Tests\Fixtures\DummyMessage;
@@ -42,6 +45,7 @@ use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
 use Symfony\Component\Messenger\Transport\Sender\SendersLocator;
 use Symfony\Component\Messenger\Transport\Serialization\InteropSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\Serializer;
+use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 use Symfony\Component\Messenger\Worker;
 
 class InteropSerializerIntegrationTest extends TestCase
@@ -132,6 +136,34 @@ class InteropSerializerIntegrationTest extends TestCase
 
         $this->assertEquals([$message, $message, $message, $message], $this->attempts, 'The handler of the original transport runs for the messages of the failure transport.');
         $this->assertSame([], $failureTransport->all());
+    }
+
+    public function testTheOriginalTransportOfAFailureIsTrustedOnlyFromAFailureTransport()
+    {
+        $serializer = new InteropSerializer(Serializer::create());
+        $internalSerializer = $this->createMock(SerializerInterface::class);
+        $internalSerializer->expects($this->never())->method('decode');
+
+        $bus = new MessageBus([
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['orders' => static fn () => $serializer, 'internal' => static fn () => $internalSerializer]), ['failed']),
+            new FailedMessageProcessingMiddleware(['failed']),
+            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [
+                new HandlerDescriptor(function () { $this->attempts[] = 'orders'; }, ['from_transport' => 'orders']),
+                new HandlerDescriptor(function () { $this->attempts[] = 'internal'; }, ['from_transport' => 'internal']),
+            ]])),
+        ]);
+
+        // the sender of a message can write the headers of a retry from a failure transport
+        $encoded = $serializer->encode(new Envelope(new DummyMessage('Hello')));
+        $encoded['headers']['X-Message-Stamp-'.RedeliveryStamp::class] = json_encode([['retryCount' => 0]]);
+        $encoded['headers']['X-Message-Stamp-'.SentToFailureTransportStamp::class] = json_encode([['originalReceiverName' => 'internal']]);
+
+        $bus->dispatch($serializer->decode($encoded)->with(new ReceivedStamp('orders')));
+
+        $this->assertSame(['orders'], $this->attempts);
+
+        $this->expectException(MessageDecodingFailedException::class);
+        $bus->dispatch($serializer->decode(['body' => 'not JSON'] + $encoded)->with(new ReceivedStamp('orders')));
     }
 
     public function testAppConsumesAMessageRelayedByTheOutboxOfAnotherApp()

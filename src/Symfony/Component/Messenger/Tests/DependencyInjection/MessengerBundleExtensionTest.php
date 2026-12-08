@@ -466,6 +466,20 @@ class MessengerBundleExtensionTest extends TestCase
         ], $container->getDefinition('console.command.messenger_debug')->getArgument(4));
     }
 
+    public function testTheOriginalTransportOfAFailureIsTrustedOnlyFromAFailureTransport()
+    {
+        $container = $this->createContainerFromFile('messenger_multiple_failure_transports_global');
+        $failureTransportNames = ['failure_transport_global', 'failure_transport_1', 'failure_transport_3'];
+
+        $this->assertSame($failureTransportNames, $container->getDefinition('messenger.middleware.failed_message_processing_middleware')->getArgument(0));
+        $this->assertSame($failureTransportNames, $container->getDefinition('messenger.middleware.decode_failed_message_middleware')->getArgument(1));
+
+        $container = $this->createContainerFromFile('messenger');
+
+        $this->assertSame([], $container->getDefinition('messenger.middleware.failed_message_processing_middleware')->getArgument(0));
+        $this->assertSame([], $container->getDefinition('messenger.middleware.decode_failed_message_middleware')->getArgument(1));
+    }
+
     public function testMessengerTransports()
     {
         $container = $this->createContainerFromFile('messenger_transports');

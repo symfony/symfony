@@ -40,6 +40,7 @@ class ConfigurationTest extends TestCase
                         'ajax_replace' => false,
                     ],
                     'excluded_ajax_paths' => '^/((index|app(_[\w]+)?)\.php/)?_wdt',
+                    'csp_unsafe_inline_fallback' => true,
                 ],
             ],
             [
@@ -51,6 +52,7 @@ class ConfigurationTest extends TestCase
                         'ajax_replace' => false,
                     ],
                     'excluded_ajax_paths' => '^/((index|app(_[\w]+)?)\.php/)?_wdt',
+                    'csp_unsafe_inline_fallback' => true,
                 ],
             ],
             [
@@ -62,6 +64,19 @@ class ConfigurationTest extends TestCase
                         'ajax_replace' => false,
                     ],
                     'excluded_ajax_paths' => 'test',
+                    'csp_unsafe_inline_fallback' => true,
+                ],
+            ],
+            [
+                'options' => ['csp_unsafe_inline_fallback' => false],
+                'expectedResult' => [
+                    'intercept_redirects' => false,
+                    'toolbar' => [
+                        'enabled' => false,
+                        'ajax_replace' => false,
+                    ],
+                    'excluded_ajax_paths' => '^/((index|app(_[\w]+)?)\.php/)?_wdt',
+                    'csp_unsafe_inline_fallback' => false,
                 ],
             ],
             [
@@ -73,6 +88,7 @@ class ConfigurationTest extends TestCase
                         'ajax_replace' => true,
                     ],
                     'excluded_ajax_paths' => '^/((index|app(_[\w]+)?)\.php/)?_wdt',
+                    'csp_unsafe_inline_fallback' => true,
                 ],
             ],
         ];
@@ -100,6 +116,7 @@ class ConfigurationTest extends TestCase
                         'ajax_replace' => false,
                     ],
                     'excluded_ajax_paths' => '^/((index|app(_[\w]+)?)\.php/)?_wdt',
+                    'csp_unsafe_inline_fallback' => true,
                 ],
             ],
             [
@@ -111,6 +128,7 @@ class ConfigurationTest extends TestCase
                         'ajax_replace' => false,
                     ],
                     'excluded_ajax_paths' => '^/((index|app(_[\w]+)?)\.php/)?_wdt',
+                    'csp_unsafe_inline_fallback' => true,
                 ],
             ],
         ];

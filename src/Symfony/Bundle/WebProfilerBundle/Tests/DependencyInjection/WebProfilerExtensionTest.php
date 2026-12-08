@@ -112,6 +112,21 @@ class WebProfilerExtensionTest extends TestCase
         ];
     }
 
+    #[DataProvider('getCspUnsafeInlineFallbackConfig')]
+    public function testCspUnsafeInlineFallbackConfig(array $config, bool $expected)
+    {
+        $extension = new WebProfilerExtension();
+        $extension->load([$config], $this->container);
+
+        $this->assertSame($expected, $this->container->getDefinition('web_profiler.csp.handler')->getArgument(1));
+    }
+
+    public static function getCspUnsafeInlineFallbackConfig(): iterable
+    {
+        yield 'default' => [[], true];
+        yield 'disabled' => [['csp_unsafe_inline_fallback' => false], false];
+    }
+
     #[DataProvider('getToolbarConfig')]
     public function testToolbarConfig(bool $toolbarEnabled, bool $listenerInjected, bool $listenerEnabled)
     {

@@ -190,6 +190,49 @@ class ContentSecurityPolicyHandlerTest extends TestCase
         ];
     }
 
+    #[DataProvider('provideResponsesWithoutUnsafeInlineFallback')]
+    public function testOnKernelResponseWithoutUnsafeInlineFallback(Response $response, array $expectedCsp)
+    {
+        $cspHandler = new ContentSecurityPolicyHandler($this->mockNonceGenerator('profiler-nonce'), false);
+
+        $cspHandler->updateResponseHeaders(self::createRequest(), $response);
+
+        foreach ($expectedCsp as $header => $value) {
+            $this->assertSame($value, $response->headers->get($header), $header);
+        }
+    }
+
+    public static function provideResponsesWithoutUnsafeInlineFallback(): iterable
+    {
+        yield 'nonce added to the sources' => [
+            self::createResponse(['Content-Security-Policy' => "script-src 'self'; style-src 'self'"]),
+            ['Content-Security-Policy' => "script-src 'self' 'nonce-profiler-nonce'; style-src 'self' 'nonce-profiler-nonce'"],
+        ];
+        yield 'directives created from default-src' => [
+            self::createResponse(['Content-Security-Policy' => "default-src 'self' domain.com", 'Content-Security-Policy-Report-Only' => "default-src 'self' domain-report-only.com"]),
+            [
+                'Content-Security-Policy' => "default-src 'self' domain.com; script-src 'self' domain.com 'nonce-profiler-nonce'; style-src 'self' domain.com 'nonce-profiler-nonce'",
+                'Content-Security-Policy-Report-Only' => "default-src 'self' domain-report-only.com; script-src 'self' domain-report-only.com 'nonce-profiler-nonce'; style-src 'self' domain-report-only.com 'nonce-profiler-nonce'",
+            ],
+        ];
+        yield "directives created from default-src 'none'" => [
+            self::createResponse(['Content-Security-Policy' => "default-src 'none'"]),
+            ['Content-Security-Policy' => "default-src 'none'; script-src 'nonce-profiler-nonce'; style-src 'nonce-profiler-nonce'"],
+        ];
+        yield 'element directives' => [
+            self::createResponse(['Content-Security-Policy' => "script-src 'self' 'unsafe-inline'; script-src-elem 'self'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'"]),
+            ['Content-Security-Policy' => "script-src 'self' 'unsafe-inline'; script-src-elem 'self' 'nonce-profiler-nonce'; style-src 'self' 'unsafe-inline'; style-src-elem 'self' 'nonce-profiler-nonce'"],
+        ];
+        yield "'unsafe-inline' of the application kept next to its hash" => [
+            self::createResponse(['Content-Security-Policy' => "script-src 'self' 'unsafe-inline' 'sha384-LALALALALAAL'"]),
+            ['Content-Security-Policy' => "script-src 'self' 'unsafe-inline' 'sha384-LALALALALAAL' 'nonce-profiler-nonce'"],
+        ];
+        yield 'inline sources allowed by the application left untouched' => [
+            self::createResponse(['Content-Security-Policy' => "script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'"]),
+            ['Content-Security-Policy' => "script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'"],
+        ];
+    }
+
     private static function createRequest(array $headers = [])
     {
         $request = new Request();

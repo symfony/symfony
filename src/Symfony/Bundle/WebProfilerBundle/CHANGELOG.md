@@ -5,6 +5,8 @@ CHANGELOG
 ---
 
  * Show the type extensions applied to each form in the Form panel
+ * Add the `csp_unsafe_inline_fallback` option; set it to `false` to stop adding `'unsafe-inline'` next to the nonces
+   the profiler adds to the Content-Security-Policy header
 
 8.2
 ---

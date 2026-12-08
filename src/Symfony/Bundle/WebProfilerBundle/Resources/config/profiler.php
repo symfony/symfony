@@ -56,6 +56,7 @@ return static function (ContainerConfigurator $container) {
         ->set('web_profiler.csp.handler', ContentSecurityPolicyHandler::class)
             ->args([
                 inline_service(NonceGenerator::class),
+                abstract_arg('whether to add \'unsafe-inline\' next to the nonces, for the browsers that do not support nonces'),
             ])
             ->tag('kernel.reset', ['method' => 'reset'])
 

@@ -66,6 +66,17 @@ class ParserTest extends TestCase
         $this->assertEquals($value, $selector->getSpecificity()->getValue());
     }
 
+    public function testParseLongChainOfPseudoClasses()
+    {
+        $parser = new Parser();
+        $start = microtime(true);
+        $selectors = $parser->parse('a'.str_repeat(':b:scope', 2000));
+
+        $this->assertLessThan(1, microtime(true) - $start);
+        $this->assertCount(1, $selectors);
+        $this->assertSame(40001, $selectors[0]->getSpecificity()->getValue());
+    }
+
     /** @dataProvider getParseSeriesTestData */
     public function testParseSeries($series, $a, $b)
     {
@@ -152,6 +163,8 @@ class ParserTest extends TestCase
             [':scope', ['Pseudo[Element[*]:scope]']],
             ['foo bar, :scope > div', ['CombinedSelector[Element[foo] <followed> Element[bar]]', 'CombinedSelector[Pseudo[Element[*]:scope] > Element[div]]']],
             ['foo bar,:scope > div', ['CombinedSelector[Element[foo] <followed> Element[bar]]', 'CombinedSelector[Pseudo[Element[*]:scope] > Element[div]]']],
+            [':SCOPE > foo', ['CombinedSelector[Pseudo[Element[*]:scope] > Element[foo]]']],
+            ['foo:scope:hover:scope', ['Pseudo[Pseudo[Pseudo[Element[foo]:scope]:hover]:scope]']],
         ];
     }
 
@@ -183,6 +196,8 @@ class ParserTest extends TestCase
             [':contains("foo', SyntaxErrorException::unclosedString(10)->getMessage()],
             ['foo!', SyntaxErrorException::unexpectedToken('selector', new Token(Token::TYPE_DELIMITER, '!', 3))->getMessage()],
             [':scope > div :scope header', SyntaxErrorException::notAtTheStartOfASelector('scope')->getMessage()],
+            ['div > :SCOPE', SyntaxErrorException::notAtTheStartOfASelector('scope')->getMessage()],
+            ['div *:scope', SyntaxErrorException::notAtTheStartOfASelector('scope')->getMessage()],
         ];
     }
 

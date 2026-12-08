@@ -13,6 +13,8 @@ namespace Symfony\Component\Security\Http\Tests\Authenticator;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\Security\Core\Authentication\Token\PreAuthenticatedToken;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\User\InMemoryUser;
@@ -36,6 +38,34 @@ class RemoteUserAuthenticatorTest extends TestCase
         $authenticator = new RemoteUserAuthenticator(new InMemoryUserProvider(), new TokenStorage(), 'main');
 
         $this->assertFalse($authenticator->supports($this->createRequest([])));
+    }
+
+    public function testSupportNoUserClearsTokenLoadedLaterFromSession()
+    {
+        $tokenStorage = new TokenStorage();
+        $authenticator = new RemoteUserAuthenticator(new InMemoryUserProvider(), $tokenStorage, 'main');
+
+        $request = $this->createRequest([]);
+        $request->setSession(new Session(new MockArraySessionStorage()));
+        $request->cookies->set($request->getSession()->getName(), 'session-id');
+
+        $this->assertNull($authenticator->supports($request));
+
+        $tokenStorage->setToken(new PreAuthenticatedToken(new InMemoryUser('username', null), 'main'));
+        $this->assertFalse($authenticator->supports($request));
+        $this->assertNull($tokenStorage->getToken());
+    }
+
+    public function testSupportNoUserWhenAnotherPreAuthenticatedUserIsFound()
+    {
+        $authenticator = new RemoteUserAuthenticator(new InMemoryUserProvider(), new TokenStorage(), 'main');
+
+        $request = $this->createRequest([]);
+        $request->setSession(new Session(new MockArraySessionStorage()));
+        $request->cookies->set($request->getSession()->getName(), 'session-id');
+        $request->attributes->set('_pre_authenticated_username', 'username');
+
+        $this->assertFalse($authenticator->supports($request));
     }
 
     public function testSupportTokenStorageWithToken()

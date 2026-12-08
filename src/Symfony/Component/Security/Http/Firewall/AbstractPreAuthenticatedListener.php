@@ -66,7 +66,8 @@ abstract class AbstractPreAuthenticatedListener extends AbstractListener
         } catch (BadCredentialsException $e) {
             $this->clearToken($e);
 
-            return false;
+            // lazy firewalls call this method before loading the token from the session, so let authenticate() clear it
+            return $request->hasPreviousSession() ? null : false;
         }
 
         return true;
@@ -79,7 +80,13 @@ abstract class AbstractPreAuthenticatedListener extends AbstractListener
     {
         $request = $event->getRequest();
 
-        [$user, $credentials] = $request->attributes->get('_pre_authenticated_data');
+        try {
+            [$user, $credentials] = $request->attributes->get('_pre_authenticated_data') ?? $this->getPreAuthenticatedData($request);
+        } catch (BadCredentialsException $e) {
+            $this->clearToken($e);
+
+            return;
+        }
         $request->attributes->remove('_pre_authenticated_data');
 
         if (null !== $this->logger) {

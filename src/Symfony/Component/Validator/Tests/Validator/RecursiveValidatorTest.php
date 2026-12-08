@@ -108,7 +108,7 @@ class RecursiveValidatorTest extends TestCase
         return $this->validator->validatePropertyValue($object, $propertyName, $value, $groups);
     }
 
-    public function testAllUsesUpdatedConstraintGroupsForEachElement(): void
+    public function testAllUsesUpdatedConstraintGroupsForEachElement()
     {
         $type = new Type('int');
         $translator = $this->createMock(TranslatorInterface::class);
@@ -1429,10 +1429,10 @@ class RecursiveValidatorTest extends TestCase
         $entity->reference = new Reference();
 
         $entityCallbackCalls = 0;
-        $entityCallback = function () use (&$entityCallbackCalls) {
+        $entityCallback = static function () use (&$entityCallbackCalls) {
             ++$entityCallbackCalls;
         };
-        $referenceCallback = function ($value, ExecutionContextInterface $context) {
+        $referenceCallback = static function ($value, ExecutionContextInterface $context) {
             $context->addViolation('Violation in Group 1');
         };
 
@@ -1465,7 +1465,7 @@ class RecursiveValidatorTest extends TestCase
         $entity->reference = new Reference();
         $entity->reference->value = new CascadedChild();
 
-        $callback = function ($value, ExecutionContextInterface $context) {
+        $callback = static function ($value, ExecutionContextInterface $context) {
             $context->addViolation('Violation in Group 1');
         };
 

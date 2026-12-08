@@ -6,6 +6,7 @@ CHANGELOG
 
  * Add `ReleasableReceiverInterface` to let the worker give back to the transport the messages it fetched but did not start handling when it stops
  * Add the `consumable` option of transports to leave a transport that another application consumes out of `messenger:consume`
+ * Add an `$offset` argument to `FailedMessageRepository::all()`
 
 8.2
 ---

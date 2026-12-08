@@ -12,6 +12,7 @@
 namespace Symfony\Component\HtmlSanitizer\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
@@ -284,6 +285,33 @@ class HtmlSanitizerCustomTest extends TestCase
         ;
 
         $this->assertNotEmpty($this->sanitize($config, str_repeat('<div>T', 10000)));
+    }
+
+    #[RunInSeparateProcess]
+    public function testSanitizeDeeplyNestedHtml()
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->blockElement('span')
+            ->withMaxInputLength(-1)
+        ;
+
+        $this->assertSame('Lorem', $this->sanitize($config, str_repeat('<span>', 40000).'Lorem'));
+    }
+
+    public function testSanitizeKeepsNestedSvgAndMathMlElements()
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->allowElement('p')
+            ->allowElement('svg')
+            ->allowElement('circle')
+            ->allowElement('math')
+            ->allowElement('mi')
+        ;
+
+        $this->assertSame(
+            '<p><svg><circle></circle></svg><math><mi>x</mi></math></p>',
+            $this->sanitize($config, '<p><svg><circle></circle></svg><math><mi>x</mi></math></p>')
+        );
     }
 
     public function testSanitizeNullByte()

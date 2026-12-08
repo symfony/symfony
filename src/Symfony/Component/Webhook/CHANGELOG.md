@@ -1,6 +1,13 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `WebhookReceivedEvent` and `WebhookRejectedEvent`, dispatched by the webhook controller when a delivery is accepted or rejected
+ * Add `WebhookDeliveryStamp` to the `ConsumeRemoteEventMessage` messages dispatched by the webhook controller, to identify the delivery they come from
+ * Add `InboundWebhookDataCollector` and a profiler panel for inbound webhook deliveries and the consumer results of their remote events
+
 8.2
 ---
 

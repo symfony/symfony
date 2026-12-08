@@ -90,6 +90,7 @@ return static function (ContainerConfigurator $container) {
             ->args([
                 abstract_arg('user defined parsers'),
                 abstract_arg('message bus'),
+                service('event_dispatcher')->nullOnInvalid(),
             ])
 
         ->set('webhook.transport.traceable', TraceableTransport::class)

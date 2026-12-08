@@ -18,6 +18,7 @@ return static function (ContainerConfigurator $container) {
         ->set('remote_event.messenger.handler', ConsumeRemoteEventHandler::class)
             ->args([
                 tagged_locator('remote_event.consumer', 'consumer'),
+                service('event_dispatcher')->nullOnInvalid(),
             ])
             ->tag('messenger.message_handler')
     ;

@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add an "Inbound Webhooks" panel for inbound webhook deliveries
+
 8.2
 ---
 

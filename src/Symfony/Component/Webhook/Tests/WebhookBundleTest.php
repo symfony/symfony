@@ -25,9 +25,13 @@ use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Messenger\MessengerBundle;
+use Symfony\Component\RemoteEvent\Messenger\RemoteEventConsumedEvent;
+use Symfony\Component\RemoteEvent\Messenger\RemoteEventUnhandledEvent;
 use Symfony\Component\RemoteEvent\RemoteEvent;
 use Symfony\Component\Webhook\Client\RequestParser;
 use Symfony\Component\Webhook\Client\RequestParserInterface;
+use Symfony\Component\Webhook\Event\WebhookReceivedEvent;
+use Symfony\Component\Webhook\Event\WebhookRejectedEvent;
 use Symfony\Component\Webhook\Exception\InvalidArgumentException;
 use Symfony\Component\Webhook\Messenger\SendWebhookMessage;
 use Symfony\Component\Webhook\Subscriber;
@@ -157,6 +161,29 @@ class WebhookBundleTest extends TestCase
         $this->assertTrue($container->hasDefinition('webhook.transport'));
         $this->assertFalse($container->hasDefinition('webhook.transport.traceable'));
         $this->assertFalse($container->hasDefinition('webhook.test.request_factory'));
+    }
+
+    public function testTheDataCollectorIsOnlyRegisteredWithTheProfiler()
+    {
+        $container = new ContainerBuilder();
+        new WebhookBundle()->getContainerExtension()->load([[]], $container);
+        new RemoveMissingDependenciesPass()->process($container);
+
+        $this->assertFalse($container->hasDefinition('webhook.inbound_data_collector'));
+
+        $container = new ContainerBuilder();
+        $container->register('profiler', \stdClass::class);
+        new WebhookBundle()->getContainerExtension()->load([[]], $container);
+        new RemoveMissingDependenciesPass()->process($container);
+
+        $this->assertTrue($container->hasDefinition('webhook.inbound_data_collector'));
+        $this->assertSame([['template' => '@WebProfiler/Collector/inbound_webhook.html.twig', 'id' => 'inbound_webhook']], $container->getDefinition('webhook.inbound_data_collector')->getTag('data_collector'));
+        $this->assertSame([
+            ['event' => WebhookReceivedEvent::class, 'method' => 'onReceived'],
+            ['event' => WebhookRejectedEvent::class, 'method' => 'onRejected'],
+            ['event' => RemoteEventConsumedEvent::class, 'method' => 'onConsumed'],
+            ['event' => RemoteEventUnhandledEvent::class, 'method' => 'onUnhandled'],
+        ], $container->getDefinition('webhook.inbound_data_collector')->getTag('kernel.event_listener'));
     }
 
     public function testTheRequestParserIsAutowiredByTarget()

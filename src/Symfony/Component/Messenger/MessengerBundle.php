@@ -632,6 +632,10 @@ class MessengerBundle extends AbstractBundle
         $failureTransportsByName = [];
         foreach ($config['transports'] as $name => $transport) {
             if ($transport['failure_transport']) {
+                if (str_starts_with($transport['failure_transport'], 'messenger.transport.') && isset($config['transports'][$failureTransport = substr($transport['failure_transport'], 20)])) {
+                    $transport['failure_transport'] = $config['transports'][$name]['failure_transport'] = $failureTransport;
+                }
+
                 $failureTransports[] = $transport['failure_transport'];
                 $failureTransportsByName[$name] = $transport['failure_transport'];
             } elseif ($config['failure_transport']) {

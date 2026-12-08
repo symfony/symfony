@@ -480,6 +480,21 @@ class MessengerBundleExtensionTest extends TestCase
         $this->assertSame([], $container->getDefinition('messenger.middleware.decode_failed_message_middleware')->getArgument(1));
     }
 
+    public function testMessengerFailureTransportGivenAsServiceId()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('messenger', [
+                'transports' => [
+                    'orders' => ['dsn' => 'in-memory://', 'failure_transport' => 'messenger.transport.failed'],
+                    'failed' => 'in-memory://',
+                ],
+            ]);
+        });
+
+        $this->assertSame([['alias' => 'failed', 'is_failure_transport' => true, 'priority' => 0]], $container->getDefinition('messenger.transport.failed')->getTag('messenger.receiver'));
+        $this->assertSame(['orders' => 'failed'], $container->getDefinition('messenger.failure.send_failed_message_to_failure_transport_listener')->getArgument(2));
+    }
+
     public function testMessengerTransports()
     {
         $container = $this->createContainerFromFile('messenger_transports');

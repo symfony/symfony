@@ -643,6 +643,8 @@ class PhpStanExtractorTest extends TestCase
             ['b', [new LegacyType(LegacyType::BUILTIN_TYPE_FLOAT, true)]],
             ['c', [new LegacyType(LegacyType::BUILTIN_TYPE_FLOAT)]],
             ['d', [new LegacyType(LegacyType::BUILTIN_TYPE_ARRAY, false, null, true, new LegacyType(LegacyType::BUILTIN_TYPE_INT), new LegacyType(LegacyType::BUILTIN_TYPE_FLOAT))]],
+            ['e', [new LegacyType(LegacyType::BUILTIN_TYPE_FLOAT)]],
+            ['f', [new LegacyType(LegacyType::BUILTIN_TYPE_FLOAT, true)]],
         ];
     }
 

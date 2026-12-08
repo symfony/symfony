@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-08T08:54:07Z
+
+I pushed `false` as third argument of `query()`, like #68961 did for `filterXPath()`. Without it, PHP collects all the namespaces in scope of the node on each call, and that's quadratic. With 16k `xmlns:*` declarations on the root element, 10 calls to `closest('.x')` took 4.4s, vs 7ms before this PR.
+
+I also added a test for the nearest match. The current tests still passed with `[last()]` instead of `[1]`.

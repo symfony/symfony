@@ -332,6 +332,10 @@ class UnsupportedSchemeException extends LogicException
             'class' => Bridge\Threads\ThreadsTransportFactory::class,
             'package' => 'symfony/threads-notifier',
         ],
+        'trello' => [
+            'class' => Bridge\Trello\TrelloTransportFactory::class,
+            'package' => 'symfony/trello-notifier',
+        ],
         'turbosms' => [
             'class' => Bridge\TurboSms\TurboSmsTransportFactory::class,
             'package' => 'symfony/turbo-sms-notifier',

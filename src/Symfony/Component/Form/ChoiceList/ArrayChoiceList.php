@@ -54,8 +54,22 @@ class ArrayChoiceList implements ChoiceListInterface
             $choices = iterator_to_array($choices);
         }
 
-        if (null === $value && $this->castableToString($choices)) {
-            $value = static fn ($choice) => false === $choice ? '0' : (string) $choice;
+        if (null === $value) {
+            $scalarChoices = [];
+            if ($this->castableToString($choices, $scalarChoices)) {
+                $value = static fn ($choice) => false === $choice ? '0' : (string) $choice;
+                if (self::class === static::class) {
+                    $this->valueCallback = $value;
+                    $originalKeys = $structure = [];
+                    self::flattenScalarKeys($choices, $originalKeys, $structure);
+                    $this->choices = $scalarChoices;
+                    $this->originalKeys = $originalKeys;
+                    $this->structuredValues = $structure;
+
+                    return;
+                }
+            }
+            unset($scalarChoices);
         }
 
         if (null !== $value) {
@@ -178,6 +192,21 @@ class ArrayChoiceList implements ChoiceListInterface
         }
     }
 
+    private static function flattenScalarKeys(array $choices, array &$keys, ?array &$structure): void
+    {
+        foreach ($choices as $key => $choice) {
+            if (\is_array($choice)) {
+                self::flattenScalarKeys($choice, $keys, $structure[$key]);
+
+                continue;
+            }
+
+            $value = false === $choice ? '0' : (string) $choice;
+            $keys[$value] = $key;
+            $structure[$key] = $value;
+        }
+    }
+
     /**
      * Checks whether the given choices can be cast to strings without
      * generating duplicates.
@@ -197,14 +226,13 @@ class ArrayChoiceList implements ChoiceListInterface
                 return false;
             }
 
-            // prevent having false casted to the empty string by isset()
-            $choice = false === $choice ? '0' : (string) $choice;
+            $value = false === $choice ? '0' : (string) $choice;
 
-            if (isset($cache[$choice])) {
+            if (isset($cache[$value])) {
                 return false;
             }
 
-            $cache[$choice] = true;
+            $cache[$value] = $choice;
         }
 
         return true;

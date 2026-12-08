@@ -14,6 +14,7 @@ namespace Symfony\Component\Messenger\Tests;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Cache\CacheItemInterface;
 use Psr\Cache\CacheItemPoolInterface;
@@ -78,7 +79,9 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 class FailureIntegrationTest extends TestCase
 {
-    public function testRequeueMechanism()
+    #[TestWith([null])]
+    #[TestWith([['the_failure_transport']])]
+    public function testRequeueMechanism(?array $failureTransportNames)
     {
         $transport1 = new DummyFailureTestSenderAndReceiver();
         $transport2 = new DummyFailureTestSenderAndReceiver();
@@ -131,7 +134,7 @@ class FailureIntegrationTest extends TestCase
 
         $dispatcher = new EventDispatcher();
         $bus = new MessageBus([
-            new FailedMessageProcessingMiddleware(),
+            new FailedMessageProcessingMiddleware($failureTransportNames),
             new SendMessageMiddleware($senderLocator),
             new HandleMessageMiddleware($handlerLocator),
         ]);
@@ -256,7 +259,9 @@ class FailureIntegrationTest extends TestCase
         $this->assertSame([], $failureTransport->getMessagesWaitingToBeReceived());
     }
 
-    public function testMultipleFailedTransportsWithoutGlobalFailureTransport()
+    #[TestWith([null])]
+    #[TestWith([['the_failure_transport1', 'the_failure_transport2']])]
+    public function testMultipleFailedTransportsWithoutGlobalFailureTransport(?array $failureTransportNames)
     {
         $transport1 = new DummyFailureTestSenderAndReceiver();
         $transport2 = new DummyFailureTestSenderAndReceiver();
@@ -302,7 +307,7 @@ class FailureIntegrationTest extends TestCase
 
         $dispatcher = new EventDispatcher();
         $bus = new MessageBus([
-            new FailedMessageProcessingMiddleware(),
+            new FailedMessageProcessingMiddleware($failureTransportNames),
             new SendMessageMiddleware($senderLocator),
             new HandleMessageMiddleware($handlerLocator),
         ]);

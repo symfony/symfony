@@ -639,6 +639,11 @@ class MessengerBundle extends AbstractBundle
             }
         }
 
+        $container->getDefinition('messenger.middleware.failed_message_processing_middleware')
+            ->replaceArgument(0, array_values(array_unique($failureTransports)));
+        $container->getDefinition('messenger.middleware.decode_failed_message_middleware')
+            ->replaceArgument(1, array_values(array_unique($failureTransports)));
+
         // a transport that signs every message refuses the messages signed as unverified, unless it is a failure transport:
         // its failure transport and its outbox must sign every message too, or the messages they hand back would not be verified anymore
         foreach ($config['transports'] as $name => $transport) {

@@ -20,10 +20,22 @@ use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
  */
 class FailedMessageProcessingMiddleware implements MiddlewareInterface
 {
+    private ?array $failureTransportNames = null;
+
+    /**
+     * @param string[]|null $failureTransportNames The names of the failure transports, or null to trust the SentToFailureTransportStamp of messages received from any transport
+     */
+    public function __construct(?array $failureTransportNames = null)
+    {
+        $this->failureTransportNames = $failureTransportNames;
+    }
+
     public function handle(Envelope $envelope, StackInterface $stack): Envelope
     {
-        // look for "received" messages decorated with the SentToFailureTransportStamp
-        if ($envelope->last(ReceivedStamp::class) && $sentToFailureStamp = $envelope->last(SentToFailureTransportStamp::class)) {
+        $transportName = $envelope->last(ReceivedStamp::class)?->getTransportName();
+
+        // look for messages received from a failure transport and decorated with the SentToFailureTransportStamp
+        if (null !== $transportName && (null === $this->failureTransportNames || \in_array($transportName, $this->failureTransportNames, true)) && $sentToFailureStamp = $envelope->last(SentToFailureTransportStamp::class)) {
             // mark the message as "received" from the original transport
             // this guarantees the same behavior as when originally received
             $envelope = $envelope->with(new ReceivedStamp($sentToFailureStamp->getOriginalReceiverName()));

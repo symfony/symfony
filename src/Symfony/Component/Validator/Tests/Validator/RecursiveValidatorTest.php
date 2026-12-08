@@ -46,7 +46,9 @@ use Symfony\Component\Validator\Mapping\Factory\MetadataFactoryInterface;
 use Symfony\Component\Validator\ObjectInitializerInterface;
 use Symfony\Component\Validator\Tests\Constraints\Fixtures\ChildA;
 use Symfony\Component\Validator\Tests\Constraints\Fixtures\ChildB;
+use Symfony\Component\Validator\Tests\Dummy\DummyChildGroupProvider;
 use Symfony\Component\Validator\Tests\Dummy\DummyGroupProvider;
+use Symfony\Component\Validator\Tests\Fixtures\Attribute\GroupProviderChildDto;
 use Symfony\Component\Validator\Tests\Fixtures\Attribute\GroupProviderDto;
 use Symfony\Component\Validator\Tests\Fixtures\CascadedChild;
 use Symfony\Component\Validator\Tests\Fixtures\CascadingEntity;
@@ -57,6 +59,7 @@ use Symfony\Component\Validator\Tests\Fixtures\NestedAttribute\Entity;
 use Symfony\Component\Validator\Tests\Fixtures\NestedAttribute\EntityParent;
 use Symfony\Component\Validator\Tests\Fixtures\NestedAttribute\GroupSequenceProviderEntity;
 use Symfony\Component\Validator\Tests\Fixtures\Reference;
+use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ContextualValidatorInterface;
 use Symfony\Component\Validator\Validator\LazyProperty;
 use Symfony\Component\Validator\Validator\RecursiveValidator;
@@ -1466,6 +1469,25 @@ class RecursiveValidatorTest extends TestCase
         $violations = $this->validate($dto, null, 'Default');
 
         $this->assertCount(2, $violations);
+    }
+
+    public function testGroupProviderOfTheClassTakesPrecedenceOverTheOneOfItsParent()
+    {
+        $factories = [
+            DummyGroupProvider::class => static fn () => new DummyGroupProvider(),
+            DummyChildGroupProvider::class => static fn () => new DummyChildGroupProvider(),
+        ];
+        $validator = Validation::createValidatorBuilder()
+            ->enableAttributeMapping()
+            ->setGroupProviderLocator(new class($factories) implements ContainerInterface {
+                use ServiceLocatorTrait;
+            })
+            ->getValidator();
+
+        $violations = $validator->validate(new GroupProviderChildDto());
+
+        $this->assertCount(1, $violations);
+        $this->assertSame('nickname', $violations[0]->getPropertyPath());
     }
 
     public static function getConstraintMethods()

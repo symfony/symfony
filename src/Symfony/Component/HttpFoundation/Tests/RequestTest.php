@@ -250,6 +250,18 @@ class RequestTest extends TestCase
         $this->assertEquals('http://localhost/foo:123', $request->getUri());
     }
 
+    public function testCreateWithUppercaseScheme()
+    {
+        $request = Request::create('HTTPS://test.com/foo');
+        $this->assertTrue($request->isSecure());
+        $this->assertSame(443, $request->getPort());
+        $this->assertSame('https://test.com/foo', $request->getUri());
+
+        $request = Request::create('HTTP://test.com/foo', 'GET', [], [], [], ['HTTPS' => 'on']);
+        $this->assertFalse($request->isSecure());
+        $this->assertSame('http://test.com/foo', $request->getUri());
+    }
+
     public function testCreateWithRequestUri()
     {
         $request = Request::create('http://test.com:80/foo');

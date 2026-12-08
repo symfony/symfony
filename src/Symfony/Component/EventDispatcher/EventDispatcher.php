@@ -32,7 +32,9 @@ use Symfony\Component\EventDispatcher\Debug\WrappedListener;
 class EventDispatcher implements EventDispatcherInterface
 {
     private array $listeners = [];
+    /** @var array<string, list<callable>> */
     private array $sorted = [];
+    /** @var array<string, list<WrappedListener|\Closure>> */
     private array $optimized;
     /** @var array<string, \WeakMap<object, array<string, bool>>> */
     private array $removedListeners = [];

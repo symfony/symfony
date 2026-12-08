@@ -32,4 +32,14 @@ class FloatRangeDummy
      * @var list<float<0.0, 1.0>>
      */
     public $d;
+
+    /**
+     * @var non-negative-float
+     */
+    public $e;
+
+    /**
+     * @var finite-float|null
+     */
+    public $f;
 }

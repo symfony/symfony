@@ -39,10 +39,18 @@ class CacheAttributeListener implements EventSubscriberInterface
      */
     private \WeakMap $hasPublicOrPrivateCacheControlDirective;
 
+    /**
+     * The targeted fields that copy Cache-Control, for responses that the controller made private or no-store, false for the others.
+     *
+     * @var \WeakMap<Response, array<string, string>|false>
+     */
+    private \WeakMap $restrictedTargetedFields;
+
     public function __construct(
         private ?ExpressionLanguage $expressionLanguage = null,
     ) {
         $this->hasPublicOrPrivateCacheControlDirective = new \WeakMap();
+        $this->restrictedTargetedFields = new \WeakMap();
     }
 
     public function onKernelControllerAttribute(ControllerAttributeEvent $event): void
@@ -181,14 +189,6 @@ class CacheAttributeListener implements EventSubscriberInterface
             return;
         }
 
-        if ($cache->target) {
-            foreach ((array) $cache->target as $target) {
-                $this->processTargetedAttributeAfterController($cache, $response->cacheControl($target));
-            }
-
-            return;
-        }
-
         // Check if cache-control directive was set manually in cacheControl (not auto computed)
         $hasCacheControlDirective ??= new class($response->headers) extends HeaderBag {
             public function __construct(private parent $headerBag)
@@ -202,6 +202,30 @@ class CacheAttributeListener implements EventSubscriberInterface
         };
         // Checked before the attributes are applied, since setSharedMaxAge() makes the response public
         $this->hasPublicOrPrivateCacheControlDirective[$response] ??= $hasCacheControlDirective('public') || $hasCacheControlDirective('private');
+
+        // Fields like CDN-Cache-Control replace Cache-Control for the caches they target (RFC 9213).
+        // They copy Cache-Control if the controller made the response private or no-store, as checked before any attribute is applied.
+        $restrictedTargetedFields = $this->restrictedTargetedFields[$response] ??= ($hasCacheControlDirective('private') || $hasCacheControlDirective('no-store') ? [] : false);
+
+        if ($cache->target) {
+            foreach ((array) $cache->target as $target) {
+                $cacheControl = $response->cacheControl($target);
+                $name = $target.'-Cache-Control';
+
+                // The attribute applies as usual to a field that the controller set itself
+                if (false === $restrictedTargetedFields || ($response->headers->has($name) && !isset($restrictedTargetedFields[strtolower($name)]))) {
+                    $this->processTargetedAttributeAfterController($cache, $cacheControl);
+                } else {
+                    $restrictedTargetedFields[strtolower($name)] = $name;
+                }
+            }
+
+            if ($restrictedTargetedFields) {
+                $this->restrictTargetedFields($response, $this->restrictedTargetedFields[$response] = $restrictedTargetedFields);
+            }
+
+            return;
+        }
 
         if (null !== $cache->lastModified && !$response->headers->has('Last-Modified')) {
             $response->setLastModified($cache->lastModified);
@@ -264,6 +288,24 @@ class CacheAttributeListener implements EventSubscriberInterface
 
         if (false === $cache->noStore) {
             $response->headers->removeCacheControlDirective('no-store');
+        }
+
+        if ($restrictedTargetedFields) {
+            $this->restrictTargetedFields($response, $restrictedTargetedFields);
+        }
+    }
+
+    /**
+     * Called after each attribute, so that the fields get the final Cache-Control of the response.
+     *
+     * @param array<string, string> $names
+     */
+    private function restrictTargetedFields(Response $response, array $names): void
+    {
+        $cacheControl = $response->headers->get('Cache-Control');
+
+        foreach ($names as $name) {
+            $response->headers->set($name, $cacheControl);
         }
     }
 

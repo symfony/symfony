@@ -783,6 +783,73 @@ class CacheAttributeListenerTest extends TestCase
         $this->assertFalse($this->response->headers->has('CDN-Cache-Control'));
     }
 
+    #[TestWith(['private', 'max-age=60, private'])]
+    #[TestWith(['no-store', 'max-age=60, no-store, private'])]
+    public function testTargetedAttributeDoesNotMakeCacheableAResponseThatIsNotStorableBySharedCaches(string $directive, string $expected)
+    {
+        $request = $this->createRequest(
+            new Cache(maxage: 60),
+            new Cache(maxage: 3600, public: true, noStore: false, target: ['CDN', 'Fastly']),
+        );
+        $this->response->headers->addCacheControlDirective($directive);
+
+        $this->listener->onKernelResponse($this->createEventMock($request, $this->response));
+
+        $this->assertSame($expected, $this->response->headers->get('Cache-Control'));
+        $this->assertSame($expected, $this->response->headers->get('CDN-Cache-Control'));
+        $this->assertSame($expected, $this->response->headers->get('Fastly-Cache-Control'));
+    }
+
+    #[DataProvider('provideControllersWithAResponseNotStorableBySharedCaches')]
+    public function testKernelDoesNotLetTargetedAttributesMakeCacheableAResponseThatIsNotStorableBySharedCaches(\Closure $controller, string $expected)
+    {
+        $request = new Request();
+        $request->attributes->set('_controller', $controller);
+
+        $response = $this->createKernel()->handle($request);
+
+        $this->assertSame($expected, $response->headers->get('Cache-Control'));
+        $this->assertSame($expected, $response->headers->get('CDN-Cache-Control'));
+    }
+
+    public static function provideControllersWithAResponseNotStorableBySharedCaches(): iterable
+    {
+        yield 'private' => [#[Cache(maxage: 3600, target: 'CDN')] static fn () => (new Response())->setPrivate(), 'private'];
+        yield 'private and public target' => [#[Cache(maxage: 3600, public: true, target: 'CDN')] static fn () => (new Response())->setPrivate(), 'private'];
+        yield 'no-store' => [#[Cache(maxage: 3600, target: 'CDN')] static fn () => new Response('', 200, ['Cache-Control' => 'no-store']), 'no-store, private'];
+        yield 'no-store and no-store false target' => [#[Cache(maxage: 3600, noStore: false, target: 'CDN')] static fn () => new Response('', 200, ['Cache-Control' => 'no-store']), 'no-store, private'];
+        yield 'target declared last' => [#[Cache(maxage: 60)] #[Cache(maxage: 3600, target: 'CDN')] static fn () => (new Response())->setPrivate(), 'max-age=60, private'];
+        yield 'target declared first' => [#[Cache(maxage: 3600, target: 'CDN')] #[Cache(maxage: 60)] static fn () => (new Response())->setPrivate(), 'max-age=60, private'];
+        yield 'same target twice' => [#[Cache(maxage: 3600, target: 'CDN')] #[Cache(staleIfError: 60, target: 'CDN')] static fn () => (new Response())->setPrivate(), 'private'];
+        yield 'target with if expression' => [#[Cache(maxage: 3600, target: 'CDN', if: 'true')] static fn () => (new Response())->setPrivate(), 'private'];
+        yield 'target and etag' => [#[Cache(etag: '"12345"')] #[Cache(maxage: 3600, target: 'CDN')] static fn () => (new Response())->setPrivate(), 'private'];
+    }
+
+    #[DataProvider('provideControllersWithTargetedCacheControl')]
+    public function testKernelAppliesTargetedAttributesWhenTheControllerLetsSharedCachesStoreTheResponse(\Closure $controller, string $expectedCacheControl, string $expectedCdnCacheControl)
+    {
+        $request = new Request();
+        $request->attributes->set('_controller', $controller);
+
+        $response = $this->createKernel()->handle($request);
+
+        $this->assertSame($expectedCacheControl, $response->headers->get('Cache-Control'));
+        $this->assertSame($expectedCdnCacheControl, $response->headers->get('CDN-Cache-Control'));
+    }
+
+    public static function provideControllersWithTargetedCacheControl(): iterable
+    {
+        yield 'public false declared first' => [#[Cache(maxage: 60, public: false)] #[Cache(maxage: 3600, target: 'CDN')] static fn () => new Response(), 'max-age=60, private', 'max-age=3600'];
+        yield 'public false declared last' => [#[Cache(maxage: 3600, target: 'CDN')] #[Cache(maxage: 60, public: false)] static fn () => new Response(), 'max-age=60, private', 'max-age=3600'];
+        yield 'no-store true' => [#[Cache(noStore: true)] #[Cache(maxage: 3600, target: 'CDN')] static fn () => new Response(), 'no-store, private', 'max-age=3600'];
+        yield 'targeted field set by the controller' => [#[Cache(staleIfError: 60, target: 'CDN')] static function () {
+            $response = (new Response())->setPrivate();
+            $response->cacheControl('CDN')->setMaxAge(600);
+
+            return $response;
+        }, 'private', 'max-age=600, stale-if-error=60'];
+    }
+
     public function testKernelSetsTheCacheHeadersOnANotModifiedResponse()
     {
         $request = new Request();

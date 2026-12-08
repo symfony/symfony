@@ -136,6 +136,16 @@ class OutputFormatterTest extends TestCase
         );
     }
 
+    public function testStyleLeftOpenAppliesToNextMessages()
+    {
+        $formatter = new OutputFormatter(true);
+
+        $this->assertSame("\033[32mfoo\033[39m", $formatter->format('<info>foo'));
+        $this->assertSame("\033[32mbar\033[39m", $formatter->format('bar'));
+        $this->assertSame("\033[32mbaz\033[39m", $formatter->format('baz</info>'));
+        $this->assertSame('qux', $formatter->format('qux'));
+    }
+
     public function testNewStyle()
     {
         $formatter = new OutputFormatter(true);

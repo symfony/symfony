@@ -40,6 +40,7 @@ use Symfony\Component\PropertyInfo\Tests\Fixtures\Extractor\DummyWithTemplateAnd
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Extractor\ParentWithPromotedPropertyDocBlock;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Extractor\ParentWithSelfDocBlock;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Extractor\PromotedPropertiesWithDocBlock;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\FloatRangeDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\IFace;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\IntRangeDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\InvalidDummy;
@@ -622,6 +623,26 @@ class PhpStanExtractorTest extends TestCase
             ['a', [new LegacyType(LegacyType::BUILTIN_TYPE_INT)]],
             ['b', [new LegacyType(LegacyType::BUILTIN_TYPE_INT, true)]],
             ['c', [new LegacyType(LegacyType::BUILTIN_TYPE_INT)]],
+        ];
+    }
+
+    #[IgnoreDeprecations]
+    #[Group('legacy')]
+    #[DataProvider('provideLegacyFloatRangeType')]
+    public function testExtractorFloatRangeTypeLegacy(string $property, ?array $types)
+    {
+        $this->expectUserDeprecationMessage('Since symfony/property-info 7.3: The "Symfony\Component\PropertyInfo\Extractor\PhpStanExtractor::getTypes()" method is deprecated, use "Symfony\Component\PropertyInfo\Extractor\PhpStanExtractor::getType()" instead.');
+
+        $this->assertEquals($types, $this->extractor->getTypes(FloatRangeDummy::class, $property));
+    }
+
+    public static function provideLegacyFloatRangeType(): array
+    {
+        return [
+            ['a', [new LegacyType(LegacyType::BUILTIN_TYPE_FLOAT)]],
+            ['b', [new LegacyType(LegacyType::BUILTIN_TYPE_FLOAT, true)]],
+            ['c', [new LegacyType(LegacyType::BUILTIN_TYPE_FLOAT)]],
+            ['d', [new LegacyType(LegacyType::BUILTIN_TYPE_ARRAY, false, null, true, new LegacyType(LegacyType::BUILTIN_TYPE_INT), new LegacyType(LegacyType::BUILTIN_TYPE_FLOAT))]],
         ];
     }
 

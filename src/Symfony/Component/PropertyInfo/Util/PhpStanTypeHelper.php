@@ -125,7 +125,7 @@ final class PhpStanTypeHelper
 
             [$mainType] = $this->extractTypes($node->type, $typeContext);
 
-            if (Type::BUILTIN_TYPE_INT === $mainType->getBuiltinType()) {
+            if (\in_array($mainType->getBuiltinType(), [Type::BUILTIN_TYPE_INT, Type::BUILTIN_TYPE_FLOAT], true)) {
                 return [$mainType];
             }
 

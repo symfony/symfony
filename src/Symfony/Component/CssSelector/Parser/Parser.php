@@ -266,7 +266,7 @@ class Parser implements ParserInterface
 
                 if (!$stream->getPeek()->isDelimiter(['('])) {
                     $result = new Node\PseudoNode($result, $identifier);
-                    if ('Pseudo[Element[*]:scope]' === $result->__toString()) {
+                    if ($result->getSelector() instanceof Node\ElementNode && 'Pseudo[Element[*]:scope]' === $result->__toString()) {
                         $used = \count($stream->getUsed());
                         $prevSeparators = [','];
                         if ($insideRelativeSelector) {

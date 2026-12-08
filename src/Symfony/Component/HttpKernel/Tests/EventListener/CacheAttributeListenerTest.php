@@ -517,6 +517,49 @@ class CacheAttributeListenerTest extends TestCase
         $this->assertFalse($response->headers->hasCacheControlDirective('public'));
     }
 
+    public function testSharedMaxAgeDoesNotMakeAPrivateResponsePublic()
+    {
+        $request = $this->createRequest(new Cache(smaxage: 60));
+        $response = new Response();
+        $response->setPrivate();
+
+        $this->listener->onKernelResponse($this->createEventMock($request, $response));
+
+        $this->assertTrue($response->headers->hasCacheControlDirective('private'));
+        $this->assertFalse($response->headers->hasCacheControlDirective('public'));
+        $this->assertSame('60', $response->headers->getCacheControlDirective('s-maxage'));
+    }
+
+    public function testResponseIsPrivateIfConfigurationIsPublicFalseAndSharedMaxAgeIsSet()
+    {
+        $request = $this->createRequest(new Cache(smaxage: 60, public: false));
+
+        $this->listener->onKernelResponse($this->createEventMock($request, $this->response));
+
+        $this->assertTrue($this->response->headers->hasCacheControlDirective('private'));
+        $this->assertFalse($this->response->headers->hasCacheControlDirective('public'));
+    }
+
+    public function testResponseIsPrivateIfClassConfigurationIsPublicFalseAndMethodConfigurationSetsSharedMaxAge()
+    {
+        $request = new Request([], [], ['_cache' => [new Cache(public: false), new Cache(smaxage: 60)]]);
+
+        $this->listener->onKernelResponse($this->createEventMock($request, $this->response));
+
+        $this->assertTrue($this->response->headers->hasCacheControlDirective('private'));
+        $this->assertFalse($this->response->headers->hasCacheControlDirective('public'));
+    }
+
+    public function testResponseIsPrivateIfMethodConfigurationIsPublicFalseAndClassConfigurationSetsSharedMaxAge()
+    {
+        $request = new Request([], [], ['_cache' => [new Cache(smaxage: 60), new Cache(public: false)]]);
+
+        $this->listener->onKernelResponse($this->createEventMock($request, $this->response));
+
+        $this->assertTrue($this->response->headers->hasCacheControlDirective('private'));
+        $this->assertFalse($this->response->headers->hasCacheControlDirective('public'));
+    }
+
     public function testAttributeRespectsExplicitPublicFromController()
     {
         $request = $this->createRequest(new Cache(public: false));
@@ -764,6 +807,25 @@ class CacheAttributeListenerTest extends TestCase
         }
 
         $this->assertSame(['"'.hash('sha256', '1').'"', '"'.hash('sha256', '2').'"'], $etags);
+    }
+
+    #[DataProvider('provideControllersWithPrivateResponse')]
+    public function testKernelKeepsTheResponsePrivateWhenAnAttributeSetsSharedMaxAge(\Closure $controller)
+    {
+        $request = new Request();
+        $request->attributes->set('_controller', $controller);
+
+        $response = $this->createKernel()->handle($request);
+
+        $this->assertSame('private, s-maxage=60', $response->headers->get('Cache-Control'));
+    }
+
+    public static function provideControllersWithPrivateResponse(): iterable
+    {
+        yield 'private response' => [#[Cache(smaxage: 60)] static fn () => (new Response())->setPrivate()];
+        yield 'public false' => [#[Cache(smaxage: 60, public: false)] static fn () => new Response()];
+        yield 'public false first' => [#[Cache(public: false)] #[Cache(smaxage: 60)] static fn () => new Response()];
+        yield 'public false last' => [#[Cache(smaxage: 60)] #[Cache(public: false)] static fn () => new Response()];
     }
 
     private function createKernel(): HttpKernel

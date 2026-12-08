@@ -647,6 +647,27 @@ class EmailTest extends TestCase
         $this->assertCount($expectedImages, array_unique($matches[1]), 'Several references point to the same related part.');
     }
 
+    public function testGenerateBodyWithLongWhiteSpaceAfterATagName()
+    {
+        $e = (new Email())->from('me@example.com')->to('you@example.com');
+        $e->html('<img'.str_repeat("\n", 100000).'alt="logo: ours"><img src="cid:test.gif"><div background="cid:background.gif"></div>');
+        $e->embed(fopen(__DIR__.'/Fixtures/mimetypes/test.gif', 'r'), 'test.gif');
+        $e->embed(fopen(__DIR__.'/Fixtures/mimetypes/test.gif', 'r'), 'background.gif');
+
+        // a low backtrack limit makes this test fail fast if looking for references backtracks over the white space
+        $backtrackLimit = ini_set('pcre.backtrack_limit', '10000');
+        try {
+            $body = $e->getBody();
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+        }
+
+        $this->assertInstanceOf(RelatedPart::class, $body);
+        $this->assertCount(3, $parts = $body->getParts());
+        $this->assertStringContainsString('<img src="cid:'.$parts[1]->getContentId().'">', $parts[0]->getBody());
+        $this->assertStringContainsString('<div background="cid:'.$parts[2]->getContentId().'">', $parts[0]->getBody());
+    }
+
     private function generateSomeParts(): array
     {
         $text = new TextPart('text content');

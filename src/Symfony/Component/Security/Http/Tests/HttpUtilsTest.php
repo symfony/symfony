@@ -264,6 +264,18 @@ class HttpUtilsTest extends TestCase
         $this->assertEquals('/', $subRequest->getPathInfo());
     }
 
+    public function testCreateRequestDoesNotReadTheBodyOfTheMainRequest()
+    {
+        $request = Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{"foo":"bar"}');
+
+        $utils = new HttpUtils($this->getUrlGenerator());
+        $subRequest = $utils->createRequest($request, '/foobar');
+
+        // a null content would be read from php://input, which holds the body of the main request
+        $content = new \ReflectionProperty(Request::class, 'content');
+        $this->assertSame('', $content->getValue($subRequest));
+    }
+
     public function testCreateRequestPassesSessionToTheNewRequest()
     {
         $request = $this->getRequest();

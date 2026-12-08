@@ -18,6 +18,7 @@ use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -117,14 +118,20 @@ final class LightSmsTransport extends AbstractTransport
         try {
             $statusCode = $response->getStatusCode();
         } catch (TransportExceptionInterface $e) {
-            throw new TransportException('Could not reach the remote LightSms server.', $response, 0, $e);
+            throw new TransportException('Could not reach the remote LightSms server.', $response);
         }
 
         if (200 !== $statusCode) {
             throw new TransportException('Unable to send the SMS.', $response);
         }
 
-        $content = $response->toArray(false);
+        try {
+            $content = $response->toArray(false);
+        } catch (DecodingExceptionInterface $e) {
+            throw new TransportException('Unable to send the SMS: Invalid response.', $response, $statusCode);
+        } catch (TransportExceptionInterface $e) {
+            throw new TransportException('Could not reach the remote LightSms server.', $response);
+        }
 
         $errorCode = (int) ($content['error'] ?? $content['']['error'] ?? $content[$phone]['error']) ?? -1;
         if (0 !== $errorCode) {

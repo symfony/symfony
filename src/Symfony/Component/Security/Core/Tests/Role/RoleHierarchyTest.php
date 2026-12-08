@@ -33,6 +33,14 @@ class RoleHierarchyTest extends TestCase
         $this->assertTrue(array_is_list($role->getReachableRoleNames(['ROLE_SUPER_ADMIN'])));
     }
 
+    public function testGetReachableRoleNamesPreservesOrderWithManyInheritedRoles()
+    {
+        $inherited = array_map(static fn (int $number) => 'ROLE_ITEM_'.$number, range(16, 1));
+        $hierarchy = new RoleHierarchy(['ROLE_ADMIN' => [...$inherited, $inherited[0]]]);
+
+        $this->assertSame(['ROLE_ADMIN', ...$inherited], $hierarchy->getReachableRoleNames([5 => 'ROLE_ADMIN']));
+    }
+
     public function testGetParentRoleNames()
     {
         $role = new RoleHierarchy([

@@ -42,11 +42,19 @@ class RoleHierarchy implements RoleHierarchyInterface
         foreach ($roles as $role) {
             $reachableRoles[$role] = $role;
 
-            if (!isset($this->map[$role])) {
+            if (null === $inherited = $this->map[$role] ?? null) {
                 continue;
             }
 
-            foreach ($this->map[$role] as $r) {
+            // For larger lists, copying the map values is cheaper than inserting each role into a new map.
+            if (\count($inherited) >= 16 && 1 === \count($roles) && !$this->rolePlaceholdersPatterns && self::class === static::class && \is_string($role) && !isset($inherited[$role])) {
+                $reachableRoles = array_values($inherited);
+                array_unshift($reachableRoles, $role);
+
+                return $reachableRoles;
+            }
+
+            foreach ($inherited as $r) {
                 $reachableRoles[$r] = $r;
             }
         }

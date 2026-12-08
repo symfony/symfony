@@ -21,12 +21,13 @@ use Symfony\Component\ExpressionLanguage\Exception\BadMethodCallException;
  */
 class Node
 {
+    /** @var Node[] */
     public array $nodes = [];
     public array $attributes = [];
 
     /**
-     * @param array $nodes      An array of nodes
-     * @param array $attributes An array of attributes
+     * @param Node[] $nodes      An array of child nodes
+     * @param array  $attributes An array of attributes
      */
     public function __construct(array $nodes = [], array $attributes = [])
     {
@@ -76,6 +77,13 @@ class Node
     }
 
     /**
+     * Returns this Node as a one-dimensional array.
+     *
+     * The returned array may contain child Nodes, string representations of attributes, and additional punctuation.
+     * Helper method for `dump()`
+     *
+     * @return list<string|Node>
+     *
      * @throws \BadMethodCallException when this node cannot be transformed to an array
      */
     public function toArray(): array
@@ -83,6 +91,9 @@ class Node
         throw new BadMethodCallException(\sprintf('Dumping a "%s" instance is not supported yet.', static::class));
     }
 
+    /**
+     * Dumps the Node as an expression string.
+     */
     public function dump(): string
     {
         $dump = '';

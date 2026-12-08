@@ -4,7 +4,7 @@ CHANGELOG
 8.3
 ---
 
- * Add `IntRangeType`, `LiteralType`, `StringRefinementType` and `ClassStringType`, and the `Type::intRange()`, `Type::literal()`, `Type::stringRefinement()` and `Type::classString()` factories
+ * Add `IntRangeType`, `FloatRangeType`, `LiteralType`, `StringRefinementType` and `ClassStringType`, and the `Type::intRange()`, `Type::floatRange()`, `Type::literal()`, `Type::stringRefinement()` and `Type::classString()` factories
  * Add the `StringRefinement` enum
  * Add the `$refinements` argument to `StringTypeResolver` and `TypeResolver::create()`
  * Make `BuiltinType` non-final, and its `getTypeIdentifier()`, `isIdentifiedBy()` and `isNullable()` methods final

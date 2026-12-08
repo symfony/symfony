@@ -374,6 +374,50 @@ class StringTypeResolverTest extends TestCase
         yield [Type::int(), 'int<0, UNDEFINED_CONSTANT>'];
         yield [Type::int(), 'int<0, PHP_EOL>'];
 
+        yield [Type::floatRange(null, 0.0), 'non-positive-float'];
+        yield [Type::floatRange(0.0), 'non-negative-float'];
+        yield [Type::floatRange(0.0, 100.0), 'float<0.0, 100.0>'];
+        yield [Type::floatRange(-1.5, 1.5), 'float<-1.5, 1.5>'];
+        yield [Type::floatRange(0.0), 'float<0.0, max>'];
+        yield [Type::floatRange(null, -1.5), 'float<min, -1.5>'];
+        yield [Type::floatRange(0.0, 1.0), 'float<0, 1>'];
+        yield [Type::floatRange(1000.0), 'float<1_000.0, max>'];
+        yield [Type::floatRange(0.0, \PHP_FLOAT_MAX), 'float<0.0, PHP_FLOAT_MAX>'];
+        yield [Type::floatRange(0.0, 1.0), 'float<0.0, self::DUMMY_INT_A>', $typeContext];
+        // 9007199254740993 is 2^53 + 1, which a float rounds to 2^53
+        yield [Type::floatRange(9007199254740992.0, 9007199254740992.0), 'float<9007199254740993, 9007199254740992.0>'];
+        // an integer beyond the integer range is a float, as in PHP
+        yield [Type::floatRange(0.0, 9223372036854775808.0), 'float<0, 9223372036854775808>'];
+        yield [Type::floatRange(-18446744073709551616.0, 0.0), 'float<-0x10000000000000000, 0>'];
+
+        // infinite bounds are open ends, and "float<min, max>" is not "float", as NAN is in no range
+        yield [Type::floatRange(), 'float<min, max>'];
+        yield [Type::floatRange(), 'float<min, INF>'];
+        yield [Type::floatRange(0.0), 'float<0.0, INF>'];
+        yield [Type::floatRange(0.0), 'float<0.0, 1e400>'];
+        yield [Type::floatRange(null, 0.0), 'float<-1e400, 0.0>'];
+
+        // "-0.0" is "0.0", so a union of the two ranges has one member
+        yield [Type::floatRange(0.0, 1.0), 'float<-0.0, 1.0>|float<0.0, 1.0>'];
+
+        // 5.0E-324 is the smallest positive float
+        yield [Type::floatRange(5.0E-324), 'positive-float'];
+        yield [Type::floatRange(null, -5.0E-324), 'negative-float'];
+        yield [Type::floatRange(-\PHP_FLOAT_MAX, \PHP_FLOAT_MAX), 'finite-float'];
+
+        // malformed ranges
+        yield [Type::float(), 'float<0.0>'];
+        yield [Type::float(), 'float<1.0, 0.5>'];
+        yield [Type::float(), 'float<INF, max>'];
+        yield [Type::float(), 'float<0.0, MAX>'];
+        yield [Type::float(), 'float<1e400, max>'];
+        yield [Type::float(), 'float<0.5, 0>'];
+        yield [Type::float(), 'float<0.0, string>'];
+        yield [Type::float(), 'float<0.0, NAN>'];
+        yield [Type::float(), 'float<0.0, PHP_EOL>'];
+        yield [Type::int(), 'int<0, 1.5>'];
+        yield [Type::int(), 'int<0, PHP_FLOAT_MAX>'];
+
         // literals
         yield [Type::literal(42), '42'];
         yield [Type::literal(-1), '-1'];
@@ -430,6 +474,8 @@ class StringTypeResolverTest extends TestCase
     {
         $this->assertEquals(Type::int(), $this->resolver->resolve('positive-int'));
         $this->assertEquals(Type::int(), $this->resolver->resolve('int<0, 100>'));
+        $this->assertEquals(Type::float(), $this->resolver->resolve('float<0.0, 1.0>'));
+        $this->assertEquals(Type::float(), $this->resolver->resolve('non-negative-float'));
         $this->assertEquals(Type::string(), $this->resolver->resolve("'draft'|'live'"));
         $this->assertEquals(Type::string(), $this->resolver->resolve('non-empty-string'));
         $this->assertEquals(Type::string(), $this->resolver->resolve(\sprintf('class-string<%s>', Dummy::class)));

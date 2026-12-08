@@ -18,6 +18,7 @@ use Symfony\Component\TypeInfo\Type\BuiltinType;
 use Symfony\Component\TypeInfo\Type\ClassStringType;
 use Symfony\Component\TypeInfo\Type\CollectionType;
 use Symfony\Component\TypeInfo\Type\EnumType;
+use Symfony\Component\TypeInfo\Type\FloatRangeType;
 use Symfony\Component\TypeInfo\Type\GenericType;
 use Symfony\Component\TypeInfo\Type\IntersectionType;
 use Symfony\Component\TypeInfo\Type\IntRangeType;
@@ -259,6 +260,11 @@ trait TypeFactoryTrait
     public static function intRange(?int $min = null, ?int $max = null): IntRangeType
     {
         return new IntRangeType($min, $max);
+    }
+
+    public static function floatRange(?float $min = null, ?float $max = null): FloatRangeType
+    {
+        return new FloatRangeType($min, $max);
     }
 
     /**

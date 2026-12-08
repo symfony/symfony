@@ -78,7 +78,7 @@ final class StringTypeResolver implements TypeResolverInterface
 
     /**
      * @param array<string, string> $extraTypeAliases
-     * @param bool                  $refinements      Whether to keep types more specific than their builtin type, such as "int<0, 100>", "'draft'" or "non-empty-string"
+     * @param bool                  $refinements      Whether to keep types more specific than their builtin type, such as "int<0, 100>", "float<0.0, 1.0>", "'draft'" or "non-empty-string"
      */
     public function __construct(
         ?Lexer $lexer = null,
@@ -267,9 +267,9 @@ final class StringTypeResolver implements TypeResolverInterface
                 return $this->refinements && BuiltinType::class === $type::class ? $this->resolveIntRange($node, $typeContext) : $type;
             }
 
-            // handle float ranges as simple floats
+            // handle float ranges as simple floats, unless refinements are kept
             if ($type->isIdentifiedBy(TypeIdentifier::FLOAT)) {
-                return $type;
+                return $this->refinements && BuiltinType::class === $type::class ? $this->resolveFloatRange($node, $typeContext) : $type;
             }
 
             $variableTypes = array_map(fn (TypeNode $t): Type => $this->getTypeFromNode($t, $typeContext), $node->genericTypes);
@@ -413,6 +413,11 @@ final class StringTypeResolver implements TypeResolverInterface
             'non-positive-int' => Type::intRange(null, 0),
             'non-negative-int' => Type::intRange(0),
             'non-zero-int' => Type::union(Type::intRange(null, -1), Type::intRange(1)),
+            'positive-float' => Type::floatRange(5.0E-324),
+            'negative-float' => Type::floatRange(null, -5.0E-324),
+            'non-positive-float' => Type::floatRange(null, 0.0),
+            'non-negative-float' => Type::floatRange(0.0),
+            'finite-float' => Type::floatRange(-\PHP_FLOAT_MAX, \PHP_FLOAT_MAX),
             default => null !== ($refinement = StringRefinement::tryFrom($identifier)) ? Type::stringRefinement($refinement) : null,
         };
     }
@@ -467,13 +472,65 @@ final class StringTypeResolver implements TypeResolverInterface
      */
     private function resolveIntRangeBound(TypeNode $node, string $side, ?TypeContext $typeContext): int|false|null
     {
+        $bound = $this->resolveRangeBound($node, $side, $typeContext);
+
+        return null === $bound || \is_int($bound) ? $bound : false;
+    }
+
+    /**
+     * Resolves malformed ranges, such as "float<0.0>" or "float<1.0, 0.5>", to "float", as they would be without refinements.
+     */
+    private function resolveFloatRange(GenericTypeNode $node, ?TypeContext $typeContext): Type
+    {
+        if (2 !== \count($node->genericTypes)) {
+            return Type::float();
+        }
+
+        $min = $this->resolveFloatRangeBound($node->genericTypes[0], 'min', $typeContext);
+        $max = $this->resolveFloatRangeBound($node->genericTypes[1], 'max', $typeContext);
+
+        if (false === $min || false === $max || (null !== $min && null !== $max && $min > $max)) {
+            return Type::float();
+        }
+
+        return Type::floatRange($min, $max);
+    }
+
+    /**
+     * An infinite bound is an open end on its own side, and invalid on the other.
+     *
+     * @param 'min'|'max' $side
+     *
+     * @return float|false|null null for an open end, false for an invalid bound
+     */
+    private function resolveFloatRangeBound(TypeNode $node, string $side, ?TypeContext $typeContext): float|false|null
+    {
+        $bound = $this->resolveRangeBound($node, $side, $typeContext);
+
+        return match (true) {
+            null === $bound, false === $bound => $bound,
+            \is_int($bound) => (float) $bound,
+            is_nan($bound) => false,
+            ('min' === $side ? -\INF : \INF) === $bound => null,
+            is_infinite($bound) => false,
+            default => $bound,
+        };
+    }
+
+    /**
+     * @param 'min'|'max' $side
+     *
+     * @return int|float|false|null null for an open end, false for an invalid bound
+     */
+    private function resolveRangeBound(TypeNode $node, string $side, ?TypeContext $typeContext): int|float|false|null
+    {
         if ($node instanceof IdentifierTypeNode) {
             if ($side === $node->name) {
                 return null;
             }
 
             // a global constant, such as "PHP_INT_MAX"
-            return \defined($node->name) && \is_int($value = \constant($node->name)) ? $value : false;
+            return \defined($node->name) && (\is_int($value = \constant($node->name)) || \is_float($value)) ? $value : false;
         }
 
         if (!$node instanceof ConstTypeNode) {
@@ -481,7 +538,12 @@ final class StringTypeResolver implements TypeResolverInterface
         }
 
         if ($node->constExpr instanceof ConstExprIntegerNode) {
-            return self::parseInteger($node->constExpr->value) ?? false;
+            return self::parseNumber($node->constExpr->value) ?? false;
+        }
+
+        if ($node->constExpr instanceof ConstExprFloatNode) {
+            // a literal beyond the float range, such as "1e400", is infinite, and so an open end like "INF"
+            return (float) str_replace('_', '', $node->constExpr->value);
         }
 
         if (!$node->constExpr instanceof ConstFetchNode || str_contains($node->constExpr->name, '*')) {
@@ -498,7 +560,7 @@ final class StringTypeResolver implements TypeResolverInterface
             return false;
         }
 
-        return null !== $values && \is_int($values[0]) ? $values[0] : false;
+        return null !== $values && (\is_int($values[0]) || \is_float($values[0])) ? $values[0] : false;
     }
 
     /**
@@ -554,6 +616,14 @@ final class StringTypeResolver implements TypeResolverInterface
      */
     private static function parseInteger(string $literal): ?int
     {
+        return \is_int($value = self::parseNumber($literal)) ? $value : null;
+    }
+
+    /**
+     * Parses a PHP integer literal, which is a float when it overflows, as in PHP, or returns null if it is malformed.
+     */
+    private static function parseNumber(string $literal): int|float|null
+    {
         $literal = str_replace('_', '', $literal);
         $sign = '';
 
@@ -571,11 +641,13 @@ final class StringTypeResolver implements TypeResolverInterface
 
         // a leading "0" makes an octal number only if all its digits are octal, so "09" is "9", as phpdoc-parser 2.4.2+ reads it
         if (null === $value && preg_match('/^[0-9]+$/', $literal)) {
+            $literal = $sign.(ltrim($literal, '0') ?: '0');
+
             // the sign is parsed along, as the magnitude of PHP_INT_MIN does not fit in an integer on its own
-            return false !== ($value = filter_var($sign.(ltrim($literal, '0') ?: '0'), \FILTER_VALIDATE_INT)) ? $value : null;
+            return false !== ($value = filter_var($literal, \FILTER_VALIDATE_INT)) ? $value : (float) $literal;
         }
 
-        if (!\is_int($value)) {
+        if (null === $value) {
             return null;
         }
 

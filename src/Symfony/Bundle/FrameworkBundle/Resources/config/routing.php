@@ -209,6 +209,7 @@ return static function (ContainerConfigurator $container) {
 
         ->set(RedirectController::class)
             ->public()
+            ->share(false)
             ->args([
                 service('router'),
                 inline_service('int')

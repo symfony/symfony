@@ -138,6 +138,18 @@ class SecurityRoutingIntegrationTest extends AbstractWebTestCase
         $this->assertSame(0, self::getContainer()->get('request_tracker_subscriber')->getLastRequest()->getSession()->getUsageIndex());
     }
 
+    public function testChannelRedirectDoesNotUseThePortOfAPreviousRequest()
+    {
+        $client = $this->createClient(['test_case' => 'StandardFormLogin', 'root_config' => 'base_config.yml']);
+        $client->disableReboot();
+
+        $client->request('GET', 'https://localhost:8443/en/');
+        $client->request('GET', 'http://localhost/secured-by-https');
+
+        $this->assertSame(301, $client->getResponse()->getStatusCode());
+        $this->assertSame('https://localhost/secured-by-https', $client->getResponse()->headers->get('Location'));
+    }
+
     private function assertAllowed($client, $path)
     {
         $client->request('GET', $path);

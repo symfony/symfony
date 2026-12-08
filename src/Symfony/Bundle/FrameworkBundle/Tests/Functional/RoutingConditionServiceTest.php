@@ -60,6 +60,18 @@ class RoutingConditionServiceTest extends AbstractWebTestCase
         $this->assertSame(443, $context->getHttpsPort());
     }
 
+    public function testRedirectToAnotherSchemeDoesNotUseThePortOfAPreviousRequest()
+    {
+        $client = static::createClient(['test_case' => 'RoutingConditionService']);
+        $client->disableReboot();
+
+        $client->request('GET', 'https://localhost:8443/redirect-to-https');
+        $client->request('GET', 'http://localhost/redirect-to-https');
+
+        $this->assertSame(302, $client->getResponse()->getStatusCode());
+        $this->assertSame('https://localhost/allowed/manually-tagged', $client->getResponse()->headers->get('Location'));
+    }
+
     public function testContextIsResetOutsideOfRequests()
     {
         static::bootKernel(['test_case' => 'RoutingConditionService']);

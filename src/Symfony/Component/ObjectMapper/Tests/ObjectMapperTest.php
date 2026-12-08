@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\ObjectMapper\Tests;
 
+use Doctrine\Persistence\Proxy;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
@@ -134,6 +135,12 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructor\Source as 
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructor\Target as PromotedConstructorTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructorWithMetadata\Source as PromotedConstructorWithMetadataSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructorWithMetadata\Target as PromotedConstructorWithMetadataTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ProxiedSource\Address as ProxiedSourceAddress;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ProxiedSource\AddressDto as ProxiedSourceAddressDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ProxiedSource\CountryDoctrineProxy;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ProxiedSource\CountryDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ProxiedSource\CountrySubclass;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ProxiedSource\CountryVirtualProxy;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ReadOnlyPromotedProperty\ReadOnlyPromotedPropertyA;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ReadOnlyPromotedProperty\ReadOnlyPromotedPropertyAMapped;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ReadOnlyPromotedProperty\ReadOnlyPromotedPropertyB;
@@ -679,6 +686,38 @@ final class ObjectMapperTest extends TestCase
         $d = $mapper->map($lazyObj, MyProxy::class);
         $this->assertSame('test', $d->name);
         $this->assertTrue($initialized);
+    }
+
+    public function testMapReadsClassMetadataOfTheProxiedClass()
+    {
+        if (!interface_exists(Proxy::class)) {
+            $this->markTestSkipped('"doctrine/persistence" is not installed.');
+        }
+
+        $mapper = new ObjectMapper();
+
+        $this->assertInstanceOf(CountryDto::class, $mapper->map(new CountryDoctrineProxy()));
+
+        $address = $mapper->map(new ProxiedSourceAddress(new CountryDoctrineProxy()));
+
+        $this->assertInstanceOf(ProxiedSourceAddressDto::class, $address);
+        $this->assertInstanceOf(CountryDto::class, $address->country);
+        $this->assertSame('France', $address->country->name);
+    }
+
+    public function testMapVirtualProxyToAnExplicitTarget()
+    {
+        $country = (new ObjectMapper())->map(new CountryVirtualProxy(), CountryDto::class);
+
+        $this->assertSame('France', $country->name);
+    }
+
+    public function testMapDoesNotReadClassMetadataOfTheParentClass()
+    {
+        $this->expectException(MappingException::class);
+        $this->expectExceptionMessage(\sprintf('Mapping target not found for source "%s".', CountrySubclass::class));
+
+        (new ObjectMapper())->map(new CountrySubclass());
     }
 
     public function testDecorateObjectMapper()

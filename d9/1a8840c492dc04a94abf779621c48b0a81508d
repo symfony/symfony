@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-08T14:10:00Z
+
+I added `decimal-int-string` and `non-decimal-int-string` (new in PHPStan 2.2), plus a test case for the generic `enum-string<Foo>` form. The resolver now knows every string type that PHPStan knows.

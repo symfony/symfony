@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-08T15:31:18Z
+
+I pushed the approach from my review and updated the description. Handlers of unrelated classes keep their name now.

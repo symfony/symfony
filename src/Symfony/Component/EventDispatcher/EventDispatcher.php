@@ -34,7 +34,7 @@ class EventDispatcher implements EventDispatcherInterface
     private array $listeners = [];
     /** @var array<string, list<callable>> */
     private array $sorted = [];
-    /** @var array<string, list<WrappedListener|\Closure>> */
+    /** @var array<string, list<WrappedListener|\Closure>|WrappedListener|\Closure> */
     private array $optimized;
     /** @var array<string, \WeakMap<object, array<string, bool>>> */
     private array $removedListeners = [];
@@ -57,7 +57,11 @@ class EventDispatcher implements EventDispatcherInterface
         }
 
         if ($listeners) {
-            $this->callListeners($listeners, $eventName, $event);
+            if (\is_array($listeners)) {
+                $this->callListeners($listeners, $eventName, $event);
+            } elseif (!$event instanceof StoppableEventInterface || !$event->isPropagationStopped()) {
+                $listeners($event, $eventName, $this);
+            }
         }
 
         return $event;
@@ -292,7 +296,7 @@ class EventDispatcher implements EventDispatcherInterface
     /**
      * Optimizes the internal list of listeners for the given event by priority.
      */
-    private function optimizeListeners(string $eventName): array
+    private function optimizeListeners(string $eventName): array|\Closure|WrappedListener
     {
         if (isset($this->removedListeners[$eventName])) {
             $this->sortListeners($eventName);
@@ -316,6 +320,10 @@ class EventDispatcher implements EventDispatcherInterface
                     $this->optimized[$eventName][] = $listener instanceof WrappedListener ? $listener : $listener(...);
                 }
             }
+        }
+
+        if (1 === \count($this->optimized[$eventName])) {
+            $this->optimized[$eventName] = &$this->optimized[$eventName][0];
         }
 
         return $this->optimized[$eventName];

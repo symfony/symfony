@@ -127,24 +127,27 @@ class UniqueValidator extends ConstraintValidator
     private function reduceElementKeys(array $fields, array|object $element): array
     {
         $output = [];
+        $elementAsArray = null;
         foreach ($fields as $field) {
             if (!\is_string($field)) {
                 throw new UnexpectedTypeException($field, 'string');
             }
 
+            if (\is_array($element)) {
+                if (\array_key_exists($field, $element)) {
+                    $output[$field] = $element[$field];
+                    continue;
+                }
+            } elseif (property_exists($element, $field)) {
+                $elementAsArray ??= (array) $element;
+                if (\array_key_exists($field, $elementAsArray)) {
+                    $output[$field] = $elementAsArray[$field];
+                    continue;
+                }
+            }
+
+            // A getter can change properties that will be read next.
             $elementAsArray = null;
-            // handle public object property
-            if (\is_object($element) && property_exists($element, $field)) {
-                $elementAsArray = (array) $element;
-            } elseif (\is_array($element)) {
-                $elementAsArray = $element;
-            }
-
-            if ($elementAsArray && \array_key_exists($field, $elementAsArray)) {
-                $output[$field] = $elementAsArray[$field];
-                continue;
-            }
-
             try {
                 $output[$field] = $this->getPropertyAccessor()->getValue($element, $field);
             } catch (AccessException) {

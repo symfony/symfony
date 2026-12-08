@@ -544,6 +544,19 @@ class RecursiveValidatorTest extends TestCase
         $this->validate($entity);
     }
 
+    public function testFailOnScalarReferencesInTraversable()
+    {
+        $entity = new Entity();
+        $entity->reference = 'string';
+
+        $this->metadataFactory->addMetadata(new ClassMetadata('ArrayIterator'));
+        $this->metadata->addPropertyConstraint('reference', new Valid());
+
+        $this->expectException(NoSuchMetadataException::class);
+
+        $this->validate(new \ArrayIterator(['key' => $entity]));
+    }
+
     /**
      * @dataProvider getConstraintMethods
      */
@@ -1012,6 +1025,52 @@ class RecursiveValidatorTest extends TestCase
         $violations = $this->validatePropertyValue($entity, 'lastName', 'foo');
 
         $this->assertCount(0, $violations, '->validatePropertyValue() returns no violations if no constraints have been configured for the property being validated');
+    }
+
+    public function testValidatePropertyValueValidatesEachValueInTheSameContext()
+    {
+        $this->metadata->addPropertyConstraint('firstName', new NotBlank());
+
+        $validator = $this->validator->startContext();
+        $validator->validatePropertyValue(self::ENTITY_CLASS, 'firstName', 'Bernhard');
+        $validator->validatePropertyValue(self::ENTITY_CLASS, 'firstName', '');
+
+        $this->assertCount(1, $validator->getViolations());
+
+        $entity = new Entity();
+        $validator = $this->validator->startContext();
+        $validator->validatePropertyValue($entity, 'firstName', 'Bernhard');
+        $validator->validatePropertyValue($entity, 'firstName', '');
+        $validator->validatePropertyValue($entity, 'firstName', null);
+
+        $this->assertCount(2, $validator->getViolations());
+    }
+
+    public function testValidatePropertyValueDoesNotSkipTheValidationOfTheProperty()
+    {
+        $entity = new Entity();
+        $entity->firstName = '';
+
+        $this->metadata->addPropertyConstraint('firstName', new NotBlank());
+        $this->metadata->addConstraint(new Callback(function ($object, ExecutionContextInterface $context) {
+            $context->getValidator()->inContext($context)->validatePropertyValue($object, 'firstName', 'Bernhard');
+        }));
+
+        $violations = $this->validate($entity);
+
+        /* @var ConstraintViolationInterface[] $violations */
+        $this->assertCount(1, $violations);
+        $this->assertSame('firstName', $violations[0]->getPropertyPath());
+        $this->assertSame('', $violations[0]->getInvalidValue());
+    }
+
+    public function testValidatePropertyValueValidatesConstraintInMultipleGroupsOnce()
+    {
+        $this->metadata->addPropertyConstraint('firstName', new NotBlank(['groups' => ['Group 1', 'Group 2']]));
+
+        $this->assertCount(1, $this->validatePropertyValue(self::ENTITY_CLASS, 'firstName', '', ['Group 1', 'Group 2']));
+        $this->assertCount(1, $this->validatePropertyValue(new Entity(), 'firstName', '', ['Group 1', 'Group 2']));
+        $this->assertCount(1, $this->validatePropertyValue(new Entity(), 'firstName', '', new GroupSequence([['Group 1', 'Group 2']])));
     }
 
     public function testValidateObjectOnlyOncePerGroup()

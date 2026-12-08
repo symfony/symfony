@@ -68,6 +68,26 @@ class MandrillApiTransportTest extends TestCase
         $this->assertEquals('bar', $payload['message']['headers']['foo']);
     }
 
+    public function testRecipientsOfAnEnvelopeKeepTheirType()
+    {
+        $email = (new Email())
+            ->to('alice@example.com', 'bob@example.com')
+            ->cc('carol@example.com')
+            ->bcc('dave@example.com', 'bob@example.com');
+        $envelope = new Envelope(new Address('bounces@example.com'), [new Address('dave@example.com'), new Address('carol@example.com'), new Address('bob@example.com'), new Address('alice@example.com')]);
+
+        $transport = new MandrillApiTransport('ACCESS_KEY');
+        $method = new \ReflectionMethod(MandrillApiTransport::class, 'getPayload');
+        $payload = $method->invoke($transport, $email, $envelope);
+
+        $this->assertSame([
+            ['email' => 'dave@example.com', 'type' => 'bcc'],
+            ['email' => 'carol@example.com', 'type' => 'cc'],
+            ['email' => 'bob@example.com', 'type' => 'to'],
+            ['email' => 'alice@example.com', 'type' => 'to'],
+        ], $payload['message']['to']);
+    }
+
     public function testSend()
     {
         $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {

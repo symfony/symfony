@@ -96,6 +96,39 @@ class BinaryFileResponseTest extends ResponseTestCase
     }
 
     /**
+     * @dataProvider provideFilenamesAndFallbacks
+     */
+    public function testSetContentDispositionGeneratesOneFallbackCharacterPerCharacter(string $filename, string $expectedFallback)
+    {
+        $response = new BinaryFileResponse(__FILE__);
+        $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, $filename);
+
+        $this->assertSame('attachment; filename='.$expectedFallback.'; filename*=utf-8\'\''.rawurlencode($filename), $response->headers->get('Content-Disposition'));
+    }
+
+    public static function provideFilenamesAndFallbacks(): iterable
+    {
+        yield 'percent sign' => ['100%.txt', '100_.txt'];
+        yield 'control characters' => ["a\0b\tc\x7Fd.txt", 'a_b_c_d.txt'];
+        yield '2, 3 and 4-byte characters' => ['é€😀.txt', '___.txt'];
+        yield 'combining character' => ["e\u{301}.txt", 'e_.txt'];
+        yield 'invalid UTF-8' => ["\xE2\x82é%.txt", '_____.txt'];
+    }
+
+    public function testSetContentDispositionGeneratesFallbackOfLongFilenameInLinearTime()
+    {
+        $response = new BinaryFileResponse(__FILE__);
+        $filename = 'é'.str_repeat('a', 128 * 1024);
+
+        $start = microtime(true);
+        $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, $filename);
+        $duration = microtime(true) - $start;
+
+        $this->assertStringStartsWith('attachment; filename=_aaa', $response->headers->get('Content-Disposition'));
+        $this->assertLessThan(1, $duration);
+    }
+
+    /**
      * @dataProvider provideRanges
      */
     public function testRequests($requestRange, $offset, $length, $responseRange)

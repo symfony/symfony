@@ -12,6 +12,7 @@
 namespace Symfony\Component\HttpFoundation\Tests;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestMatcher;
 use Symfony\Component\HttpFoundation\Response;
@@ -220,6 +221,53 @@ class RequestMatcherTest extends TestCase
         $request->attributes->set('foo', "foo\nbar");
         $matcher->matchAttribute('foo', '^foo.*$');
         $this->assertTrue($matcher->matches($request));
+    }
+
+    /**
+     * @dataProvider providePcreErrors
+     */
+    public function testPcreErrorIsNotReadAsNoMatch(RequestMatcher $matcher, string $message)
+    {
+        $request = Request::create('/reports/42/q3'.str_repeat('-a', 200), 'GET', [], [], [], ['HTTP_HOST' => str_repeat('a.', 200).'internal.example']);
+        $request->attributes->set('slug', 'q3'.str_repeat('-a', 200));
+
+        $this->assertTrue($matcher->matches($request));
+
+        $backtrackLimit = ini_set('pcre.backtrack_limit', '100');
+
+        try {
+            $this->expectException(BadRequestException::class);
+            $this->expectExceptionMessage($message);
+
+            $matcher->matches($request);
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+        }
+    }
+
+    public static function providePcreErrors(): iterable
+    {
+        yield 'path' => [new RequestMatcher('^/reports/\d+/\w+(-\w+)*$'), 'Cannot match the path of the request against "^/reports/\d+/\w+(-\w+)*$": '];
+        yield 'host' => [new RequestMatcher(null, '^([\w-]+\.)*internal\.example$'), 'Cannot match the host of the request against "^([\w-]+\.)*internal\.example$": '];
+        yield 'attribute' => [new RequestMatcher(null, null, null, null, ['slug' => '^\w+(-\w+)*$']), 'Cannot match the "slug" attribute of the request against "^\w+(-\w+)*$": '];
+    }
+
+    /**
+     * @dataProvider provideInvalidPatterns
+     */
+    public function testInvalidPatternDoesNotMatch(RequestMatcher $matcher)
+    {
+        $request = Request::create('/admin');
+        $request->attributes->set('slug', 'admin');
+
+        $this->assertFalse(@$matcher->matches($request));
+    }
+
+    public static function provideInvalidPatterns(): iterable
+    {
+        yield 'path' => [new RequestMatcher('^/admin(')];
+        yield 'host' => [new RequestMatcher(null, 'localhost(')];
+        yield 'attribute' => [new RequestMatcher(null, null, null, null, ['slug' => 'admin('])];
     }
 
     public function testAttributesWithClosure()

@@ -378,6 +378,10 @@ class Request
         if (($part = $components['host'] ?? '') && !self::isHostValid($part)) {
             throw new BadRequestException('Invalid URI: Host is malformed.');
         }
+        if (isset($components['scheme']) && !isset($components['host']) && \in_array(strtolower($components['scheme']), ['http', 'https'], true)) {
+            // Clients read "http:example.com" or "http:/example.com" as a URL on example.com, not as a path on the current host
+            throw new BadRequestException('Invalid URI: Host is missing.');
+        }
         if (false !== ($i = strpos($uri, '\\')) && $i < strcspn($uri, '?#')) {
             throw new BadRequestException('Invalid URI: A URI cannot contain a backslash.');
         }
@@ -394,7 +398,7 @@ class Request
         }
 
         if (isset($components['scheme'])) {
-            if ('https' === $components['scheme']) {
+            if ('https' === strtolower($components['scheme'])) {
                 $server['HTTPS'] = 'on';
                 $server['SERVER_PORT'] = 443;
             } else {

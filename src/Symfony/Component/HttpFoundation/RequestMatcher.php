@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\HttpFoundation;
 
+use Symfony\Component\HttpFoundation\Exception\BadRequestException;
+
 trigger_deprecation('symfony/http-foundation', '6.2', 'The "%s" class is deprecated, use "%s" instead.', RequestMatcher::class, ChainRequestMatcher::class);
 
 /**
@@ -178,16 +180,16 @@ class RequestMatcher implements RequestMatcherInterface
                 return false;
             }
             // "s" and "D" make "." and "$" read newlines the same way as the router
-            if (!preg_match('{'.$pattern.'}sD', $requestAttribute)) {
+            if (!$this->matchPattern('{'.$pattern.'}sD', $requestAttribute, $pattern, \sprintf('the "%s" attribute', $key))) {
                 return false;
             }
         }
 
-        if (null !== $this->path && !preg_match('{'.$this->path.'}sD', rawurldecode($request->getPathInfo()))) {
+        if (null !== $this->path && !$this->matchPattern('{'.$this->path.'}sD', rawurldecode($request->getPathInfo()), $this->path, 'the path')) {
             return false;
         }
 
-        if (null !== $this->host && !preg_match('{'.$this->host.'}i', $request->getHost())) {
+        if (null !== $this->host && !$this->matchPattern('{'.$this->host.'}i', $request->getHost(), $this->host, 'the host')) {
             return false;
         }
 
@@ -202,5 +204,17 @@ class RequestMatcher implements RequestMatcherInterface
         // Note to future implementors: add additional checks above the
         // foreach above or else your check might not be run!
         return 0 === \count($this->ips);
+    }
+
+    private function matchPattern(string $regexp, string $subject, string $pattern, string $part): bool
+    {
+        $match = preg_match($regexp, $subject);
+
+        // PCRE gives up on a subject that exhausts its limits, e.g. a long path: reading this as "no match" would skip the rule
+        if (false === $match && \in_array(preg_last_error(), [\PREG_BACKTRACK_LIMIT_ERROR, \PREG_RECURSION_LIMIT_ERROR, \PREG_JIT_STACKLIMIT_ERROR], true)) {
+            throw new BadRequestException(\sprintf('Cannot match %s of the request against "%s": %s.', $part, $pattern, preg_last_error_msg()));
+        }
+
+        return (bool) $match;
     }
 }

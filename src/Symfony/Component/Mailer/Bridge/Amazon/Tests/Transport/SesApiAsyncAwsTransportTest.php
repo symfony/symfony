@@ -18,6 +18,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Mailer\Bridge\Amazon\Transport\SesApiAsyncAwsTransport;
+use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\HttpTransportException;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
@@ -113,6 +114,35 @@ class SesApiAsyncAwsTransportTest extends TestCase
         $mail->getHeaders()->addTextHeader('X-SES-SOURCE-ARN', 'aws-source-arn');
 
         $message = $transport->send($mail);
+
+        $this->assertSame('foobar', $message->getMessageId());
+    }
+
+    public function testSendWithEnvelopeKeepsCcAndBccOutOfToAddresses()
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {
+            $content = json_decode($options['body'], true);
+
+            $this->assertSame(['bob@example.com', 'alice@example.com'], $content['Destination']['ToAddresses']);
+            $this->assertSame(['carol@example.com'], $content['Destination']['CcAddresses']);
+            $this->assertSame(['dave@example.com', 'bob@example.com'], $content['Destination']['BccAddresses']);
+
+            return new MockResponse('{"MessageId": "foobar"}', [
+                'http_code' => 200,
+            ]);
+        });
+
+        $transport = new SesApiAsyncAwsTransport(new SesClient(Configuration::create(['sharedConfigFile' => false]), new NullProvider(), $client));
+
+        $mail = new Email();
+        $mail->subject('Hello!')
+            ->to('alice@example.com', 'bob@example.com')
+            ->cc('carol@example.com')
+            ->bcc('dave@example.com', 'bob@example.com')
+            ->from('newsletter@example.com')
+            ->text('Hello There!');
+
+        $message = $transport->send($mail, new Envelope(new Address('bounces@example.com'), [new Address('dave@example.com'), new Address('carol@example.com'), new Address('bob@example.com'), new Address('alice@example.com')]));
 
         $this->assertSame('foobar', $message->getMessageId());
     }

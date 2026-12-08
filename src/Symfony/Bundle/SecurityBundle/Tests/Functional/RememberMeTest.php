@@ -93,6 +93,26 @@ class RememberMeTest extends AbstractWebTestCase
         $this->assertNull($cookieJar->get('REMEMBERME'));
     }
 
+    public function testLogoutOnAnotherFirewallOfTheContextClearsCookie()
+    {
+        $client = $this->createClient(['test_case' => 'RememberMe', 'root_config' => 'shared_context_logout_config.yml', 'enable_authenticator_manager' => true]);
+
+        $client->request('POST', '/login', [
+            '_username' => 'johannes',
+            '_password' => 'test',
+        ]);
+
+        $cookieJar = $client->getCookieJar();
+        $this->assertNotNull($cookieJar->get('REMEMBERME'));
+
+        $client->request('GET', '/admin/logout');
+        $this->assertSame(302, $client->getResponse()->getStatusCode(), 'Logout unsuccessful.');
+        $this->assertNull($cookieJar->get('REMEMBERME'));
+
+        $client->request('GET', '/profile');
+        $this->assertRedirect($client->getResponse(), '/login');
+    }
+
     /**
      * @dataProvider provideLegacyConfigs
      *
@@ -173,6 +193,29 @@ class RememberMeTest extends AbstractWebTestCase
         $client->request('GET', '/logout');
         $this->assertSame(302, $client->getResponse()->getStatusCode(), 'Logout unsuccessful.');
         $this->assertNull($cookieJar->get('REMEMBERME'));
+    }
+
+    /**
+     * @group legacy
+     */
+    public function testLegacyLogoutOnAnotherFirewallOfTheContextClearsCookie()
+    {
+        $client = $this->createClient(['test_case' => 'RememberMe', 'root_config' => 'shared_context_logout_config.yml']);
+
+        $client->request('POST', '/login', [
+            '_username' => 'johannes',
+            '_password' => 'test',
+        ]);
+
+        $cookieJar = $client->getCookieJar();
+        $this->assertNotNull($cookieJar->get('REMEMBERME'));
+
+        $client->request('GET', '/admin/logout');
+        $this->assertSame(302, $client->getResponse()->getStatusCode(), 'Logout unsuccessful.');
+        $this->assertNull($cookieJar->get('REMEMBERME'));
+
+        $client->request('GET', '/profile');
+        $this->assertRedirect($client->getResponse(), '/login');
     }
 
     public static function provideConfigs(): iterable

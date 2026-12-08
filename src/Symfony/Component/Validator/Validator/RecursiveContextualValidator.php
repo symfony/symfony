@@ -43,6 +43,8 @@ use Symfony\Component\Validator\Util\PropertyPath;
  */
 class RecursiveContextualValidator implements ContextualValidatorInterface
 {
+    private static $propertyValueCount = 0;
+
     private $context;
     private $defaultPropertyPath;
     private $defaultGroups;
@@ -234,6 +236,9 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
             $propertyPath = $this->defaultPropertyPath;
         }
 
+        // The value can differ between calls and from the value of the property, so each call needs its own key
+        $cacheKey .= ':'.$class.':'.$propertyName.':'.++self::$propertyValueCount;
+
         $previousValue = $this->context->getValue();
         $previousObject = $this->context->getObject();
         $previousMetadata = $this->context->getMetadata();
@@ -244,7 +249,7 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
             $this->validateGenericNode(
                 $value,
                 $object,
-                $cacheKey.':'.$class.':'.$propertyName,
+                $cacheKey,
                 $propertyMetadata,
                 $propertyPath,
                 $groups,

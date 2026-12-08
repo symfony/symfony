@@ -48,18 +48,26 @@ class UniqueValidator extends ConstraintValidator
 
         $collectionElements = [];
         $instants = [];
-        $normalizer = $this->getNormalizer($constraint);
+        $normalizer = $constraint->normalizer;
         foreach ($value as $index => $element) {
-            $element = $normalizer($element);
+            if (null !== $normalizer) {
+                $element = $normalizer($element);
+            }
 
             if ($fields && !((\is_array($element) || \is_object($element)) && $element = $this->reduceElementKeys($fields, $element))) {
                 continue;
             }
 
-            $element = self::canonicalizeDateTimes($element, $instants);
+            if (\is_string($element)) {
+                $key = 's'.$element;
+            } elseif (\is_int($element)) {
+                $key = $element;
+            } else {
+                $element = self::canonicalizeDateTimes($element, $instants);
 
-            if (null === $key = self::getIdentityKey($element)) {
-                continue;
+                if (null === $key = self::getIdentityKey($element)) {
+                    continue;
+                }
             }
 
             if (!\array_key_exists($key, $collectionElements)) {
@@ -117,11 +125,6 @@ class UniqueValidator extends ConstraintValidator
         }
 
         return 'r'.(int) $value.';';
-    }
-
-    private function getNormalizer(Unique $unique): callable
-    {
-        return $unique->normalizer ?? static fn ($value) => $value;
     }
 
     private function reduceElementKeys(array $fields, array|object $element): array

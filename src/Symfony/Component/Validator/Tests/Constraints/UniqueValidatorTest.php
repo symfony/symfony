@@ -54,6 +54,7 @@ class UniqueValidatorTest extends ConstraintValidatorTestCase
             yield 'unique floats' => [[0.1, 0.2, 0.3]],
             yield 'strict scalar types' => [[0, '0', 0.0, false, null, '', 1, '1', 1.0, true, '01', '+1', '1.0', 's1']],
             yield 'special floats' => [[\NAN, \NAN, \INF, -\INF]],
+            yield 'strings that look like keys of other types' => [['[]', ']', [], 'N;', ';', null, 'b:1;', ':1;', true]],
             yield 'unique strings' => [['a', 'b', 'c']],
             yield 'unique arrays' => [[[1, 2], [2, 4], [4, 6]]],
             yield 'arrays with keys in another order' => [[['a' => 1, 'b' => 2], ['b' => 2, 'a' => 1]]],

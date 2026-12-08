@@ -1429,10 +1429,10 @@ class RecursiveValidatorTest extends TestCase
         $entity->reference = new Reference();
 
         $entityCallbackCalls = 0;
-        $entityCallback = static function () use (&$entityCallbackCalls) {
+        $entityCallback = function () use (&$entityCallbackCalls) {
             ++$entityCallbackCalls;
         };
-        $referenceCallback = static function ($value, ExecutionContextInterface $context) {
+        $referenceCallback = function ($value, ExecutionContextInterface $context) {
             $context->addViolation('Violation in Group 1');
         };
 
@@ -1465,7 +1465,7 @@ class RecursiveValidatorTest extends TestCase
         $entity->reference = new Reference();
         $entity->reference->value = new CascadedChild();
 
-        $callback = static function ($value, ExecutionContextInterface $context) {
+        $callback = function ($value, ExecutionContextInterface $context) {
             $context->addViolation('Violation in Group 1');
         };
 

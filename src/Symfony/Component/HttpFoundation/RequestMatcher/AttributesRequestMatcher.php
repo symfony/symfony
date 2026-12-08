@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpFoundation\RequestMatcher;
 
+use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestMatcherInterface;
 
@@ -36,7 +37,12 @@ class AttributesRequestMatcher implements RequestMatcherInterface
                 return false;
             }
             // "s" and "D" make "." and "$" read newlines the same way as the router
-            if (!preg_match('{'.$regexp.'}sD', $attribute)) {
+            if (!$match = preg_match('{'.$regexp.'}sD', $attribute)) {
+                // PCRE gives up on a subject that exhausts its limits, e.g. a long value: reading this as "no match" would skip the rule
+                if (false === $match && \in_array(preg_last_error(), [\PREG_BACKTRACK_LIMIT_ERROR, \PREG_RECURSION_LIMIT_ERROR, \PREG_JIT_STACKLIMIT_ERROR], true)) {
+                    throw new BadRequestException(\sprintf('Cannot match the "%s" attribute of the request against "%s": %s.', $key, $regexp, preg_last_error_msg()));
+                }
+
                 return false;
             }
         }

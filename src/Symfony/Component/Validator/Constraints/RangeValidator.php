@@ -42,7 +42,7 @@ class RangeValidator extends ConstraintValidator
         $min = $this->getLimit($constraint->minPropertyPath, $constraint->min, $constraint);
         $max = $this->getLimit($constraint->maxPropertyPath, $constraint->max, $constraint);
 
-        if (!is_numeric($value) && !$value instanceof \DateTimeInterface) {
+        if ((!is_numeric($value) || \is_float($value) && is_nan($value)) && !$value instanceof \DateTimeInterface) {
             if ($this->isParsableDatetimeString($min) && $this->isParsableDatetimeString($max)) {
                 $this->context->buildViolation($constraint->invalidDateTimeMessage)
                     ->setParameter('{{ value }}', $this->formatValue($value, self::PRETTY_DATE))

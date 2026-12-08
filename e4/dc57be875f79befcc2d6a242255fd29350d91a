@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-08T12:53:42Z
+
+I pushed a small update: `Accept` is now skipped when the `Vary` header of the exception already lists it, in any case, or `*`. Before, `Vary: Origin, Accept` became `Origin, Accept, Accept` and `Vary: *` became `*, Accept`. That's the same rule as in `ResponseCacheStrategy` since #68892.

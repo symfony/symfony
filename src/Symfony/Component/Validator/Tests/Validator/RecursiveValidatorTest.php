@@ -558,6 +558,19 @@ class RecursiveValidatorTest extends TestCase
         $this->validate($entity);
     }
 
+    public function testFailOnScalarReferencesInTraversable()
+    {
+        $entity = new Entity();
+        $entity->reference = 'string';
+
+        $this->metadataFactory->addMetadata(new ClassMetadata('ArrayIterator'));
+        $this->metadata->addPropertyConstraint('reference', new Valid());
+
+        $this->expectException(NoSuchMetadataException::class);
+
+        $this->validate(new \ArrayIterator(['key' => $entity]));
+    }
+
     /**
      * @dataProvider getConstraintMethods
      */

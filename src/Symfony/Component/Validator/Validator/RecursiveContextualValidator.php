@@ -304,21 +304,6 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
     {
         try {
             $classMetadata = $this->metadataFactory->getMetadataFor($object);
-
-            if (!$classMetadata instanceof ClassMetadataInterface) {
-                throw new UnsupportedMetadataException(sprintf('The metadata factory should return instances of "Symfony\Component\Validator\Mapping\ClassMetadataInterface", got: "%s".', get_debug_type($classMetadata)));
-            }
-
-            $this->validateClassNode(
-                $object,
-                $this->generateCacheKey($object),
-                $classMetadata,
-                $propertyPath,
-                $groups,
-                null,
-                $traversalStrategy,
-                $context
-            );
         } catch (NoSuchMetadataException $e) {
             // Rethrow if not Traversable
             if (!$object instanceof \Traversable) {
@@ -336,7 +321,24 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
                 $groups,
                 $context
             );
+
+            return;
         }
+
+        if (!$classMetadata instanceof ClassMetadataInterface) {
+            throw new UnsupportedMetadataException(sprintf('The metadata factory should return instances of "Symfony\Component\Validator\Mapping\ClassMetadataInterface", got: "%s".', get_debug_type($classMetadata)));
+        }
+
+        $this->validateClassNode(
+            $object,
+            $this->generateCacheKey($object),
+            $classMetadata,
+            $propertyPath,
+            $groups,
+            null,
+            $traversalStrategy,
+            $context
+        );
     }
 
     /**

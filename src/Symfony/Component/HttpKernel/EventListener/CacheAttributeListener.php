@@ -145,7 +145,7 @@ class CacheAttributeListener implements EventSubscriberInterface
             if (null !== $cache->smaxage && !$hasCacheControlDirective('s-maxage')) {
                 // setSharedMaxAge() would make public a response that the controller made private
                 if ($hasCacheControlDirective('private')) {
-                    $response->headers->addCacheControlDirective('s-maxage', $this->toSeconds($cache->smaxage));
+                    $response->headers->addCacheControlDirective('s-maxage', (string) $this->toSeconds($cache->smaxage));
                 } else {
                     $response->setSharedMaxAge($this->toSeconds($cache->smaxage));
                 }

@@ -203,7 +203,7 @@ class FlockStore implements BlockingStoreInterface, SharedLockStoreInterface
                     break;
                 }
 
-                usleep(min(1000 << $retry, 100000));
+                usleep(min(1000 << min($retry, 7), 100000));
             }
         } finally {
             restore_error_handler();

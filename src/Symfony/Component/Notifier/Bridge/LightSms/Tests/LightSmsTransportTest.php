@@ -11,8 +11,11 @@
 
 namespace Symfony\Component\Notifier\Bridge\LightSms\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\LightSms\LightSmsTransport;
+use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Test\TransportTestCase;
@@ -40,5 +43,22 @@ final class LightSmsTransportTest extends TransportTestCase
     {
         yield [new ChatMessage('Hello!')];
         yield [new DummyMessage()];
+    }
+
+    #[DataProvider('provideResponsesWithoutErrorCode')]
+    public function testSendFailsWhenTheResponseHasNoErrorCode(string $body)
+    {
+        $transport = self::createTransport(new MockHttpClient(new MockResponse($body)));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Unable to send the SMS.');
+
+        $transport->send(new SmsMessage('0611223344', 'Hello!'));
+    }
+
+    public static function provideResponsesWithoutErrorCode(): iterable
+    {
+        yield 'empty object' => ['{}'];
+        yield 'another phone number' => ['{"611223344":{"error":"0","id_sms":"42"}}'];
     }
 }

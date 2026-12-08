@@ -1726,6 +1726,8 @@ b'])]
         yield '"zh_Hans" is selected over "zh_TW" as the script as a greater priority over the region' => ['zh_Hans', 'zh-hans-tw, zh-hant-tw', ['zh_Hans', 'zh_tw']];
         yield '"en" is selected as "fil" is another language than "fi"' => ['en', 'fi', ['en', 'fil']];
         yield '"fil" is selected as "fil_PH" is a similar dialect' => ['fil', 'fi, fil-ph;q=0.5', ['en', 'fil']];
+        yield 'No language is selected as "fr" is not acceptable' => [null, 'fr;q=0', []];
+        yield '"en" selected as first choice as "fr" is not acceptable' => ['en', 'de, fr;q=0', ['en', 'fr']];
     }
 
     public function testIsXmlHttpRequest()

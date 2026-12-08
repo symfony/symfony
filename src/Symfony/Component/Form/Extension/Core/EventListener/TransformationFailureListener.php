@@ -18,6 +18,7 @@ use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
 use Symfony\Component\Form\FormInterface;
+use Symfony\Component\Form\Util\FormUtil;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
@@ -70,7 +71,7 @@ class TransformationFailureListener implements EventSubscriberInterface
         $messageParameters = array_replace(['{{ value }}' => $clientDataAsString], $form->getConfig()->getOption('invalid_message_parameters', []));
 
         if (null !== $this->translator) {
-            $message = $this->translator->trans($messageTemplate, $messageParameters);
+            $message = $this->translator->trans($messageTemplate, $messageParameters, null, FormUtil::getTranslationLocale($form));
         } else {
             $message = strtr($messageTemplate, $messageParameters);
         }

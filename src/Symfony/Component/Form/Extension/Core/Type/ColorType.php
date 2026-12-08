@@ -16,6 +16,7 @@ use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
+use Symfony\Component\Form\Util\FormUtil;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -53,7 +54,7 @@ class ColorType extends AbstractType
             $messageParameters = [
                 '{{ value }}' => \is_scalar($value) ? (string) $value : \gettype($value),
             ];
-            $message = $translator?->trans($messageTemplate, $messageParameters, 'validators') ?? $messageTemplate;
+            $message = $translator?->trans($messageTemplate, $messageParameters, 'validators', FormUtil::getTranslationLocale($event->getForm())) ?? $messageTemplate;
 
             $event->getForm()->addError(new FormError($message, $messageTemplate, $messageParameters));
         });

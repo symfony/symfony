@@ -5,6 +5,8 @@ CHANGELOG
 ---
 
  * Allow closures in the options of the `#[AsFormType]` and `#[FormField]` attributes
+ * Add the `translation_locale` option to `FormType` to translate the error messages of a form in another locale than the one of the translator
+ * Add argument `$translationDomain` to `ViolationMapper`'s constructor
 
 8.2
 ---

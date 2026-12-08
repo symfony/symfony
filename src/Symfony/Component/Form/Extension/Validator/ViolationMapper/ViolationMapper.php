@@ -15,6 +15,7 @@ use Symfony\Component\Form\FileUploadError;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\FormRendererInterface;
+use Symfony\Component\Form\Util\FormUtil;
 use Symfony\Component\Form\Util\InheritDataAwareIterator;
 use Symfony\Component\PropertyAccess\PropertyPathBuilder;
 use Symfony\Component\PropertyAccess\PropertyPathInterface;
@@ -35,6 +36,7 @@ class ViolationMapper implements ViolationMapperInterface
     public function __construct(
         private ?FormRendererInterface $formRenderer = null,
         private ?TranslatorInterface $translator = null,
+        private ?string $translationDomain = null,
     ) {
     }
 
@@ -151,6 +153,23 @@ class ViolationMapper implements ViolationMapperInterface
 
             $message = $violation->getMessage();
             $messageTemplate = $violation->getMessageTemplate();
+            $locale = null !== $this->translator ? FormUtil::getTranslationLocale($scope) : null;
+
+            // The validator translated the message with the locale of the translator:
+            // translate it again when the form asks for another one
+            if (null !== $locale && (!method_exists($this->translator, 'getLocale') || $locale !== $this->translator->getLocale())) {
+                $parameters = $violation->getParameters();
+
+                if (null !== $plural = $violation->getPlural()) {
+                    $parameters = ['%count%' => $plural] + $parameters;
+                }
+
+                // A violation does not tell how its message was built: leave the ones that were
+                // not translated from their template with the translation domain of the validator
+                if ((string) $message === $this->translator->trans($messageTemplate, $parameters, $this->translationDomain)) {
+                    $message = $this->translator->trans($messageTemplate, $parameters, $this->translationDomain, $locale);
+                }
+            }
 
             if (str_contains($message, '{{ label }}') || str_contains($messageTemplate, '{{ label }}')) {
                 $form = $scope;
@@ -184,7 +203,7 @@ class ViolationMapper implements ViolationMapperInterface
 
                     if (null !== $this->translator) {
                         if ($label instanceof TranslatableInterface) {
-                            $label = $label->trans($this->translator);
+                            $label = $label->trans($this->translator, $locale);
                         } else {
                             $form = $scope;
                             $translationParameters[] = $form->getConfig()->getOption('label_translation_parameters', []);
@@ -202,7 +221,8 @@ class ViolationMapper implements ViolationMapperInterface
                             $label = $this->translator->trans(
                                 $label,
                                 $translationParameters,
-                                $translationDomain
+                                $translationDomain,
+                                $locale
                             );
                         }
                     }

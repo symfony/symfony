@@ -18,6 +18,7 @@ use Symfony\Component\Form\Extension\Core\Type\SubmitType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\Validator\Constraints\Form as FormConstraint;
 use Symfony\Component\Form\Extension\Validator\ValidatorExtension;
+use Symfony\Component\Form\Extension\Validator\ViolationMapper\ViolationMapper;
 use Symfony\Component\Form\Form;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormEvents;
@@ -29,12 +30,16 @@ use Symfony\Component\Form\Tests\Fixtures\Author;
 use Symfony\Component\Form\Tests\Fixtures\AuthorType;
 use Symfony\Component\Form\Tests\Fixtures\Organization;
 use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
+use Symfony\Component\Translation\Loader\ArrayLoader;
+use Symfony\Component\Translation\Translator;
 use Symfony\Component\Validator\Constraints\All;
+use Symfony\Component\Validator\Constraints\Callback;
 use Symfony\Component\Validator\Constraints\GroupSequence;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\NotNull;
 use Symfony\Component\Validator\Constraints\Valid;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use Symfony\Component\Validator\Mapping\ClassMetadata;
 use Symfony\Component\Validator\Mapping\Factory\MetadataFactoryInterface;
 use Symfony\Component\Validator\Validation;
@@ -580,5 +585,55 @@ class FormTypeValidatorExtensionTest extends BaseValidatorExtensionTestCase
         $this->expectExceptionMessage('Form data cannot be changed during "form.post_validate", you should use "form.pre_submit" or "form.submit" instead.');
 
         $form->submit([]);
+    }
+
+    public function testViolationsAreTranslatedInTheTranslationLocale()
+    {
+        // the locale of the translator stands for the locale of the request
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', [
+            'This value should not be blank.' => 'Dieser Wert sollte nicht leer sein.',
+            'This value is too short. It should have {{ limit }} character or more.|This value is too short. It should have {{ limit }} characters or more.' => 'Diese Zeichenkette ist zu kurz. Sie sollte mindestens {{ limit }} Zeichen haben.|Diese Zeichenkette ist zu kurz. Sie sollte mindestens {{ limit }} Zeichen haben.',
+            'Please enter an integer.' => 'Dieser Wert ist keine gültige Ganzzahl.',
+        ], 'de', 'validators');
+        $translator->addResource('array', ['order.reference_unknown' => 'The reference is unknown.'], 'en', 'orders');
+        $translator->addResource('array', ['order.reference_unknown' => 'Die Bestellnummer ist unbekannt.'], 'de', 'orders');
+
+        $validator = Validation::createValidatorBuilder()
+            ->setTranslator($translator)
+            ->setTranslationDomain('validators')
+            ->getValidator();
+
+        $factory = Forms::createFormFactoryBuilder()
+            ->addExtension(new ValidatorExtension($validator, new ViolationMapper(null, $translator, 'validators')))
+            ->getFormFactory();
+
+        $createForm = static fn (array $options) => $factory->createBuilder(FormTypeTest::TESTED_TYPE, null, $options)
+            ->add('name', TextTypeTest::TESTED_TYPE, ['constraints' => [new NotBlank()]])
+            ->add('code', TextTypeTest::TESTED_TYPE, ['constraints' => [new Length(min: 3)]])
+            ->add('quantity', IntegerType::class)
+            ->add('reference', TextTypeTest::TESTED_TYPE, ['constraints' => [new Callback(static function ($value, ExecutionContextInterface $context) {
+                $context->buildViolation('order.reference_unknown')->setTranslationDomain('orders')->addViolation();
+            })]])
+            ->getForm();
+
+        $form = $createForm(['translation_locale' => 'de']);
+        $form->submit(['name' => '', 'code' => 'ab', 'quantity' => 'many', 'reference' => 'A-1']);
+
+        $this->assertSame('Dieser Wert sollte nicht leer sein.', $form['name']->getErrors()[0]->getMessage());
+        $this->assertSame('Diese Zeichenkette ist zu kurz. Sie sollte mindestens 3 Zeichen haben.', $form['code']->getErrors()[0]->getMessage());
+        $this->assertSame('Dieser Wert ist keine gültige Ganzzahl.', $form['quantity']->getErrors()[0]->getMessage());
+        // a violation does not tell its translation domain, so this one stays as the validator translated it
+        $this->assertSame('The reference is unknown.', $form['reference']->getErrors()[0]->getMessage());
+        $this->assertSame('en', $translator->getLocale());
+
+        $form = $createForm([]);
+        $form->submit(['name' => '', 'code' => 'ab', 'quantity' => 'many', 'reference' => 'A-1']);
+
+        $this->assertSame('This value should not be blank.', $form['name']->getErrors()[0]->getMessage());
+        $this->assertSame('This value is too short. It should have 3 characters or more.', $form['code']->getErrors()[0]->getMessage());
+        $this->assertSame('Please enter an integer.', $form['quantity']->getErrors()[0]->getMessage());
+        $this->assertSame('The reference is unknown.', $form['reference']->getErrors()[0]->getMessage());
     }
 }

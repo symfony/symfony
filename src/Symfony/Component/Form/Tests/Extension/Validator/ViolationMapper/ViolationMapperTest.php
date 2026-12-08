@@ -2112,6 +2112,102 @@ class ViolationMapperTest extends TestCase
         $this->mapper->mapViolation($violation, $parent);
     }
 
+    public function testMessageIsTranslatedInTheTranslationLocale()
+    {
+        $this->mapper = new ViolationMapper(null, $this->getGermanTranslator(), 'validators');
+
+        $parent = $this->getForm('parent', null, null, [], false, true, ['translation_locale' => 'de']);
+        $child = $this->getForm('name', 'name');
+        $parent->add($child);
+
+        $parent->submit([]);
+
+        $messageTemplate = 'This value is too short. It should have {{ limit }} character or more.|This value is too short. It should have {{ limit }} characters or more.';
+        $violation = new ConstraintViolation('This value is too short. It should have 3 characters or more.', $messageTemplate, ['{{ limit }}' => 3], null, 'data.name', null, 3);
+        $this->mapper->mapViolation($violation, $parent);
+
+        $errors = iterator_to_array($child->getErrors());
+
+        $this->assertCount(1, $errors, $child->getName().' should have an error, but has none');
+        $this->assertSame('Diese Zeichenkette ist zu kurz. Sie sollte mindestens 3 Zeichen haben.', $errors[0]->getMessage());
+        $this->assertSame($messageTemplate, $errors[0]->getMessageTemplate());
+        $this->assertSame(['{{ limit }}' => 3], $errors[0]->getMessageParameters());
+        $this->assertSame(3, $errors[0]->getMessagePluralization());
+    }
+
+    public function testMessageIsLeftAloneWhenTheTranslatorUsesTheTranslationLocale()
+    {
+        $translator = new class implements TranslatorInterface {
+            public function trans(?string $id, array $parameters = [], ?string $domain = null, ?string $locale = null): string
+            {
+                throw new \LogicException('The message must not be translated again.');
+            }
+
+            public function getLocale(): string
+            {
+                return 'de';
+            }
+        };
+        $this->mapper = new ViolationMapper(null, $translator, 'validators');
+
+        $form = $this->getForm('form', null, null, [], false, true, ['translation_locale' => 'de']);
+        $form->submit([]);
+
+        $this->mapper->mapViolation(new ConstraintViolation('Dieser Wert sollte nicht leer sein.', 'This value should not be blank.', [], null, '', null), $form);
+
+        $this->assertSame('Dieser Wert sollte nicht leer sein.', $form->getErrors()[0]->getMessage());
+    }
+
+    public function testMessageIsLeftAloneWhenItWasNotTranslatedWithTheTranslationDomainOfTheValidator()
+    {
+        $translator = $this->getGermanTranslator();
+        $translator->addResource('array', ['order.total_too_low' => 'The total of the order is too low.'], 'en', 'orders');
+        $this->mapper = new ViolationMapper(null, $translator, 'validators');
+
+        $form = $this->getForm('form', null, null, [], false, true, ['translation_locale' => 'de']);
+        $form->submit([]);
+
+        // built with ConstraintViolationBuilderInterface::setTranslationDomain('orders')
+        $this->mapper->mapViolation(new ConstraintViolation('The total of the order is too low.', 'order.total_too_low', [], null, '', null), $form);
+
+        $this->assertSame('The total of the order is too low.', $form->getErrors()[0]->getMessage());
+    }
+
+    public function testLabelIsTranslatedInTheTranslationLocale()
+    {
+        $translator = $this->getGermanTranslator();
+        $translator->addResource('array', ['First name' => 'Vorname', 'Last name' => 'Nachname'], 'de', 'messages');
+        $this->mapper = new ViolationMapper(null, $translator, 'validators');
+
+        $parent = $this->getForm('parent', null, null, [], false, true, ['translation_locale' => 'de']);
+        $firstName = $this->getForm('firstName', 'firstName', null, [], false, true, ['label' => 'First name']);
+        $lastName = $this->getForm('lastName', 'lastName', null, [], false, true, ['label' => new TranslatableMessage('Last name')]);
+        $parent->add($firstName);
+        $parent->add($lastName);
+
+        $parent->submit([]);
+
+        $this->mapper->mapViolation(new ConstraintViolation('The field {{ label }} is required.', 'The field {{ label }} is required.', [], null, 'data.firstName', null), $parent);
+        $this->mapper->mapViolation(new ConstraintViolation('The field {{ label }} is required.', 'The field {{ label }} is required.', [], null, 'data.lastName', null), $parent);
+
+        $this->assertSame('Das Eingabefeld Vorname ist erforderlich.', $firstName->getErrors()[0]->getMessage());
+        $this->assertSame('Das Eingabefeld Nachname ist erforderlich.', $lastName->getErrors()[0]->getMessage());
+    }
+
+    private function getGermanTranslator(): Translator
+    {
+        // the locale of the translator stands for the locale of the request
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', [
+            'This value should not be blank.' => 'Dieser Wert sollte nicht leer sein.',
+            'This value is too short. It should have {{ limit }} character or more.|This value is too short. It should have {{ limit }} characters or more.' => 'Diese Zeichenkette ist zu kurz. Sie sollte mindestens {{ limit }} Zeichen haben.|Diese Zeichenkette ist zu kurz. Sie sollte mindestens {{ limit }} Zeichen haben.',
+            'The field {{ label }} is required.' => 'Das Eingabefeld {{ label }} ist erforderlich.',
+        ], 'de', 'validators');
+
+        return $translator;
+    }
+
     public function testFileUploadErrorIsNotRemovedIfNoFileSizeConstraintViolationWasRaised()
     {
         $form = $this->getForm('form');

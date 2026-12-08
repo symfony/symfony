@@ -61,7 +61,7 @@ class CsrfValidationListener implements EventSubscriberInterface
                 $errorMessage = $this->errorMessage;
 
                 if (null !== $this->translator) {
-                    $errorMessage = $this->translator->trans($errorMessage, [], $this->translationDomain);
+                    $errorMessage = $this->translator->trans($errorMessage, [], $this->translationDomain, $form->getConfig()->getOption('translation_locale'));
                 }
 
                 $form->addError(new FormError($errorMessage, $errorMessage, [], null, $csrfToken));

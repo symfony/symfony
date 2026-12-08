@@ -1,0 +1,12 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-08T11:59:24Z
+
+I pushed a change that drops the `LazyObjectInterface` check. Virtual proxies implement that interface too. Their own properties stay unset and the values live in the real instance, so the mapper skipped them all once the parent `#[Map]` was found:
+
+```php
+$proxy = CountryVirtual::createLazyProxy(fn () => new Country()); // from ProxyHelper::generateLazyProxy()
+$mapper->map($proxy, CountryDto::class); // on 7.4, name is "France"; with the LazyObjectInterface check, name was never set
+```
+
+Doctrine proxies implement `Doctrine\Persistence\Proxy`, so they're still covered.

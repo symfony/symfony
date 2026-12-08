@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Allow selecting multiple HTTP methods in the profiler search form
+
 8.2
 ---
 

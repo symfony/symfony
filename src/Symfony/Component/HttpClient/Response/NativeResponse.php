@@ -156,9 +156,13 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
                 $meta = stream_get_meta_data($h);
                 self::addResponseHeaders($meta['wrapper_data'], $this->info, $this->headers, $this->info['debug']);
 
-                // fopen() doesn't fail when the connection closes before the end of the headers, but the stream is then already at EOF
+                // fopen() doesn't fail when the connection closes or times out before the end of the headers
                 if ($meta['eof']) {
                     throw new TransportException(\sprintf('Connection closed before the end of the response headers for "%s".', implode('', $this->info['url'])));
+                }
+
+                if ($meta['timed_out']) {
+                    throw new TransportException(\sprintf('Idle timeout reached for "%s".', implode('', $this->info['url'])));
                 }
 
                 $url = $resolver($this->multi, $this->headers['location'][0] ?? null, $this->context);

@@ -112,9 +112,24 @@ class NativeHttpClientTest extends HttpClientTestCase
         $this->assertSame($content, $response->getContent(false));
     }
 
-    private function startRespondAndCloseServer(string $reply): Process
+    #[TestWith(['GET', "HTTP/1.1 200 OK\r\n"])]
+    #[TestWith(['POST', "HTTP/1.1 200 OK\r\nContent-Ty"])]
+    #[TestWith(['GET', "HTTP/1.1 302 Found\r\nLocation: /foo\r\n"])]
+    #[TestWith(['POST', "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\n"])]
+    public function testIdleTimeoutBeforeTheEndOfTheHeadersIsATransportError(string $method, string $reply)
     {
-        $server = new Process([\PHP_BINARY, __DIR__.'/Fixtures/respond-and-close.php'], null, null, $reply);
+        $server = $this->startRespondAndCloseServer($reply, 5);
+        $response = $this->getHttpClient(__FUNCTION__)->request($method, 'http://'.$server->getOutput().'/', ['body' => 'POST' === $method ? 'foo=bar' : '', 'timeout' => 0.5]);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Idle timeout reached for "http://'.$server->getOutput().'/".');
+
+        $response->getStatusCode();
+    }
+
+    private function startRespondAndCloseServer(string $reply, int $delay = 0): Process
+    {
+        $server = new Process([\PHP_BINARY, __DIR__.'/Fixtures/respond-and-close.php', (string) $delay], null, null, $reply);
         $server->start();
         $server->waitUntil(static fn ($type) => Process::OUT === $type);
 

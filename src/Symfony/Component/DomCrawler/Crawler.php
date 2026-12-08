@@ -1250,11 +1250,19 @@ class Crawler implements \Countable, \IteratorAggregate
     {
         $prefixes = $this->findNamespacePrefixes($xpath);
         $domxpath = $key = null;
+        $inScope = [];
+
+        // with a single context node, the native lookup is faster
+        if (1 < \count($this->nodes)) {
+            foreach ($prefixes as $prefix) {
+                $inScope[$prefix] = new \SplObjectStorage();
+            }
+        }
 
         foreach ($this->nodes as $node) {
             $namespaces = [];
             foreach ($prefixes as $prefix) {
-                if (null !== $namespace = $node->lookupNamespaceURI($prefix)) {
+                if (null !== $namespace = $inScope ? $this->lookupNamespaceURI($node, $prefix, $inScope[$prefix]) : $node->lookupNamespaceURI($prefix)) {
                     $namespaces[$prefix] = $namespace;
                 }
             }
@@ -1267,6 +1275,49 @@ class Crawler implements \Countable, \IteratorAggregate
 
             yield $node => $domxpath;
         }
+    }
+
+    /**
+     * Looks up the namespace of the prefix like $node->lookupNamespaceURI() does, and remembers the namespace in scope of each ancestor in $inScope.
+     *
+     * Looking up nodes that share ancestors then takes linear time, instead of walking the declarations of each ancestor again.
+     */
+    private function lookupNamespaceURI(\DOMNode $node, string $prefix, \SplObjectStorage $inScope): ?string
+    {
+        $name = 'xmlns:'.$prefix;
+
+        // like lookupNamespaceURI(), skip the declarations that libxml leaves without a namespace, e.g. in entities
+        if ($node instanceof \DOMElement && ($declaration = $node->getAttributeNode($name)) && null !== $declaration->namespaceURI) {
+            return $declaration->namespaceURI;
+        }
+
+        $ancestors = [];
+        $namespace = null;
+
+        for ($node = $node->parentNode; $node instanceof \DOMElement; $node = $node->parentNode) {
+            if ($inScope->offsetExists($node)) {
+                $namespace = $inScope[$node];
+                break;
+            }
+
+            $ancestors[] = $node;
+
+            if (($declaration = $node->getAttributeNode($name)) && null !== $namespace = $declaration->namespaceURI) {
+                break;
+            }
+
+            // like lookupNamespaceURI(), use the namespace of an ancestor even if no element declares it anymore
+            if ($prefix === $node->prefix && null !== $node->namespaceURI) {
+                $namespace = $node->namespaceURI;
+                break;
+            }
+        }
+
+        foreach ($ancestors as $ancestor) {
+            $inScope[$ancestor] = $namespace;
+        }
+
+        return $namespace;
     }
 
     /**

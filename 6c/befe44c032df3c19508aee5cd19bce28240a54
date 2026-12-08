@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-08T08:54:05Z
+
+I added a test that covers each arm of the match. Without it, the suite still passed when `\f`, `.` or `/` went to the wrong handler.

@@ -95,16 +95,16 @@ class RangeValidator extends ConstraintValidator
         $hasLowerLimit = null !== $min;
         $hasUpperLimit = null !== $max;
 
-        if ($hasLowerLimit && $hasUpperLimit && ($value < $min || $value > $max)) {
+        if ($hasLowerLimit && $hasUpperLimit && ($this->isGreaterThan($min, $value) || $this->isGreaterThan($value, $max))) {
             $message = $constraint->notInRangeMessage;
             $code = Range::NOT_IN_RANGE_ERROR;
 
-            if ($value < $min && $constraint->deprecatedMinMessageSet) {
+            if ($this->isGreaterThan($min, $value) && $constraint->deprecatedMinMessageSet) {
                 $message = $constraint->minMessage;
                 $code = Range::TOO_LOW_ERROR;
             }
 
-            if ($value > $max && $constraint->deprecatedMaxMessageSet) {
+            if ($this->isGreaterThan($value, $max) && $constraint->deprecatedMaxMessageSet) {
                 $message = $constraint->maxMessage;
                 $code = Range::TOO_HIGH_ERROR;
             }
@@ -128,7 +128,7 @@ class RangeValidator extends ConstraintValidator
             return;
         }
 
-        if ($hasUpperLimit && $value > $max) {
+        if ($hasUpperLimit && $this->isGreaterThan($value, $max)) {
             $violationBuilder = $this->context->buildViolation($constraint->maxMessage)
                 ->setParameter('{{ value }}', $this->formatValue($value, self::PRETTY_DATE))
                 ->setParameter('{{ limit }}', $this->formatValue($max, self::PRETTY_DATE))
@@ -147,7 +147,7 @@ class RangeValidator extends ConstraintValidator
             return;
         }
 
-        if ($hasLowerLimit && $value < $min) {
+        if ($hasLowerLimit && $this->isGreaterThan($min, $value)) {
             $violationBuilder = $this->context->buildViolation($constraint->minMessage)
                 ->setParameter('{{ value }}', $this->formatValue($value, self::PRETTY_DATE))
                 ->setParameter('{{ limit }}', $this->formatValue($min, self::PRETTY_DATE))
@@ -163,6 +163,16 @@ class RangeValidator extends ConstraintValidator
 
             $violationBuilder->addViolation();
         }
+    }
+
+    private function isGreaterThan($value, $limit): bool
+    {
+        // comparisons with NAN are always false, which would make a NAN limit accept any value
+        if (\is_float($value) && is_nan($value) || \is_float($limit) && is_nan($limit)) {
+            return true;
+        }
+
+        return $value > $limit;
     }
 
     private function getLimit(?string $propertyPath, $default, Constraint $constraint)

@@ -543,6 +543,23 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
         $this->assertSame([['sign' => true]], $container->getDefinition('scheduler.messenger.service_call_message_handler')->getTag('messenger.message_handler'));
     }
 
+    public function testMessengerFailureTransportGivenAsServiceId()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('framework', [
+                'messenger' => [
+                    'transports' => [
+                        'orders' => ['dsn' => 'in-memory://', 'failure_transport' => 'messenger.transport.failed'],
+                        'failed' => 'in-memory://',
+                    ],
+                ],
+            ]);
+        });
+
+        $this->assertSame([['alias' => 'failed', 'is_failure_transport' => true]], $container->getDefinition('messenger.transport.failed')->getTag('messenger.receiver'));
+        $this->assertSame(['orders' => 'failed'], $container->getDefinition('messenger.failure.send_failed_message_to_failure_transport_listener')->getArgument(2));
+    }
+
     public function testMailerWebhookProdExcludesLocalhost()
     {
         if (!class_exists(AbstractRequestParser::class)) {

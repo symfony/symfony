@@ -2455,9 +2455,7 @@ class AbstractObjectNormalizerTest extends TestCase
     #[DataProvider('provideNormalizersWritingOtherSpellingsOfName')]
     public function testCallbacksApplyToOtherSpellingsOfTheAttribute(AbstractObjectNormalizer $normalizer, array $keys)
     {
-        $context = [AbstractNormalizer::CALLBACKS => ['name' => static function (string $name): string {
-            return strtolower($name);
-        }]];
+        $context = [AbstractNormalizer::CALLBACKS => ['name' => static fn (string $name): string => strtolower($name)]];
 
         foreach ($keys as $key) {
             $customer = $normalizer->denormalize([$key => 'ALICE'], CustomerWithWriteGroups::class, null, $context);

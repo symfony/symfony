@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-10-18T07:48:37Z
+
+Thanks @garak. I pushed one change to the collector. With 40 text fields, the new data made the serialized collector 61% bigger (259 KB to 418 KB). That's because every field repeats the same list of FormType extensions. `__serialize()` now shares identical lists by reference, so each list is stored once and the size is back to 265 KB.

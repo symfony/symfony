@@ -160,6 +160,21 @@ class FormTest extends TestCase
         $this->assertEquals($values2, $form2->getPhpValues(), 'HTML5-compliant form attribute handled incorrectly');
     }
 
+    public function testConstructorLoadsFieldsOfADetachedForm()
+    {
+        $dom = new \DOMDocument();
+        @$dom->loadHTML('<html><body><div id="tree"><input form="foo" name="a" value="1"><form id="foo"><input name="b" value="2"><input form="foo" name="c" value="3"><input form="bar" name="d" value="4"><template><input name="e" value="5"></template><textarea name="f">6</textarea></form><input form="foo" name="g" value="7"></div><input form="foo" name="h" value="8"></body></html>');
+
+        $formNode = $dom->getElementById('foo');
+        $tree = $dom->getElementById('tree');
+        $tree->parentNode->removeChild($tree);
+
+        $this->assertSame(['b' => '2', 'c' => '3', 'd' => '4', 'f' => '6'], (new Form($formNode, 'http://example.com'))->getValues());
+
+        $formNode->removeAttribute('id');
+        $this->assertSame(['b' => '2', 'c' => '3', 'd' => '4', 'f' => '6'], (new Form($formNode, 'http://example.com'))->getValues());
+    }
+
     public function testMultiValuedFields()
     {
         $form = $this->createForm('<form>

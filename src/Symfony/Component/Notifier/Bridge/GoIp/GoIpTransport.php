@@ -85,19 +85,25 @@ final class GoIpTransport extends AbstractTransport
         try {
             $statusCode = $response->getStatusCode();
         } catch (TransportExceptionInterface $e) {
-            throw new TransportException('Could not reach the GoIP gateway.', $response, 0, $e);
+            throw new TransportException('Could not reach the GoIP gateway.', $response);
         }
 
         if (200 !== $statusCode) {
             throw new TransportException(\sprintf('The GoIP gateway has responded with a wrong http_code: "%s" on the address: "%s".', $statusCode, $this->getEndpoint()), $response);
         }
 
-        if (str_contains(strtolower($response->getContent()), 'error') || !str_contains(strtolower($response->getContent()), 'sending')) {
-            throw new TransportException(\sprintf('Could not send the message through GoIP. Response: "%s".', $response->getContent()), $response);
+        try {
+            $content = $response->getContent();
+        } catch (TransportExceptionInterface $e) {
+            throw new TransportException('Could not reach the GoIP gateway.', $response);
         }
 
-        if (!$messageId = $this->extractMessageIdFromContent($response->getContent())) {
-            throw new TransportException(\sprintf('Could not extract the message id from the GoIP response: "%s".', $response->getContent()), $response);
+        if (str_contains(strtolower($content), 'error') || !str_contains(strtolower($content), 'sending')) {
+            throw new TransportException(\sprintf('Could not send the message through GoIP. Response: "%s".', $content), $response);
+        }
+
+        if (!$messageId = $this->extractMessageIdFromContent($content)) {
+            throw new TransportException(\sprintf('Could not extract the message id from the GoIP response: "%s".', $content), $response);
         }
 
         $sentMessage = new SentMessage($message, (string) $this);

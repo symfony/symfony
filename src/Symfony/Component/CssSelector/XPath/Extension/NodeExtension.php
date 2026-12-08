@@ -307,24 +307,7 @@ class NodeExtension extends AbstractExtension
         }
 
         if ($node instanceof Node\CombinedSelectorNode) {
-            if ('' !== $condition = $this->selectorCondition($node->getSelector(), $translator)) {
-                $condition = '['.$condition.']';
-            }
-
-            // a predicate on a sibling axis is evaluated on every sibling unless [1] is the last one
-            $axis = match ($node->getCombinator()) {
-                '>' => 'parent::*'.$condition,
-                ' ' => 'ancestor::*'.$condition,
-                '+' => 'preceding-sibling::*[1]'.('' !== $condition ? '/self::*'.$condition : ''),
-                '~' => 'preceding-sibling::*'.$condition.'[1]',
-                default => throw new ExpressionErrorException(\sprintf('Combiner "%s" not supported.', $node->getCombinator())),
-            };
-
-            if ('' === $condition = $this->selectorCondition($node->getSubSelector(), $translator, $element)) {
-                return $axis;
-            }
-
-            return \sprintf('(%s) and (%s)', $condition, $axis);
+            return $this->combinedSelectorCondition($node, $translator, $element);
         }
 
         // without a type, *-of-type pseudo-classes refer to the siblings that have the type of the element
@@ -344,5 +327,47 @@ class NodeExtension extends AbstractExtension
         }
 
         return $xpath->addNameTest()->getCondition();
+    }
+
+    /**
+     * Builds the nested conditions of the steps from the outside in, so that long chains of combinators take linear time.
+     */
+    private function combinedSelectorCondition(Node\CombinedSelectorNode $node, Translator $translator, ?Node\ElementNode $element): string
+    {
+        for ($steps = []; $node instanceof Node\CombinedSelectorNode; $node = $node->getSelector()) {
+            $steps[] = $node;
+        }
+
+        $condition = $this->selectorCondition($node, $translator);
+        $conditions = [];
+
+        for ($i = \count($steps) - 1; 0 <= $i; --$i) {
+            $conditions[$i] = $this->selectorCondition($steps[$i]->getSubSelector(), $translator, $i ? null : $element);
+        }
+
+        $opening = $closing = [];
+
+        foreach ($steps as $i => $step) {
+            $predicate = isset($steps[$i + 1]) || '' !== $condition;
+
+            // a predicate on a sibling axis is evaluated on every sibling unless [1] is the last one
+            [$open, $close] = match ($step->getCombinator()) {
+                '>' => $predicate ? ['parent::*[', ']'] : ['parent::*', ''],
+                ' ' => $predicate ? ['ancestor::*[', ']'] : ['ancestor::*', ''],
+                '+' => $predicate ? ['preceding-sibling::*[1]/self::*[', ']'] : ['preceding-sibling::*[1]', ''],
+                '~' => $predicate ? ['preceding-sibling::*[', '][1]'] : ['preceding-sibling::*[1]', ''],
+                default => throw new ExpressionErrorException(\sprintf('Combiner "%s" not supported.', $step->getCombinator())),
+            };
+
+            if ('' !== $conditions[$i]) {
+                $open = '('.$conditions[$i].') and ('.$open;
+                $close .= ')';
+            }
+
+            $opening[] = $open;
+            $closing[] = $close;
+        }
+
+        return implode('', $opening).$condition.implode('', array_reverse($closing));
     }
 }

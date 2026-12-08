@@ -379,6 +379,7 @@ class TranslatorTest extends TestCase
 
     public static function provideLongChains(): iterable
     {
+        yield ['a:is('.str_repeat('.b ', 20000).'c)', 20000];
         yield ['a'.str_repeat('.b', 30000), 30000];
         yield ['a'.str_repeat(' a.b', 22000), 22000];
     }

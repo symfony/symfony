@@ -81,7 +81,8 @@ class HttpUtils
      */
     public function createRequest(Request $request, string $path)
     {
-        $newRequest = Request::create($this->generateUri($request, $path), 'get', [], $request->cookies->all(), [], $request->server->all());
+        // an empty content keeps the sub-request from reading the body of the main request from php://input
+        $newRequest = Request::create($this->generateUri($request, $path), 'get', [], $request->cookies->all(), [], $request->server->all(), '');
 
         static $setSession;
 

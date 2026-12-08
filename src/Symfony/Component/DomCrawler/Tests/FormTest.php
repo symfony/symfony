@@ -114,6 +114,16 @@ class FormTest extends TestCase
         $this->assertCount(5, $form->all());
     }
 
+    public function testConstructorLoadsFieldsOfAFormWithAnIdAtTheRootOfTheDocument()
+    {
+        $dom = new \DOMDocument();
+        $dom->loadXML('<form id="foo"><input type="text" name="bar" value="baz"/><select name="qux"><option value="1" selected="selected"/></select><input type="submit"/></form>');
+
+        $form = new Form($dom->documentElement, 'http://example.com');
+
+        $this->assertSame(['bar' => 'baz', 'qux' => '1'], $form->getValues());
+    }
+
     public function testConstructorHandlesFormAttribute()
     {
         $dom = $this->createTestHtml5Form();

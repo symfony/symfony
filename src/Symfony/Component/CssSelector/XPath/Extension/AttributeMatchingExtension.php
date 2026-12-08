@@ -81,9 +81,8 @@ class AttributeMatchingExtension extends AbstractExtension
     public function translateSuffixMatch(XPathExpr $xpath, string $attribute, ?string $value): XPathExpr
     {
         return $xpath->addCondition($value ? \sprintf(
-            '%1$s and substring(%1$s, string-length(%1$s)-%2$s) = %3$s',
+            '%1$s and substring(%1$s, string-length(%1$s) - string-length(%2$s) + 1) = %2$s',
             $attribute,
-            \strlen($value) - 1,
             Translator::getXpathLiteral($value)
         ) : '0');
     }

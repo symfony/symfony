@@ -148,6 +148,8 @@ class AcceptHeaderTest extends TestCase
         yield 'specificity priority' => ['*/*;q=0.1, text/*;format=flowed;q=0.5, text/plain;q=0.8', 'text/plain;format=flowed', 0.8];
         yield 'wildcard with param match' => ['*/*;param=test', 'text/plain;param=test', 1.0];
         yield 'wildcard with param no match' => ['*/*;param=test', 'text/plain', null];
+        yield 'q=0 on a media type overrides a wildcard' => ['text/*, text/html;q=0', 'text/html', 0.0];
+        yield 'q=0 on a value overrides *' => ['*, fr;q=0', 'fr', 0.0];
 
         // Non-media types
         yield 'charset wildcard' => ['utf-8;q=0.9, *;q=0.5', 'iso-8859-1', 0.5];

@@ -46,7 +46,7 @@ class SerializerErrorRenderer implements ErrorRendererInterface
 
     public function render(\Throwable $exception): FlattenException
     {
-        $headers = ['Vary' => 'Accept'];
+        $headers = [];
         $debug = \is_bool($this->debug) ? $this->debug : ($this->debug)($exception);
         if ($debug) {
             $headers['X-Debug-Exception'] = rawurlencode(substr($exception->getMessage(), 0, 2000));
@@ -72,7 +72,7 @@ class SerializerErrorRenderer implements ErrorRendererInterface
             $flattenException = $this->fallbackErrorRenderer->render($exception);
         }
 
-        return $flattenException->setHeaders($flattenException->getHeaders() + $headers);
+        return $flattenException->setHeaders(self::varyOnAccept($flattenException->getHeaders() + $headers));
     }
 
     public static function getPreferredFormat(RequestStack $requestStack): \Closure
@@ -84,5 +84,27 @@ class SerializerErrorRenderer implements ErrorRendererInterface
 
             return $request->getPreferredFormat();
         };
+    }
+
+    private static function varyOnAccept(array $headers): array
+    {
+        $vary = [];
+
+        foreach ($headers as $name => $value) {
+            if (0 === strcasecmp($name, 'Vary')) {
+                array_push($vary, ...(array) $value);
+                unset($headers[$name]);
+            }
+        }
+
+        $vary = preg_split('/[\s,]+/', implode(',', $vary), -1, \PREG_SPLIT_NO_EMPTY);
+
+        if (!array_intersect(['accept', '*'], array_map('strtolower', $vary))) {
+            $vary[] = 'Accept';
+        }
+
+        $headers['Vary'] = implode(', ', $vary);
+
+        return $headers;
     }
 }

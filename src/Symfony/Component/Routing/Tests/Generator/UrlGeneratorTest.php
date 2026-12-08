@@ -461,6 +461,31 @@ class UrlGeneratorTest extends TestCase
         $this->getGenerator($routes)->generate('test', ['foo' => 'bar'], UrlGeneratorInterface::ABSOLUTE_URL);
     }
 
+    public function testGenerateForRouteWithParameterNotMatchingTheCaseOfTheRequirement()
+    {
+        $routes = $this->getRoutes('test', new Route('/{_locale}/testing', [], ['_locale' => 'en|fr']));
+
+        $this->expectException(InvalidParameterException::class);
+
+        $this->getGenerator($routes)->generate('test', ['_locale' => 'EN']);
+    }
+
+    public function testGenerateForRouteWithParameterEndingWithANewline()
+    {
+        $routes = $this->getRoutes('test', new Route('/{_locale}/testing', [], ['_locale' => 'en|fr']));
+
+        $this->expectException(InvalidParameterException::class);
+
+        $this->getGenerator($routes)->generate('test', ['_locale' => "en\n"]);
+    }
+
+    public function testGenerateForRouteWithParameterContainingANewline()
+    {
+        $routes = $this->getRoutes('test', new Route('/testing/{foo}', [], ['foo' => '.+']));
+
+        $this->assertSame('/app.php/testing/a%0Ab', $this->getGenerator($routes)->generate('test', ['foo' => "a\nb"]));
+    }
+
     public function testGenerateForRouteWithInvalidUtf8Parameter()
     {
         $routes = $this->getRoutes('test', new Route('/testing/{foo}', [], ['foo' => '\pL+'], ['utf8' => true]));

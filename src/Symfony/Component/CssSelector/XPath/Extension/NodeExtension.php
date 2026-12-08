@@ -32,10 +32,12 @@ class NodeExtension extends AbstractExtension
     public const ATTRIBUTE_VALUE_IN_LOWER_CASE = 4;
 
     private int $flags;
+    private \WeakMap $elementNodes;
 
     public function __construct(int $flags = 0)
     {
         $this->flags = $flags;
+        $this->elementNodes = new \WeakMap();
     }
 
     /**
@@ -88,10 +90,10 @@ class NodeExtension extends AbstractExtension
     {
         $xpath = $translator->nodeToXPath($node->getSelector());
         $subSelector = $node->getSubSelector();
-        $element = $this->getElementNode($node->getSelector());
+        $element = $this->hasUntypedOfType($subSelector) ? $this->getElementNode($node->getSelector()) : null;
 
         // without a type, *-of-type pseudo-classes refer to the siblings that have the type of the element
-        if ($ofType = null !== $element?->getElement() && $this->hasUntypedOfType($subSelector)) {
+        if ($ofType = null !== $element?->getElement()) {
             $subSelector = $this->withElement($subSelector, $element);
         }
 
@@ -218,8 +220,21 @@ class NodeExtension extends AbstractExtension
 
     private function getElementNode(Node\NodeInterface $node): ?Node\ElementNode
     {
+        $nodes = [];
+
         while ($node instanceof Node\NegationNode || $node instanceof Node\FunctionNode || $node instanceof Node\PseudoNode || $node instanceof Node\ClassNode || $node instanceof Node\HashNode || $node instanceof Node\AttributeNode) {
+            if (isset($this->elementNodes[$node])) {
+                $node = $this->elementNodes[$node];
+                break;
+            }
+
+            $nodes[] = $node;
             $node = $node->getSelector();
+        }
+
+        // remember where each node leads, so that long chains are walked only once
+        foreach ($nodes as $n) {
+            $this->elementNodes[$n] = $node;
         }
 
         return $node instanceof Node\ElementNode ? $node : null;

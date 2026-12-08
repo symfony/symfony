@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-08T12:53:38Z
+
+Thanks @farisbasha. I added the `s` and `D` modifiers of the matcher to the same check. Without them, the generator accepted `"en\n"` for `en|fr`, and it rejected `"a\nb"` for `.+`. The matcher does the opposite in both cases.

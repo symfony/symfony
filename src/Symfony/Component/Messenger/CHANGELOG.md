@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add an `$offset` argument to `FailedMessageRepository::all()` to list failed messages page by page
+
 8.2
 ---
 

@@ -16,6 +16,7 @@ use Symfony\Component\Routing\Exception\InvalidParameterException;
 use Symfony\Component\Routing\Exception\MissingMandatoryParametersException;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Symfony\Component\Routing\RequestContext;
+use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
 
 /**
@@ -324,9 +325,12 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
             }
         }
 
+        $queryRequirements = Route::getQueryRequirements($requirements);
+
         // add a query string if needed
         if ($extra = array_diff_key($parameters, $variables)) {
-            $extra = array_udiff_assoc($extra, $defaults, static fn ($a, $b) => $a == $b ? 0 : 1);
+            // a parameter the route requires in the query stays there even when it equals a default
+            $extra = array_udiff_assoc($extra, array_diff_key($defaults, $queryRequirements), static fn ($a, $b) => $a == $b ? 0 : 1);
         }
 
         if ($defaultQuery || $queryParameters) {
@@ -352,6 +356,25 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
                     }
                 }
             });
+        }
+
+        foreach ($queryRequirements as $parameter => $regex) {
+            if (!isset($extra[$parameter])) {
+                throw new MissingMandatoryParametersException($name, [$parameter]);
+            }
+
+            if (null !== $this->strictRequirements && !Route::matchesQueryRequirement($regex, $extra[$parameter])) {
+                $message = 'Query parameter "{parameter}" for route "{route}" must match "{expected}" ("{given}" given) to generate a corresponding URL.';
+                $context = ['parameter' => $parameter, 'route' => $name, 'expected' => $regex, 'given' => \is_scalar($extra[$parameter]) ? (string) $extra[$parameter] : get_debug_type($extra[$parameter])];
+
+                if ($this->strictRequirements) {
+                    throw new InvalidParameterException(strtr($message, ['{parameter}' => $context['parameter'], '{route}' => $name, '{expected}' => $regex, '{given}' => $context['given']]));
+                }
+
+                $this->logger?->error($message, $context);
+
+                return '';
+            }
         }
 
         // extract fragment

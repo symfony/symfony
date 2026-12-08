@@ -1,6 +1,12 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `_query` requirement to match a route only when the request carries query parameters that match the given regexes
+ * Add `RequestContext::getQueryParameters()`
+
 8.2
 ---
 

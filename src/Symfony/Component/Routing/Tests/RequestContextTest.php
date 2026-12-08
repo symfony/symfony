@@ -355,4 +355,35 @@ class RequestContextTest extends TestCase
         self::assertSame('foo=bar', $context->getQueryString());
         self::assertSame(['_locale' => 'en'], $context->getParameters());
     }
+
+    public function testGetQueryParameters()
+    {
+        $context = new RequestContext(queryString: 'page=products&ids[]=1&ids[]=2');
+        $this->assertSame(['page' => 'products', 'ids' => ['1', '2']], $context->getQueryParameters());
+
+        $context->setQueryString('page=cart');
+        $this->assertSame(['page' => 'cart'], $context->getQueryParameters());
+
+        $this->assertSame(['page' => 'other'], $context->runWith($context->getQueryParameters(...), queryString: 'page=other'));
+        $this->assertSame(['page' => 'cart'], $context->getQueryParameters());
+    }
+
+    public function testGetQueryParametersUsesGetQueryString()
+    {
+        $context = new class extends RequestContext {
+            public function getQueryString(): string
+            {
+                return 'page=products';
+            }
+        };
+
+        $this->assertSame(['page' => 'products'], $context->getQueryParameters());
+    }
+
+    public function testGetQueryParametersDropsTheParametersBeyondMaxInputVarsWithoutWarning()
+    {
+        $context = new RequestContext(queryString: str_repeat('a&', (int) \ini_get('max_input_vars')).'page=products');
+
+        $this->assertArrayNotHasKey('page', $context->getQueryParameters());
+    }
 }

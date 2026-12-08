@@ -1489,6 +1489,87 @@ class UrlMatcherTest extends TestCase
         $this->assertEquals(['_route' => 'a', 'path' => '//'], $matcher->match('/docs///'));
     }
 
+    public function testQueryRequirements()
+    {
+        $coll = new RouteCollection();
+        $coll->add('catalog', new Route('/index.php', [], ['_query' => ['page' => 'products|categories']]));
+        $coll->add('cart', new Route('/index.php', [], ['_query' => ['page' => 'cart', 'step' => '\\d+']]));
+        $coll->add('index', new Route('/index.php'));
+
+        $this->assertEquals(['_route' => 'catalog'], $this->getUrlMatcher($coll, new RequestContext(queryString: 'page=products'))->match('/index.php'));
+        $this->assertEquals(['_route' => 'catalog'], $this->getUrlMatcher($coll, new RequestContext(queryString: 'sort=asc&page=categories'))->match('/index.php'));
+        $this->assertEquals(['_route' => 'cart'], $this->getUrlMatcher($coll, new RequestContext(queryString: 'step=2&page=cart'))->match('/index.php'));
+        $this->assertEquals(['_route' => 'index'], $this->getUrlMatcher($coll, new RequestContext(queryString: 'page=cart&step=two'))->match('/index.php'));
+        $this->assertEquals(['_route' => 'index'], $this->getUrlMatcher($coll, new RequestContext(queryString: 'page=productsXL'))->match('/index.php'));
+        $this->assertEquals(['_route' => 'index'], $this->getUrlMatcher($coll, new RequestContext(queryString: 'page[]=products'))->match('/index.php'));
+        $this->assertEquals(['_route' => 'index'], $this->getUrlMatcher($coll)->match('/index.php'));
+    }
+
+    public function testQueryDefaultDoesNotMakeQueryRequirementOptional()
+    {
+        $coll = new RouteCollection();
+        $coll->add('products', new Route('/index.php', ['_query' => ['page' => 'products']], ['_query' => ['page' => 'products']]));
+        $coll->add('index', new Route('/index.php', ['_query' => ['page' => 'home']]));
+
+        $this->assertEquals(['_route' => 'products', '_query' => ['page' => 'products']], $this->getUrlMatcher($coll, new RequestContext(queryString: 'page=products'))->match('/index.php'));
+        $this->assertEquals(['_route' => 'index', '_query' => ['page' => 'home']], $this->getUrlMatcher($coll)->match('/index.php'));
+        $this->assertEquals(['_route' => 'index', '_query' => ['page' => 'home']], $this->getUrlMatcher($coll, new RequestContext(queryString: 'page=cart'))->match('/index.php'));
+    }
+
+    public function testQueryRequirementsOnDynamicRoute()
+    {
+        $coll = new RouteCollection();
+        $coll->add('preview', new Route('/blog/{slug}', [], ['_query' => ['preview' => '1']]));
+        $coll->add('show', new Route('/blog/{slug}'));
+
+        $this->assertEquals(['_route' => 'preview', 'slug' => 'hello'], $this->getUrlMatcher($coll, new RequestContext(queryString: 'preview=1'))->match('/blog/hello'));
+        $this->assertEquals(['_route' => 'show', 'slug' => 'hello'], $this->getUrlMatcher($coll, new RequestContext(queryString: 'preview=0'))->match('/blog/hello'));
+    }
+
+    public function testQueryRequirementsAndCondition()
+    {
+        $coll = new RouteCollection();
+        $coll->add('products', new Route('/index.php', [], ['_query' => ['page' => 'products']], condition: 'context.getMethod() == "POST"'));
+
+        $this->assertEquals(['_route' => 'products'], $this->getUrlMatcher($coll, new RequestContext(method: 'POST', queryString: 'page=products'))->match('/index.php'));
+
+        $this->expectException(ResourceNotFoundException::class);
+
+        $this->getUrlMatcher($coll, new RequestContext(queryString: 'page=products'))->match('/index.php');
+    }
+
+    public function testQueryRequirementsMatchUtf8CharactersWithoutTheUtf8Option()
+    {
+        $coll = new RouteCollection();
+        $coll->add('word', new Route('/search', [], ['_query' => ['q' => '\\w+']]));
+        $coll->add('character', new Route('/search', [], ['_query' => ['c' => '.']]));
+        $coll->add('search', new Route('/search'));
+
+        $this->assertEquals(['_route' => 'word'], $this->getUrlMatcher($coll, new RequestContext(queryString: 'q=%C3%A9t%C3%A9'))->match('/search'));
+        $this->assertEquals(['_route' => 'character'], $this->getUrlMatcher($coll, new RequestContext(queryString: 'c=%C3%A9'))->match('/search'));
+    }
+
+    public function testQueryRequirementsDoNotMatchInvalidUtf8()
+    {
+        $coll = new RouteCollection();
+        $coll->add('character', new Route('/search', [], ['_query' => ['c' => '.']]));
+        $coll->add('search', new Route('/search'));
+
+        $this->assertEquals(['_route' => 'search'], $this->getUrlMatcher($coll, new RequestContext(queryString: 'c=%FF'))->match('/search'));
+    }
+
+    public function testQueryRequirementsReadTheQueryStringOfTheRequest()
+    {
+        $coll = new RouteCollection();
+        $coll->add('products', new Route('/index.php', [], ['_query' => ['page' => 'products']]));
+        $coll->add('index', new Route('/index.php'));
+
+        $matcher = $this->getUrlMatcher($coll);
+
+        $this->assertEquals(['_route' => 'products'], $matcher->matchRequest(Request::create('/index.php?page=products')));
+        $this->assertEquals(['_route' => 'index'], $matcher->matchRequest(Request::create('/index.php?page=cart')->duplicate(['page' => 'products'])));
+    }
+
     protected function getUrlMatcher(RouteCollection $routes, ?RequestContext $context = null)
     {
         return new UrlMatcher($routes, $context ?? new RequestContext());

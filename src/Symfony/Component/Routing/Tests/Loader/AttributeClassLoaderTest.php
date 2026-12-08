@@ -46,6 +46,7 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\MultipleDeprecate
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\NothingButNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\PrefixedActionLocalizedRouteController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\PrefixedActionPathController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\QueryRequirementsController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RequirementsWithoutPlaceholderNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RouteWithEnv;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RouteWithPrefixController;
@@ -339,6 +340,15 @@ class AttributeClassLoaderTest extends TestCase
         $this->assertSame('/path', $routes->get('action')->getPath());
         $this->assertSame('/path4', $routes->get('action4')->getPath());
         $this->assertSame('/path5', $routes->get('action5')->getPath());
+    }
+
+    public function testQueryRequirements()
+    {
+        $routes = $this->loader->load(QueryRequirementsController::class);
+
+        $this->assertSame(['_query[app]' => 'legacy', '_query[page]' => 'products'], $routes->get('products')->getRequirements());
+        $this->assertSame(['_query[app]' => 'legacy'], $routes->get('home')->getRequirements());
+        $this->assertSame(['_query[app]' => 'modern', '_query[page]' => 'products'], $routes->get('modern_products')->getRequirements());
     }
 
     public function testMethodsAndSchemes()

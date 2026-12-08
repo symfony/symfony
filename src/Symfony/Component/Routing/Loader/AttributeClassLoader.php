@@ -159,6 +159,10 @@ abstract class AttributeClassLoader implements LoaderInterface
             }
         }
 
+        if (\is_array($globals['requirements']['_query'] ?? null) && \is_array($requirements['_query'] ?? null)) {
+            $requirements['_query'] = array_replace($globals['requirements']['_query'], $requirements['_query']);
+        }
+
         $defaults = array_replace($globals['defaults'], $attr->defaults);
         $requirements = array_replace($globals['requirements'], $requirements);
         $options = array_replace($globals['options'], $attr->options);

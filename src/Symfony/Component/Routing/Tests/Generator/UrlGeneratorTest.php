@@ -1519,6 +1519,91 @@ class UrlGeneratorTest extends TestCase
         ]);
     }
 
+    public function testGenerateWithQueryRequirement()
+    {
+        $generator = $this->getGenerator($this->getRoutes('products', new Route('/index.php', ['_query' => ['page' => 'products']], ['_query' => ['page' => 'products|categories']])));
+
+        $this->assertSame('/app.php/index.php?page=products', $generator->generate('products'));
+        $this->assertSame('/app.php/index.php?page=categories&sort=asc', $generator->generate('products', ['page' => 'categories', 'sort' => 'asc']));
+        $this->assertSame('/app.php/index.php?page=categories', $generator->generate('products', ['_query' => ['page' => 'categories']]));
+    }
+
+    public function testGenerateWithMissingQueryRequirement()
+    {
+        $this->expectException(MissingMandatoryParametersException::class);
+        $this->expectExceptionMessage('Some mandatory parameters are missing ("page") to generate a URL for route "products".');
+
+        $this->getGenerator($this->getRoutes('products', new Route('/index.php', [], ['_query' => ['page' => 'products']])))->generate('products');
+    }
+
+    public function testGenerateWithInvalidQueryRequirement()
+    {
+        $this->expectException(InvalidParameterException::class);
+        $this->expectExceptionMessage('Query parameter "page" for route "products" must match "products" ("cart" given) to generate a corresponding URL.');
+
+        $this->getGenerator($this->getRoutes('products', new Route('/index.php', [], ['_query' => ['page' => 'products']])))->generate('products', ['page' => 'cart']);
+    }
+
+    public function testGenerateWithInvalidQueryRequirementNonStrict()
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())
+            ->method('error');
+        $generator = $this->getGenerator($this->getRoutes('products', new Route('/index.php', [], ['_query' => ['page' => 'products']])), [], $logger);
+
+        $generator->setStrictRequirements(false);
+        $this->assertSame('', $generator->generate('products', ['page' => 'cart']));
+
+        $generator->setStrictRequirements(null);
+        $this->assertSame('/app.php/index.php?page=cart', $generator->generate('products', ['page' => 'cart']));
+    }
+
+    public function testGenerateWithQueryRequirementMatchingUtf8CharactersWithoutTheUtf8Option()
+    {
+        $generator = $this->getGenerator($this->getRoutes('search', new Route('/search', [], ['_query' => ['q' => '\\w+', 'c' => '.']])));
+
+        $this->assertSame('/app.php/search?q=%C3%A9t%C3%A9&c=%C3%A9', $generator->generate('search', ['q' => 'été', 'c' => 'é']));
+    }
+
+    public function testGenerateWithQueryRequirementRejectsInvalidUtf8()
+    {
+        $this->expectException(InvalidParameterException::class);
+        $this->expectExceptionMessage("Query parameter \"c\" for route \"search\" must match \".\" (\"\xFF\" given) to generate a corresponding URL.");
+
+        $this->getGenerator($this->getRoutes('search', new Route('/search', [], ['_query' => ['c' => '.']])))->generate('search', ['c' => "\xFF"]);
+    }
+
+    public function testGenerateWithQueryRequirementKeepsAValueEqualToARouteDefault()
+    {
+        $routes = new RouteCollection();
+        $routes->add('products', new Route('/index.php', ['page' => 'products'], ['_query' => ['page' => 'products|categories']]));
+        $routes->add('catalog', new Route('/catalog.php', ['page' => 'products', '_query' => ['page' => 'categories']], ['_query' => ['page' => 'products|categories']]));
+        $generator = $this->getGenerator($routes);
+
+        $this->assertSame('/app.php/index.php?page=products', $generator->generate('products', ['page' => 'products']));
+        $this->assertSame('/app.php/catalog.php?page=products', $generator->generate('catalog', ['page' => 'products']));
+    }
+
+    public function testGenerateWithQueryRequirementNamedLikeAPathParameter()
+    {
+        $generator = $this->getGenerator($this->getRoutes('page', new Route('/page/{page}', [], ['_query' => ['page' => 'products']])));
+
+        $this->assertSame('/app.php/page/foo?page=products', $generator->generate('page', ['page' => 'foo', '_query' => ['page' => 'products']]));
+
+        $this->expectException(MissingMandatoryParametersException::class);
+        $this->expectExceptionMessage('Some mandatory parameters are missing ("page") to generate a URL for route "page".');
+
+        $generator->generate('page', ['page' => 'products']);
+    }
+
+    public function testGenerateWithQueryRequirementChecksBooleansAsTheUrlWritesThem()
+    {
+        $generator = $this->getGenerator($this->getRoutes('flag', new Route('/flag', [], ['_query' => ['flag' => '0|1']])));
+
+        $this->assertSame('/app.php/flag?flag=0', $generator->generate('flag', ['flag' => false]));
+        $this->assertSame('/app.php/flag?flag=1', $generator->generate('flag', ['flag' => true]));
+    }
+
     protected function getGenerator(RouteCollection $routes, array $parameters = [], $logger = null, ?string $defaultLocale = null)
     {
         $context = new RequestContext('/app.php');

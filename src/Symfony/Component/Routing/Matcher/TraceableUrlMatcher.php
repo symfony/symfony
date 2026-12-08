@@ -116,6 +116,19 @@ class TraceableUrlMatcher extends UrlMatcher
                 continue;
             }
 
+            foreach (Route::getQueryRequirements($route->getRequirements()) as $parameter => $queryRegex) {
+                $value = $this->context->getQueryParameters()[$parameter] ?? null;
+
+                if (null === $value) {
+                    $this->addTrace(\sprintf('Query parameter "%s" is missing', $parameter), self::ROUTE_ALMOST_MATCHES, $name, $route);
+                    continue 2;
+                }
+                if (!Route::matchesQueryRequirement($queryRegex, $value)) {
+                    $this->addTrace(\sprintf('Query parameter "%s" does not match the requirement ("%s")', $parameter, $queryRegex), self::ROUTE_ALMOST_MATCHES, $name, $route);
+                    continue 2;
+                }
+            }
+
             $attributes = $this->getAttributes($route, $name, array_replace($matches, $hostMatches));
 
             $status = $this->handleRouteRequirements($pathinfo, $name, $route, $attributes);

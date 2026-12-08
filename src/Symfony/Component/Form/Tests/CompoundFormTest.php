@@ -18,6 +18,7 @@ use Symfony\Component\Form\Extension\Core\DataAccessor\PropertyPathAccessor;
 use Symfony\Component\Form\Extension\Core\DataMapper\DataMapper;
 use Symfony\Component\Form\Extension\Core\DataMapper\PropertyPathMapper;
 use Symfony\Component\Form\Extension\Core\Type\DateType;
+use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\HttpFoundation\HttpFoundationRequestHandler;
@@ -816,6 +817,30 @@ class CompoundFormTest extends TestCase
         );
 
         $this->assertSame([$error1, $error2], iterator_to_array($errors));
+    }
+
+    public function testValidityOfDeeplyNestedInvalidForm()
+    {
+        $builder = $parent = Forms::createFormFactory()->createNamedBuilder('root');
+        for ($i = 0; $i < 18; ++$i) {
+            $parent->add($child = $parent->create('level'.$i, FormType::class));
+            $parent = $child;
+        }
+        $parent->add('leaf', TextType::class);
+
+        $form = $builder->getForm();
+        $form->submit([]);
+
+        $leaf = $form;
+        for ($i = 0; $i < 18; ++$i) {
+            $leaf = $leaf->get('level'.$i);
+        }
+        $leaf->get('leaf')->addError(new FormError('Error!'));
+
+        $start = microtime(true);
+        $this->assertFalse($form->isValid());
+        $this->assertCount(1, $form->getErrors(true));
+        $this->assertLessThan(1, microtime(true) - $start);
     }
 
     public function testGetErrorsDeep()

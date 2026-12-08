@@ -177,14 +177,20 @@ class StringTypeResolverTest extends TestCase
         yield [Type::string(), 'class-string'];
         yield [Type::string(), 'trait-string'];
         yield [Type::string(), 'interface-string'];
+        yield [Type::string(), 'enum-string'];
         yield [Type::string(), 'callable-string'];
         yield [Type::string(), 'numeric-string'];
+        yield [Type::string(), 'decimal-int-string'];
+        yield [Type::string(), 'non-decimal-int-string'];
         yield [Type::string(), 'lowercase-string'];
         yield [Type::string(), 'non-empty-lowercase-string'];
+        yield [Type::string(), 'uppercase-string'];
+        yield [Type::string(), 'non-empty-uppercase-string'];
         yield [Type::string(), 'non-empty-string'];
         yield [Type::string(), 'non-falsy-string'];
         yield [Type::string(), 'truthy-string'];
         yield [Type::string(), 'literal-string'];
+        yield [Type::string(), 'non-empty-literal-string'];
         yield [Type::string(), 'html-escaped-string'];
         yield [Type::resource(), 'resource'];
         yield [Type::object(), 'object'];
@@ -229,6 +235,7 @@ class StringTypeResolverTest extends TestCase
         yield [Type::float(), 'float<min, -1.5>'];
         yield [Type::nullable(Type::float()), 'float<0.0, max>|null'];
         yield [Type::string(), \sprintf('value-of<%s>', DummyBackedEnum::class)];
+        yield [Type::string(), \sprintf('enum-string<%s>', DummyEnum::class)];
         yield [Type::int(), 'key-of<list<bool>>'];
         yield [Type::bool(), 'value-of<list<bool>>'];
 

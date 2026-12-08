@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-08T08:51:13Z
+
+I'm fine with 7.4 as the target, since this is about standard compliance. But I'm wondering if the check should be moved inside `AcceptHeader::fromString()`?
+
+---------------------------------------------------------------------------
+
+by Neirda24 at 2026-12-08T09:51:21Z
+
+I tried it: filtering in `fromString()` keeps these getters right, but breaks the header itself. A `q=0` item is how a specific range overrides a wildcard: with `text/*, text/html;q=0`, `get('text/html')` would return `text/*` with q=1, and `(string) AcceptHeader::fromString('gzip, *;q=0')` would give `gzip`, which accepts `identity` again. Keeping the exclusions elsewhere in `AcceptHeader` would need `get()` to tell "not listed" from "refused", i.e. a new API. So I'd keep the filter where the lists of acceptable values are built.

@@ -681,7 +681,7 @@ class Form implements \IteratorAggregate, FormInterface, ClearableErrorsInterfac
             return true;
         }
 
-        return 0 === \count($this->getErrors(true));
+        return self::class === static::class ? !$this->hasErrors() : 0 === \count($this->getErrors(true));
     }
 
     /**
@@ -930,6 +930,25 @@ class Form implements \IteratorAggregate, FormInterface, ClearableErrorsInterfac
         $type->finishView($view, $this, $options);
 
         return $view;
+    }
+
+    private function hasErrors(): bool
+    {
+        if ($this->errors) {
+            return true;
+        }
+
+        foreach ($this->children as $child) {
+            if (self::class === $child::class) {
+                if ((!$child->submitted || !$child->isDisabled()) && $child->hasErrors()) {
+                    return true;
+                }
+            } elseif ((!$child->isSubmitted() || !$child->isValid()) && 0 !== \count($child->getErrors(true))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

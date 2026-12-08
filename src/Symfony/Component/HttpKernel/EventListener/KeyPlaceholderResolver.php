@@ -34,7 +34,11 @@ final class KeyPlaceholderResolver
         $attributes = $event->kernelEvent->getRequest()->attributes;
 
         return preg_replace_callback('/\{([\w\x80-\xFF]++)\}/', static function (array $m) use ($attributes, $event): string {
-            if (\is_string($value = $attributes->get($m[1])) || \is_int($value) || $value instanceof \Stringable) {
+            if (\is_string($value = $attributes->get($m[1]))) {
+                return self::castLikeArgument($value, $m[1], $event->kernelEvent->getControllerReflector());
+            }
+
+            if (\is_int($value) || $value instanceof \Stringable) {
                 return (string) $value;
             }
 
@@ -54,5 +58,32 @@ final class KeyPlaceholderResolver
         $r = new \ReflectionFunction($controller(...));
 
         return !$r->isAnonymous() && ($class = $r->getClosureCalledClass()) ? $class->name.'::'.$r->name : $r->name;
+    }
+
+    /**
+     * Casts the value like the controller argument of the same name, so that "07" and "7" give the same key for an int argument.
+     */
+    private static function castLikeArgument(string $value, string $name, \ReflectionFunctionAbstract $controller): string
+    {
+        foreach ($controller->getParameters() as $parameter) {
+            if ($name !== $parameter->name) {
+                continue;
+            }
+
+            $type = $parameter->getType();
+
+            try {
+                return match ($type instanceof \ReflectionNamedType ? $type->getName() : null) {
+                    'int' => (string) (static fn (int $v): int => $v)($value),
+                    'float' => (string) (static fn (float $v): float => $v)($value),
+                    default => $value,
+                };
+            } catch (\TypeError) {
+                // the argument resolver turns such a value into a 404
+                return $value;
+            }
+        }
+
+        return $value;
     }
 }

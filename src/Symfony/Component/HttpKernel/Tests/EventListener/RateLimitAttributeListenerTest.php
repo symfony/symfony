@@ -817,6 +817,18 @@ class RateLimitAttributeListenerTest extends TestCase
         yield 'braces around no name' => ['ticket-sale-{}-{ conference }-{conference', 'ticket-sale-{}-{ conference }-{conference'];
     }
 
+    public function testKeyPlaceholdersAreCastLikeTheControllerArgument()
+    {
+        $listener = $this->makeListenerCapturingKey($usedKey);
+        $request = Request::create('/');
+        $request->attributes->set('id', '07');
+        $event = new ControllerAttributeEvent(new RateLimit('api', key: 'user-{id}'), new ControllerEvent($this->createStub(HttpKernelInterface::class), static fn (int $id) => null, $request, null));
+
+        $listener->onKernelControllerAttribute($event);
+
+        $this->assertSame('user-7', $usedKey);
+    }
+
     public function testMissingRequestAttributeThrows()
     {
         $event = new ControllerAttributeEvent(new RateLimit('api', key: 'ticket-sale-{conference}'), new ControllerEvent($this->createStub(HttpKernelInterface::class), new RateLimitedController(), Request::create('/'), null));

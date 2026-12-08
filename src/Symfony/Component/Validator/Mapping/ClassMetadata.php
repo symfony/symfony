@@ -297,6 +297,7 @@ class ClassMetadata extends GenericMetadata implements ClassMetadataInterface
     {
         if (!$this->isGroupSequenceProvider() && $source->isGroupSequenceProvider()) {
             $this->setGroupProvider($source->getGroupProvider());
+            $this->setCascadeCurrentGroup($source->getCascadeCurrentGroup());
             $this->setGroupSequenceProvider(true);
         }
 

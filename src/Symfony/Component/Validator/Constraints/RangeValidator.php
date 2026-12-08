@@ -157,6 +157,11 @@ class RangeValidator extends ConstraintValidator
 
     private function isGreaterThan(mixed $value, mixed $limit): bool
     {
+        // comparisons with NAN are always false, which would make a NAN limit accept any value
+        if (\is_float($value) && is_nan($value) || \is_float($limit) && is_nan($limit)) {
+            return true;
+        }
+
         // PHP compares numeric strings beyond the int range as floats, so only those can lose precision
         if (!$this->isFloatString($value) && !$this->isFloatString($limit)) {
             return $value > $limit;

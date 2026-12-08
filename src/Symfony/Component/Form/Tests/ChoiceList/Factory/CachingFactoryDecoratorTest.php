@@ -75,6 +75,38 @@ class CachingFactoryDecoratorTest extends TestCase
         self::assertEqualsArrayChoiceList(new ArrayChoiceList(['A' => 'a']), $list2);
     }
 
+    public function testCreateFromChoicesKeepsReferencedChoices()
+    {
+        $a = new \stdClass();
+        $b = new \stdClass();
+        $group = ['B' => $b];
+
+        $list = $this->factory->createListFromChoices(['A' => &$a, 'Group' => &$group]);
+
+        $this->assertInstanceOf(\stdClass::class, $a);
+        $this->assertSame(['B' => $b], $group);
+        $this->assertSame([$a, $b], $list->getChoices());
+        $this->assertSame($list, $this->factory->createListFromChoices(['A' => $a, 'Group' => ['B' => $b]]));
+    }
+
+    public function testCreateFromChoicesDistinguishesDeeplyNestedObjects()
+    {
+        $nest = static fn (object $choice) => array_reduce(range(1, 20), static fn (array $choices) => ['Group' => $choices], [$choice]);
+
+        $this->assertNotSame($this->factory->createListFromChoices($nest(new \stdClass())), $this->factory->createListFromChoices($nest(new \stdClass())));
+    }
+
+    public function testCreateFromChoicesRejectsRecursiveChoices()
+    {
+        $choices = ['A' => 'a'];
+        $choices['Group'] = &$choices;
+
+        $this->expectException(\Error::class);
+        $this->expectExceptionMessage('Recursion detected');
+
+        $this->factory->createListFromChoices($choices);
+    }
+
     #[DataProvider('provideSameChoices')]
     public function testCreateFromChoicesSameChoices($choice1, $choice2)
     {
@@ -544,6 +576,23 @@ class CachingFactoryDecoratorTest extends TestCase
         $this->assertNotSame($view1, $view2);
         $this->assertEquals(new ChoiceListView(), $view1);
         $this->assertEquals(new ChoiceListView(), $view2);
+    }
+
+    public function testCreateViewOfListReusingTheIdOfAFreedList()
+    {
+        // PHP gives the id of a freed object to the next object it creates, unless a GC run frees other objects in between
+        gc_collect_cycles();
+
+        $value = static fn ($choice) => $choice;
+        $list = $this->factory->createListFromChoices(['A' => 'a'], $value);
+        $this->factory->createView($list);
+        $id = spl_object_id($list);
+        unset($list);
+
+        $list = $this->factory->createListFromChoices(['B' => 'b'], $value);
+        $this->assertSame($id, spl_object_id($list));
+
+        $this->assertSame('B', $this->factory->createView($list)->choices[0]->label);
     }
 
     public static function provideSameChoices()

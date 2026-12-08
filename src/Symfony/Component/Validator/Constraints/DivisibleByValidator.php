@@ -30,7 +30,7 @@ class DivisibleByValidator extends AbstractComparisonValidator
             throw new UnexpectedValueException($value2, 'numeric');
         }
 
-        if (!$value2 = abs($value2)) {
+        if (!is_finite((float) $value1) || !is_finite((float) $value2) || !$value2 = abs($value2)) {
             return false;
         }
         if (\is_int($value1 = abs($value1)) && \is_int($value2)) {
@@ -39,7 +39,7 @@ class DivisibleByValidator extends AbstractComparisonValidator
         if (!$remainder = fmod($value1, $value2)) {
             return true;
         }
-        if (\is_float($value2) && \INF !== $value2) {
+        if (\is_float($value2)) {
             $quotient = $value1 / $value2;
             $rounded = round($quotient);
 

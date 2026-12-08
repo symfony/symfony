@@ -286,7 +286,7 @@ class ChoiceFormField extends FormField
             }
 
             $found = false;
-            foreach ($this->xpath->query('descendant::option', $this->node) as $option) {
+            foreach ($this->xpath->query('descendant::option', $this->node, false) as $option) {
                 $optionValue = $this->buildOptionValue($option);
                 $this->options[] = $optionValue;
 
@@ -335,7 +335,7 @@ class ChoiceFormField extends FormField
         if ('option' === $node->nodeName && !$node->hasAttribute('value')) {
             $text = '';
             $xpath = $node->ownerDocument === $this->node->ownerDocument ? $this->xpath : new \DOMXPath($node->ownerDocument);
-            foreach ($xpath->query('descendant::text()[not(ancestor::*[local-name()="script" and (namespace-uri()="" or namespace-uri()="http://www.w3.org/1999/xhtml" or namespace-uri()="http://www.w3.org/2000/svg")])]', $node) as $textNode) {
+            foreach ($xpath->query('descendant::text()[not(ancestor::*[local-name()="script" and (namespace-uri()="" or namespace-uri()="http://www.w3.org/1999/xhtml" or namespace-uri()="http://www.w3.org/2000/svg")])]', $node, false) as $textNode) {
                 $text .= $textNode->nodeValue;
             }
         }

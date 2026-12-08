@@ -52,11 +52,7 @@ class CachingFactoryDecorator implements ChoiceListFactoryInterface, ResetInterf
         if (\is_object($value)) {
             $value = spl_object_id($value);
         } elseif (\is_array($value)) {
-            array_walk_recursive($value, static function (&$v) {
-                if (\is_object($v)) {
-                    $v = spl_object_id($v);
-                }
-            });
+            self::normalizeObjects($value);
         }
 
         return hash('sha256', $namespace.':'.serialize($value));
@@ -231,5 +227,32 @@ class CachingFactoryDecorator implements ChoiceListFactoryInterface, ResetInterf
         $this->lists = [];
         $this->views = [];
         Cache\AbstractStaticOption::reset();
+    }
+
+    private static function normalizeObjects(array &$values, int $depth = 0): bool
+    {
+        if (16 === $depth) {
+            // Let PHP detect recursive arrays before descending any further.
+            array_walk_recursive($values, static function (&$value) {
+                if (\is_object($value)) {
+                    $value = spl_object_id($value);
+                }
+            });
+
+            return true;
+        }
+
+        $changed = false;
+        foreach ($values as $key => $value) {
+            if (\is_object($value)) {
+                $values[$key] = spl_object_id($value);
+                $changed = true;
+            } elseif (\is_array($value) && self::normalizeObjects($value, $depth + 1)) {
+                $values[$key] = $value;
+                $changed = true;
+            }
+        }
+
+        return $changed;
     }
 }

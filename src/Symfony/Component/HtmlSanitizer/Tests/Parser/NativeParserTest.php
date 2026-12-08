@@ -43,6 +43,14 @@ class NativeParserTest extends TestCase
         $this->assertSame('§ü', $node->textContent);
     }
 
+    public function testParseIgnoresFramesetInContext()
+    {
+        $node = (new NativeParser())->parse('<frameset><frame></frameset><p>Hello</p>', 'div');
+        $this->assertInstanceOf(\Dom\Node::class, $node);
+        $this->assertSame('DIV', $node->nodeName);
+        $this->assertSame('<p>Hello</p>', $node->innerHTML);
+    }
+
     #[DataProvider('provideContexts')]
     public function testParseReturnsANodeConnectedToItsDocument(string $context, string $html)
     {

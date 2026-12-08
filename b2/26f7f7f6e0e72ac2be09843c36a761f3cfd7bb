@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-08T17:38:15Z
+
+Thanks @andreybolonin. I rebased on 5.4, where the code is the same, and added a test with deeply nested forms. Without your change, 18 levels take about 5 seconds. On 5.4, `$child::class` became `\get_class($child)` for PHP 7.2.

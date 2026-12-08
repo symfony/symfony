@@ -31,6 +31,7 @@ class ScopingHttpClient implements HttpClientInterface, ResetInterface, LoggerAw
     private $client;
     private $defaultOptionsByRegexp;
     private $defaultRegexp;
+    private $configuredOptions = [];
 
     /**
      * @param array $defaultOptionsByRegexp The default options, indexed by the regexp that the URL of a request must match.
@@ -64,6 +65,14 @@ class ScopingHttpClient implements HttpClientInterface, ResetInterface, LoggerAw
      */
     public function request(string $method, string $url, array $options = []): ResponseInterface
     {
+        if ($this->configuredOptions) {
+            // The options given to withOptions() are defaults too, but they take precedence over the ones of the scopes
+            $options = self::mergeDefaultOptions($options, $this->configuredOptions, true);
+
+            // Headers given as empty must keep removing the ones of the scopes
+            $options['headers'] += array_filter($options['normalized_headers'], static function ($h) { return !$h; });
+        }
+
         $e = null;
         $url = self::parseUrl($url, $options['query'] ?? []);
 
@@ -138,6 +147,23 @@ class ScopingHttpClient implements HttpClientInterface, ResetInterface, LoggerAw
     {
         $clone = clone $this;
         $clone->client = $this->client->withOptions($options);
+
+        // A base URI that is not a string replaces the previous one, but only the decorated client can use it, e.g. RetryableHttpClient
+        if (\array_key_exists('base_uri', $options) && !\is_string($options['base_uri'])) {
+            unset($options['base_uri'], $clone->configuredOptions['base_uri']);
+        }
+
+        if (!$options) {
+            return $clone;
+        }
+
+        // The options of the scopes are passed as options of the requests, so they would take precedence over these ones in the decorated client
+        $options = self::mergeDefaultOptions($options, $clone->configuredOptions, true);
+        $options['headers'] += array_filter($options['normalized_headers'], static function ($h) { return !$h; });
+
+        // Option "query" is never inherited from defaults
+        unset($options['normalized_headers'], $options['query']);
+        $clone->configuredOptions = $options;
 
         return $clone;
     }

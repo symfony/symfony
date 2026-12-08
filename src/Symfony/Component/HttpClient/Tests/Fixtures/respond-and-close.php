@@ -9,7 +9,7 @@
  * file that was distributed with this source code.
  */
 
-// Replies to one request with the bytes read on STDIN, then closes the connection.
+// Replies to one request with the bytes read on STDIN, then closes the connection after the number of seconds given as first argument.
 
 $reply = stream_get_contents(\STDIN);
 $server = stream_socket_server('tcp://127.0.0.1:0');
@@ -30,4 +30,5 @@ if (preg_match('/^Content-Length: (\d+)\r$/mi', $request, $m)) {
 }
 
 fwrite($connection, $reply);
+sleep((int) ($argv[1] ?? 0));
 fclose($connection);

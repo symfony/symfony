@@ -28,32 +28,24 @@ class CssSelectorConverter
 {
     public static int $maxCachedItems = 1024;
 
-    private Translator $translator;
     private array $cache;
 
+    /** @var array<int, Translator> */
+    private static array $translators = [];
     private static array $xmlCache = [];
     private static array $htmlCache = [];
 
     /**
      * @param bool $html Whether HTML support should be enabled. Disable it for XML documents
      */
-    public function __construct(bool $html = true)
-    {
-        $this->translator = new Translator();
-
+    public function __construct(
+        private bool $html = true,
+    ) {
         if ($html) {
-            $this->translator->registerExtension(new HtmlExtension($this->translator));
             $this->cache = &self::$htmlCache;
         } else {
             $this->cache = &self::$xmlCache;
         }
-
-        $this->translator
-            ->registerParserShortcut(new EmptyStringParser())
-            ->registerParserShortcut(new ElementParser())
-            ->registerParserShortcut(new ClassParser())
-            ->registerParserShortcut(new HashParser())
-        ;
     }
 
     /**
@@ -79,6 +71,23 @@ class CssSelectorConverter
             unset($this->cache[array_key_first($this->cache)]);
         }
 
-        return $this->cache[$cacheKey] = $this->translator->cssToXPath($cssExpr, $prefix);
+        $translator = self::$translators[(int) $this->html] ??= self::createTranslator($this->html);
+
+        return $this->cache[$cacheKey] = $translator->cssToXPath($cssExpr, $prefix);
+    }
+
+    private static function createTranslator(bool $html): Translator
+    {
+        $translator = new Translator();
+        if ($html) {
+            $translator->registerExtension(new HtmlExtension($translator));
+        }
+
+        return $translator
+            ->registerParserShortcut(new EmptyStringParser())
+            ->registerParserShortcut(new ElementParser())
+            ->registerParserShortcut(new ClassParser())
+            ->registerParserShortcut(new HashParser())
+        ;
     }
 }

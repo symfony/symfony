@@ -341,6 +341,8 @@ b'])]
         yield ['//user:secret@example.com/', [], 'Invalid URL: scheme is missing. Did you forget to add "http(s)://"?'];
         yield ['/foo', ['base_uri' => "https://user:secret\n@example.com/"], 'Malformed URL: CR/LF/TAB characters are not allowed.'];
         yield ['/foo', ['base_uri' => '//user:secret@example.com/'], 'Invalid URL: scheme is missing. Did you forget to add "http(s)://"?'];
+        yield ['https:user:secret@example.com/', [], 'Invalid URL: host is missing.'];
+        yield ['/foo', ['base_uri' => 'user@example.com/'], 'Invalid "base_uri" option: host or scheme is missing.'];
     }
 
     #[DataProvider('provideInvalidUrlsWithUserInfo')]

@@ -598,7 +598,7 @@ trait HttpClientTrait
         $givenUrl = $url;
 
         if (null !== $base && '' === ($base['scheme'] ?? '').($base['authority'] ?? '')) {
-            throw new InvalidArgumentException(\sprintf('Invalid "base_uri" option: host or scheme is missing in "%s".', implode('', $base)));
+            throw new InvalidArgumentException(\sprintf('Invalid "base_uri" option: host or scheme is missing%s.', self::quoteUrlForMessage(implode('', $base), ' in ')));
         }
 
         if (null === $url['scheme'] && (null === $base || null === $base['scheme'])) {
@@ -651,7 +651,7 @@ trait HttpClientTrait
         }
 
         if (null !== $url['scheme'] && null === $url['authority']) {
-            throw new InvalidArgumentException(\sprintf('Invalid URL: host is missing in "%s".', implode('', $givenUrl)));
+            throw new InvalidArgumentException(\sprintf('Invalid URL: host is missing%s.', self::quoteUrlForMessage(implode('', $givenUrl), ' in ')));
         }
 
         return $url;

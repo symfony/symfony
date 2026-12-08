@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-08T08:54:10Z
+
+I pushed `/descendant::form` instead of `descendant::form`, plus a test. Without a context node, `DOMXPath::query()` uses the document element as context, not the document. So a form that is the root element lost all its fields, for example after `addXmlContent('<form id="foo">...</form>')`. The gain stays the same.

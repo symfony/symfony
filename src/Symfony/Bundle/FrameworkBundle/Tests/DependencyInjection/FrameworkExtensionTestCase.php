@@ -81,6 +81,7 @@ use Symfony\Component\Messenger\Transport\TransportFactory;
 use Symfony\Component\Notifier\ChatterInterface;
 use Symfony\Component\Notifier\TexterInterface;
 use Symfony\Component\PropertyAccess\PropertyAccessor;
+use Symfony\Component\PropertyInfo\Extractor\PhpStanExtractor;
 use Symfony\Component\Security\Core\AuthenticationEvents;
 use Symfony\Component\Serializer\DependencyInjection\SerializerPass;
 use Symfony\Component\Serializer\Mapping\Loader\XmlFileLoader;
@@ -2075,6 +2076,20 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $container = $this->createContainerFromFile('property_info');
         $this->assertTrue($container->has('property_info'));
         $this->assertFalse($container->has('property_info.constructor_extractor'));
+    }
+
+    public function testPropertyInfoWithTypeInfoEnabled()
+    {
+        if (6 > (new \ReflectionMethod(PhpStanExtractor::class, '__construct'))->getNumberOfParameters()) {
+            $this->markTestSkipped('symfony/property-info 7.4.x-dev or higher is required for this test.');
+        }
+
+        $container = $this->createContainerFromFile('property_info_with_type_info');
+
+        $this->assertEquals([
+            '$stringTypeResolver' => new Reference('type_info.resolver.string'),
+            '$typeContextFactory' => new Reference('type_info.type_context_factory'),
+        ], $container->getDefinition('property_info.phpstan_extractor')->getArguments());
     }
 
     public function testPropertyInfoWithConstructorExtractorEnabled()

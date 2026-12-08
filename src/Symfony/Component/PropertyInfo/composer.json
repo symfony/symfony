@@ -26,7 +26,7 @@
         "php": ">=8.2",
         "symfony/deprecation-contracts": "^2.5|^3",
         "symfony/string": "^6.4|^7.0|^8.0",
-        "symfony/type-info": "^7.4.24|^8.1.12"
+        "symfony/type-info": "^7.4.26|~8.1.14|^8.2.1"
     },
     "require-dev": {
         "symfony/serializer": "^6.4|^7.0|^8.0",

@@ -53,7 +53,8 @@
         },
         "requirements": {
           "type": ["object", "null"],
-          "description": "Regular expression constraints for path parameters.",
+          "description": "Regular expression constraints for path parameters, and for query parameters under \"_query\".",
+          "properties": { "_query": { "type": "object", "additionalProperties": { "type": "string" } } },
           "additionalProperties": { "type": "string" }
         },
         "defaults": { "type": ["object", "null"] },
@@ -115,7 +116,7 @@
           "type": ["string", "null"],
           "description": "A name prefix to apply to all routes from the imported resource."
         },
-        "requirements": { "type": ["object", "null"], "additionalProperties": { "type": "string" } },
+        "requirements": { "type": ["object", "null"], "properties": { "_query": { "type": "object", "additionalProperties": { "type": "string" } } }, "additionalProperties": { "type": "string" } },
         "defaults": { "type": ["object", "null"] },
         "options": { "type": ["object", "null"] },
         "host": {

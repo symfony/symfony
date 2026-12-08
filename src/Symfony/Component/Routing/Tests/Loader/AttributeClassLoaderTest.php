@@ -56,6 +56,7 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\MultipleDeprecate
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\NothingButNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\PrefixedActionLocalizedRouteController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\PrefixedActionPathController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\QueryRequirementsController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromConstrainedRouteController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromInvokableController;
@@ -80,10 +81,12 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithM
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithOptionalPlaceholderController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithOptionsController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithoutQueryParamsController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithoutRouteController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithPlaceholderMappedToRouteController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithPreviouslyUsedNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithPriorityController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithQueryRequirementController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRequirementController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithReusedRouteNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRoutePlaceholderController;
@@ -395,6 +398,15 @@ class AttributeClassLoaderTest extends TestCase
         $this->assertSame('/path', $routes->get('action')->getPath());
         $this->assertSame('/path4', $routes->get('action4')->getPath());
         $this->assertSame('/path5', $routes->get('action5')->getPath());
+    }
+
+    public function testQueryRequirements()
+    {
+        $routes = $this->loader->load(QueryRequirementsController::class);
+
+        $this->assertSame(['_query[app]' => 'legacy', '_query[page]' => 'products'], $routes->get('products')->getRequirements());
+        $this->assertSame(['_query[app]' => 'legacy'], $routes->get('home')->getRequirements());
+        $this->assertSame(['_query[app]' => 'modern', '_query[page]' => 'products'], $routes->get('modern_products')->getRequirements());
     }
 
     public function testMethodsAndSchemes()
@@ -738,6 +750,7 @@ class AttributeClassLoaderTest extends TestCase
         yield 'on the host of its route' => [RedirectFromWithHostController::class, 'http://acme.example.com/old', 'http://acme.example.com/new'];
         yield 'on another host than the default of its route' => [RedirectFromWithHostDefaultController::class, 'http://acme.example.com/old', 'http://acme.example.com/new'];
         yield 'with a value accepted by its route' => [RedirectFromWithRequirementController::class, 'http://localhost/old-item/42', 'http://localhost/item/42'];
+        yield 'with a query parameter required by its route' => [RedirectFromWithQueryRequirementController::class, 'http://localhost/old-orders?format=xlsx', 'http://localhost/orders?format=xlsx'];
         yield 'with a locale of its route' => [RedirectFromWithLocalePlaceholderController::class, 'http://localhost/fr/about-us', 'http://localhost/a-propos'];
         yield 'with a default of its route' => [RedirectFromWithOptionalPlaceholderController::class, 'http://localhost/old-blog', 'http://localhost/blog'];
         yield 'with a default of its own' => [RedirectFromWithOptionalPlaceholderController::class, 'http://localhost/older-blog', 'http://localhost/blog/2'];
@@ -782,6 +795,8 @@ class AttributeClassLoaderTest extends TestCase
     {
         yield 'on another host' => [RedirectFromWithHostController::class, 'http://localhost/old'];
         yield 'with a value rejected by its route' => [RedirectFromWithRequirementController::class, 'http://localhost/old-item/abc'];
+        yield 'without a query parameter required by its route' => [RedirectFromWithQueryRequirementController::class, 'http://localhost/old-orders'];
+        yield 'with a query parameter rejected by its route' => [RedirectFromWithQueryRequirementController::class, 'http://localhost/old-orders?format=pdf'];
         yield 'with another locale' => [RedirectFromWithLocalePlaceholderController::class, 'http://localhost/de/about-us'];
         yield 'with an empty locale' => [RedirectFromWithFallbackPathController::class, 'http://localhost//company'];
     }
@@ -841,6 +856,11 @@ class AttributeClassLoaderTest extends TestCase
         yield 'with a route placeholder on a route of another env' => [
             RedirectFromWithRoutePlaceholderInAnotherEnvController::class,
             'The path "/go/{route}" of the #[RedirectFrom] attribute on "'.RedirectFromWithRoutePlaceholderInAnotherEnvController::class.'::action()" must not contain a "{route}" placeholder.',
+        ];
+
+        yield 'without keeping the query parameters required by its route' => [
+            RedirectFromWithoutQueryParamsController::class,
+            'The #[RedirectFrom] attribute on "'.RedirectFromWithoutQueryParamsController::class.'::export()" must set "keepQueryParams" to true, as its route requires query parameters ("format").',
         ];
 
         yield 'with a route placeholder in the host of its route' => [

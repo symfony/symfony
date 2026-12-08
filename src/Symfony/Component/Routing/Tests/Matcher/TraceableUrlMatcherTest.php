@@ -90,6 +90,30 @@ class TraceableUrlMatcherTest extends UrlMatcherTest
         );
     }
 
+    public function testQueryRequirementTraces()
+    {
+        $coll = new RouteCollection();
+        $coll->add('products', new Route('/index.php', [], ['_query' => ['page' => 'products']]));
+        $coll->add('cart', new Route('/index.php', [], ['_query' => ['step' => '\\d+']]));
+        $coll->add('index', new Route('/index.php'));
+
+        $traces = (new TraceableUrlMatcher($coll, new RequestContext(queryString: 'page=cart')))->getTraces('/index.php');
+
+        $this->assertSame([TraceableUrlMatcher::ROUTE_ALMOST_MATCHES, TraceableUrlMatcher::ROUTE_ALMOST_MATCHES, TraceableUrlMatcher::ROUTE_MATCHES], $this->getLevels($traces));
+        $this->assertSame('Query parameter "page" does not match the requirement ("products")', $traces[0]['log']);
+        $this->assertSame('Query parameter "step" is missing', $traces[1]['log']);
+    }
+
+    public function testQueryRequirementTracesAnArrayValueAsNotMatching()
+    {
+        $coll = new RouteCollection();
+        $coll->add('products', new Route('/index.php', [], ['_query' => ['page' => 'products']]));
+
+        $traces = (new TraceableUrlMatcher($coll, new RequestContext(queryString: 'page[]=products')))->getTraces('/index.php');
+
+        $this->assertSame('Query parameter "page" does not match the requirement ("products")', $traces[0]['log']);
+    }
+
     public function getLevels($traces)
     {
         $levels = [];

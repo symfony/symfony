@@ -1361,6 +1361,17 @@ class CrawlerTest extends TestCase
         $this->assertSame('b', $list->children('li + li')->attr('class'));
     }
 
+    public function testChildrenOfParentsAddedOutOfDocumentOrder()
+    {
+        $crawler = $this->createCrawler($this->getDoctype().'<html lang="en"><body><ul id="first"><li class="a"></li></ul><ul id="second"><li class="b"></li></ul></body></html>');
+
+        $parents = $this->createCrawler();
+        $parents->add($crawler->filter('#second')->getNode(0));
+        $parents->add($crawler->filter('#first')->getNode(0));
+
+        $this->assertSame(['a', 'b'], $parents->children('li')->each(static fn ($node) => $node->attr('class')));
+    }
+
     public function testClosestWithPositionalSelector()
     {
         $crawler = $this->createCrawler($this->getDoctype().'<ul><li class="a">One</li><li class="b">Two</li><li class="c">Three</li></ul>');

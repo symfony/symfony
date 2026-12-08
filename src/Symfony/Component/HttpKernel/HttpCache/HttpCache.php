@@ -17,6 +17,7 @@
 
 namespace Symfony\Component\HttpKernel\HttpCache;
 
+use Symfony\Component\HttpFoundation\Exception\RequestExceptionInterface;
 use Symfony\Component\HttpFoundation\Exception\SuspiciousOperationException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -370,7 +371,9 @@ class HttpCache implements HttpKernelInterface, TerminableInterface
         } catch (\Exception $e) {
             $this->record($request, 'lookup-failed');
 
-            if ($this->options['debug']) {
+            // Request throws on an invalid host or conflicting forwarded headers only once,
+            // so passing the request on would hide the error from the application
+            if ($this->options['debug'] || $e instanceof RequestExceptionInterface) {
                 throw $e;
             }
 

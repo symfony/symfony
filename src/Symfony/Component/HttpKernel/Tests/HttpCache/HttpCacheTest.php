@@ -1739,6 +1739,38 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->assertExceptionsAreNotCaught();
     }
 
+    public function testDoesNotPassInvalidRequestsWhenLookupFails()
+    {
+        $this->setNextResponse();
+        $this->cacheConfig['debug'] = false;
+
+        Request::setTrustedHosts(['^example\.com$']);
+        Request::setTrustedProxies(['10.0.0.1'], Request::HEADER_FORWARDED | Request::HEADER_X_FORWARDED_PROTO);
+
+        $invalidRequests = [
+            [['HTTP_HOST' => 'untrusted.example.org'], 'Untrusted Host "untrusted.example.org".'],
+            [['HTTP_HOST' => 'example.com:'], 'Invalid Host "example.com:".'],
+            [['HTTP_HOST' => 'example.com', 'REMOTE_ADDR' => '10.0.0.1', 'HTTP_FORWARDED' => 'proto=http', 'HTTP_X_FORWARDED_PROTO' => 'https'], 'The request has both a trusted "FORWARDED" header and a trusted "X_FORWARDED_PROTO" header'],
+        ];
+
+        try {
+            foreach ($invalidRequests as [$server, $message]) {
+                try {
+                    $this->request('GET', '/', $server);
+                    $this->fail(\sprintf('The request should have been rejected with "%s".', $message));
+                } catch (\UnexpectedValueException $e) {
+                    $this->assertStringStartsWith($message, $e->getMessage());
+                }
+
+                $this->assertHttpKernelIsNotCalled();
+                $this->assertTraceContains('lookup-failed');
+            }
+        } finally {
+            Request::setTrustedHosts([]);
+            Request::setTrustedProxies([], -1);
+        }
+    }
+
     public function testEsiCacheSendsTheLowestTtl()
     {
         $responses = [

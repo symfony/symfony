@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-08T08:54:03Z
+
+I pushed a small tweak to return early instead of nesting an `if` in the `case`. The output is byte-identical to 8.3 on 1M generated strings. I also see the same gain here, about -45% on plain strings and -33% when dumping the YAML files of the repo.

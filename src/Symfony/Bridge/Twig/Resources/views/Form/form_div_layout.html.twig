@@ -476,7 +476,8 @@
     <ol{% with {attr: stepper_attr|default({})} %}{{ block('attributes') }}{% endwith %}>
         {%- set step_is_completed = true -%}
         {%- for step in visible_steps -%}
-            {%- set step_is_current = step.is_current_step or step.has_current_step_descendant|default(false) -%}
+            {#- "has_current_step_descendant" exists since symfony/form 8.2 -#}
+            {%- set step_is_current = step.is_current_step or (step.has_current_step_descendant ?? false) -%}
             {%- set step_is_completed = step_is_completed and not step_is_current -%}
             {{- block('form_flow_stepper_item') -}}
         {%- endfor -%}
@@ -492,7 +493,7 @@
 {%- endblock form_flow_stepper_item -%}
 
 {%- block form_flow_stepper_label -%}
-    {%- set step_label = step.name|humanize -%}
+    {%- set step_label = step_labels[step.name] ?? step.name|humanize -%}
     {%- if translation_domain is same as(false) -%}
         {{- step_label -}}
     {%- else -%}

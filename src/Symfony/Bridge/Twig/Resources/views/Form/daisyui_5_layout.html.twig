@@ -120,13 +120,11 @@
 {%- endblock navigator_flow_widget -%}
 
 {%- block previous_flow_widget -%}
-    {%- set attr = attr|merge({class: attr.class|default('btn-neutral')}) -%}
-    {{- block('submit_widget') -}}
+    {{- form_widget(form, {attr: attr|merge({class: attr.class|default('btn-neutral')})}) -}}
 {%- endblock previous_flow_widget -%}
 
 {%- block reset_flow_widget -%}
-    {%- set attr = attr|merge({class: attr.class|default('btn-ghost')}) -%}
-    {{- block('submit_widget') -}}
+    {{- form_widget(form, {attr: attr|merge({class: attr.class|default('btn-ghost')})}) -}}
 {%- endblock reset_flow_widget -%}
 
 {%- block form_flow_stepper -%}

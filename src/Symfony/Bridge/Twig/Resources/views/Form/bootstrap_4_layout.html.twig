@@ -330,13 +330,11 @@
 {# Flow #}
 
 {% block previous_flow_widget -%}
-    {%- set attr = attr|merge({class: attr.class|default('btn-secondary')}) -%}
-    {{- block('submit_widget') -}}
+    {{- form_widget(form, {attr: attr|merge({class: attr.class|default('btn-secondary')})}) -}}
 {%- endblock previous_flow_widget %}
 
 {% block reset_flow_widget -%}
-    {%- set attr = attr|merge({class: attr.class|default('btn-link')}) -%}
-    {{- block('submit_widget') -}}
+    {{- form_widget(form, {attr: attr|merge({class: attr.class|default('btn-link')})}) -}}
 {%- endblock reset_flow_widget %}
 
 {% block form_flow_stepper -%}

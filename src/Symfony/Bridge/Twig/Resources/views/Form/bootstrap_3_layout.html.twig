@@ -223,18 +223,15 @@
 {%- endblock navigator_flow_widget %}
 
 {% block next_flow_widget -%}
-    {%- set attr = attr|merge({class: attr.class|default('btn-primary')}) -%}
-    {{- block('submit_widget') -}}
+    {{- form_widget(form, {attr: attr|merge({class: attr.class|default('btn-primary')})}) -}}
 {%- endblock next_flow_widget %}
 
 {% block finish_flow_widget -%}
-    {%- set attr = attr|merge({class: attr.class|default('btn-primary')}) -%}
-    {{- block('submit_widget') -}}
+    {{- form_widget(form, {attr: attr|merge({class: attr.class|default('btn-primary')})}) -}}
 {%- endblock finish_flow_widget %}
 
 {% block reset_flow_widget -%}
-    {%- set attr = attr|merge({class: attr.class|default('btn-link')}) -%}
-    {{- block('submit_widget') -}}
+    {{- form_widget(form, {attr: attr|merge({class: attr.class|default('btn-link')})}) -}}
 {%- endblock reset_flow_widget %}
 
 {% block form_flow_stepper -%}

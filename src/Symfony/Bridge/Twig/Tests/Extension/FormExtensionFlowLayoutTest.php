@@ -194,6 +194,34 @@ class FormExtensionFlowLayoutTest extends FormLayoutTestCase
         $this->assertMatchesXpath($html, '/ol/li[.="[trans]Credentials[/trans]"]');
     }
 
+    public function testStepperWithExplicitStepLabels()
+    {
+        $view = $this->createFlowView('form_div_layout.html.twig', 'credentials');
+
+        $html = $this->renderer->searchAndRenderBlock($view, 'stepper', ['step_labels' => ['credentials' => 'register.step.credentials']]);
+
+        $this->assertMatchesXpath($html, '/ol/li[1][.="[trans]Organization[/trans]"]');
+        $this->assertMatchesXpath($html, '/ol/li[2]/strong[.="[trans]register.step.credentials[/trans]"]');
+        $this->assertMatchesXpath($html, '/ol/li[3][.="[trans]Confirmation[/trans]"]');
+    }
+
+    #[DataProvider('provideThemeNames')]
+    public function testButtonsUseTheBlockOfTheParentType(string $theme)
+    {
+        [, $renderer] = $this->createEnvironment([$theme, 'custom_flow_theme.html.twig'], [
+            'custom_flow_theme.html.twig' => '{% block button_flow_widget %}<span class="custom">{{ form_widget(form) }}</span>{% endblock %}',
+        ]);
+
+        $navigator = $this->createFlowView(null, 'credentials')['navigator'];
+
+        foreach (['previous', 'next', 'reset'] as $name) {
+            $this->assertMatchesXpath(
+                $renderer->searchAndRenderBlock($navigator[$name], 'widget'),
+                '/span[@class="custom"]/button[@name="flow[navigator]['.$name.']"]'
+            );
+        }
+    }
+
     public function testStepperWithStepsOfSymfonyFormBefore82()
     {
         $view = $this->createFlowView('form_div_layout.html.twig', 'credentials');
@@ -246,17 +274,10 @@ class FormExtensionFlowLayoutTest extends FormLayoutTestCase
 
     public function testStepperTwigFunction()
     {
-        $loader = new ChainLoader([
-            new FilesystemLoader($this->getTemplatePaths()),
-            new ArrayLoader([
-                'flow' => '{{ form_flow_stepper(form) }}',
-                'flow_with_vars' => '{{ form_flow_stepper(form, {stepper_attr: {class: "my-stepper"}}) }}',
-            ]),
+        [$environment, $renderer] = $this->createEnvironment($this->getThemes(), [
+            'flow' => '{{ form_flow_stepper(form) }}',
+            'flow_with_vars' => '{{ form_flow_stepper(form, {stepper_attr: {class: "my-stepper"}}) }}',
         ]);
-        $environment = new Environment($loader, ['strict_variables' => true]);
-        $environment->setExtensions($this->getTwigExtensions());
-        $renderer = new FormRenderer(new TwigRendererEngine($this->getThemes(), $environment));
-        $this->registerTwigRuntimeLoader($environment, $renderer);
 
         $view = $this->createFlowView(null, 'credentials');
 
@@ -400,6 +421,20 @@ class FormExtensionFlowLayoutTest extends FormLayoutTestCase
     protected function getThemes(): array
     {
         return ['form_div_layout.html.twig'];
+    }
+
+    /**
+     * @return array{Environment, FormRenderer}
+     */
+    private function createEnvironment(array $themes, array $templates): array
+    {
+        $loader = new ChainLoader([new FilesystemLoader($this->getTemplatePaths()), new ArrayLoader($templates)]);
+        $environment = new Environment($loader, ['strict_variables' => true]);
+        $environment->setExtensions($this->getTwigExtensions());
+        $renderer = new FormRenderer(new TwigRendererEngine($themes, $environment));
+        $this->registerTwigRuntimeLoader($environment, $renderer);
+
+        return [$environment, $renderer];
     }
 
     private function createFlowView(?string $theme, string $currentStep): FormView

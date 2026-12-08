@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-08T19:23:20Z
+
+Instead of counting code points in PHP, I let XPath compute the length of the value: `string-length()` counts characters, like `substring()`. No PHP extension needed.

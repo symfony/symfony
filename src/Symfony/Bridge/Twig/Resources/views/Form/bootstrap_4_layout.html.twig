@@ -326,3 +326,26 @@
         </small>
     {%- endif -%}
 {%- endblock form_help %}
+
+{# Flow #}
+
+{% block previous_flow_widget -%}
+    {%- set attr = attr|merge({class: attr.class|default('btn-secondary')}) -%}
+    {{- block('submit_widget') -}}
+{%- endblock previous_flow_widget %}
+
+{% block reset_flow_widget -%}
+    {%- set attr = attr|merge({class: attr.class|default('btn-link')}) -%}
+    {{- block('submit_widget') -}}
+{%- endblock reset_flow_widget %}
+
+{% block form_flow_stepper -%}
+    {%- set stepper_attr = stepper_attr|default({})|merge({class: (stepper_attr.class|default('') ~ ' nav nav-pills mb-3')|trim}) -%}
+    {{- parent() -}}
+{%- endblock form_flow_stepper %}
+
+{% block form_flow_stepper_item -%}
+    <li class="nav-item"{% if step_is_current %} aria-current="step"{% endif %}>{#--#}
+        <span class="nav-link{% if step_is_current %} active{% elseif not step_is_completed %} disabled{% endif %}">{{- block('form_flow_stepper_label') -}}</span>{#--#}
+    </li>
+{%- endblock form_flow_stepper_item %}

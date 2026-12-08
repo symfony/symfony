@@ -80,6 +80,7 @@ final class FormExtension extends AbstractExtension
             new TwigFunction('form_flow_is_last_step', $this->isFormFlowLastStep(...)),
             new TwigFunction('form_flow_can_move_next', $this->canFormFlowMoveNext(...)),
             new TwigFunction('form_flow_can_move_back', $this->canFormFlowMoveBack(...)),
+            new TwigFunction('form_flow_stepper', null, ['node_class' => SearchAndRenderBlockNode::class, 'is_safe' => ['html']]),
         ];
     }
 

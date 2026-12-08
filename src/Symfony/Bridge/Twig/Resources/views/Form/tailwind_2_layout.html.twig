@@ -69,3 +69,38 @@
     {%- set widget_class = widget_class|default('mr-2') -%}
     {{- parent() -}}
 {%- endblock radio_widget -%}
+
+{%- block navigator_flow_widget -%}
+    {%- set attr = attr|merge({class: attr.class|default('flex gap-2')}) -%}
+    {{- parent() -}}
+{%- endblock navigator_flow_widget -%}
+
+{%- block button_flow_widget -%}
+    {%- set attr = attr|merge({class: attr.class|default('px-4 py-2 rounded border border-gray-300 text-gray-800')}) -%}
+    {{- block('submit_widget') -}}
+{%- endblock button_flow_widget -%}
+
+{%- block next_flow_widget -%}
+    {%- set attr = attr|merge({class: attr.class|default('px-4 py-2 rounded border border-gray-800 bg-gray-800 text-white')}) -%}
+    {{- block('submit_widget') -}}
+{%- endblock next_flow_widget -%}
+
+{%- block finish_flow_widget -%}
+    {%- set attr = attr|merge({class: attr.class|default('px-4 py-2 rounded border border-gray-800 bg-gray-800 text-white')}) -%}
+    {{- block('submit_widget') -}}
+{%- endblock finish_flow_widget -%}
+
+{%- block form_flow_stepper -%}
+    {%- set stepper_attr = stepper_attr|default({})|merge({class: stepper_attr.class|default('flex gap-4 mb-6')}) -%}
+    {{- parent() -}}
+{%- endblock form_flow_stepper -%}
+
+{%- block form_flow_stepper_item -%}
+    {%- if step_is_current -%}
+        <li class="font-bold text-gray-800" aria-current="step">{{- block('form_flow_stepper_label') -}}</li>
+    {%- elseif step_is_completed -%}
+        <li class="text-gray-800">{{- block('form_flow_stepper_label') -}}</li>
+    {%- else -%}
+        <li class="text-gray-500">{{- block('form_flow_stepper_label') -}}</li>
+    {%- endif -%}
+{%- endblock form_flow_stepper_item -%}

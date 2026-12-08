@@ -30,6 +30,10 @@ class TokenizerEscaping
 
     public function escapeUnicode(string $value): string
     {
+        if (!str_contains($value, '\\')) {
+            return $value;
+        }
+
         $value = $this->replaceUnicodeSequences($value);
 
         return preg_replace($this->patterns->getSimpleEscapePattern(), '$1', $value);
@@ -37,6 +41,10 @@ class TokenizerEscaping
 
     public function escapeUnicodeAndNewLine(string $value): string
     {
+        if (!str_contains($value, '\\')) {
+            return $value;
+        }
+
         $value = preg_replace($this->patterns->getNewLineEscapePattern(), '', $value);
 
         return $this->escapeUnicode($value);

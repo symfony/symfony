@@ -456,6 +456,25 @@ class EmailTest extends TestCase
         $this->assertStringMatchesFormat('html content <img src=3D"cid:%s@symfony">', $parts[0]->bodyToString());
     }
 
+    public function testGenerateBodyWithLongWhiteSpaceAfterATagName()
+    {
+        $e = (new Email())->from('me@example.com')->to('you@example.com');
+        $e->html('<img'.str_repeat("\n", 100000).'alt="logo: ours"><img src="cid:test.gif">');
+        $e->embed(fopen(__DIR__.'/Fixtures/mimetypes/test.gif', 'r'), 'test.gif');
+
+        // a low backtrack limit makes this test fail fast if looking for references backtracks over the white space
+        $backtrackLimit = ini_set('pcre.backtrack_limit', '10000');
+        try {
+            $body = $e->getBody();
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+        }
+
+        $this->assertInstanceOf(RelatedPart::class, $body);
+        $this->assertCount(2, $parts = $body->getParts());
+        $this->assertStringContainsString('<img src="cid:'.$parts[1]->getContentId().'">', $parts[0]->getBody());
+    }
+
     private function generateSomeParts(): array
     {
         $text = new TextPart('text content');

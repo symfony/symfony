@@ -23,8 +23,7 @@ use Symfony\Component\Process\Process;
 class UnixPipes extends AbstractPipes
 {
     /**
-     * Stops reading a pipe once this many bytes were read, so a process that writes
-     * as fast as its output is read does not grow one piece of output without limit.
+     * Stops reading a pipe once this many bytes were read, so that one piece of output stays bounded.
      */
     private const MAX_READ_SIZE = 1048576;
 

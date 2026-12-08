@@ -272,6 +272,64 @@ class DebugCommandTest extends TestCase
         $this->assertStringContainsString('TEST       1234    1234             1234        0000', $output);
     }
 
+    public function testFailOnCommitted()
+    {
+        $tester = $this->createCommandTester(__DIR__.'/Fixtures/Scenario1', 'dev');
+
+        $this->assertSame(0, $tester->execute(['--fail-on-committed' => ['FOO', 'UNKNOWN']]));
+        $this->assertStringContainsString('[OK] None of the given variables gets its value from a committed dotenv file.', $this->getDisplay($tester));
+
+        $this->assertSame(1, $tester->execute(['--fail-on-committed' => ['FOO', 'TEST123']]));
+        $this->assertStringContainsString('[ERROR] The following variables get their value from a committed dotenv file: "TEST123".', $this->getDisplay($tester));
+        $this->assertStringNotContainsString('Variable   Value', $this->getDisplay($tester));
+        $this->assertStringNotContainsString('baz', $this->getDisplay($tester));
+    }
+
+    #[RunInSeparateProcess]
+    public function testFailOnCommittedIgnoresRealEnvVars()
+    {
+        $_SERVER['TEST123'] = $_ENV['TEST123'] = 'real';
+
+        $tester = $this->createCommandTester(__DIR__.'/Fixtures/Scenario1', 'dev');
+
+        $this->assertSame(0, $tester->execute(['--fail-on-committed' => ['TEST123']]));
+    }
+
+    #[RunInSeparateProcess]
+    public function testFailOnCommittedWithUninitializedDotenv()
+    {
+        unset($_SERVER['SYMFONY_DOTENV_VARS']);
+
+        $command = new DebugCommand('dev', __DIR__.'/Fixtures/Scenario1');
+        $tester = new CommandTester($command);
+
+        $this->assertSame(0, $tester->execute(['--fail-on-committed' => ['FOO']]));
+    }
+
+    public function testFailOnCommittedWithPhpEnvFile()
+    {
+        $tester = $this->createCommandTester(__DIR__.'/Fixtures/Scenario4', 'prod');
+
+        $this->assertSame(1, $tester->execute(['--fail-on-committed' => ['WEBHOOK_SECRET', 'MAILER_DSN']]));
+        $this->assertStringContainsString('[ERROR] The following variables get their value from a committed dotenv file: "WEBHOOK_SECRET".', $this->getDisplay($tester));
+
+        $this->assertSame(0, $tester->execute(['--fail-on-committed' => ['MAILER_DSN']]));
+
+        $this->assertSame(0, $tester->execute([]));
+        $this->assertStringContainsString('MAILER_DSN smtp://localhost smtp://localhost null://null', $this->getDisplay($tester));
+        $this->assertStringNotContainsString('SYMFONY_DOTENV_COMMITTED_VARS', $this->getDisplay($tester));
+    }
+
+    public function testFailOnCommittedWithPhpEnvFileOfUnknownOrigin()
+    {
+        $tester = $this->createCommandTester(__DIR__.'/Fixtures/Scenario2', 'prod');
+
+        $this->assertSame(1, $tester->execute(['--fail-on-committed' => ['FOO']]));
+        $this->assertStringContainsString('[ERROR] Unable to tell where the values of "FOO" come from: the ".env.local.php" file does not record it', $this->getDisplay($tester));
+
+        $this->assertSame(0, $tester->execute(['--fail-on-committed' => ['UNKNOWN']]));
+    }
+
     #[RunInSeparateProcess]
     public function testCompletion()
     {
@@ -286,9 +344,24 @@ class DebugCommandTest extends TestCase
         $application->addCommand($command);
         $tester = new CommandCompletionTester($application->get('debug:dotenv'));
         $this->assertSame(['FOO', 'TEST'], $tester->complete(['']));
+        $this->assertSame(['FOO', 'TEST'], $tester->complete(['--fail-on-committed', '']));
     }
 
     private function executeCommand(string $projectDirectory, string $env, array $input = [], ?string $dotenvPath = null): string
+    {
+        $tester = $this->createCommandTester($projectDirectory, $env, $dotenvPath);
+        $tester->execute($input);
+
+        return $tester->getDisplay();
+    }
+
+    private function getDisplay(CommandTester $tester): string
+    {
+        // error and success blocks are wrapped
+        return preg_replace('/\s+/', ' ', $tester->getDisplay());
+    }
+
+    private function createCommandTester(string $projectDirectory, string $env, ?string $dotenvPath = null): CommandTester
     {
         if (null === $dotenvPath) {
             unset($_SERVER['APP_RUNTIME_OPTIONS']);
@@ -303,9 +376,7 @@ class DebugCommandTest extends TestCase
 
         $command = new DebugCommand($env, $projectDirectory);
         $command->setHelperSet(new HelperSet([new FormatterHelper()]));
-        $tester = new CommandTester($command);
-        $tester->execute($input);
 
-        return $tester->getDisplay();
+        return new CommandTester($command);
     }
 }

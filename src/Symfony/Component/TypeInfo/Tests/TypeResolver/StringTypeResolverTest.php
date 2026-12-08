@@ -168,6 +168,11 @@ class StringTypeResolverTest extends TestCase
         yield [Type::int(), 'non-zero-int'];
         yield [Type::float(), 'float'];
         yield [Type::float(), 'double'];
+        yield [Type::float(), 'positive-float'];
+        yield [Type::float(), 'negative-float'];
+        yield [Type::float(), 'non-positive-float'];
+        yield [Type::float(), 'non-negative-float'];
+        yield [Type::float(), 'finite-float'];
         yield [Type::string(), 'string'];
         yield [Type::string(), 'class-string'];
         yield [Type::string(), 'trait-string'];
@@ -219,6 +224,10 @@ class StringTypeResolverTest extends TestCase
         yield [Type::generic(Type::object(\DateTime::class), Type::string(), Type::bool()), \DateTime::class.'<string, bool>'];
         yield [Type::generic(Type::object(\DateTime::class), Type::generic(Type::object(\Stringable::class), Type::bool())), \sprintf('%s<%s<bool>>', \DateTime::class, \Stringable::class)];
         yield [Type::int(), 'int<0, 100>'];
+        yield [Type::float(), 'float<0.0, 100.0>'];
+        yield [Type::float(), 'float<0.0, max>'];
+        yield [Type::float(), 'float<min, -1.5>'];
+        yield [Type::nullable(Type::float()), 'float<0.0, max>|null'];
         yield [Type::string(), \sprintf('value-of<%s>', DummyBackedEnum::class)];
         yield [Type::int(), 'key-of<list<bool>>'];
         yield [Type::bool(), 'value-of<list<bool>>'];

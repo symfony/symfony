@@ -141,6 +141,26 @@ class HttpClientTraitTest extends TestCase
         self::resolveUrl(self::parseUrl('/foo'), self::parseUrl('localhost:8081'));
     }
 
+    public static function provideInvalidUrlsWithUserInfo()
+    {
+        yield ['https://user:secret@/', [], 'Malformed URL.'];
+        yield ['ftp://user:secret@example.com/', [], 'Unsupported scheme: "http" or "https" expected.'];
+        yield ['//user:secret@example.com/', [], 'Invalid URL: scheme is missing. Did you forget to add "http(s)://"?'];
+        yield ['/foo', ['base_uri' => '//user:secret@example.com/'], 'Invalid URL: scheme is missing. Did you forget to add "http(s)://"?'];
+        yield ['https:user:secret@example.com/', [], 'Invalid URL: host is missing.'];
+        yield ['/foo', ['base_uri' => 'user@example.com/'], 'Invalid "base_uri" option: host or scheme is missing.'];
+    }
+
+    /**
+     * @dataProvider provideInvalidUrlsWithUserInfo
+     */
+    public function testInvalidUrlWithUserInfo(string $url, array $options, string $expectedMessage)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($expectedMessage);
+        self::prepareRequest('GET', $url, $options, HttpClientInterface::OPTIONS_DEFAULTS);
+    }
+
     /**
      * @dataProvider provideParseUrl
      */
@@ -211,8 +231,32 @@ class HttpClientTraitTest extends TestCase
     public function testInvalidAuthBearerValue()
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid character found in option "auth_bearer": "a\nb".');
+        $this->expectExceptionMessage('Invalid character found in option "auth_bearer".');
         self::prepareRequest('POST', 'http://example.com', ['auth_bearer' => "a\nb"], HttpClientInterface::OPTIONS_DEFAULTS);
+    }
+
+    public static function provideInvalidHeaderValues()
+    {
+        yield [['Authorization' => "Bearer secret\n"]];
+        yield [['Authorization' => ["Bearer secret\r"]]];
+        yield [["Authorization: Bearer secret\0"]];
+    }
+
+    /**
+     * @dataProvider provideInvalidHeaderValues
+     */
+    public function testInvalidHeaderValue(array $headers)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid value for header "Authorization": CR/LF/NUL found.');
+        self::prepareRequest('GET', 'http://example.com', ['headers' => $headers], HttpClientInterface::OPTIONS_DEFAULTS);
+    }
+
+    public function testInvalidHeaderName()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid header name: CR/LF/NUL found.');
+        self::prepareRequest('GET', 'http://example.com', ['headers' => ["X-Foo\nsecret" => 'bar']], HttpClientInterface::OPTIONS_DEFAULTS);
     }
 
     public function testSetAuthBasicAndBearerOptions()

@@ -437,7 +437,7 @@ abstract class AttributeClassLoader implements LoaderInterface
             $ignoredAttributes[] = '_locale';
         }
 
-        $variableDefaults = self::filterPathVariables($targetRoute->getDefaults(), $targetRoute);
+        $variableDefaults = self::filterVariables($targetRoute->getDefaults(), $targetRoute);
 
         $index = 0;
         foreach ($redirects as $redirect) {
@@ -457,13 +457,13 @@ abstract class AttributeClassLoader implements LoaderInterface
 
             $route = (clone $targetRoute)->setDefaults($defaults)->addRequirements($requirements)->setOption('redirect_from', true)->setPath($redirect->path);
 
-            $redirectRoutes[] = [$name, $route->setDefaults($route->getDefaults() + self::filterPathVariables($variableDefaults, $route)), $context, $priority];
+            $redirectRoutes[] = [$name, $route->setDefaults($route->getDefaults() + self::filterVariables($variableDefaults, $route)), $context, $priority];
         }
     }
 
-    private static function filterPathVariables(array $parameters, Route $route): array
+    private static function filterVariables(array $parameters, Route $route): array
     {
-        preg_match_all('#\{!?([\w\x80-\xFF]+)\}#', $route->getPath(), $matches);
+        preg_match_all('#\{!?([\w\x80-\xFF]+)\}#', $route->getHost().$route->getPath(), $matches);
 
         return array_intersect_key($parameters, array_flip($matches[1]));
     }

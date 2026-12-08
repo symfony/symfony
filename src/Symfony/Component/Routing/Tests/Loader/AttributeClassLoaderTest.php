@@ -61,6 +61,7 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromUtf8C
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithDuplicateNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithFallbackPathController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithHostController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithHostDefaultController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithInlineDefaultController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithLocalePlaceholderController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithMappedRoutePlaceholderController;
@@ -610,6 +611,14 @@ class AttributeClassLoaderTest extends TestCase
         $this->assertNull($routes->get('blog_list_redirect_2')->getDefault('page'));
     }
 
+    public function testRedirectFromGetsTheDefaultsOfTheVariablesOfItsHost()
+    {
+        $routes = $this->loader->load(RedirectFromWithHostDefaultController::class);
+
+        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'new', 'tenant' => 'www'], $routes->get('new_redirect')->getDefaults());
+        $this->assertSame('http://www.example.com/old', (new UrlGenerator($routes, new RequestContext()))->generate('new_redirect', [], UrlGenerator::ABSOLUTE_URL));
+    }
+
     public function testRedirectFromGetsThePriorityOfItsRoute()
     {
         $routes = $this->loader->load(RedirectFromWithPriorityController::class);
@@ -654,6 +663,7 @@ class AttributeClassLoaderTest extends TestCase
     public static function provideRedirectFromRequests(): iterable
     {
         yield 'on the host of its route' => [RedirectFromWithHostController::class, 'http://acme.example.com/old', 'http://acme.example.com/new'];
+        yield 'on another host than the default of its route' => [RedirectFromWithHostDefaultController::class, 'http://acme.example.com/old', 'http://acme.example.com/new'];
         yield 'with a value accepted by its route' => [RedirectFromWithRequirementController::class, 'http://localhost/old-item/42', 'http://localhost/item/42'];
         yield 'with a locale of its route' => [RedirectFromWithLocalePlaceholderController::class, 'http://localhost/fr/about-us', 'http://localhost/a-propos'];
         yield 'with a default of its route' => [RedirectFromWithOptionalPlaceholderController::class, 'http://localhost/old-blog', 'http://localhost/blog'];

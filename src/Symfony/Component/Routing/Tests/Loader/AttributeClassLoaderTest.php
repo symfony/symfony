@@ -67,6 +67,7 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithL
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithMappedRoutePlaceholderController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithOptionalPlaceholderController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithOptionsController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithoutRouteController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithPreviouslyUsedNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithPriorityController;
@@ -652,6 +653,13 @@ class AttributeClassLoaderTest extends TestCase
         $this->assertSame(['_locale'], $routes->get('about_us_redirect')->getDefault('ignoreAttributes'));
         $this->assertSame(['ref', '_locale'], $routes->get('about_us_redirect_1')->getDefault('ignoreAttributes'));
         $this->assertSame(['_locale'], $routes->get('about_us_redirect_2')->getDefault('ignoreAttributes'));
+    }
+
+    public function testRedirectFromPassesItsOptions()
+    {
+        $route = $this->loader->load(RedirectFromWithOptionsController::class)->get('items_redirect');
+
+        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'items', 'ignoreAttributes' => true, 'keepRequestMethod' => true], $route->getDefaults());
     }
 
     #[DataProvider('provideRedirectFromRequests')]

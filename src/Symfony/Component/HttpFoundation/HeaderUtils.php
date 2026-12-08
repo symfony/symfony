@@ -71,7 +71,7 @@ class HeaderUtils
                 \s*
             /x', trim($header), $matches, \PREG_SET_ORDER);
 
-        return self::groupParts($matches, $separators);
+        return self::groupParts($matches, $separators, 0, \count($matches));
     }
 
     /**
@@ -259,7 +259,7 @@ class HeaderUtils
         return $query;
     }
 
-    private static function groupParts(array $matches, string $separators, bool $first = true): array
+    private static function groupParts(array $matches, string $separators, int $start, int $end, bool $first = true): array
     {
         $separator = $separators[0];
         $separators = substr($separators, 1) ?: '';
@@ -268,7 +268,8 @@ class HeaderUtils
         if ('' === $separators && !$first) {
             $parts = [''];
 
-            foreach ($matches as $match) {
+            for ($offset = $start; $offset < $end; ++$offset) {
+                $match = $matches[$offset];
                 if (!$i && isset($match['separator'])) {
                     $i = 1;
                     $parts[1] = '';
@@ -281,20 +282,21 @@ class HeaderUtils
         }
 
         $parts = [];
-        $partMatches = [];
 
-        foreach ($matches as $match) {
-            if (($match['separator'] ?? null) === $separator) {
-                ++$i;
-            } else {
-                $partMatches[$i][] = $match;
+        // Pass each group as a range into the original matches.
+        for ($offset = $start; $offset < $end; ++$offset) {
+            $partStart = $offset;
+            while ($offset < $end && ($matches[$offset]['separator'] ?? null) !== $separator) {
+                ++$offset;
             }
-        }
 
-        foreach ($partMatches as $matches) {
-            if ('' === $separators && '' !== $unquoted = self::unquote($matches[0][0])) {
+            if ($partStart === $offset) {
+                continue;
+            }
+
+            if ('' === $separators && '' !== $unquoted = self::unquote($matches[$partStart][0])) {
                 $parts[] = $unquoted;
-            } elseif ($groupedParts = self::groupParts($matches, $separators, false)) {
+            } elseif ($groupedParts = self::groupParts($matches, $separators, $partStart, $offset, false)) {
                 $parts[] = $groupedParts;
             }
         }

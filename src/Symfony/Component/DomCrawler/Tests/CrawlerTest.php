@@ -265,6 +265,33 @@ class CrawlerTest extends TestCase
         $this->assertEquals('foo', $crawler->filterXPath('//div')->attr('class'), '->addNode() adds nodes from a \DOMNode');
     }
 
+    public function testAddingNodesPreservesIdentityAndOrder()
+    {
+        $doc = $this->createDomDocument();
+        $nodes = [$doc->createElement('test'), $doc->createElement('test'), $doc->createElement('test')];
+        $crawler = $this->createCrawler($nodes);
+        $crawler->addNodes(array_reverse($nodes));
+        $this->assertSame($nodes, iterator_to_array($crawler));
+
+        $clone = clone $crawler;
+        $node = $doc->createElement('test');
+        $clone->addNode($node);
+        $crawler->addNode($node);
+        $this->assertSame(array_merge($nodes, [$node]), iterator_to_array($crawler));
+        $this->assertSame(array_merge($nodes, [$node]), iterator_to_array($clone));
+
+        $clone->clear();
+        $clone->addNode($nodes[0]);
+        $this->assertSame([$nodes[0]], iterator_to_array($clone));
+        $this->assertCount(4, $crawler);
+
+        $crawler->clear();
+        $otherDoc = $this->createDomDocument();
+        $other = $otherDoc->createElement('test');
+        $crawler->addNode($other);
+        $this->assertSame([$other], iterator_to_array($crawler));
+    }
+
     public function testAddNodeWithADocumentWithoutRootElement()
     {
         $crawler = $this->createCrawler();
@@ -558,6 +585,117 @@ class CrawlerTest extends TestCase
         $crawler = $crawler->filterXPath('//m:group/yt:aspectRatio');
         $this->assertCount(1, $crawler, '->filterXPath() uses manually registered namespace');
         $this->assertSame('widescreen', $crawler->text());
+    }
+
+    public function testFilterXPathWithManuallyRegisteredNamespaceOverridingADiscoveredOne()
+    {
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent('<r><a:b xmlns:a="urn:1"/></r>');
+        $this->assertCount(1, $crawler->filterXPath('//a:b'));
+
+        $crawler->registerNamespace('a', 'urn:2');
+        $this->assertCount(0, $crawler->filterXPath('//a:b'));
+    }
+
+    #[DataProvider('provideNamespacesDeclaredMoreThanOnce')]
+    public function testFilterXPathWithNamespaceDeclaredMoreThanOnce(string $xml, string $xpath, array $expected)
+    {
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent($xml);
+
+        $this->assertSame($expected, $crawler->filterXPath($xpath)->extract(['_name']));
+    }
+
+    public static function provideNamespacesDeclaredMoreThanOnce(): iterable
+    {
+        yield 'last declaration' => ['<r><c xmlns:a="urn:1"><a:b/></c><c xmlns:a="urn:2"><a:d/></c></r>', '//a:*', ['a:d']];
+        yield 'declaration in scope of the last element' => ['<r><c xmlns:a="urn:1"><e xmlns:a="urn:2"><a:d/></e><a:b/></c><f/></r>', '//a:*', ['a:b']];
+        yield 'default namespace' => ['<r xmlns:x="urn:x"><b xmlns="urn:1"/><c xmlns="urn:2"><d/></c></r>', '//default:*', ['c', 'd']];
+        yield 'default namespace in scope of the last element' => ['<r xmlns="urn:1" xmlns:x="urn:x"><c xmlns="urn:2"><d/></c><b/></r>', '//default:*', ['r', 'b']];
+        yield 'xml prefix' => ['<r xmlns:a="urn:1"><a:b xml:lang="en"/></r>', '//*[@xml:lang]', ['a:b']];
+    }
+
+    #[DataProvider('provideNamespacesInScopeOfTheContextNodes')]
+    public function testFilterXPathWithNamespacesInScopeOfTheContextNodes(string $xml, string $xpath, array $expected)
+    {
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent($xml);
+
+        $this->assertSame($expected, $crawler->children()->filterXPath($xpath)->extract(['_name']));
+    }
+
+    public static function provideNamespacesInScopeOfTheContextNodes(): iterable
+    {
+        yield 'declaration in scope of each context node' => ['<r><c xmlns:a="urn:1"><a:b/></c><c xmlns:a="urn:2"><a:d/></c></r>', '//a:*', ['a:b', 'a:d']];
+        yield 'discovered declaration for the next context node' => ['<r><c xmlns:a="urn:1"><a:b/></c><c><a:d xmlns:a="urn:2"/></c></r>', '//a:*', ['a:b', 'a:d']];
+        yield 'default namespace' => ['<r xmlns:x="urn:x"><c xmlns="urn:1"><d/></c><c xmlns="urn:2"><e/></c></r>', '//default:*', ['c', 'e']];
+        yield 'prefix of the default namespace' => ['<r xmlns="urn:1" xmlns:default="urn:2"><default:b/><c/></r>', '//default:*', ['default:b']];
+        yield 'non-ASCII prefix' => ['<r><c xmlns:é="urn:1"><é:b/></c><c xmlns:é="urn:2"><é:d/></c></r>', '//é:*', ['é:b', 'é:d']];
+    }
+
+    public function testFilterXPathWithManuallyRegisteredNamespaceOverriddenByTheContextNode()
+    {
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent('<r><c xmlns:a="urn:1"><a:b/></c><c><a:d xmlns:a="urn:2"/><a:e xmlns:a="urn:3"/></c></r>');
+        $crawler->registerNamespace('a', 'urn:2');
+
+        $this->assertSame(['a:d'], $crawler->filterXPath('//a:*')->extract(['_name']));
+        $this->assertSame(['a:b', 'a:d'], $crawler->children()->filterXPath('//a:*')->extract(['_name']));
+    }
+
+    public function testEvaluateWithNamespacesInScopeOfTheContextNodes()
+    {
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent('<r><c xmlns:a="urn:1"><a:b/></c><c><a:d xmlns:a="urn:2"/></c><c/></r>');
+
+        $this->assertSame(['a:b', 'a:d', ''], $crawler->children()->evaluate('name(.//a:*)'));
+    }
+
+    public function testFilterXPathWithNamespaceInLinearTime()
+    {
+        $xml = '<feed xmlns="urn:feed"';
+        for ($i = 0; $i < 1000; ++$i) {
+            $xml .= ' xmlns:n'.$i.'="urn:n'.$i.'"';
+        }
+        $xml .= '><a:entry xmlns:a="urn:a"/>'.str_repeat('<entry/>', 1000).'</feed>';
+
+        $start = microtime(true);
+        (new \DOMDocument())->loadXML($xml);
+        $parsingTime = microtime(true) - $start;
+
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent($xml);
+
+        $start = microtime(true);
+        $this->assertCount(1, $crawler->filterXPath('//a:entry'));
+        $this->assertCount(1, $crawler->filterXPath('//default:feed'));
+        $filteringTime = microtime(true) - $start;
+
+        $this->assertLessThan(10 * $parsingTime + 1, $filteringTime);
+    }
+
+    public function testFilterXPathWithManyNamespacesInScopeInLinearTime()
+    {
+        $xml = '<feed xmlns="urn:feed"';
+        for ($i = 0; $i < 2000; ++$i) {
+            $xml .= ' xmlns:n'.$i.'="urn:n'.$i.'"';
+        }
+        $xml .= '><a:entry xmlns:a="urn:a"/>'.str_repeat('<entry/>', 1000).'</feed>';
+
+        $start = microtime(true);
+        (new \DOMDocument())->loadXML($xml);
+        $parsingTime = microtime(true) - $start;
+
+        $crawler = $this->createCrawler();
+        $crawler->addXmlContent($xml);
+        $entries = $crawler->children();
+
+        $start = microtime(true);
+        $this->assertCount(1, $entries->filterXPath('a:entry'));
+        $this->assertCount(1001, $entries->evaluate('self::*'));
+        $filteringTime = microtime(true) - $start;
+
+        $this->assertLessThan(10 * $parsingTime + 1, $filteringTime);
     }
 
     public function testFilterXPathWithAnUrl()

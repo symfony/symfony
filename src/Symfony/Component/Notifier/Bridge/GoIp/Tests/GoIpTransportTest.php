@@ -101,4 +101,25 @@ final class GoIpTransportTest extends TransportTestCase
 
         self::createTransport($mockClient)->send(new SmsMessage('0123', 'Test'));
     }
+
+    #[DataProvider('sendFailureProvider')]
+    public function testSendFailureDoesNotExposeCredentials($response)
+    {
+        $transport = (new GoIpTransport('user', 'secretPassword', 4, new MockHttpClient($response)))->setHost('host.test');
+
+        try {
+            $transport->send(new SmsMessage('0611223344', 'testMessage'));
+            $this->fail('The transport should have thrown.');
+        } catch (TransportException $e) {
+            do {
+                $this->assertStringNotContainsString('secretPassword', $e->getMessage());
+            } while ($e = $e->getPrevious());
+        }
+    }
+
+    public static function sendFailureProvider(): iterable
+    {
+        yield 'unreachable server' => [static fn (string $method, string $url): MockResponse => new MockResponse('', ['error' => \sprintf('Could not resolve host for "%s".', $url)])];
+        yield 'success body read failure' => [new MockResponse((static function () { yield ''; })(), ['http_code' => 200])];
+    }
 }

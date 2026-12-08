@@ -277,6 +277,27 @@ class InlineFragmentRendererTest extends TestCase
         $strategy->render('/', $request);
     }
 
+    public function testSubRequestDoesNotReadTheBodyOfTheMainRequest()
+    {
+        $kernel = $this->createMock(HttpKernelInterface::class);
+        $kernel->expects($this->once())
+            ->method('handle')
+            ->willReturnCallback(static function (Request $request) use (&$subRequest) {
+                $subRequest = $request;
+
+                return new Response('foo');
+            });
+
+        $strategy = new InlineFragmentRenderer($kernel);
+        $request = Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{"foo":"bar"}');
+
+        $this->assertSame('foo', $strategy->render('/', $request)->getContent());
+
+        // a null content would be read from php://input, which holds the body of the main request
+        $content = new \ReflectionProperty(Request::class, 'content');
+        $this->assertSame('', $content->getValue($subRequest));
+    }
+
     public function testRoutingContextOfTheParentIgnoresUntrustedHeadersAfterSubRequest()
     {
         $context = new RequestContext();

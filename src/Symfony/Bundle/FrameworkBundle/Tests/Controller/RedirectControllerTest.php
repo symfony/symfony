@@ -232,6 +232,27 @@ class RedirectControllerTest extends TestCase
         yield ['mailto:foo@bar.com', 'mailto:foo@bar.com'];
     }
 
+    #[DataProvider('provideSchemes')]
+    public function testUrlRedirectUsesOnlyHttpOrHttpsSchemes(string $scheme, string $expectedUrl)
+    {
+        $request = $this->createRequestObject('http', 'www.example.com', 80, '');
+        $controller = $this->createRedirectController();
+
+        $this->assertRedirectUrl($controller->urlRedirectAction($request, '/home', false, $scheme), $expectedUrl);
+
+        $request->attributes = new ParameterBag(['_route_params' => ['path' => '/home', 'scheme' => $scheme]]);
+        $this->assertRedirectUrl($controller($request), $expectedUrl);
+    }
+
+    public static function provideSchemes(): iterable
+    {
+        yield ['https', 'https://www.example.com/home'];
+        yield ['HTTPS', 'https://www.example.com/home'];
+        yield ['https:evil.example#', 'http://www.example.com/home'];
+        yield ['javascript', 'http://www.example.com/home'];
+        yield ['', 'http://www.example.com/home'];
+    }
+
     public function testUrlRedirectDefaultPorts()
     {
         $host = 'www.example.com';

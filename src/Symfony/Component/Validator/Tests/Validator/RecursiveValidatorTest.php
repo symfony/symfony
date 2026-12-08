@@ -69,6 +69,7 @@ use Symfony\Component\Validator\Validator\LazyProperty;
 use Symfony\Component\Validator\Validator\RecursiveValidator;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\Service\ServiceLocatorTrait;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 class RecursiveValidatorTest extends TestCase
 {
@@ -105,6 +106,23 @@ class RecursiveValidatorTest extends TestCase
     protected function validatePropertyValue($object, $propertyName, $value, $groups = null)
     {
         return $this->validator->validatePropertyValue($object, $propertyName, $value, $groups);
+    }
+
+    public function testAllUsesUpdatedConstraintGroupsForEachElement(): void
+    {
+        $type = new Type('int');
+        $translator = $this->createMock(TranslatorInterface::class);
+        $translator->expects($this->once())->method('trans')->willReturnCallback(static function (string $message) use ($type): string {
+            $type->groups = ['other'];
+
+            return $message;
+        });
+
+        $validator = Validation::createValidatorBuilder()->setTranslator($translator)->getValidator();
+        $violations = $validator->validate(['a', 'b'], new All([$type]));
+
+        self::assertCount(1, $violations);
+        self::assertSame('[0]', $violations[0]->getPropertyPath());
     }
 
     public function testValidate()
@@ -1411,10 +1429,10 @@ class RecursiveValidatorTest extends TestCase
         $entity->reference = new Reference();
 
         $entityCallbackCalls = 0;
-        $entityCallback = function () use (&$entityCallbackCalls) {
+        $entityCallback = static function () use (&$entityCallbackCalls) {
             ++$entityCallbackCalls;
         };
-        $referenceCallback = function ($value, ExecutionContextInterface $context) {
+        $referenceCallback = static function ($value, ExecutionContextInterface $context) {
             $context->addViolation('Violation in Group 1');
         };
 
@@ -1447,7 +1465,7 @@ class RecursiveValidatorTest extends TestCase
         $entity->reference = new Reference();
         $entity->reference->value = new CascadedChild();
 
-        $callback = function ($value, ExecutionContextInterface $context) {
+        $callback = static function ($value, ExecutionContextInterface $context) {
             $context->addViolation('Violation in Group 1');
         };
 

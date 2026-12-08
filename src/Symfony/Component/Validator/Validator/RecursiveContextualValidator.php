@@ -13,6 +13,7 @@ namespace Symfony\Component\Validator\Validator;
 
 use Psr\Container\ContainerInterface;
 use Symfony\Component\Validator\Constraint;
+use Symfony\Component\Validator\Constraints\All;
 use Symfony\Component\Validator\Constraints\Composite;
 use Symfony\Component\Validator\Constraints\Existence;
 use Symfony\Component\Validator\Constraints\GroupSequence;
@@ -74,6 +75,52 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
         $this->defaultPropertyPath = $this->context->getPropertyPath($path);
 
         return $this;
+    }
+
+    /**
+     * @internal
+     */
+    public function validateAll(array $values, All $constraint): bool
+    {
+        if (\count($values) < 2 || $this->context::class !== ExecutionContext::class || null === $previousConstraint = $this->context->getConstraint()) {
+            return false;
+        }
+
+        $previousValue = $this->context->getValue();
+        $previousObject = $this->context->getObject();
+        $previousMetadata = $this->context->getMetadata();
+        $previousPath = $this->context->getPropertyPath();
+        $previousGroup = $this->context->getGroup();
+
+        foreach ($values as $key => $element) {
+            $this->defaultPropertyPath = $this->context->getPropertyPath('['.$key.']');
+            // A validator can change the constraints or their groups between elements.
+            $constraints = $constraint->constraints;
+            $metadata = new GenericMetadata();
+            $metadata->addConstraints(\is_array($constraints) ? $constraints : [$constraints]);
+
+            $this->validateGenericNode(
+                $element,
+                $previousObject,
+                \is_object($element) ? $this->generateCacheKey($element) : null,
+                $metadata,
+                $this->defaultPropertyPath,
+                $this->defaultGroups,
+                null,
+                $this->context->getCascadedGroups(),
+                TraversalStrategy::IMPLICIT,
+                $this->context
+            );
+
+            $this->context->setNode($previousValue, $previousObject, $previousMetadata, $previousPath);
+            $this->context->setGroup($previousGroup);
+
+            $this->context->setConstraint($previousConstraint);
+
+            unset($metadata, $constraints);
+        }
+
+        return true;
     }
 
     public function validate(mixed $value, Constraint|array|null $constraints = null, string|GroupSequence|array|null $groups = null): static

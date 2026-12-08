@@ -15,6 +15,7 @@ use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 use Symfony\Component\Validator\Exception\UnexpectedValueException;
+use Symfony\Component\Validator\Validator\RecursiveContextualValidator;
 
 /**
  * @author Bernhard Schussek <bschussek@gmail.com>
@@ -38,6 +39,10 @@ class AllValidator extends ConstraintValidator
         $context = $this->context;
 
         $validator = $context->getValidator()->inContext($context);
+
+        if (\is_array($value) && RecursiveContextualValidator::class === $validator::class && $validator->validateAll($value, $constraint)) {
+            return;
+        }
 
         foreach ($value as $key => $element) {
             $validator->atPath('['.$key.']')->validate($element, $constraint->constraints);

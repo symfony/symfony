@@ -206,7 +206,7 @@ class Form implements \IteratorAggregate, FormInterface, ClearableErrorsInterfac
     {
         $parent = $this->parent;
 
-        if (null !== $parent && !$parent->getConfig()->getOption('inherit_required', true)) {
+        while (null !== $parent && !$parent->getConfig()->getOption('inherit_required', true)) {
             $parent = $parent->getParent();
         }
 

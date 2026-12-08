@@ -745,6 +745,24 @@ class CollectionTypeTest extends BaseTypeTestCase
         $this->assertFalse($child->get('0')->isRequired(), 'entry follows the form holding the collection');
     }
 
+    public function testEntriesKeepTheirRequiredStateInNestedCollectionsWhenInheritRequiredIsFalse()
+    {
+        $form = $this->factory->create(static::TESTED_TYPE, [['foo']], [
+            'entry_type' => static::TESTED_TYPE,
+            'required' => false,
+            'inherit_required' => false,
+            'entry_options' => [
+                'entry_type' => TextTypeTest::TESTED_TYPE,
+                'required' => false,
+                'inherit_required' => false,
+            ],
+        ]);
+
+        $this->assertFalse($form->isRequired(), 'outer collection is not required');
+        $this->assertFalse($form->get('0')->isRequired(), 'inner collection is not required');
+        $this->assertTrue($form->get('0')->get('0')->isRequired(), 'entry keeps its own required state');
+    }
+
     public function testPrototypeOptionsOverrideEntryOptions()
     {
         $form = $this->factory->create(static::TESTED_TYPE, [], [

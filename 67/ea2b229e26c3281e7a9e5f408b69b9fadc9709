@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-09T08:07:19Z
+
+I added a test for a style left open by a previous message. The next message must still get that style when it has no tags. No existing test failed when the new early return skipped it.

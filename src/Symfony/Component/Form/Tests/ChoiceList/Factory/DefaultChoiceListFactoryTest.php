@@ -288,6 +288,36 @@ class DefaultChoiceListFactoryTest extends TestCase
         ), $view);
     }
 
+    public function testCreateViewNestedGroupsWithDefaultOptions()
+    {
+        $list = new ArrayChoiceList([
+            'A' => $this->obj1,
+            'Group 1' => [
+                'B' => $this->obj2,
+                'Group 1.1' => ['C' => $this->obj3],
+                'Group 1.2' => [],
+            ],
+            'Group 2' => ['Group 2.1' => []],
+            'Group 3' => [],
+            'D' => $this->obj4,
+        ]);
+
+        $view = $this->factory->createView($list);
+
+        $this->assertEquals(new ChoiceListView(
+            [
+                0 => new ChoiceView($this->obj1, '0', 'A'),
+                'Group 1' => new ChoiceGroupView('Group 1', [
+                    1 => new ChoiceView($this->obj2, '1', 'B'),
+                    'Group 1.1' => new ChoiceGroupView('Group 1.1', [
+                        2 => new ChoiceView($this->obj3, '2', 'C'),
+                    ]),
+                ]),
+                3 => new ChoiceView($this->obj4, '3', 'D'),
+            ], []
+        ), $view);
+    }
+
     public function testCreateViewFlatPreferredChoices()
     {
         $view = $this->factory->createView(
@@ -921,6 +951,30 @@ class DefaultChoiceListFactoryTest extends TestCase
         );
 
         $this->assertFlatViewWithlabelTranslationParameters($view);
+    }
+
+    public function testCreateViewFlatLabelTranslationParametersWithoutPreferredChoices()
+    {
+        $view = $this->factory->createView(
+            $this->list,
+            null, // preferred choices
+            null, // label
+            null, // index
+            null, // group
+            null, // attr
+            [
+                'D' => ['%placeholder1%' => 'value1'],
+            ]
+        );
+
+        $this->assertEquals(new ChoiceListView(
+            [
+                0 => new ChoiceView($this->obj1, '0', 'A'),
+                1 => new ChoiceView($this->obj2, '1', 'B'),
+                2 => new ChoiceView($this->obj3, '2', 'C'),
+                3 => new ChoiceView($this->obj4, '3', 'D', [], ['%placeholder1%' => 'value1']),
+            ], []
+        ), $view);
     }
 
     private function assertObjectListWithGeneratedValues(ChoiceListInterface $list)

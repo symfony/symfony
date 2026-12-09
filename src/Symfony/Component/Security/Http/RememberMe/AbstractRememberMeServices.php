@@ -108,7 +108,8 @@ abstract class AbstractRememberMeServices implements RememberMeServicesInterface
             return null;
         }
 
-        if (null === $cookie = $request->cookies->get($this->options['name'])) {
+        $cookie = $request->cookies->all()[$this->options['name']] ?? null;
+        if (!\is_string($cookie)) {
             return null;
         }
 

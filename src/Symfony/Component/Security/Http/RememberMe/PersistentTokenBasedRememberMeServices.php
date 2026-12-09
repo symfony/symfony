@@ -53,7 +53,7 @@ class PersistentTokenBasedRememberMeServices extends AbstractRememberMeServices
         parent::cancelCookie($request);
 
         // Delete cookie from the tokenProvider
-        if (null !== ($cookie = $request->cookies->get($this->options['name']))
+        if (\is_string($cookie = $request->cookies->all()[$this->options['name']] ?? null)
             && 2 === \count($parts = $this->decodeCookie($cookie))
         ) {
             [$series] = $parts;

@@ -254,6 +254,26 @@ class PersistentTokenBasedRememberMeServicesTest extends TestCase
         $this->assertTrue($request->attributes->get(RememberMeServicesInterface::COOKIE_ATTR_NAME)->isCleared());
     }
 
+    public function testLogoutSimplyIgnoresCookieSentAsAnArray()
+    {
+        $service = $this->getService(null, ['name' => 'foo', 'path' => null, 'domain' => null]);
+        $request = new Request();
+        $request->cookies->set('foo', ['somefoovalue']);
+        $response = new Response();
+        $token = $this->createMock(TokenInterface::class);
+
+        $tokenProvider = $this->createMock(TokenProviderInterface::class);
+        $tokenProvider
+            ->expects($this->never())
+            ->method('deleteTokenBySeries')
+        ;
+        $service->setTokenProvider($tokenProvider);
+
+        $service->logout($request, $response, $token);
+
+        $this->assertTrue($request->attributes->get(RememberMeServicesInterface::COOKIE_ATTR_NAME)->isCleared());
+    }
+
     public function testLoginFail()
     {
         $service = $this->getService(null, ['name' => 'foo', 'path' => null, 'domain' => null]);

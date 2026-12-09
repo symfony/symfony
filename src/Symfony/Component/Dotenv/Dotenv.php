@@ -400,15 +400,13 @@ final class Dotenv
 
         do {
             if ("'" === $this->data[$this->cursor]) {
-                $len = 0;
+                if (false === $quote = strpos($this->data, "'", $this->cursor + 1)) {
+                    $this->cursor = $this->end;
 
-                do {
-                    if ($this->cursor + ++$len === $this->end) {
-                        $this->cursor += $len;
+                    throw $this->createFormatException('Missing quote to end the value');
+                }
 
-                        throw $this->createFormatException('Missing quote to end the value');
-                    }
-                } while ("'" !== $this->data[$this->cursor + $len]);
+                $len = $quote - $this->cursor;
 
                 // In single-quoted strings, $ is literal and \ has no special meaning.
                 // Double backslashes so they survive the unescape in resolveValue(),

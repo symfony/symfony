@@ -147,6 +147,11 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ReadOnlyPromotedProperty\ReadO
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ReadOnlyPromotedProperty\ReadOnlyPromotedPropertyBMapped;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Recursion\AB;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Recursion\Dto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\MappedFromAnotherPropertyTarget as RenamedConstructorArgumentMappedFromAnotherPropertyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\OptionalArgumentsTarget as RenamedConstructorArgumentOptionalArgumentsTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\RequiredArgumentsTarget as RenamedConstructorArgumentRequiredArgumentsTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\Source as RenamedConstructorArgumentSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\SourceWithoutMetadata as RenamedConstructorArgumentSourceWithoutMetadata;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfTypedProperty\ChildSource as SelfTypedPropertyChildSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfTypedProperty\ChildTarget as SelfTypedPropertyChildTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfTypedProperty\ParentlessTarget as SelfTypedPropertyParentlessTarget;
@@ -1178,6 +1183,30 @@ final class ObjectMapperTest extends TestCase
         $target = $mapper->map(new ExplicitTargetPriorityChildSource());
 
         $this->assertSame('from-customerEmail', $target->email);
+    }
+
+    #[DataProvider('providePropertiesWithMappingsAndTheOptionalConstructorArgumentOfTheirName')]
+    public function testPropertyWithMappingsDoesNotProvideTheOptionalConstructorArgumentOfItsName(object $source, string $targetClass)
+    {
+        $mapper = new ObjectMapper();
+
+        $target = $mapper->map($source, $targetClass);
+        $this->assertSame('default', $target->secret);
+    }
+
+    public static function providePropertiesWithMappingsAndTheOptionalConstructorArgumentOfTheirName(): iterable
+    {
+        yield 'source property mapped to another name' => [new RenamedConstructorArgumentSource(), RenamedConstructorArgumentOptionalArgumentsTarget::class];
+        yield 'target property mapped from another name' => [new RenamedConstructorArgumentSourceWithoutMetadata(), RenamedConstructorArgumentMappedFromAnotherPropertyTarget::class];
+    }
+
+    public function testPropertyWithMappingsStillProvidesTheRequiredConstructorArgumentOfItsName()
+    {
+        $mapper = new ObjectMapper();
+
+        $target = $mapper->map(new RenamedConstructorArgumentSource(), RenamedConstructorArgumentRequiredArgumentsTarget::class);
+        $this->assertSame('source', $target->alias);
+        $this->assertSame('source', $target->secret);
     }
 
     #[DataProvider('provideTargetsWithASkippedSecondMapOfAPromotedProperty')]

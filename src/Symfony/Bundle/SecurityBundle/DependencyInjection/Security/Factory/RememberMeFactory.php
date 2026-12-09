@@ -122,6 +122,7 @@ class RememberMeFactory implements SecurityFactoryInterface, AuthenticatorFactor
         if (isset($config['service'])) {
             $container->register($rememberMeHandlerId, DecoratedRememberMeHandler::class)
                 ->addArgument(new Reference($config['service']))
+                ->addArgument(array_intersect_key($config, $this->options))
                 ->addTag('security.remember_me_handler', ['firewall' => $firewallName]);
         } elseif (isset($config['token_provider'])) {
             $tokenProviderId = $this->createTokenProvider($container, $firewallName, $config['token_provider']);

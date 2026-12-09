@@ -147,7 +147,7 @@ class LdapUserProviderTest extends TestCase
         $this->assertInstanceOf(LdapUser::class, $provider->loadUserByIdentifier('foo'));
     }
 
-    public function testLoadUserByUsernameShouldNotFailIfEntryHasNoUidKeyAttribute()
+    public function testLoadUserByIdentifierFailsIfEntryHasNoUidKeyAttribute()
     {
         $result = $this->createMock(CollectionInterface::class);
         $query = $this->createMock(QueryInterface::class);
@@ -180,7 +180,9 @@ class LdapUserProviderTest extends TestCase
         ;
 
         $provider = new LdapUserProvider($ldap, 'ou=MyBusiness,dc=symfony,dc=com', null, null, [], 'sAMAccountName', '({uid_key}={username})');
-        $this->assertInstanceOf(LdapUser::class, $provider->loadUserByIdentifier('foo'));
+
+        $this->expectException(UserNotFoundException::class);
+        $provider->loadUserByIdentifier('foo');
     }
 
     public function testLoadUserByUsernameFailsIfEntryHasNoPasswordAttribute()
@@ -421,6 +423,166 @@ class LdapUserProviderTest extends TestCase
 
         $this->assertSame('alice', $user->getUserIdentifier());
         $this->assertSame('bar', $user->getPassword());
+    }
+
+    public function testLoadUserByIdentifierUsesTheSingleUidOfTheEntry()
+    {
+        $result = $this->createMock(CollectionInterface::class);
+        $query = $this->createMock(QueryInterface::class);
+        $query
+            ->expects($this->once())
+            ->method('execute')
+            ->willReturn($result)
+        ;
+        $ldap = $this->createMock(LdapInterface::class);
+        $result
+            ->expects($this->once())
+            ->method('offsetGet')
+            ->with(0)
+            ->willReturn(new Entry('uid=alice,ou=MyBusiness,dc=symfony,dc=com', [
+                'uid' => ['alice'],
+                'mail' => ['alice@symfony.com'],
+            ]))
+        ;
+        $result
+            ->expects($this->once())
+            ->method('count')
+            ->willReturn(1)
+        ;
+        $ldap
+            ->expects($this->once())
+            ->method('escape')
+            ->willReturnArgument(0)
+        ;
+        $ldap
+            ->expects($this->once())
+            ->method('query')
+            ->with('ou=MyBusiness,dc=symfony,dc=com', '(|(uid=alice@symfony.com)(mail=alice@symfony.com))', ['filter' => '*'])
+            ->willReturn($query)
+        ;
+
+        $provider = new LdapUserProvider($ldap, 'ou=MyBusiness,dc=symfony,dc=com', null, null, [], 'uid', '(|({uid_key}={user_identifier})(mail={user_identifier}))');
+
+        $this->assertSame('alice', $provider->loadUserByIdentifier('alice@symfony.com')->getUserIdentifier());
+    }
+
+    public function testLoadUserByIdentifierReadsTheUidKeyAttributeCaseInsensitively()
+    {
+        $result = $this->createMock(CollectionInterface::class);
+        $query = $this->createMock(QueryInterface::class);
+        $query
+            ->expects($this->once())
+            ->method('execute')
+            ->willReturn($result)
+        ;
+        $ldap = $this->createMock(LdapInterface::class);
+        $result
+            ->expects($this->once())
+            ->method('offsetGet')
+            ->with(0)
+            ->willReturn(new Entry('cn=alice,ou=MyBusiness,dc=symfony,dc=com', [
+                'sAMAccountName' => ['alice'],
+            ]))
+        ;
+        $result
+            ->expects($this->once())
+            ->method('count')
+            ->willReturn(1)
+        ;
+        $ldap
+            ->expects($this->once())
+            ->method('escape')
+            ->willReturnArgument(0)
+        ;
+        $ldap
+            ->expects($this->once())
+            ->method('query')
+            ->willReturn($query)
+        ;
+
+        $provider = new LdapUserProvider($ldap, 'ou=MyBusiness,dc=symfony,dc=com', null, null, [], 'samaccountname');
+
+        $this->assertSame('alice', $provider->loadUserByIdentifier('Alice')->getUserIdentifier());
+    }
+
+    public function testLoadUserByIdentifierUsesTheUidThatMatchesTheIdentifierWhenTheEntryHasSeveral()
+    {
+        $result = $this->createMock(CollectionInterface::class);
+        $query = $this->createMock(QueryInterface::class);
+        $query
+            ->expects($this->once())
+            ->method('execute')
+            ->willReturn($result)
+        ;
+        $ldap = $this->createMock(LdapInterface::class);
+        $result
+            ->expects($this->once())
+            ->method('offsetGet')
+            ->with(0)
+            ->willReturn(new Entry('uid=alice,ou=MyBusiness,dc=symfony,dc=com', [
+                'uid' => ['bob', 'Alice'],
+            ]))
+        ;
+        $result
+            ->expects($this->once())
+            ->method('count')
+            ->willReturn(1)
+        ;
+        $ldap
+            ->expects($this->once())
+            ->method('escape')
+            ->willReturnArgument(0)
+        ;
+        $ldap
+            ->expects($this->once())
+            ->method('query')
+            ->willReturn($query)
+        ;
+
+        $provider = new LdapUserProvider($ldap, 'ou=MyBusiness,dc=symfony,dc=com', null, null, [], 'uid', '({uid_key}={user_identifier})');
+
+        $this->assertSame('Alice', $provider->loadUserByIdentifier('alice')->getUserIdentifier());
+    }
+
+    public function testLoadUserByIdentifierFailsIfNoneOfTheUidsOfTheEntryMatchesTheIdentifier()
+    {
+        $result = $this->createMock(CollectionInterface::class);
+        $query = $this->createMock(QueryInterface::class);
+        $query
+            ->expects($this->once())
+            ->method('execute')
+            ->willReturn($result)
+        ;
+        $ldap = $this->createMock(LdapInterface::class);
+        $result
+            ->expects($this->once())
+            ->method('offsetGet')
+            ->with(0)
+            ->willReturn(new Entry('uid=alice,ou=MyBusiness,dc=symfony,dc=com', [
+                'uid' => ['alice', 'bob'],
+                'mail' => ['alice@symfony.com'],
+            ]))
+        ;
+        $result
+            ->expects($this->once())
+            ->method('count')
+            ->willReturn(1)
+        ;
+        $ldap
+            ->expects($this->once())
+            ->method('escape')
+            ->willReturnArgument(0)
+        ;
+        $ldap
+            ->expects($this->once())
+            ->method('query')
+            ->willReturn($query)
+        ;
+
+        $provider = new LdapUserProvider($ldap, 'ou=MyBusiness,dc=symfony,dc=com', null, null, [], 'uid', '(|({uid_key}={user_identifier})(mail={user_identifier}))');
+
+        $this->expectException(UserNotFoundException::class);
+        $provider->loadUserByIdentifier('alice@symfony.com');
     }
 
     public function testRefreshUserShouldReturnUserWithSameProperties()

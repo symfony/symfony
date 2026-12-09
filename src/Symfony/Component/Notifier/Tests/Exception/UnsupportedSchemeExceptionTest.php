@@ -53,6 +53,7 @@ final class UnsupportedSchemeExceptionTest extends TestCase
             Bridge\Iqsms\IqsmsTransportFactory::class => false,
             Bridge\Isendpro\IsendproTransportFactory::class => false,
             Bridge\Instagram\InstagramTransportFactory::class => false,
+            Bridge\Jira\JiraTransportFactory::class => false,
             Bridge\KazInfoTeh\KazInfoTehTransportFactory::class => false,
             Bridge\LightSms\LightSmsTransportFactory::class => false,
             Bridge\LineBot\LineBotTransportFactory::class => false,
@@ -198,6 +199,7 @@ final class UnsupportedSchemeExceptionTest extends TestCase
         yield ['instagram', 'symfony/instagram-notifier'];
         yield ['iqsms', 'symfony/iqsms-notifier'];
         yield ['isendpro', 'symfony/isendpro-notifier'];
+        yield ['jira', 'symfony/jira-notifier'];
         yield ['kaz-info-teh', 'symfony/kaz-info-teh-notifier'];
         yield ['lightsms', 'symfony/light-sms-notifier'];
         yield ['linebot', 'symfony/line-bot-notifier'];

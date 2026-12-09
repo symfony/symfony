@@ -348,6 +348,19 @@ class UnicodeString extends AbstractUnicodeString
         }
 
         $str = clone $this;
+
+        // Each ASCII char is a grapheme cluster on its own, except CR followed by LF.
+        // With a limit, the grapheme search can stop early, while this check reads the whole string.
+        if (2147483647 <= $limit && !$this->ignoreCase && !preg_match('/[\x80-\xFF]/', $this->string) && !str_contains($this->string, "\r\n")) {
+            $chunks = explode($delimiter, $this->string);
+            for ($i = 0, $count = \count($chunks); $i < $count; ++$i) {
+                $str->string = $chunks[$i];
+                $chunks[$i] = clone $str;
+            }
+
+            return $chunks;
+        }
+
         $offset = 0;
         $chunks = [];
 

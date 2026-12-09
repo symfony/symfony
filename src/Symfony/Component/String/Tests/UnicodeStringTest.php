@@ -164,6 +164,16 @@ class UnicodeStringTest extends AbstractUnicodeTestCase
             parent::provideSplit(),
             [
                 [
+                    str_repeat('a', 130).',,x,y',
+                    ',',
+                    [
+                        static::createFromString(str_repeat('a', 130)),
+                        static::createFromString(''),
+                        static::createFromString('x,y'),
+                    ],
+                    3,
+                ],
+                [
                     'अ.नु.च्.छे.द',
                     '.',
                     [
@@ -380,6 +390,7 @@ class UnicodeStringTest extends AbstractUnicodeTestCase
 
         $string = new UnicodeString(str_repeat('-', 257)."q\u{0303}-q");
         $this->assertSame(str_repeat('-', 257)."q\u{0303}-X", $string->replace('q', 'X')->toString());
+        $this->assertCount(2, $string->split('q'));
 
         $string = new UnicodeString(str_repeat('-', 257)."\r\n-\r");
         $this->assertSame(str_repeat('-', 257)."\r\n-X", $string->replace("\r", 'X')->toString());

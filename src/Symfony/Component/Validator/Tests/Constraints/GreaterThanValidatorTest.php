@@ -95,7 +95,24 @@ class GreaterThanValidatorTest extends AbstractComparisonValidatorTestCase
             [true, 'true', '0', '"0"', 'string'],
             [new \stdClass(), 'object', 0, '0', 'int'],
             [new \stdClass(), 'object', '0', '"0"', 'string'],
+            ['abc', '"abc"', '5', '"5"', 'string'],
+            ['A10', '"A10"', '100', '"100"', 'string'],
         ];
+    }
+
+    public function testNonNumericStringAndNumericStringAtPropertyPath()
+    {
+        $this->setObject(new ComparisonTest_Class('5.00'));
+
+        $this->validator->validate('abc', new GreaterThan(['propertyPath' => 'value', 'message' => 'Constraint Message']));
+
+        $this->buildViolation('Constraint Message')
+            ->setParameter('{{ value }}', '"abc"')
+            ->setParameter('{{ compared_value }}', '"5.00"')
+            ->setParameter('{{ compared_value_path }}', 'value')
+            ->setParameter('{{ compared_value_type }}', 'string')
+            ->setCode(GreaterThan::TOO_LOW_ERROR)
+            ->assertRaised();
     }
 
     /**

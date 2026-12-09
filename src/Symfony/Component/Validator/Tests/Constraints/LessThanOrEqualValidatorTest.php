@@ -98,6 +98,8 @@ class LessThanOrEqualValidatorTest extends AbstractComparisonValidatorTestCase
             ['5', '"5"', [1], 'array', 'array'],
             [0, '0', true, 'true', 'bool'],
             ['0', '"0"', new \stdClass(), 'object', 'stdClass'],
+            ['5', '"5"', 'abc', '"abc"', 'string'],
+            ['', '""', '5', '"5"', 'string'],
         ];
     }
 

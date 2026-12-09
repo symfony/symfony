@@ -95,7 +95,24 @@ class LessThanValidatorTest extends AbstractComparisonValidatorTestCase
             [0, '0', true, 'true', 'bool'],
             [0, '0', new \stdClass(), 'object', 'stdClass'],
             ['0', '"0"', new \stdClass(), 'object', 'stdClass'],
+            ['5', '"5"', 'abc', '"abc"', 'string'],
+            ['-abc', '"-abc"', '100', '"100"', 'string'],
         ];
+    }
+
+    public function testNonNumericStringAndNumericStringAtPropertyPath()
+    {
+        $this->setObject(new ComparisonTest_Class('5.00'));
+
+        $this->validator->validate('-abc', new LessThan(['propertyPath' => 'value', 'message' => 'Constraint Message']));
+
+        $this->buildViolation('Constraint Message')
+            ->setParameter('{{ value }}', '"-abc"')
+            ->setParameter('{{ compared_value }}', '"5.00"')
+            ->setParameter('{{ compared_value_path }}', 'value')
+            ->setParameter('{{ compared_value_type }}', 'string')
+            ->setCode(LessThan::TOO_HIGH_ERROR)
+            ->assertRaised();
     }
 
     /**

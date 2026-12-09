@@ -816,6 +816,14 @@ trait HttpClientTrait
     }
 
     /**
+     * Merges the "query" option with the one of the default options, the former taking precedence.
+     */
+    private static function mergeDefaultQuery(array $query, array $defaultQuery): array
+    {
+        return $query + $defaultQuery;
+    }
+
+    /**
      * Loads proxy configuration from the same environment variables as curl when no proxy is explicitly set.
      */
     private static function getProxy(?string $proxy, array $url, ?string $noProxy): ?array

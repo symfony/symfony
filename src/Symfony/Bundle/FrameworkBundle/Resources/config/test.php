@@ -47,6 +47,7 @@ return static function (ContainerConfigurator $container) {
                 param('session.storage.options'),
             ])
             ->tag('kernel.event_subscriber')
+            ->tag('kernel.reset', ['method' => 'reset'])
 
         ->set('test.service_container', TestContainer::class)
             ->args([

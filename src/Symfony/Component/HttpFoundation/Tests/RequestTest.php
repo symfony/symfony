@@ -1847,6 +1847,7 @@ b'])]
         yield 'Test with variants, unicode extensions and private information' => [['pt_BR', 'hy_Latn_IT', 'zh_Hans_TW'], 'pt-BR-u-ca-gregory-nu-latn, hy-Latn-IT-arevela, zh-Hans-TW-fonapi-u-islamcal-x-AZE-derbend; q=0.6'];
         yield 'Test multiple regions' => [['en_US', 'en_CA', 'en_GB', 'en'], 'en-us, en-ca, en-gb, en'];
         yield 'Test quality zero is not acceptable' => [['en'], 'fr;q=0, en'];
+        yield 'Test duplicates are removed' => [['en', 'fr'], 'EN, en, fr'];
     }
 
     public function testGetAcceptHeadersReturnString()

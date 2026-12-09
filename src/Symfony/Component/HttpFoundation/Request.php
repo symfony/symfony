@@ -1756,7 +1756,7 @@ class Request
             $lang = $acceptHeaderItem->getValue();
             $this->languages[] = self::formatLocale($lang);
         }
-        $this->languages = array_unique($this->languages);
+        $this->languages = array_values(array_unique($this->languages));
 
         return $this->languages;
     }

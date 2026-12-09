@@ -197,7 +197,7 @@ final class AmpClientState extends ClientState
         // amphp validates only the host of the pushed ":authority" header, not its port nor the ":scheme" one;
         // let's restrict pushes to the origin of the parent request (same as curl).
         if ($origin !== $url) {
-            $this->logger?->debug(\sprintf('Rejecting pushed response from "%s": server is not authoritative for "%s"', $origin, $url));
+            $this->logger?->debug(\sprintf('Rejecting pushed response from "%s": server is not authoritative for "%s"', $origin, UrlRedactor::redact($url)));
 
             throw new CancelledException();
         }
@@ -208,11 +208,11 @@ final class AmpClientState extends ClientState
         if ($this->maxPendingPushes <= \count($this->pushedResponses[$authority] ?? [])) {
             $fifoUrl = key($this->pushedResponses[$authority]);
             unset($this->pushedResponses[$authority][$fifoUrl]);
-            $this->logger?->debug(\sprintf('Evicting oldest pushed response: "%s"', $fifoUrl));
+            $this->logger?->debug(\sprintf('Evicting oldest pushed response: "%s"', UrlRedactor::redact($fifoUrl)));
         }
 
         $url = (string) $request->getUri();
-        $this->logger?->debug(\sprintf('Queueing pushed response: "%s"', $url));
+        $this->logger?->debug(\sprintf('Queueing pushed response: "%s"', UrlRedactor::redact($url)));
         $this->pushedResponses[$authority][] = [$url, $deferred, $request, $response, [
             'proxy' => $options['proxy'],
             'bindto' => $options['bindto'],

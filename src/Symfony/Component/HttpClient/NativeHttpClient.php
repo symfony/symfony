@@ -16,6 +16,7 @@ use Psr\Log\LoggerAwareTrait;
 use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\Internal\NativeClientState;
+use Symfony\Component\HttpClient\Internal\UrlRedactor;
 use Symfony\Component\HttpClient\Response\NativeResponse;
 use Symfony\Component\HttpClient\Response\ResponseStream;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -139,7 +140,7 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
             $maxDuration = 0 < $options['max_duration'] ? $options['max_duration'] : \INF;
             $onProgress = static function (...$progress) use ($onProgress, &$info, $maxDuration) {
                 if ($info['total_time'] >= $maxDuration) {
-                    throw new TransportException(\sprintf('Max duration was reached for "%s".', implode('', $info['url'])));
+                    throw new TransportException(\sprintf('Max duration was reached for "%s".', UrlRedactor::redact(implode('', $info['url']))));
                 }
 
                 $progressInfo = $info;
@@ -162,7 +163,7 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
             $maxDuration = $options['max_duration'];
             $onProgress = static function () use (&$info, $maxDuration): void {
                 if ($info['total_time'] >= $maxDuration) {
-                    throw new TransportException(\sprintf('Max duration was reached for "%s".', implode('', $info['url'])));
+                    throw new TransportException(\sprintf('Max duration was reached for "%s".', UrlRedactor::redact(implode('', $info['url']))));
                 }
             };
         }
@@ -192,7 +193,7 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
             $this->multi->dnsCache = $options['resolve'] + $this->multi->dnsCache;
         }
 
-        $this->logger?->info(\sprintf('Request: "%s %s"', $method, implode('', $url)));
+        $this->logger?->info(\sprintf('Request: "%s %s"', $method, UrlRedactor::redact(implode('', $url))));
 
         if (!isset($options['normalized_headers']['user-agent'])) {
             $options['headers'][] = 'User-Agent: Symfony HttpClient (Native)';

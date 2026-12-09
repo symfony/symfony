@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpClient\Exception;
 
+use Symfony\Component\HttpClient\Internal\UrlRedactor;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
@@ -28,7 +29,7 @@ trait HttpExceptionTrait
         ?\Closure $getErrorBody = null,
     ) {
         $code = $response->getInfo('http_code');
-        $url = $response->getInfo('url');
+        $url = UrlRedactor::redact($response->getInfo('url'));
         $message = \sprintf('HTTP %d returned for "%s".', $code, $url);
 
         $httpCodeFound = false;

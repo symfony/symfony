@@ -13,6 +13,7 @@ namespace Symfony\Component\HttpClient;
 
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\Internal\FollowRedirectsTrait;
+use Symfony\Component\HttpClient\Internal\UrlRedactor;
 use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
@@ -211,6 +212,6 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, ShutdownI
             $type = 'IP';
         }
 
-        throw new TransportException($type.\sprintf(' "%s" is blocked for "%s".', $host, $url));
+        throw new TransportException($type.\sprintf(' "%s" is blocked for "%s".', $host, UrlRedactor::redact($url)));
     }
 }

@@ -1304,6 +1304,10 @@ class Application implements ResetInterface
      */
     private function findAlternatives(string $name, iterable $collection): array
     {
+        if ('' !== $name && !str_contains($name, ':')) {
+            return $this->findAlternativesForSegment($name, $collection);
+        }
+
         $threshold = 1e3;
         $alternatives = [];
 
@@ -1339,6 +1343,43 @@ class Application implements ResetInterface
         }
 
         $alternatives = array_filter($alternatives, static fn ($lev) => $lev < 2 * $threshold);
+        ksort($alternatives, \SORT_NATURAL | \SORT_FLAG_CASE);
+
+        return array_keys($alternatives);
+    }
+
+    /**
+     * @return string[]
+     */
+    private function findAlternativesForSegment(string $name, iterable $collection): array
+    {
+        $limit = \strlen($name) / 3;
+        $alternatives = [];
+
+        foreach ($collection as $item) {
+            $separator = strpos($item, ':');
+            if (false === $separator) {
+                if (levenshtein($name, $item) <= $limit || str_contains($item, $name)) {
+                    $alternatives[$item] = 0;
+                }
+
+                continue;
+            }
+
+            $segment = substr($item, 0, $separator);
+            $distance = levenshtein($name, $segment);
+            if ($distance <= $limit || str_contains($segment, $name)) {
+                $alternatives[$item] = $distance;
+            }
+        }
+
+        foreach ($collection as $item) {
+            if (str_contains($item, ':') && (($distance = levenshtein($name, $item)) <= $limit || str_contains($item, $name))) {
+                $alternatives[$item] = ($alternatives[$item] ?? 2 * $distance) - $distance;
+            }
+        }
+
+        $alternatives = array_filter($alternatives, static fn ($distance) => $distance < 2e3);
         ksort($alternatives, \SORT_NATURAL | \SORT_FLAG_CASE);
 
         return array_keys($alternatives);

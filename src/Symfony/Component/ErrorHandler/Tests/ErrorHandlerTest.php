@@ -24,6 +24,9 @@ use Symfony\Component\ErrorHandler\ErrorHandler;
 use Symfony\Component\ErrorHandler\Exception\SilencedErrorContext;
 use Symfony\Component\ErrorHandler\Tests\Fixtures\ErrorHandlerThatUsesThePreviousOne;
 use Symfony\Component\ErrorHandler\Tests\Fixtures\LoggerThatSetAnErrorHandler;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
+require_once __DIR__.'/HeaderMock.php';
 
 /**
  * ErrorHandlerTest.
@@ -951,6 +954,17 @@ class ErrorHandlerTest extends TestCase
         });
 
         self::assertStringContainsString('foo', $response);
+    }
+
+    public function testRenderExceptionSendsOneHeaderLinePerValue()
+    {
+        $handler = new ErrorHandler();
+        $handler->setExceptionHandler([$handler, 'renderException']);
+
+        testHeader();
+        $this->handleExceptionWithErrorLog($handler, new HttpException(405, 'foo', null, ['Allow' => 'GET', 'Vary' => ['Accept', 'Origin']]), false);
+
+        $this->assertSame([['Allow: GET', false, null], ['Vary: Accept', false, null], ['Vary: Origin', false, null]], testHeader());
     }
 
     private function handleExceptionWithErrorLog(ErrorHandler $handler, \Throwable $exception, bool $logErrors = true): array

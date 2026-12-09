@@ -689,8 +689,10 @@ class ErrorHandler
         if (!headers_sent()) {
             http_response_code($exception->getStatusCode());
 
-            foreach ($exception->getHeaders() as $name => $value) {
-                header($name.': '.$value, false);
+            foreach ($exception->getHeaders() as $name => $values) {
+                foreach ((array) $values as $value) {
+                    header($name.': '.$value, false);
+                }
             }
         }
 

@@ -348,6 +348,10 @@ final class Dotenv
      */
     private function resolveValue(string $value, array $loadedVars): string
     {
+        if (\strlen($value) === strcspn($value, "\$\\\x00")) {
+            return $value;
+        }
+
         $resolved = $this->resolveCommands($value, $loadedVars);
         $resolved = $this->resolveVariables($resolved, $loadedVars);
         $resolved = str_replace('\\\\', '\\', $resolved);

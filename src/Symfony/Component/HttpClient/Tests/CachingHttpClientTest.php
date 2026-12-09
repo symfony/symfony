@@ -16,6 +16,7 @@ use Symfony\Component\HttpClient\CachingHttpClient;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpKernel\HttpCache\Store;
+use Symfony\Component\HttpKernel\HttpCache\StoreInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 class CachingHttpClientTest extends TestCase
@@ -94,6 +95,33 @@ class CachingHttpClientTest extends TestCase
         $headers = $response->getHeaders();
 
         $this->assertArrayNotHasKey('x-content-digest', $headers);
+    }
+
+    /**
+     * @dataProvider provideClearedCredentials
+     */
+    public function testClearedCredentialsAreNotAddedBackByTheDecoratedClient(array $defaultOptions, array $options)
+    {
+        $requests = [];
+        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null];
+
+            return new MockResponse();
+        });
+
+        $client = new CachingHttpClient($mockClient->withOptions($defaultOptions), $this->createMock(StoreInterface::class));
+        $client->request('GET', 'http://example.com/foo-bar', $options)->getContent();
+        $client->request('GET', 'http://example.com/foo-bar', $options + ['extra' => ['no_cache' => true]])->getContent();
+
+        $this->assertSame([[null, null], [null, null]], $requests);
+    }
+
+    public static function provideClearedCredentials(): iterable
+    {
+        yield 'auth_basic' => [['auth_basic' => 'foo:bar'], ['auth_basic' => null]];
+        yield 'auth_bearer' => [['auth_bearer' => 'foo'], ['auth_bearer' => null]];
+        yield 'Authorization header' => [['headers' => ['Authorization' => 'Bearer foo']], ['headers' => ['Authorization' => []]]];
+        yield 'Cookie header' => [['headers' => ['Cookie' => 'a=b']], ['headers' => ['Cookie' => []]]];
     }
 
     private function runRequest(MockResponse $mockResponse): ResponseInterface

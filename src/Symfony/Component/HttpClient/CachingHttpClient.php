@@ -69,8 +69,16 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
      */
     public function request(string $method, string $url, array $options = []): ResponseInterface
     {
+        $givenOptions = $options;
         [$url, $options] = $this->prepareRequest($method, $url, $options, $this->defaultOptions, true);
         $url = implode('', $url);
+
+        // Credentials removed by the request must not be added back by the decorated client
+        foreach (['auth_basic', 'auth_bearer'] as $name) {
+            if (\array_key_exists($name, $givenOptions) && !$givenOptions[$name]) {
+                $options[$name] = null;
+            }
+        }
 
         if (!empty($options['body']) || !empty($options['extra']['no_cache']) || !\in_array($method, ['GET', 'HEAD', 'OPTIONS'])) {
             return $this->client->request($method, $url, $options);

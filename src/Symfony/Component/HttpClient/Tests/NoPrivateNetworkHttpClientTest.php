@@ -369,6 +369,38 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         ])), $requests);
     }
 
+    /**
+     * @dataProvider provideClearedCredentials
+     */
+    public function testClearedCredentialsAreNotAddedBackByTheDecoratedClient(array $defaultOptions, array $options)
+    {
+        $requests = [];
+        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null];
+
+            return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.6/same-origin']) : new MockResponse('OK');
+        });
+
+        $client = new NoPrivateNetworkHttpClient($mockClient->withOptions($defaultOptions));
+        $client->request('GET', 'https://104.26.14.6/', $options)->getContent();
+
+        $client = (new NoPrivateNetworkHttpClient($mockClient))->withOptions($defaultOptions);
+        $client->request('GET', 'https://104.26.14.6/', $options)->getContent();
+
+        $this->assertSame(array_merge(...array_fill(0, 2, [
+            ['https://104.26.14.6/', null, null],
+            ['https://104.26.14.6/same-origin', null, null],
+        ])), $requests);
+    }
+
+    public static function provideClearedCredentials(): iterable
+    {
+        yield 'auth_basic' => [['auth_basic' => 'foo:bar'], ['auth_basic' => null]];
+        yield 'auth_bearer' => [['auth_bearer' => 'foo'], ['auth_bearer' => null]];
+        yield 'Authorization header' => [['headers' => ['Authorization' => 'Bearer foo']], ['headers' => ['Authorization' => []]]];
+        yield 'Cookie header' => [['headers' => ['Cookie' => 'a=b']], ['headers' => ['Cookie' => null]]];
+    }
+
     public function testRedirectDoesNotRepeatTheQueryOption()
     {
         TestHttpServer::start();

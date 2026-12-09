@@ -196,7 +196,8 @@ trait HttpClientTrait
      */
     private static function mergeDefaultOptions(array $options, array $defaultOptions, bool $allowExtraOptions = false): array
     {
-        $options['normalized_headers'] = self::normalizeHeaders($options['headers'] ?? []);
+        // Headers removed before a decorator forwarded the options must not get their default value back
+        $options['normalized_headers'] = self::normalizeHeaders($options['headers'] ?? []) + array_filter($options['normalized_headers'] ?? [], static function ($h) { return [] === $h; });
 
         if ($options['extra']['skip_default_credentials'] ?? false) {
             // Set by NoPrivateNetworkHttpClient on redirects to other origins, for the decorated client and the ones it decorates

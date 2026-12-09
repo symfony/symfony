@@ -261,15 +261,41 @@ class MicroKernelTraitTest extends TestCase
         $this->assertSame($projectDir.'/var/custom-build/test', $kernel->getBuildDir());
         $this->assertSame($projectDir.'/var/custom-share/test', $kernel->getShareDir());
     }
+
+    public function testAddingYamlConfigNextToPhpConfigInvalidatesTheCaches()
+    {
+        $fs = new Filesystem();
+        $fs->remove($projectDir = sys_get_temp_dir().'/sf_micro_kernel_yaml_config');
+        $fs->dumpFile($projectDir.'/config/services.php', "<?php\n\nreturn static function () {};\n");
+        $fs->dumpFile($projectDir.'/config/routes.php', "<?php\n\nreturn static function () {};\n");
+
+        try {
+            $kernel = $this->kernel = new EnvDirKernel($projectDir, true);
+            $kernel->boot();
+            $kernel->getContainer()->get('router')->getMatcher();
+            $kernel->shutdown();
+
+            $fs->dumpFile($projectDir.'/config/services.yaml', "services:\n    foo_service:\n        class: stdClass\n        public: true\n");
+            $fs->dumpFile($projectDir.'/config/routes.yaml', "foo:\n    path: /foo\n");
+
+            $kernel = $this->kernel = new EnvDirKernel($projectDir, true);
+            $kernel->boot();
+
+            $this->assertTrue($kernel->getContainer()->has('foo_service'));
+            $this->assertSame('foo', $kernel->getContainer()->get('router')->match('/foo')['_route']);
+        } finally {
+            $fs->remove($projectDir);
+        }
+    }
 }
 
 class EnvDirKernel extends Kernel
 {
     use MicroKernelTrait;
 
-    public function __construct(private readonly string $projectDir)
+    public function __construct(private readonly string $projectDir, bool $debug = false)
     {
-        parent::__construct('test', false);
+        parent::__construct('test', $debug);
     }
 
     public function getProjectDir(): string

@@ -320,6 +320,18 @@ class ScopingHttpClientTest extends TestCase
         $this->assertContains('Authorization: Bearer safe-secret', $response->getRequestOptions()['headers']);
     }
 
+    public function testHeadersRemovedByTheRequestOrTheScopeAreNotAddedBackByTheDecoratedClient()
+    {
+        $mockClient = (new MockHttpClient())->withOptions(['headers' => ['Authorization' => 'Bearer foo', 'Cookie' => 'a=b']]);
+        $client = new ScopingHttpClient($mockClient, ['https://example\.com/' => ['headers' => ['Cookie' => []]]]);
+
+        $headers = $client->request('GET', 'https://example.com/', ['headers' => ['Authorization' => []]])->getRequestOptions()['headers'];
+        $this->assertSame(['Accept: */*'], $headers);
+
+        $headers = $client->withOptions(['headers' => ['X-Foo' => 'bar']])->request('GET', 'https://example.com/', ['headers' => ['Authorization' => null]])->getRequestOptions()['headers'];
+        $this->assertSame(['X-Foo: bar', 'Accept: */*'], $headers);
+    }
+
     public function testWithOptionsTakesPrecedenceOverTheScope()
     {
         $client = ScopingHttpClient::forBaseUri(new MockHttpClient(), 'https://safe.example/', [

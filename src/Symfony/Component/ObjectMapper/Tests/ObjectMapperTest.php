@@ -332,6 +332,13 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetClassConstructorArgument
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetClassConstructorArgument\GuardedTarget as TargetClassConstructorArgumentGuardedTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetClassConstructorArgument\PerTargetSource as TargetClassConstructorArgumentPerTargetSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetClassConstructorArgument\Source as TargetClassConstructorArgumentSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetDeclaredMapping\CopiedPropertyTarget as TargetDeclaredMappingCopiedPropertyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetDeclaredMapping\MappedFromAnotherPropertyAndCopiedTarget as TargetDeclaredMappingMappedFromAnotherPropertyAndCopiedTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetDeclaredMapping\MappedFromAnotherPropertyConstructorTarget as TargetDeclaredMappingMappedFromAnotherPropertyConstructorTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetDeclaredMapping\MappedFromAnotherPropertyTarget as TargetDeclaredMappingMappedFromAnotherPropertyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetDeclaredMapping\SkippedAndCopiedTarget as TargetDeclaredMappingSkippedAndCopiedTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetDeclaredMapping\Source as TargetDeclaredMappingSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetDeclaredMapping\TransformedTarget as TargetDeclaredMappingTransformedTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetInClassMap\OtherView as TargetInClassMapOtherView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetInClassMap\Source as TargetInClassMapSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetInClassMap\Target as TargetInClassMapTarget;
@@ -2077,6 +2084,41 @@ final class ObjectMapperTest extends TestCase
         $target = $mapper->map(new RenamedConstructorArgumentSourceWithoutMetadata(), RenamedConstructorArgumentCopiedPropertyTarget::class);
         $this->assertSame('source', $target->secret);
         $this->assertSame('source', $target->copy);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testMappingDeclaredByTheTargetClassDoesNotPreventCopyingItsSourcePropertyByName(?PropertyAccessorInterface $accessor)
+    {
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [TargetDeclaredMappingSource::class => [TargetDeclaredMappingCopiedPropertyTarget::class]]), $accessor);
+
+        $target = $mapper->map(new TargetDeclaredMappingSource(), TargetDeclaredMappingCopiedPropertyTarget::class);
+        $this->assertSame('source', $target->value);
+        $this->assertSame('source', $target->copy);
+    }
+
+    #[DataProvider('provideTargetPropertiesWithMappingsOfTheirOwn')]
+    public function testTargetPropertyWithMappingsIsNotCopiedByNameWithTheReverseClassMap(string $targetClass)
+    {
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [TargetDeclaredMappingSource::class => [$targetClass]]));
+
+        $this->assertSame('default', $mapper->map(new TargetDeclaredMappingSource(), $targetClass)->value);
+    }
+
+    public static function provideTargetPropertiesWithMappingsOfTheirOwn(): iterable
+    {
+        yield 'mapped from an unreadable property' => [TargetDeclaredMappingMappedFromAnotherPropertyTarget::class];
+        yield 'promoted, mapped from an unreadable property' => [TargetDeclaredMappingMappedFromAnotherPropertyConstructorTarget::class];
+        yield 'mapped from an unreadable property, another property reads its source' => [TargetDeclaredMappingMappedFromAnotherPropertyAndCopiedTarget::class];
+        yield 'skipped, another property reads its source' => [TargetDeclaredMappingSkippedAndCopiedTarget::class];
+    }
+
+    public function testMappingDeclaredByTheTargetClassForAPropertyOfTheSameNameTransformsOnce()
+    {
+        TargetDeclaredMappingTransformedTarget::$transforms = 0;
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [TargetDeclaredMappingSource::class => [TargetDeclaredMappingTransformedTarget::class]]));
+
+        $this->assertSame('SOURCE', $mapper->map(new TargetDeclaredMappingSource(), TargetDeclaredMappingTransformedTarget::class)->value);
+        $this->assertSame(1, TargetDeclaredMappingTransformedTarget::$transforms);
     }
 
     #[DataProvider('provideTargetsWithASkippedSecondMapOfAPromotedProperty')]

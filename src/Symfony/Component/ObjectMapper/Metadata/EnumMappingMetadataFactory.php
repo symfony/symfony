@@ -43,7 +43,10 @@ final class EnumMappingMetadataFactory implements ObjectMapperMetadataFactoryInt
                 continue;
             }
 
-            $hasMappingForTarget = true;
+            // a mapping that a target class declares for another of its properties doesn't replace the copy by name
+            if (!$mapping->targetClass || $property === $mapping->target) {
+                $hasMappingForTarget = true;
+            }
 
             // a transform receives the enum as is, and a disabled mapping writes nothing
             if (null !== $mapping->transform || false === $mapping->if) {

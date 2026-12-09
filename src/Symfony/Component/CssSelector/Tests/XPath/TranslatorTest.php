@@ -15,8 +15,14 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\CssSelector\Exception\ExpressionErrorException;
 use Symfony\Component\CssSelector\Exception\SyntaxErrorException;
+use Symfony\Component\CssSelector\Node\ClassNode;
+use Symfony\Component\CssSelector\Node\CombinedSelectorNode;
 use Symfony\Component\CssSelector\Node\ElementNode;
 use Symfony\Component\CssSelector\Node\FunctionNode;
+use Symfony\Component\CssSelector\Node\MatchingNode;
+use Symfony\Component\CssSelector\Node\NegationNode;
+use Symfony\Component\CssSelector\Node\PseudoNode;
+use Symfony\Component\CssSelector\Node\SelectorNode;
 use Symfony\Component\CssSelector\Parser\Parser;
 use Symfony\Component\CssSelector\XPath\Extension\HtmlExtension;
 use Symfony\Component\CssSelector\XPath\Translator;
@@ -55,14 +61,14 @@ class TranslatorTest extends TestCase
     }
 
     #[DataProvider('provideLongChains')]
-    public function testTranslateLongChain(string $css, int $classes)
+    public function testTranslateLongChain(\Closure $buildTree, int $classes)
     {
         $translator = new Translator();
         $translator->registerExtension(new HtmlExtension($translator));
-        $selectors = (new Parser())->parse($css);
+        $selector = new SelectorNode($buildTree($classes));
 
         $start = microtime(true);
-        $xpath = $translator->selectorToXPath($selectors[0]);
+        $xpath = $translator->selectorToXPath($selector);
 
         $this->assertLessThan(1, microtime(true) - $start);
         $this->assertSame($classes, substr_count($xpath, "' b '"));
@@ -415,11 +421,51 @@ class TranslatorTest extends TestCase
 
     public static function provideLongChains(): iterable
     {
-        yield ['a:is('.str_repeat('.b ', 20000).'c)', 20000];
-        yield ['a'.str_repeat('.b', 30000), 30000];
-        yield ['a'.str_repeat(' a.b', 22000), 22000];
-        yield ['a'.str_repeat(':not(.b)', 20000), 20000];
-        yield ['a'.str_repeat('.b:not(:first-of-type)', 20000), 20000];
+        // the parser rejects selectors that are that long, so the trees are built by hand
+        yield 'a:is(.b .b ... c)' => [static function (int $classes) {
+            $tree = new ClassNode(new ElementNode(), 'b');
+            for ($i = 1; $i < $classes; ++$i) {
+                $tree = new CombinedSelectorNode($tree, ' ', new ClassNode(new ElementNode(), 'b'));
+            }
+
+            return new MatchingNode(new ElementNode(null, 'a'), [new SelectorNode(new CombinedSelectorNode($tree, ' ', new ElementNode(null, 'c')))]);
+        }, 20000];
+
+        yield 'a.b.b...' => [static function (int $classes) {
+            $tree = new ElementNode(null, 'a');
+            for ($i = 0; $i < $classes; ++$i) {
+                $tree = new ClassNode($tree, 'b');
+            }
+
+            return $tree;
+        }, 30000];
+
+        yield 'a a.b a.b...' => [static function (int $classes) {
+            $tree = new ElementNode(null, 'a');
+            for ($i = 0; $i < $classes; ++$i) {
+                $tree = new CombinedSelectorNode($tree, ' ', new ClassNode(new ElementNode(null, 'a'), 'b'));
+            }
+
+            return $tree;
+        }, 22000];
+
+        yield 'a:not(.b):not(.b)...' => [static function (int $classes) {
+            $tree = new ElementNode(null, 'a');
+            for ($i = 0; $i < $classes; ++$i) {
+                $tree = new NegationNode($tree, new ClassNode(new ElementNode(), 'b'));
+            }
+
+            return $tree;
+        }, 20000];
+
+        yield 'a.b:not(:first-of-type)...' => [static function (int $classes) {
+            $tree = new ElementNode(null, 'a');
+            for ($i = 0; $i < $classes; ++$i) {
+                $tree = new NegationNode(new ClassNode($tree, 'b'), new PseudoNode(new ElementNode(), 'first-of-type'));
+            }
+
+            return $tree;
+        }, 20000];
     }
 
     public static function getXmlLangTestData()

@@ -32,6 +32,7 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\IntPriority;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\PureColor;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\ScalarSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\ScalarTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StatusAndLabelTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StatusLabelTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StatusSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StatusTarget;
@@ -393,6 +394,7 @@ final class ObjectMapperWithEnumTest extends TestCase
         yield 'own property' => [[StatusLabelTarget::class, IntLabelTarget::class], StatusLabelTarget::class, ['label' => 'active']];
         yield 'property of another target' => [[StatusLabelTarget::class, IntLabelTarget::class], IntLabelTarget::class, ['label' => 0]];
         yield 'implicit conversion next to the mapping of another target' => [[StatusLabelTarget::class, StatusTarget::class], StatusTarget::class, ['status' => 'active']];
+        yield 'implicit conversion next to another property mapped from the same source property' => [[StatusAndLabelTarget::class, StatusTarget::class], StatusAndLabelTarget::class, ['status' => 'active', 'label' => 'active']];
     }
 
     public function testDefaultMapperConvertsBetweenBackedEnumAndScalar()

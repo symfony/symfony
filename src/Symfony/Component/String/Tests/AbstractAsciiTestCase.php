@@ -1408,6 +1408,7 @@ abstract class AbstractAsciiTestCase extends TestCase
             ['foobar', 'foofoofoobar', 'foo'],
             ['fooFoobar', 'Foobar', 'foo'],
             ["foo\nfoo", "\nfoo", 'foo'],
+            ['aaab', 'aaaaab', 'aa'],
         ];
     }
 
@@ -1455,7 +1456,22 @@ abstract class AbstractAsciiTestCase extends TestCase
             ['foobar', 'foobarbarbar', 'bar'],
             ['fooBarbar', 'fooBar', 'bar'],
             ["foo\nfoo", "foo\n", 'foo'],
+            ['xaaa', 'xaaaaa', 'aa'],
+            ['xabab', 'xabababab', 'abab'],
         ];
+    }
+
+    public function testEnsureStartAndEndWithManyRepetitions()
+    {
+        $string = static::createFromString(str_repeat('ab', 50000).'é'.str_repeat('ab', 50000));
+
+        $this->assertSame('abé'.str_repeat('ab', 50000), $string->ensureStart('ab')->toString());
+        $this->assertSame(str_repeat('ab', 50000).'éab', $string->ensureEnd('ab')->toString());
+
+        $string = static::createFromString(str_repeat('aB', 50000).'é'.str_repeat('Ab', 50000))->ignoreCase();
+
+        $this->assertSame('aBé'.str_repeat('Ab', 50000), $string->ensureStart('ab')->toString());
+        $this->assertSame(str_repeat('aB', 50000).'éAb', $string->ensureEnd('ab')->toString());
     }
 
     #[DataProvider('provideEnsureEndIgnoreCase')]

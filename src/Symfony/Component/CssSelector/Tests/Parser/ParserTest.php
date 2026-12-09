@@ -69,13 +69,9 @@ class ParserTest extends TestCase
 
     public function testParseLongChainOfPseudoClasses()
     {
-        $parser = new Parser();
-        $start = microtime(true);
-        $selectors = $parser->parse('a'.str_repeat(':b:scope', 2000));
+        $this->expectException(SyntaxErrorException::class);
 
-        $this->assertLessThan(1, microtime(true) - $start);
-        $this->assertCount(1, $selectors);
-        $this->assertSame(40001, $selectors[0]->getSpecificity()->getValue());
+        (new Parser())->parse('a'.str_repeat(':b:scope', 2000));
     }
 
     #[DataProvider('getParseSeriesTestData')]
@@ -101,6 +97,44 @@ class ParserTest extends TestCase
         $function = $selectors[0]->getTree();
         $this->expectException(SyntaxErrorException::class);
         Parser::parseSeries($function->getArguments());
+    }
+
+    #[DataProvider('provideSelectorsAtThePartLimit')]
+    public function testParseSelectorsAtThePartLimit(string $source, int $count)
+    {
+        $this->assertCount($count, (new Parser())->parse($source));
+    }
+
+    #[DataProvider('provideSelectorsOverThePartLimit')]
+    public function testParseSelectorsOverThePartLimit(string $source)
+    {
+        $this->expectException(SyntaxErrorException::class);
+        $this->expectExceptionMessage('CSS selectors cannot have more than 512 simple selectors and combinators.');
+
+        (new Parser())->parse($source);
+    }
+
+    public static function provideSelectorsAtThePartLimit(): iterable
+    {
+        yield ['a'.str_repeat('.b', 511), 1];
+        yield [str_repeat('.b', 512), 1];
+        yield [str_repeat('a>', 255).'a.b', 1];
+        yield ['a'.str_repeat(':not(.b)', 255).'.b', 1];
+        yield [implode(', ', array_fill(0, 3, 'a'.str_repeat('.b', 511))), 3];
+        yield ['a'.str_repeat(':is(b, c)', 170).'.b', 1];
+        yield ['a'.str_repeat(':has(> b)', 255).'.b', 1];
+    }
+
+    public static function provideSelectorsOverThePartLimit(): iterable
+    {
+        yield ['a'.str_repeat('.b', 512)];
+        yield [str_repeat('.b', 513)];
+        yield [str_repeat('a ', 256).'a'];
+        yield ['a'.str_repeat(':not(.b)', 256)];
+        yield ['a, a'.str_repeat('.b', 512)];
+        yield ['a'.str_repeat(':is(b, c)', 171)];
+        yield ['a:where('.str_repeat('b ', 256).'c)'];
+        yield ['a'.str_repeat(':has(> b)', 256)];
     }
 
     public static function getParserTestData()

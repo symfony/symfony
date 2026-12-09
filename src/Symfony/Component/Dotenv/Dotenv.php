@@ -525,7 +525,7 @@ final class Dotenv
 
     private function resolveCommands(string $value, array $loadedVars): string
     {
-        if (!str_contains($value, '$')) {
+        if (!str_contains($value, '$(')) {
             return $value;
         }
 

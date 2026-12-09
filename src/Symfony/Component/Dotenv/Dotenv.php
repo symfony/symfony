@@ -39,6 +39,7 @@ final class Dotenv
     private $debugKey;
     private $prodEnvs = ['prod'];
     private $usePutenv = false;
+    private static $checkedVars = [];
 
     /**
      * @param string $envKey
@@ -189,7 +190,7 @@ final class Dotenv
     public function populate(array $values, bool $overrideExistingVars = false): void
     {
         $updateLoadedVars = false;
-        $loadedVars = array_flip(explode(',', $_SERVER['SYMFONY_DOTENV_VARS'] ?? $_ENV['SYMFONY_DOTENV_VARS'] ?? ''));
+        $loadedVars = self::getLoadedVars();
 
         foreach ($values as $name => $value) {
             $notHttpName = 0 !== strpos($name, 'HTTP_');
@@ -209,6 +210,8 @@ final class Dotenv
             $_ENV[$name] = $value;
             if ($notHttpName) {
                 $_SERVER[$name] = $value;
+            } else {
+                self::$checkedVars[$name] = true;
             }
 
             if (!isset($loadedVars[$name])) {
@@ -316,8 +319,7 @@ final class Dotenv
             throw $this->createFormatException('Whitespace are not supported before the value');
         }
 
-        $loadedVars = array_flip(explode(',', $_SERVER['SYMFONY_DOTENV_VARS'] ?? ($_ENV['SYMFONY_DOTENV_VARS'] ?? '')));
-        unset($loadedVars['']);
+        $loadedVars = self::getLoadedVars();
         $v = '';
 
         do {
@@ -577,6 +579,32 @@ final class Dotenv
         }
 
         return false !== ($value = getenv($name, true)) ? $value : null;
+    }
+
+    /**
+     * Returns the names listed in SYMFONY_DOTENV_VARS.
+     *
+     * This list can come from the env of the process, and $_ENV can contain request headers.
+     * Until Dotenv defines them, the HTTP_* vars of the list get their value from the env of the process.
+     */
+    private static function getLoadedVars(): array
+    {
+        $loadedVars = array_flip(explode(',', $_SERVER['SYMFONY_DOTENV_VARS'] ?? $_ENV['SYMFONY_DOTENV_VARS'] ?? ''));
+        unset($loadedVars['']);
+
+        foreach (array_diff_key($loadedVars, self::$checkedVars) as $name => $_) {
+            self::$checkedVars[$name] = true;
+
+            if (0 === strpos($name, 'HTTP_')) {
+                if (false !== $value = getenv($name, true)) {
+                    $_ENV[$name] = $value;
+                } else {
+                    unset($_ENV[$name]);
+                }
+            }
+        }
+
+        return $loadedVars;
     }
 
     private function doLoad(bool $overrideExistingVars, array $paths): void

@@ -486,6 +486,40 @@ class DotenvTest extends TestCase
         }
     }
 
+    public function testHttpVarsListedByTheEnvIgnoreRequestHeaders()
+    {
+        // SYMFONY_DOTENV_VARS can come from the env of the process
+        $_SERVER['SYMFONY_DOTENV_VARS'] = $_ENV['SYMFONY_DOTENV_VARS'] = 'HTTP_DOTENV_D,HTTP_DOTENV_E,HTTP_DOTENV_F';
+        $_SERVER['HTTP_DOTENV_D'] = $_ENV['HTTP_DOTENV_D'] = 'request header';
+        $_SERVER['HTTP_DOTENV_E'] = $_ENV['HTTP_DOTENV_E'] = 'request header';
+        $_SERVER['HTTP_DOTENV_F'] = $_ENV['HTTP_DOTENV_F'] = 'request header';
+        $_SERVER['HTTP_DOTENV_G'] = $_ENV['HTTP_DOTENV_G'] = 'request header';
+        putenv('HTTP_DOTENV_E=process');
+
+        @mkdir($tmpdir = sys_get_temp_dir().'/dotenv');
+        $path1 = tempnam($tmpdir, 'sf-');
+        $path2 = tempnam($tmpdir, 'sf-');
+        file_put_contents($path1, "DOTENV_HTTP_REF=\${HTTP_DOTENV_F:-unset}-\${HTTP_DOTENV_E}\nHTTP_DOTENV_D=\${HTTP_DOTENV_D:-default}\nHTTP_DOTENV_G=dotenv");
+        file_put_contents($path2, 'DOTENV_HTTP_REF2=${HTTP_DOTENV_G}');
+
+        try {
+            (new Dotenv())->load($path1, $path2);
+
+            $this->assertSame('unset-process', $_ENV['DOTENV_HTTP_REF']);
+            $this->assertSame('default', $_ENV['HTTP_DOTENV_D']);
+            $this->assertSame('process', $_ENV['HTTP_DOTENV_E']);
+            $this->assertArrayNotHasKey('HTTP_DOTENV_F', $_ENV);
+            $this->assertSame('dotenv', $_ENV['DOTENV_HTTP_REF2']);
+            $this->assertSame('request header', $_SERVER['HTTP_DOTENV_F']);
+        } finally {
+            putenv('HTTP_DOTENV_E');
+            unlink($path1);
+            unlink($path2);
+            unset($_ENV['HTTP_DOTENV_D'], $_SERVER['HTTP_DOTENV_D'], $_ENV['HTTP_DOTENV_E'], $_SERVER['HTTP_DOTENV_E'], $_ENV['HTTP_DOTENV_F'], $_SERVER['HTTP_DOTENV_F'], $_ENV['HTTP_DOTENV_G'], $_SERVER['HTTP_DOTENV_G']);
+            unset($_ENV['DOTENV_HTTP_REF'], $_SERVER['DOTENV_HTTP_REF'], $_ENV['DOTENV_HTTP_REF2'], $_SERVER['DOTENV_HTTP_REF2'], $_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['SYMFONY_DOTENV_VARS']);
+        }
+    }
+
     public function testEnvVarIsOverridden()
     {
         putenv('TEST_ENV_VAR_OVERRIDDEN=original_value');

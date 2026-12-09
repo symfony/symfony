@@ -16,6 +16,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Completion\CompletionInput;
 use Symfony\Component\Console\Completion\CompletionSuggestions;
 use Symfony\Component\Console\Exception\InvalidArgumentException;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -79,8 +80,9 @@ class TranslationDebugCommand extends Command
             ])
             ->setHelp(<<<'EOF'
                 The <info>%command.name%</info> command helps finding unused or missing translation
-                messages and comparing them with the fallback ones by inspecting the
-                templates and translation files of a given bundle or the default translations directory.
+                messages and comparing them with the fallback ones. When you pass a bundle or directory,
+                it checks its templates and the PHP files within it that the container identified as
+                using translations.
 
                 You can display information about bundle translations in a specific locale:
 
@@ -133,7 +135,10 @@ class TranslationDebugCommand extends Command
                 $bundle = $kernel->getBundle($input->getArgument('bundle'));
                 $bundleDir = $bundle->getPath();
                 $transPaths = [is_dir($bundleDir.'/Resources/translations') ? $bundleDir.'/Resources/translations' : $bundleDir.'/translations'];
-                $codePaths = [is_dir($bundleDir.'/Resources/views') ? $bundleDir.'/Resources/views' : $bundleDir.'/templates'];
+                $codePaths = [
+                    is_dir($bundleDir.'/Resources/views') ? $bundleDir.'/Resources/views' : $bundleDir.'/templates',
+                    ...TranslationSourcePaths::findCodeFiles($bundleDir, $this->codePaths),
+                ];
                 if ($this->defaultTransPath) {
                     $transPaths[] = $this->defaultTransPath;
                 }
@@ -145,7 +150,7 @@ class TranslationDebugCommand extends Command
                 $path = $input->getArgument('bundle');
 
                 $transPaths = [$path.'/translations'];
-                $codePaths = [$path.'/templates'];
+                $codePaths = [$path.'/templates', ...TranslationSourcePaths::findCodeFiles($path, $this->codePaths)];
 
                 if (!is_dir($transPaths[0])) {
                     throw new InvalidArgumentException(\sprintf('"%s" is neither an enabled bundle nor a directory.', $transPaths[0]));
@@ -189,9 +194,9 @@ class TranslationDebugCommand extends Command
         $fallbackCatalogues = $this->loadFallbackCatalogues($locale, $transPaths);
 
         // Display header line
-        $headers = ['State', 'Domain', 'Id', \sprintf('Message Preview (%s)', $locale)];
+        $headers = ['State', 'Domain', 'Id', \sprintf('Message Preview (%s)', OutputFormatter::escape($locale))];
         foreach ($fallbackCatalogues as $fallbackCatalogue) {
-            $headers[] = \sprintf('Fallback Message Preview (%s)', $fallbackCatalogue->getLocale());
+            $headers[] = \sprintf('Fallback Message Preview (%s)', OutputFormatter::escape($fallbackCatalogue->getLocale()));
         }
         $rows = [];
         // Iterate all message ids and determine their state
@@ -232,9 +237,9 @@ class TranslationDebugCommand extends Command
                     }
                 }
 
-                $row = [$this->formatStates($states), $domain, $this->formatId($messageId), $this->sanitizeString($value)];
+                $row = [$this->formatStates($states), OutputFormatter::escape($domain), $this->formatId($messageId), OutputFormatter::escape($this->sanitizeString($value))];
                 foreach ($fallbackCatalogues as $fallbackCatalogue) {
-                    $row[] = $this->sanitizeString($fallbackCatalogue->get($messageId, $domain));
+                    $row[] = OutputFormatter::escape($this->sanitizeString($fallbackCatalogue->get($messageId, $domain)));
                 }
 
                 $rows[] = $row;
@@ -313,7 +318,7 @@ class TranslationDebugCommand extends Command
 
     private function formatId(string $id): string
     {
-        return \sprintf('<fg=cyan;options=bold>%s</>', $id);
+        return \sprintf('<fg=cyan;options=bold>%s</>', OutputFormatter::escape($id));
     }
 
     private function sanitizeString(string $string, int $length = 40): string

@@ -11,11 +11,18 @@
 
 namespace Symfony\Component\HttpFoundation\Tests\Session\Storage\Handler;
 
+use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
+use Doctrine\DBAL\Platforms\OraclePlatform;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler;
 
@@ -390,6 +397,53 @@ class PdoSessionHandlerTest extends TestCase
         $this->assertSame([], $table->getColumns(), 'The table was not overwritten');
     }
 
+    #[DataProvider('provideCreateTableLifetimeAndTimeColumns')]
+    public function testCreateTableUses64BitLifetimeAndTimeColumns(string $driver, string $columns)
+    {
+        $queries = [];
+        $pdo = $this->createDriverStub($driver);
+        $pdo->method('exec')->willReturnCallback(static function (string $sql) use (&$queries) {
+            $queries[] = $sql;
+
+            return 0;
+        });
+
+        (new PdoSessionHandler($pdo))->createTable();
+
+        $this->assertCount(2, $queries);
+        $this->assertStringContainsString($columns, $queries[0]);
+    }
+
+    public static function provideCreateTableLifetimeAndTimeColumns(): iterable
+    {
+        yield 'MySQL' => ['mysql', 'sess_lifetime BIGINT UNSIGNED NOT NULL, sess_time BIGINT UNSIGNED NOT NULL'];
+        yield 'PostgreSQL' => ['pgsql', 'sess_lifetime BIGINT NOT NULL, sess_time BIGINT NOT NULL'];
+        yield 'SQL Server' => ['sqlsrv', 'sess_lifetime BIGINT NOT NULL, sess_time BIGINT NOT NULL'];
+        yield 'Oracle' => ['oci', 'sess_lifetime INTEGER NOT NULL, sess_time INTEGER NOT NULL'];
+        yield 'SQLite' => ['sqlite', 'sess_lifetime INTEGER NOT NULL, sess_time INTEGER NOT NULL'];
+    }
+
+    /**
+     * @param class-string<AbstractPlatform> $platform
+     */
+    #[DataProvider('provideConfigureSchemaLifetimeAndTimeColumns')]
+    public function testConfigureSchemaUses64BitLifetimeAndTimeColumns(string $driver, string $platform, string $columns)
+    {
+        $schema = (new PdoSessionHandler($this->createDriverStub($driver)))->configureSchema(new Schema());
+        $queries = $schema->toSql(new $platform());
+
+        $this->assertStringContainsString($columns, $queries[0]);
+    }
+
+    public static function provideConfigureSchemaLifetimeAndTimeColumns(): iterable
+    {
+        yield 'MySQL' => ['mysql', MySQLPlatform::class, 'sess_lifetime BIGINT UNSIGNED NOT NULL, sess_time BIGINT UNSIGNED NOT NULL'];
+        yield 'PostgreSQL' => ['pgsql', PostgreSQLPlatform::class, 'sess_lifetime BIGINT NOT NULL, sess_time BIGINT NOT NULL'];
+        yield 'SQL Server' => ['sqlsrv', SQLServerPlatform::class, 'sess_lifetime BIGINT NOT NULL, sess_time BIGINT NOT NULL'];
+        yield 'Oracle' => ['oci', OraclePlatform::class, 'sess_lifetime NUMBER(10) NOT NULL, sess_time NUMBER(10) NOT NULL'];
+        yield 'SQLite' => ['sqlite', SQLitePlatform::class, 'sess_lifetime INTEGER NOT NULL, sess_time INTEGER NOT NULL'];
+    }
+
     public static function provideUrlDsnPairs()
     {
         yield ['mysql://localhost/test', 'mysql:host=localhost;dbname=test;'];
@@ -493,6 +547,18 @@ class PdoSessionHandlerTest extends TestCase
         fseek($stream, 0);
 
         return $stream;
+    }
+
+    private function createDriverStub(string $driver): Stub&\PDO
+    {
+        $pdo = $this->createStub(\PDO::class);
+        $pdo->method('getAttribute')
+            ->willReturnMap([
+                [\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION],
+                [\PDO::ATTR_DRIVER_NAME, $driver],
+            ]);
+
+        return $pdo;
     }
 }
 

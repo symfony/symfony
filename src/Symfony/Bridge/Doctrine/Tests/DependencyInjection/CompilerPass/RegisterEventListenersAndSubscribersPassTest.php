@@ -12,6 +12,7 @@
 namespace Symfony\Bridge\Doctrine\Tests\DependencyInjection\CompilerPass;
 
 use Doctrine\Common\EventManager;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Doctrine\ContainerAwareEventManager;
 use Symfony\Bridge\Doctrine\DependencyInjection\CompilerPass\RegisterEventListenersAndSubscribersPass;
@@ -295,6 +296,69 @@ class RegisterEventListenersAndSubscribersPassTest extends TestCase
                 [['foo'], 'c'],
                 [['foo'], 'a'],
                 [['foo'], 'b'],
+            ],
+            $container->getDefinition('doctrine.dbal.default_connection.event_manager')->getArgument(1)
+        );
+    }
+
+    public function testConstraintTargetingAnAlias()
+    {
+        $container = $this->createBuilder();
+
+        $container->register('debug.a', 'stdClass')->addTag('doctrine.event_listener', ['event' => 'foo', 'priority' => 8]);
+        $container->setAlias('a', 'debug.a');
+        $container->setAlias('app.a', 'a');
+        $container->register('b', 'stdClass')->addTag('doctrine.event_listener', ['event' => 'foo', 'before' => 'a']);
+        $container->register('c', 'stdClass')->addTag('doctrine.event_listener', ['event' => 'foo', 'before' => 'app.a']);
+
+        $this->process($container);
+
+        $this->assertEquals(
+            [
+                [['foo'], 'b'],
+                [['foo'], 'c'],
+                [['foo'], 'debug.a'],
+            ],
+            $container->getDefinition('doctrine.dbal.default_connection.event_manager')->getArgument(1)
+        );
+    }
+
+    #[IgnoreDeprecations]
+    public function testConstraintTargetingADeprecatedAliasTriggersItsDeprecation()
+    {
+        $container = $this->createBuilder();
+
+        $container->register('a', 'stdClass')->addTag('doctrine.event_listener', ['event' => 'foo', 'priority' => 8]);
+        $container->setAlias('old', 'a')->setDeprecated('vendor/pkg', '1.0', 'The "%alias_id%" alias is deprecated.');
+        $container->register('b', 'stdClass')->addTag('doctrine.event_listener', ['event' => 'foo', 'before' => 'old']);
+
+        $this->expectUserDeprecationMessage('Since vendor/pkg 1.0: The "old" alias is deprecated. It is being referenced by the "before" constraint of the "b" service.');
+
+        $this->process($container);
+
+        $this->assertEquals(
+            [
+                [['foo'], 'b'],
+                [['foo'], 'a'],
+            ],
+            $container->getDefinition('doctrine.dbal.default_connection.event_manager')->getArgument(1)
+        );
+    }
+
+    public function testConstraintOfADeprecatedListenerTargetingADeprecatedAliasTriggersNoDeprecation()
+    {
+        $container = $this->createBuilder();
+
+        $container->register('a', 'stdClass')->addTag('doctrine.event_listener', ['event' => 'foo']);
+        $container->setAlias('old', 'a')->setDeprecated('vendor/pkg', '1.0', 'The "%alias_id%" alias is deprecated.');
+        $container->register('b', 'stdClass')->setDeprecated('vendor/pkg', '1.0', 'The "%service_id%" service is deprecated.')->addTag('doctrine.event_listener', ['event' => 'foo', 'before' => 'old']);
+
+        $this->process($container);
+
+        $this->assertEquals(
+            [
+                [['foo'], 'b'],
+                [['foo'], 'a'],
             ],
             $container->getDefinition('doctrine.dbal.default_connection.event_manager')->getArgument(1)
         );

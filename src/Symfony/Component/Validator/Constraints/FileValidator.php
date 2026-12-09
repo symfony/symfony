@@ -118,10 +118,12 @@ class FileValidator extends ConstraintValidator
         }
 
         $path = $value instanceof FileObject ? $value->getPathname() : (string) $value;
+        // show the client name of an uploaded file, not the path of its temporary file
+        $file = $this->formatValue($value instanceof UploadedFile ? $value->getClientOriginalName() : $path);
 
         if (!is_file($path)) {
             $this->context->buildViolation($constraint->notFoundMessage)
-                ->setParameter('{{ file }}', $this->formatValue($path))
+                ->setParameter('{{ file }}', $file)
                 ->setCode(File::NOT_FOUND_ERROR)
                 ->addViolation();
 
@@ -130,7 +132,7 @@ class FileValidator extends ConstraintValidator
 
         if (!is_readable($path)) {
             $this->context->buildViolation($constraint->notReadableMessage)
-                ->setParameter('{{ file }}', $this->formatValue($path))
+                ->setParameter('{{ file }}', $file)
                 ->setCode(File::NOT_READABLE_ERROR)
                 ->addViolation();
 
@@ -178,7 +180,7 @@ class FileValidator extends ConstraintValidator
 
         if (!$sizeInBytes = filesize($path)) {
             $this->context->buildViolation($constraint->disallowEmptyMessage)
-                ->setParameter('{{ file }}', $this->formatValue($path))
+                ->setParameter('{{ file }}', $file)
                 ->setParameter('{{ name }}', $this->formatValue($basename))
                 ->setCode(File::EMPTY_ERROR)
                 ->addViolation();
@@ -192,7 +194,7 @@ class FileValidator extends ConstraintValidator
             if ($sizeInBytes > $limitInBytes) {
                 [$sizeAsString, $limitAsString, $suffix] = $this->factorizeSizes($sizeInBytes, $limitInBytes, $constraint->binaryFormat);
                 $this->context->buildViolation($constraint->maxSizeMessage)
-                    ->setParameter('{{ file }}', $this->formatValue($path))
+                    ->setParameter('{{ file }}', $file)
                     ->setParameter('{{ size }}', $sizeAsString)
                     ->setParameter('{{ limit }}', $limitAsString)
                     ->setParameter('{{ suffix }}', $suffix)
@@ -239,7 +241,7 @@ class FileValidator extends ConstraintValidator
 
             if (!$found) {
                 $this->context->buildViolation($constraint->extensionsMessage)
-                    ->setParameter('{{ file }}', $this->formatValue($path))
+                    ->setParameter('{{ file }}', $file)
                     ->setParameter('{{ extension }}', $this->formatValue($fileExtension))
                     ->setParameter('{{ extensions }}', $this->formatValues($normalizedExtensions))
                     ->setParameter('{{ name }}', $this->formatValue($basename))
@@ -265,14 +267,14 @@ class FileValidator extends ConstraintValidator
                 }
 
                 if ($discrete = strstr($mimeType, '/*', true)) {
-                    if (strstr($mime, '/', true) === $discrete) {
+                    if (null !== $mime && strstr($mime, '/', true) === $discrete) {
                         return;
                     }
                 }
             }
 
             $this->context->buildViolation($constraint->mimeTypesMessage)
-                ->setParameter('{{ file }}', $this->formatValue($path))
+                ->setParameter('{{ file }}', $file)
                 ->setParameter('{{ type }}', $this->formatValue($mime))
                 ->setParameter('{{ types }}', $this->formatValues($mimeTypes))
                 ->setParameter('{{ name }}', $this->formatValue($basename))

@@ -262,7 +262,16 @@ class CookieJar
         $host = strtolower(self::normalizeDomain($host));
         $cookieDomain = strtolower(ltrim(self::normalizeDomain($cookieDomain), '.'));
 
-        return $host === $cookieDomain || (str_ends_with($host, '.'.$cookieDomain) && false === filter_var($host, \FILTER_VALIDATE_IP));
+        if ($host === $cookieDomain) {
+            return true;
+        }
+
+        // a domain made of a single label is a public suffix: no host can set a cookie for all the hosts under it (RFC 6265 section 5.3)
+        if (!str_contains(rtrim($cookieDomain, '.'), '.')) {
+            return false;
+        }
+
+        return str_ends_with($host, '.'.$cookieDomain) && false === filter_var(trim($host, '[]'), \FILTER_VALIDATE_IP);
     }
 
     private static function pathMatches(string $cookiePath, string $requestPath): bool
@@ -276,6 +285,9 @@ class CookieJar
 
     private static function normalizeDomain(string $domain): string
     {
+        // domain names are case-insensitive (RFC 6265 section 5.2.3)
+        $domain = strtolower($domain);
+
         if (!str_contains($domain, ':') || str_contains($domain, "\0")) {
             return $domain;
         }

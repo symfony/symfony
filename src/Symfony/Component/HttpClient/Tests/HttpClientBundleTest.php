@@ -20,8 +20,8 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\DependencyInjection\Attribute\Target;
+use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\Compiler\MergeExtensionConfigurationPass;
-use Symfony\Component\DependencyInjection\Compiler\RemoveMissingDependenciesPass as ContainerRemoveMissingDependenciesPass;
 use Symfony\Component\DependencyInjection\Compiler\RemoveMissingDependenciesPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
@@ -81,9 +81,11 @@ class HttpClientBundleTest extends TestCase
         $this->assertSame($container->get('test.scoped_client'), $container->get('test.autowired_scoped_client')->client);
     }
 
-    public function testTheClientsAreTracedInDebugMode()
+    #[TestWith(['debug', true])]
+    #[TestWith(['profiler', false])]
+    public function testTheClientsAreTracedWhenTheProfilerIsEnabled(string $env, bool $debug)
     {
-        $kernel = new TestHttpClientKernel('debug', true, $this->varDir);
+        $kernel = new TestHttpClientKernel($env, $debug, $this->varDir);
         $kernel->boot();
         $container = $kernel->getContainer();
 
@@ -93,6 +95,14 @@ class HttpClientBundleTest extends TestCase
 
         $this->assertSame(1, $collector->getRequestCount());
         $this->assertSame(['http_client', 'scoped_client', 'cached_client'], array_keys($collector->getClients()));
+    }
+
+    public function testTracedClientsAreAvailableInDefaultPriorityCompilerPass()
+    {
+        $kernel = new TestTracedClientsCompilerPassKernel('test', true, $this->varDir);
+        $kernel->boot();
+
+        $this->assertSame(['http_client'], $kernel->tracedClients);
     }
 
     #[RequiresPhpExtension('curl')]
@@ -135,19 +145,20 @@ class HttpClientBundleTest extends TestCase
         $container = $this->createContainer();
         new HttpClientBundle()->getContainerExtension()->load([[]], $container);
 
-        new ContainerRemoveMissingDependenciesPass()->process($container);
         new RemoveMissingDependenciesPass()->process($container);
         $this->assertFalse($container->hasDefinition('cache.http_client.pool'), 'dropped without "cache.app"');
         $this->assertFalse($container->hasDefinition('cache.http_client'), 'and the tag-aware adapter goes with the pool');
+        $this->assertFalse($container->hasDefinition('data_collector.http_client'), 'dropped without "profiler"');
 
         $container = $this->createContainer();
         $container->register('cache.app');
+        $container->register('profiler');
         new HttpClientBundle()->getContainerExtension()->load([[]], $container);
 
-        new ContainerRemoveMissingDependenciesPass()->process($container);
         new RemoveMissingDependenciesPass()->process($container);
         $this->assertTrue($container->hasDefinition('cache.http_client.pool'));
         $this->assertTrue($container->hasDefinition('cache.http_client'));
+        $this->assertTrue($container->hasDefinition('data_collector.http_client'));
     }
 
     private function createContainer(): ContainerBuilder
@@ -346,7 +357,7 @@ class TestHttpClientKernel extends AbstractKernel
             ->alias('test.cached_client', 'cached_client')->public()
         ;
 
-        if ($this->debug) {
+        if ($this->debug || 'profiler' === $this->environment) {
             // the data collector is kept only when a profiler collects it
             $services->set('profiler', \stdClass::class);
             $services->alias('test.data_collector', 'data_collector.http_client')->public();
@@ -354,9 +365,54 @@ class TestHttpClientKernel extends AbstractKernel
     }
 }
 
+class TestTracedClientsCompilerPassKernel extends AbstractKernel
+{
+    use KernelTrait;
+
+    /** @var list<string> */
+    public array $tracedClients = [];
+
+    public function __construct(string $env, bool $debug, private string $dir)
+    {
+        parent::__construct($env, $debug);
+    }
+
+    public function getProjectDir(): string
+    {
+        return $this->dir;
+    }
+
+    public function registerBundles(): iterable
+    {
+        yield new HttpClientBundle();
+    }
+
+    protected function build(ContainerBuilder $container): void
+    {
+        $container->addCompilerPass(new class($this) implements CompilerPassInterface {
+            public function __construct(private TestTracedClientsCompilerPassKernel $kernel)
+            {
+            }
+
+            public function process(ContainerBuilder $container): void
+            {
+                foreach ($container->getDefinition('data_collector.http_client')->getMethodCalls() as [, [$name]]) {
+                    $this->kernel->tracedClients[] = $name;
+                }
+            }
+        });
+    }
+
+    private function configureContainer(ContainerConfigurator $container): void
+    {
+        $container->services()->set('profiler', \stdClass::class);
+    }
+}
+
 class ShutdownHttpClientKernel extends AbstractKernel
 {
     use KernelTrait;
+    use TestServerPortTrait;
 
     public function __construct(private string $dir)
     {
@@ -378,7 +434,7 @@ class ShutdownHttpClientKernel extends AbstractKernel
     {
         $container->extension('http_client', [
             'scoped_clients' => [
-                'scoped_client' => ['base_uri' => 'http://127.0.0.1:8057/'],
+                'scoped_client' => ['base_uri' => 'http://127.0.0.1:'.self::port().'/'],
             ],
         ]);
 

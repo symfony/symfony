@@ -185,15 +185,11 @@ class RouteCompilerTest extends TestCase
     #[DataProvider('provideCompileImplicitUtf8Data')]
     public function testCompileImplicitUtf8Data($name, $arguments, $prefix, $regex, $variables, $tokens)
     {
-        $this->expectException(\LogicException::class);
         $r = new \ReflectionClass(Route::class);
         $route = $r->newInstanceArgs($arguments);
 
-        $compiled = $route->compile();
-        $this->assertEquals($prefix, $compiled->getStaticPrefix(), $name.' (static prefix)');
-        $this->assertEquals($regex, $compiled->getRegex(), $name.' (regex)');
-        $this->assertEquals($variables, $compiled->getVariables(), $name.' (variables)');
-        $this->assertEquals($tokens, $compiled->getTokens(), $name.' (tokens)');
+        $this->expectException(\LogicException::class);
+        $route->compile();
     }
 
     public static function provideCompileImplicitUtf8Data()
@@ -282,24 +278,115 @@ class RouteCompilerTest extends TestCase
         $route->compile();
     }
 
-    public function testRouteWithFirewallAsPathParameter()
+    #[DataProvider('provideFirewallAttributes')]
+    public function testRouteWithFirewallAsPathParameter(string $attribute)
     {
-        $route = new Route('/{_firewall}');
+        $route = new Route('/{'.$attribute.'}');
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('cannot contain "_firewall" as a path parameter');
+        $this->expectExceptionMessage(\sprintf('cannot contain "%s" as a path parameter', $attribute));
 
         $route->compile();
     }
 
-    public function testRouteWithFirewallAsHostParameter()
+    #[DataProvider('provideFirewallAttributes')]
+    public function testRouteWithFirewallAsHostParameter(string $attribute)
     {
-        $route = new Route('/admin', [], [], [], '{_firewall}.example.com');
+        $route = new Route('/admin', [], [], [], '{'.$attribute.'}.example.com');
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('cannot contain "_firewall" as a host parameter');
+        $this->expectExceptionMessage(\sprintf('cannot contain "%s" as a host parameter', $attribute));
 
         $route->compile();
+    }
+
+    public static function provideFirewallAttributes(): iterable
+    {
+        yield ['_firewall'];
+        yield ['_firewall_context'];
+    }
+
+    #[DataProvider('provideFirewallMappings')]
+    public function testRouteMappingParameterToFirewall(string $path, string $host, array $defaults, array $options, string $message)
+    {
+        $route = new Route($path, $defaults, [], $options, $host);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        $route->compile();
+    }
+
+    public static function provideFirewallMappings(): iterable
+    {
+        yield 'inline' => ['/switch/{name:_firewall}', '', [], [], 'cannot map the "name" path parameter to "_firewall"'];
+        yield 'inline with property' => ['/switch/{name:_firewall.id}', '', [], [], 'cannot map the "name" path parameter to "_firewall"'];
+        yield 'inline context' => ['/switch/{name:_firewall_context}', '', [], [], 'cannot map the "name" path parameter to "_firewall_context"'];
+        yield 'inline in host' => ['/admin', '{name:_firewall}.example.com', [], [], 'cannot map the "name" host parameter to "_firewall"'];
+        yield 'default' => ['/switch/{name}', '', ['_route_mapping' => ['name' => '_firewall_context']], [], 'cannot map the "name" path parameter to "_firewall_context"'];
+        yield 'option' => ['/switch/{name}', '', [], ['mapping' => ['name' => '_firewall']], 'cannot map the "name" path parameter to "_firewall"'];
+        yield 'option with property' => ['/switch/{name}', '{sub}.example.com', [], ['mapping' => ['sub' => ['_firewall_context', 'id']]], 'cannot map the "sub" host parameter to "_firewall_context"'];
+    }
+
+    public function testRouteMappingParameterNextToFirewallDefault()
+    {
+        $route = new Route('/switch/{name:user}', ['_firewall' => 'main'], [], ['mapping' => ['name' => 'user']]);
+
+        $this->assertSame(['name'], $route->compile()->getVariables());
+    }
+
+    #[DataProvider('getRedirectionsWithTargetAsParameter')]
+    public function testRouteWithTargetOfItsRedirectionAsParameter(string $path, string $host, array $defaults, string $message)
+    {
+        $route = new Route($path, $defaults, ['path' => '.+'], [], $host);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        $route->compile();
+    }
+
+    public static function getRedirectionsWithTargetAsParameter()
+    {
+        foreach (['Symfony\Bundle\FrameworkBundle\Controller\RedirectController', 'Symfony\Component\Routing\Controller\RedirectController'] as $class) {
+            $toUrl = ['_controller' => $class.'::urlRedirectAction', 'path' => '/home'];
+            $toRoute = ['_controller' => $class.'::redirectAction', 'route' => 'home'];
+
+            yield ['/go/{path}', '', $toUrl, 'Route pattern "/go/{path}" cannot contain "path" as a path parameter: it would override the target of the redirection.'];
+            yield ['/go/{path<.+>}', '', $toUrl, 'cannot contain "path" as a path parameter'];
+            yield ['/go/{!path}', '', $toUrl, 'cannot contain "path" as a path parameter'];
+            yield ['/go', '{path}.example.com', $toUrl, 'Route host "{path}.example.com" cannot contain "path" as a host parameter: it would override the target of the redirection.'];
+            yield ['/doc/{route}', '', $toRoute, 'cannot contain "route" as a path parameter'];
+            yield ['/doc', '{route}.example.com', $toRoute, 'cannot contain "route" as a host parameter'];
+            yield ['/go/{path}', '', ['_controller' => $class, 'path' => '/home'], 'cannot contain "path" as a path parameter'];
+            yield ['/doc/{route}', '', ['_controller' => $class, 'route' => 'home'], 'cannot contain "route" as a path parameter'];
+            yield ['/go/{path}', '', ['_controller' => $class.'::__invoke', 'path' => '/home'], 'cannot contain "path" as a path parameter'];
+            yield ['/go/{path}', '', ['_controller' => '\\'.$class.'::urlRedirectAction', 'path' => '/home'], 'cannot contain "path" as a path parameter'];
+            yield ['/go/{path}', '', ['_controller' => [$class, 'urlRedirectAction'], 'path' => '/home'], 'cannot contain "path" as a path parameter'];
+        }
+    }
+
+    public function testRouteWithParameterNextToTargetOfItsRedirection()
+    {
+        $urlRedirect = 'Symfony\Bundle\FrameworkBundle\Controller\RedirectController::urlRedirectAction';
+
+        // a parameter that is not the one holding the target
+        $route = new Route('/doc/{version}', ['_controller' => $urlRedirect, 'path' => '/doc/current']);
+        $this->assertSame(['version'], $route->compile()->getVariables());
+
+        // the default holding the target is absent or null, so the route is written for the URL to give it
+        $route = new Route('/go/{path}', ['_controller' => $urlRedirect]);
+        $this->assertSame(['path'], $route->compile()->getVariables());
+        $route = new Route('/go/{path?}', ['_controller' => $urlRedirect]);
+        $this->assertSame(['path'], $route->compile()->getVariables());
+
+        // another controller reads its "path" argument the way it wants
+        $route = new Route('/go/{path}', ['_controller' => 'App\Controller\GoController::go', 'path' => '/home']);
+        $this->assertSame(['path'], $route->compile()->getVariables());
+
+        // the target of a redirection to a route is held by "route", not by "path"
+        $route = new Route('/doc/{path}', ['_controller' => 'Symfony\Bundle\FrameworkBundle\Controller\RedirectController::redirectAction', 'route' => 'doc_page'], ['path' => '.+']);
+        $this->assertSame(['path'], $route->compile()->getVariables());
     }
 
     #[DataProvider('getVariableNamesStartingWithADigit')]
@@ -413,6 +500,9 @@ class RouteCompilerTest extends TestCase
         yield ['{^/(?P<foo>(?(b)b))$}sD', '(?(b)b)'];
         yield ['{^/(?P<foo>(*F))$}sD', '(*F)'];
         yield ['{^/(?P<foo>(?:(?:foo)))$}sD', '((foo))'];
+        yield ['{^/(?P<foo>a(?:b)(?:c)(?:d))$}sD', "a(?P<x>b)(?<y>c)(?'z'd)"];
+        yield ['{^/(?P<foo>(?:(?:b)))$}sD', '(?<x>(b))'];
+        yield ['{^/(?P<foo>(?<=a)b(?<!c))$}sD', '(?<=a)b(?<!c)'];
     }
 }
 

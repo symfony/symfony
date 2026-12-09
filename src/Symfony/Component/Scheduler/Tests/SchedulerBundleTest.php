@@ -13,12 +13,12 @@ namespace Symfony\Component\Scheduler\Tests;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\DependencyInjection\Compiler\MergeExtensionConfigurationPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Exception\LogicException;
 use Symfony\Component\DependencyInjection\Kernel\AbstractKernel;
 use Symfony\Component\DependencyInjection\Kernel\KernelTrait;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
-use Symfony\Component\DependencyInjection\ParameterBag\EnvPlaceholderParameterBag;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Filesystem\Filesystem;
@@ -26,6 +26,7 @@ use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Message\RedispatchMessage;
+use Symfony\Component\Messenger\MessengerBundle;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\DispatchAfterCurrentBusStamp;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
@@ -66,6 +67,18 @@ class SchedulerBundleTest extends TestCase
         $this->assertInstanceOf(SchedulerTransport::class, $container->get('test.default_transport'));
         $this->assertInstanceOf(DebugCommand::class, $container->get('test.debug_command'));
         $this->assertInstanceOf(ArrayAdapter::class, $container->get('test.cache'));
+    }
+
+    public function testScheduledTransportsAreRegisteredWhenMessengerBundleComesFirst()
+    {
+        $kernel = new TestSchedulerWithMessengerBundleKernel('test', true, $this->varDir);
+        $kernel->boot();
+        $receivers = $kernel->getContainer()->get('test.receiver_locator');
+
+        $this->assertTrue($receivers->has('scheduler_default'));
+        $this->assertInstanceOf(SchedulerTransport::class, $receivers->get('scheduler_default'));
+        $this->assertTrue($receivers->has('scheduler_attributes'));
+        $this->assertInstanceOf(SchedulerTransport::class, $receivers->get('scheduler_attributes'));
     }
 
     public function testSchedulesAreStatelessByDefault()
@@ -218,21 +231,18 @@ class SchedulerBundleTest extends TestCase
         $this->assertNull($container->getParameter('.scheduler.use_messenger_routing'));
     }
 
-    public function testUseMessengerRoutingRejectsEnvVar()
+    public function testUseMessengerRoutingResolvesEnvVars()
     {
-        // env placeholders are only recognized as such once resolved against a real container
-        // compilation (MergeExtensionConfigurationPass registers them), not through a bare
-        // Extension::load() call, so this goes through $container->compile() instead
-        $container = new ContainerBuilder(new EnvPlaceholderParameterBag());
+        $container = new ContainerBuilder();
+        $container->setParameter('env(SCHEDULER_USE_MESSENGER_ROUTING)', '0');
         $container->registerExtension(new SchedulerBundle()->getContainerExtension());
         $container->loadFromExtension('scheduler', [
             'use_messenger_routing' => '%env(bool:SCHEDULER_USE_MESSENGER_ROUTING)%',
         ]);
 
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('The "scheduler.use_messenger_routing" option is consumed at compile time and cannot use env vars (got "%env(bool:SCHEDULER_USE_MESSENGER_ROUTING)%"). Set a static boolean instead.');
+        new MergeExtensionConfigurationPass()->process($container);
 
-        $container->compile();
+        $this->assertFalse($container->getParameter('.scheduler.use_messenger_routing'));
     }
 }
 
@@ -312,5 +322,35 @@ class TestSchedulerWithoutMessengerKernel extends AbstractKernel
                 ->set(AttributeScheduleProvider::class)->autoconfigure()
             ;
         }
+    }
+}
+
+class TestSchedulerWithMessengerBundleKernel extends AbstractKernel
+{
+    use KernelTrait;
+
+    public function __construct(string $env, bool $debug, private string $dir)
+    {
+        parent::__construct($env, $debug);
+    }
+
+    public function getProjectDir(): string
+    {
+        return $this->dir;
+    }
+
+    public function registerBundles(): iterable
+    {
+        yield new MessengerBundle();
+        yield new SchedulerBundle();
+    }
+
+    private function configureContainer(ContainerConfigurator $container): void
+    {
+        $container->services()
+            ->set(AttributeScheduleProvider::class)->autoconfigure()
+            ->set(AttributeTask::class)->autoconfigure()
+            ->alias('test.receiver_locator', 'messenger.receiver_locator')->public()
+        ;
     }
 }

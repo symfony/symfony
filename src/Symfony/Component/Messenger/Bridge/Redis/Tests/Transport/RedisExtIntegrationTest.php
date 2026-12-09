@@ -13,6 +13,7 @@ namespace Symfony\Component\Messenger\Bridge\Redis\Tests\Transport;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Relay\Relay;
@@ -493,6 +494,23 @@ class RedisExtIntegrationTest extends TestCase
         $this->assertSame(2, $redis->getDbNum());
     }
 
+    public function testPersistentConnectionSelectsTheDefaultDatabase()
+    {
+        $persistentId = uniqid('messenger');
+
+        Connection::fromDsn(getenv('MESSENGER_REDIS_DSN'), ['persistent_id' => $persistentId, 'dbindex' => 2])->close();
+
+        $connection = Connection::fromDsn(getenv('MESSENGER_REDIS_DSN'), ['persistent_id' => $persistentId]);
+
+        try {
+            $connection->add('{"message": "Hi"}', ['type' => DummyMessage::class]);
+
+            $this->assertNotNull($this->connection->get(), 'The message was not added to the default database.');
+        } finally {
+            $connection->cleanup();
+        }
+    }
+
     public function testFromDsnWithMultipleHosts()
     {
         $this->skipIfRedisClusterUnavailable();
@@ -594,6 +612,47 @@ class RedisExtIntegrationTest extends TestCase
 
         $this->assertCount(1, $envelopes);
         $this->assertEquals(new DummyMessage('Hi'), $envelopes[0]->getMessage());
+    }
+
+    public function testTheExtensionDoesNotUnserializeEntries()
+    {
+        $message = json_encode(['body' => '{"message": "Hi"}', 'headers' => ['type' => DummyMessage::class]]);
+        $note = serialize(new \ArrayObject());
+        $this->redis->rawCommand('XADD', 'messages', '*', 'message', $message, 'note', $note);
+
+        $this->assertSame(['message' => $message, 'note' => $note], $this->connection->get()[0]['data']);
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testTheExtensionDoesNotUnserializeEntriesWhenThePhpSerializerIsConfigured()
+    {
+        $this->expectUserDeprecationMessage('Since symfony/redis-messenger 8.3: Setting the "serializer" option of the Redis Messenger transport to another value than 0 (\Redis::SERIALIZER_NONE) is deprecated and will throw in 9.0.');
+
+        $connection = Connection::fromDsn(getenv('MESSENGER_REDIS_DSN'), ['serializer' => \Redis::SERIALIZER_PHP]);
+        $message = json_encode(['body' => '{"message": "Hi"}', 'headers' => ['type' => DummyMessage::class]]);
+        $note = serialize(new \ArrayObject());
+        $this->redis->rawCommand('XADD', 'messages', '*', 'message', $message, 'note', $note);
+
+        $this->assertSame(['message' => $message, 'note' => $note], $connection->get()[0]['data']);
+    }
+
+    public function testItConsumesEntriesAddedWithThePhpSerializerOfTheExtension()
+    {
+        $this->redis->rawCommand('XADD', 'messages', '*', 'message', serialize(json_encode([
+            'body' => '{"message": "Hi"}',
+            'headers' => ['type' => DummyMessage::class],
+        ])));
+
+        $receiver = new RedisReceiver($this->connection, new Serializer());
+        $envelopes = $receiver->get();
+
+        $this->assertCount(1, $envelopes);
+        $this->assertEquals(new DummyMessage('Hi'), $envelopes[0]->getMessage());
+
+        $id = $envelopes[0]->last(RedisReceivedStamp::class)->getId();
+        $this->assertEquals(new DummyMessage('Hi'), $receiver->find($id)->getMessage());
+        $this->assertCount(1, iterator_to_array($receiver->all()));
     }
 
     public function testItCountMessages()
@@ -717,6 +776,22 @@ class RedisExtIntegrationTest extends TestCase
 
         $received = [...$transport->get()];
         $this->assertCount(1, $received);
+        $this->assertEquals(new DummyMessage('Hi'), $received[0]->getMessage());
+    }
+
+    public function testPendingMessagesAreReadAgainAfterClosing()
+    {
+        $transport = new RedisTransport($this->connection, new Serializer());
+
+        $transport->send(new Envelope(new DummyMessage('Hi')));
+        $transport->send(new Envelope(new DummyMessage('Bye')));
+
+        $received = iterator_to_array($transport->get());
+        $this->assertEquals(new DummyMessage('Hi'), $received[0]->getMessage());
+
+        $transport->close();
+
+        $received = iterator_to_array($transport->get());
         $this->assertEquals(new DummyMessage('Hi'), $received[0]->getMessage());
     }
 

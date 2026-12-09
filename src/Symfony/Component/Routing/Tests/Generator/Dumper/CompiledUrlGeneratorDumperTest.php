@@ -33,8 +33,10 @@ class CompiledUrlGeneratorDumperTest extends TestCase
     {
         $this->routeCollection = new RouteCollection();
         $this->generatorDumper = new CompiledUrlGeneratorDumper($this->routeCollection);
-        $this->testTmpFilepath = sys_get_temp_dir().'/php_generator.php';
-        $this->largeTestTmpFilepath = sys_get_temp_dir().'/php_generator.large.php';
+        $tmpDir = sys_get_temp_dir().'/sf_routing_'.hash('xxh32', __FILE__);
+        @mkdir($tmpDir);
+        $this->testTmpFilepath = $tmpDir.'/php_generator.php';
+        $this->largeTestTmpFilepath = $tmpDir.'/php_generator.large.php';
         @unlink($this->testTmpFilepath);
         @unlink($this->largeTestTmpFilepath);
     }
@@ -43,6 +45,7 @@ class CompiledUrlGeneratorDumperTest extends TestCase
     {
         @unlink($this->testTmpFilepath);
         @unlink($this->largeTestTmpFilepath);
+        @rmdir(\dirname($this->testTmpFilepath));
     }
 
     public function testDumpWithRoutes()
@@ -296,6 +299,21 @@ class CompiledUrlGeneratorDumperTest extends TestCase
         $this->assertSame('/foo', $compiledUrlGenerator->generate('c'));
         $this->assertSame('/sub', $compiledUrlGenerator->generate('sub_b'));
         $this->assertSame('/sub', $compiledUrlGenerator->generate('sub_c'));
+    }
+
+    public function testNumericAliasNamesAreDistinct()
+    {
+        $this->routeCollection->add('foo', new Route('/foo'));
+        $this->routeCollection->addAlias('a', '1');
+        $this->routeCollection->addAlias('1', '01');
+        $this->routeCollection->addAlias('01', 'foo');
+
+        file_put_contents($this->testTmpFilepath, $this->generatorDumper->dump());
+
+        $compiledUrlGenerator = new CompiledUrlGenerator(require $this->testTmpFilepath, new RequestContext());
+
+        $this->assertSame('/foo', $compiledUrlGenerator->generate('a'));
+        $this->assertSame('/foo', $compiledUrlGenerator->generate('1'));
     }
 
     public function testTargetAliasNotExisting()

@@ -14,8 +14,10 @@ namespace Symfony\Component\HttpKernel\Tests\DataCollector;
 use Composer\InstalledVersions;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Loader\LoaderInterface;
+use Symfony\Component\DependencyInjection\Kernel\ServicesBundle;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Bundle\BundleAdapter;
 use Symfony\Component\HttpKernel\DataCollector\ConfigDataCollector;
 use Symfony\Component\HttpKernel\Kernel;
 
@@ -50,6 +52,22 @@ class ConfigDataCollectorTest extends TestCase
         $eol = \DateTimeImmutable::createFromFormat('d/m/Y', '01/'.Kernel::END_OF_LIFE)->format('F Y');
         $this->assertSame($eom, $c->getSymfonyEom());
         $this->assertSame($eol, $c->getSymfonyEol());
+    }
+
+    public function testCollectListsTheInnerClassOfAdaptedBundles()
+    {
+        $kernel = new class('test', true) extends KernelForTest {
+            public function getBundles(): array
+            {
+                return ['ServicesBundle' => new BundleAdapter(new ServicesBundle())];
+            }
+        };
+        $c = new ConfigDataCollector();
+        $c->setKernel($kernel);
+        $c->collect(new Request(), new Response());
+        $c->lateCollect();
+
+        $this->assertSame(ServicesBundle::class, $c->getBundles()['ServicesBundle']->getValue());
     }
 
     public function testCollectWithoutKernel()

@@ -1143,7 +1143,7 @@ class ContainerBuilder extends Container implements TaggedContainerInterface
 
             if (isset($seen[$id])) {
                 $seen = array_values($seen);
-                $seen = \array_slice($seen, array_search($id, $seen));
+                $seen = \array_slice($seen, array_search($id, $seen, true));
                 $seen[] = $id;
 
                 throw new ServiceCircularReferenceException($id, $seen);
@@ -1571,9 +1571,10 @@ class ContainerBuilder extends Container implements TaggedContainerInterface
      * for this argument allows filtering which attributes should be passed to the callable.
      *
      * @template T
+     * @template R of \ReflectionClass|\ReflectionMethod|\ReflectionProperty|\ReflectionParameter
      *
-     * @param class-string<T>                                $attributeClass
-     * @param callable(ChildDefinition, T, \Reflector): void $configurator
+     * @param class-string<T>                       $attributeClass
+     * @param callable(ChildDefinition, T, R): void $configurator
      */
     public function registerAttributeForAutoconfiguration(string $attributeClass, callable $configurator): void
     {
@@ -1685,7 +1686,7 @@ class ContainerBuilder extends Container implements TaggedContainerInterface
                             // an empty value can leave another placeholder alone in the string, which is then replaced by its raw value
                             $value = str_ireplace($placeholder, $resolved, $value);
                         } else {
-                            $replacements[strtolower($placeholder)] = $resolved;
+                            $replacements[strtolower($placeholder)] = (string) $resolved;
                         }
                     }
                     $usedEnvs[$env] = $env;
@@ -1699,7 +1700,7 @@ class ContainerBuilder extends Container implements TaggedContainerInterface
         }
 
         if ($replacements) {
-            $value = preg_replace_callback('/'.implode('|', array_keys($replacements)).'/i', static fn ($m) => $replacements[strtolower($m[0])], $value);
+            $value = preg_replace_callback('/env_[a-f0-9]{16}_\w+_[a-f0-9]{32}/Ui', static fn ($m) => $replacements[strtolower($m[0])] ?? $m[0], $value);
         }
 
         return $value;

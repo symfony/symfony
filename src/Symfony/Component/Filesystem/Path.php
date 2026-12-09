@@ -213,14 +213,14 @@ final class Path
         }
 
         // Maintain scheme
-        if (false !== $schemeSeparatorPosition = strpos($path, '://')) {
-            $scheme = substr($path, 0, $schemeSeparatorPosition + 3);
-            $path = substr($path, $schemeSeparatorPosition + 3);
+        if (preg_match('{^[a-zA-Z0-9+.-]{2,}://}', $path, $m)) {
+            $scheme = $m[0];
+            $path = substr($path, \strlen($scheme));
         } else {
             $scheme = '';
         }
 
-        $firstCharacter = $path[0];
+        $firstCharacter = $path[0] ?? '';
 
         if ('/' === $firstCharacter) {
             return $scheme.'/';
@@ -265,8 +265,12 @@ final class Path
         }
 
         if (null !== $extension) {
-            // remove extension and trailing dot
-            return rtrim(basename($path, $extension), '.');
+            $filename = basename($path);
+            if (str_starts_with($extension, '.') || str_ends_with($filename, '.'.$extension)) {
+                $filename = basename($filename, $extension);
+            }
+
+            return rtrim($filename, '.');
         }
 
         return pathinfo($path, \PATHINFO_FILENAME);
@@ -355,7 +359,7 @@ final class Path
         }
 
         // No actual extension in path
-        if (!$actualExtension) {
+        if ('' === $actualExtension) {
             return $path.(str_ends_with($path, '.') ? '' : '.').$extension;
         }
 
@@ -372,7 +376,7 @@ final class Path
         }
 
         // URLs and stream wrappers are considered absolute
-        if (str_contains($path, '://') && null !== parse_url($path, \PHP_URL_SCHEME)) {
+        if (preg_match('{^[a-zA-Z0-9+.-]{2,}://}', $path)) {
             return true;
         }
 
@@ -460,9 +464,9 @@ final class Path
             return self::canonicalize($path);
         }
 
-        if (false !== $schemeSeparatorPosition = strpos($basePath, '://')) {
-            $scheme = substr($basePath, 0, $schemeSeparatorPosition + 3);
-            $basePath = substr($basePath, $schemeSeparatorPosition + 3);
+        if (preg_match('{^[a-zA-Z0-9+.-]{2,}://}', $basePath, $m)) {
+            $scheme = $m[0];
+            $basePath = substr($basePath, \strlen($scheme));
         } else {
             $scheme = '';
         }
@@ -593,7 +597,7 @@ final class Path
      */
     public static function isLocal(string $path): bool
     {
-        return '' !== $path && !str_contains($path, '://');
+        return '' !== $path && !preg_match('{^[a-zA-Z0-9+.-]{2,}://}', $path);
     }
 
     /**
@@ -636,7 +640,7 @@ final class Path
     {
         [$bpRoot, $basePath] = self::split(self::canonicalize(reset($paths)));
 
-        for (next($paths); null !== key($paths) && '' !== $basePath; next($paths)) {
+        for (next($paths); null !== key($paths); next($paths)) {
             [$root, $path] = self::split(self::canonicalize(current($paths)));
 
             // If we deal with different roots (e.g. C:/ vs. D:/), it's time
@@ -646,7 +650,7 @@ final class Path
             }
 
             // Make the base path shorter until it fits into path
-            while (true) {
+            while ('' !== $basePath) {
                 if ('.' === $basePath) {
                     // No more base paths
                     $basePath = '';
@@ -799,9 +803,9 @@ final class Path
         }
 
         // Remember scheme as part of the root, if any
-        if (false !== $schemeSeparatorPosition = strpos($path, '://')) {
-            $root = substr($path, 0, $schemeSeparatorPosition + 3);
-            $path = substr($path, $schemeSeparatorPosition + 3);
+        if (preg_match('{^[a-zA-Z0-9+.-]{2,}://}', $path, $m)) {
+            $root = $m[0];
+            $path = substr($path, \strlen($root));
         } else {
             $root = '';
         }

@@ -22,6 +22,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\HttpCache\HttpCache;
 use Symfony\Component\HttpKernel\HttpCache\Store;
+use Symfony\Component\HttpKernel\Tests\Fixtures\WakingPayload;
 
 class StoreTest extends TestCase
 {
@@ -34,14 +35,14 @@ class StoreTest extends TestCase
         $this->request = Request::create('/');
         $this->response = new Response('hello world', 200, []);
 
-        HttpCacheTestCase::clearDirectory(sys_get_temp_dir().'/http_cache');
+        HttpCacheTestCase::clearDirectory(sys_get_temp_dir().'/sf_http-kernel_'.hash('xxh32', __FILE__));
 
-        $this->store = new Store(sys_get_temp_dir().'/http_cache');
+        $this->store = new Store(sys_get_temp_dir().'/sf_http-kernel_'.hash('xxh32', __FILE__));
     }
 
     protected function tearDown(): void
     {
-        HttpCacheTestCase::clearDirectory(sys_get_temp_dir().'/http_cache');
+        HttpCacheTestCase::clearDirectory(sys_get_temp_dir().'/sf_http-kernel_'.hash('xxh32', __FILE__));
     }
 
     public function testReadsAnEmptyArrayWithReadWhenNothingCachedAtKey()
@@ -54,7 +55,7 @@ class StoreTest extends TestCase
     #[PreserveGlobalState(false)]
     public function testAForkedStoreOnlyCleansUpItsOwnLocks()
     {
-        $observer = new Store(sys_get_temp_dir().'/http_cache');
+        $observer = new Store(sys_get_temp_dir().'/sf_http-kernel_'.hash('xxh32', __FILE__));
         $childRequest = Request::create('/child');
         $this->assertTrue($this->store->lock($this->request));
 
@@ -121,7 +122,7 @@ class StoreTest extends TestCase
 
         $this->assertNull($this->store->lookup($request1));
         $this->assertNull($this->store->lookup($request2));
-        $this->assertSame(['.', '..'], scandir(sys_get_temp_dir().'/http_cache'));
+        $this->assertSame(['.', '..'], scandir(sys_get_temp_dir().'/sf_http-kernel_'.hash('xxh32', __FILE__)));
     }
 
     public function testStoreIsUsableAfterClear()
@@ -146,13 +147,13 @@ class StoreTest extends TestCase
 
         $this->assertFalse($this->store->isLocked($this->request));
         $this->assertFalse($this->store->unlock($this->request));
-        $this->assertTrue((new Store(sys_get_temp_dir().'/http_cache'))->lock($this->request));
+        $this->assertTrue((new Store(sys_get_temp_dir().'/sf_http-kernel_'.hash('xxh32', __FILE__)))->lock($this->request));
     }
 
     public function testClearWhenTheRootDirectoryIsMissing()
     {
-        HttpCacheTestCase::clearDirectory(sys_get_temp_dir().'/http_cache');
-        rmdir(sys_get_temp_dir().'/http_cache');
+        HttpCacheTestCase::clearDirectory(sys_get_temp_dir().'/sf_http-kernel_'.hash('xxh32', __FILE__));
+        rmdir(sys_get_temp_dir().'/sf_http-kernel_'.hash('xxh32', __FILE__));
 
         $this->store->clear();
 
@@ -317,6 +318,29 @@ class StoreTest extends TestCase
         $this->assertNull($this->store->lookup($req2));
     }
 
+    public function testDoesNotStoreResponsesThatVaryOnEverything()
+    {
+        $request = Request::create('/test', 'get', [], [], [], ['HTTP_FOO' => 'Foo']);
+
+        foreach (['*', 'Foo, *', ['Foo', '*']] as $vary) {
+            $key = $this->store->write($request, new Response('test', 200, ['Cache-Control' => 's-maxage=420', 'Vary' => $vary]));
+
+            $this->assertSame([], $this->getStoreMetadata($key));
+            $this->assertNull($this->store->lookup($request));
+        }
+    }
+
+    public function testDoesNotReturnEntriesThatVaryOnEverythingWithLookup()
+    {
+        $key = $this->storeSimpleEntry();
+
+        $entries = $this->getStoreMetadata($key);
+        $entries[0][1]['vary'] = ['*'];
+        file_put_contents($this->getStorePath($key), serialize($entries));
+
+        $this->assertNull($this->store->lookup($this->request));
+    }
+
     public function testStoresMultipleResponsesForEachVaryCombination()
     {
         $req1 = Request::create('/test', 'get', [], [], [], ['HTTP_FOO' => 'Foo', 'HTTP_BAR' => 'Bar']);
@@ -368,6 +392,18 @@ class StoreTest extends TestCase
 
         $this->store->unlock($req);
         $this->assertFalse($this->store->isLocked($req));
+    }
+
+    public function testWriteKeepsTheLockHeldByAnotherStore()
+    {
+        $holder = new Store(sys_get_temp_dir().'/sf_http-kernel_'.hash('xxh32', __FILE__));
+        $this->assertTrue($holder->lock($this->request));
+
+        $this->store->write($this->request, new Response('v1'));
+        $this->assertTrue((new Store(sys_get_temp_dir().'/sf_http-kernel_'.hash('xxh32', __FILE__)))->isLocked($this->request));
+
+        $holder->write($this->request, new Response('v2'));
+        $this->assertSame($this->getStorePath('en'.hash('xxh128', 'v2')), $this->store->lookup($this->request)->headers->get('X-Body-File'));
     }
 
     public function testPurgeHttps()
@@ -571,6 +607,21 @@ class StoreTest extends TestCase
         $this->assertSame($content, $responseLook->getContent());
     }
 
+    public function testMetadataIsReadWithoutInstantiatingObjects()
+    {
+        WakingPayload::reset();
+
+        $key = $this->store->write($this->request, $this->response);
+
+        // the metadata file holds scalars and plain arrays; an attacker who can write to the cache directory must not be able to have an object built out of it
+        file_put_contents($this->getStorePath($key), serialize([[['payload' => new WakingPayload()], []]]));
+
+        $metadata = $this->getStoreMetadata($key);
+
+        $this->assertInstanceOf(\__PHP_Incomplete_Class::class, $metadata[0][0]['payload']);
+        $this->assertFalse(WakingPayload::$awoken);
+    }
+
     protected function storeSimpleEntry($path = null, $headers = [])
     {
         $path ??= '/test';
@@ -623,6 +674,19 @@ class StoreTest extends TestCase
         $this->assertNotNull($this->store->lookup($request1));
         $this->assertNotNull($this->store->lookup($request2));
         $this->assertNotNull($this->store->lookup($request3));
+    }
+
+    public function testQueryMethodCacheKeyIncludesContentType()
+    {
+        $response = new Response('test', 200, ['Cache-Control' => 'max-age=420']);
+
+        $jsonRequest = Request::create('/', 'QUERY', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{"query": "users"}');
+        $formRequest = Request::create('/', 'QUERY', [], [], [], ['CONTENT_TYPE' => 'application/x-www-form-urlencoded'], '{"query": "users"}');
+
+        $this->store->write($formRequest, $response);
+
+        $this->assertNull($this->store->lookup($jsonRequest));
+        $this->assertNotNull($this->store->lookup($formRequest));
     }
 
     public function testQueryMethodCacheKeyDiffersFromGet()

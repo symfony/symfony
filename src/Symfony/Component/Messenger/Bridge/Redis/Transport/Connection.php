@@ -50,7 +50,7 @@ class Connection
         'claim_interval' => 60000, // Interval by which pending/abandoned messages should be checked
         'lazy' => false,
         'auth' => null,
-        'serializer' => 1, // see \Redis::SERIALIZER_PHP,
+        'serializer' => 0, // see \Redis::SERIALIZER_NONE: another serializer makes the extension unserialize every field of the entries it reads
         'sentinel' => null, // String, master to look for (optional, default is NULL meaning Sentinel support is disabled)
         'timeout' => 0.0, // Float, value in seconds (optional, default is 0 meaning unlimited)
         'read_timeout' => 0.0, //  Float, value in seconds (optional, default is 0 meaning unlimited)
@@ -93,6 +93,16 @@ class Connection
         }
 
         $options += self::DEFAULT_OPTIONS;
+
+        if ($options['serializer']) {
+            trigger_deprecation('symfony/redis-messenger', '8.3', 'Setting the "serializer" option of the Redis Messenger transport to another value than 0 (\Redis::SERIALIZER_NONE) is deprecated and will throw in 9.0.');
+        }
+
+        // the receiver reads the entries added with \Redis::SERIALIZER_PHP without it
+        if (1 === $options['serializer']) {
+            $options['serializer'] = 0;
+        }
+
         $host = $options['host'];
         $port = $options['port'];
         $auth = $options['auth'];
@@ -104,13 +114,13 @@ class Connection
             throw new InvalidArgumentException('Redis Sentinel support requires ext-redis>=6.1, or ext-relay.');
         }
 
-        if (null !== $sentinelMaster && $redis instanceof \RedisCluster) {
-            throw new InvalidArgumentException('Cannot configure Redis Sentinel and Redis Cluster instance at the same time.');
+        if (null !== $sentinelMaster && ($redis instanceof \RedisCluster || filter_var($options['cluster'], \FILTER_VALIDATE_BOOL))) {
+            throw new InvalidArgumentException('Cannot configure Redis Sentinel and Redis Cluster at the same time.');
         }
 
         foreach ($options['ssl'] ?? [] as $streamOption => $value) {
             if (\in_array($streamOption, ['allow_self_signed', 'capture_peer_cert', 'capture_peer_cert_chain', 'disable_compression', 'SNI_enabled', 'verify_peer', 'verify_peer_name'], true) && \is_string($value)) {
-                $options['ssl'][$streamOption] = filter_var($value, \FILTER_VALIDATE_BOOL);
+                $options['ssl'][$streamOption] = filter_var($value, \FILTER_VALIDATE_BOOL, \FILTER_NULL_ON_FAILURE) ?? throw new InvalidArgumentException(\sprintf('Option "ssl[%s]" of the Redis Messenger transport must be a boolean.', $streamOption));
             }
         }
 
@@ -229,7 +239,7 @@ class Connection
             throw new InvalidArgumentException('Redis connection failed: '.$redis->getLastError());
         }
 
-        if (($params['dbindex'] ?? false) && !$redis->select($params['dbindex'])) {
+        if ((isset($params['persistent_id']) || $params['dbindex']) && !$redis->select($params['dbindex'])) {
             throw new InvalidArgumentException('Redis connection failed: '.$redis->getLastError());
         }
 
@@ -292,16 +302,16 @@ class Connection
         }
 
         $options['sentinel'] ??= $options['redis_sentinel'] ?? $options['sentinel_master'] ?? null;
-        unset($options['redis_sentinel'], $options['sentinel_master'], $options['cluster']);
+        unset($options['redis_sentinel'], $options['sentinel_master']);
 
         if ($invalidOptions = array_diff(array_keys($options), array_keys(self::DEFAULT_OPTIONS), ['host', 'port'])) {
             throw new LogicException(\sprintf('Invalid option(s) "%s" passed to the Redis Messenger transport.', implode('", "', $invalidOptions)));
         }
         foreach (self::DEFAULT_OPTIONS as $k => $v) {
             $options[$k] = match (\gettype($v)) {
-                'integer' => filter_var($options[$k] ?? $v, \FILTER_VALIDATE_INT),
-                'boolean' => filter_var($options[$k] ?? $v, \FILTER_VALIDATE_BOOL),
-                'double' => filter_var($options[$k] ?? $v, \FILTER_VALIDATE_FLOAT),
+                'integer' => filter_var($options[$k] ?? $v, \FILTER_VALIDATE_INT, \FILTER_NULL_ON_FAILURE) ?? throw new InvalidArgumentException(\sprintf('Option "%s" of the Redis Messenger transport must be an integer.', $k)),
+                'boolean' => filter_var($options[$k] ?? $v, \FILTER_VALIDATE_BOOL, \FILTER_NULL_ON_FAILURE) ?? throw new InvalidArgumentException(\sprintf('Option "%s" of the Redis Messenger transport must be a boolean.', $k)),
+                'double' => filter_var($options[$k] ?? $v, \FILTER_VALIDATE_FLOAT, \FILTER_NULL_ON_FAILURE) ?? throw new InvalidArgumentException(\sprintf('Option "%s" of the Redis Messenger transport must be a number.', $k)),
                 default => $options[$k] ?? $v,
             };
         }
@@ -328,6 +338,9 @@ class Connection
                     throw new InvalidArgumentException('Invalid Redis DSN: query parameter "host" must be an array.');
                 }
                 foreach ($hosts as $host => $parameters) {
+                    if (\is_int($host)) {
+                        throw new InvalidArgumentException('Invalid Redis DSN: query parameter "host" must list hosts as keys, like "host[hostname:port]".');
+                    }
                     if (\is_string($parameters)) {
                         parse_str($parameters, $parameters);
                     }
@@ -472,20 +485,30 @@ class Connection
 
         $messages = [];
 
-        while (\count($messages) < $fetchSize && null !== $message = $this->getPendingMessage()) {
-            $messages[] = $message;
-        }
-
-        if (\count($messages) < $fetchSize && null === $this->lastPendingMessageId && $this->nextClaim <= microtime(true)) {
-            $this->claimOldPendingMessages();
-
+        try {
             while (\count($messages) < $fetchSize && null !== $message = $this->getPendingMessage()) {
                 $messages[] = $message;
             }
-        }
 
-        if (\count($messages) < $fetchSize) {
-            $messages = [...$messages, ...$this->getNewMessages($fetchSize - \count($messages))];
+            if (\count($messages) < $fetchSize && null === $this->lastPendingMessageId && $this->nextClaim <= microtime(true)) {
+                $this->claimOldPendingMessages();
+
+                while (\count($messages) < $fetchSize && null !== $message = $this->getPendingMessage()) {
+                    $messages[] = $message;
+                }
+            }
+
+            if (\count($messages) < $fetchSize) {
+                $messages = [...$messages, ...$this->getNewMessages($fetchSize - \count($messages))];
+            }
+        } catch (TransportException $e) {
+            // a failed command may still have delivered messages, and the ones read so far are not returned: read the pending messages again
+            foreach ($messages as $message) {
+                unset($this->inflightIds[$message['id']]);
+            }
+            $this->lastPendingMessageId = '0';
+
+            throw $e;
         }
 
         return $messages ?: (isset($delayedMessagesFailure) ? throw $delayedMessagesFailure : null);
@@ -657,6 +680,9 @@ class Connection
             }
         } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
             $this->redis = null;
+            // the message stays pending: read it again with the other pending messages, like after a failed get()
+            unset($this->inflightIds[$id]);
+            $this->lastPendingMessageId = '0';
 
             throw new TransportException($e->getMessage(), 0, $e);
         }
@@ -824,8 +850,8 @@ class Connection
      */
     public function keepalive(string $id, ?int $seconds = null): void
     {
-        if (null !== $seconds && $this->redeliverTimeout < $seconds) {
-            throw new TransportException(\sprintf('Redis redeliver_timeout (%ds) cannot be smaller than the keepalive interval (%ds).', $this->redeliverTimeout, $seconds));
+        if (null !== $seconds && $this->redeliverTimeout < $seconds * 1000) {
+            throw new TransportException(\sprintf('Redis redeliver_timeout (%ds) cannot be smaller than the keepalive interval (%ds).', $this->redeliverTimeout / 1000, $seconds));
         }
 
         try {
@@ -1019,6 +1045,8 @@ class Connection
     public function close(): void
     {
         $this->redis = null;
+        $this->lastPendingMessageId = '0';
+        $this->inflightIds = [];
     }
 
     /**

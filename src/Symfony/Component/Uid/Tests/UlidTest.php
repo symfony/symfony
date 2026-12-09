@@ -13,6 +13,7 @@ namespace Symfony\Component\Uid\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Exception\InvalidArgumentException;
@@ -40,6 +41,21 @@ class UlidTest extends TestCase
         $c = base_convert(strtr(substr($c, -6), 'ABCDEFGHJKMNPQRSTVWXYZ', 'abcdefghijklmnopqrstuv'), 32, 10);
         $this->assertSame(1, $b - $a);
         $this->assertSame(1, $c - $b);
+    }
+
+    #[RunInSeparateProcess]
+    public function testGenerateWithTimestampOverflow()
+    {
+        $time = \DateTimeImmutable::createFromFormat('U.u', '281474976710.655000');
+        $uid = Ulid::generate($time);
+
+        $this->assertTrue(Ulid::isValid($uid));
+        $this->assertSame('281474976710655', Ulid::fromString($uid)->getDateTime()->format('Uv'));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The timestamp must fit in 48 bits.');
+
+        Ulid::generate(\DateTimeImmutable::createFromFormat('U.u', '281474976710.656000'));
     }
 
     public function testWithInvalidUlid()

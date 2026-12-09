@@ -56,6 +56,24 @@ class TraceableWorkflowTest extends TestCase
         $this->assertSame($returnValue, $calls[0]['return']);
     }
 
+    public function testApplyPassesTheContextToGetMarking()
+    {
+        $subject = new \stdClass();
+        $context = ['foo' => 'bar'];
+        $marking = new Marking();
+
+        $this->innerWorkflow->expects($this->once())
+            ->method('getMarking')
+            ->with($subject, $context)
+            ->willReturn($marking);
+        $this->innerWorkflow->expects($this->once())
+            ->method('apply')
+            ->with($subject, 'foo', $context)
+            ->willReturn($marking);
+
+        $this->assertSame($marking, $this->traceableWorkflow->apply($subject, 'foo', $context));
+    }
+
     public function testCallsInnerCatchesException()
     {
         $exception = new \Exception('foo');

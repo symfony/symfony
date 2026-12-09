@@ -13,21 +13,28 @@ namespace Symfony\Component\Messenger\Transport\Serialization;
 
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
+use Symfony\Component\Messenger\Stamp\ErrorDetailsStamp;
 use Symfony\Component\Messenger\Stamp\NonSendableStampInterface;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
+use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 
 /**
  * Exchanges messages with another application: sends no stamps, and ignores the stamps of the messages it receives.
  *
  * Stamp header mappers can still send some stamps. A mapper writes these stamps as plain headers, and reads them back from the headers it receives.
- * The messages sent back for retries or to a failure transport keep their stamps, so that their retries are counted.
+ * The messages sent back for retries or to a failure transport keep only the stamps that count their retries and describe their failure.
  * Decorate Serializer: this class handles the "X-Message-Stamp-*" headers it writes, while PhpSerializer keeps the stamps in the body.
  * Combine with #[AsMessage(serializedTypeName: ...)] so that both applications agree on the type of the message.
  */
 final class InteropSerializer implements SerializerInterface, MessageTypeAwareSerializerInterface
 {
     private const STAMP_HEADER_PREFIX = 'X-Message-Stamp-';
+    private const RETRY_STAMP_HEADERS = [
+        self::STAMP_HEADER_PREFIX.RedeliveryStamp::class => true,
+        self::STAMP_HEADER_PREFIX.ErrorDetailsStamp::class => true,
+        self::STAMP_HEADER_PREFIX.SentToFailureTransportStamp::class => true,
+    ];
 
     /**
      * @param string|(\Closure(array{body: string, headers?: array<string, string>}): ?string)|null $messageType        The type of the messages that have no "type" header, or a closure that tells it from their encoded envelope without decoding the body into objects
@@ -45,11 +52,12 @@ final class InteropSerializer implements SerializerInterface, MessageTypeAwareSe
         $headers = \is_array($encodedEnvelope['headers'] ?? null) ? $encodedEnvelope['headers'] : [];
         $encodedEnvelope = $this->withMessageType($encodedEnvelope, $isTypeUnknown);
 
-        // encode() keeps the stamps only for retries and failure transports, which always add a RedeliveryStamp
+        // encode() sends stamps only for retries and failure transports, which always add a RedeliveryStamp.
+        // The sender of a message can write the same headers, so only the stamps that retries need are read.
         $isRetry = isset($headers[self::STAMP_HEADER_PREFIX.RedeliveryStamp::class]);
 
         foreach ($headers as $name => $value) {
-            if (str_starts_with($name, self::STAMP_HEADER_PREFIX) && (!$isRetry || !class_exists(substr($name, \strlen(self::STAMP_HEADER_PREFIX))))) {
+            if (str_starts_with($name, self::STAMP_HEADER_PREFIX) && (!$isRetry || !isset(self::RETRY_STAMP_HEADERS[$name]))) {
                 unset($encodedEnvelope['headers'][$name]);
             }
         }
@@ -75,6 +83,12 @@ final class InteropSerializer implements SerializerInterface, MessageTypeAwareSe
             $envelope = $envelope->with(...$stamps);
         }
 
+        // a negative retry count from the sender would make the message retryable again and again, without any delay
+        $redeliveryStamps = $envelope->all(RedeliveryStamp::class);
+        if ($redeliveryStamps !== $retries = array_filter($redeliveryStamps, static fn (RedeliveryStamp $stamp) => 0 <= $stamp->getRetryCount())) {
+            $envelope = $envelope->withoutAll(RedeliveryStamp::class)->with(...$retries);
+        }
+
         return $envelope;
     }
 
@@ -88,14 +102,12 @@ final class InteropSerializer implements SerializerInterface, MessageTypeAwareSe
             $encoded['headers'] = ($encoded['headers'] ?? []) + $mapper->toHeaders($sendable);
         }
 
-        // retries and failure transports send a received message back with a RedeliveryStamp and need its stamps to count retries,
-        // while a received message relayed elsewhere, by an outbox or a scheduler, has none
-        if ($envelope->last(ReceivedStamp::class) && $envelope->last(RedeliveryStamp::class)) {
-            return $encoded;
-        }
+        // retries and failure transports send a received message back with a RedeliveryStamp and need the stamps that count its retries.
+        // A received message relayed elsewhere, by an outbox or a scheduler, has no RedeliveryStamp.
+        $isRetry = $envelope->last(ReceivedStamp::class) && $envelope->last(RedeliveryStamp::class);
 
         foreach ($encoded['headers'] ?? [] as $name => $value) {
-            if (str_starts_with($name, self::STAMP_HEADER_PREFIX)) {
+            if (str_starts_with($name, self::STAMP_HEADER_PREFIX) && (!$isRetry || !isset(self::RETRY_STAMP_HEADERS[$name]))) {
                 unset($encoded['headers'][$name]);
             }
         }

@@ -37,19 +37,28 @@ final class CompoundLimiter implements LimiterInterface
     public function consume(int $tokens = 1): RateLimit
     {
         $minimalRateLimit = null;
+        $resetAt = null;
         foreach ($this->limiters as $limiter) {
             $rateLimit = $limiter->consume($tokens);
 
+            // the latest reset time is when all the consulted limiters are back to their full capacity
+            $resetAt = max($resetAt, $rateLimit->getResetAt());
+
             if (!$rateLimit->isAccepted()) {
-                return $rateLimit;
+                $minimalRateLimit = $rateLimit;
+                break;
             }
 
-            if (null === $minimalRateLimit || $rateLimit->getRemainingTokens() < $minimalRateLimit->getRemainingTokens()) {
+            if (null === $minimalRateLimit || self::isMoreRestrictive($rateLimit, $minimalRateLimit)) {
                 $minimalRateLimit = $rateLimit;
             }
         }
 
-        return $minimalRateLimit;
+        if ($resetAt == $minimalRateLimit->getResetAt()) {
+            return $minimalRateLimit;
+        }
+
+        return new RateLimit($minimalRateLimit->getRemainingTokens(), $minimalRateLimit->getRetryAfter(), $minimalRateLimit->isAccepted(), $minimalRateLimit->getLimit(), $resetAt);
     }
 
     public function reset(): void
@@ -57,5 +66,23 @@ final class CompoundLimiter implements LimiterInterface
         foreach ($this->limiters as $limiter) {
             $limiter->reset();
         }
+    }
+
+    private static function isMoreRestrictive(RateLimit $rateLimit, RateLimit $minimalRateLimit): bool
+    {
+        if ($rateLimit->isAccepted() !== $minimalRateLimit->isAccepted()) {
+            return !$rateLimit->isAccepted();
+        }
+
+        // the latest retry-after is when all the refusing limiters accept the hit again
+        if (!$rateLimit->isAccepted() && $rateLimit->getRetryAfter() != $minimalRateLimit->getRetryAfter()) {
+            return $rateLimit->getRetryAfter() > $minimalRateLimit->getRetryAfter();
+        }
+
+        if ($rateLimit->getRemainingTokens() !== $minimalRateLimit->getRemainingTokens()) {
+            return $rateLimit->getRemainingTokens() < $minimalRateLimit->getRemainingTokens();
+        }
+
+        return $rateLimit->getRetryAfter() > $minimalRateLimit->getRetryAfter();
     }
 }

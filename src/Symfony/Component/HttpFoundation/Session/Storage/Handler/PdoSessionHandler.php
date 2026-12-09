@@ -213,8 +213,8 @@ class PdoSessionHandler extends AbstractSessionHandler implements ClearableSessi
                 $editor
                     ->addColumn(Column::editor()->setUnquotedName($this->idCol)->setTypeName(Types::BINARY)->setLength(128)->setNotNull(true)->create())
                     ->addColumn(Column::editor()->setUnquotedName($this->dataCol)->setTypeName(Types::BLOB)->setNotNull(true)->create())
-                    ->addColumn(Column::editor()->setUnquotedName($this->lifetimeCol)->setTypeName(Types::INTEGER)->setUnsigned(true)->setNotNull(true)->create())
-                    ->addColumn(Column::editor()->setUnquotedName($this->timeCol)->setTypeName(Types::INTEGER)->setUnsigned(true)->setNotNull(true)->create())
+                    ->addColumn(Column::editor()->setUnquotedName($this->lifetimeCol)->setTypeName(Types::BIGINT)->setUnsigned(true)->setNotNull(true)->create())
+                    ->addColumn(Column::editor()->setUnquotedName($this->timeCol)->setTypeName(Types::BIGINT)->setUnsigned(true)->setNotNull(true)->create())
                     ->setOptions(['engine' => 'InnoDB']);
                 break;
             case 'sqlite':
@@ -228,8 +228,8 @@ class PdoSessionHandler extends AbstractSessionHandler implements ClearableSessi
                 $editor
                     ->addColumn(Column::editor()->setUnquotedName($this->idCol)->setTypeName(Types::STRING)->setLength(128)->setNotNull(true)->create())
                     ->addColumn(Column::editor()->setUnquotedName($this->dataCol)->setTypeName(Types::BINARY)->setNotNull(true)->create())
-                    ->addColumn(Column::editor()->setUnquotedName($this->lifetimeCol)->setTypeName(Types::INTEGER)->setNotNull(true)->create())
-                    ->addColumn(Column::editor()->setUnquotedName($this->timeCol)->setTypeName(Types::INTEGER)->setNotNull(true)->create());
+                    ->addColumn(Column::editor()->setUnquotedName($this->lifetimeCol)->setTypeName(Types::BIGINT)->setNotNull(true)->create())
+                    ->addColumn(Column::editor()->setUnquotedName($this->timeCol)->setTypeName(Types::BIGINT)->setNotNull(true)->create());
                 break;
             case 'oci':
                 $editor
@@ -242,8 +242,8 @@ class PdoSessionHandler extends AbstractSessionHandler implements ClearableSessi
                 $editor
                     ->addColumn(Column::editor()->setUnquotedName($this->idCol)->setTypeName(Types::STRING)->setLength(128)->setNotNull(true)->create())
                     ->addColumn(Column::editor()->setUnquotedName($this->dataCol)->setTypeName(Types::BLOB)->setNotNull(true)->create())
-                    ->addColumn(Column::editor()->setUnquotedName($this->lifetimeCol)->setTypeName(Types::INTEGER)->setUnsigned(true)->setNotNull(true)->create())
-                    ->addColumn(Column::editor()->setUnquotedName($this->timeCol)->setTypeName(Types::INTEGER)->setUnsigned(true)->setNotNull(true)->create());
+                    ->addColumn(Column::editor()->setUnquotedName($this->lifetimeCol)->setTypeName(Types::BIGINT)->setUnsigned(true)->setNotNull(true)->create())
+                    ->addColumn(Column::editor()->setUnquotedName($this->timeCol)->setTypeName(Types::BIGINT)->setUnsigned(true)->setNotNull(true)->create());
                 break;
             default:
                 throw new \DomainException(\sprintf('Creating the session table is currently not implemented for PDO driver "%s".', $this->driver));
@@ -264,8 +264,8 @@ class PdoSessionHandler extends AbstractSessionHandler implements ClearableSessi
             case 'mysql':
                 $table->addColumn($this->idCol, Types::BINARY, ['length' => 128, 'notnull' => true]);
                 $table->addColumn($this->dataCol, Types::BLOB, ['notnull' => true]);
-                $table->addColumn($this->lifetimeCol, Types::INTEGER, ['unsigned' => true, 'notnull' => true]);
-                $table->addColumn($this->timeCol, Types::INTEGER, ['unsigned' => true, 'notnull' => true]);
+                $table->addColumn($this->lifetimeCol, Types::BIGINT, ['unsigned' => true, 'notnull' => true]);
+                $table->addColumn($this->timeCol, Types::BIGINT, ['unsigned' => true, 'notnull' => true]);
                 $table->addOption('engine', 'InnoDB');
                 break;
             case 'sqlite':
@@ -277,8 +277,8 @@ class PdoSessionHandler extends AbstractSessionHandler implements ClearableSessi
             case 'pgsql':
                 $table->addColumn($this->idCol, Types::STRING, ['length' => 128, 'notnull' => true]);
                 $table->addColumn($this->dataCol, Types::BINARY, ['notnull' => true]);
-                $table->addColumn($this->lifetimeCol, Types::INTEGER, ['notnull' => true]);
-                $table->addColumn($this->timeCol, Types::INTEGER, ['notnull' => true]);
+                $table->addColumn($this->lifetimeCol, Types::BIGINT, ['notnull' => true]);
+                $table->addColumn($this->timeCol, Types::BIGINT, ['notnull' => true]);
                 break;
             case 'oci':
                 $table->addColumn($this->idCol, Types::STRING, ['length' => 128, 'notnull' => true]);
@@ -289,8 +289,8 @@ class PdoSessionHandler extends AbstractSessionHandler implements ClearableSessi
             case 'sqlsrv':
                 $table->addColumn($this->idCol, Types::STRING, ['length' => 128, 'notnull' => true]);
                 $table->addColumn($this->dataCol, Types::BLOB, ['notnull' => true]);
-                $table->addColumn($this->lifetimeCol, Types::INTEGER, ['unsigned' => true, 'notnull' => true]);
-                $table->addColumn($this->timeCol, Types::INTEGER, ['unsigned' => true, 'notnull' => true]);
+                $table->addColumn($this->lifetimeCol, Types::BIGINT, ['unsigned' => true, 'notnull' => true]);
+                $table->addColumn($this->timeCol, Types::BIGINT, ['unsigned' => true, 'notnull' => true]);
                 break;
             default:
                 throw new \DomainException(\sprintf('Creating the session table is currently not implemented for PDO driver "%s".', $this->driver));
@@ -322,11 +322,11 @@ class PdoSessionHandler extends AbstractSessionHandler implements ClearableSessi
             // - trailing space removal
             // - case-insensitivity
             // - language processing like é == e
-            'mysql' => "CREATE TABLE $this->table ($this->idCol VARBINARY(128) NOT NULL PRIMARY KEY, $this->dataCol BLOB NOT NULL, $this->lifetimeCol INTEGER UNSIGNED NOT NULL, $this->timeCol INTEGER UNSIGNED NOT NULL) ENGINE = InnoDB",
+            'mysql' => "CREATE TABLE $this->table ($this->idCol VARBINARY(128) NOT NULL PRIMARY KEY, $this->dataCol BLOB NOT NULL, $this->lifetimeCol BIGINT UNSIGNED NOT NULL, $this->timeCol BIGINT UNSIGNED NOT NULL) ENGINE = InnoDB",
             'sqlite' => "CREATE TABLE $this->table ($this->idCol TEXT NOT NULL PRIMARY KEY, $this->dataCol BLOB NOT NULL, $this->lifetimeCol INTEGER NOT NULL, $this->timeCol INTEGER NOT NULL)",
-            'pgsql' => "CREATE TABLE $this->table ($this->idCol VARCHAR(128) NOT NULL PRIMARY KEY, $this->dataCol BYTEA NOT NULL, $this->lifetimeCol INTEGER NOT NULL, $this->timeCol INTEGER NOT NULL)",
+            'pgsql' => "CREATE TABLE $this->table ($this->idCol VARCHAR(128) NOT NULL PRIMARY KEY, $this->dataCol BYTEA NOT NULL, $this->lifetimeCol BIGINT NOT NULL, $this->timeCol BIGINT NOT NULL)",
             'oci' => "CREATE TABLE $this->table ($this->idCol VARCHAR2(128) NOT NULL PRIMARY KEY, $this->dataCol BLOB NOT NULL, $this->lifetimeCol INTEGER NOT NULL, $this->timeCol INTEGER NOT NULL)",
-            'sqlsrv' => "CREATE TABLE $this->table ($this->idCol VARCHAR(128) NOT NULL PRIMARY KEY, $this->dataCol VARBINARY(MAX) NOT NULL, $this->lifetimeCol INTEGER NOT NULL, $this->timeCol INTEGER NOT NULL)",
+            'sqlsrv' => "CREATE TABLE $this->table ($this->idCol VARCHAR(128) NOT NULL PRIMARY KEY, $this->dataCol VARBINARY(MAX) NOT NULL, $this->lifetimeCol BIGINT NOT NULL, $this->timeCol BIGINT NOT NULL)",
             default => throw new \DomainException(\sprintf('Creating the session table is currently not implemented for PDO driver "%s".', $this->driver)),
         };
 

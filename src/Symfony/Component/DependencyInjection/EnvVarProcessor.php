@@ -109,6 +109,10 @@ class EnvVarProcessor implements EnvVarProcessorInterface, ResetInterface
                 throw new RuntimeException(\sprintf('"%s" is not a "%s".', $backedEnumClassName, \BackedEnum::class));
             }
 
+            if (\is_string($backedEnumValue) && !is_numeric($backedEnumValue) && 'int' === (new \ReflectionEnum($backedEnumClassName))->getBackingType()->getName()) {
+                throw new RuntimeException(\sprintf('Enum value "%s" is not backed by "%s".', $backedEnumValue, $backedEnumClassName));
+            }
+
             return $backedEnumClassName::tryFrom($backedEnumValue) ?? throw new RuntimeException(\sprintf('Enum value "%s" is not backed by "%s".', $backedEnumValue, $backedEnumClassName));
         }
 
@@ -171,10 +175,13 @@ class EnvVarProcessor implements EnvVarProcessorInterface, ResetInterface
             $prefix = 'string';
         }
 
+        // web servers pass request headers as HTTP_* vars, which some SAPIs also expose in $_ENV and getenv()
+        $isHttpName = str_starts_with($name, 'HTTP_');
+
         if (false !== $i || 'string' !== $prefix) {
             $env = $getEnv($name);
-        } elseif ('' === ($env = $_ENV[$name] ?? (str_starts_with($name, 'HTTP_') ? null : ($_SERVER[$name] ?? null)))
-            || (false !== $env && false === $env ??= getenv($name) ?? false) // null is a possible value because of thread safety issues
+        } elseif ('' === ($env = $isHttpName ? (self::isLoadedByDotenv($name) ? $_ENV[$name] ?? null : null) : ($_ENV[$name] ?? $_SERVER[$name] ?? null))
+            || (false !== $env && false === $env ??= getenv($name, $isHttpName) ?? false) // null is a possible value because of thread safety issues
         ) {
             foreach ($this->loadedVars as $i => $vars) {
                 if (false === $env = $vars[$name] ?? $env) {
@@ -341,7 +348,11 @@ class EnvVarProcessor implements EnvVarProcessorInterface, ResetInterface
         }
 
         if ('query_string' === $prefix) {
-            $queryString = parse_url($env, \PHP_URL_QUERY) ?: (parse_url($env, \PHP_URL_SCHEME) ? '' : $env);
+            $queryString = parse_url($env, \PHP_URL_QUERY);
+            if (null === $queryString || false === $queryString) {
+                $queryString = parse_url($env, \PHP_URL_SCHEME) ? '' : $env;
+            }
+
             parse_str($queryString, $result);
 
             return $result;
@@ -401,7 +412,8 @@ class EnvVarProcessor implements EnvVarProcessorInterface, ResetInterface
             return false;
         }
 
-        if (null !== ($_ENV[$name] ?? (str_starts_with($name, 'HTTP_') ? null : ($_SERVER[$name] ?? null))) || false !== getenv($name)) {
+        $isHttpName = str_starts_with($name, 'HTTP_');
+        if (null !== ($isHttpName ? (self::isLoadedByDotenv($name) ? $_ENV[$name] ?? null : null) : ($_ENV[$name] ?? $_SERVER[$name] ?? null)) || false !== getenv($name, $isHttpName)) {
             return false;
         }
 
@@ -416,5 +428,10 @@ class EnvVarProcessor implements EnvVarProcessorInterface, ResetInterface
         }
 
         return !$this->container->hasParameter("env($name)");
+    }
+
+    private static function isLoadedByDotenv(string $name): bool
+    {
+        return \in_array($name, explode(',', $_SERVER['SYMFONY_DOTENV_VARS'] ?? $_ENV['SYMFONY_DOTENV_VARS'] ?? ''), true);
     }
 }

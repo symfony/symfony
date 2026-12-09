@@ -30,11 +30,30 @@ class PeriodicalTriggerTest extends TestCase
 
         $this->assertSame('2922-02-23 13:34:00+01:00', $trigger->getNextRunDate($run)->format('Y-m-d H:i:sP'));
 
-        if ($optimizable) {
-            // test that we are using the fast algorithm for short period of time
-            $p = new \ReflectionProperty($trigger, 'intervalInSeconds');
-            $this->assertNotSame(0, $p->getValue($trigger));
-        }
+        // test that we are using the fast algorithm for short period of time
+        $p = new \ReflectionProperty($trigger, 'intervalInSeconds');
+        $this->assertSame($optimizable, 0.0 !== $p->getValue($trigger));
+    }
+
+    public function testIsoIntervalWithDaysOrMonthsFollowsTheCalendar()
+    {
+        $from = new \DateTimeImmutable('2026-03-28 09:00:00', new \DateTimeZone('Europe/Paris'));
+        $this->assertSame('2026-03-29 09:00:00+02:00', (new PeriodicalTrigger('P1D', $from))->getNextRunDate($from)->format('Y-m-d H:i:sP'));
+
+        $from = new \DateTimeImmutable('2026-02-01 09:00:00', new \DateTimeZone('Europe/Paris'));
+        $this->assertSame('2026-03-01 09:00:00+01:00', (new PeriodicalTrigger('P1M', $from))->getNextRunDate($from)->format('Y-m-d H:i:sP'));
+    }
+
+    public function testMultiUnitIntervalDoesNotDriftAcrossDstChange()
+    {
+        $from = new \DateTimeImmutable('2026-10-25 00:00:00', new \DateTimeZone('Europe/Paris'));
+        $trigger = new PeriodicalTrigger('1 hour 30 minutes', $from);
+
+        $run = $trigger->getNextRunDate($from);
+        $this->assertSame('2026-10-25 01:30:00+02:00', $run->format('Y-m-d H:i:sP'));
+
+        $run = $trigger->getNextRunDate($run);
+        $this->assertSame('2026-10-25 02:00:00+01:00', $run->format('Y-m-d H:i:sP'));
     }
 
     public static function provideForConstructor(): iterable
@@ -52,6 +71,7 @@ class PeriodicalTriggerTest extends TestCase
         yield [new PeriodicalTrigger('24hours', $from, $until)];
         yield [new PeriodicalTrigger('1440minutes', $from, $until)];
         yield [new PeriodicalTrigger('86400seconds', $from, $until)];
+        yield [new PeriodicalTrigger('23 hours 59 minutes 60 seconds', $from, $until)];
         yield [new PeriodicalTrigger('P1D', $from, $until), false];
         yield [new PeriodicalTrigger('PT24H', $from, $until)];
         yield [new PeriodicalTrigger('PT1440M', $from, $until)];
@@ -77,6 +97,8 @@ class PeriodicalTriggerTest extends TestCase
         yield [-3600, 'The "$interval" argument must be greater than zero.'];
         yield ['0', 'The "$interval" argument must be greater than zero.'];
         yield [0, 'The "$interval" argument must be greater than zero.'];
+        yield [\NAN, 'The "$interval" argument must be greater than zero.'];
+        yield [\INF, 'The "$interval" argument must be greater than zero.'];
         yield ['PT0S', 'The "$interval" argument must be greater than zero.'];
         yield ['P0D', 'The "$interval" argument must be greater than zero.'];
         yield ['0 seconds', 'The "$interval" argument must be greater than zero.'];
@@ -97,6 +119,7 @@ class PeriodicalTriggerTest extends TestCase
         yield ['every 20 seconds', new PeriodicalTrigger(20, $from, $until)];
         yield ['every 20 seconds', new PeriodicalTrigger('20', $from, $until)];
         yield ['every 2 seconds (PT2S)', new PeriodicalTrigger('PT2S', $from, $until)];
+        yield ['every P1D', new PeriodicalTrigger('P1D', $from, $until)];
         yield ['every 20 seconds', new PeriodicalTrigger('20 seconds', $from, $until)];
         yield ['every 4 minutes 20 seconds', new PeriodicalTrigger('4 minutes 20 seconds', $from, $until)];
         yield ['every 2 hours', new PeriodicalTrigger('2 hours', $from, $until)];
@@ -273,6 +296,22 @@ class PeriodicalTriggerTest extends TestCase
             new \DateTimeImmutable('2020-02-20T03:00:00Z'),
             null,
         ];
+    }
+
+    public function testFloatInterval()
+    {
+        $from = new \DateTimeImmutable('2026-11-09 10:00:00', new \DateTimeZone('UTC'));
+
+        $trigger = new PeriodicalTrigger(1.5, $from);
+        $this->assertSame('every 1.5 seconds', (string) $trigger);
+        $this->assertSame('10:00:01.500000', $trigger->getNextRunDate($from)->format('H:i:s.u'));
+
+        $trigger = new PeriodicalTrigger(0.1, $from);
+        $run = $from;
+        for ($i = 0; $i < 10; ++$i) {
+            $run = $trigger->getNextRunDate($run);
+        }
+        $this->assertSame('10:00:01.000000', $run->format('H:i:s.u'));
     }
 
     private static function createTrigger(string|int|\DateInterval $interval): PeriodicalTrigger

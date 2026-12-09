@@ -49,6 +49,7 @@ use Symfony\Component\JsonSchema\Tests\Fixtures\FailingPropertySchemaProvider;
 use Symfony\Component\JsonSchema\Tests\Fixtures\FallbackClassSchemaResolver;
 use Symfony\Component\JsonSchema\Tests\Fixtures\FixedPropertySchemaProvider;
 use Symfony\Component\JsonSchema\Tests\Fixtures\FixedSchemaPropertySchemaEnricher;
+use Symfony\Component\JsonSchema\Tests\Fixtures\GroupedPathArticle;
 use Symfony\Component\JsonSchema\Tests\Fixtures\GroupedProduct;
 use Symfony\Component\JsonSchema\Tests\Fixtures\IdentifierDefinitionProcessor;
 use Symfony\Component\JsonSchema\Tests\Fixtures\Inventory;
@@ -58,7 +59,9 @@ use Symfony\Component\JsonSchema\Tests\Fixtures\ListOfClassSchemaResolver;
 use Symfony\Component\JsonSchema\Tests\Fixtures\MarkingPropertySchemaEnricher;
 use Symfony\Component\JsonSchema\Tests\Fixtures\NativeObjectProperties;
 use Symfony\Component\JsonSchema\Tests\Fixtures\NestedAttributesBook;
+use Symfony\Component\JsonSchema\Tests\Fixtures\NestedCompoundItem;
 use Symfony\Component\JsonSchema\Tests\Fixtures\NonSerializableProperties;
+use Symfony\Component\JsonSchema\Tests\Fixtures\NullableConstraints;
 use Symfony\Component\JsonSchema\Tests\Fixtures\NullableUnionChoice;
 use Symfony\Component\JsonSchema\Tests\Fixtures\PrivatelyConstructedSnapshot;
 use Symfony\Component\JsonSchema\Tests\Fixtures\ProductPair;
@@ -68,16 +71,19 @@ use Symfony\Component\JsonSchema\Tests\Fixtures\RecordingDefinitionPolicy;
 use Symfony\Component\JsonSchema\Tests\Fixtures\RecordingDefinitionProcessor;
 use Symfony\Component\JsonSchema\Tests\Fixtures\RecordingNameConverter;
 use Symfony\Component\JsonSchema\Tests\Fixtures\RecordingPropertyListExtractor;
+use Symfony\Component\JsonSchema\Tests\Fixtures\RepeatedConstraints;
 use Symfony\Component\JsonSchema\Tests\Fixtures\ScalarProperties;
 use Symfony\Component\JsonSchema\Tests\Fixtures\SearchTool;
 use Symfony\Component\JsonSchema\Tests\Fixtures\SelfReferencingCategory;
 use Symfony\Component\JsonSchema\Tests\Fixtures\SequencedSignup;
+use Symfony\Component\JsonSchema\Tests\Fixtures\SequentiallyValidatedItem;
 use Symfony\Component\JsonSchema\Tests\Fixtures\SerializerMappedAccount;
 use Symfony\Component\JsonSchema\Tests\Fixtures\ServiceDefaults;
 use Symfony\Component\JsonSchema\Tests\Fixtures\Shape;
 use Symfony\Component\JsonSchema\Tests\Fixtures\Shelf;
 use Symfony\Component\JsonSchema\Tests\Fixtures\StrictInput;
 use Symfony\Component\JsonSchema\Tests\Fixtures\Ticket;
+use Symfony\Component\JsonSchema\Tests\Fixtures\UnboundedDistance;
 use Symfony\Component\JsonSchema\Tests\Fixtures\UnionProperties;
 use Symfony\Component\JsonSchema\Tests\Fixtures\ValidatedRegistration;
 use Symfony\Component\JsonSchema\Tests\Fixtures\Vehicle;
@@ -85,13 +91,37 @@ use Symfony\Component\PropertyInfo\Extractor\PhpDocExtractor;
 use Symfony\Component\PropertyInfo\Extractor\PhpStanExtractor;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
 use Symfony\Component\PropertyInfo\PropertyInfoExtractor;
+use Symfony\Component\Serializer\Attribute\SerializedPath;
 use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\TypeIdentifier;
 use Symfony\Component\Validator\Constraints\GroupSequence;
+use Symfony\Component\Validator\Constraints\Sequentially;
+use Symfony\Component\Validator\Constraints\Valid;
+use Symfony\Component\Validator\Exception\ConstraintDefinitionException;
 
 class SchemaGeneratorTest extends TestCase
 {
+    public function testGenericSpecializationDependsOnTypeInfoMappingSupport()
+    {
+        $generator = SchemaGenerator::create();
+        $raw = Type::object(Fixtures\Generic\Envelope::class);
+        $type = Type::generic($raw, Type::string());
+        $document = new SchemaDocument();
+        $schema = $generator->generate($type, new Configuration(), $document);
+        $supported = method_exists(Type::class, 'map');
+        $name = $supported ? 'Envelope-of.string' : 'Envelope';
+
+        $this->assertSame(['$ref' => '#/$defs/'.$name], $schema->getRoot());
+        $this->assertEquals($supported ? ['type' => 'string'] : new \ArrayObject(), $schema->getDefinitions()[$name]['properties']['data']);
+        $this->assertEquals([$name => $supported ? $type : $raw], $document->getDefinitionTypes());
+
+        $schema = $generator->generate(Type::object(Fixtures\Generic\Inbox::class));
+        $properties = $schema->getDefinitions()['Inbox']['properties'];
+        $this->assertSame(['$ref' => '#/$defs/'.($supported ? 'Envelope-of.string' : 'Envelope')], $properties['message']);
+        $this->assertSame(['$ref' => '#/$defs/'.($supported ? 'Envelope-of.Customer' : 'Envelope')], $properties['customer']);
+    }
+
     #[DataProvider('provideFixtureClasses')]
     public function testGeneratesTheExpectedSchema(string $class)
     {
@@ -133,10 +163,12 @@ class SchemaGeneratorTest extends TestCase
             NativeObjectProperties::class,
             NestedAttributesBook::class,
             NonSerializableProperties::class,
+            NullableConstraints::class,
             NullableUnionChoice::class,
             PrivatelyConstructedSnapshot::class,
             ProductPair::class,
             PublishedArticle::class,
+            RepeatedConstraints::class,
             ScalarProperties::class,
             SelfReferencingCategory::class,
             SequencedSignup::class,
@@ -166,7 +198,7 @@ class SchemaGeneratorTest extends TestCase
     public function testDifferentShapesNamedAlikeThrow()
     {
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('Definition "Shape" already describes class "'.BookWithAuthors::class.'" with a different configuration, it cannot also describe class "'.Author::class.'", "'.ConstantNameDefinitionPolicy::class.'" must return distinct names for distinct shapes.');
+        $this->expectExceptionMessage('Definition "Shape" already describes class "'.BookWithAuthors::class.'" with a different type or configuration, it cannot also describe class "'.Author::class.'", "'.ConstantNameDefinitionPolicy::class.'" must return distinct names for distinct shapes.');
 
         (new SchemaGenerator(self::createReflectionPropertyInfo(), new ConstantNameDefinitionPolicy('Shape')))->generate(Type::object(BookWithAuthors::class));
     }
@@ -233,7 +265,7 @@ class SchemaGeneratorTest extends TestCase
         $generator->generate(Type::object(Author::class), new Configuration(attributes: ['first_name']), $document);
 
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('Definition "Author-first_name" already describes class "'.Author::class.'" with a different configuration');
+        $this->expectExceptionMessage('Definition "Author-first_name" already describes class "'.Author::class.'" with a different type or configuration');
 
         $generator->generate(Type::object(Author::class), new Configuration(attributes: ['first', 'name']), $document);
     }
@@ -316,6 +348,15 @@ class SchemaGeneratorTest extends TestCase
 
         $this->assertSameSchema(['type' => 'object'], $schema->getDefinitions()['Library']['properties']['shelf']);
         $this->assertSame(['Library' => Library::class], $document->getDefinitionClasses());
+    }
+
+    public function testUnionWithAnUnconstrainedMemberLeavesNoDefinitionBehind()
+    {
+        $document = new SchemaDocument();
+
+        $schema = SchemaGenerator::create()->generate(Type::union(Type::object(Author::class), Type::template('T')), new Configuration(), $document);
+
+        $this->assertSame(array_keys($document->getDefinitions()), array_keys($schema->getDefinitions()));
     }
 
     public function testCreateAddsTheGivenExtensions()
@@ -513,6 +554,98 @@ class SchemaGeneratorTest extends TestCase
         ], $schema->getRoot());
     }
 
+    #[DataProvider('provideListShapedArrayShapesWithDistinctSerializedTypes')]
+    public function testListShapedArrayShapePreservesSerializedItemTypes(Type $type, array $items, int $minItems, ?int $maxItems)
+    {
+        $schema = SchemaGenerator::create()->generate($type);
+        $expected = ['type' => 'array', 'items' => $items];
+
+        if ($minItems) {
+            $expected['minItems'] = $minItems;
+        }
+
+        if (null !== $maxItems) {
+            $expected['maxItems'] = $maxItems;
+        }
+
+        $this->assertSameSchema($expected, $schema->getRoot());
+    }
+
+    public static function provideListShapedArrayShapesWithDistinctSerializedTypes(): iterable
+    {
+        $collection = Type::collection(Type::object(\ArrayIterator::class), Type::int());
+        $items = ['anyOf' => [['type' => 'array', 'items' => ['type' => 'integer']], ['type' => 'object']]];
+
+        yield 'collection and object' => [Type::arrayShape([Type::object(), $collection]), $items, 2, 2];
+        yield 'optional collection and object' => [Type::arrayShape([['type' => $collection, 'optional' => true], Type::object()]), $items, 1, 2];
+        yield 'extra collection' => [Type::arrayShape([Type::object()], false, Type::int(), $collection), $items, 1, null];
+        yield 'extra object' => [Type::arrayShape([$collection], false, Type::int(), Type::object()), $items, 1, null];
+        yield 'date and object' => [Type::arrayShape([Type::object(), Type::object(\DateTimeImmutable::class)]), ['anyOf' => [['type' => 'string', 'format' => 'date-time'], ['type' => 'object']]], 2, 2];
+        yield 'object and collection with the same string representation' => [Type::arrayShape([Type::object(\ArrayIterator::class), Type::collection(Type::object(\ArrayIterator::class))]), ['anyOf' => [['$ref' => '#/$defs/ArrayIterator'], ['type' => 'array', 'items' => new \ArrayObject()]]], 2, 2];
+        yield 'only extra items' => [Type::arrayShape([], false, Type::int(), Type::string()), ['type' => 'string'], 0, null];
+    }
+
+    #[DataProvider('provideListShapedArrayShapeItemUnions')]
+    public function testListShapedArrayShapeCombinesItemSchemas(array $types, array $items)
+    {
+        $schema = SchemaGenerator::create()->generate(Type::arrayShape($types));
+
+        $this->assertSameSchema(['type' => 'array', 'items' => $items ?: new \ArrayObject(), 'minItems' => \count($types), 'maxItems' => \count($types)], $schema->getRoot());
+    }
+
+    public static function provideListShapedArrayShapeItemUnions(): iterable
+    {
+        yield 'duplicate types' => [[Type::int(), Type::int()], ['type' => 'integer']];
+        yield 'classes with the same schema' => [[Type::object(\DateTime::class), Type::object(\DateTimeImmutable::class)], ['type' => 'string', 'format' => 'date-time']];
+        yield 'mixed' => [[Type::int(), Type::mixed()], []];
+        yield 'mixed and unrepresentable type' => [[Type::mixed(), Type::builtin(TypeIdentifier::CALLABLE)], []];
+        yield 'unrepresentable type' => [[Type::int(), Type::builtin(TypeIdentifier::CALLABLE)], ['type' => 'integer']];
+        yield 'null only' => [[Type::null()], ['type' => 'null']];
+        yield 'nullable scalar' => [[Type::int(), Type::null()], ['type' => ['integer', 'null']]];
+    }
+
+    #[DataProvider('provideNullableListShapedArrayShapeDialects')]
+    public function testListShapedArrayShapePreservesNullableCollectionItems(Dialect $dialect, array $items)
+    {
+        $type = Type::arrayShape([Type::object(), Type::collection(Type::object(\ArrayIterator::class), Type::int()), Type::null()]);
+        $schema = SchemaGenerator::create()->generate($type, new Configuration($dialect));
+
+        $this->assertSameSchema($items, $schema->getRoot()['items']);
+    }
+
+    public static function provideNullableListShapedArrayShapeDialects(): iterable
+    {
+        $schemas = [['type' => 'array', 'items' => ['type' => 'integer']], ['type' => 'object']];
+
+        yield 'JSON Schema' => [Dialect::jsonSchema202012(), ['anyOf' => [...$schemas, ['type' => 'null']]]];
+        yield 'OpenAPI 3.0' => [Dialect::openApi30(), ['anyOf' => $schemas, 'nullable' => true]];
+        yield 'OpenAPI 3.1' => [Dialect::openApi31(), ['anyOf' => [...$schemas, ['type' => 'null']]]];
+    }
+
+    #[DataProvider('provideListShapedArrayShapeNullableUnionItems')]
+    public function testListShapedArrayShapePreservesNullableUnionItems(Type $type, Dialect $dialect, array $items)
+    {
+        $schema = SchemaGenerator::create()->generate($type, new Configuration($dialect));
+
+        $this->assertSameSchema($items, $schema->getRoot()['items']);
+    }
+
+    public static function provideListShapedArrayShapeNullableUnionItems(): iterable
+    {
+        foreach (['callable' => TypeIdentifier::CALLABLE, 'resource' => TypeIdentifier::RESOURCE] as $unsupported => $identifier) {
+            $type = Type::builtin($identifier);
+
+            foreach (['JSON Schema' => Dialect::jsonSchema202012(), 'OpenAPI 3.0' => Dialect::openApi30(), 'OpenAPI 3.1' => Dialect::openApi31()] as $name => $dialect) {
+                $items = NullSyntax::NullableFlag === $dialect->nullSyntax ? ['type' => 'integer', 'nullable' => true] : ['type' => ['integer', 'null']];
+
+                yield "$name nullable $unsupported entry" => [Type::arrayShape([Type::nullable($type), Type::int()]), $dialect, $items];
+                yield "$name nullable integer entry and $unsupported" => [Type::arrayShape([Type::nullable(Type::int()), $type]), $dialect, $items];
+                yield "$name nullable $unsupported extra items" => [Type::arrayShape([Type::int()], false, Type::int(), Type::nullable($type)), $dialect, $items];
+                yield "$name nullable integer entry and extra $unsupported" => [Type::arrayShape([Type::nullable(Type::int())], false, Type::int(), $type), $dialect, $items];
+            }
+        }
+    }
+
     public function testEmptyArrayShapeBecomesAnEmptyArray()
     {
         $schema = SchemaGenerator::create()->generate(Type::arrayShape([]));
@@ -590,6 +723,32 @@ class SchemaGeneratorTest extends TestCase
         $this->assertSameSchema(['type' => 'string', 'nullable' => true], $scalars['nickname']);
         $this->assertSameSchema(['type' => 'boolean', 'enum' => [true], 'default' => true], $scalars['enabled']);
         $this->assertSameSchema(['allOf' => [['$ref' => '#/components/schemas/Author']], 'nullable' => true], $book['coAuthor']);
+    }
+
+    public function testNotBlankBooleanRejectsFalseWithTheDialectSyntax()
+    {
+        $properties = SchemaGenerator::create()->generate(Type::object(ConstrainedOrder::class), new Configuration(Dialect::openApi30()))->getDefinitions()['ConstrainedOrder']['properties'];
+
+        $this->assertSameSchema(['type' => 'boolean', 'not' => ['enum' => [false]]], $properties['termsAccepted']);
+        $this->assertSameSchema(['type' => 'boolean', 'nullable' => true, 'not' => ['enum' => [false]]], $properties['giftWrapped']);
+    }
+
+    public function testRepeatedBoundsKeepTheTightestWithTheDialectSyntax()
+    {
+        $properties = SchemaGenerator::create()->generate(Type::object(RepeatedConstraints::class), new Configuration(Dialect::openApi30()))->getDefinitions()['RepeatedConstraints']['properties'];
+
+        $this->assertSameSchema(['type' => 'integer', 'default' => 5, 'minimum' => 5, 'maximum' => 20], $properties['quantity']);
+        $this->assertSameSchema(['type' => 'number', 'default' => 50.0, 'minimum' => 10, 'exclusiveMinimum' => true, 'maximum' => 100, 'exclusiveMaximum' => true], $properties['price']);
+        $this->assertSameSchema(['type' => 'integer', 'default' => 1, 'minimum' => 1, 'maximum' => 5, 'exclusiveMaximum' => true], $properties['stars']);
+    }
+
+    public function testRepeatedConstraintsKeepThePatternsOfTheProvidedSchema()
+    {
+        $generator = SchemaGenerator::create(null, [], [new FixedPropertySchemaProvider(RepeatedConstraints::class, 'openingTime', ['type' => 'string', 'pattern' => '^[0-2]', 'allOf' => [['maxLength' => 8]]])]);
+
+        $definition = $generator->generate(Type::object(RepeatedConstraints::class))->getDefinitions()['RepeatedConstraints'];
+
+        $this->assertSameSchema(['type' => 'string', 'pattern' => '^[0-2]', 'allOf' => [['maxLength' => 8], ['pattern' => '^\\d{2}:\\d{2}:\\d{2}$'], ['pattern' => '^(0.*)$']], 'default' => ''], $definition['properties']['openingTime']);
     }
 
     public function testUnsupportedNullSyntaxDropsNullability()
@@ -670,9 +829,9 @@ class SchemaGeneratorTest extends TestCase
         (new SchemaGenerator(self::createReflectionPropertyInfo(), $policy))->generate(Type::object(BookWithAuthors::class));
 
         $this->assertEquals([
-            [BookWithAuthors::class, null],
-            [Author::class, new DefinitionParent(BookWithAuthors::class, 'author', new Configuration())],
-            [Author::class, new DefinitionParent(BookWithAuthors::class, 'coAuthor', new Configuration())],
+            [Type::object(BookWithAuthors::class), null],
+            [Type::object(Author::class), new DefinitionParent(BookWithAuthors::class, 'author', new Configuration())],
+            [Type::object(Author::class), new DefinitionParent(BookWithAuthors::class, 'coAuthor', new Configuration())],
         ], $policy->calls);
     }
 
@@ -684,7 +843,7 @@ class SchemaGeneratorTest extends TestCase
 
         [$authorClass, $authorParent] = $policy->calls[2];
 
-        $this->assertSame(Author::class, $authorClass);
+        $this->assertEquals(Type::object(Author::class), $authorClass);
         $this->assertSame(Shelf::class, $authorParent->class);
         $this->assertSame('topAuthor', $authorParent->property);
         $this->assertSame(Library::class, $authorParent->parent->class);
@@ -712,9 +871,9 @@ class SchemaGeneratorTest extends TestCase
         (new SchemaGenerator(self::createReflectionPropertyInfo(), definitionProcessors: [$processor]))->generate(Type::object(Library::class));
 
         $this->assertEquals([
-            [Author::class, new DefinitionParent(Shelf::class, 'topAuthor', new Configuration(), new DefinitionParent(Library::class, 'shelf', new Configuration()))],
-            [Shelf::class, new DefinitionParent(Library::class, 'shelf', new Configuration())],
-            [Library::class, null],
+            [Type::object(Author::class), new DefinitionParent(Shelf::class, 'topAuthor', new Configuration(), new DefinitionParent(Library::class, 'shelf', new Configuration()))],
+            [Type::object(Shelf::class), new DefinitionParent(Library::class, 'shelf', new Configuration())],
+            [Type::object(Library::class), null],
         ], $processor->calls);
     }
 
@@ -758,11 +917,11 @@ class SchemaGeneratorTest extends TestCase
         (new SchemaGenerator(self::createPhpDocPropertyInfo(), classSchemaResolvers: [$resolver]))->generate(Type::object(BookWithAuthors::class));
 
         $this->assertEquals([
-            [BookWithAuthors::class, null],
-            [Author::class, new DefinitionParent(BookWithAuthors::class, 'author', new Configuration())],
-            [Author::class, new DefinitionParent(BookWithAuthors::class, 'coAuthor', new Configuration())],
-            [Author::class, new DefinitionParent(BookWithAuthors::class, 'reviewers', new Configuration())],
-            [Author::class, new DefinitionParent(BookWithAuthors::class, 'authorsByRole', new Configuration())],
+            [Type::object(BookWithAuthors::class), null],
+            [Type::object(Author::class), new DefinitionParent(BookWithAuthors::class, 'author', new Configuration())],
+            [Type::object(Author::class), new DefinitionParent(BookWithAuthors::class, 'coAuthor', new Configuration())],
+            [Type::object(Author::class), new DefinitionParent(BookWithAuthors::class, 'reviewers', new Configuration())],
+            [Type::object(Author::class), new DefinitionParent(BookWithAuthors::class, 'authorsByRole', new Configuration())],
         ], $resolver->calls);
     }
 
@@ -775,7 +934,7 @@ class SchemaGeneratorTest extends TestCase
 
         [$authorClass, $authorParent] = $resolver->calls[1];
 
-        $this->assertSame(Author::class, $authorClass);
+        $this->assertEquals(Type::object(Author::class), $authorClass);
         $this->assertSame(['name'], $resolver->configs[1]->attributes);
         $this->assertSame($config, $authorParent->config);
     }
@@ -789,7 +948,7 @@ class SchemaGeneratorTest extends TestCase
 
         [$authorClass, $authorParent] = $resolver->calls[2];
 
-        $this->assertSame(Author::class, $authorClass);
+        $this->assertEquals(Type::object(Author::class), $authorClass);
         $this->assertSame(['name'], $resolver->configs[2]->attributes);
         $this->assertSame(['topAuthor' => ['name']], $authorParent->config->attributes);
         $this->assertSame($config, $authorParent->parent->config);
@@ -802,7 +961,7 @@ class SchemaGeneratorTest extends TestCase
 
         (new SchemaGenerator(self::createReflectionPropertyInfo(), new ShortNameDefinitionPolicy(), [$resolver]))->generate(Type::object(Library::class), $config);
 
-        $this->assertSame(Author::class, $resolver->calls[2][0]);
+        $this->assertEquals(Type::object(Author::class), $resolver->calls[2][0]);
         $this->assertNotSame($config, $resolver->configs[2]);
         $this->assertSame(['operation' => 'get_library'], $resolver->configs[2]->context);
     }
@@ -850,7 +1009,7 @@ class SchemaGeneratorTest extends TestCase
         $schema = $generator->generate(Type::object(Library::class));
 
         $this->assertSame(['Library'], array_keys($schema->getDefinitions()));
-        $this->assertEquals([[Library::class, null]], $resolver->calls);
+        $this->assertEquals([[Type::object(Library::class), null]], $resolver->calls);
     }
 
     public function testEnrichersRunOnTheProvidedPropertySchema()
@@ -924,7 +1083,7 @@ class SchemaGeneratorTest extends TestCase
         $schema = SchemaGenerator::create()->generate(Type::object(ValidatedRegistration::class), new Configuration(validationGroups: ['registration:create']));
         $definition = $schema->getDefinitions()['ValidatedRegistration-validation.registration.create'];
 
-        $this->assertSameSchema(['type' => ['string', 'null'], 'minLength' => 1, 'maxLength' => 10], $definition['properties']['invitationCode']);
+        $this->assertSameSchema(['type' => 'string', 'minLength' => 1, 'maxLength' => 10], $definition['properties']['invitationCode']);
         $this->assertSameSchema(['type' => 'string', 'default' => ''], $definition['properties']['username']);
         $this->assertSame(['invitationCode'], $definition['required']);
     }
@@ -934,6 +1093,36 @@ class SchemaGeneratorTest extends TestCase
         $schema = SchemaGenerator::create()->generate(Type::object(ValidatedRegistration::class), new Configuration(validationGroups: new GroupSequence(['registration:create'])));
 
         $this->assertSame(['invitationCode'], $schema->getDefinitions()['ValidatedRegistration-validation.registration.create']['required']);
+    }
+
+    public function testNestedCompoundConstraintsInsideSequentially()
+    {
+        $defaultDefinition = SchemaGenerator::create()->generate(Type::object(NestedCompoundItem::class))->getDefinitions()['NestedCompoundItem'];
+
+        $this->assertSame(['code'], $defaultDefinition['required']);
+        $this->assertSameSchema(['type' => 'string', 'default' => '', 'minLength' => 3, 'maxLength' => 12], $defaultDefinition['properties']['code']);
+
+        $strictDefinition = SchemaGenerator::create()->generate(Type::object(NestedCompoundItem::class), new Configuration(validationGroups: ['strict']))->getDefinitions()['NestedCompoundItem-validation.strict'];
+
+        $this->assertArrayNotHasKey('required', $strictDefinition);
+        $this->assertSameSchema(['type' => 'string', 'default' => '', 'pattern' => '^([a-z]+)$'], $strictDefinition['properties']['code']);
+    }
+
+    public function testSequentiallyWithValidConstraint()
+    {
+        try {
+            new Sequentially([new Valid()]);
+        } catch (ConstraintDefinitionException) {
+            $this->markTestSkipped('Nesting Valid inside Sequentially requires symfony/validator >= 8.2.');
+        }
+
+        $defaultDefinition = SchemaGenerator::create()->generate(Type::object(SequentiallyValidatedItem::class))->getDefinitions()['SequentiallyValidatedItem'];
+
+        $this->assertSame(['author'], $defaultDefinition['required']);
+
+        $strictDefinition = SchemaGenerator::create()->generate(Type::object(SequentiallyValidatedItem::class), new Configuration(validationGroups: ['strict']))->getDefinitions()['SequentiallyValidatedItem-validation.strict'];
+
+        $this->assertSame(['reviewer'], $strictDefinition['required']);
     }
 
     public function testJsonSchemaConstraintAttributeFollowsTheDialect()
@@ -1029,12 +1218,57 @@ class SchemaGeneratorTest extends TestCase
         ], $definition['properties']['meta']);
     }
 
+    public function testDisallowingExtraAttributesClosesTheObjectsOfASerializedPath()
+    {
+        $definition = SchemaGenerator::create()->generate(Type::object(PublishedArticle::class), new Configuration(allowExtraAttributes: false))->getDefinitions()['PublishedArticle-closed'];
+
+        $this->assertFalse($definition['additionalProperties']);
+        $this->assertFalse($definition['properties']['meta']['additionalProperties'] ?? null);
+        $this->assertFalse($definition['properties']['meta']['properties']['author']['additionalProperties'] ?? null);
+    }
+
+    public function testSerializedPathLimitedToGroupsFollowsTheConfiguredGroups()
+    {
+        if (!property_exists(SerializedPath::class, 'groups')) {
+            $this->markTestSkipped('Serialized paths limited to some groups need symfony/serializer 8.2 or higher.');
+        }
+
+        $generator = SchemaGenerator::create();
+        $read = $generator->generate(Type::object(GroupedPathArticle::class), new Configuration(groups: ['article:read']))->getDefinitions()['GroupedPathArticle-article.read'];
+        $list = $generator->generate(Type::object(GroupedPathArticle::class), new Configuration(groups: ['article:list']))->getDefinitions()['GroupedPathArticle-article.list'];
+
+        $this->assertSameSchema(['type' => 'object', 'properties' => ['title' => ['type' => 'string', 'default' => '']]], $read['properties']['meta'] ?? []);
+        $this->assertSame(['title'], array_keys($list['properties']));
+    }
+
     public function testEmptyArrayDefaultsFollowTheType()
     {
         $properties = SchemaGenerator::create()->generate(Type::object(BookWithAuthors::class))->getDefinitions()['BookWithAuthors']['properties'];
 
         $this->assertSame('[]', json_encode($properties['reviewers']['default']));
         $this->assertSame('{}', json_encode($properties['authorsByRole']['default']));
+    }
+
+    public function testDefaultValuesThatCannotBeEncodedAreSkipped()
+    {
+        $generator = SchemaGenerator::create();
+        $parameters = $generator->generateForParameters((new \ReflectionMethod(UnboundedDistance::class, 'search'))->getParameters())->getRoot()['properties'];
+        $properties = $generator->generate(Type::object(UnboundedDistance::class))->getDefinitions()['UnboundedDistance']['properties'];
+        $binary = $generator->generateForParameters((new \ReflectionFunction(static function (string $signature = "\x89PNG") {}))->getParameters())->getRoot()['properties'];
+
+        $this->assertSameSchema(['type' => 'number'], $parameters['maxDistance']);
+        $this->assertSameSchema(['type' => 'number'], $properties['max']);
+        $this->assertSameSchema(['type' => 'number'], $properties['ratio']);
+        $this->assertSameSchema(['type' => 'number'], $properties['min']);
+        $this->assertSameSchema(['type' => 'string'], $binary['signature']);
+    }
+
+    public function testInfiniteBoundsOfConstraintsAreSkipped()
+    {
+        $properties = SchemaGenerator::create()->generate(Type::object(UnboundedDistance::class))->getDefinitions()['UnboundedDistance']['properties'];
+
+        $this->assertSameSchema(['type' => 'number', 'default' => 1.0, 'minimum' => 0], $properties['radius']);
+        $this->assertSameSchema(['type' => 'number', 'default' => 1.0], $properties['offset']);
     }
 
     public function testObjectDefaultValuesOfConstructorArgumentsAreNotInstantiated()

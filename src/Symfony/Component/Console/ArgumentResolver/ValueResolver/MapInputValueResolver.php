@@ -18,6 +18,7 @@ use Symfony\Component\Console\Attribute\Reflection\ReflectionMember;
 use Symfony\Component\Console\Exception\InputValidationFailedException;
 use Symfony\Component\Console\Input\File\InputFileType;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Uid\AbstractUid;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -34,6 +35,7 @@ final class MapInputValueResolver implements ValueResolverInterface
         private readonly ValueResolverInterface $dateTimeResolver,
         private readonly ?ValidatorInterface $validator = null,
         private readonly ?ValueResolverInterface $inputFileResolver = null,
+        private readonly ?ValueResolverInterface $uidResolver = null,
     ) {
     }
 
@@ -71,11 +73,12 @@ final class MapInputValueResolver implements ValueResolverInterface
                 continue;
             }
 
-            $instance->$name = match (true) {
-                $spec instanceof Argument => $this->resolveArgumentSpec($spec, $mapInput->getClass()->getProperty($name), $input),
-                $spec instanceof Option => $this->resolveOptionSpec($spec, $mapInput->getClass()->getProperty($name), $input),
+            $property = $mapInput->getClass()->getProperty($name);
+            $property->setValue($instance, match (true) {
+                $spec instanceof Argument => $this->resolveArgumentSpec($spec, $property, $input),
+                $spec instanceof Option => $this->resolveOptionSpec($spec, $property, $input),
                 $spec instanceof MapInput => $this->resolveMapInput($spec, $input),
-            };
+            });
         }
 
         return $instance;
@@ -118,6 +121,10 @@ final class MapInputValueResolver implements ValueResolverInterface
             return iterator_to_array($this->dateTimeResolver->resolve($property->name, $input, new ReflectionMember($property)))[0] ?? null;
         }
 
+        if ($this->uidResolver && is_subclass_of($argument->typeName, AbstractUid::class)) {
+            return iterator_to_array($this->uidResolver->resolve($property->name, $input, new ReflectionMember($property)))[0] ?? null;
+        }
+
         return iterator_to_array($this->builtinTypeResolver->resolve($property->name, $input, new ReflectionMember($property)))[0] ?? null;
     }
 
@@ -135,6 +142,10 @@ final class MapInputValueResolver implements ValueResolverInterface
 
         if (is_a($option->typeName, \DateTimeInterface::class, true)) {
             return iterator_to_array($this->dateTimeResolver->resolve($property->name, $input, new ReflectionMember($property)))[0] ?? null;
+        }
+
+        if ($this->uidResolver && is_subclass_of($option->typeName, AbstractUid::class)) {
+            return iterator_to_array($this->uidResolver->resolve($property->name, $input, new ReflectionMember($property)))[0] ?? null;
         }
 
         return iterator_to_array($this->builtinTypeResolver->resolve($property->name, $input, new ReflectionMember($property)))[0] ?? null;

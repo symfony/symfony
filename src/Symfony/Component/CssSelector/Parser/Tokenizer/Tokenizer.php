@@ -56,13 +56,21 @@ class Tokenizer
         $stream = new TokenStream();
 
         while (!$reader->isEOF()) {
-            foreach ($this->handlers as $handler) {
-                if ($handler->handle($reader, $stream)) {
-                    continue 2;
-                }
+            $first = $reader->getSubstring(1);
+            $handled = match ($first) {
+                ' ', "\t", "\r", "\n", "\f" => $this->handlers[0]->handle($reader, $stream),
+                '#' => $this->handlers[2]->handle($reader, $stream),
+                "'", '"' => $this->handlers[3]->handle($reader, $stream),
+                '/' => $this->handlers[5]->handle($reader, $stream),
+                '[', ']', '(', ')', ':', ',', '>', '~', '*', '=', '^', '$', '|' => false,
+                default => $this->handlers[1]->handle($reader, $stream) || $this->handlers[4]->handle($reader, $stream),
+            };
+
+            if ($handled) {
+                continue;
             }
 
-            $stream->push(new Token(Token::TYPE_DELIMITER, $reader->getSubstring(1), $reader->getPosition()));
+            $stream->push(new Token(Token::TYPE_DELIMITER, $first, $reader->getPosition()));
             $reader->moveForward(1);
         }
 

@@ -28,6 +28,7 @@ use Symfony\Component\Serializer\NameConverter\MetadataAwareNameConverter;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Serializer\Normalizer\ArrayDenormalizer;
+use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Serializer\Normalizer\PropertyNormalizer;
 use Symfony\Component\Serializer\Serializer;
@@ -40,6 +41,8 @@ use Symfony\Component\Serializer\Tests\Fixtures\Php74Dummy;
 use Symfony\Component\Serializer\Tests\Fixtures\PropertyCircularReferenceDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\PropertySiblingHolder;
 use Symfony\Component\Serializer\Tests\Fixtures\SpecialBookDummy;
+use Symfony\Component\Serializer\Tests\Fixtures\VirtualDiscriminatorDummy;
+use Symfony\Component\Serializer\Tests\Fixtures\VirtualPropertiesDummy;
 use Symfony\Component\Serializer\Tests\Normalizer\Features\CacheableObjectAttributesTestTrait;
 use Symfony\Component\Serializer\Tests\Normalizer\Features\CallbacksTestTrait;
 use Symfony\Component\Serializer\Tests\Normalizer\Features\CircularReferenceTestTrait;
@@ -207,6 +210,63 @@ class PropertyNormalizerTest extends TestCase
         $this->assertSame('life', $object->title);
         $this->assertSame('Santiago San Martin', $object->author);
         $this->assertSame(2000, $object->getPubYear());
+
+        $updated = $this->normalizer->denormalize(['title' => 'updated', 'author' => 'Other Author', 'pubYear' => 2025], SpecialBookDummy::class, 'any', [AbstractNormalizer::OBJECT_TO_POPULATE => $object]);
+
+        $this->assertSame($object, $updated);
+        $this->assertSame('updated', $updated->title);
+        $this->assertSame('Other Author', $updated->author);
+        $this->assertSame(2025, $updated->getPubYear());
+    }
+
+    public function testNormalizeAndDenormalizeWithVirtualProperties()
+    {
+        $this->assertSame(
+            [
+                'name' => 'Alice',
+                'readOnly' => 'ALICE',
+                'untypedNull' => null,
+                'privateUntyped' => 'secret',
+            ],
+            $this->normalizer->normalize(new VirtualPropertiesDummy(), 'any')
+        );
+
+        $object = $this->normalizer->denormalize(['readOnly' => 'IGNORED', 'writeOnly' => 'Bob'], VirtualPropertiesDummy::class, 'any');
+
+        $this->assertSame('Bob', $object->name);
+    }
+
+    public function testDenormalizeWriteOnlyVirtualPropertyWithDeepObjectToPopulate()
+    {
+        $normalizer = new PropertyNormalizer(null, null, new ReflectionExtractor());
+        $object = new VirtualPropertiesDummy();
+
+        $normalizer->denormalize(['writeOnly' => 'Bob'], VirtualPropertiesDummy::class, 'any', [AbstractNormalizer::OBJECT_TO_POPULATE => $object, AbstractObjectNormalizer::DEEP_OBJECT_TO_POPULATE => true]);
+
+        $this->assertSame('Bob', $object->name);
+    }
+
+    public function testDenormalizeWithVirtualDiscriminatorProperty()
+    {
+        $classMetadataFactory = new ClassMetadataFactory(new AttributeLoader());
+        $normalizer = new PropertyNormalizer($classMetadataFactory, null, null, new ClassDiscriminatorFromClassMetadata($classMetadataFactory));
+
+        $object = $normalizer->denormalize(['type' => 'virtual', 'name' => 'Rex'], VirtualDiscriminatorDummy::class);
+
+        $this->assertSame('Rex', $object->name);
+    }
+
+    public function testNormalizeArrayObjectSubclassWithUntypedNullProperty()
+    {
+        $object = new class extends \ArrayObject {
+            public $untypedNull;
+            public $untypedValue = 'hello';
+        };
+
+        $this->assertSame(
+            ['untypedNull' => null, 'untypedValue' => 'hello'],
+            $this->normalizer->normalize($object, 'any')
+        );
     }
 
     public function testNormalizeWithParentClass()
@@ -486,6 +546,21 @@ class PropertyNormalizerTest extends TestCase
     public function testInheritedPropertiesSupport()
     {
         $this->assertTrue($this->normalizer->supportsNormalization(new PropertyChildDummy()));
+    }
+
+    public function testDenormalizeInheritedPrivatePropertyUsesItsType()
+    {
+        $extractor = new PropertyInfoExtractor([], [new ReflectionExtractor()]);
+        $normalizer = new PropertyNormalizer(null, null, $extractor);
+        $serializer = new Serializer([
+            new DateTimeNormalizer([DateTimeNormalizer::FORMAT_KEY => 'Y-m-d H:i:s']),
+            $normalizer,
+        ]);
+
+        $object = $serializer->denormalize(['x' => 1, 'occurredOn' => '2020-01-02 03:04:05'], InheritedPrivatePropertyChild::class);
+
+        $this->assertInstanceOf(\DateTimeImmutable::class, $object->occurredOn());
+        $this->assertSame('2020-01-02 03:04:05', $object->occurredOn()->format('Y-m-d H:i:s'));
     }
 
     public function testMultiDimensionObject()
@@ -780,6 +855,29 @@ class PropertyParentDummy
 
 class PropertyChildDummy extends PropertyParentDummy
 {
+}
+
+abstract class InheritedPrivatePropertyParent
+{
+    private \DateTimeImmutable $occurredOn;
+
+    public function __construct()
+    {
+        $this->occurredOn = new \DateTimeImmutable();
+    }
+
+    public function occurredOn(): \DateTimeImmutable
+    {
+        return $this->occurredOn;
+    }
+}
+
+final class InheritedPrivatePropertyChild extends InheritedPrivatePropertyParent
+{
+    public function __construct(public readonly int $x)
+    {
+        parent::__construct();
+    }
 }
 
 class RootDummy

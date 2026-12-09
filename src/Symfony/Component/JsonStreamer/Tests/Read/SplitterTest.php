@@ -325,6 +325,91 @@ class SplitterTest extends TestCase
         }
     }
 
+    public function testSplitDescribesNestedCollectionsWhenTracking()
+    {
+        $resource = fopen('php://temp', 'w');
+        // only nested collections of at least 512 bytes are tracked
+        fwrite($resource, '[1,{"a":[[]],"b":['.str_repeat('1,', 300).'1]},[]]');
+
+        $this->assertSame([
+            [1, 1, []],
+            [3, 618, [self::packEntry(17, 603), 1]],
+            [622, 2, ['', 0]],
+        ], iterator_to_array(Splitter::splitList($resource, 0, null, [])));
+    }
+
+    #[DataProvider('nestedCollectionsDataProvider')]
+    public function testSplitWithNestedCollectionsDescribedGivesTheSameBoundaries(string $content)
+    {
+        $resource = fopen('php://temp', 'w');
+        fwrite($resource, $content);
+
+        $split = static function (int $offset, ?int $length, ?array $nested) use (&$split, $resource): array {
+            if (!\in_array(trim(stream_get_contents($resource, 1, $offset)), ['[', '{'], true)) {
+                return [];
+            }
+
+            $boundaries = [];
+            foreach (Splitter::splitCollection($resource, $offset, $length, $nested) as $key => $value) {
+                $boundaries[] = [$key, $value[0], $value[1], $split($value[0], $value[1], null === $nested ? null : $value[2])];
+            }
+
+            return $boundaries;
+        };
+
+        $this->assertSame($split(0, null, null), $split(0, null, []));
+    }
+
+    public static function nestedCollectionsDataProvider(): iterable
+    {
+        yield ['[]'];
+        yield ['[[], {}, [[]], {"a": {}}]'];
+        yield ['{"a": [1, [2, [3, [4]]]], "b": {"c": {"d": "]}["}}, "e": [{"f": "\\"{"}]}'];
+        yield ['[{"a": [[1, 2, 3], [4]], "b": {"c": [5, 6], "d": [[7], [8, 9, 10]]}}, [[[]]], {"\\\\": "[{"}]'];
+        yield [str_repeat('{"a": [', 30).'1, {"b": [2, 3]}'.str_repeat(']}', 30)];
+        yield [str_repeat('{"a": [', 30).str_repeat('[1, {"b": "]"}], ', 100).'{}'.str_repeat(']}', 30)];
+        yield ['['.str_repeat('{"a": ['.str_repeat('[0], ', 150).'1]}, ', 3).'{}]'];
+        yield 'nested strings across chunks' => [str_repeat('{"a": [', 20).json_encode(array_fill(0, 7000, '"]}[{\\')).str_repeat(']}', 20)];
+    }
+
+    public function testSplitSkipsTheLargestNestedCollectionWhenDescribed()
+    {
+        $resource = fopen('php://temp', 'w');
+        // unbalanced inside the largest nested collection, which is skipped as its structure was validated when it was described
+        fwrite($resource, '{"a": [1, 2], "b": ['.str_repeat('}', 600).']}');
+
+        $this->assertSame(
+            // the skipped collection is described by the rest of the heavy path, which it shares
+            ['a' => [6, 6, ['', 0]], 'b' => [19, 602, [self::packEntry(19, 602), 0]]],
+            iterator_to_array(Splitter::splitDict($resource, 0, null, [self::packEntry(19, 602), 1])),
+        );
+    }
+
+    #[DataProvider('hasListKeysDataProvider')]
+    public function testHasListKeysMatchesJsonDecode(string $json)
+    {
+        $resource = fopen('php://temp', 'w');
+        fwrite($resource, $json);
+
+        $this->assertSame(array_is_list(json_decode($json, true)), Splitter::hasListKeys($resource, 0, \strlen($json), []));
+    }
+
+    public static function hasListKeysDataProvider(): iterable
+    {
+        yield ['{}'];
+        yield ['{"0": 1}'];
+        yield ['{"0": 1, "1": [2], "2": {"0": 3}}'];
+        yield ['{"1": 1}'];
+        yield ['{"0": 1, "2": 2}'];
+        yield ['{"a": 1}'];
+        yield ['{"0": 1}'];
+        yield ['{"00": 1}'];
+        yield ['{"-0": 1}'];
+        yield ['{"0": 1, "0": 2}'];
+        yield ['{"0": 1, "1": 2, "0": 3}'];
+        yield ['{"1": 1, "0": 2, "1": 3}'];
+    }
+
     public function testSplitDictDoesNotRetainKeys()
     {
         $countRetainedValues = static function (): int {
@@ -357,6 +442,28 @@ class SplitterTest extends TestCase
         $splitUniqueKeys(2);
 
         $this->assertSame($retainedAfterFirstBatch, $countRetainedValues());
+    }
+
+    public function testSplitDictTimeDoesNotDependOnKeyCollisions()
+    {
+        $splitSeconds = static function (array $keys): float {
+            $resource = fopen('php://temp', 'w+');
+            fwrite($resource, '{'.implode(',', array_map(static fn ($key) => '"'.$key.'":0', $keys)).'}');
+            rewind($resource);
+
+            $start = hrtime(true);
+            iterator_count(Splitter::splitDict($resource));
+
+            return (hrtime(true) - $start) / 1e9;
+        };
+
+        // "Ez" and "FY" have the same hash, and so do all the strings made of as many of them
+        $keys = [''];
+        for ($i = 0; $i < 15; ++$i) {
+            $keys = [...array_map(static fn ($key) => $key.'Ez', $keys), ...array_map(static fn ($key) => $key.'FY', $keys)];
+        }
+
+        $this->assertLessThan(5 * $splitSeconds(array_map(static fn ($i) => \sprintf('%030d', $i), range(1, 32768))) + 0.5, $splitSeconds($keys));
     }
 
     #[DataProvider('splitDictInvalidDataProvider')]
@@ -480,5 +587,10 @@ class SplitterTest extends TestCase
         $boundaries = null !== $boundaries ? iterator_to_array($boundaries) : null;
 
         $this->assertSame($expectedBoundaries, $boundaries);
+    }
+
+    private static function packEntry(int $offset, int $length): string
+    {
+        return pack(8 === \PHP_INT_SIZE ? 'q2' : 'l2', $offset, $length);
     }
 }

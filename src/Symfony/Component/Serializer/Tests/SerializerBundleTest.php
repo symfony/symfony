@@ -13,11 +13,13 @@ namespace Symfony\Component\Serializer\Tests;
 
 use Doctrine\Common\Collections\ArrayCollection;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Doctrine\Serializer\Normalizer\CollectionDenormalizer;
 use Symfony\Bridge\PhpUnit\ClassExistsMock;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Resource\FileResource;
+use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\DecoratorServicePass;
 use Symfony\Component\DependencyInjection\Compiler\MergeExtensionConfigurationPass;
 use Symfony\Component\DependencyInjection\Compiler\RemoveMissingDependenciesPass as ContainerRemoveMissingDependenciesPass;
@@ -32,9 +34,9 @@ use Symfony\Component\DependencyInjection\ParameterBag\EnvPlaceholderParameterBa
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Serializer\DependencyInjection\RemoveMissingDependenciesPass;
-use Symfony\Component\Serializer\Mapping\Factory\SharedClassMetadataFactory;
 use Symfony\Component\Serializer\DependencyInjection\SerializerPass;
 use Symfony\Component\Serializer\Encoder\JsonDecode;
+use Symfony\Component\Serializer\Mapping\Factory\SharedClassMetadataFactory;
 use Symfony\Component\Serializer\Mapping\Loader\YamlFileLoader;
 use Symfony\Component\Serializer\Normalizer\BackedEnumNormalizer;
 use Symfony\Component\Serializer\Normalizer\ConstraintViolationListNormalizer;
@@ -125,7 +127,6 @@ class SerializerBundleTest extends TestCase
         $this->assertSame(['api' => ['include_built_in_normalizers' => true, 'include_built_in_encoders' => true, 'default_context' => ['enable_max_depth' => false]]], $container->getParameter('.serializer.named_serializers'));
     }
 
-
     public function testSerializerCacheActivated()
     {
         $container = $this->load(['enabled' => true]);
@@ -134,6 +135,16 @@ class SerializerBundleTest extends TestCase
 
         $cache = $container->getDefinition('serializer.mapping.cache_class_metadata_factory')->getArgument(1);
         $this->assertEquals(new Reference('serializer.mapping.cache.symfony'), $cache);
+    }
+
+    public function testSerializerCacheWarmerCollectsClassProviders()
+    {
+        $warmer = $this->load(['enabled' => true])->getDefinition('serializer.mapping.cache_warmer');
+
+        $this->assertInstanceOf(TaggedIteratorArgument::class, $warmer->getArgument(2));
+        $this->assertSame('serializer.warmup_class_provider', $warmer->getArgument(2)->getTag());
+        $this->assertEquals(new Reference('cache.serializer', ContainerBuilder::IGNORE_ON_INVALID_REFERENCE), $warmer->getArgument(3));
+        $this->assertSame([['priority' => 50]], $warmer->getTag('kernel.cache_warmer'));
     }
 
     public function testSerializerCacheUsedWithoutAttributesAndMappingFiles()
@@ -236,6 +247,14 @@ class SerializerBundleTest extends TestCase
 
         $this->assertTrue($container->hasDefinition('serializer'));
         $this->assertSame([['method' => 'shutdown', 'on_invalid' => 'ignore', 'on_shutdown' => 'only']], $container->getDefinition('serializer')->getTag('kernel.reset'));
+    }
+
+    public function testObjectNormalizersAreResetWithTheKernel()
+    {
+        $container = $this->load(['enabled' => true]);
+
+        $this->assertSame([['method' => 'reset']], $container->getDefinition('serializer.normalizer.object')->getTag('kernel.reset'));
+        $this->assertSame([['method' => 'reset']], $container->getDefinition('serializer.normalizer.property')->getTag('kernel.reset'));
     }
 
     public function testTheSerializersAreFreedWhenTheKernelShutsDown()
@@ -400,14 +419,17 @@ class SerializerBundleTest extends TestCase
         $this->assertFalse($this->load(['enabled' => true], cache: false)->has('cache.serializer'));
     }
 
-    public function testDataCollectorFollowsTheProfilerInDebugMode()
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testDataCollectorFollowsTheProfiler(bool $debug)
     {
-        $container = $this->load(['enabled' => true], debug: true, profiler: true);
+        $container = $this->load(['enabled' => true], debug: $debug, profiler: true);
         $this->assertTrue($container->hasDefinition('serializer.data_collector'));
         $this->assertTrue($container->hasDefinition('debug.serializer'));
 
-        $this->assertFalse($this->load(['enabled' => true], debug: true)->hasDefinition('serializer.data_collector'));
-        $this->assertFalse($this->load(['enabled' => true], profiler: true)->hasDefinition('serializer.data_collector'));
+        $container = $this->load(['enabled' => true], debug: $debug);
+        $this->assertFalse($container->hasDefinition('serializer.data_collector'));
+        $this->assertFalse($container->hasDefinition('debug.serializer'));
     }
 
     public function testJsonDetailedErrorMessagesEnabledInDebugMode()

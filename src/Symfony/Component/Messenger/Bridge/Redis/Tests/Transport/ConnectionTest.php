@@ -13,6 +13,7 @@ namespace Symfony\Component\Messenger\Bridge\Redis\Tests\Transport;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -42,6 +43,43 @@ class ConnectionTest extends TestCase
             $this->assertSame('Invalid Redis DSN: query parameter "host" must be an array.', $e->getMessage());
             $this->assertStringNotContainsString('s3cr3t', $e->getMessage());
         }
+    }
+
+    public function testFromDsnWithInvalidQueryOptions()
+    {
+        $cases = [
+            'redeliver_timeout=1.5' => 'Option "redeliver_timeout" of the Redis Messenger transport must be an integer.',
+            'claim_interval=1m' => 'Option "claim_interval" of the Redis Messenger transport must be an integer.',
+            'dbindex=' => 'Option "dbindex" of the Redis Messenger transport must be an integer.',
+            'stream_max_entries=10k' => 'Option "stream_max_entries" of the Redis Messenger transport must be an integer.',
+            'timeout=1s' => 'Option "timeout" of the Redis Messenger transport must be a number.',
+            'delete_after_ack=ture' => 'Option "delete_after_ack" of the Redis Messenger transport must be a boolean.',
+        ];
+
+        foreach ($cases as $query => $message) {
+            try {
+                Connection::fromDsn('redis://localhost/queue?lazy=1&'.$query);
+                $this->fail(\sprintf('"%s" should have been rejected.', $query));
+            } catch (\InvalidArgumentException $e) {
+                $this->assertSame($message, $e->getMessage());
+            }
+        }
+    }
+
+    public function testFromDsnWithHostQueryParameterWithoutHostNames()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid Redis DSN: query parameter "host" must list hosts as keys, like "host[hostname:port]".');
+
+        Connection::fromDsn('redis:?host[]=redis1&sentinel=mymaster&lazy=1', [], $this->createStub(\Redis::class));
+    }
+
+    public function testFromDsnWithInvalidOptions()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Option "redeliver_timeout" of the Redis Messenger transport must be an integer.');
+
+        Connection::fromDsn('redis://localhost/queue', ['lazy' => true, 'redeliver_timeout' => 1.5]);
     }
 
     public function testFromDsn()
@@ -159,17 +197,76 @@ class ConnectionTest extends TestCase
     public function testFromDsnWithOptions()
     {
         $this->assertEqualsConnection(
-            Connection::fromDsn('redis://localhost', ['stream' => 'queue', 'group' => 'group1', 'consumer' => 'consumer1', 'auto_setup' => false, 'serializer' => 2], $this->createRedisMock()),
-            Connection::fromDsn('redis://localhost/queue/group1/consumer1?serializer=2&auto_setup=0', [], $this->createRedisMock())
+            Connection::fromDsn('redis://localhost', ['stream' => 'queue', 'group' => 'group1', 'consumer' => 'consumer1', 'auto_setup' => false, 'stream_max_entries' => 2], $this->createRedisMock()),
+            Connection::fromDsn('redis://localhost/queue/group1/consumer1?stream_max_entries=2&auto_setup=0', [], $this->createRedisMock())
         );
     }
 
     public function testFromDsnWithOptionsAndTrailingSlash()
     {
         $this->assertEqualsConnection(
-            Connection::fromDsn('redis://localhost/', ['stream' => 'queue', 'group' => 'group1', 'consumer' => 'consumer1', 'auto_setup' => false, 'serializer' => 2], $this->createRedisMock()),
-            Connection::fromDsn('redis://localhost/queue/group1/consumer1?serializer=2&auto_setup=0', [], $this->createRedisMock())
+            Connection::fromDsn('redis://localhost/', ['stream' => 'queue', 'group' => 'group1', 'consumer' => 'consumer1', 'auto_setup' => false, 'stream_max_entries' => 2], $this->createRedisMock()),
+            Connection::fromDsn('redis://localhost/queue/group1/consumer1?stream_max_entries=2&auto_setup=0', [], $this->createRedisMock())
         );
+    }
+
+    #[DataProvider('provideSerializerOption')]
+    public function testTheExtensionDoesNotUnserializeEntries(string $dsn, array $options)
+    {
+        $redis = $this->createRedisMock();
+        $redis->expects($this->once())->method('setOption')->with(\Redis::OPT_SERIALIZER, \Redis::SERIALIZER_NONE);
+
+        Connection::fromDsn($dsn, $options, $redis);
+    }
+
+    #[DataProvider('provideSerializerOption')]
+    public function testTheClusterExtensionDoesNotUnserializeEntries(string $dsn, array $options)
+    {
+        $redis = $this->createMock(\RedisCluster::class);
+        $redis->expects($this->once())->method('setOption')->with(\Redis::OPT_SERIALIZER, \Redis::SERIALIZER_NONE);
+
+        Connection::fromDsn($dsn, $options, $redis);
+    }
+
+    public static function provideSerializerOption(): iterable
+    {
+        yield 'default' => ['redis://localhost/queue', []];
+        yield 'none in the DSN' => ['redis://localhost/queue?serializer=0', []];
+        yield 'none in the options' => ['redis://localhost/queue', ['serializer' => \Redis::SERIALIZER_NONE]];
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    #[DataProvider('provideDeprecatedSerializerOption')]
+    public function testSettingTheSerializerOfTheExtensionIsDeprecated(string $dsn, array $options, int $serializer)
+    {
+        $redis = $this->createRedisMock();
+        $redis->expects($this->once())->method('setOption')->with(\Redis::OPT_SERIALIZER, $serializer);
+
+        $this->expectUserDeprecationMessage('Since symfony/redis-messenger 8.3: Setting the "serializer" option of the Redis Messenger transport to another value than 0 (\Redis::SERIALIZER_NONE) is deprecated and will throw in 9.0.');
+
+        Connection::fromDsn($dsn, $options, $redis);
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    #[DataProvider('provideDeprecatedSerializerOption')]
+    public function testSettingTheSerializerOfTheClusterExtensionIsDeprecated(string $dsn, array $options, int $serializer)
+    {
+        $redis = $this->createMock(\RedisCluster::class);
+        $redis->expects($this->once())->method('setOption')->with(\Redis::OPT_SERIALIZER, $serializer);
+
+        $this->expectUserDeprecationMessage('Since symfony/redis-messenger 8.3: Setting the "serializer" option of the Redis Messenger transport to another value than 0 (\Redis::SERIALIZER_NONE) is deprecated and will throw in 9.0.');
+
+        Connection::fromDsn($dsn, $options, $redis);
+    }
+
+    public static function provideDeprecatedSerializerOption(): iterable
+    {
+        yield 'PHP in the DSN' => ['redis://localhost/queue?serializer=1', [], \Redis::SERIALIZER_NONE];
+        yield 'PHP in the options' => ['redis://localhost/queue', ['serializer' => \Redis::SERIALIZER_PHP], \Redis::SERIALIZER_NONE];
+        yield 'igbinary' => ['redis://localhost/queue?serializer=2', [], 2];
+        yield 'JSON' => ['redis://localhost/queue?serializer=4', [], \Redis::SERIALIZER_JSON];
     }
 
     public function testFromDsnWithRedissScheme()
@@ -186,6 +283,28 @@ class ConnectionTest extends TestCase
         Connection::fromDsn('rediss://127.0.0.1', [], $redis);
     }
 
+    public function testFromDsnWithBooleanSslOptions()
+    {
+        $redis = $this->createMock(\Redis::class);
+        $redis->expects($this->once())
+            ->method('connect')
+            ->with('localhost', 6379, 0.0, null, 0, 0.0, ['stream' => ['verify_peer' => false, 'verify_peer_name' => false, 'SNI_enabled' => true]])
+            ->willReturn(true);
+        $redis
+            ->method('isConnected')
+            ->willReturnOnConsecutiveCalls(false, true);
+
+        Connection::fromDsn('redis://localhost/queue?ssl[verify_peer]=false&ssl[verify_peer_name]=&ssl[SNI_enabled]=1', [], $redis);
+    }
+
+    public function testFromDsnWithInvalidSslOption()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Option "ssl[verify_peer]" of the Redis Messenger transport must be a boolean.');
+
+        Connection::fromDsn('redis://localhost/queue?lazy=1&ssl[verify_peer]=ture');
+    }
+
     public function testFromDsnWithQueryOptions()
     {
         $this->assertEqualsConnection(
@@ -195,17 +314,17 @@ class ConnectionTest extends TestCase
                 'consumer' => 'consumer1',
                 'host' => 'localhost',
                 'port' => 6379,
-                'serializer' => 2,
+                'stream_max_entries' => 2,
             ], $this->createRedisMock()),
-            Connection::fromDsn('redis://localhost/queue/group1/consumer1?serializer=2', [], $this->createRedisMock())
+            Connection::fromDsn('redis://localhost/queue/group1/consumer1?stream_max_entries=2', [], $this->createRedisMock())
         );
     }
 
     public function testFromDsnWithMixDsnQueryOptions()
     {
         $this->assertEqualsConnection(
-            Connection::fromDsn('redis://localhost/queue/group1?serializer=2', ['consumer' => 'specific-consumer'], $this->createRedisMock()),
-            Connection::fromDsn('redis://localhost/queue/group1/specific-consumer?serializer=2', [], $this->createRedisMock())
+            Connection::fromDsn('redis://localhost/queue/group1?stream_max_entries=2', ['consumer' => 'specific-consumer'], $this->createRedisMock()),
+            Connection::fromDsn('redis://localhost/queue/group1/specific-consumer?stream_max_entries=2', [], $this->createRedisMock())
         );
 
         $this->assertEqualsConnection(
@@ -217,6 +336,28 @@ class ConnectionTest extends TestCase
     public function testFromDsnWithClusterAlias()
     {
         $this->assertInstanceOf(Connection::class, Connection::fromDsn('redis://localhost/queue?cluster=0', [], $this->createRedisMock()));
+    }
+
+    #[DataProvider('provideClusterOption')]
+    public function testClusterOptionForcesRedisCluster(string $dsn, array $options)
+    {
+        $connection = Connection::fromDsn($dsn, ['lazy' => true] + $options);
+
+        $this->assertSame(['localhost:6379'], $this->getInitializerStaticVariables($connection)['hosts']);
+    }
+
+    public static function provideClusterOption(): \Generator
+    {
+        yield 'DSN' => ['redis://localhost/queue?cluster=1', []];
+        yield 'options' => ['redis://localhost/queue', ['cluster' => true]];
+    }
+
+    public function testClusterAndSentinelCannotBeUsedTogether()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Cannot configure Redis Sentinel and Redis Cluster at the same time.');
+
+        Connection::fromDsn('redis://localhost/queue?cluster=1&sentinel=mymaster&lazy=1');
     }
 
     public function testFromDsnWithRedisSentinelAlias()
@@ -314,6 +455,134 @@ class ConnectionTest extends TestCase
         $this->assertSame('200-0', $msg2[0]['id']);
 
         $this->assertNull($connection->get());
+    }
+
+    public function testGetReadsThePendingMessagesAgainAfterAFailedRead()
+    {
+        $redis = $this->createRedisMock();
+
+        $redis->expects($this->exactly(3))->method('xreadgroup')
+            ->willReturnCallback(function (...$args) {
+                static $series = [
+                    [['symfony', 'consumer', ['queue' => '0'], 1, 1], []],
+                    // Redis delivered the message, but the reply was lost
+                    [['symfony', 'consumer', ['queue' => '>'], 1, 1], new \RedisException('read error on connection')],
+                    [['symfony', 'consumer', ['queue' => '0'], 1, 1], ['queue' => ['1-0' => ['message' => '{"body":"1","headers":[]}']]]],
+                ];
+
+                [$expectedArgs, $return] = array_shift($series);
+                $this->assertSame($expectedArgs, $args);
+
+                return $return instanceof \Throwable ? throw $return : $return;
+            });
+
+        $connection = Connection::fromDsn('redis://localhost/queue', [], $redis);
+
+        try {
+            $connection->get();
+            $this->fail('A TransportException should have been thrown.');
+        } catch (TransportException) {
+        }
+
+        $this->assertSame('1-0', $connection->get()[0]['id']);
+    }
+
+    public function testGetReturnsTheMessagesOfAFailedBatchAgain()
+    {
+        $redis = $this->createRedisMock();
+
+        $redis->expects($this->exactly(5))->method('xreadgroup')
+            ->willReturnCallback(function (...$args) {
+                static $series = [
+                    [['symfony', 'consumer', ['queue' => '0'], 1, 1], ['queue' => ['1-0' => ['message' => '{"body":"1","headers":[]}']]]],
+                    [['symfony', 'consumer', ['queue' => '1-0'], 1, 1], new \RedisException('read error on connection')],
+                    [['symfony', 'consumer', ['queue' => '0'], 1, 1], ['queue' => ['1-0' => ['message' => '{"body":"1","headers":[]}']]]],
+                    [['symfony', 'consumer', ['queue' => '1-0'], 1, 1], []],
+                    [['symfony', 'consumer', ['queue' => '>'], 1, 1], []],
+                ];
+
+                [$expectedArgs, $return] = array_shift($series);
+                $this->assertSame($expectedArgs, $args);
+
+                return $return instanceof \Throwable ? throw $return : $return;
+            });
+
+        $connection = Connection::fromDsn('redis://localhost/queue', [], $redis);
+
+        try {
+            $connection->get(2);
+            $this->fail('A TransportException should have been thrown.');
+        } catch (TransportException) {
+        }
+
+        $this->assertSame(['1-0'], array_column($connection->get(2), 'id'));
+    }
+
+    public function testGetReadsThePendingMessagesAgainAfterAFailedClaim()
+    {
+        $redis = $this->createRedisMock();
+
+        $redis->expects($this->exactly(2))->method('xreadgroup')
+            ->willReturnCallback(function (...$args) {
+                static $series = [
+                    [['symfony', 'consumer', ['queue' => '0'], 1, 1], []],
+                    [['symfony', 'consumer', ['queue' => '0'], 1, 1], ['queue' => ['redisid-123' => ['message' => '{"body":"1","headers":[]}']]]],
+                ];
+
+                [$expectedArgs, $return] = array_shift($series);
+                $this->assertSame($expectedArgs, $args);
+
+                return $return;
+            });
+
+        $redis->method('xpending')->willReturnOnConsecutiveCalls(
+            [['redisid-123', 'consumer-2', 3600001, 1]],
+            // the claim went through, so the message is now pending for this consumer
+            [['redisid-123', 'consumer', 10, 2]],
+        );
+
+        // Redis claimed the message, but the reply was lost
+        $redis->expects($this->once())->method('xclaim')->willThrowException(new \RedisException('read error on connection'));
+
+        $connection = Connection::fromDsn('redis://localhost/queue', [], $redis);
+
+        try {
+            $connection->get();
+            $this->fail('A TransportException should have been thrown.');
+        } catch (TransportException) {
+        }
+
+        $this->assertSame('redisid-123', $connection->get()[0]['id']);
+    }
+
+    public function testGetReadsTheMessageAgainAfterAFailedReject()
+    {
+        $redis = $this->createRedisMock();
+
+        $redis->expects($this->exactly(2))->method('xreadgroup')
+            ->willReturnCallback(function (...$args) {
+                static $series = [
+                    [['symfony', 'consumer', ['queue' => '0'], 1, 1], ['queue' => ['1-0' => ['message' => '{"body":"1","headers":[]}']]]],
+                    [['symfony', 'consumer', ['queue' => '0'], 1, 1], ['queue' => ['1-0' => ['message' => '{"body":"1","headers":[]}']]]],
+                ];
+
+                [$expectedArgs, $return] = array_shift($series);
+                $this->assertSame($expectedArgs, $args);
+
+                return $return;
+            });
+        $redis->expects($this->once())->method('xack')->willThrowException(new \RedisException('read error on connection'));
+
+        $connection = Connection::fromDsn('redis://localhost/queue', [], $redis);
+        $this->assertSame('1-0', $connection->get()[0]['id']);
+
+        try {
+            $connection->reject('1-0');
+            $this->fail('A TransportException should have been thrown.');
+        } catch (TransportException) {
+        }
+
+        $this->assertSame('1-0', $connection->get()[0]['id']);
     }
 
     public function testGetUsesFetchSizeWhenProvided()
@@ -1015,8 +1284,20 @@ class ConnectionTest extends TestCase
         $connection = Connection::fromDsn('redis://localhost/queue?redeliver_timeout=1', [], $redis);
 
         $this->expectException(TransportException::class);
-        $this->expectExceptionMessage('Redis redeliver_timeout (1000s) cannot be smaller than the keepalive interval (3000s).');
-        $connection->keepalive('redisid-123', 3000);
+        $this->expectExceptionMessage('Redis redeliver_timeout (1s) cannot be smaller than the keepalive interval (5s).');
+        $connection->keepalive('redisid-123', 5);
+    }
+
+    public function testKeepaliveWithIntervalEqualToTtl()
+    {
+        $redis = $this->createRedisMock();
+
+        $redis->expects($this->once())->method('xclaim')
+            ->with('queue', 'symfony', 'consumer', 0, [$id = 'redisid-123'], ['JUSTID'])
+            ->willReturn([]);
+
+        $connection = Connection::fromDsn('redis://localhost/queue?redeliver_timeout=5', [], $redis);
+        $connection->keepalive($id, 5);
     }
 
     public function testSkipAlreadyInflightPendingMessage()

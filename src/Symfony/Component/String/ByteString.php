@@ -81,7 +81,7 @@ class ByteString extends AbstractString
         $words = trim(preg_replace('/[^a-zA-Z0-9\x7f-\xff]++/', ' ', $this->string));
         $parts = explode(' ', ucwords($words));
         // a leading uppercase letter followed by another one is kept, as in AbstractUnicodeString::camel()
-        $parts[0] = preg_match('/^[A-Z]{2}/', $words) || (1 !== \strlen($parts[0]) && ctype_upper($parts[0])) ? $parts[0] : lcfirst($parts[0]);
+        $parts[0] = preg_match('/^[A-Z]{2}/', $words) ? $parts[0] : lcfirst($parts[0]);
         $str->string = implode('', $parts);
 
         return $str;
@@ -339,7 +339,8 @@ class ByteString extends AbstractString
     public function snake(): static
     {
         $str = $this->camel();
-        $str->string = strtolower(preg_replace(['/([A-Z]+)([A-Z][a-z])/', '/([a-z\d])([A-Z])/'], '\1_\2', $str->string));
+        $str->string = preg_replace('/([A-Z])(?=[A-Z][a-z])/', '\1_', $str->string);
+        $str->string = strtolower(preg_replace('/([a-z\d])([A-Z])/', '\1_\2', $str->string));
 
         return $str;
     }

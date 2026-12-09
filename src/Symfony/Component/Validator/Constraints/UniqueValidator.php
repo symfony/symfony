@@ -47,31 +47,32 @@ class UniqueValidator extends ConstraintValidator
         }
 
         $collectionElements = [];
-        $intElements = [];
-        $stringElements = [];
         $instants = [];
-        $normalizer = $this->getNormalizer($constraint);
+        $normalizer = $constraint->normalizer;
         foreach ($value as $index => $element) {
-            $element = $normalizer($element);
+            if (null !== $normalizer) {
+                $element = $normalizer($element);
+            }
 
             if ($fields && !((\is_array($element) || \is_object($element)) && $element = $this->reduceElementKeys($fields, $element))) {
                 continue;
             }
 
-            $element = self::canonicalizeDateTimes($element, $instants);
+            if (\is_string($element)) {
+                $key = 's'.$element;
+            } elseif (\is_int($element)) {
+                $key = $element;
+            } else {
+                $element = self::canonicalizeDateTimes($element, $instants);
 
-            if (\is_int($element)) {
-                if (!isset($intElements[$element])) {
-                    $intElements[$element] = true;
+                if (null === $key = self::getIdentityKey($element)) {
                     continue;
                 }
-            } elseif (\is_string($element)) {
-                if (!isset($stringElements[$element])) {
-                    $stringElements[$element] = true;
-                    continue;
-                }
-            } elseif (!\in_array($element, $collectionElements, true)) {
-                $collectionElements[] = $element;
+            }
+
+            if (!\array_key_exists($key, $collectionElements)) {
+                // keep the element so that its objects keep their ids
+                $collectionElements[$key] = $element;
                 continue;
             }
 
@@ -91,32 +92,65 @@ class UniqueValidator extends ConstraintValidator
         }
     }
 
-    private function getNormalizer(Unique $unique): callable
+    /**
+     * Returns a key that two values share if and only if they are identical (===).
+     *
+     * Returns null for values holding NAN, as they are identical to no other value.
+     */
+    private static function getIdentityKey(mixed $value): ?string
     {
-        return $unique->normalizer ?? static fn ($value) => $value;
+        if (\is_array($value)) {
+            $key = '[';
+            foreach ($value as $k => $v) {
+                if (null === $v = self::getIdentityKey($v)) {
+                    return null;
+                }
+                $key .= serialize($k).$v;
+            }
+
+            return $key.']';
+        }
+
+        if (\is_object($value)) {
+            return 'o'.spl_object_id($value).';';
+        }
+
+        if (\is_float($value)) {
+            // 0.0 and -0.0 are identical
+            return is_nan($value) ? null : 'd'.pack('E', 0.0 === $value ? 0.0 : $value);
+        }
+
+        if (null === $value || \is_scalar($value)) {
+            return serialize($value);
+        }
+
+        return 'r'.(int) $value.';';
     }
 
     private function reduceElementKeys(array $fields, array|object $element): array
     {
         $output = [];
+        $elementAsArray = null;
         foreach ($fields as $field) {
             if (!\is_string($field)) {
                 throw new UnexpectedTypeException($field, 'string');
             }
 
+            if (\is_array($element)) {
+                if (\array_key_exists($field, $element)) {
+                    $output[$field] = $element[$field];
+                    continue;
+                }
+            } elseif (property_exists($element, $field)) {
+                $elementAsArray ??= (array) $element;
+                if (\array_key_exists($field, $elementAsArray)) {
+                    $output[$field] = $elementAsArray[$field];
+                    continue;
+                }
+            }
+
+            // A getter can change properties that will be read next.
             $elementAsArray = null;
-            // handle public object property
-            if (\is_object($element) && property_exists($element, $field)) {
-                $elementAsArray = (array) $element;
-            } elseif (\is_array($element)) {
-                $elementAsArray = $element;
-            }
-
-            if ($elementAsArray && \array_key_exists($field, $elementAsArray)) {
-                $output[$field] = $elementAsArray[$field];
-                continue;
-            }
-
             try {
                 $output[$field] = $this->getPropertyAccessor()->getValue($element, $field);
             } catch (AccessException) {

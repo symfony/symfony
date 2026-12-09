@@ -14,6 +14,8 @@ namespace Symfony\Component\HttpClient\Tests\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Retry\GenericRetryStrategy;
+use Symfony\Component\HttpClient\RetryableHttpClient;
 use Symfony\Component\HttpClient\Test\HarFileResponseFactory;
 
 class HarFileResponseFactoryTest extends TestCase
@@ -68,6 +70,21 @@ class HarFileResponseFactoryTest extends TestCase
         $body = $response->toArray();
         // In fixture file first response is "allPlanets"
         $this->assertArrayHasKey('allFilms', $body['data']);
+    }
+
+    public function testRetryWithMaxDuration()
+    {
+        $factory = new HarFileResponseFactory("{$this->fixtureDir}/symfony.com_archive.har");
+        $client = new RetryableHttpClient(
+            new MockHttpClient($factory, 'https://symfony.com'),
+            new GenericRetryStrategy([200], 0),
+            1
+        );
+
+        $response = $client->request('GET', '/releases.json', ['max_duration' => 10]);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(1, $response->getInfo('retry_count'));
     }
 
     public function testFactoryThrowsWhenUnableToMatchResponse()

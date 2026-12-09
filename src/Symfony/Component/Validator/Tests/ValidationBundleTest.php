@@ -11,13 +11,17 @@
 
 namespace Symfony\Component\Validator\Tests;
 
+use Opis\JsonSchema\Validator as JsonSchemaValidator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Config\Definition\Dumper\JsonSchemaDumper;
 use Symfony\Component\Config\Resource\FileResource;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
+use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\MergeExtensionConfigurationPass;
 use Symfony\Component\DependencyInjection\Compiler\RemoveMissingDependenciesPass as ContainerRemoveMissingDependenciesPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -34,6 +38,7 @@ use Symfony\Component\Validator\DependencyInjection\RemoveMissingDependenciesPas
 use Symfony\Component\Validator\Tests\Fixtures\NestedAttribute\Entity;
 use Symfony\Component\Validator\ValidationBundle;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
+use Symfony\Component\Yaml\Schema\SchemaValidator;
 
 class ValidationBundleTest extends TestCase
 {
@@ -97,6 +102,15 @@ class ValidationBundleTest extends TestCase
     {
         $this->assertContains('setMappingCache', $this->methodCalls([]));
         $this->assertNotContains('setMappingCache', $this->methodCalls([], debug: true));
+    }
+
+    public function testValidatorCacheWarmerCollectsClassProviders()
+    {
+        $warmer = $this->load([])->getDefinition('validator.mapping.cache_warmer');
+
+        $this->assertInstanceOf(TaggedIteratorArgument::class, $warmer->getArgument(2));
+        $this->assertSame('validator.warmup_class_provider', $warmer->getArgument(2)->getTag());
+        $this->assertSame([['priority' => 25]], $warmer->getTag('kernel.cache_warmer'));
     }
 
     public function testTheMetadataIsOnlySharedOutsideDebugMode()
@@ -200,6 +214,51 @@ class ValidationBundleTest extends TestCase
         $this->assertTrue($container->hasDefinition('validator.property_info_loader'));
     }
 
+    public function testAutoMappingAcceptsTheServicesKey()
+    {
+        $container = $this->load(['auto_mapping' => [
+            'App\\Entity\\' => ['services' => []],
+            'App\\Model\\' => ['services' => ['foo', 'bar']],
+            'App\\Dto\\' => ['baz'],
+            'Foo\\',
+        ]]);
+
+        $this->assertSame([
+            'App\\Entity\\' => ['services' => []],
+            'App\\Model\\' => ['services' => ['foo', 'bar']],
+            'App\\Dto\\' => ['services' => ['baz']],
+            'Foo\\' => ['services' => []],
+        ], $container->getParameter('validator.auto_mapping'));
+    }
+
+    #[RequiresMethod(JsonSchemaValidator::class, 'validate')]
+    #[RequiresMethod(SchemaValidator::class, 'validate')]
+    #[DataProvider('provideAutoMappingConfigs')]
+    public function testTheJsonSchemaDescribesTheShapesOfAutoMapping(mixed $autoMapping, bool $valid)
+    {
+        $tree = new ValidationBundle()->getContainerExtension()->getConfiguration([], new ContainerBuilder())->getConfigTreeBuilder()->buildTree();
+        $schemaFile = tempnam(sys_get_temp_dir(), 'sf_validation_schema_');
+
+        try {
+            file_put_contents($schemaFile, json_encode(new JsonSchemaDumper()->dump($tree)));
+            $errors = new SchemaValidator()->validate(['auto_mapping' => $autoMapping], $schemaFile);
+        } finally {
+            unlink($schemaFile);
+        }
+
+        $this->assertSame($valid, [] === $errors, json_encode($errors));
+    }
+
+    public static function provideAutoMappingConfigs(): iterable
+    {
+        yield 'documented example' => [['App\\Entity\\' => [], 'App\\WithSpecificLoaders\\' => ['validator.property_info_loader']], true];
+        yield 'services key' => [['App\\Entity\\' => ['services' => []], 'App\\Model\\' => ['services' => ['foo', 'bar']]], true];
+        yield 'unknown key next to services' => [['App\\Entity\\' => ['services' => ['foo'], 'unknown' => 'bar']], false];
+        yield 'list of arrays' => [['App\\Entity\\' => [['service' => 'foo']]], false];
+        yield 'scalar under a namespace' => [['App\\Entity\\' => 'validator.property_info_loader'], false];
+        yield 'scalar' => ['App\\Entity\\', false];
+    }
+
     public function testMappingPaths()
     {
         $dir = __DIR__.'/Fixtures/validation_mapping';
@@ -282,14 +341,17 @@ class ValidationBundleTest extends TestCase
         $this->assertNotContains('setMappingCache', array_column($container->getDefinition('validator.builder')->getMethodCalls(), 0));
     }
 
-    public function testDataCollectorFollowsTheProfilerInDebugMode()
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testDataCollectorFollowsTheProfiler(bool $debug)
     {
-        $container = $this->load([], debug: true, profiler: true);
+        $container = $this->load([], debug: $debug, profiler: true);
         $this->assertTrue($container->hasDefinition('data_collector.validator'));
         $this->assertTrue($container->hasDefinition('debug.validator'));
 
-        $this->assertFalse($this->load([], debug: true)->hasDefinition('data_collector.validator'));
-        $this->assertFalse($this->load([], profiler: true)->hasDefinition('data_collector.validator'));
+        $container = $this->load([], debug: $debug);
+        $this->assertFalse($container->hasDefinition('data_collector.validator'));
+        $this->assertFalse($container->hasDefinition('debug.validator'));
     }
 
     public function testValidatorService()

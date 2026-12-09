@@ -37,7 +37,17 @@ final class StoredDataKey
     /**
      * Tells this derivation from any other use of the same data key, and leaves room for a second.
      */
-    private const string BINDING_INFO = 'symfony/key-management/data-key-binding/v1';
+    private const string BINDING_INFO = 'symfony/key-management/data-key-binding/v2';
+
+    /**
+     * Tells the salt of the binding from any other use of the same secret.
+     */
+    private const string BINDING_SALT_INFO = 'symfony/key-management/data-key-binding-salt/v1';
+
+    /**
+     * The info 8.2.0 bound the stored keys under, {@see v1BindingFor()}.
+     */
+    private const string V1_BINDING_INFO = 'symfony/key-management/data-key-binding/v1';
 
     /**
      * Tells this context from anything else the same master key is asked to authenticate.
@@ -63,11 +73,22 @@ final class StoredDataKey
      * The HMAC key is derived from the data key and the secret, instead of passing authenticated data to the KMS, which some backends cannot enforce.
      * The secret stops a database writer from inserting a data key they know.
      * They could wrap such a key under a public key, or under a master key of their own that the application is allowed to use.
+     * The salt is a key derived from the secret for this purpose alone, never the secret itself.
      * A rewrap keeps the data key, so the binding can be checked and computed again under the current secret of the store.
      */
     public static function bindingFor(string $reference, string $scope, #[\SensitiveParameter] string $plaintext, #[\SensitiveParameter] string $secret): string
     {
-        return hash_hmac('sha256', pack('n', \strlen($reference)).$reference.$scope, hash_hkdf('sha256', $plaintext, 32, self::BINDING_INFO, $secret), true);
+        return hash_hmac('sha256', pack('n', \strlen($reference)).$reference.$scope, hash_hkdf('sha256', $plaintext, 32, self::BINDING_INFO, hash_hkdf('sha256', $secret, 32, self::BINDING_SALT_INFO)), true);
+    }
+
+    /**
+     * The binding 8.2.0 stored, salted with the secret itself.
+     *
+     * A store accepts it only to bind the row again with {@see bindingFor()}, when {@see RewrappableDataKeyStoreInterface::rewrap()} is asked to.
+     */
+    public static function v1BindingFor(string $reference, string $scope, #[\SensitiveParameter] string $plaintext, #[\SensitiveParameter] string $secret): string
+    {
+        return hash_hmac('sha256', pack('n', \strlen($reference)).$reference.$scope, hash_hkdf('sha256', $plaintext, 32, self::V1_BINDING_INFO, $secret), true);
     }
 
     /**

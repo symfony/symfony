@@ -105,9 +105,11 @@ class HtmlSanitizerConfigTest extends TestCase
 
         $safeAttributes = array_fill_keys(array_keys(array_filter(W3CReference::ATTRIBUTES)), true);
         $safeElements = array_keys(array_filter(W3CReference::HEAD_ELEMENTS + W3CReference::BODY_ELEMENTS));
+        $expected = array_fill_keys($safeElements, $safeAttributes);
+        $expected['map']['name'] = true;
 
-        $this->assertSame(array_fill_keys($safeElements, $safeAttributes), $config->getAllowedElements());
-        $this->assertSame([], $config->getBlockedElements());
+        $this->assertSame($expected, $config->getAllowedElements());
+        $this->assertSame(['html' => true, 'body' => true], $config->getBlockedElements());
     }
 
     public function testAllowStaticElements()

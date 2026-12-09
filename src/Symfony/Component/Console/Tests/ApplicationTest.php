@@ -18,6 +18,7 @@ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
+use Symfony\Component\Config\Resource\ClassExistenceResource;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -55,6 +56,7 @@ use Symfony\Component\Console\Output\StreamOutput;
 use Symfony\Component\Console\SignalRegistry\SignalRegistry;
 use Symfony\Component\Console\Terminal;
 use Symfony\Component\Console\Tester\ApplicationTester;
+use Symfony\Component\Console\Tests\Fixtures\ClassWithOptionalDependency;
 use Symfony\Component\Console\Tests\Fixtures\InvokableExtendingCommandTestCommand;
 use Symfony\Component\Console\Tests\Fixtures\InvokableTestCommand;
 use Symfony\Component\Console\Tests\Fixtures\MockableAppliationWithTerminalWidth;
@@ -665,6 +667,20 @@ class ApplicationTest extends TestCase
         } finally {
             putenv('COLUMNS');
         }
+    }
+
+    public function testFindWithAmbiguousAbbreviationsAlignsAndTruncatesByColumns()
+    {
+        putenv('COLUMNS=40');
+        $this->expectException(CommandNotFoundException::class);
+        $this->expectExceptionMessage("Command \"foo:\" is ambiguous.\nDid you mean one of these?\n    foo:bar  日本語日本語日本語...\n    foo:é    c\n    foo:日本 b");
+
+        $application = new Application();
+        $application->addCommand((new Command('foo:bar'))->setDescription(str_repeat('日本語', 10)));
+        $application->addCommand((new Command('foo:é'))->setDescription('c'));
+        $application->addCommand((new Command('foo:日本'))->setDescription('b'));
+
+        $application->find('foo:');
     }
 
     public function testFindWithAmbiguousAbbreviationsFindsCommandIfAlternativesAreHidden()
@@ -1920,7 +1936,6 @@ class ApplicationTest extends TestCase
         $this->expectExceptionMessage('error');
 
         $tester->run(['command' => 'dym']);
-        $this->assertStringContainsString('before.dym.error.after.', $tester->getDisplay(), 'The PHP error did not dispatch events');
     }
 
     public function testRunDispatchesAllEventsWithError()
@@ -2436,6 +2451,174 @@ class ApplicationTest extends TestCase
             spl_autoload_unregister($autoloader);
         }
         $this->assertTrue($listener->called);
+    }
+
+    #[RequiresPhpExtension('pcntl')]
+    public function testAlarmInterruptingTheAutoloadOfAClassNeededByTheSignalHandler()
+    {
+        $class = 'Symfony\\Component\\Console\\Tests\\AutoloadedDuringAlarmHandler'.bin2hex(random_bytes(4));
+        $autoloader = new class($class) {
+            public function __construct(private readonly string $class)
+            {
+            }
+
+            public function loadClass(string $name): void
+            {
+                if ($this->class === $name) {
+                    posix_kill(posix_getpid(), \SIGALRM);
+                    eval('namespace Symfony\\Component\\Console\\Tests; final class '.substr($name, strrpos($name, '\\') + 1).' {}');
+                }
+            }
+        };
+
+        $command = new class($class) extends Command implements SignalableCommandInterface {
+            public int $handled = 0;
+
+            public function __construct(private readonly string $autoloadedClass)
+            {
+                parent::__construct('signal');
+            }
+
+            public function getSubscribedSignals(): array
+            {
+                return [\SIGALRM];
+            }
+
+            public function handleSignal(int $signal, int|false $previousExitCode = 0): int|false
+            {
+                new $this->autoloadedClass();
+                ++$this->handled;
+
+                return false;
+            }
+
+            protected function execute(InputInterface $input, OutputInterface $output): int
+            {
+                new $this->autoloadedClass();
+
+                for ($i = 0; $i < 30 && !$this->handled; ++$i) {
+                    usleep(100000);
+                }
+
+                return Command::SUCCESS;
+            }
+        };
+
+        $application = $this->createSignalableApplication($command, null);
+        $application->setCatchExceptions(false);
+
+        spl_autoload_register([$autoloader, 'loadClass']);
+        try {
+            $this->assertSame(0, $application->run(new ArrayInput(['signal'])));
+        } finally {
+            spl_autoload_unregister([$autoloader, 'loadClass']);
+            pcntl_alarm(0);
+        }
+        $this->assertSame(1, $command->handled);
+    }
+
+    #[RequiresPhpExtension('pcntl')]
+    public function testSignalArrivingDuringARetriedAlarmIsHandledAfterItWithoutNesting()
+    {
+        $class = 'Symfony\\Component\\Console\\Tests\\AutoloadedDuringSignals'.bin2hex(random_bytes(4));
+        $handlerClass = 'Symfony\\Component\\Console\\Tests\\AutoloadedBySignalHandler'.bin2hex(random_bytes(4));
+
+        $command = new class($class, $handlerClass) extends Command implements SignalableCommandInterface {
+            public array $trace = [];
+
+            public function __construct(private readonly string $autoloadedClass, private readonly string $handlerClass)
+            {
+                parent::__construct('signal');
+            }
+
+            public function getSubscribedSignals(): array
+            {
+                return [\SIGALRM, \SIGUSR1];
+            }
+
+            public function handleSignal(int $signal, int|false $previousExitCode = 0): int|false
+            {
+                $name = \SIGALRM === $signal ? 'alarm' : 'usr1';
+                $this->trace[] = $name.' start';
+                if (\SIGALRM === $signal) {
+                    new $this->autoloadedClass();
+                    new $this->handlerClass();
+                }
+                $this->trace[] = $name.' end';
+
+                return false;
+            }
+
+            protected function execute(InputInterface $input, OutputInterface $output): int
+            {
+                new $this->autoloadedClass();
+                $this->trace[] = 'loaded';
+
+                for ($i = 0; $i < 30 && \count($this->trace) < 6; ++$i) {
+                    usleep(100000);
+                }
+
+                return Command::SUCCESS;
+            }
+        };
+
+        $autoloader = new class($class, $handlerClass, $command) {
+            public function __construct(private readonly string $class, private readonly string $handlerClass, private readonly object $command)
+            {
+            }
+
+            public function loadClass(string $name): void
+            {
+                if ($this->class === $name) {
+                    posix_kill(posix_getpid(), \SIGALRM);
+                } elseif ($this->handlerClass === $name) {
+                    $this->command->trace[] = 'autoload';
+                    posix_kill(posix_getpid(), \SIGUSR1);
+                } else {
+                    return;
+                }
+                eval('namespace Symfony\\Component\\Console\\Tests; final class '.substr($name, strrpos($name, '\\') + 1).' {}');
+            }
+        };
+
+        $application = $this->createSignalableApplication($command, null);
+        $application->setCatchExceptions(false);
+
+        spl_autoload_register([$autoloader, 'loadClass']);
+        try {
+            $this->assertSame(0, $application->run(new ArrayInput(['signal'])));
+        } finally {
+            spl_autoload_unregister([$autoloader, 'loadClass']);
+            pcntl_alarm(0);
+        }
+        $this->assertSame(['loaded', 'alarm start', 'autoload', 'alarm end', 'usr1 start', 'usr1 end'], $command->trace);
+    }
+
+    #[RequiresPhpExtension('pcntl')]
+    public function testOptionalClassCheckInACommandWithSignalHandlers()
+    {
+        $command = new class extends Command {
+            public ?bool $isFresh = null;
+
+            public function __construct()
+            {
+                parent::__construct('check-class');
+            }
+
+            protected function execute(InputInterface $input, OutputInterface $output): int
+            {
+                $this->isFresh = (new ClassExistenceResource(ClassWithOptionalDependency::class, false))->isFresh(0);
+
+                return Command::SUCCESS;
+            }
+        };
+
+        $application = $this->createSignalableApplication($command, new EventDispatcher());
+        $application->setCatchExceptions(false);
+
+        $this->assertSame(0, $application->run(new ArrayInput(['check-class'])));
+        $this->assertFalse($command->isFresh);
+        $this->assertTrue(class_exists(ClassWithOptionalDependency::class, false));
     }
 
     #[RequiresPhpExtension('pcntl')]

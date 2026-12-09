@@ -22,6 +22,7 @@ use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\ParameterBag\EnvPlaceholderParameterBag;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\Routing\Attribute\AsRouteLoader;
+use Symfony\Component\Routing\Controller\RedirectController;
 use Symfony\Component\Routing\DependencyInjection\LocalizedRoutesPass;
 use Symfony\Component\Routing\RouterBundle;
 
@@ -56,6 +57,18 @@ class RouterBundleTest extends TestCase
         $this->assertEquals('xml', $arguments[2]['resource_type'], '->registerRouterConfiguration() sets routing resource type');
 
         $this->assertSame(['_locale' => 'fr|en'], $container->getDefinition('routing.loader')->getArgument(2));
+    }
+
+    public function testRouterOptionsResolveEnvVars()
+    {
+        $parameters = ['env(ROUTER_FLAG)' => '0'];
+        $container = $this->load(['enabled' => '%env(bool:ROUTER_FLAG)%'], [], $parameters);
+
+        $this->assertFalse($container->hasDefinition('router.default'));
+
+        $container = $this->load(['resource' => 'routes.php', 'utf8' => '%env(bool:ROUTER_FLAG)%'], [], $parameters);
+
+        $this->assertSame([], $container->getDefinition('routing.loader')->getArgument(1));
     }
 
     public function testRouterRequestContextInlinesHostAndScheme()
@@ -100,6 +113,13 @@ class RouterBundleTest extends TestCase
         $this->assertInstanceOf(Definition::class, $arrayMap);
         $this->assertSame('array_map', $arrayMap->getFactory());
         $this->assertSame('preg_quote', $arrayMap->getArgument(0));
+    }
+
+    public function testTheRedirectControllerIsCreatedForEachUse()
+    {
+        $container = $this->load(['resource' => '%kernel.project_dir%/config/routing.php']);
+
+        $this->assertFalse($container->getDefinition(RedirectController::class)->isShared());
     }
 
     public function testRouterRequiresResourceOption()

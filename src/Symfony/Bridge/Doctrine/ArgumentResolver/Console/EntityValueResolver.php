@@ -48,8 +48,8 @@ final class EntityValueResolver implements ValueResolverInterface
     public function resolve(string $argumentName, InputInterface $input, ReflectionMember $member): iterable
     {
         $isOption = false;
-        if (!Argument::tryFrom($member->getMember())) {
-            if (!Option::tryFrom($member->getMember())) {
+        if (!$inputAttribute = Argument::tryFrom($member->getMember())) {
+            if (!$inputAttribute = Option::tryFrom($member->getMember())) {
                 return [];
             }
             $isOption = true;
@@ -60,7 +60,7 @@ final class EntityValueResolver implements ValueResolverInterface
             return [];
         }
 
-        $inputName = $member->getInputName();
+        $inputName = $inputAttribute->name;
 
         if ($isOption) {
             if ($input->hasOption($inputName) && \is_object($input->getOption($inputName))) {
@@ -75,7 +75,7 @@ final class EntityValueResolver implements ValueResolverInterface
 
         $options = $attribute->withDefaults($this->defaults, $type->getName());
 
-        if (!$options->class) {
+        if (!$options->class || $options->disabled) {
             return [];
         }
 
@@ -95,7 +95,7 @@ final class EntityValueResolver implements ValueResolverInterface
             if (null === $object = $this->findViaExpression($this->expressionLanguage, $manager, $options, $variables)) {
                 $message = \sprintf(' The expression "%s" returned null.', $options->expr);
             }
-        } elseif (false === $object = $this->findById($manager, $options, $this->getIdentifier($inputName, $input, $options, $isOption))) {
+        } elseif ('array' === $type->getName() || false === $object = $this->findById($manager, $options, $this->getIdentifier($inputName, $input, $options, $isOption))) {
             if (!$criteria = $this->getCriteria($inputName, $input, $options, $manager, $isOption)) {
                 throw new NearMissValueResolverException(\sprintf('Cannot find mapping for "%s": use the #[MapEntity] attribute to configure entity resolution.', $options->class));
             }
@@ -116,8 +116,7 @@ final class EntityValueResolver implements ValueResolverInterface
 
     private function getIdentifier(string $inputName, InputInterface $input, MapEntity $options, bool $isOption): mixed
     {
-        $has = $isOption ? $input->hasOption(...) : $input->hasArgument(...);
-        $get = $isOption ? $input->getOption(...) : $input->getArgument(...);
+        [$has, $get] = self::getInputAccessors($input, $isOption);
 
         if (\is_array($options->id)) {
             $id = [];
@@ -162,8 +161,7 @@ final class EntityValueResolver implements ValueResolverInterface
 
     private function getCriteria(string $inputName, InputInterface $input, MapEntity $options, ObjectManager $manager, bool $isOption): array
     {
-        $has = $isOption ? $input->hasOption(...) : $input->hasArgument(...);
-        $get = $isOption ? $input->getOption(...) : $input->getArgument(...);
+        [$has, $get] = self::getInputAccessors($input, $isOption);
         $mapping = $options->mapping;
 
         if (!$mapping && $has($inputName) && \is_array($criteria = $get($inputName))) {
@@ -197,5 +195,21 @@ final class EntityValueResolver implements ValueResolverInterface
         }
 
         return $this->buildCriteriaFromMapping($manager, $options, $mapping, $values);
+    }
+
+    /**
+     * Looks up inputs of the same kind as the parameter first, then inputs of the other kind.
+     *
+     * @return array{\Closure(string): bool, \Closure(string): mixed}
+     */
+    private static function getInputAccessors(InputInterface $input, bool $isOption): array
+    {
+        $has = static fn (string $name): bool => $input->hasArgument($name) || $input->hasOption($name);
+
+        if ($isOption) {
+            return [$has, static fn (string $name): mixed => $input->hasOption($name) ? $input->getOption($name) : $input->getArgument($name)];
+        }
+
+        return [$has, static fn (string $name): mixed => $input->hasArgument($name) ? $input->getArgument($name) : $input->getOption($name)];
     }
 }

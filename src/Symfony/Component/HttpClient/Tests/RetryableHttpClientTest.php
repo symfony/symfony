@@ -11,7 +11,10 @@
 
 namespace Symfony\Component\HttpClient\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpClient\CurlHttpClient;
 use Symfony\Component\HttpClient\Exception\ServerException;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\HttpClient;
@@ -32,6 +35,8 @@ use Symfony\Contracts\HttpClient\Test\TestHttpServer;
 
 class RetryableHttpClientTest extends TestCase
 {
+    use TestServerPortTrait;
+
     public function testRetryOnError()
     {
         $client = new RetryableHttpClient(
@@ -154,6 +159,201 @@ class RetryableHttpClientTest extends TestCase
         }
     }
 
+    public function testRetrySendsTheStreamBodyAgain()
+    {
+        $body = fopen('php://temp', 'r+');
+        fwrite($body, 'skipped payload');
+        fseek($body, 8);
+
+        $sentBodies = [];
+        $client = new RetryableHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$sentBodies) {
+            $sentBodies[] = self::readBody($options['body']);
+
+            return new MockResponse('', ['http_code' => 1 === \count($sentBodies) ? 503 : 200]);
+        }), new GenericRetryStrategy([503], 0), 1);
+
+        $this->assertSame(200, $client->request('PUT', 'http://example.com/', ['body' => $body])->getStatusCode());
+        $this->assertSame(['payload', 'payload'], $sentBodies);
+    }
+
+    public function testRetrySendsTheStreamsOfAMultipartBodyAgain()
+    {
+        $file = fopen('php://temp', 'r+');
+        fwrite($file, 'payload');
+        rewind($file);
+
+        $sentBodies = [];
+        $client = new RetryableHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$sentBodies) {
+            $sentBodies[] = self::readBody($options['body']);
+
+            return new MockResponse('', ['http_code' => 1 === \count($sentBodies) ? 503 : 200]);
+        }), new GenericRetryStrategy([503], 0), 1);
+
+        $this->assertSame(200, $client->request('POST', 'http://example.com/', ['body' => ['form' => ['file' => $file]]])->getStatusCode());
+        $this->assertCount(2, $sentBodies);
+        $this->assertStringContainsString("\r\n\r\npayload\r\n", $sentBodies[1]);
+    }
+
+    public function testRetrySendsTheStreamsNestedInObjectsAgain()
+    {
+        $form = new \stdClass();
+        $form->file = fopen('php://temp', 'r+');
+        fwrite($form->file, 'payload');
+        rewind($form->file);
+
+        $sentBodies = [];
+        $client = new RetryableHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$sentBodies) {
+            $sentBodies[] = self::readBody($options['body']);
+
+            return new MockResponse('', ['http_code' => 1 === \count($sentBodies) ? 503 : 200]);
+        }), new GenericRetryStrategy([503], 0), 1);
+
+        $this->assertSame(200, $client->request('POST', 'http://example.com/', ['body' => ['form' => $form]])->getStatusCode());
+        $this->assertCount(2, $sentBodies);
+        $this->assertStringContainsString("\r\n\r\npayload\r\n", $sentBodies[1]);
+    }
+
+    public function testRetrySendsAResponseUsedAsBodyPartAgainOnlyWhenItIsBuffered()
+    {
+        foreach ([true, false] as $buffer) {
+            $part = (new MockHttpClient(new MockResponse('payload')))->request('GET', 'http://example.com/file.txt', ['buffer' => $buffer]);
+
+            $sentBodies = [];
+            $client = new RetryableHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$sentBodies) {
+                $sentBodies[] = self::readBody($options['body']);
+
+                return new MockResponse('', ['http_code' => 1 === \count($sentBodies) ? 503 : 200]);
+            }), new GenericRetryStrategy([503], 0), 1);
+
+            $this->assertSame($buffer ? 200 : 503, $client->request('POST', 'http://example.com/', ['body' => ['file' => $part]])->getStatusCode());
+            $this->assertCount($buffer ? 2 : 1, $sentBodies);
+
+            foreach ($sentBodies as $body) {
+                $this->assertStringContainsString("\r\n\r\npayload\r\n", $body);
+            }
+        }
+    }
+
+    public function testRetrySendsTheBodiesThatAreBuiltForEachRequestAgain()
+    {
+        $bodies = [
+            'generator closure' => static function () {
+                yield 'pay';
+                yield 'load';
+            },
+            'iterator' => new \ArrayIterator(['pay', 'load']),
+        ];
+
+        foreach ($bodies as $type => $body) {
+            $sentBodies = [];
+            $client = new RetryableHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$sentBodies) {
+                $sentBodies[] = self::readBody($options['body']);
+
+                return new MockResponse('', ['http_code' => 1 === \count($sentBodies) ? 503 : 200]);
+            }), new GenericRetryStrategy([503], 0), 1);
+
+            $this->assertSame(200, $client->request('PUT', 'http://example.com/', ['body' => $body])->getStatusCode(), $type);
+            $this->assertSame(['payload', 'payload'], $sentBodies, $type);
+        }
+    }
+
+    public function testNoRetryWhenTheBodyCannotBeSentAgain()
+    {
+        $chunks = ['pay', 'load'];
+        $bodies = [
+            'generator' => (static function () {
+                yield 'pay';
+                yield 'load';
+            })(),
+            'closure' => static function () use (&$chunks) {
+                return array_shift($chunks) ?? '';
+            },
+        ];
+
+        foreach ($bodies as $type => $body) {
+            $sentBodies = [];
+            $client = new RetryableHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$sentBodies) {
+                $sentBodies[] = self::readBody($options['body']);
+
+                return new MockResponse('', ['http_code' => 1 === \count($sentBodies) ? 503 : 200]);
+            }), new GenericRetryStrategy([503], 0), 1);
+
+            $this->assertSame(503, $client->request('PUT', 'http://example.com/', ['body' => $body])->getStatusCode(), $type);
+            $this->assertSame(['payload'], $sentBodies, $type);
+        }
+    }
+
+    public function testRetrySendsTheStreamBodyAgainWithCurl()
+    {
+        if (!\extension_loaded('curl')) {
+            $this->markTestSkipped('This test requires the curl extension.');
+        }
+
+        TestHttpServer::start();
+
+        foreach (['file' => tmpfile(), 'php://temp' => fopen('php://temp', 'r+')] as $type => $body) {
+            fwrite($body, 'foo=0123456789');
+            rewind($body);
+
+            // Retrying on 200 makes the test server receive the body twice
+            $client = new RetryableHttpClient(new CurlHttpClient(), new GenericRetryStrategy([200], 0), 1);
+            $response = $client->request('POST', 'http://localhost:'.self::port().'/post', ['body' => $body]);
+
+            $this->assertSame(['foo' => '0123456789', 'REQUEST_METHOD' => 'POST'], $response->toArray(), $type);
+            $this->assertSame(1, $response->getInfo('retry_count'), $type);
+        }
+    }
+
+    public function testRetrySendsTheBodyWhenTheFirstAttemptFailedBeforeReadingIt()
+    {
+        if (!\extension_loaded('curl')) {
+            $this->markTestSkipped('This test requires the curl extension.');
+        }
+
+        TestHttpServer::start();
+
+        [$writer, $stream] = stream_socket_pair('\\' === \DIRECTORY_SEPARATOR ? \STREAM_PF_INET : \STREAM_PF_UNIX, \STREAM_SOCK_STREAM, \STREAM_IPPROTO_IP);
+        fwrite($writer, 'foo=0123456789');
+        fclose($writer);
+
+        $chunks = ['foo=', '0123456789'];
+        $bodies = [
+            'generator' => (static function () {
+                yield 'foo=';
+                yield '0123456789';
+            })(),
+            'closure' => static function () use (&$chunks) {
+                return array_shift($chunks) ?? '';
+            },
+            'stream that is not seekable' => $stream,
+        ];
+
+        foreach ($bodies as $type => $body) {
+            $client = new RetryableHttpClient(new CurlHttpClient(), new GenericRetryStrategy([], 0), 1);
+            $response = $client->request('POST', 'post', ['base_uri' => ['http://does.not.exists/', 'http://localhost:'.self::port().'/'], 'body' => $body]);
+
+            $this->assertSame(['foo' => '0123456789', 'REQUEST_METHOD' => 'POST'], $response->toArray(), $type);
+        }
+    }
+
+    public function testNoRetryWhenTheStreamBodyIsNotSeekable()
+    {
+        [$writer, $body] = stream_socket_pair('\\' === \DIRECTORY_SEPARATOR ? \STREAM_PF_INET : \STREAM_PF_UNIX, \STREAM_SOCK_STREAM, \STREAM_IPPROTO_IP);
+        fwrite($writer, 'payload');
+        fclose($writer);
+
+        $sentBodies = [];
+        $client = new RetryableHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$sentBodies) {
+            $sentBodies[] = self::readBody($options['body']);
+
+            return new MockResponse('', ['http_code' => 1 === \count($sentBodies) ? 503 : 200]);
+        }), new GenericRetryStrategy([503], 0), 1);
+
+        $this->assertSame(503, $client->request('PUT', 'http://example.com/', ['body' => $body])->getStatusCode());
+        $this->assertSame(['payload'], $sentBodies);
+    }
+
+    #[Group('network')]
     public function testRetryWithDnsIssue()
     {
         $client = new RetryableHttpClient(
@@ -235,6 +435,27 @@ class RetryableHttpClientTest extends TestCase
         $this->assertSame((int) ($retryAfter * 1000), $delay);
     }
 
+    #[DataProvider('provideRetryAfterDates')]
+    public function testRetryAfterHttpDate(string $retryAfter, int $delay)
+    {
+        $mockClient = new MockHttpClient([
+            new MockResponse('', ['http_code' => 503, 'response_headers' => ['Retry-After' => $retryAfter]]),
+            new MockResponse(''),
+        ]);
+        $client = new RetryableHttpClient($mockClient, new GenericRetryStrategy(GenericRetryStrategy::DEFAULT_RETRY_STATUS_CODES, 100, 1, 0, 0), 1, $logger = new TestLogger());
+
+        $client->request('GET', 'http://example.com/foo-bar')->getContent();
+
+        $this->assertSame([\sprintf('Try #1 after %dms, status code: 503', $delay)], $logger->logs);
+    }
+
+    public static function provideRetryAfterDates(): iterable
+    {
+        yield 'HTTP-date in the past' => ['Thu, 01 Jan 1970 00:00:00 GMT', 0];
+        yield 'not an HTTP-date' => ['yesterday', 100];
+        yield 'mismatched weekday name' => ['Fri, 01 Jan 1970 00:00:00 GMT', 100];
+    }
+
     public function testRetryOnErrorAssertContent()
     {
         $client = new RetryableHttpClient(
@@ -275,7 +496,7 @@ class RetryableHttpClientTest extends TestCase
             }
         };
         $client = new RetryableHttpClient($client, $strategy);
-        $response = $client->request('GET', 'http://localhost:8057/timeout-header', ['timeout' => 0.1]);
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/timeout-header', ['timeout' => 0.1]);
 
         try {
             $response->getStatusCode();
@@ -291,7 +512,7 @@ class RetryableHttpClientTest extends TestCase
         TestHttpServer::start();
 
         $client = new RetryableHttpClient(HttpClient::create(), new GenericRetryStrategy([404], 1000, 1.0, 0, 0.0), 1);
-        $response = $client->request('GET', 'http://localhost:8057/404', ['timeout' => 0.5]);
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/404', ['timeout' => 0.5]);
 
         $time = hrtime(true);
         $this->assertSame(404, $response->getStatusCode());
@@ -304,7 +525,7 @@ class RetryableHttpClientTest extends TestCase
         TestHttpServer::start();
 
         $client = new RetryableHttpClient(HttpClient::create());
-        $response = $client->request('GET', 'http://localhost:8057/custom?status=503&headers[]=Retry-After:10', ['max_duration' => 1, 'timeout' => 0.5]);
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/custom?status=503&headers[]=Retry-After:10', ['max_duration' => 1, 'timeout' => 0.5]);
 
         $time = hrtime(true);
 
@@ -312,7 +533,7 @@ class RetryableHttpClientTest extends TestCase
             $response->getStatusCode();
             $this->fail(TransportException::class.' expected');
         } catch (TransportException $e) {
-            $this->assertStringStartsWith('Max duration was reached for "http://localhost:8057/custom', $e->getMessage());
+            $this->assertStringStartsWith('Max duration was reached for "http://localhost:'.self::port().'/custom', $e->getMessage());
         }
 
         $this->assertLessThan(5, (hrtime(true) - $time) / 1E9);
@@ -323,7 +544,7 @@ class RetryableHttpClientTest extends TestCase
         TestHttpServer::start();
 
         $client = new RetryableHttpClient(HttpClient::create(), new GenericRetryStrategy([404], 400, 1.0, 0, 0.0), 5);
-        $response = $client->request('GET', 'http://localhost:8057/404', ['max_duration' => 1]);
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/404', ['max_duration' => 1]);
 
         $time = hrtime(true);
 
@@ -331,7 +552,7 @@ class RetryableHttpClientTest extends TestCase
             $response->getStatusCode();
             $this->fail(TransportException::class.' expected');
         } catch (TransportException $e) {
-            $this->assertSame('Max duration was reached for "http://localhost:8057/404".', $e->getMessage());
+            $this->assertSame('Max duration was reached for "http://localhost:'.self::port().'/404".', $e->getMessage());
         }
 
         $this->assertLessThan(5, $response->getInfo('retry_count'));
@@ -548,7 +769,7 @@ class RetryableHttpClientTest extends TestCase
             }
         };
 
-        $response = $client->request('GET', 'http://localhost:8057/timeout-header', ['timeout' => 0.1]);
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/timeout-header', ['timeout' => 0.1]);
 
         try {
             $response->getStatusCode();
@@ -625,7 +846,7 @@ class RetryableHttpClientTest extends TestCase
             }
         };
 
-        $response = $client->request('GET', 'http://localhost:8057/timeout-header', ['timeout' => 0.1]);
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/timeout-header', ['timeout' => 0.1]);
 
         try {
             $response->getStatusCode();
@@ -675,7 +896,7 @@ class RetryableHttpClientTest extends TestCase
             }
         };
 
-        $response = $client->request('GET', 'http://localhost:8057/timeout-header', ['timeout' => 0.1]);
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/timeout-header', ['timeout' => 0.1]);
 
         try {
             $response->getStatusCode();
@@ -698,5 +919,23 @@ class RetryableHttpClientTest extends TestCase
         $client->reset(true);
 
         $this->assertSame([[]], $inner->resets);
+    }
+
+    private static function readBody($body): string
+    {
+        if (\is_resource($body)) {
+            return stream_get_contents($body);
+        }
+
+        if (!$body instanceof \Closure) {
+            return $body;
+        }
+
+        $data = '';
+        while ('' !== $chunk = $body(16372)) {
+            $data .= $chunk;
+        }
+
+        return $data;
     }
 }

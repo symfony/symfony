@@ -17,10 +17,16 @@ use Symfony\Component\TypeInfo\Exception\LogicException;
 use Symfony\Component\TypeInfo\Exception\UnsupportedException;
 use Symfony\Component\TypeInfo\Tests\Fixtures\AbstractDummy;
 use Symfony\Component\TypeInfo\Tests\Fixtures\AnotherNamespace\DummyInDifferentNs;
+use Symfony\Component\TypeInfo\Tests\Fixtures\AnotherNamespace\DummyTraitWithUses;
 use Symfony\Component\TypeInfo\Tests\Fixtures\AnotherNamespace\DummyWithTemplateAndParentInDifferentNs;
 use Symfony\Component\TypeInfo\Tests\Fixtures\Dummy;
+use Symfony\Component\TypeInfo\Tests\Fixtures\DummyBackedEnum;
+use Symfony\Component\TypeInfo\Tests\Fixtures\DummyExtendingParentDummyWithTemplate;
+use Symfony\Component\TypeInfo\Tests\Fixtures\DummyImplementingInterfaceWithTemplate;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyImportingUnresolvableTypeAlias;
+use Symfony\Component\TypeInfo\Tests\Fixtures\DummyInterfaceWithTemplate;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyReimportingUnresolvableTypeAlias;
+use Symfony\Component\TypeInfo\Tests\Fixtures\DummyUsingTraitWithUses;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithCovariantTemplates;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithImportedOnlyTypeAliases;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithInvalidTypeAlias;
@@ -33,6 +39,8 @@ use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithPhpstanTemplates;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithPsalmCovariantTemplates;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithPsalmTemplates;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithRecursiveTypeAliases;
+use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithSameTemplateNameAndUntaggedParent;
+use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithSelfImportedTypeAlias;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithTemplateAndParent;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithTemplates;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithTemplateTypeAlias;
@@ -41,10 +49,36 @@ use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithTypeAliasImportedFromInva
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithUnresolvableTypeAlias;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithUses;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithUsesWindowsLineEndings;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\AbstractHolder;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\ChildEnvelope;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\DummyEnvelope;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\DummyGrandChildEnvelope;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\DummyHolder;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\DummyItemUser;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\DummyUntaggedHolder;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\Envelope;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\GrandChildEnvelope;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\HasItem;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\Holder;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\IntListHolder;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\IntListItemUser;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\IntSameNameEnvelope;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\ListEnvelope;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\ListItemUser;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\MissingTypePair;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\NestedPair;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\Pair;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\PhpStanPrefixedEnvelope;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\SameNameEnvelope;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\SwappedPair;
+use Symfony\Component\TypeInfo\Tests\Fixtures\InheritedTemplates\TooManyTypesEnvelope;
+use Symfony\Component\TypeInfo\Tests\Fixtures\ParentDummyWithIntTemplate;
 use Symfony\Component\TypeInfo\Tests\Fixtures\ParentDummyWithTemplate;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\TypeContext\TypeContextFactory;
 use Symfony\Component\TypeInfo\TypeResolver\StringTypeResolver;
+
+require_once __DIR__.'/../Fixtures/InheritedTemplates.php';
 
 class TypeContextFactoryTest extends TestCase
 {
@@ -134,6 +168,19 @@ class TypeContextFactoryTest extends TestCase
         $this->assertEquals($uses, $this->typeContextFactory->createFromReflection(new \ReflectionParameter([DummyWithUsesWindowsLineEndings::class, 'setCreatedAt'], 'createdAt'))->uses);
     }
 
+    public function testClassUsesWinOverTraitUses()
+    {
+        $uses = [
+            'Dummy' => DummyInDifferentNs::class,
+            'DummyTraitWithUses' => DummyTraitWithUses::class,
+            'DummyBackedEnum' => DummyBackedEnum::class,
+        ];
+
+        $this->assertSame($uses, $this->typeContextFactory->createFromClassName(DummyUsingTraitWithUses::class)->uses);
+        $this->assertEquals($uses, $this->typeContextFactory->createFromReflection(new \ReflectionProperty(DummyUsingTraitWithUses::class, 'dummy'))->uses);
+        $this->assertEquals(['Dummy' => Dummy::class, 'DummyBackedEnum' => DummyBackedEnum::class], $this->typeContextFactory->createFromReflection(new \ReflectionProperty(DummyUsingTraitWithUses::class, 'dummyFromTrait'))->uses);
+    }
+
     /**
      * @param class-string $className
      */
@@ -183,7 +230,7 @@ class TypeContextFactoryTest extends TestCase
 
     public function testCollectTemplatesInDeclarationOrder()
     {
-        $this->assertSame(['T', 'U', 'V', 'W'], array_keys($this->typeContextFactory->createFromClassName(DummyWithMixedTemplates::class)->templates));
+        $this->assertSame(['S', 'T', 'U', 'V', 'W', 'X', 'Y'], array_keys($this->typeContextFactory->createFromClassName(DummyWithMixedTemplates::class)->templates));
     }
 
     public function testCollectTemplatesWithParent()
@@ -201,8 +248,76 @@ class TypeContextFactoryTest extends TestCase
     {
         $typeContext = $this->typeContextFactory->createFromClassName(DummyWithTemplateAndParent::class, ParentDummyWithTemplate::class);
 
-        $this->assertEquals(['T' => Type::object(DummyInDifferentNs::class)], $typeContext->templates);
+        $this->assertEquals(['T' => Type::object()], $typeContext->templates);
+        $this->assertEquals(['T' => Type::template('T', Type::object(DummyInDifferentNs::class))], $typeContext->inheritedTemplateTypes);
         $this->assertEquals(['ParentInt' => Type::int()], $typeContext->typeAliases);
+    }
+
+    public function testTemplatesOfTheDeclaringClassWinOverTheSameNamedTemplatesOfAnUntaggedChild()
+    {
+        $typeContext = $this->typeContextFactory->createFromClassName(DummyWithSameTemplateNameAndUntaggedParent::class, ParentDummyWithIntTemplate::class);
+
+        $this->assertEquals(['T' => Type::int()], $typeContext->templates);
+        $this->assertSame([], $typeContext->inheritedTemplateTypes);
+    }
+
+    /**
+     * @param array<string, Type> $expectedTypes
+     * @param class-string        $calledClassName
+     * @param class-string        $declaringClassName
+     */
+    #[DataProvider('collectInheritedTemplateTypesDataProvider')]
+    public function testCollectInheritedTemplateTypes(array $expectedTypes, string $calledClassName, string $declaringClassName)
+    {
+        $this->assertEquals($expectedTypes, $this->typeContextFactory->createFromClassName($calledClassName, $declaringClassName)->inheritedTemplateTypes);
+    }
+
+    /**
+     * @return iterable<array{0: array<string, Type>, 1: class-string, 2: class-string}>
+     */
+    public static function collectInheritedTemplateTypesDataProvider(): iterable
+    {
+        yield 'concrete type' => [['T' => Type::object(Dummy::class)], DummyEnvelope::class, Envelope::class];
+        yield 'renamed template' => [['T' => Type::template('U', Type::object(Dummy::class))], ChildEnvelope::class, Envelope::class];
+        yield 'two levels' => [['T' => Type::template('V', Type::object(Dummy::class))], GrandChildEnvelope::class, Envelope::class];
+        yield 'three levels' => [['T' => Type::object(Dummy::class)], DummyGrandChildEnvelope::class, Envelope::class];
+        yield 'intermediate class' => [['T' => Type::int(), 'U' => Type::object(Dummy::class)], DummyGrandChildEnvelope::class, ChildEnvelope::class];
+        yield 'nested template' => [['T' => Type::list(Type::template('V'))], ListEnvelope::class, Envelope::class];
+        yield 'nested generic' => [['K' => Type::int(), 'V' => Type::generic(Type::object(Pair::class), Type::template('T'), Type::string())], NestedPair::class, Pair::class];
+        yield 'swapped templates' => [['K' => Type::template('B'), 'V' => Type::template('A')], SwappedPair::class, Pair::class];
+        yield 'no tag' => [[], SameNameEnvelope::class, Envelope::class];
+        yield 'same name without tag' => [['T' => Type::int()], IntSameNameEnvelope::class, Envelope::class];
+        yield 'too many types' => [['T' => Type::int()], TooManyTypesEnvelope::class, Envelope::class];
+        yield 'missing type' => [['K' => Type::int()], MissingTypePair::class, Pair::class];
+        yield 'phpstan prefix' => [['T' => Type::string()], PhpStanPrefixedEnvelope::class, Envelope::class];
+        yield 'interface' => [['T' => Type::template('U')], AbstractHolder::class, Holder::class];
+        yield 'interface of parent' => [['T' => Type::object(Dummy::class)], DummyHolder::class, Holder::class];
+        yield 'interface without tag' => [['T' => Type::object(Dummy::class)], DummyUntaggedHolder::class, Holder::class];
+        yield 'parent interface' => [['T' => Type::list(Type::int())], IntListHolder::class, Holder::class];
+        yield 'trait' => [['T' => Type::object(Dummy::class)], DummyItemUser::class, HasItem::class];
+        yield 'nested template of trait' => [['T' => Type::list(Type::template('U'))], ListItemUser::class, HasItem::class];
+        yield 'trait of parent' => [['T' => Type::list(Type::int())], IntListItemUser::class, HasItem::class];
+        yield 'declaring class without template' => [[], Dummy::class, AbstractDummy::class];
+    }
+
+    public function testResolveInheritedTemplateTypes()
+    {
+        $stringTypeResolver = new StringTypeResolver();
+        $typeContextFactory = new TypeContextFactory($stringTypeResolver);
+
+        $this->assertEquals(Type::object(Dummy::class), $stringTypeResolver->resolve('T', $typeContextFactory->createFromClassName(DummyGrandChildEnvelope::class, Envelope::class)));
+        $this->assertEquals(Type::list(Type::int()), $stringTypeResolver->resolve('T', $typeContextFactory->createFromClassName(IntListItemUser::class, HasItem::class)));
+        $this->assertEquals(Type::template('T'), $stringTypeResolver->resolve('T', $typeContextFactory->createFromClassName(SameNameEnvelope::class, Envelope::class)));
+    }
+
+    public function testCollectTemplatesWithInvalidBound()
+    {
+        /**
+         * @template T of array<float, string>
+         */
+        $dummy = new class {};
+
+        $this->assertEquals(['T' => Type::mixed()], $this->typeContextFactory->createFromClassName($dummy::class)->templates);
     }
 
     public function testDoNotCollectTemplatesWhenToStringTypeResolver()
@@ -210,6 +325,27 @@ class TypeContextFactoryTest extends TestCase
         $typeContextFactory = new TypeContextFactory();
 
         $this->assertEquals([], $typeContextFactory->createFromClassName(DummyWithTemplates::class)->templates);
+    }
+
+    /**
+     * @param class-string $calledClassName
+     * @param class-string $declaringClassName
+     */
+    #[DataProvider('resolveTemplateOfUntaggedParentDataProvider')]
+    public function testResolveTemplateOfUntaggedParent(string $calledClassName, string $declaringClassName)
+    {
+        $typeContext = $this->typeContextFactory->createFromClassName($calledClassName, $declaringClassName);
+
+        $this->assertEquals(Type::template('T', Type::object()), (new StringTypeResolver())->resolve('T', $typeContext));
+    }
+
+    /**
+     * @return iterable<array{0: class-string, 1: class-string}>
+     */
+    public static function resolveTemplateOfUntaggedParentDataProvider(): iterable
+    {
+        yield 'class' => [DummyExtendingParentDummyWithTemplate::class, ParentDummyWithTemplate::class];
+        yield 'interface' => [DummyImplementingInterfaceWithTemplate::class, DummyInterfaceWithTemplate::class];
     }
 
     /**
@@ -304,6 +440,28 @@ class TypeContextFactoryTest extends TestCase
         ], $typeContextFactory->createFromClassName(DummyWithTypeAliases::class)->typeAliases);
     }
 
+    public function testExtraTypeAliasesThatCannotBeResolvedAreLeftOut()
+    {
+        $extraTypeAliases = [
+            'Email' => 'non-empty-string',
+            'Money' => 'App\NoSuchClass',
+            'Flags' => 'int-mask-of<1|2|4>',
+            'Map' => 'array<mixed, string>',
+            'A' => 'B',
+            'B' => 'A',
+        ];
+        $stringTypeResolver = new StringTypeResolver(null, null, $extraTypeAliases);
+        $typeContextFactory = new TypeContextFactory($stringTypeResolver, $extraTypeAliases);
+
+        $typeContext = $typeContextFactory->createFromClassName(Dummy::class);
+
+        $this->assertEquals(['Email' => Type::string()], $typeContext->typeAliases);
+        $this->assertEquals(Type::list(Type::string()), $stringTypeResolver->resolve('list<Email>', $typeContext));
+
+        $this->expectException(UnsupportedException::class);
+        $stringTypeResolver->resolve('Money', $typeContext);
+    }
+
     public function testDoNotCollectTypeAliasesWhenToStringTypeResolver()
     {
         $typeContextFactory = new TypeContextFactory();
@@ -349,5 +507,13 @@ class TypeContextFactoryTest extends TestCase
         $this->expectExceptionMessage(\sprintf('Cannot import "Foo" type alias from "%s" as it is recursive.', DummyWithMutuallyImportedTypeAliasesA::class));
 
         $this->typeContextFactory->createFromClassName(DummyWithMutuallyImportedTypeAliasesA::class);
+    }
+
+    public function testThrowWhenImportingTypeAliasesCyclicallyWithAnotherCase()
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage(\sprintf('Cannot import "Foo" type alias from "%s" as it is recursive.', DummyWithSelfImportedTypeAlias::class));
+
+        $this->typeContextFactory->createFromClassName(DummyWithSelfImportedTypeAlias::class);
     }
 }

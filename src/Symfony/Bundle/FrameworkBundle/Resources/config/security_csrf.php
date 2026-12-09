@@ -43,7 +43,10 @@ return static function (ContainerConfigurator $container) {
         ->alias(CsrfTokenManagerInterface::class, 'security.csrf.token_manager')
 
         ->set('twig.runtime.security_csrf', CsrfRuntime::class)
-            ->args([service('security.csrf.token_manager')])
+            ->args([
+                service('security.csrf.token_manager'),
+                ['data-controller' => 'csrf-protection'],
+            ])
             ->tag('twig.runtime')
 
         ->set('twig.extension.security_csrf', CsrfExtension::class)

@@ -56,10 +56,8 @@ final class MicrosoftTeamsTransport extends AbstractTransport
             throw new UnsupportedMessageTypeException(__CLASS__, ChatMessage::class, $message);
         }
 
-        $options = $message->getOptions()?->toArray() ?? [];
-        if (!$message->getOptions() instanceof MicrosoftTeamsAdaptiveCardOptions) {
-            $options['text'] ??= $message->getSubject();
-        }
+        $options = ($message->getOptions() ?? new MicrosoftTeamsOptions())->toArray();
+        $options['text'] ??= $message->getSubject();
 
         $path = $message->getRecipientId() ?? $this->path;
         $endpoint = \sprintf('%s://%s%s', $this->getHttpScheme(), $this->getEndpoint(), $path);
@@ -70,14 +68,19 @@ final class MicrosoftTeamsTransport extends AbstractTransport
         try {
             $statusCode = $response->getStatusCode();
         } catch (TransportExceptionInterface $e) {
-            throw new TransportException('Could not reach the remote MicrosoftTeams server.', $response, 0, $e);
+            throw new TransportException('Could not reach the remote MicrosoftTeams server.', $response);
         }
 
         $headers = $response->getHeaders(false);
         $requestId = $headers['x-ms-service-request-id'][0] ?? $headers['request-id'][0] ?? null;
 
         if (!\in_array($statusCode, [200, 202], true)) {
-            $errorMessage = $response->getContent(false);
+            try {
+                $errorMessage = $response->getContent(false);
+            } catch (TransportExceptionInterface $e) {
+                throw new TransportException('Could not reach the remote MicrosoftTeams server.', $response);
+            }
+
             $originalContent = $message->getSubject();
 
             throw new TransportException(\sprintf('Unable to post the Microsoft Teams message: "%s" (%s : "%s").', $originalContent, $requestId, $errorMessage), $response);

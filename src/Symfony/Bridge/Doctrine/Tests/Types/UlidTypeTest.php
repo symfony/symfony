@@ -18,6 +18,8 @@ use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Types\ConversionException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Doctrine\Types\UlidType;
 use Symfony\Component\Uid\AbstractUid;
@@ -47,15 +49,16 @@ final class UlidTypeTest extends TestCase
     public function testUlidInterfaceConvertsToDatabaseValue()
     {
         $ulid = $this->createMock(AbstractUid::class);
+        $rfc4122 = Ulid::fromString(self::DUMMY_ULID)->toRfc4122();
 
         $ulid
             ->expects($this->once())
             ->method('toRfc4122')
-            ->willReturn('foo');
+            ->willReturn($rfc4122);
 
         $actual = $this->type->convertToDatabaseValue($ulid, new PostgreSQLPlatform());
 
-        $this->assertEquals('foo', $actual);
+        $this->assertEquals($rfc4122, $actual);
     }
 
     public function testUlidStringConvertsToDatabaseValue()
@@ -115,8 +118,12 @@ final class UlidTypeTest extends TestCase
         $this->assertSame($ulid, $this->type->convertToPHPValue($ulid, new SQLitePlatform()));
     }
 
-    public function testGetName()
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testLegacyGetName()
     {
+        $this->expectUserDeprecationMessage('Since symfony/doctrine-bridge 8.3: Method "Symfony\Bridge\Doctrine\Types\UlidType::getName()" is deprecated, use the "Symfony\Bridge\Doctrine\Types\UlidType::NAME" constant instead.');
+
         $this->assertEquals('ulid', $this->type->getName());
     }
 

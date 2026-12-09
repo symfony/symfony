@@ -28,7 +28,7 @@ class ImportMapTestAppKernel extends Kernel
 
     public function getProjectDir(): string
     {
-        return __DIR__;
+        return sys_get_temp_dir().'/sf_asset-mapper_'.hash('xxh32', __FILE__);
     }
 
     public function registerContainerConfiguration(LoaderInterface $loader): void
@@ -38,7 +38,9 @@ class ImportMapTestAppKernel extends Kernel
                 'http_client' => true,
                 'assets' => null,
                 'asset_mapper' => [
-                    'paths' => ['assets'],
+                    'paths' => [__DIR__.'/assets'],
+                    'importmap_path' => __DIR__.'/importmap.php',
+                    'vendor_dir' => __DIR__.'/assets/vendor',
                     'metadata_dir' => '%kernel.project_dir%/public/assets',
                 ],
                 'test' => true,

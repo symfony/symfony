@@ -201,7 +201,7 @@ class ValidatorTypeGuesser implements FormTypeGuesserInterface
     {
         switch ($constraint::class) {
             case Length::class:
-                if (is_numeric($constraint->max)) {
+                if (is_numeric($constraint->max) && Length::COUNT_GRAPHEMES !== $constraint->countUnit) {
                     return new ValueGuess($constraint->max, Guess::HIGH_CONFIDENCE);
                 }
                 break;
@@ -229,7 +229,7 @@ class ValidatorTypeGuesser implements FormTypeGuesserInterface
     {
         switch ($constraint::class) {
             case Length::class:
-                if (is_numeric($constraint->min)) {
+                if (is_numeric($constraint->min) && Length::COUNT_BYTES !== $constraint->countUnit && 0 === strcasecmp('UTF-8', $constraint->charset)) {
                     return new ValueGuess(\sprintf('.{%s,}', (string) $constraint->min), Guess::LOW_CONFIDENCE);
                 }
                 break;

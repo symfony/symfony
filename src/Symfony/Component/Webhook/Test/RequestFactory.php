@@ -58,7 +58,7 @@ final class RequestFactory
 
         // the Standard Webhooks signature covers no header, so the event name is sent in the payload, as JsonBodyConfigurator does
         if (SignatureFormat::Legacy !== $this->format) {
-            $payload['type'] ??= $event;
+            $payload['type'] = $event;
         }
 
         $id = bin2hex(random_bytes(16));

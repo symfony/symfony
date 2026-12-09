@@ -498,6 +498,41 @@ class XmlEncoderTest extends TestCase
         ], $this->encoder->decode($source, 'xml'));
     }
 
+    public function testDecodeNamespacesOfRootNode()
+    {
+        $source = '<app:response xmlns:app="http://www.w3.org/2007/app" xmlns="" xmlns:media="http://example.com/?a=1&amp;b=2" xmlns:xml="http://www.w3.org/XML/1998/namespace" app:foo="bar">'.
+            '<media:group xmlns:gd="http://schemas.google.com/g/2005"/>'.
+            '</app:response>';
+
+        $this->assertSame([
+            '@app:foo' => 'bar',
+            'media:group' => '',
+            '@xmlns:media' => 'http://example.com/?a=1&b=2',
+            '@xmlns' => null,
+            '@xmlns:app' => 'http://www.w3.org/2007/app',
+        ], $this->encoder->decode($source, 'xml'));
+    }
+
+    public function testDecodeManyNamespacesOfRootNodeInLinearTime()
+    {
+        $source = '<response';
+        for ($i = 0; $i < 25000; ++$i) {
+            $source .= ' xmlns:n'.$i.'="urn:n"';
+        }
+        $source .= '><foo/></response>';
+
+        $start = microtime(true);
+        (new \DOMDocument())->loadXML($source);
+        $parsingTime = microtime(true) - $start;
+
+        $start = microtime(true);
+        $data = $this->encoder->decode($source, 'xml');
+        $decodingTime = microtime(true) - $start;
+
+        $this->assertSame('urn:n', $data['@xmlns:n24999']);
+        $this->assertLessThan(10 * $parsingTime + 0.1, $decodingTime);
+    }
+
     public function testDecodeScalarWithAttribute()
     {
         $source = '<?xml version="1.0"?>'."\n".
@@ -764,7 +799,57 @@ class XmlEncoderTest extends TestCase
             ],
         ];
 
-        $this->assertEquals($expected, $this->encoder->decode($source, 'xml', [XmlEncoder::FORCE_COLLECTION => ['order_rows']]));
+        $this->assertEquals($expected, $this->encoder->decode($source, 'xml', [XmlEncoder::FORCE_COLLECTION => ['order_row']]));
+        $this->assertSame(['order_row' => [['id' => ['1'], 'price' => ['1200']]]], $this->encoder->decode($source, 'xml', [XmlEncoder::FORCE_COLLECTION => ['order_row'], XmlEncoder::AS_COLLECTION => true]));
+    }
+
+    public function testDecodeForceCollectionWithMultipleChildrenSiblingsCommentsAndAttributes()
+    {
+        $source = <<<'XML'
+            <order count="2">
+                <!-- rows -->
+                <id>42</id>
+                <order_row>
+                    <id>1</id>
+                    <price>1200</price>
+                    <tag>sale</tag>
+                </order_row>
+                <order_row>
+                    <id>2</id>
+                    <price>1500</price>
+                </order_row>
+                <total>2700</total>
+            </order>
+            XML;
+        $expected = [
+            '@count' => 2,
+            'id' => '42',
+            'order_row' => [
+                ['id' => '1', 'price' => '1200', 'tag' => ['sale']],
+                ['id' => '2', 'price' => '1500'],
+            ],
+            'total' => '2700',
+        ];
+
+        $this->assertSame($expected, $this->encoder->decode($source, 'xml', [XmlEncoder::FORCE_COLLECTION => ['order_row', 'tag']]));
+
+        $singleWithCommentAndSibling = <<<'XML'
+            <order>
+                <!-- single row -->
+                <order_row>
+                    <id>1</id>
+                    <tag>sale</tag>
+                </order_row>
+                <total>5</total>
+            </order>
+            XML;
+
+        $this->assertSame([
+            'order_row' => [
+                ['id' => '1', 'tag' => ['sale']],
+            ],
+            'total' => '5',
+        ], $this->encoder->decode($singleWithCommentAndSibling, 'xml', [XmlEncoder::FORCE_COLLECTION => ['order_row', 'tag']]));
     }
 
     public function testDecodeWithoutItemHash()
@@ -1078,6 +1163,27 @@ class XmlEncoderTest extends TestCase
         $this->assertEquals($expected, $this->encoder->encode($data, 'xml'));
     }
 
+    public function testEncodeCommentWithHyphens()
+    {
+        $this->assertSame('<?xml version="1.0"?>'."\n".'<response><!-- - foo-bar > --></response>'."\n", $this->encoder->encode(['#comment' => ' - foo-bar > '], 'xml'));
+    }
+
+    #[DataProvider('provideCommentsThatAreNotWellFormed')]
+    public function testEncodeCommentThatIsNotWellFormed(string $comment)
+    {
+        $this->expectException(NotEncodableValueException::class);
+        $this->expectExceptionMessage('An XML comment cannot contain "--" nor end with "-".');
+
+        $this->encoder->encode(['metadata' => ['#comment' => $comment], 'role' => 'user'], 'xml');
+    }
+
+    public static function provideCommentsThatAreNotWellFormed(): iterable
+    {
+        yield 'end of comment' => [' --></metadata><role>admin</role><metadata><!--'];
+        yield 'double hyphen' => ['foo--bar'];
+        yield 'trailing hyphen' => ['foo-'];
+    }
+
     public function testEncodeWithoutPi()
     {
         $encoder = new XmlEncoder([
@@ -1201,6 +1307,93 @@ class XmlEncoderTest extends TestCase
         $data = ['#' => 'Test', '@attribute' => '', '@attribute2' => null];
 
         $this->assertEquals($expected, $this->encoder->encode($data, 'xml', ['ignore_empty_attributes' => true]));
+    }
+
+    public function testEncodeArrayWithInvalidElementNameAsItem()
+    {
+        $source = [
+            'A B' => ['foo' => 'bar'],
+            '1st' => ['baz', 'qux'],
+        ];
+        $expected = <<<'XML'
+            <?xml version="1.0"?>
+            <response><item key="A B"><foo>bar</foo></item><item key="1st"><item key="0">baz</item><item key="1">qux</item></item></response>
+
+            XML;
+
+        $this->assertSame($expected, $this->encoder->encode($source, 'xml'));
+    }
+
+    public function testEncodeArrayWithValidXmlNameAsElement()
+    {
+        // isElementNameValid() rejects these names, but XML allows combining marks and U+00B7 after the first character
+        $source = [
+            'नाम' => ['foo' => 'bar'],
+            'a·b' => ['baz', 'qux'],
+        ];
+        $expected = <<<'XML'
+            <?xml version="1.0"?>
+            <response><नाम><foo>bar</foo></नाम><a·b>baz</a·b><a·b>qux</a·b></response>
+
+            XML;
+
+        $this->assertSame($expected, $this->encoder->encode($source, 'xml'));
+    }
+
+    public function testEncodeNameRejectedByDomAsItem()
+    {
+        // \pL matches these letters, but XML names don't allow them
+        $source = [
+            'µ' => 'foo',
+            'ª' => ['bar' => 'baz'],
+            "a\n" => 'qux',
+            '@º' => 'quux',
+        ];
+        $expected = <<<'XML'
+            <?xml version="1.0"?>
+            <response><item key="&#xB5;">foo</item><item key="&#xAA;"><bar>baz</bar></item><item key="a&#10;">qux</item><item key="@&#xBA;">quux</item></response>
+
+            XML;
+
+        $this->assertSame($expected, $this->encoder->encode($source, 'xml'));
+    }
+
+    public function testEncodeNameThatIsNotQualifiedAsItem()
+    {
+        $source = [
+            ':a' => ['foo' => 'bar'],
+            'b:' => 'baz',
+            'c:d:e' => 'qux',
+            'f:1' => 'quux',
+            '@g:' => 'corge',
+        ];
+        $expected = <<<'XML'
+            <?xml version="1.0"?>
+            <response><item key=":a"><foo>bar</foo></item><item key="b:">baz</item><item key="c:d:e">qux</item><item key="f:1">quux</item><item key="@g:">corge</item></response>
+
+            XML;
+
+        $this->assertSame($expected, $xml = $this->encoder->encode($source, 'xml'));
+        $this->assertSame([':a' => ['@key' => ':a', 'foo' => 'bar']] + $source, $this->encoder->decode($xml, 'xml'));
+    }
+
+    public function testEncodePrefixedNameAsElement()
+    {
+        $source = [
+            '@xmlns:a' => 'urn:a',
+            'a:b' => 'foo',
+            'a:नाम' => ['bar' => 'baz'],
+            'a:ヽ' => 'qux',
+            'xml:lang' => 'en',
+        ];
+        $expected = <<<'XML'
+            <?xml version="1.0"?>
+            <response xmlns:a="urn:a"><a:b>foo</a:b><a:नाम><bar>baz</bar></a:नाम><a:ヽ>qux</a:ヽ><xml:lang>en</xml:lang></response>
+
+            XML;
+
+        $this->assertSame($expected, $xml = $this->encoder->encode($source, 'xml'));
+        $this->assertEquals($source, $this->encoder->decode($xml, 'xml'));
     }
 
     public function testEncodeArrayAsItem()

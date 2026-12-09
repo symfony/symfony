@@ -17,6 +17,7 @@ use Symfony\Component\Messenger\Exception\InvalidMessageSignatureException;
 use Symfony\Component\Messenger\Exception\LogicException;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Exception\UnrecoverableExceptionInterface;
+use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 use Symfony\Component\Messenger\Message\DefaultStampsProviderInterface;
 use Symfony\Component\Messenger\Stamp\BusNameStamp;
 use Symfony\Component\Messenger\Stamp\NonSendableStampInterface;
@@ -35,8 +36,12 @@ use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
  */
 final class DecodeFailedMessageMiddleware implements MiddlewareInterface
 {
+    /**
+     * @param string[]|null $failureTransportNames The names of the failure transports, or null to trust the SentToFailureTransportStamp of messages received from any transport
+     */
     public function __construct(
         private ContainerInterface $serializerLocator,
+        private ?array $failureTransportNames = null,
     ) {
     }
 
@@ -48,11 +53,16 @@ final class DecodeFailedMessageMiddleware implements MiddlewareInterface
             return $stack->next()->handle($envelope, $stack);
         }
 
-        // When retrying from the failure transport, use the original transport name
-        // so we can look up the correct serializer; fall back to the current ReceivedStamp.
-        $transportName = $envelope->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName()
-            ?? $envelope->last(ReceivedStamp::class)?->getTransportName()
-            ?? throw new LogicException('A ReceivedStamp is required to decode a serialized envelope message.');
+        $transportName = $envelope->last(ReceivedStamp::class)?->getTransportName();
+
+        // a failure received from a failure transport, or redispatched from it, is decoded by the serializer of its original transport
+        if (null === $transportName || null === $this->failureTransportNames || \in_array($transportName, $this->failureTransportNames, true)) {
+            $transportName = $envelope->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName() ?? $transportName;
+        }
+
+        if (null === $transportName) {
+            throw new LogicException('A ReceivedStamp is required to decode a serialized envelope message.');
+        }
 
         if (!$this->serializerLocator->has($transportName)) {
             throw new LogicException(\sprintf('No serializer is configured for the "%s" transport.', $transportName));
@@ -63,7 +73,12 @@ final class DecodeFailedMessageMiddleware implements MiddlewareInterface
             throw new LogicException(\sprintf('The serializer configured for the "%s" transport must implement "%s".', $transportName, SerializerInterface::class));
         }
 
-        $decodedEnvelope = $serializer->decode($message->encodedEnvelope);
+        try {
+            $decodedEnvelope = $serializer->decode($message->encodedEnvelope);
+        } catch (MessageDecodingFailedException $e) {
+            // the stamps of a thrown failure are lost and its retries cannot be counted, so it should not be retried
+            throw $e->getPrevious() instanceof UnrecoverableExceptionInterface ? $e->getPrevious() : new UnrecoverableMessageHandlingException($e->getMessage(), $e->getCode(), $e);
+        }
 
         if (($failure = $decodedEnvelope->getMessage()) instanceof MessageDecodingFailedException) {
             // retry listeners look at the thrown exception only: surface an unrecoverable cause so that the message skips retries

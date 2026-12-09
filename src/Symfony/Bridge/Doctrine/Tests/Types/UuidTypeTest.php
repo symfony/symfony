@@ -18,6 +18,8 @@ use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Types\ConversionException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Doctrine\Types\UuidType;
 use Symfony\Component\Uid\AbstractUid;
@@ -51,25 +53,26 @@ final class UuidTypeTest extends TestCase
         $uuid
             ->expects($this->once())
             ->method('toRfc4122')
-            ->willReturn('foo');
+            ->willReturn(self::DUMMY_UUID);
 
         $actual = $this->type->convertToDatabaseValue($uuid, new PostgreSQLPlatform());
 
-        $this->assertEquals('foo', $actual);
+        $this->assertEquals(self::DUMMY_UUID, $actual);
     }
 
     public function testUuidInterfaceConvertsToBinaryDatabaseValue()
     {
         $uuid = $this->createMock(AbstractUid::class);
+        $binary = Uuid::fromString(self::DUMMY_UUID)->toBinary();
 
         $uuid
             ->expects($this->once())
             ->method('toBinary')
-            ->willReturn('foo');
+            ->willReturn($binary);
 
         $actual = $this->type->convertToDatabaseValue($uuid, new MySQLPlatform());
 
-        $this->assertEquals('foo', $actual);
+        $this->assertEquals($binary, $actual);
     }
 
     public function testUuidStringConvertsToDatabaseValue()
@@ -126,8 +129,12 @@ final class UuidTypeTest extends TestCase
         $this->assertSame($uuid, $this->type->convertToPHPValue($uuid, new SQLitePlatform()));
     }
 
-    public function testGetName()
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testLegacyGetName()
     {
+        $this->expectUserDeprecationMessage('Since symfony/doctrine-bridge 8.3: Method "Symfony\Bridge\Doctrine\Types\UuidType::getName()" is deprecated, use the "Symfony\Bridge\Doctrine\Types\UuidType::NAME" constant instead.');
+
         $this->assertEquals('uuid', $this->type->getName());
     }
 

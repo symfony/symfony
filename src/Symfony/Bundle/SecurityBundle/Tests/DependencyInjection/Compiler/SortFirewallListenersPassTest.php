@@ -11,6 +11,7 @@
 
 namespace Symfony\Bundle\SecurityBundle\Tests\DependencyInjection\Compiler;
 
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\Compiler\SortFirewallListenersPass;
 use Symfony\Bundle\SecurityBundle\Security\FirewallContext;
@@ -104,6 +105,41 @@ class SortFirewallListenersPassTest extends TestCase
         (new SortFirewallListenersPass())->process($container);
 
         $this->assertEquals([new Reference('debug.b'), new Reference('c'), new Reference('debug.a')], $this->getListeners($container));
+    }
+
+    public function testConstraintsCanTargetAnAlias()
+    {
+        $container = $this->createContainer(['a' => ListenerA::class, 'b' => ListenerBeforeAliasOfA::class]);
+        $container->setAlias('alias_of_a', 'a');
+        $container->setAlias('app.a', 'alias_of_a');
+
+        (new SortFirewallListenersPass())->process($container);
+
+        $this->assertEquals([new Reference('b'), new Reference('a')], $this->getListeners($container));
+    }
+
+    #[IgnoreDeprecations]
+    public function testConstraintTargetingADeprecatedAliasTriggersItsDeprecation()
+    {
+        $container = $this->createContainer(['a' => ListenerA::class, 'b' => ListenerBeforeAliasOfA::class]);
+        $container->setAlias('app.a', 'a')->setDeprecated('vendor/pkg', '1.0', 'The "%alias_id%" alias is deprecated.');
+
+        $this->expectUserDeprecationMessage('Since vendor/pkg 1.0: The "app.a" alias is deprecated. It is being referenced by the "before" constraint of the "b" service.');
+
+        (new SortFirewallListenersPass())->process($container);
+
+        $this->assertEquals([new Reference('b'), new Reference('a')], $this->getListeners($container));
+    }
+
+    public function testConstraintOfADeprecatedListenerTargetingADeprecatedAliasTriggersNoDeprecation()
+    {
+        $container = $this->createContainer(['a' => ListenerA::class, 'b' => ListenerBeforeAliasOfA::class]);
+        $container->setAlias('app.a', 'a')->setDeprecated('vendor/pkg', '1.0', 'The "%alias_id%" alias is deprecated.');
+        $container->getDefinition('b')->setDeprecated('vendor/pkg', '1.0', 'The "%service_id%" service is deprecated.');
+
+        (new SortFirewallListenersPass())->process($container);
+
+        $this->assertEquals([new Reference('b'), new Reference('a')], $this->getListeners($container));
     }
 
     public function testConstraintsOnTheLogoutListener()
@@ -235,6 +271,11 @@ class ListenerBeforeA extends TestListener
 
 #[FirewallListenerOrder(before: 'a')]
 class ListenerBeforeServiceA extends TestListener
+{
+}
+
+#[FirewallListenerOrder(before: 'app.a')]
+class ListenerBeforeAliasOfA extends TestListener
 {
 }
 

@@ -28,6 +28,7 @@ use Symfony\Component\Messenger\Execution\Message\HandledEnvelopeMessage;
 use Symfony\Component\Messenger\Execution\MessageExecutionCallback;
 use Symfony\Component\Messenger\Execution\ParallelExecutionStrategy;
 use Symfony\Component\Messenger\Stamp\BusNameStamp;
+use Symfony\Component\Messenger\Tests\Fixtures\ChildDummyMessage;
 use Symfony\Component\Messenger\Tests\Fixtures\DummyMessage;
 use Symfony\Component\Messenger\Tests\Fixtures\SecondMessage;
 
@@ -95,12 +96,139 @@ class ParallelExecutionStrategyTest extends TestCase
         $this->assertSame([], $phase);
     }
 
-    public function testShouldPauseConsumptionWhileAProbeIsPending()
+    public function testAProbeDoesNotPauseConsumptionOfOtherKeys()
     {
-        $strategy = new ParallelExecutionStrategy(__DIR__.'/../Fixtures/App/bin/console');
+        $probeChannel = $this->createFakeChannel();
+        $channel = $this->createFakeChannel();
+        $strategy = $this->createStrategy([$probeChannel, $channel], 2);
+        $calls = [];
 
-        $this->setPrivateProperty($strategy, 'pendingProbeRequestId', 1);
+        $strategy->execute(new Envelope(new DummyMessage('slow')), 'async', $this->createOnHandled($calls));
 
+        $this->assertFalse($strategy->shouldPauseConsumption());
+
+        $strategy->execute(new Envelope(new SecondMessage()), 'async', $this->createOnHandled($calls));
+
+        $this->assertSame([], $calls);
+        $this->assertCount(1, $probeChannel->sent);
+        $this->assertCount(1, $channel->sent);
+    }
+
+    public function testMessagesOfAProbedKeyAreHeldUntilItsProbeDefers()
+    {
+        $probeChannel = $this->createFakeChannel();
+        $channel = $this->createFakeChannel();
+        $strategy = $this->createStrategy([$probeChannel, $channel], 2);
+        $calls = [];
+
+        $strategy->execute(new Envelope(new DummyMessage('probe')), 'async', $this->createOnHandled($calls));
+        $strategy->execute(new Envelope(new DummyMessage('sibling')), 'async', $this->createOnHandled($calls));
+
+        $this->assertSame([], $calls);
+        $this->assertCount(1, $probeChannel->sent);
+        $this->assertSame([], $channel->sent);
+
+        $probeChannel->push(new DeferredEnvelopeMessage(1));
+        $this->assertTrue($strategy->wait($this->createOnHandled($calls)));
+
+        $this->assertSame([], $calls);
+        $this->assertCount(2, $probeChannel->sent);
+        $this->assertSame([], $channel->sent);
+        $this->assertFalse($strategy->shouldPauseConsumption());
+    }
+
+    public function testHeldMessagesRunOnceAProbeCompletesWithoutBatching()
+    {
+        $probeChannel = $this->createFakeChannel();
+        $channel = $this->createFakeChannel();
+        $strategy = $this->createStrategy([$probeChannel, $channel], 2);
+        $calls = [];
+
+        $strategy->execute($probe = new Envelope(new DummyMessage('probe')), 'async', $this->createOnHandled($calls));
+        $strategy->execute($sibling = new Envelope(new DummyMessage('sibling')), 'async', $this->createOnHandled($calls));
+        $this->assertSame([], $calls);
+
+        $probeChannel->push(new HandledEnvelopeMessage(1, $probe, null));
+        $this->assertTrue($strategy->wait($this->createOnHandled($calls)));
+
+        $this->assertCount(1, $calls);
+        $this->assertSame('probe', $calls[0][0]->getMessage()->getMessage());
+        $this->assertCount(2, $probeChannel->sent);
+
+        $probeChannel->push(new HandledEnvelopeMessage(2, $sibling, null));
+        $this->assertTrue($strategy->wait($this->createOnHandled($calls)));
+
+        $this->assertCount(2, $calls);
+        $this->assertSame('sibling', $calls[1][0]->getMessage()->getMessage());
+    }
+
+    public function testHeldMessagesCountTowardsTheConcurrencyLimit()
+    {
+        $probeChannel = $this->createFakeChannel();
+        $channel = $this->createFakeChannel();
+        $strategy = $this->createStrategy([$probeChannel, $channel], 2);
+        $calls = [];
+        $onHandled = $this->createOnHandled($calls);
+
+        $strategy->execute($probe = new Envelope(new DummyMessage('A')), 'async', $onHandled);
+        $strategy->execute($envelopeB = new Envelope(new DummyMessage('B')), 'async', $onHandled);
+        $strategy->execute($envelopeC = new Envelope(new DummyMessage('C')), 'async', $onHandled);
+
+        $this->assertTrue($strategy->shouldPauseConsumption());
+
+        $probeChannel->push(new HandledEnvelopeMessage(1, $probe, null));
+        $this->assertTrue($strategy->wait($onHandled));
+
+        // the held messages are dispatched once the probe completed: their workers are busy now
+        $this->assertTrue($strategy->shouldPauseConsumption());
+
+        $this->pushHandled($probeChannel, $channel, 2, $envelopeB);
+        $this->assertTrue($strategy->wait($onHandled));
+        $this->assertFalse($strategy->shouldPauseConsumption());
+
+        $this->pushHandled($probeChannel, $channel, 3, $envelopeC);
+        $this->assertTrue($strategy->wait($onHandled));
+        $this->assertFalse($strategy->shouldPauseConsumption());
+        $this->assertCount(3, $calls);
+    }
+
+    public function testFlushForceDoesNotStrandHeldMessages()
+    {
+        $probe = new Envelope(new DummyMessage('probe'));
+        $sibling = new Envelope(new DummyMessage('sibling'));
+        $probeChannel = $this->createFakeChannel([], [new HandledEnvelopeMessage(1, $probe, null)]);
+        $channel = $this->createFakeChannel([], [new HandledEnvelopeMessage(2, $sibling, null)]);
+        $strategy = $this->createStrategy([$probeChannel, $channel], 2);
+        $calls = [];
+
+        $strategy->execute($probe, 'async', $this->createOnHandled($calls));
+        $strategy->execute($sibling, 'async', $this->createOnHandled($calls));
+        $this->assertSame([], $calls);
+
+        $this->assertTrue($strategy->flush($this->createOnHandled($calls), true));
+
+        $this->assertCount(2, $calls);
+        $this->assertFalse($strategy->shouldPauseConsumption());
+    }
+
+    public function testTheHeldMessagesOfAProbeWhoseWorkerFailedProbeAgain()
+    {
+        $failingChannel = $this->createFakeChannel();
+        $channel = $this->createFakeChannel();
+        $strategy = $this->createStrategy([$failingChannel, $channel]);
+        $calls = [];
+
+        $strategy->execute($probe = new Envelope(new DummyMessage('probe')), 'async', $this->createOnHandled($calls));
+        $strategy->execute($sibling = new Envelope(new DummyMessage('sibling')), 'async', $this->createOnHandled($calls));
+        $this->assertSame([], $channel->sent);
+
+        $failingChannel->push(new ChannelException('Channel source closed unexpectedly'));
+        $this->assertTrue($strategy->wait($this->createOnHandled($calls)));
+
+        $this->assertCount(1, $calls);
+        $this->assertSame($probe, $calls[0][0]);
+        $this->assertSame('The parallel worker stopped before returning a result.', $calls[0][2]->getMessage());
+        $this->assertSame([$sibling], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $channel->sent));
         $this->assertTrue($strategy->shouldPauseConsumption());
     }
 
@@ -217,6 +345,196 @@ class ParallelExecutionStrategyTest extends TestCase
         $this->assertFalse($strategy->shouldPauseConsumption());
     }
 
+    public function testFlushSkipsTheWorkersThatAreInsideAHandler()
+    {
+        $first = new Envelope(new DummyMessage('A'));
+        $second = new Envelope(new SecondMessage());
+        // the first worker runs a handler and does not answer: it is not reading its channel either, so it only answers once a flush reaches it
+        $busy = $this->createFakeChannel([], [new HandledEnvelopeMessage(1, $first, null)]);
+        $batching = $this->createFakeChannel([new DeferredEnvelopeMessage(2)], [new HandledEnvelopeMessage(2, $second, null)]);
+        $strategy = $this->createStrategy([$busy, $batching], 2);
+        $this->setPrivateProperty($strategy, 'keyModes', ['message.bus||'.SecondMessage::class => 2]);
+        $calls = [];
+
+        $strategy->execute($first, 'async', $this->createOnHandled($calls));
+        $strategy->execute($second, 'async', $this->createOnHandled($calls));
+        $this->assertCount(1, $busy->sent);
+        $this->assertCount(1, $batching->sent);
+
+        $this->assertTrue($strategy->flush($this->createOnHandled($calls), 30.0));
+
+        $this->assertCount(1, $busy->sent);
+        $this->assertCount(2, $batching->sent);
+        $this->assertInstanceOf(FlushBatchHandlersMessage::class, $batching->sent[1]);
+        $this->assertSame(30.0, $batching->sent[1]->force);
+        $this->assertCount(1, $calls);
+        $this->assertSame($second->getMessage(), $calls[0][0]->getMessage());
+
+        $this->assertTrue($strategy->flush($this->createOnHandled($calls), true));
+
+        $this->assertCount(2, $busy->sent);
+        $this->assertInstanceOf(FlushBatchHandlersMessage::class, $busy->sent[1]);
+        $this->assertTrue($busy->sent[1]->force);
+        $this->assertCount(2, $calls);
+        $this->assertFalse($strategy->shouldPauseConsumption());
+    }
+
+    public function testFlushSkipsTheWorkersThatDidNotAnswerThePreviousFlush()
+    {
+        $envelope = new Envelope(new DummyMessage('Hello'));
+        $channel = $this->createFakeChannel([new DeferredEnvelopeMessage(1)]);
+        $strategy = $this->createStrategy($channel);
+        $calls = [];
+
+        $strategy->execute($envelope, 'async', $this->createOnHandled($calls));
+        $this->assertFalse($strategy->flush($this->createOnHandled($calls)));
+        $this->assertFalse($strategy->flush($this->createOnHandled($calls), 30.0));
+
+        $this->assertCount(2, $channel->sent);
+        $this->assertFalse($channel->sent[1]->force);
+
+        $channel->push(new FlushBatchHandlersMessage(false));
+        $this->assertFalse($strategy->flush($this->createOnHandled($calls), 30.0));
+
+        $this->assertCount(3, $channel->sent);
+        $this->assertSame(30.0, $channel->sent[2]->force);
+
+        $this->setPrivateProperty($channel, 'flushResponses', [new HandledEnvelopeMessage(1, $envelope, null)]);
+        $this->assertTrue($strategy->flush($this->createOnHandled($calls), true));
+
+        $this->assertCount(4, $channel->sent);
+        $this->assertTrue($channel->sent[3]->force);
+        $this->assertCount(1, $calls);
+        $this->assertFalse($strategy->shouldPauseConsumption());
+    }
+
+    public function testMessagesAvoidTheWorkersThatDidNotAnswerAFlush()
+    {
+        $flushing = $this->createFakeChannel([new DeferredEnvelopeMessage(1)]);
+        $idle = $this->createFakeChannel();
+        $strategy = $this->createStrategy([$flushing, $idle], 2);
+        $this->setPrivateProperty($strategy, 'keyModes', ['message.bus||'.SecondMessage::class => 2, 'message.bus||'.DummyMessage::class => 1]);
+        $calls = [];
+
+        $strategy->execute(new Envelope(new SecondMessage()), 'async', $this->createOnHandled($calls));
+        $this->assertFalse($strategy->flush($this->createOnHandled($calls)));
+        $this->assertCount(2, $flushing->sent);
+
+        $strategy->execute($envelope = new Envelope(new DummyMessage('Hello')), 'async', $this->createOnHandled($calls));
+
+        $this->assertCount(2, $flushing->sent);
+        $this->assertSame([$envelope], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $idle->sent));
+        $this->assertSame([], $calls);
+    }
+
+    public function testMessagesOfABatchingKeyWaitWhileTheirWorkerIsBusy()
+    {
+        $channel = $this->createFakeChannel();
+        $idle = $this->createFakeChannel();
+        $strategy = $this->createStrategy([$channel, $idle], 2);
+        $this->setPrivateProperty($strategy, 'keyModes', ['message.bus||'.SecondMessage::class => 2]);
+        $this->setPrivateProperty($strategy, 'batchingKeyAffinities', ['message.bus||'.SecondMessage::class => spl_object_id($channel)]);
+        $calls = [];
+
+        $strategy->execute($first = new Envelope(new SecondMessage()), 'async', $this->createOnHandled($calls));
+        $strategy->execute($second = new Envelope(new SecondMessage()), 'async', $this->createOnHandled($calls));
+
+        $this->assertCount(1, $channel->sent);
+        $this->assertTrue($strategy->shouldPauseConsumption());
+
+        $channel->push(new DeferredEnvelopeMessage(1));
+        $this->assertTrue($strategy->wait($this->createOnHandled($calls)));
+
+        $this->assertSame([$first, $second], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $channel->sent));
+        $this->assertFalse($strategy->shouldPauseConsumption());
+
+        $strategy->execute($third = new Envelope(new SecondMessage()), 'async', $this->createOnHandled($calls));
+        $this->assertCount(2, $channel->sent);
+
+        $this->setPrivateProperty($channel, 'flushResponses', [new HandledEnvelopeMessage(1, $first, null), new HandledEnvelopeMessage(2, $second, null), new HandledEnvelopeMessage(3, $third, null)]);
+        $this->assertTrue($strategy->flush($this->createOnHandled($calls), true));
+
+        $this->assertSame([$first->getMessage(), $second->getMessage(), $third->getMessage()], array_map(static fn (array $call) => $call[0]->getMessage(), $calls));
+        $this->assertSame([], $idle->sent);
+        $this->assertFalse($strategy->shouldPauseConsumption());
+    }
+
+    public function testTheMessagesThatWaitForAFailedWorkerGoToAnotherWorker()
+    {
+        $failing = $this->createFakeChannel();
+        $channel = $this->createFakeChannel();
+        $strategy = $this->createStrategy([$failing, $channel]);
+        $this->setPrivateProperty($strategy, 'keyModes', ['message.bus||'.SecondMessage::class => 2]);
+        $this->setPrivateProperty($strategy, 'batchingKeyAffinities', ['message.bus||'.SecondMessage::class => spl_object_id($failing)]);
+        $calls = [];
+
+        $strategy->execute($first = new Envelope(new SecondMessage()), 'async', $this->createOnHandled($calls));
+        $strategy->execute($second = new Envelope(new SecondMessage()), 'async', $this->createOnHandled($calls));
+        $this->assertCount(1, $failing->sent);
+
+        $failing->push(new ChannelException('Channel source closed unexpectedly'));
+        $this->assertTrue($strategy->wait($this->createOnHandled($calls)));
+
+        $this->assertCount(1, $calls);
+        $this->assertSame($first, $calls[0][0]);
+        $this->assertSame('The parallel worker stopped before returning a result.', $calls[0][2]->getMessage());
+        $this->assertSame([$second], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $channel->sent));
+    }
+
+    public function testTheMessagesThatWaitForAnExitingWorkerGoToAnotherWorkerAfterTheOnesItDidNotRead()
+    {
+        $exiting = $this->createFakeChannel();
+        $channel = $this->createFakeChannel();
+        $strategy = $this->createStrategy([$exiting, $channel]);
+        $this->setPrivateProperty($strategy, 'keyModes', ['message.bus||'.SecondMessage::class => 2]);
+        $this->setPrivateProperty($strategy, 'batchingKeyAffinities', ['message.bus||'.SecondMessage::class => spl_object_id($exiting)]);
+        $calls = [];
+
+        $strategy->execute($first = new Envelope(new SecondMessage()), 'async', $this->createOnHandled($calls));
+        $strategy->execute($second = new Envelope(new SecondMessage()), 'async', $this->createOnHandled($calls));
+        $strategy->execute($third = new Envelope(new SecondMessage()), 'async', $this->createOnHandled($calls));
+        $this->assertCount(1, $exiting->sent);
+
+        $exiting->push(new HandledEnvelopeMessage(1, $first, null));
+        $this->assertTrue($strategy->wait($this->createOnHandled($calls)));
+        $this->assertSame([$first, $second], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $exiting->sent));
+
+        $exiting->push(null);
+        $this->assertFalse($strategy->wait($this->createOnHandled($calls), 0.2));
+        $this->assertCount(1, $calls);
+        $this->assertSame([$second], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $channel->sent));
+
+        $channel->push(new DeferredEnvelopeMessage($channel->sent[0]->requestId));
+        $this->assertTrue($strategy->wait($this->createOnHandled($calls)));
+        $this->assertSame([$second, $third], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $channel->sent));
+    }
+
+    public function testAForcedFlushCompletesTheMessagesThatAnExitingWorkerDidNotRead()
+    {
+        $first = new Envelope(new DummyMessage('A'));
+        $second = new Envelope(new DummyMessage('B'));
+        $exiting = $this->createFakeChannel([], [new HandledEnvelopeMessage(1, $first, null), null]);
+        $channel = $this->createFakeChannel([new DeferredEnvelopeMessage(3)], [new HandledEnvelopeMessage(3, $second, null)]);
+        $strategy = $this->createStrategy([$exiting, $channel]);
+        $this->setPrivateProperty($strategy, 'keyModes', ['message.bus||'.DummyMessage::class => 2]);
+        $this->setPrivateProperty($strategy, 'batchingKeyAffinities', ['message.bus||'.DummyMessage::class => spl_object_id($exiting)]);
+        $calls = [];
+
+        $strategy->execute($first, 'async', $this->createOnHandled($calls));
+        $strategy->execute($second, 'async', $this->createOnHandled($calls));
+        $stuck = EventLoop::delay(2, static fn () => $channel->push(new ChannelException('The forced flush never reached this worker.')));
+
+        try {
+            $this->assertTrue($strategy->flush($this->createOnHandled($calls), true));
+        } finally {
+            EventLoop::cancel($stuck);
+        }
+
+        $this->assertSame([[$first->getMessage(), null], [$second->getMessage(), null]], array_map(static fn (array $call) => [$call[0]->getMessage(), $call[2]], $calls));
+        $this->assertInstanceOf(FlushBatchHandlersMessage::class, $channel->sent[1]);
+        $this->assertTrue($channel->sent[1]->force);
+    }
+
     public function testHandlerErrorsAreRebuiltAroundTheLocalEnvelope()
     {
         $envelope = new Envelope(new DummyMessage('Hello'));
@@ -253,6 +571,78 @@ class ParallelExecutionStrategyTest extends TestCase
         $this->assertSame('The parallel worker stopped before returning a result.', $error->getMessage());
         $this->assertSame('worker crashed', $error->getPrevious()->getMessage());
         $this->assertFalse($strategy->shouldPauseConsumption());
+    }
+
+    public function testTheMessagesThatAnExitingWorkerDidNotReadAreSentToAnotherWorker()
+    {
+        $exitingChannel = $this->createFakeChannel([null]);
+        $channel = $this->createFakeChannel();
+        $strategy = $this->createStrategy([$exitingChannel, $channel]);
+        $calls = [];
+        $envelope = new Envelope(new DummyMessage('Hello'));
+
+        $strategy->execute($envelope, 'async', $this->createOnHandled($calls));
+
+        $this->assertSame([], $calls);
+        $this->assertCount(1, $channel->sent);
+        $this->assertSame($envelope, $channel->sent[0]->envelope);
+
+        $channel->push(new HandledEnvelopeMessage($channel->sent[0]->requestId, $envelope, null));
+
+        $this->assertTrue($strategy->wait($this->createOnHandled($calls)));
+        $this->assertCount(1, $calls);
+        $this->assertSame($envelope->getMessage(), $calls[0][0]->getMessage());
+        $this->assertNull($calls[0][2]);
+        $this->assertFalse($strategy->shouldPauseConsumption());
+    }
+
+    public function testAWorkerWhoseTaskFailedIsReplacedOnceItsRequestsAreSettled()
+    {
+        $failedChannel = $this->createFakeChannel([new DeferredEnvelopeMessage(1)]);
+        $channel = $this->createFakeChannel();
+        $strategy = $this->createStrategy([$failedChannel, $channel]);
+        $calls = [];
+
+        $strategy->execute(new Envelope(new DummyMessage('A')), 'async', $this->createOnHandled($calls));
+        $strategy->execute($envelopeB = new Envelope(new DummyMessage('B')), 'async', $this->createOnHandled($calls));
+        $failedChannel->push(new HandledEnvelopeMessage(2, $envelopeB, null));
+        $failedChannel->push(new ChannelException('Channel source closed unexpectedly'));
+        $this->setPrivateProperty($strategy, 'taskFailures', [spl_object_id($failedChannel) => new \RuntimeException('Reset failed.')]);
+
+        $strategy->execute($envelopeC = new Envelope(new DummyMessage('C')), 'async', $this->createOnHandled($calls));
+
+        $this->assertSame(['B', 'A'], array_map(static fn (array $call) => $call[0]->getMessage()->getMessage(), $calls));
+        $this->assertNull($calls[0][2]);
+        $this->assertSame('The parallel worker stopped before returning a result.', $calls[1][2]->getMessage());
+        $this->assertSame('Reset failed.', $calls[1][2]->getPrevious()->getMessage());
+        $this->assertSame([$envelopeC], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $channel->sent));
+    }
+
+    public function testTheMessagesThatAWorkerWhoseTaskFailedDidNotReadAreSentToAnotherWorker()
+    {
+        $stoppedChannel = $this->createFakeChannel();
+        $crashedChannel = $this->createFakeChannel();
+        $channel = $this->createFakeChannel();
+        $strategy = $this->createStrategy([$stoppedChannel, $crashedChannel, $channel]);
+        $calls = [];
+
+        $strategy->execute($envelopeA = new Envelope(new DummyMessage('A')), 'async', $this->createOnHandled($calls));
+        $strategy->execute($envelopeC = new Envelope(new DummyMessage('C')), 'async', $this->createOnHandled($calls));
+        $stoppedChannel->push(null);
+        $crashedChannel->push(new ChannelException('Channel source closed unexpectedly'));
+        $this->setPrivateProperty($strategy, 'taskFailures', [spl_object_id($stoppedChannel) => new \RuntimeException('Reset failed.'), spl_object_id($crashedChannel) => new \RuntimeException('Crashed.')]);
+
+        $strategy->execute($envelopeB = new Envelope(new DummyMessage('B')), 'async', $this->createOnHandled($calls));
+
+        // the message that the stopped worker did not read probes again on another worker, and the messages of its key wait for it: the crashed worker had nothing left to settle
+        $this->assertSame([], $calls);
+        $this->assertSame([$envelopeA], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $channel->sent));
+
+        $channel->push(new HandledEnvelopeMessage(2, $envelopeA, null));
+        $this->assertTrue($strategy->wait($this->createOnHandled($calls)));
+
+        $this->assertSame(['A'], array_map(static fn (array $call) => $call[0]->getMessage()->getMessage(), $calls));
+        $this->assertSame([$envelopeA, $envelopeC, $envelopeB], array_map(static fn (DispatchEnvelopeMessage $message) => $message->envelope, $channel->sent));
     }
 
     public function testAFailureToSettleAnotherMessageIsNotChargedToTheDispatchedOne()
@@ -341,7 +731,7 @@ class ParallelExecutionStrategyTest extends TestCase
     {
         $channel = $this->createFakeChannel([new DeferredEnvelopeMessage(1)]);
         $strategy = $this->createStrategy($channel);
-        $this->setPrivateProperty($strategy, 'keyModes', ['message.bus||'.SecondMessage::class => 1]);
+        $this->setPrivateProperty($strategy, 'keyModes', ['message.bus||'.SecondMessage::class => 1, 'message.bus||'.ChildDummyMessage::class => 1]);
         $calls = [];
 
         $strategy->execute(new Envelope(new DummyMessage('A')), 'async', $this->createOnHandled($calls));
@@ -351,7 +741,7 @@ class ParallelExecutionStrategyTest extends TestCase
         $this->assertTrue($strategy->shouldPauseConsumption());
 
         $channel->push(new DeferredEnvelopeMessage(3));
-        $strategy->execute(new Envelope(new DummyMessage('C')), 'async', $this->createOnHandled($calls));
+        $strategy->execute(new Envelope(new ChildDummyMessage('C')), 'async', $this->createOnHandled($calls));
 
         $this->assertSame([], $calls);
         $this->assertTrue($strategy->shouldPauseConsumption());
@@ -401,6 +791,21 @@ class ParallelExecutionStrategyTest extends TestCase
 
         $this->assertCount(2, $channelA->sent);
         $this->assertSame([], $channelB->sent);
+    }
+
+    private function pushHandled(object $firstChannel, object $secondChannel, int $requestId, Envelope $envelope): void
+    {
+        foreach ([$firstChannel, $secondChannel] as $channel) {
+            foreach ($channel->sent as $message) {
+                if ($message instanceof DispatchEnvelopeMessage && $message->requestId === $requestId) {
+                    $channel->push(new HandledEnvelopeMessage($requestId, $envelope, null));
+
+                    return;
+                }
+            }
+        }
+
+        $this->fail(\sprintf('No channel was sent the request "%d".', $requestId));
     }
 
     private function createStrategy(object|array $channels, int $concurrencyLimit = 1): ParallelExecutionStrategy

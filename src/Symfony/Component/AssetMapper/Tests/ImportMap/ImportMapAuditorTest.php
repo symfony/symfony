@@ -129,6 +129,26 @@ class ImportMapAuditorTest extends TestCase
         yield [false, '1.0.0', '> 1.0.0, < 1.2.0'];
         yield [true, '1.1.0', '> 1.0.0, < 1.2.0'];
         yield [false, '1.2.0', '> 1.0.0, < 1.2.0'];
+        yield [true, '11.0.0-preview.7.26381.103', '< 11.0.0'];
+        yield [true, '11.0.0-preview.7.26381.103', '< 11.0.0-rc.1'];
+        yield [true, '1.2.3-pre.1', '>= 1.0.0, < 1.2.3'];
+        yield [true, '1.2.3-1', '< 1.2.3'];
+        yield [true, '1.0.0-alpha.1', '< 1.0.0-alpha.beta'];
+        yield [true, '4.0.0-canary.9', '>= 4.0.0-canary.0, < 4.0.0-canary.34'];
+        yield [false, '4.0.0-canary.34', '>= 4.0.0-canary.0, < 4.0.0-canary.34'];
+    }
+
+    public function testAuditErrorWithPercentSignInResponse()
+    {
+        $this->httpClient->setResponseFactory(new MockResponse('<body style="width:100%;">Bad Gateway</body>', ['http_code' => 502]));
+        $this->importMapConfigReader->method('getEntries')->willReturn(new ImportMapEntries([
+            self::createRemoteEntry('json5', '1.0.0'),
+        ]));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Error 502 auditing packages. Response: <body style="width:100%;">Bad Gateway</body>');
+
+        $this->importMapAuditor->audit();
     }
 
     public function testAuditError()
@@ -142,6 +162,85 @@ class ImportMapAuditorTest extends TestCase
         $this->expectExceptionMessage('Error 500 auditing packages. Response: Server error');
 
         $this->importMapAuditor->audit();
+    }
+
+    public function testAuditSendsTheGitHubTokenAsBearer()
+    {
+        $response = new JsonMockResponse([]);
+        $httpClient = new MockHttpClient($response);
+        $this->importMapConfigReader->method('getEntries')->willReturn(new ImportMapEntries([
+            self::createRemoteEntry('json5', '1.0.0'),
+        ]));
+
+        new ImportMapAuditor($this->importMapConfigReader, $httpClient, 'ghp_secret')->audit();
+
+        $this->assertSame('https://api.github.com/advisories?affects=json5@1.0.0', $response->getRequestUrl());
+        $this->assertContains('Authorization: Bearer ghp_secret', $response->getRequestOptions()['headers']);
+    }
+
+    public function testAuditIsAnonymousWithoutGitHubToken()
+    {
+        $response = new JsonMockResponse([]);
+        $httpClient = new MockHttpClient($response);
+        $this->importMapConfigReader->method('getEntries')->willReturn(new ImportMapEntries([
+            self::createRemoteEntry('json5', '1.0.0'),
+        ]));
+
+        new ImportMapAuditor($this->importMapConfigReader, $httpClient)->audit();
+
+        $this->assertSame([], preg_grep('/^Authorization:/i', $response->getRequestOptions()['headers']));
+    }
+
+    public function testAuditErrorHintsAtTheGitHubTokenWhenTheAnonymousRateLimitIsExceeded()
+    {
+        $httpClient = new MockHttpClient(new MockResponse('{"message":"API rate limit exceeded"}', [
+            'http_code' => 403,
+            'response_headers' => ['x-ratelimit-remaining' => '0'],
+        ]));
+        $this->importMapConfigReader->method('getEntries')->willReturn(new ImportMapEntries([
+            self::createRemoteEntry('json5', '1.0.0'),
+        ]));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Error 403 auditing packages. Response: {"message":"API rate limit exceeded"} Anonymous requests to the GitHub API are rate limited, configure the "asset_mapper.github_token" option or pass a token to "ImportMapAuditor" to raise the limit.');
+
+        new ImportMapAuditor($this->importMapConfigReader, $httpClient)->audit();
+    }
+
+    public function testAuditErrorDoesNotHintAtTheGitHubTokenWhenTheRateLimitIsNotExceeded()
+    {
+        $httpClient = new MockHttpClient(new MockResponse('{"message":"Forbidden"}', [
+            'http_code' => 403,
+            'response_headers' => ['x-ratelimit-remaining' => '59'],
+        ]));
+        $this->importMapConfigReader->method('getEntries')->willReturn(new ImportMapEntries([
+            self::createRemoteEntry('json5', '1.0.0'),
+        ]));
+
+        try {
+            new ImportMapAuditor($this->importMapConfigReader, $httpClient)->audit();
+            $this->fail('An exception should have been thrown.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('Error 403 auditing packages. Response: {"message":"Forbidden"}', $e->getMessage());
+        }
+    }
+
+    public function testAuditErrorDoesNotHintAtTheGitHubTokenWhenOneIsSet()
+    {
+        $httpClient = new MockHttpClient(new MockResponse('{"message":"API rate limit exceeded"}', [
+            'http_code' => 403,
+            'response_headers' => ['x-ratelimit-remaining' => '0'],
+        ]));
+        $this->importMapConfigReader->method('getEntries')->willReturn(new ImportMapEntries([
+            self::createRemoteEntry('json5', '1.0.0'),
+        ]));
+
+        try {
+            new ImportMapAuditor($this->importMapConfigReader, $httpClient, 'ghp_secret')->audit();
+            $this->fail('An exception should have been thrown.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('Error 403 auditing packages. Response: {"message":"API rate limit exceeded"}', $e->getMessage());
+        }
     }
 
     private static function createRemoteEntry(string $packageSpecifier, string $version): ImportMapEntry

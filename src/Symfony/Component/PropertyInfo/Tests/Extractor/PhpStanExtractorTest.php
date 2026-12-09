@@ -30,11 +30,19 @@ use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyNamespace;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyPropertyAndGetterWithDifferentTypes;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyUnionType;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyWithTemplateAndParent;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\Extractor\ChildWithConstructorOverride;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\Extractor\ChildWithoutConstructorOverride;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Extractor\DummyInDifferentNs;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Extractor\DummyWithStaticGetterInDifferentNs;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Extractor\DummyWithTemplateAndParentInDifferentNs;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\Extractor\ParentWithPromotedPropertyDocBlock;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Extractor\PromotedPropertiesWithDocBlock;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\IFace;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\InheritedTemplates\ChildEnvelope;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\InheritedTemplates\DummyEnvelope;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\InheritedTemplates\DummyGrandChildEnvelope;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\InheritedTemplates\DummyItemUser;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\InheritedTemplates\ItemUser;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\IntRangeDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\InvalidDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\LiteralDummy;
@@ -42,17 +50,28 @@ use Symfony\Component\PropertyInfo\Tests\Fixtures\MultiParameterAdderDocDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\ParentDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Php80Dummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Php80PromotedDummy;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\PhpDocInheritance;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\PhpStanPseudoTypesDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\RejectedCandidateDocDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\RootDummy\RootDummyItem;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\TraitUsage\AnotherNamespace\DummyInAnotherNamespace;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\TraitUsage\DummyImportingDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\TraitUsage\DummyUsedInTrait;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\TraitUsage\DummyUsingConcreteGenericTrait;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\TraitUsage\DummyUsingGenericTrait;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\TraitUsage\DummyUsingGenericTraitWithSameTemplate;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\TraitUsage\DummyUsingTrait;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\TypeAliasDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\VoidNeverReturnTypeDummy;
 use Symfony\Component\TypeInfo\Exception\LogicException;
 use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\TypeContext\TypeContext;
+use Symfony\Component\TypeInfo\TypeContext\TypeContextFactory;
+use Symfony\Component\TypeInfo\TypeResolver\StringTypeResolver;
 
 require_once __DIR__.'/../Fixtures/Extractor/DummyNamespace.php';
+require_once __DIR__.'/../Fixtures/InheritedTemplates.php';
+require_once __DIR__.'/../Fixtures/PhpDocInheritance.php';
 
 /**
  * @author Baptiste Leduc <baptiste.leduc@gmail.com>
@@ -144,6 +163,7 @@ class PhpStanExtractorTest extends TestCase
         yield 'foo' => ['foo'];
         yield 'bar' => ['bar'];
         yield 'baz' => ['baz'];
+        yield 'invalidKeyType' => ['invalidKeyType'];
     }
 
     #[DataProvider('typesWithNoPrefixesProvider')]
@@ -279,6 +299,71 @@ class PhpStanExtractorTest extends TestCase
         yield ['propertyInTraitObjectSameNamespace', Type::object(DummyUsedInTrait::class)];
         yield ['propertyInTraitObjectDifferentNamespace', Type::object(Dummy::class)];
         yield ['dummyInAnotherNamespace', Type::object(DummyInAnotherNamespace::class)];
+        yield ['redeclaredPropertyInTraitInAnotherNamespace', Type::object(DummyUsedInTrait::class)];
+    }
+
+    #[DataProvider('methodsDefinedByTraitsProvider')]
+    public function testMethodsDefinedByTraits(string $property, ?Type $type)
+    {
+        $this->assertEquals($type, $this->extractor->getType(DummyUsingTrait::class, $property));
+    }
+
+    /**
+     * @return iterable<array{0: string, 1: ?Type}>
+     */
+    public static function methodsDefinedByTraitsProvider(): iterable
+    {
+        yield ['methodInTraitPrimitiveType', Type::string()];
+        yield ['methodInTraitObjectSameNamespace', Type::object(DummyUsedInTrait::class)];
+        yield ['methodInTraitObjectDifferentNamespace', Type::object(Dummy::class)];
+        yield ['methodInExternalTraitPrimitiveType', Type::string()];
+        yield ['methodInExternalTraitObjectSameNamespace', Type::object(Dummy::class)];
+        yield ['methodInExternalTraitObjectDifferentNamespace', Type::object(DummyUsedInTrait::class)];
+        yield ['methodInTraitInAnotherNamespace', Type::object(DummyInAnotherNamespace::class)];
+        yield ['aliasedMethodInTraitInAnotherNamespace', Type::object(DummyInAnotherNamespace::class)];
+        yield ['overriddenMethodInTraitInAnotherNamespace', Type::object(DummyUsedInTrait::class)];
+        yield ['abstractMethodInTraitInAnotherNamespace', Type::object(DummyInAnotherNamespace::class)];
+        yield ['overriddenAbstractMethodInTraitInAnotherNamespace', Type::object(DummyUsedInTrait::class)];
+        yield ['templateInTraitInAnotherNamespace', Type::list(Type::template('T'))];
+        yield ['mutatorInTraitInAnotherNamespace', Type::object(DummyInAnotherNamespace::class)];
+    }
+
+    public function testConstructorDefinedByTrait()
+    {
+        $this->assertEquals(Type::object(DummyInAnotherNamespace::class), $this->extractor->getTypeFromConstructor(DummyUsingTrait::class, 'dummyInConstructor'));
+        $this->assertEquals(Type::list(Type::template('T')), $this->extractor->getTypeFromConstructor(DummyUsingTrait::class, 'templateInConstructor'));
+    }
+
+    #[DataProvider('provideGenericTraitProperties')]
+    public function testGenericTraitPropertiesKeepInheritedTemplateTypes(string $class, Type $expected)
+    {
+        if (!property_exists(TypeContext::class, 'inheritedTemplateTypes')) {
+            $this->markTestSkipped('Inherited template types require symfony/type-info 8.2 or higher.');
+        }
+
+        $this->assertEquals($expected, $this->extractor->getType($class, 'item'));
+        $this->assertEquals(Type::arrayShape(['value' => $expected, 'owner' => Type::object($class)]), $this->extractor->getType($class, 'details'));
+    }
+
+    #[DataProvider('provideGenericTraitProperties')]
+    public function testGenericTraitMethodsKeepInheritedTemplateTypes(string $class, Type $expected)
+    {
+        if (!property_exists(TypeContext::class, 'inheritedTemplateTypes')) {
+            $this->markTestSkipped('Inherited template types require symfony/type-info 8.2 or higher.');
+        }
+
+        $this->assertEquals($expected, $this->extractor->getType($class, 'value'));
+        $this->assertEquals($expected, $this->extractor->getTypeFromConstructor($class, 'value'));
+    }
+
+    /**
+     * @return iterable<array{class-string, Type}>
+     */
+    public static function provideGenericTraitProperties(): iterable
+    {
+        yield 'concrete argument' => [DummyUsingConcreteGenericTrait::class, Type::string()];
+        yield 'renamed template' => [DummyUsingGenericTrait::class, Type::list(Type::template('U'))];
+        yield 'same template name' => [DummyUsingGenericTraitWithSameTemplate::class, Type::list(Type::template('T'))];
     }
 
     #[DataProvider('propertiesStaticTypeProvider')]
@@ -384,6 +469,39 @@ class PhpStanExtractorTest extends TestCase
         yield [DummyWithTemplateAndParentInDifferentNs::class, 'items', Type::list(Type::template('T', Type::object(DummyInDifferentNs::class)))];
     }
 
+    #[DataProvider('inheritedTemplateTypesProvider')]
+    public function testExtractInheritedTemplateTypes(string $class, string $property, Type $type)
+    {
+        if (!property_exists(TypeContext::class, 'inheritedTemplateTypes')) {
+            $this->markTestSkipped('symfony/type-info 8.2 or higher is required.');
+        }
+
+        $this->assertEquals($type, $this->extractor->getType($class, $property));
+    }
+
+    public static function inheritedTemplateTypesProvider(): iterable
+    {
+        yield [DummyEnvelope::class, 'data', Type::object(Dummy::class)];
+        yield [DummyEnvelope::class, 'value', Type::object(Dummy::class)];
+        yield [DummyEnvelope::class, 'payload', Type::object(Dummy::class)];
+        yield [ChildEnvelope::class, 'data', Type::template('U')];
+        yield [DummyGrandChildEnvelope::class, 'data', Type::list(Type::object(Dummy::class))];
+        yield [DummyItemUser::class, 'item', Type::object(Dummy::class)];
+        yield [DummyItemUser::class, 'itemValue', Type::object(Dummy::class)];
+        yield [ItemUser::class, 'item', Type::template('U')];
+        yield [ItemUser::class, 'itemValue', Type::template('U')];
+    }
+
+    public function testExtractInheritedTemplateTypeFromConstructor()
+    {
+        if (!property_exists(TypeContext::class, 'inheritedTemplateTypes')) {
+            $this->markTestSkipped('symfony/type-info 8.2 or higher is required.');
+        }
+
+        $this->assertEquals(Type::object(Dummy::class), $this->extractor->getTypeFromConstructor(DummyEnvelope::class, 'payload'));
+        $this->assertEquals(Type::list(Type::object(Dummy::class)), $this->extractor->getTypeFromConstructor(DummyGrandChildEnvelope::class, 'payload'));
+    }
+
     public function testExtractConstructorTypesOfSeveralClassesWithOneExtractor()
     {
         $cases = [
@@ -481,6 +599,24 @@ class PhpStanExtractorTest extends TestCase
         $this->assertEquals($phpDocType->getClassName(), $phpStanType->getClassName());
     }
 
+    public function testClassImportsWinOverTraitAndParentImports()
+    {
+        $this->assertEquals(Type::object(Dummy::class), $this->extractor->getType(DummyImportingDummy::class, 'dummy'));
+        $this->assertEquals(Type::object(DummyInAnotherNamespace::class), $this->extractor->getType(DummyImportingDummy::class, 'dummyFromTrait'));
+        $this->assertEquals(Type::object(DummyUsedInTrait::class), $this->extractor->getType(DummyImportingDummy::class, 'dummyFromParent'));
+    }
+
+    public function testDocBlocksCacheSizeLimit()
+    {
+        for ($i = 0; $i < 2000; ++$i) {
+            $this->assertNull($this->extractor->getType(Dummy::class, 'unknown'.$i));
+        }
+
+        $this->assertEquals(Type::string(), $this->extractor->getType(Dummy::class, 'bar'));
+
+        $this->assertLessThanOrEqual(1001, \count((new \ReflectionProperty(PhpStanExtractor::class, 'docBlocks'))->getValue($this->extractor)));
+    }
+
     #[DataProvider('intRangeTypeProvider')]
     public function testExtractorIntRangeType(string $property, ?Type $type)
     {
@@ -517,6 +653,15 @@ class PhpStanExtractorTest extends TestCase
         yield [Php80Dummy::class, 'promoted', null];
         yield [Php80Dummy::class, 'collection', Type::array(Type::string())];
         yield [Php80PromotedDummy::class, 'promoted', null];
+    }
+
+    public function testInheritedPromotedPropertyWithConstructorOverride()
+    {
+        $expectedType = Type::dict(Type::int(), Type::string());
+
+        $this->assertEquals($expectedType, $this->extractor->getType(ParentWithPromotedPropertyDocBlock::class, 'items'));
+        $this->assertEquals($expectedType, $this->extractor->getType(ChildWithoutConstructorOverride::class, 'items'));
+        $this->assertEquals($expectedType, $this->extractor->getType(ChildWithConstructorOverride::class, 'items'));
     }
 
     #[DataProvider('allowPrivateAccessProvider')]
@@ -618,6 +763,150 @@ class PhpStanExtractorTest extends TestCase
         yield 'description and type from inline @var' => [PromotedPropertiesWithDocBlock::class, 'baz', 'A baz property', null, Type::string()];
         yield 'inline @var wins over constructor @param' => [PromotedPropertiesWithDocBlock::class, 'qux', 'An overridden qux property', null, Type::int()];
         yield 'long description from inline docblock' => [PromotedPropertiesWithDocBlock::class, 'corge', 'A corge property.', 'A detailed explanation of corge.', null];
+    }
+
+    /**
+     * @param class-string $class
+     */
+    #[DataProvider('inheritedTypesProvider')]
+    public function testInheritedTypes(string $class, string $property, ?Type $type)
+    {
+        $this->assertEquals($type, $this->extractor->getType($class, $property));
+    }
+
+    /**
+     * @return iterable<string, array{class-string, string, ?Type}>
+     */
+    public static function inheritedTypesProvider(): iterable
+    {
+        $items = Type::list(Type::object(PhpDocInheritance\Item::class));
+
+        yield 'parent method' => [PhpDocInheritance\ChildDummy::class, 'items', $items];
+        yield 'parent method without native types' => [PhpDocInheritance\ChildDummy::class, 'untyped', $items];
+        yield 'native type added by the override' => [PhpDocInheritance\ChildDummy::class, 'addedNative', $items];
+        yield 'docblock with a description only' => [PhpDocInheritance\ChildDummy::class, 'described', $items];
+        yield 'docblock with another tag' => [PhpDocInheritance\ChildDummy::class, 'deprecated', $items];
+        yield 'inheritDoc' => [PhpDocInheritance\ChildDummy::class, 'inheritDoc', $items];
+        yield 'own tag' => [PhpDocInheritance\ChildDummy::class, 'own', Type::dict(Type::object(PhpDocInheritance\Item::class))];
+        yield 'nullable native type made non-nullable' => [PhpDocInheritance\ChildDummy::class, 'nullable', null];
+        yield 'iterable native type made an array' => [PhpDocInheritance\ChildDummy::class, 'iterable', null];
+        yield 'native self type' => [PhpDocInheritance\ChildDummy::class, 'nativeSelf', null];
+        yield 'unsupported type' => [PhpDocInheritance\ChildDummy::class, 'unsupported', null];
+        yield 'private parent method' => [PhpDocInheritance\ChildDummy::class, 'private', null];
+        yield 'parent mutator' => [PhpDocInheritance\ChildDummy::class, 'tags', $items];
+        yield 'parent mutator with a renamed parameter' => [PhpDocInheritance\ChildDummy::class, 'renamed', $items];
+        yield 'parent mutator with a wider parameter' => [PhpDocInheritance\ChildDummy::class, 'widened', null];
+        yield 'grandparent method' => [PhpDocInheritance\GrandChildDummy::class, 'items', $items];
+        yield 'chain of overrides' => [PhpDocInheritance\GrandChildDummy::class, 'chain', $items];
+
+        yield 'interface method' => [PhpDocInheritance\ImplementsInterface::class, 'items', $items];
+        yield 'interface mutator' => [PhpDocInheritance\ImplementsInterface::class, 'tags', $items];
+        yield 'interface of the parent' => [PhpDocInheritance\ChildOfImplementing::class, 'items', $items];
+        yield 'interface of the parent, not overridden' => [PhpDocInheritance\ChildOfImplementing::class, 'tags', $items];
+        yield 'first interface' => [PhpDocInheritance\ImplementsAB::class, 'items', Type::list(Type::object(PhpDocInheritance\A::class))];
+        yield 'first interface in another order' => [PhpDocInheritance\ImplementsBA::class, 'items', Type::list(Type::object(PhpDocInheritance\B::class))];
+        yield 'first documented interface' => [PhpDocInheritance\ImplementsUndocumentedFirst::class, 'items', Type::list(Type::object(PhpDocInheritance\B::class))];
+        yield 'parent interface' => [PhpDocInheritance\ImplementsSub::class, 'items', Type::list(Type::object(PhpDocInheritance\A::class))];
+        yield 'parent before interface' => [PhpDocInheritance\ParentAImplementsB::class, 'items', Type::list(Type::object(PhpDocInheritance\A::class))];
+        yield 'interface after a parent docblock without tag' => [PhpDocInheritance\DescribedParentAndInterface::class, 'items', $items];
+
+        yield 'abstract trait method' => [PhpDocInheritance\ImplementsAbstractTrait::class, 'items', $items];
+        yield 'private abstract trait method' => [PhpDocInheritance\ImplementsAbstractTrait::class, 'hidden', $items];
+        yield 'self in an abstract trait method' => [PhpDocInheritance\ImplementsAbstractTrait::class, 'selves', Type::list(Type::object(PhpDocInheritance\ImplementsAbstractTrait::class))];
+        yield 'native self type of an abstract trait method' => [PhpDocInheritance\ImplementsAbstractTrait::class, 'nativeSelf', Type::object(PhpDocInheritance\ImplementsAbstractTrait::class)];
+        yield 'concrete trait method' => [PhpDocInheritance\OverridesConcreteTrait::class, 'items', null];
+        yield 'trait method overriding a parent method' => [PhpDocInheritance\UndocumentedTraitWithParent::class, 'items', Type::list(Type::object(PhpDocInheritance\A::class))];
+        yield 'trait method implementing an interface method' => [PhpDocInheritance\UndocumentedTraitWithInterface::class, 'items', $items];
+        yield 'parent before abstract trait method' => [PhpDocInheritance\ParentVsAbstractTrait::class, 'items', Type::list(Type::object(PhpDocInheritance\A::class))];
+        yield 'interface before abstract trait method' => [PhpDocInheritance\InterfaceVsAbstractTrait::class, 'items', Type::list(Type::object(PhpDocInheritance\B::class))];
+        yield 'abstract trait method replaced by the parent method' => [PhpDocInheritance\ParentKeptOverAbstractTrait::class, 'items', null];
+        yield 'parent method declared by a trait' => [PhpDocInheritance\ChildOfParentUsingDocumentedTrait::class, 'items', $items];
+
+        yield 'class imported by the parent' => [PhpDocInheritance\Entity\ChildInEntity::class, 'thing', Type::object(PhpDocInheritance\Model\Sub\Thing::class)];
+        yield 'class in the namespace of the parent' => [PhpDocInheritance\Entity\ChildInEntity::class, 'widget', Type::object(PhpDocInheritance\Model\Widget::class)];
+        yield 'self' => [PhpDocInheritance\Entity\ChildInEntity::class, 'self', Type::object(PhpDocInheritance\Model\ParentInModel::class)];
+        yield 'static' => [PhpDocInheritance\Entity\ChildInEntity::class, 'static', Type::object(PhpDocInheritance\Entity\ChildInEntity::class)];
+        yield '$this' => [PhpDocInheritance\Entity\ChildInEntity::class, 'this', Type::object(PhpDocInheritance\Entity\ChildInEntity::class)];
+        yield 'list of self' => [PhpDocInheritance\Entity\ChildInEntity::class, 'selfList', Type::list(Type::object(PhpDocInheritance\Model\ParentInModel::class))];
+        yield 'parent' => [PhpDocInheritance\Entity\ChildInEntity::class, 'parentObject', Type::object(PhpDocInheritance\Model\GrandParentInModel::class)];
+        yield 'type alias of the parent' => [PhpDocInheritance\Entity\ChildInEntity::class, 'aliased', $items];
+        yield 'parent method declared by a trait in another namespace' => [PhpDocInheritance\Entity\ChildInEntity::class, 'gadget', Type::object(PhpDocInheritance\Model\Sub\Gadget::class)];
+
+        yield 'unbound template' => [PhpDocInheritance\UnboundChild::class, 'items', Type::list(Type::template('TItem'))];
+
+        yield 'promoted property of the parent' => [PhpDocInheritance\ChildWithoutParameter::class, 'items', $items];
+        yield 'promoted property documented by the parent constructor' => [PhpDocInheritance\ChildPromotingOwn::class, 'items', $items];
+        yield 'promoted property documented nowhere' => [PhpDocInheritance\ChildPromotingOwn::class, 'name', null];
+        yield 'promoted property promoted again' => [PhpDocInheritance\ChildPromotingAgain::class, 'items', $items];
+        yield 'property redeclaring a promoted property' => [PhpDocInheritance\ChildRedeclaringPromotedProperty::class, 'items', $items];
+        yield 'promoted property declared by the parent' => [PhpDocInheritance\ChildPromotingParentProperty::class, 'items', null];
+
+        yield 'typed property' => [PhpDocInheritance\ChildWithProperties::class, 'typed', $items];
+        yield 'untyped property' => [PhpDocInheritance\ChildWithProperties::class, 'untyped', $items];
+        yield 'protected property made public' => [PhpDocInheritance\ChildWithProperties::class, 'widened', $items];
+        yield 'private parent property' => [PhpDocInheritance\ChildWithProperties::class, 'private', null];
+        yield 'trait property declared again' => [PhpDocInheritance\ChildWithProperties::class, 'fromTrait', null];
+        yield 'interface property' => [PhpDocInheritance\ImplementsPropertyInterface::class, 'items', $items];
+        yield 'abstract property' => [PhpDocInheritance\ImplementsAbstractProperty::class, 'items', $items];
+        yield 'property after a docblock on the use statement' => [PhpDocInheritance\AfterUseDocBlockProperty::class, 'typed', $items];
+    }
+
+    /**
+     * @param class-string $class
+     */
+    #[DataProvider('inheritedBoundTemplateTypesProvider')]
+    public function testInheritedBoundTemplateTypes(string $class, string $property)
+    {
+        if (!property_exists(TypeContext::class, 'inheritedTemplateTypes')) {
+            $this->markTestSkipped('symfony/type-info 8.2 or higher is required.');
+        }
+
+        $this->assertEquals(Type::list(Type::object(PhpDocInheritance\Item::class)), $this->extractor->getType($class, $property));
+    }
+
+    /**
+     * @return iterable<string, array{class-string, string}>
+     */
+    public static function inheritedBoundTemplateTypesProvider(): iterable
+    {
+        yield 'abstract trait method after a docblock on the use statement' => [PhpDocInheritance\AfterUseDocBlock::class, 'items'];
+        yield 'template bound by the class' => [PhpDocInheritance\BoundChild::class, 'items'];
+        yield 'template bound by an implementation' => [PhpDocInheritance\BoundImplementation::class, 'items'];
+        yield 'template bound by a parent for its trait' => [PhpDocInheritance\ChildOfParentUsingGenericTrait::class, 'items'];
+        yield 'template bound through a parent' => [PhpDocInheritance\BoundLeaf::class, 'items'];
+    }
+
+    /**
+     * @param class-string $class
+     */
+    #[DataProvider('inheritedConstructorTypesProvider')]
+    public function testInheritedConstructorTypes(string $class, string $property)
+    {
+        $this->assertEquals(Type::list(Type::object(PhpDocInheritance\Item::class)), $this->extractor->getTypeFromConstructor($class, $property));
+    }
+
+    /**
+     * @return iterable<string, array{class-string, string}>
+     */
+    public static function inheritedConstructorTypesProvider(): iterable
+    {
+        yield 'promoted property' => [PhpDocInheritance\ChildPromotingOwn::class, 'items'];
+        yield 'promoted property promoted again' => [PhpDocInheritance\ChildPromotingAgain::class, 'items'];
+        yield 'parameter' => [PhpDocInheritance\ChildPlain::class, 'items'];
+        yield 'parameter at another position' => [PhpDocInheritance\ChildReordered::class, 'items'];
+        yield 'abstract parent constructor' => [PhpDocInheritance\ImplementsAbstractConstructor::class, 'items'];
+        yield 'interface constructor' => [PhpDocInheritance\ImplementsConstructorInterface::class, 'items'];
+    }
+
+    public function testExtraTypeAliases()
+    {
+        $extraTypeAliases = ['Email' => 'non-empty-string', 'Unresolvable' => 'NoSuchClass'];
+        $stringTypeResolver = new StringTypeResolver(null, null, $extraTypeAliases);
+        $extractor = new PhpStanExtractor(null, null, null, true, $stringTypeResolver, new TypeContextFactory($stringTypeResolver, $extraTypeAliases));
+
+        $this->assertEquals(Type::string(), $extractor->getType(TypeAliasDummy::class, 'email'));
+        $this->assertEquals(Type::list(Type::string()), $extractor->getType(TypeAliasDummy::class, 'emails'));
+        $this->assertEquals(Type::string(), $extractor->getTypeFromConstructor(TypeAliasDummy::class, 'email'));
     }
 }
 

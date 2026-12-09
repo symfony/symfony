@@ -20,6 +20,7 @@ use Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\SecuredPageBundle\Secu
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Authorization\AuthorizationChecker;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
@@ -66,6 +67,18 @@ class SecurityTest extends AbstractWebTestCase
         $this->assertTrue($security->isGrantedForUser($offlineUser, 'ROLE_BAR'));
         $this->assertFalse($security->isGrantedForUser($offlineUser, 'ROLE_FOO'));
         $this->assertFalse($security->isGrantedForUser(null, 'ROLE_BAR'));
+    }
+
+    public function testTokenStorageCanBeReplacedByOneWithoutUsageTracking()
+    {
+        static::bootKernel(['test_case' => 'SecurityHelper', 'root_config' => 'config.yml']);
+        $container = static::getContainer();
+        $container->get('security.untracked_token_storage')->setToken(new UsernamePasswordToken(new InMemoryUser('foo', 'pass'), 'provider'));
+        $container->set('security.token_storage', new TokenStorage());
+
+        $container->get('services_resetter')->reset();
+
+        $this->assertNull($container->get('security.untracked_token_storage')->getToken());
     }
 
     #[DataProvider('userWillBeMarkedAsChangedIfRolesHasChangedProvider')]
@@ -209,6 +222,18 @@ class SecurityTest extends AbstractWebTestCase
         $this->assertTrue($accessDecisionManager->decide($admin, [new Expression('is_granted("ROLE_ADMIN")')]));
         $this->assertFalse($accessDecisionManager->decide($user, [new Expression('is_granted("ROLE_ADMIN")')]));
         $this->assertSame(['ROLE_ADMIN'], $checks);
+    }
+
+    public function testProfileListsOnlyTheAccessDecisionsOfItsRequest()
+    {
+        $client = $this->createClient(['test_case' => 'StandardFormLogin', 'root_config' => 'base_config.yml', 'debug' => true]);
+        $client->disableReboot();
+
+        $client->request('GET', '/profile');
+        $this->assertCount(1, $client->getProfile()->getCollector('security')->getAccessDecisionLog());
+
+        $client->request('GET', '/profile');
+        $this->assertCount(1, $client->getProfile()->getCollector('security')->getAccessDecisionLog());
     }
 }
 

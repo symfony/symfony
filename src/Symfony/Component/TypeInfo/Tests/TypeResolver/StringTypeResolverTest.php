@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\TypeInfo\Tests\TypeResolver;
 
+use PHPStan\PhpDocParser\Ast\Type\ArrayShapeNode;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\TypeInfo\Exception\InvalidArgumentException;
@@ -28,6 +29,7 @@ use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithTemplates;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithTemplateTypeAlias;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithTypeAliases;
 use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\Type\ArrayShapeType;
 use Symfony\Component\TypeInfo\TypeContext\TypeContext;
 use Symfony\Component\TypeInfo\TypeContext\TypeContextFactory;
 use Symfony\Component\TypeInfo\TypeResolver\StringTypeResolver;
@@ -108,6 +110,13 @@ class StringTypeResolverTest extends TestCase
         yield [Type::arrayShape([0 => Type::int()]), "array{'0': int}"];
         yield [Type::arrayShape([Type::int(), Type::string()]), 'array{int, string}'];
         yield [Type::arrayShape(["it's" => Type::int()]), "array{'it\\'s': int}"];
+        yield [new ArrayShapeType([['type' => Type::int(), 'optional' => false], ['type' => Type::string(), 'optional' => false]], null, null, true), 'list{int, string}'];
+        yield [new ArrayShapeType([['type' => Type::int(), 'optional' => false]], Type::int(), Type::string(), true), 'list{int, ...<string>}'];
+        yield [new ArrayShapeType([], Type::int(), Type::mixed(), true), 'list{...}'];
+
+        if (\defined(ArrayShapeNode::class.'::KIND_NON_EMPTY_LIST')) {
+            yield [new ArrayShapeType([['type' => Type::int(), 'optional' => false]], null, null, true), 'non-empty-list{int}'];
+        }
 
         // object
         yield [Type::object(), 'object'];
@@ -164,18 +173,29 @@ class StringTypeResolverTest extends TestCase
         yield [Type::int(), 'non-zero-int'];
         yield [Type::float(), 'float'];
         yield [Type::float(), 'double'];
+        yield [Type::float(), 'positive-float'];
+        yield [Type::float(), 'negative-float'];
+        yield [Type::float(), 'non-positive-float'];
+        yield [Type::float(), 'non-negative-float'];
+        yield [Type::float(), 'finite-float'];
         yield [Type::string(), 'string'];
         yield [Type::string(), 'class-string'];
         yield [Type::string(), 'trait-string'];
         yield [Type::string(), 'interface-string'];
+        yield [Type::string(), 'enum-string'];
         yield [Type::string(), 'callable-string'];
         yield [Type::string(), 'numeric-string'];
+        yield [Type::string(), 'decimal-int-string'];
+        yield [Type::string(), 'non-decimal-int-string'];
         yield [Type::string(), 'lowercase-string'];
         yield [Type::string(), 'non-empty-lowercase-string'];
+        yield [Type::string(), 'uppercase-string'];
+        yield [Type::string(), 'non-empty-uppercase-string'];
         yield [Type::string(), 'non-empty-string'];
         yield [Type::string(), 'non-falsy-string'];
         yield [Type::string(), 'truthy-string'];
         yield [Type::string(), 'literal-string'];
+        yield [Type::string(), 'non-empty-literal-string'];
         yield [Type::string(), 'html-escaped-string'];
         yield [Type::resource(), 'resource'];
         yield [Type::object(), 'object'];
@@ -200,6 +220,8 @@ class StringTypeResolverTest extends TestCase
         yield [Type::object(Dummy::class), 'static', $typeContextFactory->createFromClassName(Dummy::class, AbstractDummy::class)];
         yield [Type::object(AbstractDummy::class), 'parent', $typeContextFactory->createFromClassName(Dummy::class)];
         yield [Type::object(Dummy::class), 'Dummy', $typeContextFactory->createFromClassName(Dummy::class)];
+        yield [Type::object(Dummy::class), '\\'.Dummy::class];
+        yield [Type::enum(DummyBackedEnum::class), '\\'.DummyBackedEnum::class];
         yield [Type::enum(DummyEnum::class), 'DummyEnum', $typeContextFactory->createFromClassName(DummyEnum::class)];
         yield [Type::enum(DummyBackedEnum::class), 'DummyBackedEnum', $typeContextFactory->createFromClassName(DummyBackedEnum::class)];
         yield [Type::object(DummyBackedEnumInterface::class), 'DummyBackedEnumInterface', $typeContextFactory->createFromClassName(DummyBackedEnumInterface::class)];
@@ -213,7 +235,12 @@ class StringTypeResolverTest extends TestCase
         yield [Type::generic(Type::object(\DateTime::class), Type::string(), Type::bool()), \DateTime::class.'<string, bool>'];
         yield [Type::generic(Type::object(\DateTime::class), Type::generic(Type::object(\Stringable::class), Type::bool())), \sprintf('%s<%s<bool>>', \DateTime::class, \Stringable::class)];
         yield [Type::int(), 'int<0, 100>'];
+        yield [Type::float(), 'float<0.0, 100.0>'];
+        yield [Type::float(), 'float<0.0, max>'];
+        yield [Type::float(), 'float<min, -1.5>'];
+        yield [Type::nullable(Type::float()), 'float<0.0, max>|null'];
         yield [Type::string(), \sprintf('value-of<%s>', DummyBackedEnum::class)];
+        yield [Type::string(), \sprintf('enum-string<%s>', DummyEnum::class)];
         yield [Type::int(), 'key-of<list<bool>>'];
         yield [Type::bool(), 'value-of<list<bool>>'];
 
@@ -227,12 +254,23 @@ class StringTypeResolverTest extends TestCase
         yield [Type::union(Type::bool(), Type::float(), Type::int(), Type::string()), 'scalar|false'];
         yield [Type::object(), \sprintf('object|%s', \DateTime::class)];
         yield [Type::nullable(Type::object()), \sprintf('%s|object|null', \DateTime::class)];
+        yield [Type::int(), 'int|int'];
+        yield [Type::string(), "'asc'|'desc'"];
+        yield [Type::nullable(Type::int()), 'positive-int|0|null'];
+
+        // conditional types
+        yield 'conditional parameter type' => [Type::union(Type::array(Type::string()), Type::list(Type::int())), '($flag is null ? array<string> : list<int>)'];
+        yield 'conditional template type' => [Type::union(Type::list(Type::template('TFoo', Type::int())), Type::string(), Type::null()), '(TFoo is int ? list<TFoo> : string|null)', $typeContextFactory->createFromClassName($dummyTemplateKeyUnion::class)];
+        yield 'conditional branches collapse' => [Type::bool(), '($flag is true ? true : false)'];
+        yield 'nested conditional types' => [Type::union(Type::int(), Type::float(), Type::string()), '($flag is true ? (TFoo is int ? int : float) : string)'];
 
         // intersection
         yield [Type::intersection(Type::object(\DateTime::class), Type::object(\Stringable::class)), \DateTime::class.'&'.\Stringable::class];
+        yield [Type::object(\DateTime::class), \DateTime::class.'&'.\DateTime::class];
         yield [Type::arrayShape(['limit' => ['type' => Type::int(), 'optional' => true], 'offset' => ['type' => Type::int(), 'optional' => true], 'name' => ['type' => Type::string(), 'optional' => true]]), 'array{limit?: int, offset?: int}&array{name?: string}'];
         yield [Type::arrayShape(['foo' => Type::int(), 'bar' => Type::string()]), 'array{foo?: int}&array{foo: int, bar: string}'];
         yield [Type::arrayShape(['foo' => Type::int(), 'bar' => Type::string()], false), 'array{foo: int, ...}&array{bar: string, ...}'];
+        yield [new ArrayShapeType([['type' => Type::int(), 'optional' => false]], null, null, true), 'list{0?: int}&array{0: int}'];
 
         // DNF
         yield [Type::union(Type::int(), Type::intersection(Type::object(\DateTime::class), Type::object(\Stringable::class))), \sprintf('int|(%s&%s)', \DateTime::class, \Stringable::class)];
@@ -273,6 +311,7 @@ class StringTypeResolverTest extends TestCase
         yield [Type::object(Dummy::class), 'Self', $typeContextFactory->createFromClassName(Dummy::class)];
         yield [Type::object(Dummy::class), 'Number', new TypeContext(Dummy::class, Dummy::class, null, ['Number' => Dummy::class])];
         yield [Type::template('Number', Type::bool()), 'Number', new TypeContext(Dummy::class, Dummy::class, null, [], ['Number' => Type::bool()])];
+        yield [Type::list(Type::int()), 'list<Number>', new TypeContext(Dummy::class, AbstractDummy::class, null, [], ['Number' => Type::bool()], [], ['Number' => Type::int()])];
         yield [Type::string(), 'Number', new TypeContext(Dummy::class, Dummy::class, null, [], [], ['Number' => Type::string()])];
 
         // type aliases
@@ -342,6 +381,22 @@ class StringTypeResolverTest extends TestCase
         yield ['Non-Empty-List{String}', 'Non-Empty-List'];
         yield ['?Array{KEY: String}', 'Array'];
         yield ['String|Array{KEY: String}', 'Array'];
+    }
+
+    #[DataProvider('malformedTypeDataProvider')]
+    public function testCannotResolveMalformedType(string $subject)
+    {
+        $this->expectException(UnsupportedException::class);
+        $this->expectExceptionMessage(\sprintf('Cannot resolve "%s".', $subject));
+
+        $this->resolver->resolve($subject);
+    }
+
+    public static function malformedTypeDataProvider(): iterable
+    {
+        yield ['array<int,'];
+        yield ['array{a: int'];
+        yield ['int|'];
     }
 
     public function testUnknownIdentifierIsReportedAsWritten()
@@ -526,6 +581,12 @@ class StringTypeResolverTest extends TestCase
     {
         $this->expectException(UnsupportedException::class);
         $this->resolver->resolve('list<int, string>');
+    }
+
+    public function testCannotResolveListShapeWithStringKey()
+    {
+        $this->expectException(UnsupportedException::class);
+        $this->resolver->resolve('list{foo: int}');
     }
 
     public function testCannotResolveInvalidNonEmptyListWithKeyType()

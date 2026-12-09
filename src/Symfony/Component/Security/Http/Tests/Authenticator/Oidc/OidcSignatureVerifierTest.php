@@ -343,6 +343,75 @@ class OidcSignatureVerifierTest extends TestCase
         $verifier->verify($this->buildJws(json_encode(['sub' => 'user-42']), 'rotated-key'));
     }
 
+    public function testVerifyKeepsTheCachedKeysWhenTheirRefetchFails()
+    {
+        $requests = 0;
+        $verifier = $this->createVerifier(httpClient: $this->createFailingAfterFirstJwksClient($requests), clock: $clock = new MockClock());
+        $verifier->verify($this->buildJws(json_encode(['sub' => 'user-42'])));
+
+        $clock->sleep(61);
+
+        $this->assertSame(['sub' => 'user-42'], $verifier->verify($this->buildJws(json_encode(['sub' => 'user-42']), 'unknown-key')));
+        $this->assertSame(2, $requests);
+    }
+
+    public function testVerifyThrottlesTheRefetchOfTheProviderKeysWhenItFails()
+    {
+        $requests = 0;
+        $verifier = $this->createVerifier(httpClient: $this->createFailingAfterFirstJwksClient($requests), clock: $clock = new MockClock());
+        $verifier->verify($this->buildJws(json_encode(['sub' => 'user-42'])));
+
+        $clock->sleep(61);
+        for ($i = 0; $i < 5; ++$i) {
+            $verifier->verify($this->buildJws(json_encode(['sub' => 'user-42']), 'unknown-key-'.$i));
+        }
+
+        $this->assertSame(2, $requests);
+
+        $clock->sleep(61);
+        $verifier->verify($this->buildJws(json_encode(['sub' => 'user-42']), 'unknown-key'));
+
+        $this->assertSame(3, $requests);
+    }
+
+    public function testVerifyKeepsTheExpiryOfTheCachedKeysWhenTheirRefetchFails()
+    {
+        $requests = 0;
+        $clock = new MockClock();
+        $verifier = $this->createVerifier(httpClient: $this->createFailingAfterFirstJwksClient($requests), clock: $clock, jwksCache: new ArrayAdapter(0, true, 0, 0, $clock));
+        $verifier->verify($this->buildJws(json_encode(['sub' => 'user-42'])));
+
+        $clock->sleep(61);
+        $verifier->verify($this->buildJws(json_encode(['sub' => 'user-42']), 'unknown-key'));
+        $clock->sleep(120);
+        $verifier->verify($this->buildJws(json_encode(['sub' => 'user-42'])));
+
+        $this->assertSame(2, $requests);
+
+        $clock->sleep(3600);
+
+        try {
+            $verifier->verify($this->buildJws(json_encode(['sub' => 'user-42'])));
+            $this->fail('The expired keys should have been fetched again.');
+        } catch (AuthenticationException $e) {
+            $this->assertStringContainsString('The OIDC provider JWKS could not be fetched', $e->getMessage());
+        }
+
+        $this->assertSame(3, $requests);
+    }
+
+    public function testVerifyFailsWhenTheRefetchFailsAndTheExpiryOfTheCachedKeysIsUnknown()
+    {
+        $cache = $this->createStub(CacheInterface::class);
+        $cache->method('get')->willReturnCallback(fn (string $key, callable $callback, ?float $beta = null) => \INF === $beta ? $callback($this->createStub(ItemInterface::class)) : ['keys' => [self::PUBLIC_JWK], 'fetched_at' => 0]);
+        $verifier = $this->createVerifier(httpClient: new MockHttpClient(new MockResponse('', ['http_code' => 503])), jwksCache: $cache);
+
+        $this->expectException(AuthenticationException::class);
+        $this->expectExceptionMessage('The OIDC provider JWKS could not be fetched');
+
+        $verifier->verify($this->buildJws(json_encode(['sub' => 'user-42']), 'unknown-key'));
+    }
+
     /**
      * Verifies a token announcing a "kid" the provider does publish.
      *
@@ -384,6 +453,13 @@ class OidcSignatureVerifierTest extends TestCase
             $enforceKeyUsageVerification,
             clock: $clock,
         );
+    }
+
+    private function createFailingAfterFirstJwksClient(int &$requests): HttpClientInterface
+    {
+        return new MockHttpClient(static function () use (&$requests): MockResponse {
+            return 1 === ++$requests ? new JsonMockResponse(['keys' => [self::PUBLIC_JWK]]) : new MockResponse('', ['http_code' => 503]);
+        });
     }
 
     private function buildJws(string $payload, string|array $kid = 'signing-key'): string

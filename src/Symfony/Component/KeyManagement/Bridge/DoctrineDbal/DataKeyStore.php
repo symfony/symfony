@@ -226,12 +226,12 @@ final class DataKeyStore implements RewrappableDataKeyStoreInterface
      * The row is only updated if it still has the scope and the binding of `$row`.
      * A row edited since it was listed is left alone.
      */
-    public function rewrap(StoredDataKey $row, DataKey $rewrapped, string $client): void
+    public function rewrap(StoredDataKey $row, DataKey $rewrapped, string $client, bool $acceptV1Binding = false): void
     {
         $this->clientFor($client);
         $secrets = $this->secrets;
-        $binding = $rewrapped->use(static function (#[\SensitiveParameter] string $plaintext) use ($row, $secrets): string {
-            if (!self::isBound($row, $plaintext, $secrets)) {
+        $binding = $rewrapped->use(static function (#[\SensitiveParameter] string $plaintext) use ($row, $secrets, $acceptV1Binding): string {
+            if (!self::isBound($row, $plaintext, $secrets, $acceptV1Binding)) {
                 throw new DecryptionFailedException();
             }
 
@@ -335,13 +335,7 @@ final class DataKeyStore implements RewrappableDataKeyStoreInterface
             return $schema;
         }
 
-        if (method_exists($schema, 'edit')) {
-            return $schema->edit()->addTable($this->buildSchemaTable())->create();
-        }
-
-        $this->configureSchemaTable($schema->createTable($this->table));
-
-        return $schema;
+        return $schema->edit()->addTable($this->buildSchemaTable())->create();
     }
 
     private function buildSchemaTable(): Table
@@ -359,21 +353,6 @@ final class DataKeyStore implements RewrappableDataKeyStoreInterface
                 ->setUnquotedName($this->table.'_scope_idx')
                 ->setColumnNames(new UnqualifiedName(Identifier::unquoted('scope')), new UnqualifiedName(Identifier::unquoted('id'))))
             ->create();
-    }
-
-    /**
-     * To be removed when doctrine/dbal minimum is bumped to ^4.5.
-     */
-    private function configureSchemaTable(Table $table): void
-    {
-        $table->addColumn('id', 'binary', ['length' => 16, 'fixed' => true]);
-        $table->addColumn('scope', 'string', ['length' => self::MAX_SCOPE_LENGTH]);
-        $table->addColumn('key_material', 'blob');
-        $table->addColumn('master_key_id', 'string', ['length' => 255]);
-        $table->addColumn('client', 'string', ['length' => 64]);
-        $table->addColumn('binding', 'binary', ['length' => 32, 'fixed' => true]);
-        $table->addPrimaryKeyConstraint(new PrimaryKeyConstraint(null, [new UnqualifiedName(Identifier::unquoted('id'))], true));
-        $table->addIndex(['scope', 'id'], $this->table.'_scope_idx');
     }
 
     /**
@@ -466,9 +445,10 @@ final class DataKeyStore implements RewrappableDataKeyStoreInterface
     /**
      * @param non-empty-list<string> $secrets
      */
-    private static function isBound(StoredDataKey $row, #[\SensitiveParameter] string $plaintext, #[\SensitiveParameter] array $secrets): bool
+    private static function isBound(StoredDataKey $row, #[\SensitiveParameter] string $plaintext, #[\SensitiveParameter] array $secrets, bool $acceptV1Binding = false): bool
     {
-        return array_any($secrets, static fn (#[\SensitiveParameter] string $secret): bool => hash_equals($row->binding, StoredDataKey::bindingFor($row->reference, $row->scope, $plaintext, $secret)));
+        return array_any($secrets, static fn (#[\SensitiveParameter] string $secret): bool => hash_equals($row->binding, StoredDataKey::bindingFor($row->reference, $row->scope, $plaintext, $secret))
+            || ($acceptV1Binding && hash_equals($row->binding, StoredDataKey::v1BindingFor($row->reference, $row->scope, $plaintext, $secret))));
     }
 
     /**

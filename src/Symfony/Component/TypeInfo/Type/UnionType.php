@@ -58,8 +58,9 @@ class UnionType extends Type implements CompositeTypeInterface
             }
         }
 
+        $types = self::removeDuplicates($types);
         usort($types, static fn (Type $a, Type $b): int => (string) $a <=> (string) $b);
-        $this->types = array_values(array_unique($types));
+        $this->types = $types;
 
         $builtinTypesIdentifiers = array_map(
             static fn (BuiltinType $t): TypeIdentifier => $t->getTypeIdentifier(),
@@ -142,13 +143,28 @@ class UnionType extends Type implements CompositeTypeInterface
         }
 
         // flatten mapped unions first, so that duplicates inside them are removed as well (e.g. "?int|int" must become "?int")
-        $types = array_merge(...array_map(static fn (Type $t): array => $t instanceof self ? $t->getTypes() : [$t], $types));
-        $types = array_values(array_unique($types));
+        $types = self::removeDuplicates(array_merge(...array_map(static fn (Type $t): array => $t instanceof self ? $t->getTypes() : [$t], $types)));
 
         foreach ($types as $type) {
             if ($type instanceof BuiltinType && TypeIdentifier::MIXED === $type->getTypeIdentifier()) {
                 return $mapper($type);
             }
+        }
+
+        // "never" adds nothing to a union, "bool" includes "true" and "false", and "object" includes all classes
+        $identifiers = array_map(static fn (Type $t): ?TypeIdentifier => $t instanceof BuiltinType ? $t->getTypeIdentifier() : null, $types);
+        $hasBool = \in_array(TypeIdentifier::BOOL, $identifiers, true) || (\in_array(TypeIdentifier::TRUE, $identifiers, true) && \in_array(TypeIdentifier::FALSE, $identifiers, true));
+        $hasObject = \in_array(TypeIdentifier::OBJECT, $identifiers, true);
+
+        $types = array_values(array_filter($types, static fn (Type $t): bool => match (true) {
+            $t instanceof ObjectType => !$hasObject,
+            !$t instanceof BuiltinType => true,
+            TypeIdentifier::NEVER === $t->getTypeIdentifier() => 1 === \count($types),
+            default => !$hasBool || !$t->getTypeIdentifier()->isBool(),
+        }));
+
+        if ($hasBool) {
+            $types[] = Type::bool();
         }
 
         return $mapper(1 === \count($types) ? $types[0] : Type::union(...$types));
@@ -165,5 +181,28 @@ class UnionType extends Type implements CompositeTypeInterface
         }
 
         return $string;
+    }
+
+    /**
+     * @template U of Type
+     *
+     * @param array<U> $types
+     *
+     * @return list<U>
+     */
+    private static function removeDuplicates(array $types): array
+    {
+        $uniqueTypes = [];
+        $seenTypes = [];
+        foreach ($types as $type) {
+            $key = (string) $type;
+            // Compare objects structurally so equal instances are deduplicated.
+            if (!\in_array($type, $seenTypes[$key] ?? [])) {
+                $seenTypes[$key][] = $type;
+                $uniqueTypes[] = $type;
+            }
+        }
+
+        return $uniqueTypes;
     }
 }

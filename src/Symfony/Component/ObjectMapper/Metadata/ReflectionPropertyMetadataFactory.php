@@ -90,6 +90,7 @@ final class ReflectionPropertyMetadataFactory implements PropertyMetadataFactory
             $sourceProperty = $readMetadataFromTarget || $mapping->targetClass ? $mapping->source ?? $property : $property;
             $targetProperty = $mapping->target ?? $property;
             $declaredSourceProperty = $this->getPropertyFromHierarchy($sourceRefl, $sourceProperty);
+            $mappingTargetWritable = $this->isWritable($targetRefl, $targetProperty);
             $mappings[] = [
                 'mapping' => $this->withPropertyNames($mapping, $sourceProperty, $targetProperty),
                 'sourceProperty' => $sourceProperty,
@@ -97,7 +98,8 @@ final class ReflectionPropertyMetadataFactory implements PropertyMetadataFactory
                 'sourceReadability' => $this->getReadability($sourceRefl, $sourceRefl, $sourceProperty, $declaredSourceProperty, $hasMagicGet),
                 'sourceDeclared' => null !== $declaredSourceProperty,
                 'targetPropertyClass' => $this->getPropertyClass($targetRefl, $targetProperty),
-                'targetWritable' => $this->isWritable($targetRefl, $targetProperty),
+                'targetWritable' => $mappingTargetWritable,
+                'targetSetter' => $mappingTargetWritable ? null : $this->getSetter($targetRefl, $targetProperty),
             ];
         }
 
@@ -114,11 +116,12 @@ final class ReflectionPropertyMetadataFactory implements PropertyMetadataFactory
             'mergeReadability' => $mappings || $targetHasProperty ? $readability : $this->getReadability($sourceRefl, $iteratedRefl, $property, $declared, $hasMagicGet),
             'mappings' => $mappings,
             'targetHasProperty' => $targetHasProperty,
-            'initializedKey' => $iteratedProperty && $iteratedRefl->isInstance($source) ? $this->getArrayCastKey($iteratedProperty) : null,
+            'initializedKey' => $iteratedProperty && $iteratedRefl->isInstance($source) && !$iteratedProperty->isVirtual() ? $this->getArrayCastKey($iteratedProperty) : null,
             'sameNameMapping' => $targetHasProperty && !$readMetadataFromTarget ? $this->getSameNameTargetMapping($target, $property) : null,
             'targetPropertyClass' => $this->getPropertyClass($targetRefl, $property),
             'targetWritable' => $targetWritable,
             'targetAccessorWritable' => $targetWritable ? null : $this->isWritableByAccessor($target, $property),
+            'targetSetter' => $targetWritable ? null : $this->getSetter($targetRefl, $property),
         ];
     }
 
@@ -151,6 +154,10 @@ final class ReflectionPropertyMetadataFactory implements PropertyMetadataFactory
 
         if (!$lookupRefl->getProperty($property)->isPublic()) {
             return $hasMagicGet ? PropertyReadability::ALWAYS : PropertyReadability::NEVER;
+        }
+
+        if ($declared->isVirtual()) {
+            return $declared->hasHook(\PropertyHookType::Get) ? PropertyReadability::ALWAYS : PropertyReadability::NEVER;
         }
 
         return PropertyReadability::INITIALIZED;
@@ -192,13 +199,6 @@ final class ReflectionPropertyMetadataFactory implements PropertyMetadataFactory
         };
     }
 
-    private function getPropertyClass(\ReflectionClass $targetRefl, string $property): ?string
-    {
-        $type = $this->getPropertyFromHierarchy($targetRefl, $property)?->getType();
-
-        return $type instanceof \ReflectionNamedType && !$type->isBuiltin() ? $type->getName() : null;
-    }
-
     /**
      * Tells whether the mapper can write the property with an assignment instead of using the property accessor.
      */
@@ -208,7 +208,16 @@ final class ReflectionPropertyMetadataFactory implements PropertyMetadataFactory
             return $this->isWrittenDirectly($targetRefl, $property);
         }
 
-        return $targetRefl->hasProperty($property) && $targetRefl->getProperty($property)->isPublic();
+        if (!$targetRefl->hasProperty($property) || !($reflProperty = $targetRefl->getProperty($property))->isPublic()) {
+            return false;
+        }
+
+        // readonly properties are also protected(set), unless declared public(set)
+        if ($reflProperty->isPrivateSet() || $reflProperty->isProtectedSet()) {
+            return false;
+        }
+
+        return !$reflProperty->isVirtual() || $reflProperty->hasHook(\PropertyHookType::Set);
     }
 
     /**
@@ -227,6 +236,31 @@ final class ReflectionPropertyMetadataFactory implements PropertyMetadataFactory
     }
 
     /**
+     * Returns the setter that a property accessor would call, so that the mapper can tell why it cannot write the property when there is no accessor.
+     */
+    private function getSetter(\ReflectionClass $targetRefl, string $property): ?string
+    {
+        if ($this->propertyAccessor) {
+            return null;
+        }
+
+        $camelized = str_replace(' ', '', ucwords(str_replace('_', ' ', $property)));
+
+        foreach (['set'.$camelized, 'set'.ucfirst($property)] as $setter) {
+            if ($targetRefl->hasMethod($setter)
+                && ($method = $targetRefl->getMethod($setter))->isPublic()
+                && !$method->isStatic()
+                && 1 >= $method->getNumberOfRequiredParameters()
+                && 1 <= $method->getNumberOfParameters()
+            ) {
+                return $method->name;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Tells whether reading the property directly gives the same result as the property accessor.
      *
      * In that case, the isReadable() method of the accessor returns true only when the property is initialized.
@@ -236,13 +270,6 @@ final class ReflectionPropertyMetadataFactory implements PropertyMetadataFactory
     {
         if (!$this->readInfoExtractor || !$this->isPlainPublicProperty($refl, $property) || $refl->hasMethod('__get') || $refl->hasMethod('__isset')) {
             return false;
-        }
-
-        // the array cast of some internal classes, like \ArrayObject, does not return their properties
-        for ($class = $refl; $class; $class = $class->getParentClass()) {
-            if ($class->isInternal()) {
-                return false;
-            }
         }
 
         $readInfo = $this->readInfoExtractor->getReadInfo($refl->name, $property, self::getAccessorContext());

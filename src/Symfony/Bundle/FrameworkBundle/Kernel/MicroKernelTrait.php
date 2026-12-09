@@ -15,6 +15,7 @@ use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Kernel\KernelTrait;
+use Symfony\Component\HttpKernel\Bundle\BundleAdapter;
 use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Symfony\Component\Routing\Loader\PhpFileLoader as RoutingPhpFileLoader;
@@ -150,6 +151,9 @@ trait MicroKernelTrait
         $parameters['kernel.charset'] = $this->getCharset();
 
         foreach ($this->getBundles() as $name => $bundle) {
+            if ($bundle instanceof BundleAdapter) {
+                $parameters['kernel.bundles'][$name] = $bundle->getInnerBundle()::class;
+            }
             $parameters['kernel.bundles_metadata'][$name]['namespace'] = $bundle->getNamespace();
         }
 

@@ -73,6 +73,7 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerBundle;
 use Symfony\Component\HttpClient\CachingHttpClient;
 use Symfony\Component\HttpClient\Exception\ChunkCacheItemNotFoundException;
 use Symfony\Component\HttpClient\HttpClientBundle;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpClient\RetryableHttpClient;
 use Symfony\Component\HttpClient\ThrottlingHttpClient;
 use Symfony\Component\HttpFoundation\IpUtils;
@@ -223,6 +224,37 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
         $this->assertSame($expressionLanguage->variables, $tags[0]['variables']);
         $this->assertArrayNotHasKey('variables', $tags[1]);
+    }
+
+    public function testControllerExpressionLanguageListsEveryExpressionPropertyOfHttpKernelAttributes()
+    {
+        $container = $this->createContainerFromFile('default_config');
+
+        $listed = [];
+        foreach ($container->getDefinition('controller.expression_language')->getTag('expression_language.compiled') as $tag) {
+            foreach ([$tag['attributes'] ?? [], $tag['string_expressions'] ?? []] as $attributes) {
+                foreach ($attributes as $class => $properties) {
+                    foreach ($properties as $property) {
+                        $listed[] = $class.'::$'.$property;
+                    }
+                }
+            }
+        }
+
+        $expressionProperties = [];
+        $r = new \ReflectionClass(Lock::class);
+        foreach (glob(\dirname($r->getFileName()).'/*.php') as $file) {
+            $class = $r->getNamespaceName().'\\'.basename($file, '.php');
+
+            foreach ((new \ReflectionClass($class))->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
+                if (\in_array(Expression::class, preg_split('/[?|]/', (string) $property->getType()), true)) {
+                    $expressionProperties[] = $class.'::$'.$property->name;
+                }
+            }
+        }
+
+        $this->assertNotSame([], $expressionProperties);
+        $this->assertSame([], array_values(array_diff($expressionProperties, $listed)));
     }
 
     public function testCsrfProtectionNeedsSessionToBeEnabled()
@@ -903,6 +935,20 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertEquals('/path/to/sessions', $container->getParameter('session.save_path'));
     }
 
+    public function testSessionDefaultSavePathUsesShareDir()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('framework', [
+                'http_method_override' => false,
+                'handle_all_throwables' => true,
+                'php_errors' => ['log' => true],
+                'session' => ['handler_id' => 'session.handler.native_file'],
+            ]);
+        }, ['kernel.cache_dir' => '/cache', 'kernel.share_dir' => '/share']);
+
+        $this->assertSame('/share/sessions', $container->getParameter('session.save_path'));
+    }
+
     public function testNullSessionHandler()
     {
         $container = $this->createContainerFromFile('session');
@@ -1356,6 +1402,21 @@ abstract class FrameworkExtensionTestCase extends TestCase
             'data-bar' => 'baz',
         ];
         $this->assertSame($expected, $container->getParameter('form.type_extension.csrf.field_attr'));
+        $this->assertSame('%form.type_extension.csrf.field_attr%', $container->getDefinition('twig.runtime.security_csrf')->getArgument(1));
+    }
+
+    public function testCsrfRuntimeGetsTheDefaultCsrfFieldAttrWithoutFormCsrfProtection()
+    {
+        $container = $this->createContainerFromClosure(static function ($container) {
+            $container->loadFromExtension('framework', [
+                'csrf_protection' => true,
+                'form' => ['csrf_protection' => false],
+                'session' => ['storage_factory_id' => 'session.storage.factory.native'],
+            ]);
+        });
+
+        $this->assertFalse($container->hasParameter('form.type_extension.csrf.field_attr'));
+        $this->assertSame(['data-controller' => 'csrf-protection'], $container->getDefinition('twig.runtime.security_csrf')->getArgument(1));
     }
 
     public function testStopwatchEnabledWithDebugModeEnabled()
@@ -1748,6 +1809,30 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertEquals($expected, array_keys($container->getDefinition('session_listener')->getArgument(0)->getValues()));
     }
 
+    public function testSessionCookieSecureResolvesEnvVars()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('framework', [
+                'session' => ['cookie_secure' => '%env(SESSION_COOKIE_SECURE)%'],
+            ]);
+        }, ['env(SESSION_COOKIE_SECURE)' => 'auto']);
+
+        $this->assertTrue($container->getDefinition('session.storage.factory.native')->getArgument(3));
+        $this->assertTrue($container->getDefinition('session.storage.factory.php_bridge')->getArgument(2));
+        $this->assertSame('auto', $container->getParameter('session.storage.options')['cookie_secure']);
+    }
+
+    public function testSessionListenerInTestMode()
+    {
+        $container = $this->createContainer();
+        (new FrameworkExtension())->load([['test' => true, 'session' => ['storage_factory_id' => 'session.storage.factory.mock_file']]], $container);
+
+        $this->assertSame('test.session.listener', (string) $container->getAlias('session_listener'));
+
+        $expected = ['session_factory', 'logger', 'session_collector', 'request_stack'];
+        $this->assertEquals($expected, array_keys($container->findDefinition('session_listener')->getArgument(0)->getValues()));
+    }
+
     public function testRobotsTagListenerIsRegisteredInDebugMode()
     {
         $container = $this->createContainer(['kernel.debug' => true]);
@@ -1820,6 +1905,69 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertEquals($expected, $container->getDefinition('foo.scoping')->getArgument(2));
     }
 
+    public function testHttpClientsSharingACachePoolHaveTheirOwnNamespaceInIt()
+    {
+        if (!class_exists(ChunkCacheItemNotFoundException::class)) {
+            $this->markTestSkipped('Caching requires version 7.4+ of the HttpClient component.');
+        }
+
+        $container = $this->createContainer(['kernel.charset' => 'UTF-8', 'kernel.secret' => 'secret']);
+        $container->registerExtension(new FrameworkExtension());
+        $container->getCompilerPassConfig()->setBeforeOptimizationPasses([new LoggerPass()]);
+        $container->loadFromExtension('framework', [
+            'http_method_override' => false,
+            'handle_all_throwables' => true,
+            'php_errors' => ['log' => true],
+            'http_client' => [
+                'mock_response_factory' => 'mock_response_factory',
+                'default_options' => [
+                    'caching' => ['cache_pool' => 'shared.cache'],
+                ],
+                'scoped_clients' => [
+                    'tenant_a' => [
+                        'base_uri' => 'https://api.example.com/',
+                        'headers' => ['X-Api-Key' => 'A'],
+                        'caching' => ['cache_pool' => 'shared.cache'],
+                    ],
+                    'tenant_b' => [
+                        'base_uri' => 'https://api.example.com/',
+                        'headers' => ['X-Api-Key' => 'B'],
+                        'caching' => ['cache_pool' => 'shared.cache'],
+                    ],
+                    'App\Client' => [
+                        'base_uri' => 'https://api.example.com/',
+                        'headers' => ['X-Api-Key' => 'C'],
+                        'caching' => ['cache_pool' => 'shared.cache'],
+                    ],
+                ],
+            ],
+        ]);
+        $container->register('mock_response_factory')->setSynthetic(true);
+        $container->register('shared.cache', TagAwareAdapter::class)->setArguments([new Definition(ArrayAdapter::class)]);
+        $container->setAlias('test.default', 'http_client')->setPublic(true);
+        $container->setAlias('test.tenant_a', 'tenant_a')->setPublic(true);
+        $container->setAlias('test.tenant_b', 'tenant_b')->setPublic(true);
+        $container->setAlias('test.tenant_c', 'App\Client')->setPublic(true);
+        $container->compile();
+
+        $requestCount = 0;
+        $container->set('mock_response_factory', static function (string $method, string $url, array $options) use (&$requestCount) {
+            ++$requestCount;
+
+            return new MockResponse('invoices of '.($options['normalized_headers']['x-api-key'][0] ?? 'nobody'), [
+                'response_headers' => ['Cache-Control' => 'max-age=60'],
+            ]);
+        });
+
+        $this->assertSame('invoices of X-Api-Key: A', $container->get('test.tenant_a')->request('GET', 'invoices')->getContent());
+        $this->assertSame('invoices of X-Api-Key: B', $container->get('test.tenant_b')->request('GET', 'invoices')->getContent());
+        $this->assertSame('invoices of X-Api-Key: C', $container->get('test.tenant_c')->request('GET', 'invoices')->getContent());
+        $this->assertSame('invoices of nobody', $container->get('test.default')->request('GET', 'https://api.example.com/invoices')->getContent());
+        $this->assertSame('invoices of X-Api-Key: A', $container->get('test.tenant_a')->request('GET', 'invoices')->getContent());
+        $this->assertSame('invoices of nobody', $container->get('test.default')->request('GET', 'https://api.example.com/invoices')->getContent());
+        $this->assertSame(4, $requestCount);
+    }
+
     public function testCachingHttpClient()
     {
         if (!class_exists(ChunkCacheItemNotFoundException::class)) {
@@ -1850,10 +1998,64 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertSame('.inner', (string) $arguments[0]);
         $this->assertInstanceOf(Reference::class, $arguments[1]);
         $this->assertSame('baz', (string) $arguments[1]);
+        $this->assertSame([], $arguments[2]);
         $scopedClient = $container->getDefinition('bar.scoping');
 
         $this->assertSame('.inner', (string) $scopedClient->getArgument(0));
         $this->assertSame('bar', $scopedClient->getDecoratedService()[0]);
+    }
+
+    public function testScopedHttpClientWithCachingSendsTheOptionsOfTheScopeOnlyToUrlsInTheScope()
+    {
+        if (!class_exists(ChunkCacheItemNotFoundException::class)) {
+            $this->markTestSkipped('Caching requires version 7.4+ of the HttpClient component.');
+        }
+
+        $container = $this->createContainer(['kernel.charset' => 'UTF-8', 'kernel.secret' => 'secret']);
+        $container->registerExtension(new FrameworkExtension());
+        $container->getCompilerPassConfig()->setBeforeOptimizationPasses([new LoggerPass()]);
+        $container->loadFromExtension('framework', [
+            'http_method_override' => false,
+            'handle_all_throwables' => true,
+            'php_errors' => ['log' => true],
+            'http_client' => [
+                'mock_response_factory' => 'mock_response_factory',
+                'scoped_clients' => [
+                    'foo' => [
+                        'base_uri' => 'https://foo.example.com/api/',
+                        'auth_basic' => 'user:pass',
+                        'headers' => ['X-Api-Key' => 'SECRET'],
+                        'caching' => ['cache_pool' => 'foo.cache'],
+                    ],
+                ],
+            ],
+        ]);
+        $container->register('mock_response_factory')->setSynthetic(true);
+        $container->register('foo.cache', TagAwareAdapter::class)->setArguments([new Definition(ArrayAdapter::class)]);
+        $container->setAlias('test.foo', 'foo')->setPublic(true);
+        $container->compile();
+
+        $requests = [];
+        $container->set('mock_response_factory', static function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$url, $options['headers']];
+
+            return new MockResponse();
+        });
+
+        $client = $container->get('test.foo');
+        $client->request('GET', 'users')->getStatusCode();
+        $client->request('GET', 'https://foo.example.com/api/groups')->getStatusCode();
+        $client->request('GET', 'https://foo.example.com/admin')->getStatusCode();
+        $client->request('GET', 'https://evil.example.com/')->getStatusCode();
+        $client->request('GET', '//evil.example.com/path')->getStatusCode();
+
+        $this->assertSame([
+            ['https://foo.example.com/api/users', ['X-Api-Key: SECRET', 'Accept: */*', 'Authorization: Basic dXNlcjpwYXNz']],
+            ['https://foo.example.com/api/groups', ['X-Api-Key: SECRET', 'Accept: */*', 'Authorization: Basic dXNlcjpwYXNz']],
+            ['https://foo.example.com/admin', ['Accept: */*']],
+            ['https://evil.example.com/', ['Accept: */*']],
+            ['https://evil.example.com/path', ['Accept: */*']],
+        ], $requests);
     }
 
     public function testHttpClientRetry()
@@ -2190,7 +2392,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
     {
         $container = $this->createContainerFromFile('trusted_proxies_private_ranges');
 
-        $this->assertSame(IpUtils::PRIVATE_SUBNETS, $container->getParameter('kernel.trusted_proxies'));
+        $this->assertSame(IpUtils::PRIVATE_RANGES, $container->getParameter('kernel.trusted_proxies'));
     }
 
     public function testAssetMapperWithoutAssets()
@@ -2300,6 +2502,27 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertTrue($container->hasDefinition('secrets.vault'));
     }
 
+    public function testSecretsAlgorithm()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('framework', [
+                'secrets' => [
+                    'algorithm' => 'xwing',
+                ],
+            ]);
+        });
+
+        $this->assertSame('xwing', $container->getDefinition('secrets.vault')->getArgument(3));
+
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('framework', [
+                'secrets' => true,
+            ]);
+        });
+
+        $this->assertSame('x25519', $container->getDefinition('secrets.vault')->getArgument(3));
+    }
+
     public function testSecretsDecryptionEnvVarWithInvalidCharacters()
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -2344,12 +2567,14 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
     protected function createContainer(array $data = [])
     {
+        $tmpDir = sys_get_temp_dir().'/sf_framework-bundle_'.hash('xxh32', __FILE__);
+
         $container = new ContainerBuilder(new EnvPlaceholderParameterBag(array_merge([
             'kernel.bundles' => ['FrameworkBundle' => FrameworkBundle::class],
             'kernel.bundles_metadata' => ['FrameworkBundle' => ['namespace' => 'Symfony\\Bundle\\FrameworkBundle', 'path' => __DIR__.'/../..']],
-            'kernel.cache_dir' => __DIR__,
-            'kernel.build_dir' => __DIR__,
-            'kernel.share_dir' => __DIR__,
+            'kernel.cache_dir' => $tmpDir,
+            'kernel.build_dir' => $tmpDir,
+            'kernel.share_dir' => $tmpDir,
             'kernel.project_dir' => __DIR__,
             'kernel.debug' => false,
             'kernel.environment' => 'test',

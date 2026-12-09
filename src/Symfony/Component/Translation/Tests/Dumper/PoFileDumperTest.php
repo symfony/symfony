@@ -98,6 +98,16 @@ class PoFileDumperTest extends TestCase
         $this->assertStringEqualsFile(__DIR__.'/../Fixtures/plurals.po', $dumper->formatCatalogue($catalogue, 'messages'));
     }
 
+    public function testDumpPluralsWithASingleTranslatedForm()
+    {
+        $catalogue = new MessageCatalogue('ja');
+        $catalogue->add(['foo|foos' => 'bar']);
+
+        $dumper = new PoFileDumper();
+
+        $this->assertStringEndsWith("msgid \"foo\"\nmsgid_plural \"foos\"\nmsgstr[0] \"bar\"\n", $dumper->formatCatalogue($catalogue, 'messages'));
+    }
+
     #[DataProvider('pluralFormsProvider')]
     public function testPluralFormsHeaderIsDerivedFromLocale(string $locale, string $expectedPluralForms)
     {

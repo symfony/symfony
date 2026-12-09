@@ -63,6 +63,7 @@ class Configuration implements ConfigurationInterface
                     ->info('A secret that must not change. The options that sign data default to it and take a list of secrets to rotate theirs.')
                 ->end()
                 ->booleanNode('http_method_override')
+                    ->resolvesAtCompileTime()
                     ->info("Set true to enable support for the '_method' request parameter to determine the intended HTTP method on POST requests.")
                     ->defaultFalse()
                 ->end()
@@ -71,7 +72,7 @@ class Configuration implements ConfigurationInterface
                     ->stringPrototype()->end()
                     ->defaultNull()
                     ->validate()
-                        ->ifTrue(static fn ($v) => array_intersect($v, ['GET', 'HEAD', 'CONNECT', 'TRACE']))
+                        ->ifTrue(static fn ($v) => null !== $v && array_intersect($v, ['GET', 'HEAD', 'CONNECT', 'TRACE']))
                         ->thenInvalid('The HTTP methods "GET", "HEAD", "CONNECT", and "TRACE" cannot be overridden.')
                     ->end()
                 ->end()
@@ -105,7 +106,7 @@ class Configuration implements ConfigurationInterface
                 ->variableNode('trusted_proxies')
                     ->beforeNormalization()
                         ->ifTrue(static fn ($v) => 'private_ranges' === $v || 'PRIVATE_SUBNETS' === $v)
-                        ->then(static fn () => IpUtils::PRIVATE_SUBNETS)
+                        ->then(static fn () => IpUtils::PRIVATE_RANGES)
                     ->end()
                     ->defaultValue(['%env(default::SYMFONY_TRUSTED_PROXIES)%'])
                 ->end()
@@ -159,8 +160,13 @@ class Configuration implements ConfigurationInterface
                     ->canBeDisabled()
                     ->children()
                         ->scalarNode('vault_directory')->defaultValue('%kernel.project_dir%/config/secrets/%kernel.runtime_environment%')->cannotBeEmpty()->end()
-                        ->scalarNode('local_dotenv_file')->defaultValue('%kernel.project_dir%/.env.%kernel.environment%.local')->end()
-                        ->scalarNode('decryption_env_var')->defaultValue('base64:default::SYMFONY_DECRYPTION_SECRET')->end()
+                        ->scalarNode('local_dotenv_file')->resolvesAtCompileTime()->defaultValue('%kernel.project_dir%/.env.%kernel.environment%.local')->end()
+                        ->scalarNode('decryption_env_var')->resolvesAtCompileTime()->defaultValue('base64:default::SYMFONY_DECRYPTION_SECRET')->end()
+                        ->enumNode('algorithm')
+                            ->info('The algorithm of new keys, "xwing" being post-quantum. Existing keys keep theirs until they are rotated.')
+                            ->values(['x25519', 'xwing'])
+                            ->defaultValue('x25519')
+                        ->end()
                     ->end()
                 ->end()
             ->end()
@@ -178,7 +184,7 @@ class Configuration implements ConfigurationInterface
                     ->addDefaultsIfNotSet()
                     ->children()
                         // defaults to (framework.csrf_protection.stateless_token_ids || framework.session.enabled) && !class_exists(FullStack::class) && interface_exists(CsrfTokenManagerInterface::class)
-                        ->scalarNode('enabled')->defaultNull()->end()
+                        ->scalarNode('enabled')->resolvesAtCompileTime()->defaultNull()->end()
                         ->arrayNode('stateless_token_ids', 'stateless_token_id')
                             ->scalarPrototype()->end()
                             ->info('Enable headers/cookies-based CSRF validation for the listed token ids.')
@@ -214,7 +220,7 @@ class Configuration implements ConfigurationInterface
                             ->treatNullLike(['enabled' => true])
                             ->addDefaultsIfNotSet()
                             ->children()
-                                ->scalarNode('enabled')->defaultNull()->end() // defaults to framework.csrf_protection.enabled
+                                ->scalarNode('enabled')->resolvesAtCompileTime()->defaultNull()->end() // defaults to framework.csrf_protection.enabled
                                 ->scalarNode('token_id')->defaultNull()->end()
                                 ->scalarNode('field_name')->defaultValue('_token')->end()
                                 ->arrayNode('field_attr')
@@ -415,6 +421,7 @@ class Configuration implements ConfigurationInterface
                             ->info('Maps HTTP status codes whose responses must not be profiled to regular expressions restricting each exclusion to matching path infos.')
                             ->example([404 => null, 400 => ['^/foo', '^/bar']])
                             ->performNoDeepMerging()
+                            ->useAttributeAsKey('code')
                             ->acceptAndWrap(['int', 'string'])
                             ->beforeNormalization()
                                 ->ifArray()
@@ -426,27 +433,22 @@ class Configuration implements ConfigurationInterface
                                         } elseif (null === $val || true === $val) {
                                             $map[$key] = [];
                                         } elseif (false !== $val) {
-                                            $map[$key] = $val;
+                                            $map[$key] = \is_array($val) ? array_values($val) : $val;
+                                        }
+                                    }
+
+                                    foreach (array_keys($map) as $code) {
+                                        if (!\is_int($code) || 100 > $code || 599 < $code) {
+                                            throw new InvalidConfigurationException(\sprintf('The "excluded_http_codes" option only accepts HTTP status codes between 100 and 599, "%s" given.', $code));
                                         }
                                     }
 
                                     return $map;
                                 })
                             ->end()
-                            ->validate()
-                                ->always(static function ($v) {
-                                    foreach (array_keys($v) as $code) {
-                                        if (!\is_int($code) || 100 > $code || 599 < $code) {
-                                            throw new InvalidConfigurationException(\sprintf('The "excluded_http_codes" option only accepts HTTP status codes between 100 and 599, "%s" given.', $code));
-                                        }
-                                    }
-
-                                    return $v;
-                                })
-                            ->end()
                             ->arrayPrototype()
                                 ->info('Regular expressions matched against the url-decoded path info that restrict the exclusion of this status code. When empty, every response having that status code is excluded.')
-                                ->acceptAndWrap(['string'])
+                                ->acceptAndWrap(['string', 'bool'])
                                 ->scalarPrototype()->cannotBeEmpty()->end()
                                 ->validate()
                                     ->ifTrue(static fn ($v) => $v && false === @preg_match('{('.implode('|', $v).')}', ''))
@@ -454,7 +456,7 @@ class Configuration implements ConfigurationInterface
                                 ->end()
                             ->end()
                         ->end()
-                        ->scalarNode('dsn')->defaultValue('file:%kernel.cache_dir%/profiler')->end()
+                        ->scalarNode('dsn')->resolvesAtCompileTime()->defaultValue('file:%kernel.cache_dir%/profiler')->end()
                         ->enumNode('collect_serializer_data')
                             ->values([true])
                             ->defaultTrue()
@@ -475,6 +477,7 @@ class Configuration implements ConfigurationInterface
                     ->canBeEnabled()
                     ->children()
                         ->scalarNode('storage_factory_id')
+                            ->resolvesAtCompileTime()
                             ->info('Defaults to "session.storage.factory.mock_file" when "framework.test" is true, to "session.storage.factory.native" otherwise.')
                             ->defaultNull()
                         ->end()
@@ -494,7 +497,7 @@ class Configuration implements ConfigurationInterface
                         ->scalarNode('cookie_lifetime')->end()
                         ->scalarNode('cookie_path')->end()
                         ->scalarNode('cookie_domain')->end()
-                        ->enumNode('cookie_secure')->values([true, false, 'auto'])->defaultValue('auto')->end()
+                        ->enumNode('cookie_secure')->resolvesAtCompileTime()->values([true, false, 'auto'])->defaultValue('auto')->end()
                         ->booleanNode('cookie_httponly')->defaultTrue()->end()
                         ->enumNode('cookie_samesite')->values([null, Cookie::SAMESITE_LAX, Cookie::SAMESITE_STRICT, Cookie::SAMESITE_NONE])->defaultValue('lax')->end()
                         ->booleanNode('use_cookies')->end()
@@ -502,7 +505,7 @@ class Configuration implements ConfigurationInterface
                         ->scalarNode('gc_probability')->end()
                         ->scalarNode('gc_maxlifetime')->end()
                         ->scalarNode('save_path')
-                            ->info('Defaults to "%kernel.cache_dir%/sessions" if the "handler_id" option is not null.')
+                            ->info('Defaults to "%kernel.share_dir%/sessions" if the "handler_id" option is not null.')
                         ->end()
                         ->integerNode('metadata_update_threshold')
                             ->defaultValue(0)
@@ -538,6 +541,7 @@ class Configuration implements ConfigurationInterface
                             ->end()
                         ->end()
                         ->scalarNode('serializer')
+                            ->resolvesAtCompileTime()
                             ->info('Service id of the serializer that maps request payloads and query strings to controller arguments with #[MapRequestPayload] and #[MapQueryString], e.g. "serializer.api" for the named serializer "api".')
                             ->defaultNull()
                         ->end()
@@ -556,6 +560,7 @@ class Configuration implements ConfigurationInterface
                     ->addDefaultsIfNotSet()
                     ->children()
                         ->scalarNode('serializer')
+                            ->resolvesAtCompileTime()
                             ->info('Service id of the serializer that serializes the values returned by controllers with #[Serialize], e.g. "serializer.api" for the named serializer "api".')
                             ->defaultNull()
                         ->end()
@@ -574,6 +579,7 @@ class Configuration implements ConfigurationInterface
                     ->addDefaultsIfNotSet()
                     ->children()
                         ->variableNode('log')
+                            ->resolvesAtCompileTime()
                             ->info('Use the application logger instead of the PHP logger for logging PHP errors.')
                             ->example('"true" to use the default configuration: log all errors. "false" to disable. An integer bit field of E_* constants, or an array mapping E_* constants to log levels.')
                             ->defaultTrue()
@@ -583,6 +589,7 @@ class Configuration implements ConfigurationInterface
                             ->end()
                         ->end()
                         ->booleanNode('throw')
+                            ->resolvesAtCompileTime()
                             ->info('Throw PHP errors as \ErrorException instances. Enabled by default when debug is enabled.')
                             ->defaultNull()
                         ->end()
@@ -624,6 +631,7 @@ class Configuration implements ConfigurationInterface
                                 ->defaultNull()
                             ->end()
                             ->scalarNode('log_channel')
+                                ->resolvesAtCompileTime()
                                 ->info('The channel of log message. Null to let Symfony decide.')
                                 ->defaultNull()
                             ->end()

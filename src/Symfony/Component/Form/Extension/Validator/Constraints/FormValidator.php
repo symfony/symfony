@@ -20,6 +20,7 @@ use Symfony\Component\Validator\Constraints\GroupSequence;
 use Symfony\Component\Validator\Constraints\Valid;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
+use Symfony\Component\Validator\Validator\ContextualValidatorInterface;
 
 /**
  * @author Bernhard Schussek <bschussek@gmail.com>
@@ -27,7 +28,7 @@ use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 class FormValidator extends ConstraintValidator
 {
     /**
-     * @var \SplObjectStorage<FormInterface, array<int, string|string[]|GroupSequence>>
+     * @var \SplObjectStorage<FormInterface, array<int, string|string[]|GroupSequence>|false>
      */
     private \SplObjectStorage $resolvedGroups;
 
@@ -53,7 +54,10 @@ class FormValidator extends ConstraintValidator
             // Validate the form data only if transformation succeeded
             $groups = $this->getValidationGroups($form);
 
-            if (!$groups) {
+            // A "validation_groups" callable returning false only skips the constraints:
+            // unlike the false option value, transformation failures of the children and
+            // extra fields are still reported
+            if (!$groups && false !== $groups) {
                 return;
             }
 
@@ -66,7 +70,7 @@ class FormValidator extends ConstraintValidator
 
             // Validate the data against the constraints defined in the form
             /** @var Constraint[] $constraints */
-            $constraints = $config->getOption('constraints', []);
+            $constraints = false === $groups ? [] : $config->getOption('constraints', []);
 
             $hasChildren = $form->count() > 0;
 
@@ -154,16 +158,7 @@ class FormValidator extends ConstraintValidator
                 $this->resolvedGroups = new \SplObjectStorage();
             }
         } elseif (!$form->isSynchronized()) {
-            $childrenSynchronized = true;
-
-            /** @var FormInterface $child */
-            foreach ($form as $child) {
-                if (!$child->isSynchronized()) {
-                    $childrenSynchronized = false;
-                    $this->context->setNode($this->context->getValue(), $child, $this->context->getMetadata(), $this->context->getPropertyPath());
-                    $validator->atPath(\sprintf('children[%s]', $child->getName()))->validate($child, $formConstraint);
-                }
-            }
+            $childrenSynchronized = $this->validateUnsynchronizedChildren($form, $validator, $formConstraint);
 
             // Mark the form with an error if it is not synchronized BUT all
             // of its children are synchronized. If any child is not
@@ -205,6 +200,30 @@ class FormValidator extends ConstraintValidator
                 ->setCode(Form::NO_SUCH_FIELD_ERROR)
                 ->addViolation();
         }
+    }
+
+    /**
+     * Validates the unsynchronized children of the form, including the ones of its children that inherit its data.
+     *
+     * @return bool Whether all these children are synchronized
+     */
+    private function validateUnsynchronizedChildren(FormInterface $form, ContextualValidatorInterface $validator, Form $formConstraint, string $path = ''): bool
+    {
+        $synchronized = true;
+
+        foreach ($form as $child) {
+            $childPath = $path.\sprintf('children[%s]', $child->getName());
+
+            if (!$child->isSynchronized()) {
+                $synchronized = false;
+                $this->context->setNode($this->context->getValue(), $child, $this->context->getMetadata(), $this->context->getPropertyPath());
+                $validator->atPath($childPath)->validate($child, $formConstraint);
+            } elseif ($child->getConfig()->getInheritData() && !$this->validateUnsynchronizedChildren($child, $validator, $formConstraint, $childPath.'.')) {
+                $synchronized = false;
+            }
+        }
+
+        return $synchronized;
     }
 
     /**
@@ -260,9 +279,9 @@ class FormValidator extends ConstraintValidator
     /**
      * Returns the validation groups of the given form.
      *
-     * @return string|GroupSequence|array<string|GroupSequence>
+     * @return string|GroupSequence|array<string|GroupSequence>|false
      */
-    private function getValidationGroups(FormInterface $form): string|GroupSequence|array
+    private function getValidationGroups(FormInterface $form): string|GroupSequence|array|false
     {
         // Determine the clicked button of the complete form tree
         $clickedButton = null;
@@ -303,12 +322,17 @@ class FormValidator extends ConstraintValidator
      *
      * @param-immediately-invoked-callable $groups
      *
-     * @return GroupSequence|array<string|GroupSequence>
+     * @return GroupSequence|array<string|GroupSequence>|false
      */
-    private static function resolveValidationGroups(string|GroupSequence|array|callable $groups, FormInterface $form): GroupSequence|array
+    private static function resolveValidationGroups(string|GroupSequence|array|callable $groups, FormInterface $form): GroupSequence|array|false
     {
         if (!\is_string($groups) && \is_callable($groups)) {
             $groups = $groups($form);
+        }
+
+        // A callable may return false to skip the constraints
+        if (false === $groups) {
+            return false;
         }
 
         if ($groups instanceof GroupSequence) {

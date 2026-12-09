@@ -563,15 +563,13 @@ class PhpDumperTest extends TestCase
 
     public function testOverrideServiceWhenUsingADumpedContainer()
     {
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('The "decorator_service" service is already initialized, you cannot replace it.');
         require_once self::$fixturesPath.'/php/services9_compiled.php';
 
         $container = new \ProjectServiceContainer();
         $container->get('decorator_service');
-        $container->set('decorator_service', $decorator = new \stdClass());
-
-        $this->assertSame($decorator, $container->get('decorator_service'), '->set() overrides an already defined service');
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The "decorator_service" service is already initialized, you cannot replace it.');
+        $container->set('decorator_service', new \stdClass());
     }
 
     public function testDumpAutowireData()
@@ -1967,6 +1965,24 @@ class PhpDumperTest extends TestCase
         $dumpedContainer = new $class();
 
         $this->assertSame($dumpedContainer->get('a\\\\b'), $dumpedContainer->get('a\\\\b'));
+    }
+
+    public function testCircularReferencesWithIntegerLikeIds()
+    {
+        $container = new ContainerBuilder();
+        $container->register('1', \stdClass::class)->setPublic(true)->setProperty('two', new Reference('2'))->setProperty('three', new Reference('3'));
+        $container->register('2', \stdClass::class)->setPublic(true)->setProperty('one', new Reference('1'));
+        $container->register('3', \stdClass::class)->setPublic(true)->setProperty('two', new Reference('2'));
+        $container->compile();
+
+        $dumper = new PhpDumper($container);
+        eval('?>'.$dumper->dump(['class' => $class = 'Symfony_DI_PhpDumper_Test_Circular_Integer_Like_Ids']));
+
+        $dumpedContainer = new $class();
+        $one = $dumpedContainer->get('1');
+
+        $this->assertSame($one, $one->two->one);
+        $this->assertSame($one->two, $one->three->two);
     }
 
     public function testCloningLazyGhostWithDependency()

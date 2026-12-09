@@ -171,17 +171,8 @@ class BinaryFileResponse extends Response
         }
 
         if ('' === $filenameFallback && (!preg_match('/^[\x20-\x7e]*$/D', $filename) || str_contains($filename, '%'))) {
-            $encoding = mb_detect_encoding($filename, null, true) ?: '8bit';
-
-            for ($i = 0, $filenameLength = mb_strlen($filename, $encoding); $i < $filenameLength; ++$i) {
-                $char = mb_substr($filename, $i, 1, $encoding);
-
-                if ('%' === $char || \ord($char[0]) < 32 || \ord($char[0]) > 126) {
-                    $filenameFallback .= '_';
-                } else {
-                    $filenameFallback .= $char;
-                }
-            }
+            // one "_" per character of a UTF-8 name, per byte of a name in another encoding
+            $filenameFallback = (string) preg_replace('/[^\x20-\x7e]|%/'.(preg_match('//u', $filename) ? 'u' : ''), '_', $filename);
         }
 
         $dispositionHeader = $this->headers->makeDisposition($disposition, $filename, $filenameFallback);
@@ -257,7 +248,8 @@ class BinaryFileResponse extends Response
                     }
                 }
             } else {
-                $this->headers->set($type, $path);
+                // mod_xsendfile and lighttpd URL-decode the path
+                $this->headers->set($type, strtr(rawurlencode($path), ['%2F' => '/', '%5C' => '\\']));
                 $this->maxlen = 0;
             }
         } elseif ($request->headers->has('Range') && $request->isMethod('GET')) {

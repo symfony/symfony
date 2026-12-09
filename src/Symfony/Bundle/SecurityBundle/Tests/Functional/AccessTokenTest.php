@@ -607,7 +607,7 @@ class AccessTokenTest extends AbstractWebTestCase
         $client->request('GET', '/foo', [], [], $server);
 
         $this->assertSame(401, $client->getResponse()->getStatusCode());
-        $this->assertSame('DPoP realm="My API",error="invalid_dpop_proof",error_description="Invalid credentials.",algs="ES256 PS256 RS256"', $client->getResponse()->headers->get('WWW-Authenticate'));
+        $this->assertSame('DPoP realm="My API",error="invalid_dpop_proof",error_description="Invalid credentials.",algs="ES256 RS256"', $client->getResponse()->headers->get('WWW-Authenticate'));
     }
 
     #[RequiresPhpExtension('openssl')]
@@ -620,7 +620,17 @@ class AccessTokenTest extends AbstractWebTestCase
         $client->request('GET', '/foo', [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$token, 'HTTP_DPOP' => self::createDpopProof($key, $token, 'http://localhost/foo')]);
 
         $this->assertSame(401, $client->getResponse()->getStatusCode());
-        $this->assertSame('DPoP realm="My API",algs="ES256 PS256 RS256"', $client->getResponse()->headers->get('WWW-Authenticate'));
+        $this->assertSame('DPoP realm="My API",algs="ES256 RS256"', $client->getResponse()->headers->get('WWW-Authenticate'));
+    }
+
+    #[RequiresPhpExtension('openssl')]
+    public function testBearerFirewallRefusesADpopBoundToken()
+    {
+        $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_oidc.yml']);
+        $client->request('GET', '/foo', [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.self::createDpopBoundToken(self::createDpopKey())]);
+
+        $this->assertSame(401, $client->getResponse()->getStatusCode());
+        $this->assertSame('Bearer realm="My API",error="invalid_token",error_description="Invalid credentials."', $client->getResponse()->headers->get('WWW-Authenticate'));
     }
 
     #[RequiresPhpExtension('openssl')]
@@ -721,6 +731,18 @@ class AccessTokenTest extends AbstractWebTestCase
         $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_oauth2.yml']);
 
         $client->request('GET', '/foo', [], [], ['HTTP_AUTHORIZATION' => 'Bearer FOREIGN_ISSUER_ACCESS_TOKEN']);
+        $response = $client->getResponse();
+
+        $this->assertInstanceOf(Response::class, $response);
+        $this->assertSame(401, $response->getStatusCode());
+        $this->assertSame('Bearer realm="My API",error="invalid_token",error_description="Invalid credentials."', $response->headers->get('WWW-Authenticate'));
+    }
+
+    public function testOAuth2IntrospectionFailureOnAUserTheUserProviderDoesNotKnow()
+    {
+        $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_oauth2.yml']);
+
+        $client->request('GET', '/foo', [], [], ['HTTP_AUTHORIZATION' => 'Bearer UNKNOWN_USER_ACCESS_TOKEN']);
         $response = $client->getResponse();
 
         $this->assertInstanceOf(Response::class, $response);

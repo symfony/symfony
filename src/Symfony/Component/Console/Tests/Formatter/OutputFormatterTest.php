@@ -136,6 +136,16 @@ class OutputFormatterTest extends TestCase
         );
     }
 
+    public function testStyleLeftOpenAppliesToNextMessages()
+    {
+        $formatter = new OutputFormatter(true);
+
+        $this->assertSame("\033[32mfoo\033[39m", $formatter->format('<info>foo'));
+        $this->assertSame("\033[32mbar\033[39m", $formatter->format('bar'));
+        $this->assertSame("\033[32mbaz\033[39m", $formatter->format('baz</info>'));
+        $this->assertSame('qux', $formatter->format('qux'));
+    }
+
     public function testNewStyle()
     {
         $formatter = new OutputFormatter(true);
@@ -241,6 +251,15 @@ class OutputFormatterTest extends TestCase
         $formatter = new OutputFormatter(true);
         $long = str_repeat('\\', 14000);
         $this->assertEquals("\033[37;41msome error\033[39;49m".$long, $formatter->format('<error>some error</error>'.$long));
+    }
+
+    public function testFormatLongRunsOfEscapedTagDelimiters()
+    {
+        $formatter = new OutputFormatter(true);
+
+        $text = str_repeat('array<int> ', 10000);
+        $this->assertSame($text."\033[32mfoo\033[39m", $formatter->format(OutputFormatter::escape($text).'<info>foo</info>'));
+        $this->assertSame('<a'.str_repeat(' <b>', 10000)."\033[32mfoo\033[39m", $formatter->format('<a'.str_repeat(' \<b\>', 10000).'<info>foo</info>'));
     }
 
     public function testFormatToStringObject()

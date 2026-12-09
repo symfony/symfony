@@ -230,6 +230,39 @@ class CookieJarTest extends TestCase
         $this->assertSame('example.com', $cookieJar->get('foo')->getDomain());
     }
 
+    public function testDomainAttributeIsCaseInsensitive()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->updateFromSetCookie(['foo=bar; Domain=Example.COM'], 'http://example.com/');
+
+        $this->assertSame(['foo' => 'bar'], $cookieJar->allValues('http://example.com/'));
+        $this->assertSame(['foo' => 'bar'], $cookieJar->allValues('http://WWW.Example.com/'));
+        $this->assertSame('bar', $cookieJar->get('foo', '/', 'EXAMPLE.com')?->getValue());
+
+        $cookieJar->expire('foo', '/', 'example.COM');
+        $this->assertSame([], $cookieJar->all());
+    }
+
+    public function testDomainFromTheUriIsCaseInsensitive()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->updateFromSetCookie(['foo=bar'], 'http://EXAMPLE.com/');
+
+        $this->assertSame(['foo' => 'bar'], $cookieJar->allValues('http://example.com/'));
+        $this->assertSame(['foo' => 'bar'], $cookieJar->allValues('http://Example.Com/'));
+        $this->assertSame('bar', $cookieJar->get('foo', '/', 'example.com')?->getValue());
+    }
+
+    public function testCookiesWithDifferentlyCasedDomainsOverwriteEachOther()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->set(new Cookie('foo', 'first', null, '/', 'Example.com'));
+        $cookieJar->set(new Cookie('foo', 'second', null, '/', 'example.COM'));
+
+        $this->assertCount(1, $cookieJar->all());
+        $this->assertSame(['foo' => 'second'], $cookieJar->allValues('http://example.com/'));
+    }
+
     public function testUpdateFromEmptySetCookie()
     {
         $cookieJar = new CookieJar();
@@ -465,9 +498,30 @@ class CookieJarTest extends TestCase
             'self=value; Domain=www.example.com',
         ], 'http://www.example.com/');
         $cookieJar->updateFromSetCookie(['ip=value; Domain=127.0.0.1', 'ipsuffix=value; Domain=0.0.1'], 'http://127.0.0.1/');
+        $cookieJar->updateFromSetCookie(['mappedsuffix=value; Domain=0.1]'], 'http://[::ffff:127.0.0.1]/');
 
         $this->assertSame(['parent', 'self', 'ip'], array_map(static fn (Cookie $cookie) => $cookie->getName(), $cookieJar->all()));
         $this->assertSame([], $cookieJar->allValues('http://bank.example/'));
+    }
+
+    public function testUpdateFromSetCookieIgnoresCookiesForTopLevelDomain()
+    {
+        $cookieJar = new CookieJar();
+        $cookieJar->updateFromSetCookie([
+            'tld=value; Domain=com',
+            'dotted=value; Domain=.COM',
+            'site=value; Domain=evil.com',
+        ], 'https://evil.com/');
+        $cookieJar->updateFromSetCookie(['rooted=value; Domain=com.', 'root=value; Domain=.'], 'https://evil.com./');
+        $cookieJar->updateFromSetCookie(['parent=value; Domain=localhost'], 'http://app.localhost/');
+        $cookieJar->updateFromSetCookie(['self=value; Domain=localhost'], 'http://localhost/');
+
+        $this->assertSame(['site', 'self'], array_map(static fn (Cookie $cookie) => $cookie->getName(), $cookieJar->all()));
+        $this->assertSame([], $cookieJar->allValues('https://bank.com/'));
+        $this->assertSame([], $cookieJar->allValues('https://bank.com./'));
+        $this->assertTrue($cookieJar->get('self', '/', 'localhost')->isHostOnly());
+        $this->assertSame(['self' => 'value'], $cookieJar->allValues('http://localhost/'));
+        $this->assertSame([], $cookieJar->allValues('http://app.localhost/'));
     }
 
     public function testHostOnlyCookiesAreNotSentToSubdomains()

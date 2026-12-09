@@ -12,6 +12,7 @@
 namespace Symfony\Component\Mime\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\ExpectationFailedException;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mime\Address;
@@ -575,6 +576,17 @@ class EmailTest extends TestCase
         $this->assertStringNotContainsString('name='.$inlinePart->getContentId(), $headers);
     }
 
+    public function testInlinedPartWithZeroName()
+    {
+        $e = (new Email())->from('me@example.com')->to('you@example.com');
+        $e->html('<img src="cid:0">');
+        $part = new DataPart('content', '0', 'image/gif');
+        $e->addPart($part->asInline());
+
+        $this->assertInlinedImagesAreReferencedViaTheirContentId($e, 1);
+        $this->assertSame('0', $part->getName());
+    }
+
     public function testGenerateBodyWithInlinedImagesWhoseCidNamesArePrefixesOfEachOther()
     {
         // "logo" is a strict prefix of "logo_2", the shorter one is added first
@@ -634,6 +646,101 @@ class EmailTest extends TestCase
             $this->assertContains($contentId, $contentIds, \sprintf('"cid:%s" does not reference any related part.', $contentId));
         }
         $this->assertCount($expectedImages, array_unique($matches[1]), 'Several references point to the same related part.');
+    }
+
+    public function testGenerateBodyWithLongWhiteSpaceAfterATagName()
+    {
+        $e = (new Email())->from('me@example.com')->to('you@example.com');
+        $e->html('<img'.str_repeat("\n", 100000).'alt="logo: ours"><img src="cid:test.gif"><div background="cid:background.gif"></div>');
+        $e->embed(fopen(__DIR__.'/Fixtures/mimetypes/test.gif', 'r'), 'test.gif');
+        $e->embed(fopen(__DIR__.'/Fixtures/mimetypes/test.gif', 'r'), 'background.gif');
+
+        // a low backtrack limit makes this test fail fast if looking for references backtracks over the white space
+        $backtrackLimit = ini_set('pcre.backtrack_limit', '10000');
+        try {
+            $body = $e->getBody();
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+        }
+
+        $this->assertInstanceOf(RelatedPart::class, $body);
+        $this->assertCount(3, $parts = $body->getParts());
+        $this->assertStringContainsString('<img src="cid:'.$parts[1]->getContentId().'">', $parts[0]->getBody());
+        $this->assertStringContainsString('<div background="cid:'.$parts[2]->getContentId().'">', $parts[0]->getBody());
+    }
+
+    #[RunInSeparateProcess]
+    public function testGenerateBodyWithManyUnclosedTags()
+    {
+        $e = (new Email())->from('me@example.com')->to('you@example.com');
+        $e->html(str_repeat('<img ', 20000).'><img src="cid:test.gif">');
+        $e->embed(fopen(__DIR__.'/Fixtures/mimetypes/test.gif', 'r'), 'test.gif');
+
+        // regexes compiled before this line keep using the JIT, hence the separate process
+        $jit = ini_set('pcre.jit', '0');
+        try {
+            $time = microtime(true);
+            $body = $e->getBody();
+            $time = microtime(true) - $time;
+        } finally {
+            ini_set('pcre.jit', $jit);
+        }
+
+        $this->assertLessThan(1, $time);
+        $this->assertInstanceOf(RelatedPart::class, $body);
+        $this->assertCount(2, $parts = $body->getParts());
+        $this->assertStringEndsWith('><img src="cid:'.$parts[1]->getContentId().'">', $parts[0]->getBody());
+    }
+
+    #[DataProvider('provideHtmlReferencingAnEmbeddedImage')]
+    public function testGenerateBodyWithHtmlReferencingAnEmbeddedImage(string $html)
+    {
+        $e = (new Email())->from('me@example.com')->to('you@example.com');
+        $e->html($html);
+        $e->embed(fopen(__DIR__.'/Fixtures/mimetypes/test.gif', 'r'), 'test.gif');
+
+        $body = $e->getBody();
+
+        $this->assertInstanceOf(RelatedPart::class, $body);
+        $this->assertCount(2, $parts = $body->getParts());
+        $this->assertSame(str_replace('cid:test.gif', 'cid:'.$parts[1]->getContentId(), $html), $parts[0]->getBody());
+    }
+
+    public static function provideHtmlReferencingAnEmbeddedImage(): iterable
+    {
+        yield 'double quotes' => ['<img src="cid:test.gif">'];
+        yield 'single quotes' => ["<img src='cid:test.gif'>"];
+        yield 'no quotes' => ['<img src=cid:test.gif>'];
+        yield 'no quotes before a slash' => ['<img src=cid:test.gif />'];
+        yield 'upper case' => ['<IMG SRC="cid:test.gif">'];
+        yield 'other attributes' => ['<img alt="logo" src="cid:test.gif" width="10">'];
+        yield 'white space' => ["<img\n  alt=\"logo\"\n  src = \"cid:test.gif\"\n>"];
+        yield 'surrounding tags' => ['<p>Hello</p><img src="cid:test.gif"><p>Bye</p>'];
+        yield 'several references' => ['<img src="cid:test.gif"><br><img src="cid:test.gif">'];
+        yield 'angle bracket after the reference' => ['<img src="cid:test.gif" alt="a > b">'];
+        yield 'angle bracket before the reference' => ['<img alt="a < b" src="cid:test.gif">'];
+    }
+
+    #[DataProvider('provideHtmlNotReferencingAnEmbeddedImage')]
+    public function testGenerateBodyWithHtmlNotReferencingAnEmbeddedImage(string $html)
+    {
+        $e = (new Email())->from('me@example.com')->to('you@example.com');
+        $e->html($html);
+        $e->embed(fopen(__DIR__.'/Fixtures/mimetypes/test.gif', 'r'), 'test.gif');
+
+        $body = $e->getBody();
+
+        $this->assertInstanceOf(MixedPart::class, $body);
+        $this->assertCount(2, $parts = $body->getParts());
+        $this->assertSame($html, $parts[0]->getBody());
+    }
+
+    public static function provideHtmlNotReferencingAnEmbeddedImage(): iterable
+    {
+        yield 'no cid' => ['<img src="test.gif">'];
+        yield 'other attribute' => ['<img alt="cid:test.gif" src="logo.gif">'];
+        yield 'other tag' => ['<a href="cid:test.gif">logo</a>'];
+        yield 'text' => ['<p>cid:test.gif</p>'];
     }
 
     private function generateSomeParts(): array

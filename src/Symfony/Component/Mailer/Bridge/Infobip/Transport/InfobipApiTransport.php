@@ -157,17 +157,33 @@ final class InfobipApiTransport extends AbstractApiTransport
 
     private function attachmentsFormData(array &$message, Email $email): void
     {
+        $replacements = [];
         foreach ($email->getAttachments() as $attachment) {
             $headers = $attachment->getPreparedHeaders();
             $filename = $headers->getHeaderParameter('Content-Disposition', 'filename');
 
+            $inline = 'inline' === $headers->getHeaderBody('Content-Disposition');
+            if ($useContentId = $inline && $attachment->hasContentId() && preg_match('/[\x00-\x20"\'<>`]/', $filename ?? '')) {
+                // the HTML references the part by a Content-ID that such a name cannot replace as is
+                $filename = $attachment->getContentId();
+            }
+
             $dataPart = new DataPart($attachment->getBody(), $filename, $attachment->getMediaType().'/'.$attachment->getMediaSubtype());
 
-            if ('inline' === $headers->getHeaderBody('Content-Disposition')) {
+            if ($inline) {
                 $message[] = ['inlineImage' => $dataPart];
+
+                // Infobip references inline images by their file name only
+                if (!$useContentId && $attachment->hasContentId()) {
+                    $replacements['cid:'.$attachment->getContentId()] = 'cid:'.$filename;
+                }
             } else {
                 $message[] = ['attachment' => $dataPart];
             }
+        }
+
+        if ($replacements && \is_string($message['HTML'] ?? null)) {
+            $message['HTML'] = strtr($message['HTML'], $replacements);
         }
     }
 

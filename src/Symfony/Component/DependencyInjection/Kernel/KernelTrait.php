@@ -158,7 +158,7 @@ trait KernelTrait
                     $lock = null;
                 } elseif (!is_file($cachePath) || !\is_object($this->container = include $cachePath)) {
                     $this->container = null;
-                } elseif (!$oldContainer || $this->container::class !== $oldContainer->name) {
+                } elseif (!$oldContainer || $this->container::class !== $oldContainer->name || $cache->isFresh()) {
                     flock($lock, \LOCK_UN);
                     fclose($lock);
                     $this->container->set('kernel', $this);
@@ -252,6 +252,10 @@ trait KernelTrait
             }
         }
 
+        // The builder is often part of reference cycles, so unset() alone doesn't free it
+        unset($container);
+        gc_collect_cycles();
+
         $this->container = require $cachePath;
         $this->container->set('kernel', $this);
 
@@ -314,7 +318,6 @@ trait KernelTrait
 
         $container = $this->getContainerBuilder();
         $container->addObjectResource($this);
-        $container->fileExists($this->getBundlesPath());
         $this->prepareContainer($container);
         $this->registerContainerConfiguration($this->getContainerLoader($container));
 
@@ -589,6 +592,8 @@ trait KernelTrait
     private function registerContainerConfiguration(LoaderInterface $loader): void
     {
         $loader->load(function (ContainerBuilder $container) use ($loader) {
+            $container->fileExists($this->getBundlesPath());
+
             $kernelClass = str_contains(static::class, "@anonymous\0") ? get_parent_class(static::class) : static::class;
 
             if (!$container->hasDefinition('kernel')) {

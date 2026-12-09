@@ -17,6 +17,7 @@ use Symfony\Component\Routing\Exception\InvalidArgumentException;
 use Symfony\Component\Routing\Loader\Configurator\Routes;
 use Symfony\Component\Routing\Loader\Configurator\RoutesReference;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
+use Symfony\Component\Routing\Loader\Configurator\Traits\GlobResourceTrait;
 use Symfony\Component\Routing\RouteCollection;
 
 /**
@@ -31,6 +32,7 @@ use Symfony\Component\Routing\RouteCollection;
 class PhpFileLoader extends FileLoader
 {
     use ContentLoaderTrait;
+    use GlobResourceTrait;
 
     /**
      * Loads a PHP file.
@@ -51,6 +53,8 @@ class PhpFileLoader extends FileLoader
             return include $file;
         }, null, null);
 
+        $fileResource = new FileResource($path);
+
         if (1 === $result = $load($path)) {
             $result = null;
         }
@@ -64,7 +68,7 @@ class PhpFileLoader extends FileLoader
             throw new InvalidArgumentException(\sprintf('The return value in config file "%s" is expected to be a RouteCollection, an array or a configurator callable, but got "%s".', $path, get_debug_type($result)));
         }
 
-        $collection->addResource(new FileResource($path));
+        $collection->addResource($fileResource);
 
         return $collection;
     }

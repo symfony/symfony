@@ -179,6 +179,7 @@ trait ContentLoaderTrait
         }
 
         $this->setCurrentDir(\dirname($path));
+        $this->trackGlobResource($config['resource'], $collection);
 
         /** @var RouteCollection[] $imported */
         $imported = $this->import($config['resource'], $type, false, $file, $exclude) ?: [];
@@ -308,7 +309,7 @@ trait ContentLoaderTrait
     {
         foreach (['path', 'host'] as $key) {
             foreach ((array) ($config[$key] ?? []) as $pattern) {
-                if (preg_match('#\{!?'.$placeholder.'[}<?]#', $pattern)) {
+                if (preg_match('#\{!?'.$placeholder.'[}<?:]#', $pattern)) {
                     return true;
                 }
             }

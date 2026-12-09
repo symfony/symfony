@@ -389,6 +389,7 @@ class FrameworkExtension extends Extension
             $container->setParameter('form.type_extension.csrf.field_name', $config['form']['csrf_protection']['field_name']);
             $container->setParameter('form.type_extension.csrf.field_attr', $config['form']['csrf_protection']['field_attr']);
             $container->setParameter('.form.type_extension.csrf.token_id', $config['form']['csrf_protection']['token_id']);
+            $container->getDefinition('twig.runtime.security_csrf')->replaceArgument(1, '%form.type_extension.csrf.field_attr%');
         } else {
             $container->setParameter('form.type_extension.csrf.enabled', false);
         }
@@ -610,7 +611,7 @@ class FrameworkExtension extends Extension
             $config['handler_id'] ??= 'session.handler.native_file';
 
             if (!\array_key_exists('save_path', $config)) {
-                $config['save_path'] = '%kernel.cache_dir%/sessions';
+                $config['save_path'] = '%kernel.share_dir%/sessions';
             }
             $container->resolveEnvPlaceholders($config['handler_id'], null, $usedEnvs);
 
@@ -665,6 +666,7 @@ class FrameworkExtension extends Extension
         $secretEnvVar = 1 === \count($usedEnvs ?? []) ? substr(key($usedEnvs), 1 + (strrpos(key($usedEnvs), ':') ?: -1)) : null;
         $container->getDefinition('secrets.vault')->replaceArgument(2, $secretEnvVar);
         $container->getDefinition('secrets.vault')->replaceArgument(0, $config['vault_directory']);
+        $container->getDefinition('secrets.vault')->replaceArgument(3, $config['algorithm']);
 
         if ($config['local_dotenv_file']) {
             $container->getDefinition('secrets.local_vault')->replaceArgument(0, $config['local_dotenv_file']);

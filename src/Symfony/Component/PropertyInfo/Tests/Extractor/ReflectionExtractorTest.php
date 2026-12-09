@@ -28,8 +28,11 @@ use Symfony\Component\PropertyInfo\Tests\Fixtures\Dummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyWithAccessorWithoutProperty;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyWithGetterSetter;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyWithHasser;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyWithMagicGet;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyWithMagicSet;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyWithNonAsciiStaticAccessor;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyWithSelfReturningAccessor;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyWithSingularAndPlural;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyWithStaticConstructorAndAccessor;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\DummyWithStaticMutator;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\FalseAccessorDummy;
@@ -50,6 +53,8 @@ use Symfony\Component\PropertyInfo\Tests\Fixtures\Php7ParentDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Php80Dummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Php81Dummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Php82Dummy;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\Php84DummyWithMagicGet;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\Php84DummyWithMagicSet;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\SnakeCaseDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\UnderscoreDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\VirtualProperties;
@@ -541,7 +546,27 @@ class ReflectionExtractorTest extends TestCase
             [UnderscoreDummy::class, '__', true, PropertyReadInfo::TYPE_METHOD, 'get__', PropertyReadInfo::VISIBILITY_PUBLIC, false],
             [UnderscoreDummy::class, 'foo_bar', false, null, null, null, null],
             [UnderscoreDummy::class, '_foo_', false, null, null, null, null],
+            [DummyWithMagicGet::class, 'protected', true, PropertyReadInfo::TYPE_PROPERTY, 'protected', PropertyReadInfo::VISIBILITY_PUBLIC, false],
+            [DummyWithMagicGet::class, 'private', true, PropertyReadInfo::TYPE_PROPERTY, 'private', PropertyReadInfo::VISIBILITY_PUBLIC, false],
         ];
+    }
+
+    public function testGetReadAccessorPrefersPublicPropertiesOverMagicGet()
+    {
+        $extractor = new ReflectionExtractor(null, null, null, true, ReflectionExtractor::ALLOW_PUBLIC | ReflectionExtractor::ALLOW_PROTECTED | ReflectionExtractor::ALLOW_PRIVATE);
+        $readAccessor = $extractor->getReadInfo(DummyWithMagicGet::class, 'public');
+
+        $this->assertSame(PropertyReadInfo::TYPE_PROPERTY, $readAccessor->getType());
+        $this->assertTrue($readAccessor->canBeReference());
+    }
+
+    public function testGetReadAccessorKeepsTheNonPublicPropertyWhenMagicGetIsDisabled()
+    {
+        $extractor = new ReflectionExtractor(null, null, null, true, ReflectionExtractor::ALLOW_PUBLIC | ReflectionExtractor::ALLOW_PROTECTED | ReflectionExtractor::ALLOW_PRIVATE);
+        $readAccessor = $extractor->getReadInfo(DummyWithMagicGet::class, 'private', ['enable_magic_methods_extraction' => ReflectionExtractor::DISALLOW_MAGIC_METHODS]);
+
+        $this->assertSame(PropertyReadInfo::TYPE_PROPERTY, $readAccessor->getType());
+        $this->assertSame(PropertyReadInfo::VISIBILITY_PRIVATE, $readAccessor->getVisibility());
     }
 
     public function testGetReadAccessorPrefersTheGetterSetterOverIsHasCanAccessors()
@@ -713,6 +738,8 @@ class ReflectionExtractorTest extends TestCase
             [SnakeCaseDummy::class, 'snake_property', false, true, PropertyWriteInfo::TYPE_METHOD, 'setSnakeProperty', null, null, PropertyWriteInfo::VISIBILITY_PUBLIC, false],
             [SnakeCaseDummy::class, 'snake_method', false, true, PropertyWriteInfo::TYPE_METHOD, 'setSnake_method', null, null, PropertyWriteInfo::VISIBILITY_PUBLIC, false],
             [SnakeCaseDummy::class, 'snake_readonly', false, false, PropertyWriteInfo::TYPE_NONE, null, null, null, null, null],
+            [DummyWithMagicSet::class, 'protected', false, true, PropertyWriteInfo::TYPE_PROPERTY, 'protected', null, null, PropertyWriteInfo::VISIBILITY_PUBLIC, false],
+            [DummyWithMagicSet::class, 'private', false, true, PropertyWriteInfo::TYPE_PROPERTY, 'private', null, null, PropertyWriteInfo::VISIBILITY_PUBLIC, false],
         ];
     }
 
@@ -736,6 +763,15 @@ class ReflectionExtractorTest extends TestCase
         $this->assertSame(PropertyWriteInfo::TYPE_ADDER_AND_REMOVER, $writeInfo->getType());
         $this->assertSame('addBaz', $writeInfo->getAdderInfo()->getName());
         $this->assertSame('removeBaz', $writeInfo->getRemoverInfo()->getName());
+    }
+
+    public function testGetWriteInfoKeepsTheNonPublicPropertyWhenMagicSetIsDisabled()
+    {
+        $extractor = new ReflectionExtractor(null, null, null, true, ReflectionExtractor::ALLOW_PUBLIC | ReflectionExtractor::ALLOW_PROTECTED | ReflectionExtractor::ALLOW_PRIVATE);
+        $writeMutator = $extractor->getWriteInfo(DummyWithMagicSet::class, 'private', ['enable_magic_methods_extraction' => ReflectionExtractor::DISALLOW_MAGIC_METHODS]);
+
+        $this->assertSame(PropertyWriteInfo::TYPE_PROPERTY, $writeMutator->getType());
+        $this->assertSame(PropertyWriteInfo::VISIBILITY_PRIVATE, $writeMutator->getVisibility());
     }
 
     public function testDisabledAdderAndRemoverReturnsError()
@@ -925,7 +961,7 @@ class ReflectionExtractorTest extends TestCase
         $this->assertTrue($this->extractor->isReadable(VirtualProperties::class, 'virtualSetHookOnly'));
         $this->assertFalse($this->extractor->getReadInfo(VirtualProperties::class, 'virtualSetHookOnly')->isVirtual());
         $this->assertFalse($this->extractor->getReadInfo(VirtualProperties::class, 'virtualSetHookOnly')->hasHook());
-        $this->assertTrue($this->extractor->isReadable(VirtualProperties::class, 'virtualSetOnly'));
+        $this->assertFalse($this->extractor->isReadable(VirtualProperties::class, 'virtualSetOnly'));
         $this->assertTrue($this->extractor->getReadInfo(VirtualProperties::class, 'virtualSetOnly')->isVirtual());
         $this->assertFalse($this->extractor->getReadInfo(VirtualProperties::class, 'virtualSetOnly')->hasHook());
         $this->assertTrue($this->extractor->isReadable(VirtualProperties::class, 'virtualHook'));
@@ -935,6 +971,10 @@ class ReflectionExtractorTest extends TestCase
         $this->assertTrue($this->extractor->isWritable(VirtualProperties::class, 'virtualSetHookOnly'));
         $this->assertTrue($this->extractor->isWritable(VirtualProperties::class, 'virtualSetOnly'));
         $this->assertTrue($this->extractor->isWritable(VirtualProperties::class, 'virtualHook'));
+
+        $allVisibilitiesExtractor = new ReflectionExtractor(null, null, null, true, ReflectionExtractor::ALLOW_PUBLIC | ReflectionExtractor::ALLOW_PROTECTED | ReflectionExtractor::ALLOW_PRIVATE);
+        $this->assertFalse($allVisibilitiesExtractor->isReadable(VirtualProperties::class, 'virtualSetOnly'));
+        $this->assertFalse($allVisibilitiesExtractor->isWritable(VirtualProperties::class, 'virtualNoSetHook'));
     }
 
     public function testPropertyHookExpandedSetterType()
@@ -1017,7 +1057,46 @@ class ReflectionExtractorTest extends TestCase
     {
         yield ['virtualNoSetHook', PropertyReadInfo::VISIBILITY_PUBLIC, PropertyWriteInfo::VISIBILITY_PRIVATE];
         yield ['virtualSetHookOnly', PropertyReadInfo::VISIBILITY_PUBLIC, PropertyWriteInfo::VISIBILITY_PUBLIC];
+        yield ['virtualSetOnly', PropertyReadInfo::VISIBILITY_PRIVATE, PropertyWriteInfo::VISIBILITY_PUBLIC];
         yield ['virtualHook', PropertyReadInfo::VISIBILITY_PUBLIC, PropertyWriteInfo::VISIBILITY_PUBLIC];
+    }
+
+    #[DataProvider('provideVirtualPropertiesWithMagicGet')]
+    public function testVirtualPropertiesWithMagicGet(string $property, string $readVisibility, bool $expectedReadable)
+    {
+        $readInfo = $this->extractor->getReadInfo(Php84DummyWithMagicGet::class, $property, [
+            'enable_magic_methods_extraction' => ReflectionExtractor::ALLOW_MAGIC_GET,
+        ]);
+
+        $this->assertSame(PropertyReadInfo::TYPE_PROPERTY, $readInfo->getType());
+        $this->assertSame($readVisibility, $readInfo->getVisibility());
+        $this->assertSame($expectedReadable, $this->extractor->isReadable(Php84DummyWithMagicGet::class, $property, [
+            'enable_magic_methods_extraction' => ReflectionExtractor::ALLOW_MAGIC_GET,
+        ]));
+    }
+
+    public static function provideVirtualPropertiesWithMagicGet(): iterable
+    {
+        yield ['virtualSetOnly', PropertyReadInfo::VISIBILITY_PRIVATE, false];
+        yield ['privateVirtualSetOnly', PropertyReadInfo::VISIBILITY_PUBLIC, true];
+    }
+
+    #[DataProvider('provideAsymmetricVisibilityAndVirtualPropertiesWithMagicSet')]
+    public function testAsymmetricVisibilityAndVirtualPropertiesWithMagicSet(string $property, string $writeVisibility)
+    {
+        $extractor = new ReflectionExtractor(null, null, null, true, ReflectionExtractor::ALLOW_PUBLIC | ReflectionExtractor::ALLOW_PROTECTED | ReflectionExtractor::ALLOW_PRIVATE);
+        $writeMutator = $extractor->getWriteInfo(Php84DummyWithMagicSet::class, $property);
+
+        $this->assertSame(PropertyWriteInfo::TYPE_PROPERTY, $writeMutator->getType());
+        $this->assertSame($writeVisibility, $writeMutator->getVisibility());
+    }
+
+    public static function provideAsymmetricVisibilityAndVirtualPropertiesWithMagicSet(): iterable
+    {
+        yield ['publicPrivate', PropertyWriteInfo::VISIBILITY_PRIVATE];
+        yield ['publicProtected', PropertyWriteInfo::VISIBILITY_PROTECTED];
+        yield ['protectedPrivate', PropertyWriteInfo::VISIBILITY_PUBLIC];
+        yield ['virtualNoSetHook', PropertyWriteInfo::VISIBILITY_PRIVATE];
     }
 
     #[DataProvider('typesProvider')]
@@ -1296,5 +1375,49 @@ class ReflectionExtractorTest extends TestCase
     {
         $this->assertEquals(Type::list(Type::object(\DateTime::class)), $this->extractor->getType(MutatorPrefixesDummy::class, 'item'));
         $this->assertSame('addItem', $this->extractor->getWriteInfo(MutatorPrefixesDummy::class, 'item')->getAdderInfo()->getName());
+    }
+
+    public function testGetWriteInfoPrefersTheSetterForASingularPropertyNextToItsPluralProperty()
+    {
+        $writeInfo = $this->extractor->getWriteInfo(DummyWithSingularAndPlural::class, 'network');
+
+        $this->assertSame(PropertyWriteInfo::TYPE_METHOD, $writeInfo->getType());
+        $this->assertSame('setNetwork', $writeInfo->getName());
+    }
+
+    public function testGetWriteInfoKeepsTheAdderAndRemoverForThePluralProperty()
+    {
+        $writeInfo = $this->extractor->getWriteInfo(DummyWithSingularAndPlural::class, 'networks');
+
+        $this->assertSame(PropertyWriteInfo::TYPE_ADDER_AND_REMOVER, $writeInfo->getType());
+        $this->assertSame('addNetwork', $writeInfo->getAdderInfo()->getName());
+        $this->assertSame('removeNetwork', $writeInfo->getRemoverInfo()->getName());
+    }
+
+    public function testGetWriteInfoKeepsTheAdderAndRemoverWhenASingularPropertyHasNoSetter()
+    {
+        $writeInfo = $this->extractor->getWriteInfo(DummyWithSingularAndPlural::class, 'tag');
+
+        $this->assertSame(PropertyWriteInfo::TYPE_ADDER_AND_REMOVER, $writeInfo->getType());
+        $this->assertSame('addTag', $writeInfo->getAdderInfo()->getName());
+        $this->assertSame('removeTag', $writeInfo->getRemoverInfo()->getName());
+    }
+
+    public function testGetWriteInfoKeepsTheAdderAndRemoverWhenTheSingularAndPluralAreTheSame()
+    {
+        $writeInfo = $this->extractor->getWriteInfo(DummyWithSingularAndPlural::class, 'aircraft');
+
+        $this->assertSame(PropertyWriteInfo::TYPE_ADDER_AND_REMOVER, $writeInfo->getType());
+        $this->assertSame('addAircraft', $writeInfo->getAdderInfo()->getName());
+        $this->assertSame('removeAircraft', $writeInfo->getRemoverInfo()->getName());
+    }
+
+    public function testGetWriteInfoKeepsTheAdderAndRemoverWhenNoDistinctPluralPropertyExists()
+    {
+        $writeInfo = $this->extractor->getWriteInfo(DummyWithSingularAndPlural::class, 'staff');
+
+        $this->assertSame(PropertyWriteInfo::TYPE_ADDER_AND_REMOVER, $writeInfo->getType());
+        $this->assertSame('addStaff', $writeInfo->getAdderInfo()->getName());
+        $this->assertSame('removeStaff', $writeInfo->getRemoverInfo()->getName());
     }
 }

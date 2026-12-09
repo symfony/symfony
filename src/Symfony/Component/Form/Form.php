@@ -516,7 +516,15 @@ class Form implements \IteratorAggregate, FormInterface, ClearableErrorsInterfac
                     $isSubmitted = \array_key_exists($name, $submittedData);
 
                     if ($isSubmitted || $clearMissing) {
-                        $child->submit($isSubmitted ? $submittedData[$name] : null, $clearMissing);
+                        if ($isSubmitted) {
+                            $childData = $submittedData[$name];
+                        } else {
+                            // Browsers omit unchecked checkboxes: submit their first false value instead
+                            $falseValues = $child->getConfig()->getOption('false_values');
+                            $childData = \is_array($falseValues) ? $falseValues[0] ?? null : null;
+                        }
+
+                        $child->submit($childData, $clearMissing);
                         unset($submittedData[$name]);
 
                         if (null !== $this->clickedButton) {
@@ -673,7 +681,7 @@ class Form implements \IteratorAggregate, FormInterface, ClearableErrorsInterfac
             return true;
         }
 
-        return 0 === \count($this->getErrors(true));
+        return self::class === static::class ? !$this->hasErrors() : 0 === \count($this->getErrors(true));
     }
 
     /**
@@ -924,27 +932,41 @@ class Form implements \IteratorAggregate, FormInterface, ClearableErrorsInterfac
         return $view;
     }
 
+    private function hasErrors(): bool
+    {
+        if ($this->errors) {
+            return true;
+        }
+
+        foreach ($this->children as $child) {
+            if (self::class === $child::class) {
+                if ((!$child->submitted || !$child->isDisabled()) && $child->hasErrors()) {
+                    return true;
+                }
+            } elseif ((!$child->isSubmitted() || !$child->isValid()) && 0 !== \count($child->getErrors(true))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * Sorts view fields based on their priority value.
      */
     private function sort(array &$children): void
     {
-        $c = [];
-        $i = 0;
         $needsSorting = false;
-        foreach ($children as $name => $child) {
-            $c[$name] = ['p' => $child->vars['priority'] ?? 0, 'i' => $i++];
-
-            if (0 !== $c[$name]['p']) {
+        foreach ($children as $child) {
+            if (0 !== ($child->vars['priority'] ?? 0)) {
                 $needsSorting = true;
+                break;
             }
         }
 
-        if (!$needsSorting) {
-            return;
+        if ($needsSorting) {
+            uasort($children, static fn (FormView $a, FormView $b): int => ($b->vars['priority'] ?? 0) <=> ($a->vars['priority'] ?? 0));
         }
-
-        uksort($children, static fn ($a, $b): int => [$c[$b]['p'], $c[$a]['i']] <=> [$c[$a]['p'], $c[$b]['i']]);
     }
 
     /**

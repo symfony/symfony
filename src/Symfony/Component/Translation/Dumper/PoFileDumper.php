@@ -55,9 +55,7 @@ class PoFileDumper extends FileDumper
             }
 
             // in an ICU domain the pipe is an ordinary character, pluralization is expressed by the message itself
-            $sourceRules = $isIntlDomain ? [] : $this->getStandardRules($source);
-            $targetRules = $isIntlDomain ? [] : $this->getStandardRules($target);
-            if (2 == \count($sourceRules) && $targetRules) {
+            if (!$isIntlDomain && str_contains($source, '|') && 2 === \count($sourceRules = $this->getStandardRules($source)) && ($targetRules = $this->getStandardRules($target))) {
                 $output .= \sprintf('msgid "%s"'."\n", $this->escape($sourceRules[0]));
                 $output .= \sprintf('msgid_plural "%s"'."\n", $this->escape($sourceRules[1]));
                 foreach ($targetRules as $i => $targetRule) {
@@ -177,7 +175,7 @@ class PoFileDumper extends FileDumper
     {
         // Partly copied from TranslatorTrait::trans.
         $parts = [];
-        if (preg_match('/^\|++$/', $id)) {
+        if (str_starts_with($id, '|') && preg_match('/^\|++$/', $id)) {
             $parts = explode('|', $id);
         } elseif (preg_match_all('/(?:\|\||[^\|])++/', $id, $matches)) {
             $parts = $matches[0];

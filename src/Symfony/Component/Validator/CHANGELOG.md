@@ -1,9 +1,16 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Deprecate using `*` as a validation group name
+
 8.2
 ---
 
+ * Resolve env vars at compile time in bundle options used to build the container
+ * Add the `validator.warmup_class_provider` tag to warm metadata for classes discovered outside validator mappings
  * Default the `validation.not_compromised_password.enabled` option to `false` when `framework.test` is enabled
  * Add the `Audio` constraint for validating audio files
  * Allow nesting a group-less `Valid` constraint in `Sequentially` to cascade only after preceding constraints pass

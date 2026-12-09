@@ -131,6 +131,68 @@ class XliffLintCommandTest extends TestCase
         $this->assertStringContainsString('There is a mismatch between the language included in the file name ("messages.en.xlf") and the "es" value used in the "target-language" attribute of the file.', trim($tester->getDisplay()));
     }
 
+    public function testLintIncorrectTargetLanguageWithMarkup()
+    {
+        $tester = $this->createCommandTester();
+        $filename = $this->createFile('note', '&lt;comment&gt;es');
+
+        $tester->execute(['filename' => $filename], ['decorated' => false]);
+
+        $this->assertSame(1, $tester->getStatusCode());
+        $this->assertStringContainsString('There is a mismatch between the language included in the file name ("messages.en.xlf") and the "<comment>es" value used in the "target-language" attribute of the file.', $tester->getDisplay());
+    }
+
+    public function testLintFilesWithMarkupInTheirName()
+    {
+        $valid = @$this->createFile('note', 'en', 'a<comment>.%locale%.xlf');
+        $invalid = @$this->createFile('note', 'es', 'b<comment>.%locale%.xlf');
+
+        if (!is_file($valid) || !is_file($invalid)) {
+            $this->markTestSkipped('The filesystem does not support "<" and ">" in file names.');
+        }
+
+        $cwd = getcwd();
+        chdir(\dirname($valid));
+
+        try {
+            $tester = $this->createCommandTester();
+            $tester->execute(['filename' => ['a<comment>.en.xlf', 'b<comment>.en.xlf']], ['verbosity' => OutputInterface::VERBOSITY_VERBOSE, 'decorated' => false]);
+
+            $this->assertStringContainsString('// OK in a<comment>.en.xlf', $tester->getDisplay());
+            $this->assertStringContainsString('ERROR  in b<comment>.en.xlf', $tester->getDisplay());
+            $this->assertStringContainsString('the file name ("b<comment>.en.xlf")', $tester->getDisplay());
+        } finally {
+            chdir($cwd);
+        }
+    }
+
+    public function testLintIncorrectTargetLanguageWithJsonFormat()
+    {
+        $tester = $this->createCommandTester();
+        $filename = $this->createFile('note', '&lt;comment&gt;es');
+
+        $tester->execute(['filename' => $filename, '--format' => 'json'], ['decorated' => true]);
+        $json = json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR);
+
+        $this->assertSame(1, $tester->getStatusCode());
+        $this->assertSame('There is a mismatch between the language included in the file name ("messages.en.xlf") and the "<comment>es" value used in the "target-language" attribute of the file.', $json[0]['messages'][0]['message']);
+    }
+
+    public function testLintFileWithInvalidUtf8NameWithJsonFormat()
+    {
+        $filename = @$this->createFile('note', 'en', "messages\xFF.%locale%.xlf");
+
+        if (!is_file($filename)) {
+            $this->markTestSkipped('The filesystem does not support non-UTF-8 file names.');
+        }
+
+        $tester = $this->createCommandTester();
+        $tester->execute(['filename' => $filename, '--format' => 'json'], ['decorated' => false]);
+
+        $tester->assertCommandIsSuccessful();
+        $this->assertSame([['file' => \dirname($filename)."/messages\u{FFFD}.en.xlf", 'valid' => true, 'messages' => []]], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR));
+    }
+
     public function testLintTargetLanguageIsCaseInsensitive()
     {
         $tester = $this->createCommandTester();
@@ -234,7 +296,7 @@ class XliffLintCommandTest extends TestCase
             </xliff>
             XLIFF;
 
-        $filename = \sprintf('%s/translation-xliff-lint-test/%s', sys_get_temp_dir(), str_replace('%locale%', 'en', $fileNamePattern));
+        $filename = sys_get_temp_dir().'/sf_translation_'.hash('xxh32', __FILE__).'/'.str_replace('%locale%', 'en', $fileNamePattern);
         file_put_contents($filename, $xliffContent);
 
         $this->files[] = $filename;
@@ -275,7 +337,7 @@ class XliffLintCommandTest extends TestCase
     protected function setUp(): void
     {
         $this->files = [];
-        @mkdir(sys_get_temp_dir().'/translation-xliff-lint-test');
+        @mkdir(sys_get_temp_dir().'/sf_translation_'.hash('xxh32', __FILE__));
     }
 
     protected function tearDown(): void
@@ -285,7 +347,7 @@ class XliffLintCommandTest extends TestCase
                 @unlink($file);
             }
         }
-        @rmdir(sys_get_temp_dir().'/translation-xliff-lint-test');
+        @rmdir(sys_get_temp_dir().'/sf_translation_'.hash('xxh32', __FILE__));
     }
 
     public static function provideStrictFilenames()
@@ -340,7 +402,7 @@ class XliffLintCommandTest extends TestCase
                 </xliff>
                 XLIFF;
 
-            $filename = \sprintf('%s/translation-xliff-lint-test/messages.en.xlf', sys_get_temp_dir());
+            $filename = sys_get_temp_dir().'/sf_translation_'.hash('xxh32', __FILE__).'/messages.en.xlf';
             file_put_contents($filename, $xliffContent);
             $this->files[] = $filename;
 
@@ -369,7 +431,7 @@ class XliffLintCommandTest extends TestCase
             </xliff>
             XML;
 
-        $filename = sys_get_temp_dir().'/translation-xliff-lint-test/messages.en.xlf';
+        $filename = sys_get_temp_dir().'/sf_translation_'.hash('xxh32', __FILE__).'/messages.en.xlf';
         file_put_contents($filename, $xml);
         $this->files[] = $filename;
 

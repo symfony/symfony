@@ -93,7 +93,7 @@ class Inline
         }
 
         // some comments are allowed at the end
-        if (preg_replace('/\s*#.*$/A', '', substr($value, $i))) {
+        if ($i < \strlen($value) && preg_replace('/\s*#.*$/A', '', substr($value, $i))) {
             throw new ParseException(\sprintf('Unexpected characters near "%s".', substr($value, $i)), self::$parsedLineNumber + 1, $value, self::$parsedFilename);
         }
 
@@ -165,14 +165,9 @@ class Inline
                     setlocale(\LC_NUMERIC, 'C');
                 }
                 if (\is_float($value)) {
-                    $repr = (string) $value;
+                    $repr = var_export($value, true);
                     if (is_infinite($value)) {
                         $repr = str_ireplace('INF', '.Inf', $repr);
-                    } elseif (floor($value) == $value && $repr == $value) {
-                        // Preserve float data type since storing a whole number will result in integer value.
-                        if (!str_contains($repr, 'E')) {
-                            $repr .= '.0';
-                        }
                     }
                 } else {
                     $repr = \is_string($value) ? "'$value'" : (string) $value;
@@ -198,9 +193,9 @@ class Inline
                 $doubleQuoted = Escaper::escapeWithDoubleQuotes($value);
 
                 return \strlen($doubleQuoted) < \strlen($singleQuoted) ? $doubleQuoted : $singleQuoted;
-            case Parser::preg_match('{^[+-]?[0-9][0-9_]*(\.[0-9_]+)?$}', $value):
-            case Parser::preg_match('{^[+-]?0o[0-7_]++$}', $value):
-            case Parser::preg_match(self::getHexRegex(), $value):
+            case !str_contains('0123456789+-', $value[0]):
+                return $value;
+            case Parser::preg_match('{^(?:[+-]?[0-9][0-9_]*(?:\.[0-9_]+)?|[+-]?0o[0-7_]++|0x[0-9a-fA-F_]++)$}', $value):
             case Parser::preg_match(self::getTimestampRegex(), $value):
                 return Escaper::escapeWithSingleQuotes($value);
             default:
@@ -240,7 +235,7 @@ class Inline
         if (($value || Yaml::DUMP_EMPTY_ARRAY_AS_SEQUENCE & $flags) && !self::isHash($value)) {
             $output = [];
             foreach ($value as $val) {
-                $output[] = self::dump($val, $flags);
+                $output[] = '' === ($dumped = self::dump($val, $flags)) ? 'null' : $dumped;
             }
 
             return \sprintf('[%s]', implode(', ', $output));
@@ -315,9 +310,19 @@ class Inline
                 $i += \strlen($output);
 
                 // remove comments
-                if (Parser::preg_match('/[ \t]+#/', $output, $match, \PREG_OFFSET_CAPTURE)) {
+                if (str_contains($output, '#') && Parser::preg_match('/(?<![ \t])[ \t]++#/', $output, $match, \PREG_OFFSET_CAPTURE)) {
                     $output = substr($output, 0, $match[0][1]);
                 }
+            } elseif (\strlen($characters = implode('', $delimiters)) === \count($delimiters)) {
+                // the scalar ends at the first delimiter, which must come before any new line
+                $length = strcspn($scalar, $characters."\n", $i);
+
+                if (!isset($scalar[$i + $length]) || !str_contains($characters, $scalar[$i + $length])) {
+                    throw new ParseException(\sprintf('Malformed inline YAML string: "%s".', $scalar), self::$parsedLineNumber + 1, null, self::$parsedFilename);
+                }
+
+                $output = trim(substr($scalar, $i, $length));
+                $i += $length;
             } elseif (Parser::preg_match('/(.*?)('.implode('|', $delimiters).')/A', $scalar, $match, 0, $i)) {
                 $output = $match[1];
                 $i += \strlen($output);
@@ -332,7 +337,6 @@ class Inline
             }
 
             if ($evaluate) {
-                $state ??= new ParserState();
                 $output = self::evaluateScalar($state, $output, $flags, $references, $isQuoted);
             }
         }
@@ -390,6 +394,8 @@ class Inline
             $lastToken = null;
             while ($i < $len) {
                 if (']' === $sequence[$i]) {
+                    $state->nodeCount += \count($output);
+
                     return $output;
                 }
                 if (',' === $sequence[$i] || ' ' === $sequence[$i]) {
@@ -413,6 +419,7 @@ class Inline
                 if (null !== $anchorRef && (!isset($sequence[$i]) || ',' === $sequence[$i] || ']' === $sequence[$i])) {
                     $value = null;
                     $references[$anchorRef] = $value;
+                    $state->anchorNodeCounts[$anchorRef] = 0;
                     if (null !== $tag && '' !== $tag) {
                         $value = new TaggedValue($tag, $value);
                     }
@@ -425,6 +432,8 @@ class Inline
                     break;
                 }
 
+                $nodeCount = $state->nodeCount;
+
                 switch ($sequence[$i]) {
                     case '[':
                         // nested sequence
@@ -436,40 +445,23 @@ class Inline
                         break;
                     default:
                         // a !php/const or !php/enum key of an embedded mapping is evaluated by parseMapping()
-                        $evaluate = null === $tag && !Parser::preg_match('/!php\/(?:const|enum) [^ ,\]]+?(?<!:): +[^ ,\]]/A', substr($sequence, $i));
+                        $evaluate = null === $tag && !Parser::preg_match('/!php\/(?:const|enum) [^ ,\]]+?(?<!:): +[^ ,\]]/A', substr($sequence, $i, strcspn($sequence, ',]', $i)));
+                        $offset = $i;
                         $value = self::parseScalar($sequence, $flags, [',', ']'], $i, $evaluate, $references, $isQuoted, $state);
 
                         // the value can be an array if a reference has been resolved to an array var
                         if (\is_string($value) && !$isQuoted && str_contains($value, ': ')) {
-                            // embedded mapping?
-                            $j = $i;
-                            $mappingValue = $value;
-                            $mappingException = null;
-                            do {
-                                try {
-                                    $pos = 0;
-                                    $value = self::parseMapping($state, '{'.$mappingValue.'}', $flags, $pos, $references);
-                                    $i = $j;
-                                    $mappingException = null;
-                                    break;
-                                } catch (ParseException $exception) {
-                                    $mappingException = $exception;
-                                    if ($j >= $len) {
-                                        break;
-                                    }
+                            // embedded mapping, whose value can be a collection that spans several scalars
+                            $value = '{'.$value;
 
-                                    $mappingValue .= $sequence[$j++];
-                                    if ($j >= $len) {
-                                        break;
-                                    }
-
-                                    $mappingValue .= self::parseScalar($sequence, $flags, [',', ']'], $j, null === $tag, $references);
-                                }
-                            } while ($j < $len);
-
-                            if ($mappingException) {
-                                throw $mappingException;
+                            if ($i < $end = self::findEmbeddedMappingEnd($sequence, $offset)) {
+                                $value .= substr($sequence, $i, $end - $i);
+                                $i = $end;
                             }
+
+                            $value .= '}';
+                            $pos = 0;
+                            $value = self::parseMapping($state, $value, $flags, $pos, $references);
                         }
 
                         --$i;
@@ -477,6 +469,7 @@ class Inline
 
                 if (null !== $anchorRef) {
                     $references[$anchorRef] = $value;
+                    $state->anchorNodeCounts[$anchorRef] = $state->nodeCount - $nodeCount;
                 }
 
                 if (null !== $tag && '' !== $tag) {
@@ -493,6 +486,86 @@ class Inline
         } finally {
             $state->leaveNestingLevel();
         }
+    }
+
+    /**
+     * Returns the offset of the "," or "]" that ends the embedded mapping starting at $i.
+     *
+     * Tokens are split the same way as in Parser::lexInlineStructure().
+     */
+    private static function findEmbeddedMappingEnd(string $sequence, int $i): int
+    {
+        $closingTags = [];
+        $len = \strlen($sequence);
+        $start = $i;
+
+        while ($i < $len) {
+            switch ($sequence[$i]) {
+                case '[':
+                    $closingTags[] = ']';
+                    $start = ++$i;
+                    break;
+                case '{':
+                    $closingTags[] = '}';
+                    $start = ++$i;
+                    break;
+                case ',':
+                    if (!$closingTags) {
+                        return $i;
+                    }
+                    $start = ++$i;
+                    break;
+                case ']':
+                case '}':
+                    if ($sequence[$i] !== array_pop($closingTags)) {
+                        return $i;
+                    }
+                    $start = ++$i;
+                    break;
+                case '"':
+                case "'":
+                case '&':
+                case '*':
+                    // a plain scalar can contain quotes, anchors and aliases, so the tokens are split again from $start, 100 per call to stay below pcre.backtrack_limit
+                    for ($end = $i, $i = $start; $i <= $end && $i < $len; $start = $i) {
+                        if (preg_match('/(?:[ \t:]++|"[^"\\\\]*+(?:\\\\.[^"\\\\]*+)*+"|\'[^\']*+\'|[&*][^ \t,\[\]{}]*+|[^ \t:"\'&*,\[\]{}][^:,\[\]{}]*+){1,100}+/As', $sequence, $match, 0, $i)) {
+                            $i += \strlen($match[0]);
+                            continue;
+                        }
+
+                        // an unterminated quoted string, or a PCRE error
+                        switch ($sequence[$i]) {
+                            case ' ':
+                            case "\t":
+                            case ':':
+                                ++$i;
+                                break;
+                            case '"':
+                            case "'":
+                                $quotation = $sequence[$i];
+                                while (++$i < $len && $quotation !== $sequence[$i]) {
+                                    if ('\\' === $sequence[$i] && '"' === $quotation) {
+                                        ++$i;
+                                    }
+                                }
+                                ++$i;
+                                break;
+                            case '&':
+                            case '*':
+                                $i += 1 + strcspn($sequence, " \t,[]{}", $i + 1);
+                                break;
+                            default:
+                                $i += strcspn($sequence, ',:[]{}', $i);
+                        }
+                    }
+                    break;
+                default:
+                    // spaces, colons and plain scalars
+                    $i += strcspn($sequence, ',[]{}"\'&*', $i);
+            }
+        }
+
+        return $len;
     }
 
     /**
@@ -519,6 +592,8 @@ class Inline
                         ++$i;
                         continue 2;
                     case '}':
+                        $state->nodeCount += \count($output);
+
                         if (self::$objectForMap) {
                             return (object) $output;
                         }
@@ -527,19 +602,37 @@ class Inline
                 }
 
                 // key
+                $keyAnchor = self::parseAnchor($mapping, $i);
+
+                if (!isset($mapping[$i])) {
+                    break;
+                }
+
+                if (Parser::preg_match('/\?[ \t]|[\[{]/A', $mapping, $match, 0, $i)) {
+                    throw new ParseException('Complex mappings are not supported.', self::$parsedLineNumber + 1, $mapping);
+                }
+
                 $offsetBeforeKeyParsing = $i;
                 $isKeyQuoted = \in_array($mapping[$i], ['"', "'"], true);
-                $key = self::parseScalar($mapping, $flags, [':', ' '], $i, false);
+                $keyDelimiters = $isKeyQuoted || Parser::preg_match('#!php/(const|enum) #A', $mapping, $match, 0, $i) ? [':', ' '] : [':'];
+                $key = self::parseScalar($mapping, $flags, $keyDelimiters, $i, false);
 
                 if ($offsetBeforeKeyParsing === $i) {
                     throw new ParseException('Missing mapping key.', self::$parsedLineNumber + 1, $mapping);
                 }
 
-                $isKeyEvaluated = '!php/const' === $key || '!php/enum' === $key;
+                if (!$isKeyQuoted && str_contains($key, ',')) {
+                    throw new ParseException(\sprintf('Malformed inline YAML string: "%s".', $mapping), self::$parsedLineNumber + 1, null, self::$parsedFilename);
+                }
+
+                $isKeyEvaluated = !$isKeyQuoted && ('!php/const' === $key || '!php/enum' === $key || str_starts_with($key, '*') || str_starts_with($key, '!!binary '));
 
                 if ($isKeyEvaluated) {
-                    $key .= ' '.self::parseScalar($mapping, $flags, ['(?<!:):(?!:)'], $i, false);
-                    $key = self::evaluateScalar($state, $key, $flags);
+                    if (str_starts_with($key, '!php/')) {
+                        $key .= ' '.self::parseScalar($mapping, $flags, ['(?<!:):(?!:)'], $i, false);
+                    }
+
+                    $key = self::evaluateScalar($state, $key, $flags, $references);
 
                     if (!\is_string($key) && !\is_int($key)) {
                         throw new ParseException((is_numeric($key) ? 'Numeric' : 'Non-string').' keys are not supported. Quote your evaluable mapping keys instead.', self::$parsedLineNumber + 1, $mapping);
@@ -566,6 +659,11 @@ class Inline
                     throw new ParseException('Colons must be followed by a space or an indication character (i.e. " ", ",", "[", "]", "{", "}").', self::$parsedLineNumber + 1, $mapping);
                 }
 
+                if (null !== $keyAnchor) {
+                    $references[$keyAnchor] = $key;
+                    $state->anchorNodeCounts[$keyAnchor] = 0;
+                }
+
                 $isMergeKey = !$isKeyQuoted && !$isKeyEvaluated && '<<' === $key;
 
                 if ($isMergeKey) {
@@ -588,6 +686,7 @@ class Inline
                     if (null !== $anchorRef && (!isset($mapping[$i]) || \in_array($mapping[$i], [',', '}', "\n"], true))) {
                         $value = null;
                         $references[$anchorRef] = $value;
+                        $state->anchorNodeCounts[$anchorRef] = 0;
                         if (!$isMergeKey) {
                             if ($allowOverwrite || !isset($output[$key])) {
                                 $output[$key] = null !== $tag ? new TaggedValue($tag, $value) : $value;
@@ -602,12 +701,15 @@ class Inline
                         break;
                     }
 
+                    $nodeCount = $state->nodeCount;
+
                     switch ($mapping[$i]) {
                         case '[':
                             // nested sequence
                             $value = self::parseSequence($state, $mapping, $flags, $i, $references);
                             if (null !== $anchorRef) {
                                 $references[$anchorRef] = $value;
+                                $state->anchorNodeCounts[$anchorRef] = $state->nodeCount - $nodeCount;
                             }
                             // Spec: Keys MUST be unique; first one wins.
                             // Parser cannot abort this mapping earlier, since lines
@@ -640,6 +742,7 @@ class Inline
                             $value = self::parseMapping($state, $mapping, $flags, $i, $references);
                             if (null !== $anchorRef) {
                                 $references[$anchorRef] = $value;
+                                $state->anchorNodeCounts[$anchorRef] = $state->nodeCount - $nodeCount;
                             }
                             // Spec: Keys MUST be unique; first one wins.
                             // Parser cannot abort this mapping earlier, since lines
@@ -661,6 +764,7 @@ class Inline
                             $value = self::parseScalar($mapping, $flags, [',', '}', "\n"], $i, null === $tag, $references, $isValueQuoted, $state);
                             if (null !== $anchorRef) {
                                 $references[$anchorRef] = $value;
+                                $state->anchorNodeCounts[$anchorRef] = $state->nodeCount - $nodeCount;
                             }
                             // Spec: Keys MUST be unique; first one wins.
                             // Parser cannot abort this mapping earlier, since lines
@@ -704,7 +808,7 @@ class Inline
      *
      * @throws ParseException when object parsing support was disabled and the parser detected a PHP object or when a reference could not be resolved
      */
-    private static function evaluateScalar(ParserState $state, string $scalar, int $flags, array &$references = [], bool &$isQuotedString = false): mixed
+    private static function evaluateScalar(?ParserState $state, string $scalar, int $flags, array &$references = [], bool &$isQuotedString = false): mixed
     {
         $isQuotedString = false;
         $scalar = trim($scalar);
@@ -713,7 +817,7 @@ class Inline
             $value = substr($scalar, 1);
 
             // remove comments
-            if (Parser::preg_match('/[ \t]+#/', $value, $match, \PREG_OFFSET_CAPTURE)) {
+            if (Parser::preg_match('/(?<![ \t])[ \t]++#/', $value, $match, \PREG_OFFSET_CAPTURE)) {
                 $value = substr($value, 0, $match[0][1]);
             }
 
@@ -726,7 +830,7 @@ class Inline
                 throw new ParseException(\sprintf('Reference "%s" does not exist.', $value), self::$parsedLineNumber + 1, $value, self::$parsedFilename);
             }
 
-            $state->countAlias($references[$value], self::$parsedLineNumber + 1, null, self::$parsedFilename);
+            ($state ?? new ParserState())->countAlias($value, $references[$value], self::$parsedLineNumber + 1, null, self::$parsedFilename);
 
             return $references[$value];
         }
@@ -904,6 +1008,10 @@ class Inline
                     case Parser::preg_match('/^(-|\+)?[0-9][0-9_]*(\.[0-9_]+)?$/', $scalar):
                         return (float) str_replace('_', '', $scalar);
                     case Parser::preg_match(self::getTimestampRegex(), $scalar):
+                        if (Yaml::PARSE_DATETIME_AS_STRING & $flags) {
+                            return $scalar;
+                        }
+
                         try {
                             // When no timezone is provided in the parsed date, YAML spec says we must assume UTC.
                             $time = new \DateTimeImmutable($scalar, new \DateTimeZone('UTC'));
@@ -990,15 +1098,13 @@ class Inline
     {
         $parsedBinaryData = preg_replace('/\s/', '', $scalar);
 
-        if ('' === $parsedBinaryData || '' === $parsedBinaryData = self::parseScalar($parsedBinaryData)) {
+        if (\in_array($parsedBinaryData[0] ?? '', ['"', "'"], true)) {
+            $parsedBinaryData = self::parseQuotedScalar($parsedBinaryData);
+        }
+
+        if ('' === $parsedBinaryData) {
             return '';
         }
-
-        if (!\is_scalar($parsedBinaryData ?? '') && !$parsedBinaryData instanceof \Stringable) {
-            throw new ParseException(\sprintf('The "!!binary" tag only supports a base64 encoded string, got "%s".', get_debug_type($parsedBinaryData)), self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
-        }
-
-        $parsedBinaryData = (string) $parsedBinaryData;
 
         if (0 !== (\strlen($parsedBinaryData) % 4)) {
             throw new ParseException(\sprintf('The normalized base64 encoded data (data without whitespace characters) length must be a multiple of four (%d bytes given).', \strlen($parsedBinaryData)), self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);

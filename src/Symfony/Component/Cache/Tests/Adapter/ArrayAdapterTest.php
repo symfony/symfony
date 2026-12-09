@@ -28,6 +28,7 @@ class ArrayAdapterTest extends AdapterTestCase
         'testDeferredSaveWithoutCommit' => 'Assumes a shared cache which ArrayAdapter is not.',
         'testSaveWithoutExpire' => 'Assumes a shared cache which ArrayAdapter is not.',
         'testClearWithInvalidPrefix' => 'ArrayAdapter does not validate the prefix.',
+        'testInvalidKeyWithoutAssertions' => 'ArrayAdapter checks keys only when assert() is enabled.',
     ];
 
     public function createCachePool(int $defaultLifetime = 0): CacheItemPoolInterface
@@ -136,6 +137,30 @@ class ArrayAdapterTest extends AdapterTestCase
         // a string holding a colon is wrapped so it can't be mistaken for a serialized value
         $this->assertInstanceOf(DeepCloner::class, $raw['colon']);
         $this->assertSame('a:b', $raw['colon']->clone());
+    }
+
+    public function testClearKeepsLiveSubNamespaces()
+    {
+        $cache = new ArrayAdapter();
+        $child = $cache->withSubNamespace('parent')->withSubNamespace('child');
+        $child->save($child->getItem('before'));
+
+        $cache->clear();
+
+        $this->assertFalse($child->hasItem('before'));
+        $child->save($child->getItem('after'));
+        unset($child);
+        $this->assertTrue($cache->withSubNamespace('parent')->withSubNamespace('child')->hasItem('after'));
+    }
+
+    public function testClearReleasesUnusedSubNamespaces()
+    {
+        $cache = new ArrayAdapter();
+        $child = \WeakReference::create($cache->withSubNamespace('parent')->withSubNamespace('child'));
+
+        $cache->clear();
+
+        $this->assertNull($child->get());
     }
 
     public function testMaxLifetime()

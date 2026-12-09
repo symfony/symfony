@@ -33,7 +33,7 @@ abstract class FileValidatorTestCase extends ConstraintValidatorTestCase
     {
         parent::setUp();
 
-        $this->path = sys_get_temp_dir().\DIRECTORY_SEPARATOR.'FileValidatorTest';
+        $this->path = sys_get_temp_dir().\DIRECTORY_SEPARATOR.'sf_validator_'.hash('xxh32', __FILE__);
         $this->file = fopen($this->path, 'w');
         fwrite($this->file, ' ', 1);
     }
@@ -401,6 +401,37 @@ abstract class FileValidatorTestCase extends ConstraintValidatorTestCase
             ->assertRaised();
     }
 
+    public function testUnknownMimeTypeIsInvalid()
+    {
+        $file = $this
+            ->getMockBuilder(\Symfony\Component\HttpFoundation\File\File::class)
+            ->setConstructorArgs([__DIR__.'/Fixtures/foo'])
+            ->getMock();
+        $file
+            ->expects($this->once())
+            ->method('getPathname')
+            ->willReturn($this->path);
+        $file
+            ->expects($this->once())
+            ->method('getMimeType')
+            ->willReturn(null);
+
+        $constraint = new File(
+            mimeTypes: ['image/*', 'image/jpg'],
+            mimeTypesMessage: 'myMessage',
+        );
+
+        $this->validator->validate($file, $constraint);
+
+        $this->buildViolation('myMessage')
+            ->setParameter('{{ type }}', 'null')
+            ->setParameter('{{ types }}', '"image/*", "image/jpg"')
+            ->setParameter('{{ file }}', '"'.$this->path.'"')
+            ->setParameter('{{ name }}', '"'.basename($this->path).'"')
+            ->setCode(File::INVALID_MIME_TYPE_ERROR)
+            ->assertRaised();
+    }
+
     public function testDisallowEmpty()
     {
         ftruncate($this->file, 0);
@@ -411,6 +442,66 @@ abstract class FileValidatorTestCase extends ConstraintValidatorTestCase
             ->setParameter('{{ file }}', '"'.$this->path.'"')
             ->setParameter('{{ name }}', '"'.basename($this->path).'"')
             ->setCode(File::EMPTY_ERROR)
+            ->assertRaised();
+    }
+
+    #[DataProvider('provideUploadedFileViolations')]
+    public function testUploadedFileViolationsUseClientOriginalName(array $options, string $content, string $code, array $parameters)
+    {
+        file_put_contents($this->path, $content);
+        $file = new UploadedFile($this->path, 'originalName.txt', null, null, true);
+
+        if (isset($options['mimeTypes'])) {
+            try {
+                $file->getMimeType();
+            } catch (\LogicException $e) {
+                $this->markTestSkipped('Guessing the mime type is not possible');
+            }
+        }
+
+        $this->validator->validate($file, new File(...$options));
+
+        $this->buildViolation('myMessage')
+            ->setParameters($parameters + [
+                '{{ file }}' => '"originalName.txt"',
+                '{{ name }}' => '"originalName.txt"',
+            ])
+            ->setCode($code)
+            ->assertRaised();
+    }
+
+    public static function provideUploadedFileViolations(): iterable
+    {
+        yield 'empty' => [['disallowEmptyMessage' => 'myMessage'], '', File::EMPTY_ERROR, []];
+
+        yield 'too large' => [['maxSize' => 10, 'maxSizeMessage' => 'myMessage'], '01234567890', File::TOO_LARGE_ERROR, [
+            '{{ size }}' => '11',
+            '{{ limit }}' => '10',
+            '{{ suffix }}' => 'bytes',
+        ]];
+
+        yield 'mime type' => [['mimeTypes' => ['image/gif'], 'mimeTypesMessage' => 'myMessage'], '01234567890', File::INVALID_MIME_TYPE_ERROR, [
+            '{{ type }}' => '"text/plain"',
+            '{{ types }}' => '"image/gif"',
+        ]];
+
+        yield 'extension' => [['extensions' => ['gif'], 'extensionsMessage' => 'myMessage'], '01234567890', File::INVALID_EXTENSION_ERROR, [
+            '{{ extension }}' => '"txt"',
+            '{{ extensions }}' => '"gif"',
+        ]];
+    }
+
+    public function testUploadedFileNotFoundUsesClientOriginalName()
+    {
+        $file = new UploadedFile($this->path, 'originalName.txt', null, null, true);
+        fclose($this->file);
+        unlink($this->path);
+
+        $this->validator->validate($file, new File(notFoundMessage: 'myMessage'));
+
+        $this->buildViolation('myMessage')
+            ->setParameter('{{ file }}', '"originalName.txt"')
+            ->setCode(File::NOT_FOUND_ERROR)
             ->assertRaised();
     }
 
@@ -620,7 +711,7 @@ abstract class FileValidatorTestCase extends ConstraintValidatorTestCase
 
     public function testExtensionsAndMimeTypesAreCheckedIndependently()
     {
-        $path = sys_get_temp_dir().\DIRECTORY_SEPARATOR.'FileValidatorTest.csv';
+        $path = $this->path.'.csv';
         file_put_contents($path, 'plain text');
 
         try {

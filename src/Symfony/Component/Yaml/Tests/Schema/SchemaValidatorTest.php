@@ -11,9 +11,12 @@
 
 namespace Symfony\Component\Yaml\Tests\Schema;
 
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Exception\RuntimeException;
 use Symfony\Component\Yaml\Schema\SchemaValidator;
+use Symfony\Component\Yaml\Tests\Fixtures\FooUnitEnum;
 use Symfony\Component\Yaml\Yaml;
 
 class SchemaValidatorTest extends TestCase
@@ -63,6 +66,106 @@ class SchemaValidatorTest extends TestCase
 
         $this->assertNotEmpty($errors);
         $this->assertSame(0, $errors[0]['line']);
+    }
+
+    #[DataProvider('provideDirectoryNames')]
+    public function testSchemaPathIsEncodedAsFileUri(string $dirName)
+    {
+        $dir = sys_get_temp_dir().'/sf-schema-'.bin2hex(random_bytes(4)).$dirName;
+        $schema = $dir.'/schema.json';
+
+        mkdir($dir);
+        file_put_contents($schema, json_encode([
+            'type' => 'object',
+            'properties' => ['version' => ['type' => 'integer']],
+        ]));
+
+        try {
+            $content = 'version: not-an-integer';
+            $errors = (new SchemaValidator())->validate(Yaml::parse($content), $schema, $content);
+
+            $this->assertCount(1, $errors);
+            $this->assertSame(1, $errors[0]['line']);
+        } finally {
+            @unlink($schema);
+            @rmdir($dir);
+        }
+    }
+
+    public static function provideDirectoryNames(): iterable
+    {
+        yield [' with space'];
+        yield ['#hash'];
+        yield ['%percent'];
+        yield ['%20'];
+        yield ['-é'];
+    }
+
+    #[DataProvider('provideDirectoryNames')]
+    public function testRelativeReferenceIsResolvedAgainstTheSchemaFile(string $dirName)
+    {
+        $dir = sys_get_temp_dir().'/sf-schema-'.bin2hex(random_bytes(4)).$dirName;
+        $schema = $dir.'/schema.json';
+
+        mkdir($dir);
+        file_put_contents($schema, json_encode([
+            'type' => 'object',
+            'properties' => ['version' => ['$ref' => 'version.json']],
+        ]));
+        file_put_contents($dir.'/version.json', json_encode(['type' => 'integer']));
+
+        try {
+            $content = 'version: not-an-integer';
+            $errors = (new SchemaValidator())->validate(Yaml::parse($content), $schema, $content);
+
+            $this->assertCount(1, $errors);
+            $this->assertSame(1, $errors[0]['line']);
+        } finally {
+            @unlink($schema);
+            @unlink($dir.'/version.json');
+            @rmdir($dir);
+        }
+    }
+
+    #[TestWith(['file:///'])]
+    #[TestWith(['file://localhost/'])]
+    #[TestWith(['file://LOCALHOST/'])]
+    public function testRelativeReferenceIsResolvedAgainstAFileUriSchema(string $prefix)
+    {
+        $version = $this->createFile(json_encode(['type' => 'integer']));
+        $schema = $this->createFile(json_encode([
+            'type' => 'object',
+            'properties' => ['version' => ['$ref' => basename($version)]],
+        ]));
+
+        $content = 'version: not-an-integer';
+        $errors = (new SchemaValidator())->validate(Yaml::parse($content), $prefix.ltrim(strtr($schema, '\\', '/'), '/'), $content);
+
+        $this->assertCount(1, $errors);
+        $this->assertSame(1, $errors[0]['line']);
+    }
+
+    #[DataProvider('provideNonLocalReferences')]
+    public function testNonLocalReferenceIsNotResolved(string $reference)
+    {
+        $version = $this->createFile(json_encode(['type' => 'integer']));
+        $schema = $this->createFile(json_encode([
+            'type' => 'object',
+            'properties' => ['version' => ['$ref' => \sprintf($reference, '/'.ltrim(strtr($version, '\\', '/'), '/'))]],
+        ]));
+
+        $content = 'version: not-an-integer';
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Unresolved reference');
+        (new SchemaValidator())->validate(Yaml::parse($content), $schema, $content);
+    }
+
+    public static function provideNonLocalReferences(): iterable
+    {
+        yield 'a remote url' => ['https://example.com/version.json'];
+        yield 'a file uri with a host' => ['file://example.com%s'];
+        yield 'a stream wrapper behind the file scheme' => ['file:file://%s'];
     }
 
     public function testErrorLineIsResolvedFromNestedKey()
@@ -280,21 +383,73 @@ class SchemaValidatorTest extends TestCase
         $this->assertSame(3, $errors[0]['line']);
     }
 
-    public function testInvalidUtf8ThrowsRuntimeException()
+    #[TestWith([0])]
+    #[TestWith([Yaml::PARSE_OBJECT_FOR_MAP])]
+    public function testPureEnumCasesAndBinaryDataAreValidated(int $flags)
+    {
+        $schema = $this->createFile(json_encode([
+            'type' => 'object',
+            'properties' => [
+                'enum' => ['const' => '!php/enum '.FooUnitEnum::class.'::BAR'],
+                'const' => ['const' => '!php/enum '.FooUnitEnum::class.'::BAR'],
+                'backed' => ['const' => 'bar'],
+                'binary' => ['const' => '8PDw8A=='],
+                'list' => ['const' => ['!php/enum '.FooUnitEnum::class.'::BAR', '8PDw8A==']],
+            ],
+        ]));
+
+        $content = <<<'YAML'
+            enum: !php/enum Symfony\Component\Yaml\Tests\Fixtures\FooUnitEnum::BAR
+            const: !php/const Symfony\Component\Yaml\Tests\Fixtures\FooUnitEnum::BAR
+            backed: !php/enum Symfony\Component\Yaml\Tests\Fixtures\FooBackedEnum::BAR
+            binary: !!binary 8PDw8A==
+            list: [!php/enum Symfony\Component\Yaml\Tests\Fixtures\FooUnitEnum::BAR, !!binary 8PDw8A==]
+            YAML;
+
+        $this->assertSame([], (new SchemaValidator())->validate(Yaml::parse($content, Yaml::PARSE_CONSTANT | $flags), $schema, $content));
+    }
+
+    public function testUnencodableDataThrowsRuntimeException()
     {
         // Encoding such a value to JSON fails, and the data must not be silently validated as null.
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Unable to convert the content to JSON');
 
-        (new SchemaValidator())->validate(['name' => "\xB1\x31"], $this->createSchema());
+        (new SchemaValidator())->validate(['name' => fopen('php://memory', 'r')], $this->createSchema());
     }
 
-    public function testUnresolvableSchemaThrowsRuntimeException()
+    #[TestWith([0])]
+    #[TestWith([Yaml::PARSE_OBJECT_FOR_MAP])]
+    public function testValueUnderACustomTagIsValidated(int $flags)
+    {
+        $schema = $this->createFile(json_encode([
+            'type' => 'object',
+            'properties' => [
+                'package' => ['type' => 'object'],
+                'versions' => ['type' => 'array', 'items' => ['type' => 'integer']],
+            ],
+        ]));
+        $validator = new SchemaValidator();
+
+        $content = "package: !package {name: symfony}\nversions: !list\n    - 7\n    - !version 8";
+        $this->assertSame([], $validator->validate(Yaml::parse($content, Yaml::PARSE_CUSTOM_TAGS | $flags), $schema, $content));
+
+        $content = "package: !package {name: symfony}\nversions: !list\n    - 7\n    - !version eight";
+        $errors = $validator->validate(Yaml::parse($content, Yaml::PARSE_CUSTOM_TAGS | $flags), $schema, $content);
+
+        $this->assertCount(1, $errors);
+        $this->assertStringStartsWith('versions.1: ', $errors[0]['message']);
+        $this->assertSame(4, $errors[0]['line']);
+    }
+
+    #[TestWith(['/nonexistent/schema.json'])]
+    #[TestWith(["a\0b.json"])]
+    public function testUnresolvableSchemaThrowsRuntimeException(string $schema)
     {
         $content = 'version: 8';
 
         $this->expectException(RuntimeException::class);
-        (new SchemaValidator())->validate(Yaml::parse($content), '/nonexistent/schema.json', $content);
+        (new SchemaValidator())->validate(Yaml::parse($content), $schema, $content);
     }
 
     public function testAllViolationsAreReported()
@@ -307,6 +462,32 @@ class SchemaValidatorTest extends TestCase
         $this->assertCount(2, $errors);
         $this->assertSame(1, $errors[0]['line']);
         $this->assertSame(2, $errors[1]['line']);
+    }
+
+    public function testLocalPathWithASchemeSeparatorIsNotRemote()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('A colon is not allowed in a file name on Windows.');
+        }
+
+        $dir = sys_get_temp_dir().'/sf-schema-'.bin2hex(random_bytes(4));
+        mkdir($dir.'/foo:', 0o777, true);
+        file_put_contents($dir.'/foo:/schema.json', json_encode([
+            'type' => 'object',
+            'properties' => ['version' => ['type' => 'integer']],
+        ]));
+
+        try {
+            $content = 'version: not-an-integer';
+            // As for editors, only "file:", "http://" and "https://" locations are URLs.
+            $errors = (new SchemaValidator())->validate(Yaml::parse($content), $dir.'/foo://schema.json', $content);
+
+            $this->assertCount(1, $errors);
+        } finally {
+            @unlink($dir.'/foo:/schema.json');
+            @rmdir($dir.'/foo:');
+            @rmdir($dir);
+        }
     }
 
     public function testRemoteSchemaIsRejected()

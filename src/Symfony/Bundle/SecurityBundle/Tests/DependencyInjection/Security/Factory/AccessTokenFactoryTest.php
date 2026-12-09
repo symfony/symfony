@@ -100,13 +100,35 @@ class AccessTokenFactoryTest extends TestCase
 
         $factory->createAuthenticator($container, 'firewall1', $finalizedConfig, 'userprovider');
 
-        $this->assertTrue($container->hasDefinition('security.access_token_handler.cas'));
+        $this->assertTrue($container->hasDefinition('security.access_token_handler.firewall1'));
 
-        $arguments = $container->getDefinition('security.access_token_handler.cas')->getArguments();
+        $arguments = $container->getDefinition('security.access_token_handler.firewall1')->getArguments();
         $this->assertSame((string) $arguments[0], 'request_stack');
         $this->assertSame($arguments[1], 'https://www.example.com/cas/validate');
         $this->assertSame($arguments[2], 'cas');
         $this->assertNull($arguments[3]);
+    }
+
+    public function testCasTokenHandlerConfigurationIsNotSharedBetweenFirewalls()
+    {
+        $container = new ContainerBuilder();
+        $factory = new AccessTokenFactory($this->createTokenHandlerFactories());
+
+        $factory->createAuthenticator($container, 'firewall1', $this->processConfig([
+            'token_handler' => ['cas' => ['validation_url' => 'https://www.example.com/cas/validate', 'prefix' => 'prefix1', 'http_client' => 'http_client1']],
+        ], $factory), 'userprovider');
+        $factory->createAuthenticator($container, 'firewall2', $this->processConfig([
+            'token_handler' => ['cas' => ['validation_url' => 'https://www.example.org/cas/validate']],
+        ], $factory), 'userprovider');
+
+        $this->assertEquals(
+            [new Reference('request_stack'), 'https://www.example.com/cas/validate', 'prefix1', new Reference('http_client1')],
+            $container->getDefinition('security.access_token_handler.firewall1')->getArguments()
+        );
+        $this->assertEquals(
+            [new Reference('request_stack'), 'https://www.example.org/cas/validate', 'cas', null],
+            $container->getDefinition('security.access_token_handler.firewall2')->getArguments()
+        );
     }
 
     public function testInvalidOidcTokenHandlerConfigurationKeyMissing()
@@ -1127,7 +1149,7 @@ class AccessTokenFactoryTest extends TestCase
         $this->assertSame($senderConstraintId, (string) $container->getDefinition('security.authenticator.access_token.firewall1')->getArgument(7));
 
         $senderConstraint = $container->getDefinition($senderConstraintId);
-        $this->assertSame(['ES256', 'PS256', 'RS256'], $senderConstraint->getArgument(0)->getArgument(0));
+        $this->assertSame(['ES256', 'RS256'], $senderConstraint->getArgument(0)->getArgument(0));
         $this->assertSame('cache.security', (string) $senderConstraint->getArgument(1));
         $this->assertSame(60, $senderConstraint->getArgument(3));
         $this->assertSame(5, $senderConstraint->getArgument(4));
@@ -1370,6 +1392,92 @@ class AccessTokenFactoryTest extends TestCase
 
         $metadata = $container->getDefinition('security.authenticator.access_token.protected_resource_metadata_controller')->getArgument(0)['firewall1'];
         $this->assertSame(['https://login.example.com'], $metadata['authorization_servers']);
+    }
+
+    #[DataProvider('provideTokenHandlersDefaultingAudienceToResource')]
+    public function testAudienceDefaultsToTheResourceOfResourceMetadata(array $tokenHandler)
+    {
+        $container = $this->createContainerBuilder();
+        $factory = new AccessTokenFactory($this->createTokenHandlerFactories());
+        $config = $this->processConfig([
+            'token_handler' => $tokenHandler,
+            'resource_metadata' => ['resource' => 'https://api.example.com/v1'],
+        ], $factory);
+
+        $factory->createAuthenticator($container, 'firewall1', $config, 'userprovider');
+
+        $this->assertSame('https://api.example.com/v1', $container->getDefinition('security.access_token_handler.firewall1')->getArgument(2));
+    }
+
+    public static function provideTokenHandlersDefaultingAudienceToResource(): iterable
+    {
+        yield 'oidc' => [['oidc' => ['enforce_at_jwt_type' => true, 'keyset' => 'keyset', 'issuers' => ['https://accounts.example.com']]]];
+        yield 'oauth2' => [['oauth2' => true]];
+        yield 'oauth2 with signed response' => [['oauth2' => ['issuer' => 'https://accounts.example.com', 'response_signature' => ['enabled' => true, 'keyset' => '{"keys":[]}']]]];
+    }
+
+    #[DataProvider('provideTokenHandlersWithConfiguredAudience')]
+    public function testConfiguredAudienceWinsOverTheResourceOfResourceMetadata(array $tokenHandler)
+    {
+        $container = $this->createContainerBuilder();
+        $factory = new AccessTokenFactory($this->createTokenHandlerFactories());
+        $config = $this->processConfig([
+            'token_handler' => $tokenHandler,
+            'resource_metadata' => ['resource' => 'https://api.example.com/v1'],
+        ], $factory);
+
+        $factory->createAuthenticator($container, 'firewall1', $config, 'userprovider');
+
+        $this->assertSame('showcase-api', $container->getDefinition('security.access_token_handler.firewall1')->getArgument(2));
+    }
+
+    public static function provideTokenHandlersWithConfiguredAudience(): iterable
+    {
+        yield 'oidc' => [['oidc' => ['enforce_at_jwt_type' => true, 'keyset' => 'keyset', 'issuers' => ['https://accounts.example.com'], 'audience' => 'showcase-api']]];
+        yield 'oauth2' => [['oauth2' => ['audience' => 'showcase-api']]];
+    }
+
+    #[DataProvider('provideConfigsWithoutAResourceUrl')]
+    public function testOidcAudienceIsRequiredWhenResourceMetadataHasNoResourceUrl(array $extraConfig)
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('You must set the "audience" of the "oidc" token handler when the "resource" of "resource_metadata" is not a URL.');
+
+        $this->processConfig([
+            'token_handler' => [
+                'oidc' => [
+                    'enforce_at_jwt_type' => true,
+                    'keyset' => 'keyset',
+                    'issuers' => ['https://accounts.example.com'],
+                ],
+            ],
+        ] + $extraConfig, new AccessTokenFactory($this->createTokenHandlerFactories()));
+    }
+
+    #[DataProvider('provideConfigsWithoutAResourceUrl')]
+    public function testOAuth2SignedResponseRequiresAudienceWhenResourceMetadataHasNoResourceUrl(array $extraConfig)
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('The "issuer" and "audience" options of the "oauth2" token handler are required when "response_signature" is enabled: RFC 9701 §5 makes "iss" and "aud" mandatory claims of the response.');
+
+        $this->processConfig([
+            'token_handler' => [
+                'oauth2' => [
+                    'issuer' => 'https://accounts.example.com',
+                    'response_signature' => [
+                        'enabled' => true,
+                        'keyset' => '{"keys":[]}',
+                    ],
+                ],
+            ],
+        ] + $extraConfig, new AccessTokenFactory($this->createTokenHandlerFactories()));
+    }
+
+    public static function provideConfigsWithoutAResourceUrl(): iterable
+    {
+        yield 'no resource_metadata' => [[]];
+        yield 'resource_metadata without a resource' => [['resource_metadata' => []]];
+        yield 'resource_metadata with a path' => [['resource_metadata' => ['resource' => '/v1']]];
     }
 
     public function testEachFirewallGetsItsOwnMetadata()

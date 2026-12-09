@@ -13,6 +13,7 @@ namespace Symfony\Component\Routing\Loader;
 
 use Symfony\Component\Config\Loader\FileLoader;
 use Symfony\Component\Config\Resource\FileResource;
+use Symfony\Component\Routing\Loader\Configurator\Traits\GlobResourceTrait;
 use Symfony\Component\Routing\RouteCollection;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Parser as YamlParser;
@@ -31,6 +32,7 @@ class YamlFileLoader extends FileLoader
         parseRoute as doParseRoute;
         validate as doValidate;
     }
+    use GlobResourceTrait;
 
     private YamlParser $yamlParser;
 
@@ -51,14 +53,14 @@ class YamlFileLoader extends FileLoader
 
         $this->yamlParser ??= new YamlParser();
 
+        $collection = new RouteCollection();
+        $collection->addResource(new FileResource($path));
+
         try {
             $parsedConfig = $this->yamlParser->parseFile($path, Yaml::PARSE_CONSTANT);
         } catch (ParseException $e) {
             throw new \InvalidArgumentException(\sprintf('The file "%s" does not contain valid YAML: ', $path).$e->getMessage(), 0, $e);
         }
-
-        $collection = new RouteCollection();
-        $collection->addResource(new FileResource($path));
 
         // empty file
         if (null === $parsedConfig) {

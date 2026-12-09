@@ -13,6 +13,7 @@ AssetMapper
 
  * Add argument `$useEsm` to `ImportMapConfigReader::createRemoteEntry()`
  * The `asset_mapper.missing_import_mode` option now defaults to `strict` in debug mode. A missing import then throws an exception instead of logging a warning. Set the option to `warn` to keep the previous behavior
+ * The env vars of the `asset_mapper.server` option are now read while the container is compiled. With `server: '%env(bool:FOO)%'`, the dev server is not enabled anymore when `FOO` is false. It used to be enabled whatever the value of `FOO`. The container also fails to compile when `FOO` is not defined
 
 BrowserKit
 ----------
@@ -28,6 +29,9 @@ Cache
 Config
 ------
 
+ * Bundle options used to select services or configure the container now resolve their env vars at compile time.
+   This includes service IDs, mapping paths and flags such as `router.utf8`, `property_access.magic_get` and `security.firewalls.*.stateless`.
+   Rebuild the container when these env vars change. Values passed to services at runtime, such as transport DSNs and credentials, stay dynamic.
  * The `enabled` node of the sections created with `canBeEnabled()` or `canBeDisabled()` is declared
    with `resolvesAtCompileTime()`: its env vars are read while the container is compiled, where the extension
    used to get a placeholder that was always truthy. A section configured with `enabled: '%env(bool:FOO)%'` is
@@ -84,17 +88,13 @@ DoctrineBridge
    association and the default `findBy` repository method is used. Such fields were silently validated against a
    query that could not match. Use the `repositoryMethod` option to provide a method that can query them
  * Deprecate `DoctrineCloseConnectionMiddleware` in favor of `DoctrineDbalCloseConnectionMiddleware`,
-   `DoctrineOpenTransactionLoggerMiddleware` in favor of `DoctrineDbalOpenTransactionLoggerMiddleware`,
-   and `DoctrinePingConnectionMiddleware` in favor of `DoctrineDbalPingConnectionMiddleware`.
+   and `DoctrineOpenTransactionLoggerMiddleware` in favor of `DoctrineDbalOpenTransactionLoggerMiddleware`.
    Those new middlewares target DBAL connections instead of entity managers. They are instantiated with a
    `ConnectionRegistry` instead of a `ManagerRegistry`, and connection names (either one or a list) instead
-   of an entity manager name. Passing no name now targets every DBAL connection, where the deprecated close and
-   logger middlewares targeted the connection of the default entity manager, and the deprecated ping middleware
-   targeted the connections of every entity manager. Beware that `DoctrineDbalOpenTransactionLoggerMiddleware`
+   of an entity manager name. Passing no name now targets every DBAL connection, where the deprecated middlewares
+   targeted the connection of the default entity manager. Beware that `DoctrineDbalOpenTransactionLoggerMiddleware`
    takes its logger as second argument and its connection names as third, where
-   `DoctrineOpenTransactionLoggerMiddleware` took the entity manager name as second argument and its logger as third.
-   Also note that `DoctrineDbalPingConnectionMiddleware` does not reset closed entity managers as its deprecated
-   counterpart did: workers already reset them between messages
+   `DoctrineOpenTransactionLoggerMiddleware` took the entity manager name as second argument and its logger as third
 
 ErrorHandler
 ------------
@@ -122,6 +122,9 @@ EventDispatcher
    A test that adds a listener to the `event_dispatcher` service is the most likely place to meet this deprecation; register a listener service in the test container instead
  * `TraceableEventDispatcher` calls the listeners itself instead of calling `dispatch()` on the dispatcher it decorates, so the dispatching logic of a custom dispatcher is bypassed in debug mode
  * [BC BREAK] `AsEventListener::$priority` and the `$priority` of the Workflow `As*Listener` attributes are now `?int` and default to `null`, which means "no priority declared"; the `kernel.event_listener` tags they produce carry `null` too, and code that read the property as an `int` should read `$attribute->priority ?? 0`
+ * [BC BREAK] `EventSubscriberInterface::getSubscribedEvents()` can return a listener as an array with named keys: `['method' => 'onEvent', 'priority' => 10]`.
+   Several subscribers of Symfony components return this shape, so code that reads the returned array itself, instead of passing the subscriber to `EventDispatcher::addSubscriber()`, must read `$params['method'] ?? $params[0]` and `$params['priority'] ?? $params[1] ?? 0`.
+   The `@return` type of `getSubscribedEvents()` describes all the shapes.
 
 ExpressionLanguage
 ------------------
@@ -197,8 +200,6 @@ FrameworkBundle
  * `CacheBundle` and `RouterBundle` are registered whether or not their configuration is set, `symfony/cache`
    and `symfony/routing` being hard requirements of this bundle; `cache` has no `enabled` flag, and the router
    stays off until it is configured, as before
- * Every traceable decorator and data collector the moved sections own is registered in debug mode and dropped
-   when the profiler is disabled, where some of them used to follow the profiler alone
  * The component bundles drop at compile time the services whose dependencies are missing, for instance their cache pools when no `cache.system` pool is registered
  * `ValidationBundle` no longer enables the validator when forms are enabled
  * `Console\Application` does not instantiate every bundle anymore, only the ones that override the deprecated
@@ -297,6 +298,7 @@ Lock
 ----
 
  * Add argument `$advisory` to `StoreFactory::createStore()`
+ * `putOffExpiration()` throws a `LockConflictedException` when the key has no lock state; `MongoDbStore`, `MemcachedStore`, `PdoStore`, `DoctrineDbalStore` and `DynamoDbStore` used to create the lock or take it over
 
 Loco Translation Provider
 -------------------------
@@ -328,6 +330,8 @@ Mailer
 
  * Deprecate reading a value that is not a boolean with `Dsn::getBooleanOption()`; it will throw in 9.0. The
    boolean values it accepts are `1`/`0`, `true`/`false`, `on`/`off`, `yes`/`no` and the empty string, which reads as `false`
+ * Deprecate passing a value that is not a boolean to the `verify_peer` and `auto_tls` DSN options of the SMTP transport;
+   it will throw in 9.0. An empty value keeps reading as `true` for these two options
  * Deprecate the autowiring aliases named after the webhook request parsers of the bridges, type `Symfony\Component\Webhook\Client\RequestParserInterface` and select the parser with `#[Target]` instead:
 
    ```php
@@ -522,9 +526,14 @@ Security
  * `AccessTokenAuthenticator` now implements `FallbackAuthenticationEntryPointInterface`, so it becomes the
    entry point of a firewall that declares no other one: an unauthenticated request now gets a 401 carrying
    the RFC 6750 `WWW-Authenticate: Bearer` challenge, where it used to get a 401 with no such header
+ * The 401 responses of `AccessTokenAuthenticator` now carry a `text/plain` body naming the failure, such as
+   `Invalid credentials.` for a rejected token, where their body used to be empty. A client or a test that
+   expects an empty body, or a custom entry point that mirrors these responses, should account for the message
  * The `oauth2` access token handler now refuses an introspection response reporting an `exp` in the
    past, or an `nbf` or an `iat` in the future, and one whose `exp`, `nbf` or `iat` is not a number it can read as
    a timestamp
+ * The `oauth2` access token handler now lets the user provider of the firewall load the user, as the `oidc` handlers do.
+   With a user provider, an unknown subject gets a 401, and a known one is the user of the provider instead of an `OAuth2User`
  * Deprecate `ExceptionListener::register()`, `ExceptionListener::unregister()` and the `$dispatcher` argument
    of `Firewall::__construct()`. The firewall listens to `kernel.exception` itself and calls the exception
    listener of the firewall that matched the request, instead of adding that listener to the dispatcher on
@@ -584,6 +593,10 @@ SecurityBundle
        type: service
    ```
  * When `framework.test` is enabled, password hashers use the lowest `cost`, `time_cost` and `memory_cost` that bcrypt and argon2 accept, unless these options are set. Set them explicitly to keep the previous costs in tests
+ * A login with an unknown username now costs one password hash, like a login with a wrong password, unless
+   `expose_security_errors` is `all`. The same applies to a user that has no password. When `expose_security_errors`
+   is `none`, it also applies to a login that the user checker rejects. This hides which usernames exist, but these
+   failed logins now use as much CPU as the others. Use `login_throttling` to limit how many of them a client can send
 
 Serializer
 ----------
@@ -592,6 +605,7 @@ Serializer
  * Deprecate denormalizing an array that is not a list into a `list`-typed property, in version 9.0 a `Symfony\Component\Serializer\Exception\NotNormalizableValueException` will be thrown when the input does not satisfy `array_is_list()`
  * Denormalize the elements of a union-typed collection, e.g. `array<Foo|Bar>`, instead of returning the raw data. An element that matches no member of the union, or a key whose type does not match, now throws instead of being returned as-is
  * Deprecate denormalizing a property from its PHP name when a name converter maps it to another key (e.g. with `#[SerializedName]`), in version 9.0 such a key will be handled like any unknown key
+ * A property, accessor, mutator or constructor parameter without a PHPDoc type now inherits the type of the member it overrides or implements. That member can be in a parent class or an interface, or be an abstract trait method, and must have the same native type. For example, a child class that declares a `$items` property again to add an attribute now gets the `@var list<Item>` of its parent. The Serializer then denormalizes `Item` objects instead of arrays. Add a type tag to the override, for example `@var array<mixed>`, to keep the previous type
 
 String
 ------

@@ -349,6 +349,22 @@ class LockAttributeListenerTest extends TestCase
         $this->assertFalse($this->isLocked('foo'));
     }
 
+    public function testKernelAcquiresAndReleasesTheLockOfAnAttributeExtendingLock()
+    {
+        $lockedInController = null;
+        $request = Request::create('/');
+        $request->attributes->set('_controller', #[ExtendedLock('import')] function () use (&$lockedInController) {
+            $lockedInController = $this->isLocked('import');
+
+            return new Response();
+        });
+
+        $this->makeKernel()->handle($request);
+
+        $this->assertTrue($lockedInController);
+        $this->assertFalse($this->isLocked('import'));
+    }
+
     public function testRejectsAConcurrentRequestWith409()
     {
         $listener = $this->makeListener();
@@ -783,6 +799,14 @@ class LockAttributeListenerTest extends TestCase
         $this->makeListener()->onKernelControllerAttribute($this->makeEvent(new Lock(static fn () => 4.2), Request::create('/')));
     }
 
+    public function testInvalidKeyErrorNamesTheExtendingAttribute()
+    {
+        $this->expectException(\TypeError::class);
+        $this->expectExceptionMessageIs('The value of the "$key" option of the "Symfony\\Component\\HttpKernel\\Tests\\EventListener\\ExtendedLock" attribute must evaluate to a string, an integer or a "Stringable" object, "float" given.');
+
+        $this->makeListener()->onKernelControllerAttribute($this->makeEvent(new ExtendedLock(static fn () => 4.2), Request::create('/')));
+    }
+
     #[DataProvider('provideKeysWithPlaceholders')]
     public function testKeyPlaceholdersAreReplacedByRequestAttributes(string $key, string $expectedKey)
     {
@@ -811,6 +835,30 @@ class LockAttributeListenerTest extends TestCase
         yield 'stringable attribute' => ['ticket-sale-{city}', 'ticket-sale-amsterdam'];
         yield 'several placeholders' => ['{conference}-{year}', 'symfonycon-2026'];
         yield 'braces around no name' => ['ticket-sale-{}-{ conference }-{conference', 'ticket-sale-{}-{ conference }-{conference'];
+    }
+
+    #[DataProvider('provideControllersTypingThePlaceholder')]
+    public function testKeyPlaceholdersAreCastLikeTheControllerArgument(\Closure $controller, string $value, string $expectedKey)
+    {
+        $request = Request::create('/');
+        $request->attributes->set('id', $value);
+        $event = new ControllerAttributeEvent(new Lock('invoice-{id}'), new ControllerEvent($this->createStub(HttpKernelInterface::class), $controller, $request, null));
+
+        $this->makeListener()->onKernelControllerAttribute($event);
+
+        $this->assertTrue($this->isLocked($expectedKey));
+    }
+
+    public static function provideControllersTypingThePlaceholder(): iterable
+    {
+        yield 'int' => [static fn (int $id) => null, '07', 'invoice-7'];
+        yield 'nullable int' => [static fn (?int $id) => null, '+7', 'invoice-7'];
+        yield 'float' => [static fn (float $id) => null, '7.50', 'invoice-7.5'];
+        yield 'string' => [static fn (string $id) => null, '07', 'invoice-07'];
+        yield 'untyped' => [static fn ($id) => null, '07', 'invoice-07'];
+        yield 'union' => [static fn (int|string $id) => null, '07', 'invoice-07'];
+        yield 'not an int' => [static fn (int $id) => null, 'abc', 'invoice-abc'];
+        yield 'no argument of that name' => [static fn (int $page) => null, '07', 'invoice-07'];
     }
 
     public function testMissingRequestAttributeThrows()
@@ -973,6 +1021,15 @@ class LockAttributeListenerTest extends TestCase
         $factory->expects($this->never())->method('createLock');
 
         $this->makeListener(['default' => $factory])->onKernelControllerAttribute($this->makeEvent(new Lock('foo', methods: ['POST']), Request::create('/', 'GET')));
+    }
+}
+
+#[\Attribute(\Attribute::TARGET_FUNCTION)]
+class ExtendedLock extends Lock
+{
+    public function __construct(string|Expression|\Closure $key)
+    {
+        parent::__construct($key);
     }
 }
 

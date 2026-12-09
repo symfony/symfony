@@ -17,6 +17,7 @@ use Symfony\Component\JsonStreamer\CacheWarmer\StreamerCacheWarmer;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoader;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\ClassicDummy;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithNameAttributes;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithUnresolvableType;
 use Symfony\Component\JsonStreamer\Tests\ServiceContainer;
 use Symfony\Component\TypeInfo\TypeResolver\TypeResolver;
 
@@ -29,8 +30,8 @@ class StreamerCacheWarmerTest extends TestCase
     {
         parent::setUp();
 
-        $this->streamWritersDir = \sprintf('%s/symfony_json_streamer_test/stream_writer', sys_get_temp_dir());
-        $this->streamReadersDir = \sprintf('%s/symfony_json_streamer_test/stream_reader', sys_get_temp_dir());
+        $this->streamWritersDir = sys_get_temp_dir().'/sf_json-streamer_'.hash('xxh32', __FILE__).'/stream_writer';
+        $this->streamReadersDir = sys_get_temp_dir().'/sf_json-streamer_'.hash('xxh32', __FILE__).'/stream_reader';
 
         if (is_dir($this->streamWritersDir)) {
             array_map('unlink', glob($this->streamWritersDir.'/*'));
@@ -64,6 +65,17 @@ class StreamerCacheWarmerTest extends TestCase
             \sprintf('%s/620465ac8aabc3bbf686ee39e0e9f195.json.php', $this->streamReadersDir),
             \sprintf('%s/620465ac8aabc3bbf686ee39e0e9f195.json.stream.php', $this->streamReadersDir),
         ], glob($this->streamReadersDir.'/*'));
+    }
+
+    public function testWarmUpSkipsTypesThatCannotBeResolved()
+    {
+        $this->cacheWarmer([
+            DummyWithUnresolvableType::class => ['object' => true, 'list' => false],
+            ClassicDummy::class => ['object' => true, 'list' => false],
+        ])->warmUp('useless');
+
+        $this->assertCount(1, glob($this->streamWritersDir.'/*'));
+        $this->assertCount(2, glob($this->streamReadersDir.'/*'));
     }
 
     /**

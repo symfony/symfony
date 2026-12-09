@@ -12,6 +12,7 @@
 namespace Symfony\Component\HttpClient\Tests;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
@@ -21,22 +22,32 @@ use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapterInterface;
+use Symfony\Component\HttpClient\AsyncDecoratorTrait;
 use Symfony\Component\HttpClient\CachePolicy;
 use Symfony\Component\HttpClient\CachingHttpClient;
 use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\NativeHttpClient;
+use Symfony\Component\HttpClient\Response\AsyncContext;
 use Symfony\Component\HttpClient\Response\AsyncResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpClient\Retry\GenericRetryStrategy;
+use Symfony\Component\HttpClient\RetryableHttpClient;
 use Symfony\Component\HttpClient\Tests\Fixtures\ResettableClient;
 use Symfony\Component\HttpClient\Tests\Fixtures\ShutdownAwareClient;
 use Symfony\Component\HttpClient\TraceableHttpClient;
+use Symfony\Contracts\HttpClient\ChunkInterface;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 use Symfony\Contracts\HttpClient\Test\TestHttpServer;
 
 #[CoversClass(CachingHttpClient::class)]
 #[Group('time-sensitive')]
 class CachingHttpClientTest extends TestCase
 {
+    use TestServerPortTrait;
+
     private TagAwareAdapterInterface $cacheAdapter;
 
     protected function setUp(): void
@@ -253,6 +264,120 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame('foo', $response->getContent());
         $this->assertSame('2', $response->getHeaders()['age'][0]);
+    }
+
+    #[DataProvider('provideMissingCachedChunk')]
+    public function testItTreatsMissingCachedChunkAsCacheMiss(array $options, int $status)
+    {
+        $items = new ArrayAdapter(0, false);
+        $mockClient = new MockHttpClient([
+            new MockResponse(['first ', 'second'], ['response_headers' => ['Cache-Control' => 'max-age=300']]),
+            new MockResponse('replacement', ['response_headers' => ['Cache-Control' => 'max-age=300']]),
+        ]);
+        $client = new CachingHttpClient($mockClient, new TagAwareAdapter($items));
+        $url = 'https://example.com/resource';
+
+        $this->assertSame('first second', $client->request('GET', $url)->getContent());
+
+        self::deleteCachedChunk($items, 'second');
+
+        $response = $client->request('GET', $url, $options);
+        $this->assertSame($status, $response->getStatusCode());
+
+        if (200 === $status) {
+            $this->assertSame('replacement', $response->getContent());
+            $this->assertSame('replacement', $client->request('GET', $url)->getContent());
+            $this->assertSame(2, $mockClient->getRequestsCount());
+        } else {
+            $this->assertSame('', $response->getContent(false));
+            $this->assertSame(1, $mockClient->getRequestsCount());
+        }
+    }
+
+    public static function provideMissingCachedChunk(): iterable
+    {
+        yield 'origin fallback' => [[], 200];
+        yield 'cache only' => [['headers' => ['Cache-Control' => 'only-if-cached']], 504];
+    }
+
+    public function testItRefetchesWithoutValidatorsWhenRevalidatedCachedChunkIsMissing()
+    {
+        $items = new ArrayAdapter(0, false);
+        $replacement = new MockResponse('replacement', ['response_headers' => ['Cache-Control' => 'max-age=300']]);
+        $mockClient = new MockHttpClient([
+            new MockResponse(['first ', 'second'], ['response_headers' => ['Cache-Control' => 'max-age=0', 'ETag' => '"abc"']]),
+            new MockResponse('', ['http_code' => 304, 'response_headers' => ['ETag' => '"abc"']]),
+            $replacement,
+        ]);
+        $client = new CachingHttpClient($mockClient, new TagAwareAdapter($items));
+        $url = 'https://example.com/resource';
+
+        $this->assertSame('first second', $client->request('GET', $url)->getContent());
+        self::deleteCachedChunk($items, 'second');
+
+        $response = $client->request('GET', $url);
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('replacement', $response->getContent());
+        $this->assertArrayNotHasKey('if-none-match', $replacement->getRequestOptions()['normalized_headers']);
+        $this->assertCount(1, self::getCachedChunkKeys($items, 'replacement'));
+
+        $this->assertSame('replacement', $client->request('GET', $url)->getContent());
+        $this->assertSame(3, $mockClient->getRequestsCount());
+    }
+
+    public function testItDoesNotRevalidateTheRefetchOfAMissingCachedChunk()
+    {
+        $items = new ArrayAdapter(0, false);
+        $mockClient = new MockHttpClient([
+            new MockResponse(['first ', 'second'], ['response_headers' => ['Cache-Control' => 'max-age=0', 'ETag' => '"abc"']]),
+            new MockResponse('', ['http_code' => 304, 'response_headers' => ['ETag' => '"abc"']]),
+            new MockResponse('', ['http_code' => 304, 'response_headers' => ['ETag' => '"abc"']]),
+        ]);
+        $client = new CachingHttpClient($mockClient, new TagAwareAdapter($items));
+        $url = 'https://example.com/resource';
+
+        $this->assertSame('first second', $client->request('GET', $url)->getContent());
+        self::deleteCachedChunk($items, 'second');
+
+        $this->assertSame(304, $client->request('GET', $url)->getStatusCode());
+        $this->assertSame(3, $mockClient->getRequestsCount());
+    }
+
+    public function testItForwardsServerErrorWhenStaleCachedChunkIsMissing()
+    {
+        $items = new ArrayAdapter(0, false);
+        $mockClient = new MockHttpClient([
+            new MockResponse(['first ', 'second'], ['response_headers' => ['Cache-Control' => 'max-age=0, stale-if-error=60']]),
+            new MockResponse('error', ['http_code' => 500]),
+        ]);
+        $client = new CachingHttpClient($mockClient, new TagAwareAdapter($items));
+        $url = 'https://example.com/resource';
+
+        $this->assertSame('first second', $client->request('GET', $url)->getContent());
+        self::deleteCachedChunk($items, 'second');
+
+        $response = $client->request('GET', $url);
+        $this->assertSame(500, $response->getStatusCode());
+        $this->assertSame('error', $response->getContent(false));
+    }
+
+    public function testItForwardsTransportErrorWhenStaleCachedChunkIsMissing()
+    {
+        $items = new ArrayAdapter(0, false);
+        $mockClient = new MockHttpClient([
+            new MockResponse(['first ', 'second'], ['response_headers' => ['Cache-Control' => 'max-age=0, stale-if-error=60']]),
+            new MockResponse('', ['error' => 'Connection refused']),
+        ]);
+        $client = new CachingHttpClient($mockClient, new TagAwareAdapter($items));
+        $url = 'https://example.com/resource';
+
+        $this->assertSame('first second', $client->request('GET', $url)->getContent());
+        self::deleteCachedChunk($items, 'second');
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Connection refused');
+
+        $client->request('GET', $url)->getStatusCode();
     }
 
     public function testItComputesAgeFromOldDateHeaderWhenNoAgeHeader()
@@ -1565,6 +1690,26 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame('foobar', $collected);
     }
 
+    public function testItCanStreamNoStoreResponseWithOtherResponses()
+    {
+        $mockClient = new MockHttpClient([
+            new MockResponse('foo', ['http_code' => 200]),
+            new MockResponse('bar', ['http_code' => 200]),
+        ]);
+
+        $client = new CachingHttpClient($mockClient, $this->cacheAdapter);
+
+        $noStoreResponse = $client->request('GET', 'http://example.com/foo', ['headers' => ['Cache-Control' => 'no-store']]);
+        $asyncResponse = $client->request('GET', 'http://example.com/bar');
+
+        $collected = '';
+        foreach ($client->stream([$noStoreResponse, $asyncResponse]) as $chunk) {
+            $collected .= $chunk->getContent();
+        }
+
+        $this->assertSame('foobar', $collected);
+    }
+
     public function testMultipleChunksResponse()
     {
         $client = $this->buildClient([
@@ -1759,16 +1904,18 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame('fresh payload', $response->getContent(false));
     }
 
-    public function testInvalidExpiresDoesNotProvideExplicitFreshness()
+    #[DataProvider('provideInvalidExpires')]
+    public function testInvalidExpiresDoesNotProvideExplicitFreshness(string|array $expires)
     {
         $mockClient = new MockHttpClient([
             new MockResponse('invalid expires', [
                 'http_code' => 302,
                 'response_headers' => [
-                    'Expires' => 'not-a-date',
+                    'Expires' => $expires,
+                    'ETag' => '"v1"',
                 ],
             ]),
-            new MockResponse('fresh redirect', ['http_code' => 302]),
+            $secondResponse = new MockResponse('fresh redirect', ['http_code' => 302]),
         ]);
 
         $client = new CachingHttpClient($mockClient, $this->cacheAdapter);
@@ -1780,6 +1927,221 @@ class CachingHttpClientTest extends TestCase
         $response = $client->request('GET', 'http://example.com/invalid-expires');
         $this->assertSame(302, $response->getStatusCode());
         $this->assertSame('fresh redirect', $response->getContent(false));
+        $this->assertArrayNotHasKey('if-none-match', $secondResponse->getRequestOptions()['normalized_headers']);
+    }
+
+    #[DataProvider('provideInvalidExpires')]
+    public function testInvalidExpiresMeansAlreadyExpired(string|array $expires)
+    {
+        $previousTimezone = date_default_timezone_get();
+        date_default_timezone_set('Europe/Paris');
+
+        try {
+            $mockClient = new MockHttpClient([
+                new MockResponse('first', ['response_headers' => [
+                    'Expires' => $expires,
+                    'Last-Modified' => gmdate('D, d M Y H:i:s', time() - 30 * 86400).' GMT',
+                ]]),
+                new MockResponse('second'),
+            ]);
+
+            $client = new CachingHttpClient($mockClient, $this->cacheAdapter);
+
+            $this->assertSame('first', $client->request('GET', 'http://example.com/invalid-expires')->getContent());
+            $this->assertSame('second', $client->request('GET', 'http://example.com/invalid-expires')->getContent());
+        } finally {
+            date_default_timezone_set($previousTimezone);
+        }
+    }
+
+    public static function provideInvalidExpires(): iterable
+    {
+        yield ['0'];
+        yield ['-1'];
+        yield ['3600'];
+        yield ['not-a-date'];
+        yield [['0', 'Thu, 01 Jan 2099 00:00:00 GMT']];
+        yield ['Thu, 01 Jan 2099 00:00:00 +0100'];
+        yield ['Fri, 01 Jan 2099 00:00:00 GMT'];
+    }
+
+    #[DataProvider('provideHttpDateFormats')]
+    public function testExpiresIsReadAsUtcInEachHttpDateFormat(\Closure $format)
+    {
+        $previousTimezone = date_default_timezone_get();
+        date_default_timezone_set('America/New_York');
+
+        try {
+            $mockClient = new MockHttpClient([
+                new MockResponse('first', ['response_headers' => ['Expires' => $format(time() + 60)]]),
+                new MockResponse('second'),
+            ]);
+
+            $client = new CachingHttpClient($mockClient, $this->cacheAdapter);
+
+            $this->assertSame('first', $client->request('GET', 'http://example.com/expires')->getContent());
+            $this->assertSame('first', $client->request('GET', 'http://example.com/expires')->getContent());
+
+            sleep(61);
+
+            $this->assertSame('second', $client->request('GET', 'http://example.com/expires')->getContent());
+        } finally {
+            date_default_timezone_set($previousTimezone);
+        }
+    }
+
+    public static function provideHttpDateFormats(): iterable
+    {
+        yield 'IMF-fixdate' => [static fn (int $time): string => gmdate('D, d M Y H:i:s \G\M\T', $time)];
+        yield 'RFC 850' => [static fn (int $time): string => gmdate('l, d-M-y H:i:s \G\M\T', $time)];
+        yield 'asctime' => [static fn (int $time): string => \sprintf('%s %2d %s', gmdate('D M', $time), gmdate('j', $time), gmdate('H:i:s Y', $time))];
+        yield 'IMF-fixdate with +0000' => [static fn (int $time): string => gmdate('D, d M Y H:i:s +0000', $time)];
+        yield 'IMF-fixdate with UTC' => [static fn (int $time): string => gmdate('D, d M Y H:i:s \U\T\C', $time)];
+        yield 'IMF-fixdate in lowercase' => [static fn (int $time): string => strtolower(gmdate('D, d M Y H:i:s \G\M\T', $time))];
+    }
+
+    public function testExpiresAfter2038()
+    {
+        $mockClient = new MockHttpClient([
+            new MockResponse('first', ['response_headers' => ['Expires' => 'Thu, 01 Jan 2099 00:00:00 GMT']]),
+            new MockResponse('second'),
+        ]);
+
+        $client = new CachingHttpClient($mockClient, $this->cacheAdapter);
+
+        $this->assertSame('first', $client->request('GET', 'http://example.com/expires')->getContent());
+        $this->assertSame('first', $client->request('GET', 'http://example.com/expires')->getContent());
+    }
+
+    public function testRfc850TwoDigitYearMoreThan50YearsAheadIsInThePastCentury()
+    {
+        $utc = new \DateTimeZone('UTC');
+        $nextFiftyYears = new \DateTimeImmutable(((int) gmdate('Y') + 50).'-01-01', $utc);
+        $pastCentury = new \DateTimeImmutable(((int) gmdate('Y') + 51 - 100).'-01-01', $utc);
+
+        $mockClient = new MockHttpClient([
+            new MockResponse('next fifty years', ['response_headers' => ['Expires' => $nextFiftyYears->format('l, d-M-y H:i:s \G\M\T')]]),
+            new MockResponse('past century', ['response_headers' => ['Expires' => $pastCentury->format('l, d-M-y H:i:s \G\M\T')]]),
+            new MockResponse('fresh'),
+        ]);
+
+        $client = new CachingHttpClient($mockClient, $this->cacheAdapter);
+
+        $this->assertSame('next fifty years', $client->request('GET', 'http://example.com/next-fifty-years')->getContent());
+        $this->assertSame('next fifty years', $client->request('GET', 'http://example.com/next-fifty-years')->getContent());
+        $this->assertSame('past century', $client->request('GET', 'http://example.com/past-century')->getContent());
+        $this->assertSame('fresh', $client->request('GET', 'http://example.com/past-century')->getContent());
+    }
+
+    public function testInvalidLastModifiedGivesNoHeuristicFreshness()
+    {
+        $previousTimezone = date_default_timezone_get();
+        date_default_timezone_set('America/New_York');
+
+        try {
+            $mockClient = new MockHttpClient([
+                new MockResponse('first', ['response_headers' => ['Last-Modified' => '-1']]),
+                new MockResponse('second'),
+            ]);
+
+            $client = new CachingHttpClient($mockClient, $this->cacheAdapter);
+
+            $this->assertSame('first', $client->request('GET', 'http://example.com/invalid-last-modified')->getContent());
+            $this->assertSame('second', $client->request('GET', 'http://example.com/invalid-last-modified')->getContent());
+        } finally {
+            date_default_timezone_set($previousTimezone);
+        }
+    }
+
+    public function testInvalidLastModifiedIsNotSentAsValidator()
+    {
+        $mockClient = new MockHttpClient([
+            new MockResponse('first', ['response_headers' => ['Last-Modified' => '-1', 'Cache-Control' => 'max-age=0']]),
+            $secondResponse = new MockResponse('second'),
+        ]);
+
+        $client = new CachingHttpClient($mockClient, $this->cacheAdapter);
+
+        $this->assertSame('first', $client->request('GET', 'http://example.com/invalid-last-modified')->getContent());
+        $this->assertSame('second', $client->request('GET', 'http://example.com/invalid-last-modified')->getContent());
+        $this->assertArrayNotHasKey('if-modified-since', $secondResponse->getRequestOptions()['normalized_headers']);
+    }
+
+    public function testInvalidLastModifiedDoesNotMatchClientIfModifiedSince()
+    {
+        $previousTimezone = date_default_timezone_get();
+        date_default_timezone_set('America/New_York');
+
+        try {
+            $mockClient = new MockHttpClient([
+                new MockResponse('cached', ['response_headers' => ['Last-Modified' => '-1', 'Cache-Control' => 'max-age=300']]),
+            ]);
+
+            $client = new CachingHttpClient($mockClient, $this->cacheAdapter);
+
+            $this->assertSame('cached', $client->request('GET', 'http://example.com/invalid-last-modified')->getContent());
+
+            $response = $client->request('GET', 'http://example.com/invalid-last-modified', [
+                'headers' => ['If-Modified-Since' => gmdate('D, d M Y H:i:s \G\M\T')],
+            ]);
+
+            $this->assertSame(200, $response->getStatusCode());
+            $this->assertSame('cached', $response->getContent());
+        } finally {
+            date_default_timezone_set($previousTimezone);
+        }
+    }
+
+    #[DataProvider('provideInvalidDates')]
+    public function testInvalidIfModifiedSinceIsIgnored(string $ifModifiedSince)
+    {
+        $mockClient = new MockHttpClient([
+            new MockResponse('cached', ['response_headers' => ['Last-Modified' => 'Wed, 21 Oct 2015 07:28:00 GMT', 'Cache-Control' => 'max-age=300']]),
+        ]);
+
+        $client = new CachingHttpClient($mockClient, $this->cacheAdapter);
+
+        $this->assertSame('cached', $client->request('GET', 'http://example.com/invalid-if-modified-since')->getContent());
+
+        $response = $client->request('GET', 'http://example.com/invalid-if-modified-since', [
+            'headers' => ['If-Modified-Since' => $ifModifiedSince],
+        ]);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('cached', $response->getContent());
+    }
+
+    public static function provideInvalidDates(): iterable
+    {
+        yield ['-1'];
+        yield ['3600'];
+    }
+
+    #[DataProvider('provideInvalidDateHeaders')]
+    public function testInvalidDateFallsBackToTheResponseTime(array $headers)
+    {
+        $previousTimezone = date_default_timezone_get();
+        date_default_timezone_set('America/New_York');
+
+        try {
+            $mockClient = new MockHttpClient([
+                new MockResponse('first', ['response_headers' => $headers]),
+                new MockResponse('second'),
+            ]);
+
+            $client = new CachingHttpClient($mockClient, $this->cacheAdapter);
+
+            $this->assertSame('first', $client->request('GET', 'http://example.com/invalid-date')->getContent());
+            $this->assertSame('first', $client->request('GET', 'http://example.com/invalid-date')->getContent());
+        } finally {
+            date_default_timezone_set($previousTimezone);
+        }
+    }
+
+    public static function provideInvalidDateHeaders(): iterable
+    {
+        yield [['Date' => '-1', 'Cache-Control' => 'max-age=600']];
+        yield [['Date' => '3600', 'Expires' => 'Thu, 01 Jan 2099 00:00:00 GMT']];
     }
 
     public function testPublicNonDefaultStatusCodeUsesHeuristicFreshness()
@@ -2162,6 +2524,88 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame('bar', $response->getContent());
     }
 
+    #[DataProvider('provideDiscardedResponses')]
+    public function testDiscardedResponseIsNotCached(\Closure $discard)
+    {
+        $mockClient = new MockHttpClient([
+            new MockResponse(['foo', 'bar'], ['http_code' => 200, 'response_headers' => ['Cache-Control' => 'max-age=300']]),
+            new MockResponse(['foo', 'bar'], ['http_code' => 200, 'response_headers' => ['Cache-Control' => 'max-age=300']]),
+        ]);
+
+        $client = new CachingHttpClient($mockClient, $this->cacheAdapter);
+
+        $response = $client->request('GET', 'http://example.com/discarded');
+        $this->assertSame(200, $response->getStatusCode());
+        $discard($response);
+        unset($response);
+
+        $response = $client->request('GET', 'http://example.com/discarded');
+        $this->assertSame('foobar', $response->getContent());
+        $this->assertSame(2, $mockClient->getRequestsCount());
+
+        $response = $client->request('GET', 'http://example.com/discarded');
+        $this->assertSame('foobar', $response->getContent());
+        $this->assertSame(2, $mockClient->getRequestsCount());
+    }
+
+    public static function provideDiscardedResponses(): iterable
+    {
+        yield 'canceled' => [static fn (ResponseInterface $response) => $response->cancel()];
+        yield 'destructed' => [static fn (ResponseInterface $response) => null];
+    }
+
+    #[DataProvider('provideDiscardedResponsesWithoutContent')]
+    public function testDiscardedResponseWithoutContentIsCached(string $method, int $statusCode, array $headers)
+    {
+        $mockClient = new MockHttpClient([
+            new MockResponse('', ['http_code' => $statusCode, 'response_headers' => ['Cache-Control' => 'max-age=300'] + $headers]),
+            new MockResponse('', ['http_code' => $statusCode, 'response_headers' => ['Cache-Control' => 'max-age=300'] + $headers]),
+        ]);
+
+        $client = new CachingHttpClient($mockClient, $this->cacheAdapter);
+
+        $response = $client->request($method, 'http://example.com/discarded');
+        $this->assertSame($statusCode, $response->getStatusCode());
+        unset($response);
+
+        $response = $client->request($method, 'http://example.com/discarded');
+        $this->assertSame($statusCode, $response->getStatusCode());
+        $this->assertSame('', $response->getContent());
+        $this->assertSame(1, $mockClient->getRequestsCount());
+    }
+
+    public static function provideDiscardedResponsesWithoutContent(): iterable
+    {
+        yield 'HEAD' => ['HEAD', 200, ['Content-Length' => '3']];
+        yield '204' => ['GET', 204, []];
+        yield 'Content-Length: 0' => ['GET', 200, ['Content-Length' => '0']];
+    }
+
+    public function testResponseCanceledByDecoratedClientIsNotCached()
+    {
+        $mockClient = new MockHttpClient([
+            new MockResponse(['foo', 'bar'], ['http_code' => 200, 'response_headers' => ['Cache-Control' => 'max-age=300']]),
+            new MockResponse(['foo', 'bar'], ['http_code' => 200, 'response_headers' => ['Cache-Control' => 'max-age=300']]),
+        ]);
+
+        $decoratedClient = new class($mockClient) implements HttpClientInterface {
+            use AsyncDecoratorTrait;
+
+            public function request(string $method, string $url, array $options = []): ResponseInterface
+            {
+                return new AsyncResponse($this->client, $method, $url, $options, static function (ChunkInterface $chunk, AsyncContext $context): \Generator {
+                    yield 'bar' === $chunk->getContent() ? $context->cancel() : $chunk;
+                });
+            }
+        };
+
+        $client = new CachingHttpClient($decoratedClient, $this->cacheAdapter);
+
+        $this->assertSame('foo', $client->request('GET', 'http://example.com/canceled')->getContent());
+        $this->assertSame('foo', $client->request('GET', 'http://example.com/canceled')->getContent());
+        $this->assertSame(2, $mockClient->getRequestsCount());
+    }
+
     public function testExcludedHeadersAreNotCached()
     {
         $client = $this->buildClient([
@@ -2391,6 +2835,140 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame('response for fr', $response->getContent());
     }
 
+    #[DataProvider('provideOptionsThatAffectCacheKey')]
+    public function testWithOptionsAffectsCacheKey(array $aliceOptions, array $bobOptions)
+    {
+        $mockClient = new MockHttpClient([
+            new MockResponse('response for alice', ['response_headers' => ['Cache-Control' => 'max-age=300']]),
+            new MockResponse('response for bob', ['response_headers' => ['Cache-Control' => 'max-age=300']]),
+            new MockResponse('response for anonymous', ['response_headers' => ['Cache-Control' => 'max-age=300']]),
+        ]);
+
+        $client = new CachingHttpClient($mockClient, $this->cacheAdapter, sharedCache: false);
+        $alice = $client->withOptions($aliceOptions);
+
+        $this->assertSame('response for alice', $alice->request('GET', 'http://example.com/foo-bar')->getContent());
+        $this->assertSame('response for bob', $client->withOptions($bobOptions)->request('GET', 'http://example.com/foo-bar')->getContent());
+        $this->assertSame('response for anonymous', $client->request('GET', 'http://example.com/foo-bar')->getContent());
+        $this->assertSame('response for alice', $alice->request('GET', 'http://example.com/foo-bar')->getContent());
+    }
+
+    public static function provideOptionsThatAffectCacheKey(): iterable
+    {
+        yield 'auth_bearer' => [['auth_bearer' => 'alice'], ['auth_bearer' => 'bob']];
+        yield 'auth_basic' => [['auth_basic' => 'alice:secret'], ['auth_basic' => ['bob', 'secret']]];
+        yield 'Authorization header' => [['headers' => ['Authorization' => 'Bearer alice']], ['headers' => ['Authorization' => 'Bearer bob']]];
+        yield 'Cookie header' => [['headers' => ['Cookie' => 'session=alice']], ['headers' => ['Cookie' => 'session=bob']]];
+        yield 'Accept-Language header' => [['headers' => ['Accept-Language' => 'fr']], ['headers' => ['Accept-Language' => 'de']]];
+        yield 'auth_ntlm' => [['auth_ntlm' => 'alice:secret'], ['auth_ntlm' => ['bob', 'secret']]];
+        yield 'local_cert' => [['local_cert' => '/path/to/alice.pem'], ['local_cert' => '/path/to/bob.pem']];
+        yield 'local_pk' => [['local_cert' => '/path/to/cert.pem', 'local_pk' => '/path/to/alice.key'], ['local_cert' => '/path/to/cert.pem', 'local_pk' => '/path/to/bob.key']];
+        yield 'proxy' => [['proxy' => 'http://alice:secret@proxy.example.com:3128'], ['proxy' => 'http://bob:secret@proxy.example.com:3128']];
+    }
+
+    #[DataProvider('provideCredentials')]
+    public function testASharedCacheDoesntStoreAResponseFromRequestWithAuthorizationFromWithOptions(array $options)
+    {
+        $mockClient = new MockHttpClient([
+            new MockResponse('foo', ['response_headers' => ['Cache-Control' => 'max-age=300']]),
+            new MockResponse('bar'),
+        ]);
+
+        $client = (new CachingHttpClient($mockClient, $this->cacheAdapter))->withOptions($options);
+
+        $this->assertSame('foo', $client->request('GET', 'http://example.com/foo-bar')->getContent());
+        $this->assertSame('bar', $client->request('GET', 'http://example.com/foo-bar')->getContent());
+    }
+
+    public static function provideCredentials(): iterable
+    {
+        yield 'auth_bearer' => [['auth_bearer' => 'foo']];
+        yield 'auth_basic' => [['auth_basic' => 'foo:bar']];
+        yield 'Authorization header' => [['headers' => ['Authorization' => 'Bearer foo']]];
+        yield 'auth_ntlm' => [['auth_ntlm' => 'foo:bar']];
+    }
+
+    public function testOptionsFromWithOptionsReachTheDecoratedClient()
+    {
+        $requestOptions = null;
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestOptions) {
+            $requestOptions = $options;
+
+            return new MockResponse();
+        });
+
+        $client = (new CachingHttpClient($mockClient, $this->cacheAdapter))->withOptions([
+            'max_redirects' => 0,
+            'timeout' => 1.5,
+            'proxy' => 'http://proxy.example.com:3128',
+            'peer_fingerprint' => ['pin-sha256' => ['AAAA']],
+            'json' => ['foo' => 'bar'],
+        ]);
+        $client->request('POST', 'http://example.com/foo-bar')->getContent();
+
+        $this->assertSame(0, $requestOptions['max_redirects']);
+        $this->assertSame(1.5, $requestOptions['timeout']);
+        $this->assertSame('http://proxy.example.com:3128', $requestOptions['proxy']);
+        $this->assertSame(['pin-sha256' => ['AAAA']], $requestOptions['peer_fingerprint']);
+        $this->assertSame('{"foo":"bar"}', $requestOptions['body']);
+    }
+
+    public function testBypassCacheWhenBodyComesFromWithOptions()
+    {
+        $mockClient = new MockHttpClient([
+            new MockResponse('first response', ['response_headers' => ['Cache-Control' => 'max-age=300']]),
+            new MockResponse('second response'),
+        ]);
+
+        $client = (new CachingHttpClient($mockClient, $this->cacheAdapter))->withOptions(['json' => ['foo' => 'bar']]);
+
+        $this->assertSame('first response', $client->request('GET', 'http://example.com/foo-bar')->getContent());
+        $this->assertSame('second response', $client->request('GET', 'http://example.com/foo-bar')->getContent());
+    }
+
+    public function testWithOptionsForwardsTheOptionsOfDecoratedClients()
+    {
+        $requestCount = 0;
+        $mockClient = new MockHttpClient(static function () use (&$requestCount) {
+            return new MockResponse('', ['http_code' => 3 > ++$requestCount ? 500 : 200]);
+        });
+
+        $client = new CachingHttpClient(new RetryableHttpClient($mockClient, new GenericRetryStrategy([500], 0), 2), $this->cacheAdapter);
+        $client = $client->withOptions(['max_retries' => 1, 'base_uri' => ['http://example.com/', 'http://example.org/']]);
+
+        $this->assertSame(500, $client->request('GET', 'http://example.com/foo-bar')->getStatusCode());
+        $this->assertSame(2, $requestCount);
+    }
+
+    public function testRelativeUrlsAreForwardedResolvedAgainstTheBaseUri()
+    {
+        $mockClient = new MockHttpClient(static fn (string $method, string $url) => new MockResponse('fetched from '.$url, [
+            'response_headers' => ['Cache-Control' => 'max-age=300'],
+        ]), 'https://a.example.com/');
+
+        $client = new CachingHttpClient($mockClient, $this->cacheAdapter, ['base_uri' => 'https://b.example.com/api/']);
+
+        $this->assertSame('fetched from https://b.example.com/api/foo', $client->request('GET', 'foo')->getContent());
+        $this->assertSame('fetched from https://c.example.com/bar', $client->request('GET', 'bar', ['base_uri' => 'https://c.example.com/'])->getContent());
+        $this->assertSame('fetched from https://a.example.com/foo', $client->request('GET', 'https://a.example.com/foo')->getContent());
+
+        $response = $client->request('GET', 'https://b.example.com/api/foo');
+        $this->assertSame('fetched from https://b.example.com/api/foo', $response->getContent());
+        $this->assertSame('https://b.example.com/api/foo', $response->getInfo('url'));
+    }
+
+    public function testRelativeUrlsArentResolvedAgainstABaseUriReplacedByBaseUrisForRetries()
+    {
+        $mockClient = new MockHttpClient(static fn (string $method, string $url) => new MockResponse('fetched from '.$url));
+        $client = new CachingHttpClient(new RetryableHttpClient($mockClient), $this->cacheAdapter, ['base_uri' => 'https://a.example.com/']);
+        $client = $client->withOptions(['base_uri' => ['https://b.example.com/', 'https://c.example.com/']]);
+
+        $this->assertSame('fetched from https://b.example.com/foo', $client->request('GET', 'https://b.example.com/foo')->getContent());
+
+        $this->expectException(InvalidArgumentException::class);
+        $client->request('GET', 'foo');
+    }
+
     public function testETagRevalidationWithTraceableClient()
     {
         $mockClient = new MockHttpClient([
@@ -2438,6 +3016,31 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame('', $response->getContent(false));
     }
 
+    #[DataProvider('provideClearedCredentials')]
+    public function testClearedCredentialsAreNotAddedBackByTheDecoratedClient(array $defaultOptions, array $options)
+    {
+        $requests = [];
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null];
+
+            return new MockResponse();
+        });
+
+        $client = new CachingHttpClient($mockClient->withOptions($defaultOptions), $this->cacheAdapter);
+        $client->request('GET', 'http://example.com/foo-bar', $options)->getContent();
+        $client->request('GET', 'http://example.com/foo-bar', $options + ['extra' => ['no_cache' => true]])->getContent();
+
+        $this->assertSame([[null, null], [null, null]], $requests);
+    }
+
+    public static function provideClearedCredentials(): iterable
+    {
+        yield 'auth_basic' => [['auth_basic' => 'foo:bar'], ['auth_basic' => null]];
+        yield 'auth_bearer' => [['auth_bearer' => 'foo'], ['auth_bearer' => null]];
+        yield 'Authorization header' => [['headers' => ['Authorization' => 'Bearer foo']], ['headers' => ['Authorization' => []]]];
+        yield 'Cookie header' => [['headers' => ['Cookie' => 'a=b']], ['headers' => ['Cookie' => []]]];
+    }
+
     public function testConditional304FromUserHeadersIsPassedThroughAndFreshensCacheWhenValidatorsMatch()
     {
         $requestCount = 0;
@@ -2469,6 +3072,71 @@ class CachingHttpClientTest extends TestCase
         $response = $client->request('GET', 'http://example.com/matching-user-conditional-304');
         $this->assertSame('cached', $response->getContent());
         $this->assertSame(2, $requestCount);
+    }
+
+    #[DataProvider('provideRevalidationValidators')]
+    public function testConditional304ExtendsTheLifetimeOfCachedChunks(array $options, int $status)
+    {
+        $mockClient = new MockHttpClient([
+            new MockResponse(['first ', 'second'], ['response_headers' => ['ETag' => '"abc"', 'Cache-Control' => 'max-age=1']]),
+            new MockResponse('', ['http_code' => 304, 'response_headers' => ['ETag' => '"abc"', 'Cache-Control' => 'max-age=60']]),
+        ]);
+        $client = new CachingHttpClient($mockClient, $this->cacheAdapter, [], true, 3);
+        $url = 'https://example.com/resource';
+
+        $this->assertSame('first second', $client->request('GET', $url)->getContent());
+
+        sleep(2);
+        $this->assertSame($status, $client->request('GET', $url, $options)->getStatusCode());
+
+        sleep(2);
+        $this->assertSame('first second', $client->request('GET', $url)->getContent());
+    }
+
+    public static function provideRevalidationValidators(): iterable
+    {
+        yield 'cache validators' => [[], 200];
+        yield 'request validators' => [['headers' => ['If-None-Match' => '"abc"']], 304];
+    }
+
+    public function testConditional304DoesNotExtendTheLifetimeOfCachedChunksOfAnUncacheableResponse()
+    {
+        $items = new ArrayAdapter(0, false);
+        $mockClient = new MockHttpClient([
+            new MockResponse('body', ['response_headers' => ['ETag' => '"abc"', 'Cache-Control' => 'max-age=1']]),
+            new MockResponse('', ['http_code' => 304, 'response_headers' => ['ETag' => '"abc"', 'Cache-Control' => 'no-store']]),
+        ]);
+        $client = new CachingHttpClient($mockClient, new TagAwareAdapter($items), [], true, 3);
+        $url = 'https://example.com/resource';
+
+        $this->assertSame('body', $client->request('GET', $url)->getContent());
+        [$chunkKey] = self::getCachedChunkKeys($items, 'body');
+
+        sleep(2);
+        $this->assertSame(304, $client->request('GET', $url, ['headers' => ['If-None-Match' => '"abc"']])->getStatusCode());
+
+        sleep(2);
+        $this->assertFalse($items->hasItem($chunkKey));
+    }
+
+    #[DataProvider('provideRevalidationValidators')]
+    public function testConditional304KeepsTheTagsOfCachedChunks(array $options, int $status)
+    {
+        $items = new ArrayAdapter(0, false);
+        $mockClient = new MockHttpClient([
+            new MockResponse('body', ['response_headers' => ['ETag' => '"abc"', 'Cache-Control' => 'max-age=0']]),
+            new MockResponse('', ['http_code' => 304, 'response_headers' => ['ETag' => '"abc"', 'Cache-Control' => 'max-age=60']]),
+            new MockResponse('created', ['http_code' => 201]),
+        ]);
+        $client = new CachingHttpClient($mockClient, $cache = new TagAwareAdapter($items));
+        $url = 'https://example.com/resource';
+
+        $this->assertSame('body', $client->request('GET', $url)->getContent());
+        [$chunkKey] = self::getCachedChunkKeys($items, 'body');
+        $this->assertSame($status, $client->request('GET', $url, $options)->getStatusCode());
+        $this->assertSame(201, $client->request('POST', $url, ['body' => 'data'])->getStatusCode());
+
+        $this->assertFalse($cache->hasItem($chunkKey));
     }
 
     public function testConditional304FromCacheRevalidationIsPassedThroughWhenResponseValidatorsDoNotMatch()
@@ -2628,14 +3296,14 @@ class CachingHttpClientTest extends TestCase
 
         $client = new TraceableHttpClient(new CachingHttpClient(new NativeHttpClient(), $this->cacheAdapter));
 
-        $response = $client->request('GET', 'http://localhost:8057/304/etag');
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/304/etag');
         $this->assertSame(200, $response->getStatusCode());
         if (!$body = $response->getContent()) {
             $this->markTestSkipped('Legacy symfony/http-client-contracts in use');
         }
 
         // the server returns 304 when If-None-Match matches
-        $response = $client->request('GET', 'http://localhost:8057/304/etag');
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/304/etag');
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame($body, $response->getContent());
     }
@@ -2792,5 +3460,17 @@ class CachingHttpClientTest extends TestCase
         $client->reset(true);
 
         $this->assertSame([[]], $inner->resets);
+    }
+
+    private static function deleteCachedChunk(ArrayAdapter $items, string $content): void
+    {
+        $keys = self::getCachedChunkKeys($items, $content);
+        self::assertCount(1, $keys);
+        self::assertTrue($items->deleteItem($keys[0]));
+    }
+
+    private static function getCachedChunkKeys(ArrayAdapter $items, string $content): array
+    {
+        return array_keys(array_filter($items->getValues(), static fn ($value) => $content === (($value['value'] ?? $value)['content'] ?? null)));
     }
 }

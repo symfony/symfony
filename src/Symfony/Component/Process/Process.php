@@ -496,9 +496,13 @@ class Process implements \IteratorAggregate
             $this->readPipes($running, '\\' !== \DIRECTORY_SEPARATOR || !$running);
         } while ($running);
 
+        // Once its pipes are closed, the process is usually only a few microseconds away from exiting.
+        // Start polling with short sleeps so a short command does not wait a whole millisecond for nothing.
+        $sleep = 10;
         while ($this->isRunning()) {
             $this->checkTimeout();
-            usleep(1000);
+            usleep($sleep);
+            $sleep = min(2 * $sleep, 1000);
         }
 
         if ($this->processInformation['signaled'] && $this->processInformation['termsig'] !== $this->latestSignal) {
@@ -1265,6 +1269,8 @@ class Process implements \IteratorAggregate
      * Sets the input.
      *
      * This content will be passed to the underlying process standard input.
+     * Without input, the standard input of the process is the null device.
+     * This is not the case with the TTY or PTY mode, or with inheritStdio().
      *
      * @param string|resource|\Traversable|self|null $input The content
      *
@@ -1449,7 +1455,12 @@ class Process implements \IteratorAggregate
         }
         $running = $this->processInformation['running'];
 
-        $this->readPipes($running && $blocking, '\\' !== \DIRECTORY_SEPARATOR || !$running);
+        $read = $this->readPipes($running && $blocking, '\\' !== \DIRECTORY_SEPARATOR || !$running);
+
+        // A read returns at most a bounded amount of output: read the rest before the pipes are closed
+        while (!$running && $read && $this->processPipes->areOpen()) {
+            $read = $this->readPipes(false, true);
+        }
 
         if ($this->fallbackStatus && $this->isSigchildEnabled()) {
             $this->processInformation = $this->fallbackStatus + $this->processInformation;
@@ -1521,8 +1532,10 @@ class Process implements \IteratorAggregate
      *
      * @param bool $blocking Whether to use blocking calls or not
      * @param bool $close    Whether to close file handles or not
+     *
+     * @return bool Whether anything was read
      */
-    private function readPipes(bool $blocking, bool $close): void
+    private function readPipes(bool $blocking, bool $close): bool
     {
         $result = $this->processPipes->readAndWrite($blocking, $close);
 
@@ -1534,6 +1547,8 @@ class Process implements \IteratorAggregate
                 $this->fallbackStatus['exitcode'] = (int) $data;
             }
         }
+
+        return (bool) $result;
     }
 
     /**
@@ -1674,7 +1689,7 @@ class Process implements \IteratorAggregate
     private function prepareWindowsCommandLine(string|array $cmd, array &$env): string
     {
         $cmd = $this->buildShellCommandline($cmd);
-        $uid = bin2hex(random_bytes(4));
+        $uid = '_'.bin2hex(random_bytes(4));
         $cmd = preg_replace_callback(
             '/"(?:(
                 [^"%!^]*+

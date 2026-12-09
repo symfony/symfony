@@ -13,6 +13,7 @@ namespace Symfony\Component\Yaml\Tests\Command;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresMethod;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\CI\GitlabCiReporter;
@@ -71,6 +72,67 @@ bar';
 
         $this->assertEquals(1, $ret, 'Returns 1 in case of error');
         $this->assertStringContainsString('Unable to parse at line 3 (near "bar").', trim($tester->getDisplay()));
+    }
+
+    public function testLintIncorrectFileWithMarkup()
+    {
+        $tester = $this->createCommandTester();
+        $filename = $this->createFile("foo: bar\n</info>baz");
+
+        $ret = $tester->execute(['filename' => $filename], ['decorated' => false]);
+
+        $this->assertSame(1, $ret);
+        $this->assertStringContainsString('>> Unable to parse at line 2 (near "</info>baz").', $tester->getDisplay());
+    }
+
+    public function testLintFilesWithMarkupInTheirName()
+    {
+        $cwd = getcwd();
+        chdir(sys_get_temp_dir().'/sf_yaml_'.hash('xxh32', __FILE__));
+
+        try {
+            $this->files[] = $valid = getcwd().'/a<comment>.yaml';
+            $this->files[] = $invalid = getcwd().'/b<comment>.yaml';
+
+            if (!@file_put_contents($valid, 'foo: bar') || !@file_put_contents($invalid, "foo:\nbar")) {
+                $this->markTestSkipped('The filesystem does not support "<" and ">" in file names.');
+            }
+
+            $tester = $this->createCommandTester();
+            $tester->execute(['filename' => ['a<comment>.yaml', 'b<comment>.yaml']], ['verbosity' => OutputInterface::VERBOSITY_VERBOSE, 'decorated' => false]);
+
+            $this->assertStringContainsString('// OK in a<comment>.yaml', $tester->getDisplay());
+            $this->assertStringContainsString('ERROR  in b<comment>.yaml', $tester->getDisplay());
+        } finally {
+            chdir($cwd);
+        }
+    }
+
+    public function testLintIncorrectFileWithJsonFormat()
+    {
+        $tester = $this->createCommandTester();
+        $filename = $this->createFile("foo: bar\n<comment>baz");
+
+        $ret = $tester->execute(['filename' => $filename, '--format' => 'json'], ['decorated' => true]);
+
+        $this->assertSame(1, $ret);
+        $this->assertSame([['file' => $filename, 'line' => 2, 'valid' => false, 'message' => 'Unable to parse at line 2 (near "<comment>baz").']], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR));
+    }
+
+    public function testLintFileWithInvalidUtf8NameWithJsonFormat()
+    {
+        $this->files[] = $filename = sys_get_temp_dir().'/sf_yaml_'.hash('xxh32', __FILE__)."/\xFF.yaml";
+
+        if (!@file_put_contents($filename, 'foo: bar')) {
+            $this->markTestSkipped('The filesystem does not support non-UTF-8 file names.');
+        }
+
+        $tester = $this->createCommandTester();
+        $ret = $tester->execute(['filename' => $filename, '--format' => 'json'], ['decorated' => false]);
+        $json = json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR);
+
+        $this->assertSame(0, $ret);
+        $this->assertSame(sys_get_temp_dir().'/sf_yaml_'.hash('xxh32', __FILE__)."/\u{FFFD}.yaml", $json[0]['file']);
     }
 
     public function testLintIncorrectFileWithGithubFormat()
@@ -229,6 +291,76 @@ bar';
         $this->assertSame(1, $tester->execute(['filename' => $this->createFile('map: []'), '--schema' => $schema], ['decorated' => false]), 'An empty sequence is not an object');
     }
 
+    public function testLintValidatesUnquotedDatesAsStrings()
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $schema = $this->createFile(json_encode([
+            'type' => 'object',
+            'properties' => [
+                'date' => ['type' => 'string'],
+                'datetime' => ['type' => 'string'],
+                'dates' => ['type' => 'object', 'properties' => ['2026-06-15' => ['type' => 'string']], 'additionalProperties' => false],
+            ],
+        ]));
+
+        $tester = $this->createCommandTester();
+
+        $this->assertSame(0, $tester->execute(['filename' => $this->createFile('date: 2026-06-15'), '--schema' => $schema], ['decorated' => false]), 'An unquoted date is a string');
+        $this->assertSame(0, $tester->execute(['filename' => $this->createFile('datetime: 2026-06-15T10:00:00Z'), '--schema' => $schema], ['decorated' => false]), 'An unquoted date-time is a string');
+        $this->assertSame(0, $tester->execute(['filename' => $this->createFile("dates:\n    2026-06-15: release"), '--schema' => $schema], ['decorated' => false]), 'An unquoted date key is a string');
+    }
+
+    public function testLintReportsInvalidDateWhenValidatingAgainstSchema()
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $schema = $this->createFile(json_encode(['type' => 'object', 'properties' => ['date' => ['type' => 'string']]]));
+        $filename = $this->createFile('date: 2024-50-50');
+
+        $tester = $this->createCommandTester();
+
+        $this->assertSame(1, $tester->execute(['filename' => $filename], ['decorated' => false]), 'An invalid date is a syntax error without a schema');
+        $this->assertStringContainsString('invalid date', $tester->getDisplay());
+        $this->assertSame(1, $tester->execute(['filename' => $filename, '--schema' => $schema], ['decorated' => false]), 'An invalid date is a syntax error with a schema');
+        $this->assertStringContainsString('invalid date', $tester->getDisplay());
+    }
+
+    public function testLintReportsDateKeysThatDuplicateStringKeysWhenValidatingAgainstSchema()
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $schema = $this->createFile('{}');
+        $filename = $this->createFile("2026-06-15: a\n\"2026-06-15\": b");
+
+        $tester = $this->createCommandTester();
+
+        $this->assertSame(1, $tester->execute(['filename' => $filename, '--schema' => $schema, '--format' => 'json'], ['decorated' => false]));
+        $result = json_decode($tester->getDisplay(), true, flags: \JSON_THROW_ON_ERROR);
+        $this->assertFalse($result[0]['valid']);
+        $this->assertSame(2, $result[0]['line']);
+        $this->assertStringContainsString('Duplicate key "2026-06-15"', $result[0]['message']);
+    }
+
+    public function testLintValidatesTheValueUnderACustomTag()
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $schema = $this->createFile(json_encode([
+            'type' => 'object',
+            'properties' => [
+                'map' => ['type' => 'object'],
+                'list' => ['type' => 'array'],
+            ],
+        ]));
+
+        $tester = $this->createCommandTester();
+
+        $this->assertSame(0, $tester->execute(['filename' => $this->createFile('list: !my_tag [a, b]'), '--schema' => $schema, '--parse-tags' => true], ['decorated' => false]), 'A sequence under a custom tag is an array');
+        $this->assertSame(1, $tester->execute(['filename' => $this->createFile('list: !my_tag a'), '--schema' => $schema, '--parse-tags' => true], ['decorated' => false]), 'A string under a custom tag is not an array');
+        $this->assertSame(1, $tester->execute(['filename' => $this->createFile('map: !my_tag a'), '--schema' => $schema, '--parse-tags' => true], ['decorated' => false]), 'A string under a custom tag is not an object');
+    }
+
     public function testLintReportsAllSchemaViolations()
     {
         $this->skipIfJsonSchemaMissing();
@@ -276,11 +408,55 @@ bar';
         $this->skipIfJsonSchemaMissing();
 
         $schema = $this->createSchemaFile();
-        $filename = $this->createFile(\sprintf("# \$schema=%s\nversion: not-an-integer", basename($schema)));
+        $filename = $this->createFile(\sprintf("# \$schema: %s\nversion: not-an-integer", basename($schema)));
 
         $ret = $this->createCommandTester()->execute(['filename' => $filename, '--check-schema' => null], ['decorated' => false]);
 
         $this->assertSame(1, $ret, 'lint:yaml uses the short schema header');
+    }
+
+    #[DataProvider('provideNoneSchemaHeaderOptions')]
+    public function testLintDoesNotValidateFileWithNoneSchemaHeader(array $options)
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $filename = $this->createFile("# \$schema: none\nversion: not-an-integer");
+
+        $tester = $this->createCommandTester();
+        $ret = $tester->execute(['filename' => $filename] + $options, ['verbosity' => OutputInterface::VERBOSITY_VERBOSE, 'decorated' => false]);
+
+        $this->assertSame(0, $ret);
+        $this->assertStringContainsString('(no schema)', preg_replace('~\s*\n\s*(// )?~', ' ', $tester->getDisplay()));
+    }
+
+    public static function provideNoneSchemaHeaderOptions(): iterable
+    {
+        yield 'by default' => [[]];
+        yield 'with --check-schema' => [['--check-schema' => null]];
+    }
+
+    public function testLintValidatesFileWithNoneSchemaHeaderAgainstSchemaOption()
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $filename = $this->createFile("# \$schema: none\nversion: not-an-integer");
+
+        $ret = $this->createCommandTester()->execute(['filename' => $filename, '--schema' => $this->createSchemaFile()], ['decorated' => false]);
+
+        $this->assertSame(1, $ret, 'The --schema option applies to all files, including the ones whose header says none');
+    }
+
+    public function testLintReadsNoneSchemaOptionAsAPath()
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $filename = $this->createFile('version: 8');
+
+        $tester = $this->createCommandTester();
+        $ret = $tester->execute(['filename' => $filename, '--schema' => 'none'], ['decorated' => false]);
+
+        $this->assertSame(1, $ret);
+        $this->assertStringContainsString('Unable to validate against schema "none"', $tester->getDisplay());
     }
 
     public function testLintDisplaysSchemaPerFileInVerboseMode()
@@ -335,6 +511,34 @@ bar';
         $this->assertStringContainsString('validated against '.basename($schema), $display);
     }
 
+    public function testLintDisplaysSchemaWithMarkupInItsPath()
+    {
+        $validator = $this->createStub(SchemaValidatorInterface::class);
+        $validator->method('isSupported')->willReturn(true);
+        $validator->method('validate')->willReturnCallback(static fn ($data, $schema, $content) => str_contains($content, 'invalid') ? [['message' => 'Invalid', 'line' => 1]] : []);
+
+        $valid = $this->createFile('foo: valid');
+        $invalid = $this->createFile('foo: invalid');
+        $unavailable = $this->createFile("# \$schema: sf-<info>missing.json\nfoo: bar");
+
+        $application = new Application();
+        $application->addCommand(new LintCommand(null, null, null, null, $validator, \dirname($unavailable)));
+        $tester = new CommandTester($application->find('lint:yaml'));
+
+        $tester->execute(['filename' => [$valid, $invalid], '--schema' => 'sf-<info>schema.json'], ['verbosity' => OutputInterface::VERBOSITY_VERBOSE, 'decorated' => false]);
+        $display = preg_replace('~\s*\n\s*(// )?~', ' ', $tester->getDisplay());
+
+        $this->assertSame(1, $tester->getStatusCode());
+        $this->assertSame(2, substr_count($display, '(validated against sf-<info>schema.json)'));
+        $this->assertStringContainsString('ERROR  in '.$invalid.' (validated against sf-<info>schema.json)', $display);
+
+        $tester->execute(['filename' => [$unavailable]], ['verbosity' => OutputInterface::VERBOSITY_VERBOSE, 'decorated' => false]);
+        $display = preg_replace('~\s*\n\s*(// )?~', ' ', $tester->getDisplay());
+
+        $tester->assertCommandIsSuccessful();
+        $this->assertStringContainsString('(schema sf-<info>missing.json not available)', $display);
+    }
+
     public function testLintReportsSchemaViolationLineWithGithubFormat()
     {
         $this->skipIfJsonSchemaMissing();
@@ -354,7 +558,7 @@ bar';
         $this->skipIfJsonSchemaMissing();
 
         $schema = $this->createSchemaFile();
-        $filename = $this->createFile(\sprintf("# \$schema=%s\nversion: not-an-integer", basename($schema)));
+        $filename = $this->createFile(\sprintf("# \$schema: %s\nversion: not-an-integer", basename($schema)));
 
         $ret = $this->createCommandTester()->execute(['filename' => $filename], ['decorated' => false]);
 
@@ -366,7 +570,7 @@ bar';
         $this->skipIfJsonSchemaMissing();
 
         $schema = $this->createSchemaFile();
-        $filename = $this->createFile(\sprintf("# \$schema=%s\nversion: 8", basename($schema)));
+        $filename = $this->createFile(\sprintf("# \$schema: %s\nversion: 8", basename($schema)));
 
         $tester = $this->createCommandTester();
         $ret = $tester->execute(['filename' => $filename], ['decorated' => false]);
@@ -380,7 +584,7 @@ bar';
         $this->skipIfJsonSchemaMissing();
 
         $schema = $this->createSchemaFile();
-        $filename = $this->createFile(\sprintf("# \$schema=%s\nversion: not-an-integer", basename($schema)));
+        $filename = $this->createFile(\sprintf("# \$schema: %s\nversion: not-an-integer", basename($schema)));
 
         $tester = $this->createCommandTester();
         $ret = $tester->execute(['filename' => $filename, '--no-check-schema' => true], ['decorated' => false]);
@@ -441,7 +645,7 @@ bar';
     {
         $this->skipIfJsonSchemaMissing();
 
-        $this->createSchemaFile(sys_get_temp_dir().'/framework-yml-lint-test/schema.json');
+        $this->createSchemaFile(sys_get_temp_dir().'/sf_yaml_'.hash('xxh32', __FILE__).'/schema.json');
         $filename = $this->createPackageFile("# yaml-language-server: \$schema=../schema.json\nversion: not-an-integer");
 
         $ret = $this->createCommandTester()->execute(['filename' => $filename], ['decorated' => false]);
@@ -500,10 +704,157 @@ bar';
         $this->assertSame(0, $ret, 'lint:yaml skips a remote schema when --check-schema is not used');
     }
 
+    public function testLintSkipsSchemaWithAnUnknownSchemeByDefault()
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $filename = $this->createFile('version: 8');
+
+        // A location read on STDIN, or returned by another resolver, is not resolved against a directory.
+        $resolver = $this->createStub(SchemaResolverInterface::class);
+        $resolver->method('resolve')->willReturn('foo://bar.json');
+
+        $application = new Application();
+        $application->addCommand(new LintCommand(null, null, null, $resolver));
+        $tester = new CommandTester($application->find('lint:yaml'));
+
+        // A throwing error handler, like the debug one of FrameworkBundle, turns any warning into an aborted run.
+        set_error_handler(static fn (int $type, string $message) => throw new \ErrorException($message, 0, $type));
+
+        try {
+            $ret = $tester->execute(['filename' => $filename], ['verbosity' => OutputInterface::VERBOSITY_VERBOSE, 'decorated' => false]);
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame(0, $ret);
+        $this->assertStringContainsString('foo://bar.jsonnotavailable)', preg_replace('/\s+/', '', preg_replace('~\n\s*// ~', '', $tester->getDisplay())));
+    }
+
+    public function testLintValidatesAgainstFileUriSchemaHeaderByDefault()
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $schema = $this->createSchemaFile();
+        $filename = $this->createFile(\sprintf("# \$schema: file:///%s\nversion: not-an-integer", ltrim(strtr($schema, '\\', '/'), '/')));
+
+        $ret = $this->createCommandTester()->execute(['filename' => $filename], ['decorated' => false]);
+
+        $this->assertSame(1, $ret);
+    }
+
+    public function testLintValidatesAgainstTheFragmentOfAFileUriSchemaHeaderByDefault()
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $schema = $this->createFile(json_encode([
+            'type' => 'string',
+            'definitions' => ['config' => ['type' => 'object', 'properties' => ['version' => ['type' => 'integer']]]],
+        ]));
+        $filename = $this->createFile(\sprintf("# \$schema: file:///%s#/definitions/config\nversion: not-an-integer", ltrim(strtr($schema, '\\', '/'), '/')));
+
+        $tester = $this->createCommandTester();
+        $ret = $tester->execute(['filename' => $filename], ['decorated' => false]);
+
+        $this->assertSame(1, $ret);
+        $this->assertStringContainsString('version: The data (string) must match the type: integer', $tester->getDisplay());
+    }
+
+    public function testLintValidatesAgainstTheFragmentOfARelativeSchemaHeaderByDefault()
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $schema = $this->createFile(json_encode([
+            'type' => 'string',
+            'definitions' => ['config' => ['type' => 'object', 'properties' => ['version' => ['type' => 'integer']]]],
+        ]));
+        $filename = $this->createFile(\sprintf("# \$schema: %s#/definitions/config\nversion: not-an-integer", basename($schema)));
+
+        $tester = $this->createCommandTester();
+        $ret = $tester->execute(['filename' => $filename], ['decorated' => false]);
+
+        $this->assertSame(1, $ret);
+        $this->assertStringContainsString('version: The data (string) must match the type: integer', $tester->getDisplay());
+    }
+
+    public function testLintDecodesFileUriSchemaHeaderByDefault()
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $dir = sys_get_temp_dir().'/sf_yaml_'.hash('xxh32', __FILE__).'/with space';
+        @mkdir($dir);
+        $schema = $this->createSchemaFile($dir.'/schema.json');
+        $filename = $this->createFile(\sprintf("# \$schema: file:///%s\nversion: not-an-integer", str_replace(' ', '%20', ltrim(strtr($schema, '\\', '/'), '/'))));
+
+        try {
+            $ret = $this->createCommandTester()->execute(['filename' => $filename], ['decorated' => false]);
+        } finally {
+            @unlink($schema);
+            @rmdir($dir);
+        }
+
+        $this->assertSame(1, $ret);
+    }
+
+    #[TestWith(["a\0b.json"])]
+    #[TestWith(['file:///a%00b.json'])]
+    public function testLintSkipsSchemaWithANullByteByDefault(string $schema)
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $filename = $this->createFile("# \$schema: $schema\nversion: 8");
+
+        $ret = $this->createCommandTester()->execute(['filename' => $filename], ['decorated' => false]);
+
+        $this->assertSame(0, $ret);
+    }
+
+    public function testLintSkipsFileUriSchemaOnAnotherHostByDefault()
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        $schema = $this->createSchemaFile();
+        $filename = $this->createFile(\sprintf("# \$schema: file://example.com/%s\nversion: not-an-integer", ltrim(strtr($schema, '\\', '/'), '/')));
+
+        $ret = $this->createCommandTester()->execute(['filename' => $filename], ['decorated' => false]);
+
+        $this->assertSame(0, $ret);
+    }
+
+    public function testLintValidatesAgainstALocalPathWithASchemeSeparatorByDefault()
+    {
+        $this->skipIfJsonSchemaMissing();
+
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('A colon is not allowed in a file name on Windows.');
+        }
+
+        $dir = sys_get_temp_dir().'/sf_yaml_'.hash('xxh32', __FILE__).'/foo:';
+        @mkdir($dir);
+        $schema = $this->createSchemaFile($dir.'/schema.json');
+        $filename = $this->createFile('version: not-an-integer');
+
+        // As for editors, only "file:", "http://" and "https://" locations are URLs.
+        $resolver = $this->createStub(SchemaResolverInterface::class);
+        $resolver->method('resolve')->willReturn(\dirname($dir).'/foo://schema.json');
+
+        $application = new Application();
+        $application->addCommand(new LintCommand(null, null, null, $resolver));
+
+        try {
+            $ret = (new CommandTester($application->find('lint:yaml')))->execute(['filename' => $filename], ['decorated' => false]);
+        } finally {
+            @unlink($schema);
+            @rmdir($dir);
+        }
+
+        $this->assertSame(1, $ret);
+    }
+
     public function testLintOnlyChecksSyntaxByDefaultWhenNoValidatorIsSupported()
     {
         $schema = $this->createSchemaFile();
-        $filename = $this->createFile(\sprintf("# \$schema=%s\nversion: not-an-integer", basename($schema)));
+        $filename = $this->createFile(\sprintf("# \$schema: %s\nversion: not-an-integer", basename($schema)));
 
         $validator = $this->createMock(SchemaValidatorInterface::class);
         $validator->method('isSupported')->willReturn(false);
@@ -597,7 +948,7 @@ bar';
 
     private function createFile($content): string
     {
-        $filename = tempnam(sys_get_temp_dir().'/framework-yml-lint-test', 'sf-');
+        $filename = tempnam(sys_get_temp_dir().'/sf_yaml_'.hash('xxh32', __FILE__), 'sf-');
         file_put_contents($filename, $content);
 
         $this->files[] = $filename;
@@ -607,8 +958,8 @@ bar';
 
     private function createPackageFile(string $content): string
     {
-        @mkdir(sys_get_temp_dir().'/framework-yml-lint-test/packages');
-        $filename = tempnam(sys_get_temp_dir().'/framework-yml-lint-test/packages', 'sf-');
+        @mkdir(sys_get_temp_dir().'/sf_yaml_'.hash('xxh32', __FILE__).'/packages');
+        $filename = tempnam(sys_get_temp_dir().'/sf_yaml_'.hash('xxh32', __FILE__).'/packages', 'sf-');
         file_put_contents($filename, $content);
 
         $this->files[] = $filename;
@@ -667,7 +1018,7 @@ bar';
     protected function setUp(): void
     {
         $this->files = [];
-        @mkdir(sys_get_temp_dir().'/framework-yml-lint-test');
+        @mkdir(sys_get_temp_dir().'/sf_yaml_'.hash('xxh32', __FILE__));
     }
 
     protected function tearDown(): void
@@ -678,8 +1029,8 @@ bar';
             }
         }
 
-        @rmdir(sys_get_temp_dir().'/framework-yml-lint-test/packages');
-        @rmdir(sys_get_temp_dir().'/framework-yml-lint-test');
+        @rmdir(sys_get_temp_dir().'/sf_yaml_'.hash('xxh32', __FILE__).'/packages');
+        @rmdir(sys_get_temp_dir().'/sf_yaml_'.hash('xxh32', __FILE__));
     }
 }
 

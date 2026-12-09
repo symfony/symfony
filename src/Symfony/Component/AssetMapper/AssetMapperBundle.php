@@ -83,6 +83,7 @@ class AssetMapperBundle extends AbstractBundle
                     ->prototype('scalar')->end()
                 ->end()
                 ->arrayNode('excluded_patterns', 'excluded_pattern')
+                    ->resolvesAtCompileTime()
                     ->info('Array of glob patterns of asset file paths that should not be in the asset mapper.')
                     ->prototype('scalar')->end()
                     ->example(['*/assets/build/*', '*/*_.scss'])
@@ -94,8 +95,10 @@ class AssetMapperBundle extends AbstractBundle
                 ->booleanNode('server')
                     ->info('If true, a "dev server" will return the assets from the public directory (true in "debug" mode only by default).')
                     ->defaultValue('%kernel.debug%')
+                    ->resolvesAtCompileTime()
                 ->end()
                 ->scalarNode('public_prefix')
+                    ->resolvesAtCompileTime()
                     ->info('The public path where the assets will be written to (and served from when "server" is true).')
                     ->defaultValue('/assets/')
                 ->end()
@@ -146,6 +149,10 @@ class AssetMapperBundle extends AbstractBundle
                     ->enumPrototype()->values(['sha256', 'sha384', 'sha512'])->end()
                     ->defaultValue([])
                 ->end()
+                ->booleanNode('importmap_download_licenses')
+                    ->info('Download the root license files of importmap packages, which costs extra requests to jsDelivr. For packages already installed, remove the vendor_dir directory and run importmap:install.')
+                    ->defaultFalse()
+                ->end()
                 ->scalarNode('vendor_dir')
                     ->info('The directory to store JavaScript vendors.')
                     ->defaultValue('%kernel.project_dir%/assets/vendor')
@@ -155,11 +162,17 @@ class AssetMapperBundle extends AbstractBundle
                     ->min(0)
                     ->defaultValue(0)
                 ->end()
+                ->scalarNode('github_token')
+                    ->info('GitHub token sent to the GitHub advisory API by "importmap:audit" to raise its rate limit. It needs no scope.')
+                    ->example('%env(default::GITHUB_TOKEN)%')
+                    ->defaultNull()
+                ->end()
                 ->arrayNode('precompress')
                     ->info('Precompress assets with Brotli, Zstandard and gzip.')
                     ->canBeEnabled()
                     ->children()
                         ->arrayNode('formats', 'format')
+                            ->resolvesAtCompileTime()
                             ->info('Array of formats to enable. "brotli", "zstandard" and "gzip" are supported. Defaults to all formats supported by the system. The entire list must be provided.')
                             ->prototype('scalar')->end()
                             ->performNoDeepMerging()
@@ -277,8 +290,16 @@ class AssetMapperBundle extends AbstractBundle
             ->replaceArgument(4, $config['importmap_script_attributes'])
         ;
         $container
+            ->getDefinition('asset_mapper.importmap.resolver')
+            ->replaceArgument(1, $config['importmap_download_licenses'])
+        ;
+        $container
             ->getDefinition('asset_mapper.importmap.update_checker')
             ->replaceArgument(3, $config['minimum_release_age'])
+        ;
+        $container
+            ->getDefinition('asset_mapper.importmap.auditor')
+            ->replaceArgument(2, $config['github_token'])
         ;
 
         $compressors = [];

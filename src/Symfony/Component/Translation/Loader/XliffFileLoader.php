@@ -62,6 +62,8 @@ class XliffFileLoader implements LoaderInterface
             }
         }
 
+        $fileResource = is_file($resource) && class_exists(FileResource::class) ? new FileResource($resource) : null;
+
         try {
             if ($this->isXmlString($resource)) {
                 $dom = XmlUtils::parse($resource);
@@ -77,8 +79,8 @@ class XliffFileLoader implements LoaderInterface
         $catalogue = new MessageCatalogue($locale);
         $this->extract($dom, $catalogue, $domain);
 
-        if (is_file($resource) && class_exists(FileResource::class)) {
-            $catalogue->addResource(new FileResource($resource));
+        if (null !== $fileResource) {
+            $catalogue->addResource($fileResource);
         }
 
         return $catalogue;
@@ -125,7 +127,7 @@ class XliffFileLoader implements LoaderInterface
 
         $messages = [];
         foreach ($xml->xpath('//xliff:file') as $file) {
-            $original = (string) $file->attributes()['original'];
+            $fileMetadata = ['original' => (string) $file->attributes()['original']];
 
             $file->registerXPathNamespace('xliff', $namespace);
 
@@ -158,9 +160,7 @@ class XliffFileLoader implements LoaderInterface
 
                 $metadata = [
                     'source' => $sourceText,
-                    'file' => [
-                        'original' => $original,
-                    ],
+                    'file' => $fileMetadata,
                 ];
                 if ($notes = $this->parseNotesMetadata($translation->note, $encoding)) {
                     $metadata['notes'] = $notes;
@@ -195,10 +195,9 @@ class XliffFileLoader implements LoaderInterface
             $catalogue->setCatalogueMetadata($meta->attributes()['type'] ?? '', (string) $meta, $domain);
         }
 
-        $xml->registerXPathNamespace('xliff', $dom->documentElement->namespaceURI);
-
         $messages = [];
-        foreach ($xml->xpath('//xliff:unit') as $unit) {
+        foreach ($dom->getElementsByTagNameNS($dom->documentElement->namespaceURI, 'unit') as $element) {
+            $unit = simplexml_import_dom($element);
             if (null !== $pgsSwitch = $unit->attributes('urn:oasis:names:tc:xliff:pgs:1.0')['switch'] ?? null) {
                 // the unit goes to the ICU domain, which removes its id from $domain: keep the order of both writes
                 $catalogue->add($messages, $domain);

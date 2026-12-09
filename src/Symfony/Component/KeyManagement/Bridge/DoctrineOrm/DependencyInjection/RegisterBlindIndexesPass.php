@@ -11,7 +11,6 @@
 
 namespace Symfony\Component\KeyManagement\Bridge\DoctrineOrm\DependencyInjection;
 
-use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\Compiler\ServiceLocatorTagPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -105,10 +104,8 @@ final class RegisterBlindIndexesPass implements CompilerPassInterface
         $definition = $container->getDefinition($id);
         $class = $container->getParameterBag()->resolveValue($definition->getClass());
 
-        // a child definition receives its arguments from its parent later on, and the two indexes
-        // of the component are the two whose "$name" argument this knows how to fill: anything
-        // else is an index of the application's own, which derives its tags however it chooses
-        if ($definition instanceof ChildDefinition || !\in_array($class, [BlindIndex::class, StoredKeyBlindIndex::class], true)) {
+        // only the indexes of the component have a "$name" argument that this pass can fill
+        if (!\in_array($class, [BlindIndex::class, StoredKeyBlindIndex::class], true)) {
             return;
         }
 

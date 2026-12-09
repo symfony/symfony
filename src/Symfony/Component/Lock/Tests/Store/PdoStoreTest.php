@@ -28,6 +28,8 @@ use Symfony\Component\Lock\Test\AbstractStoreTestCase;
 class PdoStoreTest extends AbstractStoreTestCase
 {
     use ExpiringStoreTestTrait;
+    use FreshKeyTestTrait;
+    use MysqlDaylightSavingTimeTestTrait;
 
     protected static string $dbFile;
 
@@ -52,6 +54,13 @@ class PdoStoreTest extends AbstractStoreTestCase
     public function getStore(): PersistingStoreInterface
     {
         return new PdoStore('sqlite:'.self::$dbFile);
+    }
+
+    protected function createMysqlStore(array $params): array
+    {
+        $pdo = new \PDO('mysql:host='.$params['host'].';dbname='.$params['dbname'], $params['user'], $params['password']);
+
+        return [new PdoStore($pdo, [], 0.0), $pdo->exec(...)];
     }
 
     public function testAbortAfterExpiration()
@@ -216,5 +225,126 @@ class PdoStoreTest extends AbstractStoreTestCase
         $store->close();
 
         $this->assertSame($pdo, (new \ReflectionProperty($store, 'conn'))->getValue($store));
+    }
+
+    #[DataProvider('provideIntegerExpirationDrivers')]
+    public function testExpirationIsRoundedUpToTheNextSecond(string $driver, string $expiration)
+    {
+        $stmt = $this->createStub(\PDOStatement::class);
+        $stmt->method('rowCount')->willReturn(1);
+
+        $queries = [];
+        $pdo = $this->createStub(\PDO::class);
+        $pdo->method('getAttribute')
+            ->willReturnMap([
+                [\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION],
+                [\PDO::ATTR_DRIVER_NAME, $driver],
+            ]);
+        $pdo->method('prepare')->willReturnCallback(static function (string $sql) use (&$queries, $stmt) {
+            $queries[] = $sql;
+
+            return $stmt;
+        });
+
+        $store = new PdoStore($pdo, [], 0);
+        $key = new Key(__METHOD__);
+        $store->save($key);
+        $store->putOffExpiration($key, 300);
+
+        $this->assertCount(2, $queries);
+        $this->assertStringContainsString("VALUES (:id, :token, $expiration + 300)", $queries[0]);
+        $this->assertStringContainsString("SET key_expiration = $expiration + 300)", $queries[1]);
+    }
+
+    public static function provideIntegerExpirationDrivers(): iterable
+    {
+        yield 'MySQL' => ['mysql', 'CEIL(UNIX_TIMESTAMP() + MICROSECOND(NOW(6)) / 1e6'];
+        yield 'PostgreSQL' => ['pgsql', 'CEIL(CAST(EXTRACT(epoch FROM statement_timestamp()) AS DOUBLE PRECISION)'];
+        yield 'Oracle' => ['oci', "CEIL((TRUNC(systimestamp AT TIME ZONE 'UTC', 'MI') - DATE '1970-01-01') * 86400 + EXTRACT(SECOND FROM systimestamp)"];
+        yield 'SQL Server' => ['sqlsrv', "CEILING(CAST(DATEDIFF_BIG(ms, '1970-01-01', SYSUTCDATETIME()) AS FLOAT) / 1000.0"];
+    }
+
+    public function testPostgreSqlClockIsTheTimeOfTheStatement()
+    {
+        $stmt = $this->createStub(\PDOStatement::class);
+        $stmt->method('rowCount')->willReturn(1);
+
+        $queries = [];
+        $pdo = $this->createStub(\PDO::class);
+        $pdo->method('getAttribute')
+            ->willReturnMap([
+                [\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION],
+                [\PDO::ATTR_DRIVER_NAME, 'pgsql'],
+            ]);
+        $pdo->method('prepare')->willReturnCallback(static function (string $sql) use (&$queries, $stmt) {
+            $queries[] = $sql;
+
+            return $stmt;
+        });
+        $pdo->method('exec')->willReturnCallback(static function (string $sql) use (&$queries) {
+            $queries[] = $sql;
+
+            return 0;
+        });
+
+        $store = new PdoStore($pdo, [], 1);
+        $key = new Key(__METHOD__);
+        $store->save($key);
+        $store->putOffExpiration($key, 300);
+        $store->exists($key);
+
+        $this->assertCount(4, $queries);
+        foreach ($queries as $sql) {
+            $this->assertStringContainsString('EXTRACT(epoch FROM statement_timestamp())', $sql);
+            $this->assertStringNotContainsStringIgnoringCase('now()', $sql);
+        }
+    }
+
+    public function testOracleClockCountsTheTimeOfDayOnce()
+    {
+        $pdo = $this->createMock(\PDO::class);
+        $pdo->method('getAttribute')
+            ->willReturnMap([
+                [\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION],
+                [\PDO::ATTR_DRIVER_NAME, 'oci'],
+            ]);
+        $pdo->expects($this->once())
+            ->method('prepare')
+            ->with($this->stringContains("VALUES (:id, :token, CEIL((TRUNC(systimestamp AT TIME ZONE 'UTC', 'MI') - DATE '1970-01-01') * 86400 + EXTRACT(SECOND FROM systimestamp) + 300)"))
+            ->willReturn($this->createStub(\PDOStatement::class));
+
+        $store = new PdoStore($pdo, [], 0);
+        $store->save(new Key(__METHOD__));
+    }
+
+    #[DataProvider('provideExpirationColumns')]
+    public function testCreateTableUsesA64BitExpirationColumn(string $driver, string $column)
+    {
+        $queries = [];
+        $pdo = $this->createStub(\PDO::class);
+        $pdo->method('getAttribute')
+            ->willReturnMap([
+                [\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION],
+                [\PDO::ATTR_DRIVER_NAME, $driver],
+            ]);
+        $pdo->method('exec')->willReturnCallback(static function (string $sql) use (&$queries) {
+            $queries[] = $sql;
+
+            return 0;
+        });
+
+        (new PdoStore($pdo))->createTable();
+
+        $this->assertCount(1, $queries);
+        $this->assertStringContainsString($column, $queries[0]);
+    }
+
+    public static function provideExpirationColumns(): iterable
+    {
+        yield 'MySQL' => ['mysql', 'key_expiration BIGINT UNSIGNED NOT NULL'];
+        yield 'PostgreSQL' => ['pgsql', 'key_expiration BIGINT)'];
+        yield 'SQL Server' => ['sqlsrv', 'key_expiration BIGINT)'];
+        yield 'Oracle' => ['oci', 'key_expiration INTEGER)'];
+        yield 'SQLite' => ['sqlite', 'key_expiration INTEGER)'];
     }
 }

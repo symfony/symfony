@@ -65,6 +65,36 @@ class AnsiCodeTrackerTest extends TestCase
         $this->assertFalse($this->tracker->hasActiveCodes());
     }
 
+    public function testStyledUnderlinesAreKeptAcrossLines()
+    {
+        $this->tracker->process("\x1b[4m");
+        $this->tracker->process("\x1b[4:3m");
+        $this->assertSame("\x1b[4:3m", $this->tracker->getActiveCodes(), 'The curly underline, not a plain one.');
+
+        $this->tracker->process("\x1b[4:0m");
+        $this->assertSame('', $this->tracker->getActiveCodes());
+
+        $this->tracker->process("\x1b[21m");
+        $this->tracker->process("\x1b[4:3m");
+        $this->assertSame("\x1b[4:3m", $this->tracker->getActiveCodes(), 'The curly underline replaces the double one.');
+
+        $this->tracker->process("\x1b[0m");
+        $this->assertSame('', $this->tracker->getActiveCodes());
+
+        $this->tracker->process("\x1b[4:4;58;5;1m");
+        $this->tracker->process("\x1b[4m");
+        $this->assertSame("\x1b[4;58;5;1m", $this->tracker->getActiveCodes(), 'A plain underline replaces the dotted one.');
+
+        $this->tracker->processText("x\x1b[4:5my");
+        $this->assertSame("\x1b[4:5;58;5;1m", $this->tracker->getActiveCodes(), 'Also when scanning text.');
+
+        $this->tracker->processText("\x1b[38:2::255:0:0;5m");
+        $this->assertSame("\x1b[4:5;5;58;5;1m", $this->tracker->getActiveCodes(), 'Other colon forms are skipped, not the parameters after them.');
+
+        $this->tracker->process("\x1b[24m");
+        $this->assertSame("\x1b[5;58;5;1m", $this->tracker->getActiveCodes());
+    }
+
     public function testSgr21SetsDoubleUnderline()
     {
         $this->tracker->process("\x1b[21m");
@@ -294,6 +324,31 @@ class AnsiCodeTrackerTest extends TestCase
         $this->assertSame('', $this->tracker->getLineEndReset());
     }
 
+    public function testGetLineEndResetTurnsOffStrikethroughAndBackground()
+    {
+        $this->tracker->process("\x1b[41;9m");
+        $this->assertSame("\x1b[29m\x1b[49m", $this->tracker->getLineEndReset());
+        $this->assertSame("\x1b[9;41m", $this->tracker->getActiveCodes());
+
+        $this->tracker->process("\x1b[29m");
+        $this->assertSame("\x1b[49m", $this->tracker->getLineEndReset());
+
+        $this->tracker->process("\x1b[48;2;0;0;255m");
+        $this->assertSame("\x1b[49m", $this->tracker->getLineEndReset());
+
+        $this->tracker->process("\x1b[49m");
+        $this->assertSame('', $this->tracker->getLineEndReset());
+    }
+
+    public function testGetLineEndResetTurnsOffInverse()
+    {
+        $this->tracker->process("\x1b[7;9m");
+        $this->assertSame("\x1b[29m\x1b[27m", $this->tracker->getLineEndReset());
+
+        $this->tracker->process("\x1b[27m");
+        $this->assertSame("\x1b[29m", $this->tracker->getLineEndReset());
+    }
+
     // --------------------------------------------------
     // processText()
     // --------------------------------------------------
@@ -428,5 +483,18 @@ class AnsiCodeTrackerTest extends TestCase
         $this->tracker->process("\x1b[38;5m"); // malformed; should be ignored
         $this->assertTrue($this->tracker->hasActiveCodes());
         $this->assertSame("\x1b[1m", $this->tracker->getActiveCodes());
+    }
+
+    public function testAHyperlinkStaysOpenUntilClosed()
+    {
+        $tracker = new AnsiCodeTracker();
+        $tracker->processText("\e]8;id=1;https://example.com\x07\e[1mlink\e[0m");
+        $this->assertSame("\e]8;id=1;https://example.com\x07", $tracker->getActiveCodes(), 'An SGR reset does not close it.');
+        $this->assertSame("\e]8;;\x07", $tracker->getLineEndReset());
+        $this->assertTrue($tracker->hasActiveCodes());
+
+        $tracker->process("\e]8;;\e\\");
+        $this->assertSame('', $tracker->getActiveCodes(), 'Closed, with ST too.');
+        $this->assertSame('', $tracker->getLineEndReset());
     }
 }

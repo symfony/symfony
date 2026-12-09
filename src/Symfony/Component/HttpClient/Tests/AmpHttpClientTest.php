@@ -11,8 +11,10 @@
 
 namespace Symfony\Component\HttpClient\Tests;
 
+use Amp\DeferredFuture;
 use Amp\Dns;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpClient\AmpHttpClient;
 use Symfony\Component\HttpClient\Exception\TransportException;
@@ -20,7 +22,9 @@ use Symfony\Component\HttpClient\Internal\AmpClientState;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\Test\TestHttpServer;
 
+use function Amp\async;
 use function Amp\delay;
+use function Amp\Socket\listen;
 
 #[Group('dns-sensitive')]
 class AmpHttpClientTest extends HttpClientTestCase
@@ -38,6 +42,12 @@ class AmpHttpClientTest extends HttpClientTestCase
     public function testNonBlockingStream()
     {
         parent::testNonBlockingStream();
+    }
+
+    #[Group('transient-on-windows')]
+    public function testSeekAsyncStream()
+    {
+        parent::testSeekAsyncStream();
     }
 
     #[Group('transient-on-windows')]
@@ -59,15 +69,15 @@ class AmpHttpClientTest extends HttpClientTestCase
     }
 
     #[Group('transient-on-windows')]
-    public function testTimeoutOnInitialize()
-    {
-        parent::testTimeoutOnInitialize();
-    }
-
-    #[Group('transient-on-windows')]
     public function testTimeoutOnDestruct()
     {
         parent::testTimeoutOnDestruct();
+    }
+
+    #[Group('transient-on-windows')]
+    public function testBackpressureAllowsOutOfOrderResponseConsumption()
+    {
+        parent::testBackpressureAllowsOutOfOrderResponseConsumption();
     }
 
     #[TestWith(['/body', false])]
@@ -77,10 +87,10 @@ class AmpHttpClientTest extends HttpClientTestCase
     {
         $client = $this->getHttpClient(__FUNCTION__);
         $state = (new \ReflectionProperty($client, 'multi'))->getValue($client);
-        $server = TestHttpServer::start(8067, __DIR__.'/Fixtures/backpressure');
+        $server = TestHttpServer::start(self::port(8067), __DIR__.'/Fixtures/backpressure');
 
         try {
-            $response = $client->request('GET', 'http://localhost:8067'.$path, ['buffer' => false]);
+            $response = $client->request('GET', 'http://localhost:'.self::port(8067).$path, ['buffer' => false]);
             $stream = $response->toStream(false);
             $data = fread($stream, 8192);
             $this->assertNotEmpty($data);
@@ -127,10 +137,10 @@ class AmpHttpClientTest extends HttpClientTestCase
     {
         $client = new AmpHttpClient(['timeout' => 2], null, 1);
         $state = (new \ReflectionProperty($client, 'multi'))->getValue($client);
-        $server = TestHttpServer::start(8067, __DIR__.'/Fixtures/backpressure');
+        $server = TestHttpServer::start(self::port(8067), __DIR__.'/Fixtures/backpressure');
 
         try {
-            $first = $client->request('GET', 'http://localhost:8067/body', ['buffer' => false]);
+            $first = $client->request('GET', 'http://localhost:'.self::port(8067).'/body', ['buffer' => false]);
             $stream = $first->toStream(false);
             $data = fread($stream, 8192);
             $this->assertNotEmpty($data);
@@ -139,7 +149,7 @@ class AmpHttpClientTest extends HttpClientTestCase
             $this->assertNotEmpty($state->handlesActivity);
             $this->assertAmpPendingDataIsBounded($state);
 
-            $second = $client->request('GET', 'http://localhost:8067/');
+            $second = $client->request('GET', 'http://localhost:'.self::port(8067).'/');
             $this->assertSame('Success', $second->getContent());
 
             $actual = hash_init('sha256');
@@ -151,6 +161,30 @@ class AmpHttpClientTest extends HttpClientTestCase
         }
     }
 
+    #[Group('transient-on-windows')]
+    public function testPauseDuringBodyLongerThanTimeout()
+    {
+        parent::testPauseDuringBodyLongerThanTimeout();
+    }
+
+    #[Group('transient-on-windows')]
+    #[Group('network')]
+    public function testMaxConnectDuration()
+    {
+        parent::testMaxConnectDuration();
+    }
+
+    #[RequiresPhpExtension('zlib')]
+    public function testZlibStreamBody()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        $body = fopen('compress.zlib://data:application/gzip;base64,'.base64_encode(gzencode('foo=0123456789')), 'r');
+
+        $response = $client->request('POST', 'http://localhost:'.self::port().'/post', ['body' => $body]);
+
+        $this->assertSame(['foo' => '0123456789', 'REQUEST_METHOD' => 'POST'], $response->toArray());
+    }
+
     protected function getHttpClient(string $testCase): HttpClientInterface
     {
         return new AmpHttpClient(['verify_peer' => false, 'verify_host' => false, 'timeout' => 30]);
@@ -160,9 +194,9 @@ class AmpHttpClientTest extends HttpClientTestCase
     {
         // unlike curl and the native client, amphp keeps the user-provided Host header when the authority doesn't change
         return [
-            'same host and port' => ['url' => 'http://localhost:8057/custom', 'redirectWithAuth' => true, 'expectedHost' => 'foo.example.com'],
-            'other port' => ['url' => 'http://localhost:8067/custom', 'redirectWithAuth' => false, 'expectedHost' => 'localhost:8057'],
-            'other host' => ['url' => 'http://127.0.0.1:8057/custom', 'redirectWithAuth' => false, 'expectedHost' => 'localhost:8057'],
+            'same host and port' => ['url' => 'http://localhost:'.self::port().'/custom', 'redirectWithAuth' => true, 'expectedHost' => 'foo.example.com'],
+            'other port' => ['url' => 'http://localhost:'.self::port(8067).'/custom', 'redirectWithAuth' => false, 'expectedHost' => 'localhost:'.self::port()],
+            'other host' => ['url' => 'http://127.0.0.1:'.self::port().'/custom', 'redirectWithAuth' => false, 'expectedHost' => 'localhost:'.self::port()],
         ];
     }
 
@@ -177,7 +211,7 @@ class AmpHttpClientTest extends HttpClientTestCase
 
         $responses = [];
         for ($i = 0; $i < 3; ++$i) {
-            $responses[] = $client->request('GET', 'http://localhost:8057/', [
+            $responses[] = $client->request('GET', 'http://localhost:'.self::port().'/', [
                 'max_connect_duration' => 5.0,
             ]);
         }
@@ -193,12 +227,12 @@ class AmpHttpClientTest extends HttpClientTestCase
         $this->assertLessThan(2, $duration, 'Requests should be processed concurrently');
     }
 
-    #[TestWith(['http://localhost:8057/'])]
-    #[TestWith(['http://localhost:8057/timeout-body'])]
-    public function testEndOfResponseIsNotDelayed(string $url)
+    #[TestWith(['/'])]
+    #[TestWith(['/timeout-body'])]
+    public function testEndOfResponseIsNotDelayed(string $path)
     {
         $client = $this->getHttpClient(__FUNCTION__);
-        $response = $client->request('GET', $url);
+        $response = $client->request('GET', 'http://localhost:'.self::port().$path);
         $lastData = null;
 
         foreach ($client->stream($response) as $chunk) {
@@ -213,7 +247,7 @@ class AmpHttpClientTest extends HttpClientTestCase
     public function testFailureBeforeHeadersIsNotDelayed()
     {
         $client = $this->getHttpClient(__FUNCTION__);
-        $response = $client->request('POST', 'http://localhost:8057/post', ['body' => static function () {
+        $response = $client->request('POST', 'http://localhost:'.self::port().'/post', ['body' => static function () {
             throw new \RuntimeException('Cannot read the body.');
         }]);
 
@@ -234,10 +268,10 @@ class AmpHttpClientTest extends HttpClientTestCase
     public function testCompletedResponseDoesNotBlockOtherResponses(string $method)
     {
         $client = $this->getHttpClient(__FUNCTION__);
-        $completed = $client->request($method, 'http://localhost:8057/head');
+        $completed = $client->request($method, 'http://localhost:'.self::port().'/head');
         $this->assertSame(200, $completed->getStatusCode());
 
-        $response = $client->request('GET', 'http://localhost:8057/', ['timeout' => 2]);
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/', ['timeout' => 2]);
 
         $start = hrtime(true);
         $response->getContent();
@@ -249,7 +283,7 @@ class AmpHttpClientTest extends HttpClientTestCase
     {
         $client = $this->getHttpClient(__FUNCTION__);
         $state = (new \ReflectionProperty($client, 'multi'))->getValue($client);
-        $client->request('GET', 'http://127.0.0.1:8057/json')->getContent();
+        $client->request('GET', 'http://127.0.0.1:'.self::port().'/json')->getContent();
         $pool = \WeakReference::create(current((new \ReflectionProperty($state, 'clients'))->getValue($state))[0]);
 
         $client->reset();
@@ -258,7 +292,159 @@ class AmpHttpClientTest extends HttpClientTestCase
         $client->reset(true);
         $this->assertNull($pool->get());
 
-        $this->assertSame(200, $client->request('GET', 'http://127.0.0.1:8057/json')->getStatusCode());
+        $this->assertSame(200, $client->request('GET', 'http://127.0.0.1:'.self::port().'/json')->getStatusCode());
+    }
+
+    public function testCanceledResponsesDoNotLeakActivity()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+
+        $client->request('GET', 'http://localhost:'.self::port().'/timeout-header')->cancel();
+
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/timeout-body');
+        $this->assertSame(200, $response->getStatusCode());
+        $response->cancel();
+
+        $client->request('GET', 'http://localhost:'.self::port().'/')->getContent();
+
+        $this->assertSame([], (new \ReflectionProperty($client, 'multi'))->getValue($client)->handlesActivity);
+    }
+
+    public function testResponseCanceledBeforeTheEventLoopRunsIsNotSent()
+    {
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        $client = $this->getHttpClient(__FUNCTION__);
+
+        $client->request('GET', 'http://'.stream_socket_get_name($server, false).'/')->cancel();
+        $client->request('GET', 'http://localhost:'.self::port().'/')->getContent();
+
+        $this->assertFalse(@stream_socket_accept($server, 0.1));
+    }
+
+    public function testConcurrentStreamsWaitOnlyForTheirOwnResponses()
+    {
+        if (!class_exists(DeferredFuture::class)) {
+            $this->markTestSkipped('Concurrent streams need amphp/http-client 5.');
+        }
+
+        $server = listen('127.0.0.1:0');
+        $busyIsDone = new DeferredFuture();
+
+        async(static function () use ($server, $busyIsDone) {
+            while ($socket = $server->accept()) {
+                async(static function () use ($socket, $busyIsDone) {
+                    $request = '';
+                    while (!str_contains($request, "\r\n\r\n") && null !== $data = $socket->read()) {
+                        $request .= $data;
+                    }
+
+                    if (str_starts_with($request, 'GET /busy ')) {
+                        $socket->write("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n");
+                        for ($i = 0; $i < 100; ++$i) {
+                            delay(0.001);
+                            $socket->write('-');
+                        }
+                        $busyIsDone->complete();
+                    } else {
+                        $busyIsDone->getFuture()->await();
+                        $socket->write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
+                    }
+
+                    $socket->end();
+                });
+            }
+        });
+
+        $client = $this->getHttpClient(__FUNCTION__);
+        $url = 'http://'.$server->getAddress().'/';
+        $progressCalls = 0;
+        $idle = $client->request('GET', $url.'idle', ['on_progress' => static function () use (&$progressCalls) {
+            ++$progressCalls;
+        }]);
+        $busy = $client->request('GET', $url.'busy');
+
+        $idle = async($idle->getContent(...));
+        $busy = async($busy->getContent(...));
+
+        $this->assertSame(str_repeat('-', 100), $busy->await());
+        $this->assertSame('', $idle->await());
+        $server->close();
+
+        $this->assertLessThan(50, $progressCalls);
+    }
+
+    public function testPushesAreRestrictedToTheOriginOfTheRequest()
+    {
+        $client = new AmpHttpClient();
+        $state = (new \ReflectionProperty($client, 'multi'))->getValue($client);
+        $handlePush = new \ReflectionMethod($state, 'handlePush');
+        $options = HttpClientInterface::OPTIONS_DEFAULTS;
+        $response = static fn () => class_exists(DeferredFuture::class) ? (new DeferredFuture())->getFuture() : (new \Amp\Deferred())->promise();
+        $request = new \Amp\Http\Client\Request('https://example.com:8443/pushed');
+
+        if (class_exists(DeferredFuture::class)) {
+            // with amphp/http-client 5, the push handler waits until the pushed response is used
+            $accepted = async($handlePush->invoke(...), $state, $request, $response(), $options, 'https://example.com:8443');
+            delay(0);
+            $this->assertCount(1, $state->pushedResponses['example.com:8443']);
+            $state->pushedResponses['example.com:8443'][0][1]->complete();
+            $accepted->await();
+        } else {
+            $handlePush->invoke($state, $request, $response(), $options, 'https://example.com:8443');
+            $this->assertCount(1, $state->pushedResponses['example.com:8443']);
+        }
+        $state->pushedResponses = [];
+
+        foreach (['https://example.com/pushed', 'http://example.com:8443/pushed', 'https://example.com:8444/pushed'] as $url) {
+            try {
+                $handlePush->invoke($state, new \Amp\Http\Client\Request($url), $response(), $options, 'https://example.com:8443');
+                $this->fail(\sprintf('The push of "%s" should be rejected.', $url));
+            } catch (\Amp\CancelledException $e) {
+            }
+
+            $this->assertSame([], $state->pushedResponses);
+        }
+    }
+
+    #[TestWith([0, false])]
+    #[TestWith([1, true])]
+    public function testPushesAreRefusedWhenNoneCanBeQueued(int $maxPendingPushes, bool $acceptsPushes)
+    {
+        $pushHandlers = [];
+        $clientConfigurator = static function () use (&$pushHandlers) {
+            return new class($pushHandlers) {
+                private $pushHandlers;
+
+                public function __construct(array &$pushHandlers)
+                {
+                    $this->pushHandlers = &$pushHandlers;
+                }
+
+                public function request(\Amp\Http\Client\Request $request)
+                {
+                    $this->pushHandlers[] = $request->getPushHandler();
+
+                    throw new \RuntimeException('Not sent.');
+                }
+            };
+        };
+
+        $client = new AmpHttpClient([], $clientConfigurator, 6, $maxPendingPushes);
+
+        try {
+            $client->request('GET', 'https://example.com/')->getStatusCode();
+            $this->fail(TransportException::class.' expected');
+        } catch (TransportException $e) {
+        }
+
+        $this->assertCount(1, $pushHandlers);
+        // amphp refuses pushes when the request has no push handler
+        $this->assertSame($acceptsPushes, null !== $pushHandlers[0]);
+    }
+
+    public function testProxyDoesNotReceiveTheFragment()
+    {
+        $this->markTestSkipped('A real proxy server would be needed.');
     }
 
     private function assertAmpPendingDataIsBounded(AmpClientState $state): void

@@ -14,6 +14,8 @@ namespace Symfony\Component\Security\Http\Tests\Authenticator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\Security\Core\Authentication\Token\PreAuthenticatedToken;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\User\InMemoryUser;
@@ -38,6 +40,55 @@ class RemoteUserAuthenticatorTest extends TestCase
 
         $this->assertFalse($authenticator->supports($this->createRequest([])));
         $this->assertFalse($authenticator->supports($this->createRequest(['REMOTE_USER' => ''])));
+    }
+
+    public function testSupportNoUserClearsToken()
+    {
+        $tokenStorage = new TokenStorage();
+        $authenticator = new RemoteUserAuthenticator(new InMemoryUserProvider(), $tokenStorage, 'main');
+
+        $tokenStorage->setToken(new PreAuthenticatedToken(new InMemoryUser('username', null), 'main'));
+        $this->assertFalse($authenticator->supports($this->createRequest([])));
+        $this->assertNull($tokenStorage->getToken());
+
+        $tokenStorage->setToken(new PreAuthenticatedToken(new InMemoryUser('username', null), 'main'));
+        $this->assertFalse($authenticator->supports($this->createRequest(['REMOTE_USER' => ''])));
+        $this->assertNull($tokenStorage->getToken());
+    }
+
+    public function testSupportUserNamedZero()
+    {
+        $authenticator = new RemoteUserAuthenticator(new InMemoryUserProvider(), new TokenStorage(), 'main');
+
+        $this->assertTrue($authenticator->supports($this->createRequest(['REMOTE_USER' => '0'])));
+    }
+
+    public function testSupportNoUserClearsTokenLoadedLaterFromSession()
+    {
+        $tokenStorage = new TokenStorage();
+        $authenticator = new RemoteUserAuthenticator(new InMemoryUserProvider(), $tokenStorage, 'main');
+
+        $request = $this->createRequest([]);
+        $request->setSession(new Session(new MockArraySessionStorage()));
+        $request->cookies->set($request->getSession()->getName(), 'session-id');
+
+        $this->assertNull($authenticator->supports($request));
+
+        $tokenStorage->setToken(new PreAuthenticatedToken(new InMemoryUser('username', null), 'main'));
+        $this->assertFalse($authenticator->supports($request));
+        $this->assertNull($tokenStorage->getToken());
+    }
+
+    public function testSupportNoUserWhenAnotherPreAuthenticatedUserIsFound()
+    {
+        $authenticator = new RemoteUserAuthenticator(new InMemoryUserProvider(), new TokenStorage(), 'main');
+
+        $request = $this->createRequest([]);
+        $request->setSession(new Session(new MockArraySessionStorage()));
+        $request->cookies->set($request->getSession()->getName(), 'session-id');
+        $request->attributes->set('_pre_authenticated_username', 'username');
+
+        $this->assertFalse($authenticator->supports($request));
     }
 
     public function testSupportTokenStorageWithToken()
@@ -88,7 +139,7 @@ class RemoteUserAuthenticatorTest extends TestCase
         $request->attributes->set(SecurityRequestAttributes::UNSUPPORTED_REASONS, $reasons = new UnsupportedReasons());
 
         $this->assertFalse($authenticator->supports($request));
-        $this->assertSame(['no user identifier was found in the request'], $reasons->all());
+        $this->assertSame(['User key is empty: "REMOTE_USER".'], $reasons->all());
 
         $tokenStorage->setToken(new PreAuthenticatedToken(new InMemoryUser('username', null), 'main'));
         $request = $this->createRequest(['REMOTE_USER' => 'username']);

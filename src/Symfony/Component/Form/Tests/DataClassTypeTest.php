@@ -11,9 +11,12 @@
 
 namespace Symfony\Component\Form\Tests;
 
+use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\DataClassType;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Form\FormInterface;
+use Symfony\Component\Form\Tests\Fixtures\AsFormType\PaletteData;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 class DataClassTypeTest extends TestCase
@@ -56,5 +59,13 @@ class DataClassTypeTest extends TestCase
     public function testGetDataClass()
     {
         $this->assertSame('App\SomeData', $this->type->getDataClass());
+    }
+
+    #[RequiresPhp('>=8.5.0')]
+    public function testGetOptionClosure()
+    {
+        $this->assertSame('RED', DataClassType::getOptionClosure(PaletteData::class, 'primary', ['choice_label'])('red'));
+        $this->assertSame('Red', DataClassType::getOptionClosure(PaletteData::class, 'accents', ['entry_options', 'choice_label'])('red'));
+        $this->assertSame('Untitled', DataClassType::getOptionClosure(PaletteData::class, null, ['empty_data'])($this->createStub(FormInterface::class))->name);
     }
 }

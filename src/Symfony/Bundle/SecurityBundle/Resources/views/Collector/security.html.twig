@@ -213,9 +213,17 @@
                         <div class="sf-toolbar-info-piece">
                             <b>Actions</b>
                             <span>
-                                <a href="{{ collector.logoutUrl }}">Logout</a>
+                                {% if collector.logoutForm %}
+                                    {{ _self.post_form(collector.logoutForm, 'Logout') }}
+                                {% else %}
+                                    <a href="{{ collector.logoutUrl }}">Logout</a>
+                                {% endif %}
                                 {% if collector.impersonated and collector.impersonationExitPath %}
-                                    | <a href="{{ collector.impersonationExitPath }}">Exit impersonation</a>
+                                    {% if collector.impersonationExitForm %}
+                                        | {{ _self.post_form(collector.impersonationExitForm, 'Exit impersonation') }}
+                                    {% else %}
+                                        | <a href="{{ collector.impersonationExitPath }}">Exit impersonation</a>
+                                    {% endif %}
                                 {% endif %}
                             </span>
                         </div>
@@ -307,7 +315,7 @@
                 </div>
             </div>
 
-            <div class="tab {{ collector.token is empty ? 'disabled' : 'active' }}">
+            <div class="tab {{ collector.token or collector.deauthentication ? 'active' : (collector.deauthProfileToken ? '' : 'disabled') }}">
                 <h3 class="tab-title">Token</h3>
 
                 <div class="tab-content">
@@ -752,3 +760,17 @@
         </div>
     {% endif %}
 {% endblock %}
+
+{% macro post_form(form, label) %}
+    <form class="sf-toolbar-action-form" method="post" action="{{ form.action }}">
+        {%- for name, value in form.fields %}
+            <input type="hidden" name="{{ name }}" value="{{ value }}"
+                {%- if name == form.csrf_field %}
+                    {%- for attr, attr_value in form.csrf_field_attr|default([]) %}
+                        {%- if attr not in ['type', 'name', 'value'] and attr_value is not same as(false) %} {{ attr }}="{{ attr_value is same as(true) ? attr : attr_value }}"{% endif %}
+                    {%- endfor %}
+                {%- endif %}>
+        {%- endfor %}
+        <button type="submit">{{ label }}</button>
+    </form>
+{% endmacro %}

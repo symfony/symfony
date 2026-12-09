@@ -1129,6 +1129,54 @@ class DotenvTest extends TestCase
         $this->assertSame('http_value', $_SERVER['HTTP_TEST_ENV_VAR']);
     }
 
+    public function testHttpVarsIgnoreRequestHeaders()
+    {
+        unset($_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['SYMFONY_DOTENV_VARS'], $_ENV['DOTENV_HTTP_REF'], $_SERVER['DOTENV_HTTP_REF']);
+        putenv('SYMFONY_DOTENV_VARS');
+
+        // FastCGI SAPIs expose request headers as HTTP_* vars in $_ENV too
+        $_SERVER['HTTP_DOTENV_A'] = $_ENV['HTTP_DOTENV_A'] = 'request header';
+        $_SERVER['HTTP_DOTENV_B'] = $_ENV['HTTP_DOTENV_B'] = 'request header';
+        putenv('HTTP_DOTENV_B=process');
+
+        try {
+            $dotenv = new Dotenv();
+            $dotenv->populate($dotenv->parse("HTTP_DOTENV_A=a\nHTTP_DOTENV_B=b\nDOTENV_HTTP_REF=\${HTTP_DOTENV_A}-\${HTTP_DOTENV_B}"));
+
+            $this->assertSame('a', $_ENV['HTTP_DOTENV_A']);
+            $this->assertSame('process', $_ENV['HTTP_DOTENV_B']);
+            $this->assertSame('a-process', $_ENV['DOTENV_HTTP_REF']);
+            $this->assertSame('request header', $_SERVER['HTTP_DOTENV_A']);
+            $this->assertSame('HTTP_DOTENV_A,DOTENV_HTTP_REF', $_ENV['SYMFONY_DOTENV_VARS']);
+        } finally {
+            putenv('HTTP_DOTENV_B');
+            unset($_ENV['HTTP_DOTENV_A'], $_SERVER['HTTP_DOTENV_A'], $_ENV['HTTP_DOTENV_B'], $_SERVER['HTTP_DOTENV_B']);
+            unset($_ENV['DOTENV_HTTP_REF'], $_SERVER['DOTENV_HTTP_REF'], $_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['SYMFONY_DOTENV_VARS']);
+        }
+    }
+
+    public function testHttpVarsIgnoreRequestHeadersWhenLoadingFiles()
+    {
+        unset($_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['SYMFONY_DOTENV_VARS']);
+        putenv('SYMFONY_DOTENV_VARS');
+
+        $_SERVER['HTTP_DOTENV_C'] = $_ENV['HTTP_DOTENV_C'] = 'request header';
+
+        @mkdir($tmpdir = sys_get_temp_dir().'/dotenv');
+        $path = tempnam($tmpdir, 'sf-');
+        file_put_contents($path, 'HTTP_DOTENV_C=${HTTP_DOTENV_C:-default}');
+
+        try {
+            (new Dotenv())->load($path);
+
+            $this->assertSame('default', $_ENV['HTTP_DOTENV_C']);
+            $this->assertSame('request header', $_SERVER['HTTP_DOTENV_C']);
+        } finally {
+            unlink($path);
+            unset($_ENV['HTTP_DOTENV_C'], $_SERVER['HTTP_DOTENV_C'], $_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['SYMFONY_DOTENV_VARS']);
+        }
+    }
+
     public function testEnvVarIsOverridden()
     {
         putenv('TEST_ENV_VAR_OVERRIDDEN=original_value');
@@ -1302,6 +1350,63 @@ class DotenvTest extends TestCase
 
         $resetContext();
         rmdir($tmpdir);
+    }
+
+    #[DataProvider('provideBootEnvHttpVars')]
+    public function testBootEnvDoesNotCopyHttpVarsToServer(string $dotenvFile, string $localPhpFile)
+    {
+        unset($_SERVER['SYMFONY_DOTENV_VARS'], $_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['TEST_APP_ENV'], $_ENV['TEST_APP_ENV'], $_SERVER['TEST_APP_DEBUG'], $_ENV['TEST_APP_DEBUG']);
+        unset($_SERVER['HTTP_DOTENV_BOOT'], $_ENV['HTTP_DOTENV_BOOT']);
+
+        @mkdir($tmpdir = sys_get_temp_dir().'/dotenv');
+        $path = tempnam($tmpdir, 'sf-');
+        file_put_contents($path, $dotenvFile);
+        if ($localPhpFile) {
+            file_put_contents($path.'.local.php', $localPhpFile);
+        }
+
+        try {
+            (new Dotenv('TEST_APP_ENV', 'TEST_APP_DEBUG'))->bootEnv($path);
+
+            $this->assertSame('dotenv', $_ENV['HTTP_DOTENV_BOOT']);
+            $this->assertContains('HTTP_DOTENV_BOOT', explode(',', $_ENV['SYMFONY_DOTENV_VARS']));
+            $this->assertArrayNotHasKey('HTTP_DOTENV_BOOT', $_SERVER);
+            $this->assertSame('dev', $_SERVER['TEST_APP_ENV']);
+        } finally {
+            @unlink($path.'.local.php');
+            unlink($path);
+            unset($_SERVER['SYMFONY_DOTENV_VARS'], $_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['TEST_APP_ENV'], $_ENV['TEST_APP_ENV'], $_SERVER['TEST_APP_DEBUG'], $_ENV['TEST_APP_DEBUG']);
+            unset($_SERVER['HTTP_DOTENV_BOOT'], $_ENV['HTTP_DOTENV_BOOT']);
+        }
+    }
+
+    public static function provideBootEnvHttpVars(): iterable
+    {
+        yield '.env' => ['HTTP_DOTENV_BOOT=dotenv', ''];
+        yield '.env.local.php' => ['', '<?php return ["TEST_APP_ENV" => "dev", "HTTP_DOTENV_BOOT" => "dotenv"];'];
+    }
+
+    public function testSelfReferencingHttpVarIsNotCopiedToServer()
+    {
+        unset($_SERVER['SYMFONY_DOTENV_VARS'], $_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['TEST_APP_ENV'], $_ENV['TEST_APP_ENV']);
+        unset($_SERVER['HTTP_DOTENV_SELF'], $_ENV['HTTP_DOTENV_SELF']);
+
+        @mkdir($tmpdir = sys_get_temp_dir().'/dotenv');
+        $path = tempnam($tmpdir, 'sf-');
+        file_put_contents($path, 'HTTP_DOTENV_SELF=dotenv');
+        file_put_contents($path.'.local', 'HTTP_DOTENV_SELF=${HTTP_DOTENV_SELF:-default}');
+
+        try {
+            (new Dotenv('TEST_APP_ENV'))->loadEnv($path);
+
+            $this->assertSame('dotenv', $_ENV['HTTP_DOTENV_SELF']);
+            $this->assertArrayNotHasKey('HTTP_DOTENV_SELF', $_SERVER);
+        } finally {
+            unlink($path.'.local');
+            unlink($path);
+            unset($_SERVER['SYMFONY_DOTENV_VARS'], $_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['TEST_APP_ENV'], $_ENV['TEST_APP_ENV']);
+            unset($_SERVER['HTTP_DOTENV_SELF'], $_ENV['HTTP_DOTENV_SELF']);
+        }
     }
 
     public function testExceptionWithBom()

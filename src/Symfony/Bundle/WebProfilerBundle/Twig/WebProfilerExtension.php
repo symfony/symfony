@@ -12,6 +12,8 @@
 namespace Symfony\Bundle\WebProfilerBundle\Twig;
 
 use Symfony\Component\Mime\Exception\InvalidArgumentException;
+use Symfony\Component\Mime\Exception\LogicException;
+use Symfony\Component\Mime\Message;
 use Symfony\Component\Mime\Part\AbstractPart;
 use Symfony\Component\Mime\Part\DataPart;
 use Symfony\Component\Mime\RawMessage;
@@ -72,6 +74,7 @@ class WebProfilerExtension extends ProfilerExtension
             new TwigFunction('profiler_dump', $this->dumpData(...), ['is_safe' => ['html'], 'needs_environment' => true]),
             new TwigFunction('profiler_dump_log', $this->dumpLog(...), ['is_safe' => ['html'], 'needs_environment' => true]),
             new TwigFunction('profiler_mailer_body', $this->mailerBody(...)),
+            new TwigFunction('profiler_mailer_body_part', $this->mailerBodyPart(...)),
             new TwigFunction('profiler_mailer_as_string', $this->mailerAsString(...)),
         ];
     }
@@ -96,13 +99,25 @@ class WebProfilerExtension extends ProfilerExtension
     }
 
     /**
-     * Returns null when the message or the part refers to a file that cannot be read anymore.
+     * Returns null when the message has no body.
+     */
+    public function mailerBodyPart(Message $message): ?AbstractPart
+    {
+        try {
+            return $message->getBody();
+        } catch (LogicException) {
+            return null;
+        }
+    }
+
+    /**
+     * Returns null when the message cannot be generated, for instance without a body or a sender, or when a file it refers to cannot be read anymore.
      */
     public function mailerAsString(RawMessage|AbstractPart $message): ?string
     {
         try {
             return $message->toString();
-        } catch (InvalidArgumentException) {
+        } catch (InvalidArgumentException|LogicException) {
             return null;
         }
     }

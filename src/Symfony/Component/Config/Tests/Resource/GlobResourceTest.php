@@ -19,15 +19,18 @@ use Symfony\Component\Filesystem\Filesystem;
 
 class GlobResourceTest extends TestCase
 {
+    private string $workspace;
     private ?string $tmpDir = null;
+
+    protected function setUp(): void
+    {
+        $this->workspace = sys_get_temp_dir().'/sf_config_'.hash('xxh32', __FILE__);
+        (new Filesystem())->mirror(\dirname(__DIR__).'/Fixtures/Resource', $this->workspace.'/Resource');
+    }
 
     protected function tearDown(): void
     {
-        $dir = \dirname(__DIR__).'/Fixtures';
-        @rmdir($dir.'/TmpGlob');
-        @unlink($dir.'/TmpGlob');
-        @unlink($dir.'/Resource/TmpGlob');
-        touch($dir.'/Resource/.hiddenFile');
+        (new Filesystem())->remove($this->workspace);
 
         if (null !== $this->tmpDir) {
             (new Filesystem())->remove([$this->tmpDir, $this->tmpDir.'-target']);
@@ -105,9 +108,18 @@ class GlobResourceTest extends TestCase
         $this->assertArrayNotHasKey($file, $paths);
     }
 
+    public function testToStringDependsOnExcludedPrefixes()
+    {
+        $dir = \dirname(__DIR__).\DIRECTORY_SEPARATOR.'Fixtures';
+        $resource = new GlobResource($dir, '/*Exclude*', true, false, [$dir.'/Exclude' => true]);
+        $otherResource = new GlobResource($dir, '/*Exclude*', true, false, [$dir.'/Resource' => true]);
+
+        $this->assertNotSame((string) $resource, (string) $otherResource);
+    }
+
     public function testIsFreshNonRecursiveDetectsNewFile()
     {
-        $dir = \dirname(__DIR__).'/Fixtures';
+        $dir = $this->workspace;
         $resource = new GlobResource($dir, '/*', false);
 
         $this->assertTrue($resource->isFresh(0));
@@ -127,7 +139,7 @@ class GlobResourceTest extends TestCase
 
     public function testIsFreshNonRecursiveDetectsRemovedFile()
     {
-        $dir = \dirname(__DIR__).'/Fixtures';
+        $dir = $this->workspace;
         $resource = new GlobResource($dir, '/*', false);
 
         touch($dir.'/TmpGlob');
@@ -143,7 +155,7 @@ class GlobResourceTest extends TestCase
 
     public function testIsFreshRecursiveDetectsRemovedFile()
     {
-        $dir = \dirname(__DIR__).'/Fixtures';
+        $dir = $this->workspace;
         $resource = new GlobResource($dir, '/*', true);
 
         touch($dir.'/Resource/TmpGlob');
@@ -161,13 +173,62 @@ class GlobResourceTest extends TestCase
 
     public function testIsFreshRecursiveDetectsNewFile()
     {
-        $dir = \dirname(__DIR__).'/Fixtures';
+        $dir = $this->workspace;
         $resource = new GlobResource($dir, '/*', true);
 
         $this->assertTrue($resource->isFresh(0));
 
         touch($dir.'/Resource/TmpGlob');
         $this->assertFalse($resource->isFresh(0));
+    }
+
+    public function testIsFreshWithGlobstarDetectsNewNestedFile()
+    {
+        $workspace = sys_get_temp_dir().'/sf_glob_'.bin2hex(random_bytes(4));
+        $dir = $workspace.'/src';
+        mkdir($dir.'/Module/Domain', 0o777, true);
+        mkdir($dir.'/Module/Controller/Admin', 0o777, true);
+        touch($dir.'/Module/Domain/Model.php');
+        touch($dir.'/Module/Controller/Admin/FooController.php');
+
+        try {
+            $resource = new GlobResource($dir, '/**/Controller/**/*Controller.php', false);
+            $prefix = str_replace('\\', '/', $resource->getPrefix());
+            $paths = array_map(static fn ($path) => str_replace('\\', '/', $path), array_keys(iterator_to_array($resource)));
+
+            $this->assertSame([$prefix.'/Module/Controller/Admin/FooController.php'], $paths);
+            $this->assertTrue($resource->isFresh(0));
+
+            touch($dir.'/Module/Domain/OtherModel.php');
+            $this->assertTrue($resource->isFresh(0));
+
+            mkdir($dir.'/Module/Domain/Controller');
+            touch($dir.'/Module/Domain/Controller/BarController.php');
+            $this->assertFalse($resource->isFresh(0));
+        } finally {
+            (new Filesystem())->remove($workspace);
+        }
+    }
+
+    public function testGlobstarFollowsSymlinkedDirectories()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('Symlinks to directories need the "Create symbolic links" privilege on Windows.');
+        }
+
+        $workspace = sys_get_temp_dir().'/sf_glob_'.bin2hex(random_bytes(4));
+        mkdir($workspace.'/src/Module', 0o777, true);
+        mkdir($workspace.'/Linked/Controller', 0o777, true);
+        touch($workspace.'/Linked/Controller/FooController.php');
+        symlink($workspace.'/Linked', $workspace.'/src/Module/Linked');
+
+        try {
+            $resource = new GlobResource($workspace.'/src', '/**/Controller/**/*Controller.php', false);
+
+            $this->assertSame([$resource->getPrefix().'/Module/Linked/Controller/FooController.php'], array_keys(iterator_to_array($resource)));
+        } finally {
+            (new Filesystem())->remove($workspace);
+        }
     }
 
     public function testBraceFallback()

@@ -17,6 +17,7 @@ use Symfony\Component\TypeInfo\Exception\InvalidArgumentException;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\ArrayShapeType;
 use Symfony\Component\TypeInfo\Type\CollectionType;
+use Symfony\Component\TypeInfo\Type\IntersectionType;
 use Symfony\Component\TypeInfo\Type\ObjectShapeType;
 use Symfony\Component\TypeInfo\Type\TemplateType;
 use Symfony\Component\TypeInfo\Type\UnionType;
@@ -122,6 +123,7 @@ class TypeTest extends TestCase
             Type::objectShape(['a' => $t, 'b' => ['type' => Type::string(), 'optional' => true]]),
             Type::objectShape(['a' => Type::int(), 'b' => ['type' => Type::string(), 'optional' => true]]),
         ];
+        yield [new ArrayShapeType([['type' => $t, 'optional' => false]], Type::int(), $t, true), new ArrayShapeType([['type' => Type::int(), 'optional' => false]], Type::int(), Type::int(), true)];
         yield [$shape = new ArrayShapeType(['a' => ['optional' => false, 'type' => Type::int()]]), $shape];
         yield [$shape = new ObjectShapeType(['a' => ['optional' => false, 'type' => Type::int()]]), $shape];
     }
@@ -173,11 +175,32 @@ class TypeTest extends TestCase
         $this->assertEquals(Type::int(), Type::union($t, Type::int())->map(self::replaceTemplate(Type::int())));
         $this->assertEquals(Type::nullable(Type::int()), Type::union($t, Type::int())->map(self::replaceTemplate(Type::nullable(Type::int()))));
         $this->assertEquals(Type::mixed(), Type::union($t, Type::int())->map(self::replaceTemplate(Type::mixed())));
+        $this->assertEquals(Type::int(), Type::union($t, Type::int())->map(self::replaceTemplate(Type::never())));
+        $this->assertEquals(Type::null(), Type::nullable($t)->map(self::replaceTemplate(Type::never())));
+        $this->assertEquals(Type::bool(), Type::union($t, Type::false())->map(self::replaceTemplate(Type::true())));
+        $this->assertEquals(Type::union(Type::bool(), Type::int()), Type::union($t, Type::bool(), Type::int())->map(self::replaceTemplate(Type::false())));
+        $this->assertEquals(Type::object(), Type::union($t, Type::object(\Iterator::class))->map(self::replaceTemplate(Type::object())));
+        $this->assertEquals(Type::nullable(Type::object()), Type::union($t, Type::object())->map(self::replaceTemplate(Type::nullable(Type::object(\Iterator::class)))));
 
         $this->assertEquals(
             Type::object(\Iterator::class),
             Type::intersection(Type::object(\Iterator::class), Type::object(\Stringable::class))->map(static fn (Type $t): Type => 'Stringable' === (string) $t ? Type::object(\Iterator::class) : $t),
         );
+    }
+
+    public function testMapPreservesTypesWithTheSameStringRepresentation()
+    {
+        $generic = Type::generic(Type::object(\ArrayIterator::class), Type::int(), Type::string());
+        $collection = Type::collection($generic);
+        $t = Type::template('T', Type::object(\ArrayIterator::class));
+
+        $union = Type::union($t, $collection)->map(self::replaceTemplate($generic));
+        $this->assertInstanceOf(UnionType::class, $union);
+        $this->assertCount(2, $union->getTypes());
+
+        $intersection = Type::intersection($t, $collection)->map(self::replaceTemplate($generic));
+        $this->assertInstanceOf(IntersectionType::class, $intersection);
+        $this->assertCount(2, $intersection->getTypes());
     }
 
     public function testMapThrowsOnInvalidComposedType()
@@ -218,6 +241,10 @@ class TypeTest extends TestCase
         $unsealedShape = Type::arrayShape(['foo' => Type::bool()], false, Type::string(), Type::int());
         yield 'unsealed array shape extra value' => [$unsealedShape, ['foo' => true, 'baz' => '1'], [new TypeMismatch('[baz]', Type::int(), 'string')]];
         yield 'unsealed array shape extra key' => [$unsealedShape, ['foo' => true, 1 => 1], [new TypeMismatch('[1]', Type::never(), 'int')]];
+
+        $listShape = new ArrayShapeType([['type' => Type::int(), 'optional' => false]], Type::int(), Type::string(), true);
+        yield 'list shape extra value' => [$listShape, [1, 2], [new TypeMismatch('[1]', Type::string(), 'int')]];
+        yield 'list shape not a list' => [$listShape, [1, 'key' => 'value'], [new TypeMismatch('', $listShape, 'array')]];
 
         $objectShape = Type::objectShape(['foo' => Type::bool(), 'bar' => ['type' => Type::objectShape(['baz' => Type::int()]), 'optional' => true]]);
         yield 'object shape' => [$objectShape, [], [new TypeMismatch('', $objectShape, 'array')]];

@@ -162,7 +162,15 @@ class ResolveInstanceofConditionalsPass implements CompilerPassInterface
                                 if (!($r = $container->getReflectionClass($class, false)) || !self::canComputeTagAttributes($r, $v)) {
                                     continue;
                                 }
-                                $v = self::resolveTagAttributes($v, $class, $k, $interface);
+                                try {
+                                    $v = self::resolveTagAttributes($v, $class, $k, $interface);
+                                } catch (\Error $e) {
+                                    if (!$r->isAbstract()) {
+                                        throw $e;
+                                    }
+                                    $container->log($this, \sprintf('Skipping tag "%s" on service "%s" because its attributes cannot be computed on abstract class "%s": %s', $k, $id, $class, $e->getMessage()));
+                                    continue;
+                                }
                             }
                             if ($definition->hasTag($k) && \in_array($v, $definition->getTag($k), true)) {
                                 continue;

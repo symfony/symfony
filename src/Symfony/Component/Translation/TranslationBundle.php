@@ -78,14 +78,16 @@ class TranslationBundle extends AbstractBundle
                     ->prototype('scalar')->end()
                     ->defaultValue([])
                 ->end()
-                ->booleanNode('logging')->defaultFalse()->end()
-                ->scalarNode('formatter')->defaultValue('translator.formatter.default')->end()
+                ->booleanNode('logging')->resolvesAtCompileTime()->defaultFalse()->end()
+                ->scalarNode('formatter')->resolvesAtCompileTime()->defaultValue('translator.formatter.default')->end()
                 ->scalarNode('cache_dir')->defaultValue('%kernel.cache_dir%/translations')->end()
                 ->scalarNode('default_path')
+                    ->resolvesAtCompileTime()
                     ->info('The default path used to load translations.')
                     ->defaultValue('%kernel.project_dir%/translations')
                 ->end()
                 ->arrayNode('paths', 'path')
+                    ->resolvesAtCompileTime()
                     ->prototype('scalar')->end()
                 ->end()
                 ->arrayNode('pseudo_localization')
@@ -168,10 +170,8 @@ class TranslationBundle extends AbstractBundle
             $configurator->import('Resources/config/console.php');
         }
 
-        if ($container->getParameter('kernel.debug')) {
-            $configurator->import('Resources/config/translation_debug.php');
-            $container->getDefinition('translator.data_collector')->setDecoratedService('translator');
-        }
+        $configurator->import('Resources/config/translation_debug.php');
+        $container->getDefinition('translator.data_collector')->setDecoratedService('translator');
 
         // don't use ContainerBuilder::willBeAvailable() as these are not needed in production
         if (interface_exists(Parser::class)) {

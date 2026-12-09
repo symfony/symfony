@@ -18,6 +18,16 @@ use Symfony\Component\Tui\Ansi\TextWrapper;
 
 class TextWrapperTest extends TestCase
 {
+    public function testAStyledUnderlineContinuesOnTheWrappedLines()
+    {
+        $lines = TextWrapper::wrapTextWithAnsi("\x1b[4:3mcurly underline that wraps\x1b[4:0m", 10);
+
+        $this->assertCount(3, $lines);
+        foreach ($lines as $line) {
+            $this->assertStringStartsWith("\x1b[4:3m", $line);
+        }
+    }
+
     /**
      * @param string[] $expected
      */
@@ -295,6 +305,24 @@ class TextWrapperTest extends TestCase
         $this->assertSame(["This is \x1b[31m中文", "\x1b[31m汉字\x1b[39m"], TextWrapper::wrapTextWithAnsi("This is \x1b[31m中文汉字\x1b[39m", 12));
     }
 
+    public function testStyleAtACjkBreakOnlyCoversItsCharacters()
+    {
+        $this->assertSame(["\x1b[44m中\x1b[49m", '文'], TextWrapper::wrapTextWithAnsi("\x1b[44m中\x1b[49m文", 2));
+        $this->assertSame(["\x1b[44mab\x1b[49m", '中'], TextWrapper::wrapTextWithAnsi("\x1b[44mab\x1b[49m中", 2));
+        $this->assertSame(['中', "\x1b[44m文\x1b[49m"], TextWrapper::wrapTextWithAnsi("中\x1b[44m文\x1b[49m", 2));
+    }
+
+    public function testStyleAtABreakInALongWordOnlyCoversItsCharacters()
+    {
+        $this->assertSame(['abc', "\x1b[44mdef\x1b[49m"], TextWrapper::wrapTextWithAnsi("abc\x1b[44mdef\x1b[49m", 3));
+        $this->assertSame(["\x1b[44mabc\x1b[49m", 'def'], TextWrapper::wrapTextWithAnsi("\x1b[44mabc\x1b[49mdef", 3));
+    }
+
+    public function testUnderlineAtANewlineOnlyCoversItsCharacters()
+    {
+        $this->assertSame(["\x1b[4mab\x1b[24m", "\x1b[4mcd\x1b[24m", "\x1b[4mef\x1b[24m", "\x1b[4mgh\x1b[24m"], TextWrapper::wrapTextWithAnsi("\x1b[4mab cd\nef gh\x1b[24m", 2));
+    }
+
     // --- Tab as word-wrap boundary tests ---
 
     public function testWrapAtTabBoundaryAsciiPath()
@@ -372,5 +400,58 @@ class TextWrapperTest extends TestCase
         $thumbs = "\u{1F44D}\u{1F3FD}";
 
         $this->assertSame([$thumbs.$thumbs, $thumbs], TextWrapper::wrapTextWithAnsi($thumbs.$thumbs.$thumbs, 4));
+    }
+
+    public function testStyleEndingAtWrapIsNotCarriedToNextLine()
+    {
+        $this->assertSame(["ab \e[4mcd\e[24m", 'ef'], TextWrapper::wrapTextWithAnsi("ab \e[4mcd\e[24m ef", 5));
+        $this->assertSame(["ab \e[44;4mcd\e[24;49m", 'ef'], TextWrapper::wrapTextWithAnsi("ab \e[44;4mcd\e[24;49m ef", 5));
+        $this->assertSame(["ab \e[4mcd\e[24m"], TextWrapper::wrapTextWithAnsi("ab \e[4mcd\e[24m ", 5));
+    }
+
+    public function testStrikethroughIsTurnedOffAtLineEndAndOnAgainOnTheNextLine()
+    {
+        $this->assertSame(["aaaa \e[9mstrike\e[29m", "\e[9mme\e[29m next"], TextWrapper::wrapTextWithAnsi("aaaa \e[9mstrike me\e[29m next", 12));
+        $this->assertSame(["\e[41;9mstrike\e[29m\e[49m", "\e[9;41mme\e[0m"], TextWrapper::wrapTextWithAnsi("\e[41;9mstrike me\e[0m", 6));
+    }
+
+    public function testBackgroundIsTurnedOffAtLineEndAndOnAgainOnTheNextLine()
+    {
+        $this->assertSame(["\e[41mred bg\e[49m", "\e[41mme\e[49m"], TextWrapper::wrapTextWithAnsi("\e[41mred bg me\e[49m", 8));
+        $this->assertSame(["\e[41mab\e[49m", "\e[41mcd\e[49m"], TextWrapper::wrapTextWithAnsi("\e[41mab\ncd\e[49m", 8));
+    }
+
+    public function testInverseIsTurnedOffAtLineEndAndOnAgainOnTheNextLine()
+    {
+        $this->assertSame(["\e[7minverse\e[27m", "\e[7mme\e[27m"], TextWrapper::wrapTextWithAnsi("\e[7minverse me\e[27m", 8));
+    }
+
+    public function testLineBeforeALongWordIsTrimmedBeforeTheLineEndReset()
+    {
+        $this->assertSame(["aaa\e[4m\e[24m", "\e[4mabcdefghi\e[24m", "\e[4mj\e[24m"], TextWrapper::wrapTextWithAnsi("aaa\e[4m    abcdefghij\e[24m", 9));
+        $this->assertSame(["aaa\e[9m\e[29m", "\e[9mabcdefghi\e[29m", "\e[9mj\e[29m"], TextWrapper::wrapTextWithAnsi("aaa\e[9m    abcdefghij\e[29m", 9));
+    }
+
+    public function testStyleStartingInWhitespaceAtWrapGoesOnWithNextWord()
+    {
+        $this->assertSame(["ab\e[1m", "\e[1mef\e[22m"], TextWrapper::wrapTextWithAnsi("ab \e[1m ef\e[22m", 3));
+    }
+
+    public function testLinkThatWrapsIsClosedAndReopenedOnEachLine()
+    {
+        $this->assertSame(
+            ["see \e]8;;https://x.org\x07the\e]8;;\x07", "\e]8;;https://x.org\x07link text\e]8;;\x07", 'end'],
+            TextWrapper::wrapTextWithAnsi("see \e]8;;https://x.org\x07the link text\e]8;;\x07 end", 10),
+        );
+        $this->assertSame(
+            ["\e]8;;https://x.org\x07\e[4mthe link\e[24m\e]8;;\x07", "\e[4m\e]8;;https://x.org\x07text\e[24m\e]8;;\x07 end"],
+            TextWrapper::wrapTextWithAnsi("\e]8;;https://x.org\x07\e[4mthe link text\e[24m\e]8;;\x07 end", 10),
+        );
+    }
+
+    public function testLinkEndingAtWrapIsNotReopenedOnNextLine()
+    {
+        $this->assertSame(["ab \e]8;;https://x.org\x07cd\e]8;;\x07", 'ef'], TextWrapper::wrapTextWithAnsi("ab \e]8;;https://x.org\x07cd\e]8;;\x07 ef", 5));
+        $this->assertSame(["ab \e]8;;https://x.org\e\\cd\e]8;;\e\\", 'ef'], TextWrapper::wrapTextWithAnsi("ab \e]8;;https://x.org\e\\cd\e]8;;\e\\ ef", 5));
     }
 }

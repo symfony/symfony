@@ -32,6 +32,8 @@ final class Terminal implements TerminalInterface
     // How long a lone ESC waits for the rest of an escape sequence, locally and over SSH, in seconds
     private const float ESCAPE_TIMEOUT = 0.01;
     private const float SSH_ESCAPE_TIMEOUT = 0.1;
+    // How often the timer that keeps the event loop alive without STDIN fires, in seconds: the loop sleeps until then with usleep(), which takes at most about 71 minutes on PHP 8.6
+    private const float KEEP_ALIVE_INTERVAL = 60.0;
 
     private ?StdinBuffer $stdinBuffer = null;
 
@@ -41,6 +43,7 @@ final class Terminal implements TerminalInterface
     private ?string $stdinCallbackId = null;
     private ?string $signalCallbackId = null;
     private ?string $pendingInputTimerId = null;
+    private ?string $keepAliveTimerId = null;
 
     /** @var (\Closure(string): void)|null */
     private ?\Closure $onInput = null;
@@ -119,6 +122,14 @@ final class Terminal implements TerminalInterface
             $data = fread(\STDIN, 4096);
             if (false !== $data && '' !== $data) {
                 $this->processInput($data);
+            } elseif (false === $data || stream_get_meta_data(\STDIN)['eof']) {
+                // A stream at EOF stays readable, so watching it would run this callback on every turn of the loop.
+                // An empty read without EOF only means that no data is ready yet.
+                $this->stopReadingStdin();
+
+                // Keep the event loop alive. Without pcntl, nothing else may be left to wait for and the loop would end.
+                // With pcntl, a loop that only waits for a signal can fail on PHP 8.6, as usleep() rejects an endless sleep there.
+                $this->keepAliveTimerId = EventLoop::repeat(self::KEEP_ALIVE_INTERVAL, static function (): void {});
             }
         });
     }
@@ -130,10 +141,12 @@ final class Terminal implements TerminalInterface
         }
         $this->started = false;
 
-        // Cancel STDIN watcher
-        if (null !== $this->stdinCallbackId) {
-            EventLoop::cancel($this->stdinCallbackId);
-            $this->stdinCallbackId = null;
+        // Cancel STDIN watcher and the timer that kept the loop alive without it
+        $this->stopReadingStdin();
+
+        if (null !== $this->keepAliveTimerId) {
+            EventLoop::cancel($this->keepAliveTimerId);
+            $this->keepAliveTimerId = null;
         }
 
         if (null !== $this->pendingInputTimerId) {
@@ -174,7 +187,22 @@ final class Terminal implements TerminalInterface
 
     public function write(string $data): void
     {
-        fwrite(\STDOUT, $data);
+        // STDOUT is non-blocking when the event loop driver made STDIN non-blocking, as they usually share the same file description.
+        // The write is finished synchronously, so that a frame is never partially drawn.
+        while ('' !== $data) {
+            if (false === $written = @fwrite(\STDOUT, $data)) {
+                return;
+            }
+
+            $data = substr($data, $written);
+
+            if ('' !== $data) {
+                $read = $except = null;
+                $write = [\STDOUT];
+                @stream_select($read, $write, $except, null);
+            }
+        }
+
         fflush(\STDOUT);
     }
 
@@ -323,6 +351,14 @@ final class Terminal implements TerminalInterface
         }
 
         return $available = (bool) shell_exec('stty 2>/dev/null');
+    }
+
+    private function stopReadingStdin(): void
+    {
+        if (null !== $this->stdinCallbackId) {
+            EventLoop::cancel($this->stdinCallbackId);
+            $this->stdinCallbackId = null;
+        }
     }
 
     private function processInput(string $data): void

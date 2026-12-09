@@ -191,6 +191,37 @@ class RewrapDataKeysCommandTest extends TestCase
         $this->assertSame('azure', iterator_to_array($this->store->all(), false)[0]->client, 'a row whose binding no longer matches the key it holds is reported instead of being re-wrapped.');
     }
 
+    public function testAKeyBoundBy820IsReportedAndLeftBehind()
+    {
+        $store = new InMemoryDataKeyStore(['aws' => $this->aws, 'azure' => $this->azure], 'aws', 'app', 32, null, null, false, 'secret');
+        $handle = $store->current('user.email');
+        $row = self::bindAsV1($store, $handle->reference, $handle->use(static fn (string $key): string => $key), 'secret');
+
+        $tester = new CommandTester(new RewrapDataKeysCommand($store, $this->locator()));
+        $exit = $tester->execute(['--to' => 'azure', '--key-id' => 'app']);
+
+        $this->assertSame(Command::FAILURE, $exit);
+        $this->assertStringContainsString('1 left behind', preg_replace('/\s+/', ' ', $tester->getDisplay()));
+        $this->assertEquals($row, self::rowOf($store, $handle->reference));
+    }
+
+    public function testAcceptV1BindingsMovesTheKeysBoundBy820()
+    {
+        $store = new InMemoryDataKeyStore(['aws' => $this->aws, 'azure' => $this->azure], 'aws', 'app', 32, null, null, false, 'secret');
+        $handle = $store->current('user.email');
+        $plaintext = $handle->use(static fn (string $key): string => $key);
+        self::bindAsV1($store, $handle->reference, $plaintext, 'secret');
+        $store->forget();
+
+        $tester = new CommandTester(new RewrapDataKeysCommand($store, $this->locator()));
+        $tester->execute(['--to' => 'azure', '--key-id' => 'app', '--accept-v1-bindings' => true]);
+        $store->forget();
+
+        $tester->assertCommandIsSuccessful();
+        $this->assertSame(StoredDataKey::bindingFor($handle->reference, 'user.email', $plaintext, 'secret'), self::rowOf($store, $handle->reference)->binding);
+        $this->assertSame($plaintext, $store->get($handle->reference)->use(static fn (string $key): string => $key));
+    }
+
     public function testTheScopeAndTheReferenceAreLeftAlone()
     {
         $reference = $this->store->current('user.email')->reference;
@@ -388,13 +419,13 @@ class RewrapDataKeysCommandTest extends TestCase
                 }
             }
 
-            public function rewrap(StoredDataKey $row, DataKey $rewrapped, string $client): void
+            public function rewrap(StoredDataKey $row, DataKey $rewrapped, string $client, bool $acceptV1Binding = false): void
             {
                 if ($this->listing) {
                     throw new \LogicException('The listing was still open.');
                 }
 
-                $this->inner->rewrap($row, $rewrapped, $client);
+                $this->inner->rewrap($row, $rewrapped, $client, $acceptV1Binding);
             }
 
             public function wrappingContextOf(StoredDataKey $row): string
@@ -490,6 +521,19 @@ class RewrapDataKeysCommandTest extends TestCase
             'aws' => fn (): OpenSslKms => $this->aws,
             'azure' => fn (): OpenSslKms => $this->azure,
         ]);
+    }
+
+    /**
+     * Gives a row the binding 8.2.0 stored, which no store writes anymore.
+     */
+    private static function bindAsV1(InMemoryDataKeyStore $store, string $reference, string $plaintext, string $secret): StoredDataKey
+    {
+        $row = self::rowOf($store, $reference);
+        $row = new StoredDataKey($reference, $row->scope, $row->wrapped, $row->client, StoredDataKey::v1BindingFor($reference, $row->scope, $plaintext, $secret));
+        $rows = new \ReflectionProperty($store, 'rows');
+        $rows->setValue($store, array_replace($rows->getValue($store), [$reference => $row]));
+
+        return $row;
     }
 
     private static function rowOf(InMemoryDataKeyStore $store, string $reference): StoredDataKey

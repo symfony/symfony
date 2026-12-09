@@ -37,6 +37,7 @@ final class StreamerCacheWarmer implements CacheWarmerInterface
 
     /**
      * @param iterable<class-string, array{object: bool, list: bool}> $streamable
+     * @param array<string, mixed>                                    $defaultOptions
      */
     public function __construct(
         private iterable $streamable,
@@ -47,6 +48,7 @@ final class StreamerCacheWarmer implements CacheWarmerInterface
         ?LoggerInterface $logger = null,
         ?ConfigCacheFactoryInterface $configCacheFactory = null,
         ?ContainerInterface $transformers = null,
+        private array $defaultOptions = [],
     ) {
         $this->logger = $logger ?? new NullLogger();
 
@@ -95,7 +97,7 @@ final class StreamerCacheWarmer implements CacheWarmerInterface
     private function warmUpStreamWriter(Type $type): void
     {
         try {
-            $this->streamWriterGenerator->generate($type);
+            $this->streamWriterGenerator->generate($type, $this->defaultOptions);
         } catch (ExceptionInterface $e) {
             $this->logger->debug('Cannot generate "json" stream writer for "{type}": {exception}', ['type' => (string) $type, 'exception' => $e]);
         }
@@ -104,13 +106,13 @@ final class StreamerCacheWarmer implements CacheWarmerInterface
     private function warmUpStreamReaders(Type $type): void
     {
         try {
-            $this->streamReaderGenerator->generate($type, false);
+            $this->streamReaderGenerator->generate($type, false, $this->defaultOptions);
         } catch (ExceptionInterface $e) {
             $this->logger->debug('Cannot generate "json" string stream reader for "{type}": {exception}', ['type' => (string) $type, 'exception' => $e]);
         }
 
         try {
-            $this->streamReaderGenerator->generate($type, true);
+            $this->streamReaderGenerator->generate($type, true, $this->defaultOptions);
         } catch (ExceptionInterface $e) {
             $this->logger->debug('Cannot generate "json" resource stream reader for "{type}": {exception}', ['type' => (string) $type, 'exception' => $e]);
         }

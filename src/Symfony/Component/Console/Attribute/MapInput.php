@@ -11,10 +11,13 @@
 
 namespace Symfony\Component\Console\Attribute;
 
+use Symfony\Component\Console\ArgumentResolver\ValueResolver\BackedEnumValueResolver;
 use Symfony\Component\Console\Attribute\Reflection\ReflectionMember;
 use Symfony\Component\Console\Exception\LogicException;
+use Symfony\Component\Console\Input\File\InputFile;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Interaction\Interaction;
+use Symfony\Component\Uid\AbstractUid;
 
 /**
  * Maps a command input into an object (DTO).
@@ -176,30 +179,30 @@ final class MapInput
                 if ($spec->isRequired() && \in_array($value, [null, []], true)) {
                     continue;
                 }
-                $instance->$name = $this->resolveValue($spec->typeName, $value, $spec->default);
+                $this->class->getProperty($name)->setValue($instance, $this->resolveValue($input, $name, $spec->typeName, $value, $spec->default));
             } elseif ($spec instanceof Option) {
                 $value = $input->getOption($spec->name);
-                $instance->$name = $this->resolveValue($spec->typeName, $value, $spec->default);
+                $this->class->getProperty($name)->setValue($instance, $this->resolveValue($input, $name, $spec->typeName, $value, $spec->default));
             } elseif ($spec instanceof self) {
-                $instance->$name = $spec->createInstance($input);
+                $this->class->getProperty($name)->setValue($instance, $spec->createInstance($input));
             }
         }
 
         return $instance;
     }
 
-    private function resolveValue(string $typeName, mixed $value, mixed $default): mixed
+    private function resolveValue(InputInterface $input, string $name, string $typeName, mixed $value, mixed $default): mixed
     {
         if (null === $value) {
             return $default;
         }
 
-        if ('' === $value) {
-            return $value;
+        if (is_subclass_of($typeName, \BackedEnum::class)) {
+            return iterator_to_array((new BackedEnumValueResolver())->resolve($name, $input, new ReflectionMember($this->class->getProperty($name))))[0];
         }
 
-        if (is_subclass_of($typeName, \BackedEnum::class)) {
-            return $value instanceof $typeName ? $value : $typeName::tryFrom($value);
+        if ('' === $value) {
+            return $value;
         }
 
         if (is_a($typeName, \DateTimeInterface::class, true)) {
@@ -208,7 +211,23 @@ final class MapInput
             }
             $class = \DateTimeInterface::class === $typeName ? \DateTimeImmutable::class : $typeName;
 
-            return new $class($value);
+            if (false !== filter_var($value, \FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]])) {
+                $value = '@'.$value;
+            }
+
+            try {
+                return new $class($value);
+            } catch (\Exception) {
+                throw new \RuntimeException(\sprintf('Invalid date given for parameter "$%s". Use #[MapDateTime(format: \'your-format\')] to specify a custom format.', $name));
+            }
+        }
+
+        if (InputFile::class === $typeName) {
+            return $value instanceof InputFile ? $value : InputFile::fromPath($value);
+        }
+
+        if (is_subclass_of($typeName, AbstractUid::class)) {
+            return $value instanceof $typeName ? $value : $typeName::fromString($value);
         }
 
         return $value;

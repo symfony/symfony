@@ -15,6 +15,7 @@ use Doctrine\DBAL\Types\ConversionException;
 use Doctrine\Persistence\ManagerRegistry;
 use Doctrine\Persistence\Mapping\ClassMetadata;
 use Doctrine\Persistence\Mapping\MappingException;
+use Doctrine\Persistence\ObjectManager;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\ConstraintDefinitionException;
@@ -71,12 +72,18 @@ class EntityExistsValidator extends ConstraintValidator
 
             $data = $repository->{$constraint->repositoryMethod}($value);
         } else {
+            $field = $this->resolveField($constraint, $classMetadata);
+
             try {
                 // the manager converts the value to the field's type itself, against its
                 // own connection; a value it cannot convert can reference no entity, which
                 // is a problem with the value rather than with the constraint
-                $data = $repository->findOneBy([$this->resolveField($constraint, $classMetadata) => $value]);
+                $data = $this->isComparable($value, $field, $classMetadata, $em) ? $repository->findOneBy([$field => $value]) : false;
             } catch (ConversionException) {
+                $data = false;
+            }
+
+            if (false === $data) {
                 $this->context->buildViolation($constraint->invalidMessage)
                     ->setParameter('{{ value }}', $this->formatValue($value))
                     ->setInvalidValue($value)
@@ -113,5 +120,35 @@ class EntityExistsValidator extends ConstraintValidator
         }
 
         return $field;
+    }
+
+    private function isComparable(mixed $value, string $field, ClassMetadata $classMetadata, ObjectManager $em): bool
+    {
+        // findOneBy() turns an array into an IN() clause
+        if (\is_array($value)) {
+            return false;
+        }
+
+        if (\is_int($value) || \is_object($value)) {
+            return true;
+        }
+
+        while ($classMetadata->hasAssociation($field)) {
+            $classMetadata = $em->getClassMetadata($classMetadata->getAssociationTargetClass($field));
+            $identifierFieldNames = $classMetadata->getIdentifierFieldNames();
+
+            if (1 !== \count($identifierFieldNames)) {
+                return true;
+            }
+
+            $field = $identifierFieldNames[0];
+        }
+
+        if (!\in_array($classMetadata->getTypeOfField($field), ['integer', 'smallint', 'bigint'], true)) {
+            return true;
+        }
+
+        // integer types don't check their values, and some drivers cast a string like "1abc" to 1
+        return \is_string($value) && (ctype_digit($value) || $value === (string) (int) $value);
     }
 }

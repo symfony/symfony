@@ -95,7 +95,7 @@ final class UnsupportedSchemeExceptionTest extends TestCase
         yield ['cloudflare', 'symfony/cloudflare-mailer'];
         yield ['gmail', 'symfony/google-mailer'];
         yield ['infobip', 'symfony/infobip-mailer'];
-        yield ['mailersend', 'symfony/mailersend-mailer'];
+        yield ['mailersend', 'symfony/mailer-send-mailer'];
         yield ['mailgun', 'symfony/mailgun-mailer'];
         yield ['mailjet', 'symfony/mailjet-mailer'];
         yield ['mailkite', 'symfony/mail-kite-mailer'];

@@ -24,6 +24,8 @@ use Symfony\Component\HttpKernel\Bundle\BundleInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\Translation\Command\TranslationDebugCommand;
 use Symfony\Component\Translation\Extractor\ExtractorInterface;
+use Symfony\Component\Translation\Extractor\PhpAstExtractor;
+use Symfony\Component\Translation\Extractor\Visitor\TransMethodVisitor;
 use Symfony\Component\Translation\Reader\TranslationReader;
 use Symfony\Component\Translation\Translator;
 
@@ -81,13 +83,6 @@ class TranslationDebugCommandTest extends TestCase
 
     public function testDebugDefaultRootDirectory()
     {
-        $this->fs->remove($this->translationDir);
-        $this->fs = new Filesystem();
-        $this->translationDir = tempnam(sys_get_temp_dir(), 'sf_translation_');
-        $this->fs->remove($this->translationDir);
-        $this->fs->mkdir($this->translationDir.'/translations');
-        $this->fs->mkdir($this->translationDir.'/templates');
-
         $expectedExitStatus = TranslationDebugCommand::EXIT_CODE_MISSING | TranslationDebugCommand::EXIT_CODE_UNUSED;
 
         $tester = $this->createCommandTester(['foo' => 'foo'], ['bar' => 'bar'], null, [$this->translationDir.'/trans'], [$this->translationDir.'/views']);
@@ -149,10 +144,57 @@ class TranslationDebugCommandTest extends TestCase
         $this->assertSame(Command::SUCCESS, $res);
     }
 
+    public function testDebugMessagesWithMarkup()
+    {
+        $tester = $this->createCommandTester(['<info>key.extracted</info></error>' => '<info>extracted</info></error>'], ['<info>key.loaded</info></error>' => '<info>loaded</info></error>']);
+        $res = $tester->execute(['locale' => 'fr']);
+
+        $this->assertSame(TranslationDebugCommand::EXIT_CODE_MISSING | TranslationDebugCommand::EXIT_CODE_UNUSED | TranslationDebugCommand::EXIT_CODE_FALLBACK, $res);
+        $display = $tester->getDisplay();
+        $this->assertStringContainsString('<info>key.extracted</info></error>', $display);
+        $this->assertStringContainsString('<info>key.loaded</info></error>', $display);
+        $this->assertSame(2, substr_count($display, '<info>loaded</info></error>'));
+    }
+
+    #[DataProvider('provideBundleArguments')]
+    public function testDebugPhpMessagesFromBundle(bool $useDirectory)
+    {
+        $bundlePath = $this->translationDir.'/bundle';
+        $this->fs->dumpFile($bundlePath.'/src/Service.php', '<?php $translator->trans("bundle.used");');
+        $this->fs->dumpFile($bundlePath.'/tests/fixtures/invalid.php', '<?php function');
+        $this->fs->dumpFile($bundlePath.'-sibling/Service.php', '<?php $translator->trans("bundle.sibling");');
+
+        $kernel = $this->createStub(KernelInterface::class);
+        if ($useDirectory) {
+            $this->fs->mkdir($bundlePath.'/translations');
+            $kernel->method('getBundle')->willThrowException(new \InvalidArgumentException());
+        } else {
+            $kernel->method('getBundle')->willReturn($this->getBundle($bundlePath));
+        }
+        $kernel->method('getProjectDir')->willReturn($this->translationDir);
+        $command = $this->createCommand([], ['bundle.used' => 'Used message'], $kernel, [], [
+            $bundlePath.'/src/Service.php',
+            $bundlePath.'-sibling/Service.php',
+        ], new PhpAstExtractor([new TransMethodVisitor()]));
+        $tester = new CommandTester($command);
+
+        $exitCode = $tester->execute(['locale' => 'en', 'bundle' => $useDirectory ? $bundlePath : 'foo']);
+        $this->assertSame(0, $exitCode & TranslationDebugCommand::EXIT_CODE_UNUSED);
+        $this->assertSame(0, $exitCode & TranslationDebugCommand::EXIT_CODE_MISSING);
+        $this->assertStringContainsString('bundle.used', $tester->getDisplay());
+        $this->assertStringNotContainsString('bundle.sibling', $tester->getDisplay());
+    }
+
+    public static function provideBundleArguments(): iterable
+    {
+        yield 'registered bundle' => [false];
+        yield 'explicit directory' => [true];
+    }
+
     protected function setUp(): void
     {
         $this->fs = new Filesystem();
-        $this->translationDir = tempnam(sys_get_temp_dir(), 'sf_translation_');
+        $this->translationDir = sys_get_temp_dir().'/sf_translation_'.hash('xxh32', __FILE__);
         $this->fs->remove($this->translationDir);
         $this->fs->mkdir($this->translationDir.'/translations');
         $this->fs->mkdir($this->translationDir.'/templates');

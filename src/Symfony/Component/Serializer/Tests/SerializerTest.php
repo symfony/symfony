@@ -168,7 +168,7 @@ class SerializerTest extends TestCase
 
         $this->expectException(UnexpectedValueException::class);
 
-        $this->assertTrue($serializer->normalize(new \stdClass(), 'json'));
+        $serializer->normalize(new \stdClass(), 'json');
     }
 
     public function testDenormalizeNoMatch()
@@ -195,7 +195,7 @@ class SerializerTest extends TestCase
 
         $this->expectException(UnexpectedValueException::class);
 
-        $this->assertTrue($serializer->denormalize(json_encode($data), 'stdClass', 'json'));
+        $serializer->denormalize(json_encode($data), 'stdClass', 'json');
     }
 
     public function testCustomNormalizerCanNormalizeCollectionsAndScalar()
@@ -1110,7 +1110,7 @@ class SerializerTest extends TestCase
                 ],
                 'path' => 'dateTimeZone',
                 'useMessageForUser' => true,
-                'message' => 'The data is either an empty string or null, you should pass a string that can be parsed as a DateTimeZone.',
+                'message' => 'The data is either not a string or an empty string, you should pass a string that can be parsed as a DateTimeZone.',
             ],
             [
                 'currentType' => 'null',
@@ -1908,6 +1908,40 @@ class SerializerTest extends TestCase
         $this->assertSame($nameConverter->cacheKeys[0], $nameConverter->cacheKeys[1]);
     }
 
+    public function testCollectExtraAttributesErrorsDoNotAffectCacheKey()
+    {
+        $nameConverter = new class implements NameConverterInterface {
+            public array $cacheKeys = [];
+
+            public function normalize(string $propertyName, ?string $class = null, ?string $format = null, array $context = []): string
+            {
+                return $propertyName;
+            }
+
+            public function denormalize(string $propertyName, ?string $class = null, ?string $format = null, array $context = []): string
+            {
+                $this->cacheKeys[] = $context['cache_key'];
+
+                return $propertyName;
+            }
+        };
+
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()), $nameConverter, null, new ReflectionExtractor())], ['json' => new JsonEncoder()]);
+
+        try {
+            $serializer->deserialize('[{"foo": 1}, {"foo": 2}]', DummyNullableInt::class.'[]', 'json', [
+                AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false,
+                DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS => true,
+            ]);
+            $this->fail();
+        } catch (PartialDenormalizationException $e) {
+            $this->assertNotNull($e->getExtraAttributesError());
+        }
+
+        $this->assertCount(2, $nameConverter->cacheKeys);
+        $this->assertSame($nameConverter->cacheKeys[0], $nameConverter->cacheKeys[1]);
+    }
+
     public function testGroupsOnClassSerialization()
     {
         $obj = new GroupClassDummy();
@@ -2174,6 +2208,27 @@ class SerializerTest extends TestCase
         $this->expectException(PartialDenormalizationException::class);
 
         $serializer->denormalize($data, DummyWithVariadicParameter::class);
+    }
+
+    #[DataProvider('provideCollectDenormalizationErrorsDisabled')]
+    public function testCollectDenormalizationErrorsDisabled(array $defaultContext, array $context)
+    {
+        $data = ['variadic' => ['a random string']];
+        $serializer = new Serializer([new UidNormalizer(), new ObjectNormalizer()], [], $defaultContext);
+
+        $this->expectException(NotNormalizableValueException::class);
+
+        $serializer->denormalize($data, DummyWithVariadicParameter::class, null, $context);
+    }
+
+    public static function provideCollectDenormalizationErrorsDisabled(): iterable
+    {
+        yield 'false in context' => [[], [DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => false]];
+        yield 'false in default context' => [[DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => false], []];
+        yield 'false in context overrides true in default context' => [
+            [DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true],
+            [DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => false],
+        ];
     }
 
     public function testDenormalizationFailsWithMultipleErrorsInDefaultContext()

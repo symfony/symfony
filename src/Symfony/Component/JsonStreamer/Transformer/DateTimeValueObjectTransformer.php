@@ -64,6 +64,10 @@ final class DateTimeValueObjectTransformer implements ValueObjectTransformerInte
         $timezone = $this->getTimezone($options);
 
         if (null !== $dateTimeFormat) {
+            if (str_contains($scalar, "\0")) {
+                throw new InvalidArgumentException(\sprintf('Parsing datetime string "%s" using format "%s" failed: null bytes are not allowed.', $scalar, $dateTimeFormat));
+            }
+
             if ($dateTime = \DateTimeImmutable::createFromFormat($dateTimeFormat, $scalar, $timezone)) {
                 return $dateTime;
             }
@@ -104,7 +108,15 @@ final class DateTimeValueObjectTransformer implements ValueObjectTransformerInte
             return null;
         }
 
-        return $dateTimeZone instanceof \DateTimeZone ? $dateTimeZone : new \DateTimeZone($dateTimeZone);
+        if ($dateTimeZone instanceof \DateTimeZone) {
+            return $dateTimeZone;
+        }
+
+        try {
+            return new \DateTimeZone($dateTimeZone);
+        } catch (\Throwable $e) {
+            throw new InvalidArgumentException(\sprintf('The "%s" option must be a valid timezone, "%s" given.', self::TIMEZONE_KEY, \is_string($dateTimeZone) ? $dateTimeZone : get_debug_type($dateTimeZone)), 0, $e);
+        }
     }
 
     /**

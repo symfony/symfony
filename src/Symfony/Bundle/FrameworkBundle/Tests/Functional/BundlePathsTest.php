@@ -23,7 +23,7 @@ class BundlePathsTest extends AbstractWebTestCase
     public function testBundlePublicDir()
     {
         $kernel = static::bootKernel(['test_case' => 'BundlePaths']);
-        $projectDir = tempnam(sys_get_temp_dir(), 'sf_bundle_paths_');
+        $projectDir = sys_get_temp_dir().'/sf_framework-bundle_'.hash('xxh32', __FILE__);
 
         $fs = new Filesystem();
         $fs->remove($projectDir);

@@ -88,7 +88,7 @@ class SignatureHasher
     {
         $parameters = 3 < \func_num_args() ? func_get_arg(3) : [];
 
-        if ($expires < ($this->clock?->now()->getTimestamp() ?? time())) {
+        if ($expires < $now = ($this->clock?->now()->getTimestamp() ?? time())) {
             throw new ExpiredSignatureException('Signature has expired.');
         }
 
@@ -96,7 +96,8 @@ class SignatureHasher
             throw new InvalidSignatureException('Invalid or expired signature.');
         }
 
-        if ($this->expiredSignaturesStorage && $this->maxUses && $this->expiredSignaturesStorage->incrementUsages($hash) > $this->maxUses) {
+        // the usages are counted until the signature expires, including the second of its expiry time
+        if ($this->expiredSignaturesStorage && $this->maxUses && $this->expiredSignaturesStorage->incrementUsages($hash, $expires - $now + 1) > $this->maxUses) {
             throw new ExpiredSignatureException(\sprintf('Signature can only be used "%d" times.', $this->maxUses));
         }
     }

@@ -1,9 +1,19 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Allow enabling SQLite WAL mode with `?wal=1` in PDO and Doctrine DBAL cache DSNs
+ * Make `DoctrineDbalAdapter`, `PdoAdapter` and `PdoTagAwareAdapter` create the lifetime and time columns as 64-bit integers, so that items can be saved after January 2038
+ * Make `DeflateMarshaller` skip compression for small values and keep uncompressed values when compression does not reduce their size
+ * Add an optional `$compressionLevel` argument to `DeflateMarshaller`
+ * Deprecate nesting `DeflateMarshaller` decorators
+
 8.2
 ---
 
+ * Resolve env vars at compile time in bundle options used to build the container
  * Add `CacheBundle`, which provides the `cache` configuration and the services previously provided by `FrameworkBundle` under `framework.cache`
  * Add the `cache:pool:clear`, `cache:pool:delete`, `cache:pool:invalidate-tags`, `cache:pool:list` and `cache:pool:prune` commands, `CacheWarmer\AbstractPhpFileCacheWarmer` and `CacheWarmer\CachePoolClearerCacheWarmer`, which `FrameworkBundle` used to provide
  * Add the `cache.default_provider` option to configure `cache.app` with a DSN

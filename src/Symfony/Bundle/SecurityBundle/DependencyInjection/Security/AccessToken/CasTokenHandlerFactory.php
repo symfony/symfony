@@ -12,7 +12,6 @@
 namespace Symfony\Bundle\SecurityBundle\DependencyInjection\Security\AccessToken;
 
 use Symfony\Component\Config\Definition\Builder\NodeBuilder;
-use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Security\Http\AccessToken\Cas\Cas2Handler;
@@ -21,10 +20,9 @@ class CasTokenHandlerFactory implements TokenHandlerFactoryInterface
 {
     public function create(ContainerBuilder $container, string $id, array|string $config): void
     {
-        $container->setDefinition($id, new ChildDefinition('security.access_token_handler.cas'))->setLazy(true);
-
         $container
-            ->register('security.access_token_handler.cas', Cas2Handler::class)
+            ->register($id, Cas2Handler::class)
+            ->setLazy(true)
             ->setArguments([
                 new Reference('request_stack'),
                 $config['validation_url'],
@@ -52,6 +50,7 @@ class CasTokenHandlerFactory implements TokenHandlerFactoryInterface
                         ->defaultValue('cas')
                     ->end()
                     ->scalarNode('http_client')
+                        ->resolvesAtCompileTime()
                         ->info('HTTP Client service')
                         ->defaultNull()
                     ->end()

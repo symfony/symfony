@@ -26,7 +26,7 @@
         "psr/log": "^1|^2|^3",
         "symfony/deprecation-contracts": "^2.5|^3.0",
         "symfony/http-client-contracts": "^3.7",
-        "symfony/service-contracts": "^3.8"
+        "symfony/service-contracts": "^3.8.1"
     },
     "require-dev": {
         "amphp/dns": "^2.1.2",
@@ -41,6 +41,7 @@
         "symfony/dependency-injection": "^8.2",
         "symfony/cache": "^7.4|^8.0",
         "symfony/clock": "^7.4|^8.0",
+        "symfony/http-foundation": "^7.4.23|^8.1.11",
         "symfony/http-kernel": "^7.4|^8.0",
         "symfony/messenger": "^7.4|^8.0",
         "symfony/process": "^7.4|^8.0",
@@ -48,7 +49,7 @@
         "symfony/stopwatch": "^7.4|^8.0"
     },
     "conflict": {
-        "amphp/amp": "<3",
+        "amphp/amp": "<3.0.1",
         "php-http/discovery": "<1.15",
         "symfony/config": "<8.2",
         "symfony/dependency-injection": "<8.2"

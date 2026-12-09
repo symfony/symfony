@@ -39,7 +39,7 @@
         "ext-xml": "*",
         "doctrine/event-manager": "^2",
         "doctrine/persistence": "^3.1|^4",
-        "twig/twig": "^3.25|^4.0",
+        "twig/twig": "^3.29|^4.0",
         "psr/cache": "^2.0|^3.0",
         "psr/clock": "^1.0",
         "psr/container": "^1.1|^2.0",
@@ -47,7 +47,7 @@
         "psr/http-message": "^1.0|^2.0",
         "psr/link": "^1.1|^2.0",
         "psr/log": "^1|^2|^3",
-        "symfony/contracts": "^3.7",
+        "symfony/contracts": "^3.8.1",
         "symfony/polyfill-ctype": "^1.8",
         "symfony/polyfill-deepclone": "^1.43.1",
         "symfony/polyfill-intl-grapheme": "^1.33",
@@ -143,6 +143,7 @@
         "doctrine/collections": "^1.8|^2.0",
         "doctrine/data-fixtures": "^1.1|^2",
         "doctrine/dbal": "^4.3",
+        "doctrine/doctrine-bundle": "^3.0",
         "doctrine/orm": "^3.4",
         "dragonmantank/cron-expression": "^3.1",
         "egulias/email-validator": "^2.1.10|^3.1|^4",
@@ -186,7 +187,7 @@
         "ext-psr": "<1.1|>=2",
         "ext-redis": "<6.1",
         "ext-relay": "<0.12.1",
-        "amphp/amp": "<3",
+        "amphp/amp": "<3.0.1",
         "async-aws/core": "<1.5",
         "doctrine/collections": "<1.8",
         "doctrine/dbal": "<4.3",
@@ -256,7 +257,7 @@
             "url": "src/Symfony/Contracts",
             "options": {
                 "versions": {
-                    "symfony/contracts": "3.8.x-dev"
+                    "symfony/contracts": "3.9.x-dev"
                 }
             }
         },
@@ -268,11 +269,11 @@
             "type": "package",
             "package": {
                 "name": "jsonpath-standard/jsonpath-compliance-test-suite",
-                "version": "2026.09.17",
+                "version": "2026.12.02",
                 "source": {
                     "type": "git",
                     "url": "https://github.com/jsonpath-standard/jsonpath-compliance-test-suite.git",
-                    "reference": "9d1a415a53f5dfb291bc874823892e49174e38eb"
+                    "reference": "e066b042b4ac29fc2677179781b5c07d9aa13da9"
                 }
             }
         },

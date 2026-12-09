@@ -13,7 +13,9 @@ namespace Symfony\Component\Form\Tests\Extension\Core\Type;
 
 use Symfony\Component\Form\EntryTypeProviderInterface;
 use Symfony\Component\Form\Extension\Core\Type\PolymorphicCollectionType;
+use Symfony\Component\Form\Extension\Csrf\CsrfExtension;
 use Symfony\Component\Form\Form;
+use Symfony\Component\Form\Forms;
 use Symfony\Component\Form\Tests\Fixtures\Author;
 use Symfony\Component\Form\Tests\Fixtures\AuthorEntryTypeProvider;
 use Symfony\Component\Form\Tests\Fixtures\AuthorType;
@@ -21,6 +23,8 @@ use Symfony\Component\Form\Tests\Fixtures\BlockPrefixedFooTextType;
 use Symfony\Component\Form\Tests\Fixtures\NumericEntryTypeProvider;
 use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
 use Symfony\Component\OptionsResolver\Exception\MissingOptionsException;
+use Symfony\Component\Security\Csrf\CsrfToken;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 
 class PolymorphicCollectionTypeTest extends BaseTypeTestCase
 {
@@ -783,6 +787,21 @@ class PolymorphicCollectionTypeTest extends BaseTypeTestCase
         $this->assertCount(0, $collectionView);
         $this->assertSame($expectedBlockPrefixesForText, $collectionView->vars['prototypes']['text']->vars['block_prefixes']);
         $this->assertSame($expectedBlockPrefixesForAuthorText, $collectionView->vars['prototypes']['author']->vars['block_prefixes']);
+    }
+
+    public function testEntriesBlockPrefixesWithCsrfProtection()
+    {
+        $tokenManager = $this->createStub(CsrfTokenManagerInterface::class);
+        $tokenManager->method('getToken')->willReturn(new CsrfToken('fields', 'token'));
+        $factory = Forms::createFormFactoryBuilder()
+            ->addExtension(new CsrfExtension($tokenManager))
+            ->getFormFactory();
+
+        $collectionView = $factory->createNamed('fields', static::TESTED_TYPE, ['foo', 1], $this->getTestOptions())->createView();
+
+        $this->assertSame(['form', 'collection_entry', 'text', '_fields_entry'], $collectionView[0]->vars['block_prefixes']);
+        $this->assertSame(['form', 'collection_entry', 'number', '_fields_entry'], $collectionView[1]->vars['block_prefixes']);
+        $this->assertSame('token', $collectionView['_token']->vars['value']);
     }
 
     public function testSubmitNull($expected = null, $norm = null, $view = null)

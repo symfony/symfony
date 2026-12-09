@@ -24,10 +24,50 @@ use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Tools\Event\GenerateSchemaEventArgs;
+use Doctrine\ORM\Tools\SchemaOperation;
+use Doctrine\Persistence\Mapping\MappingException;
 
 abstract class AbstractSchemaListener
 {
     abstract public function postGenerateSchema(GenerateSchemaEventArgs $event): void;
+
+    /**
+     * Tells whether SchemaTool creates or drops the tables of some entities only.
+     *
+     * Listeners should then leave their tables out of the schema, so that recreating some entities does not touch them.
+     */
+    protected function isPartialSchemaOperation(GenerateSchemaEventArgs $event): bool
+    {
+        if (!method_exists($event, 'getOperation') || !\in_array($event->getOperation(), [SchemaOperation::Create, SchemaOperation::Drop], true)) {
+            return false;
+        }
+
+        $entityManager = $event->getEntityManager();
+
+        try {
+            $classes = $entityManager->getMetadataFactory()->getAllMetadata();
+        } catch (MappingException) {
+            return false;
+        }
+
+        $configuration = $entityManager->getConfiguration();
+        $ignoredClasses = $configuration->getSchemaIgnoreClasses();
+        $quoteStrategy = $configuration->getQuoteStrategy();
+        $platform = $entityManager->getConnection()->getDatabasePlatform();
+        $schema = $event->getSchema();
+
+        foreach ($classes as $class) {
+            if ($class->isMappedSuperclass || $class->isEmbeddedClass || \in_array($class->name, $ignoredClasses, true)) {
+                continue;
+            }
+
+            if (!$schema->hasTable($quoteStrategy->getTableName($class, $platform))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /**
      * @param callable(): Schema $configurator returns the (possibly new) schema with the table added

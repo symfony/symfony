@@ -45,6 +45,7 @@ use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
 use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Serializer\NameConverter\MetadataAwareNameConverter;
 use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
+use Symfony\Component\TypeInfo\Exception\InvalidArgumentException as TypeInfoInvalidArgumentException;
 use Symfony\Component\TypeInfo\Exception\UnsupportedException;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\ArrayShapeType;
@@ -56,7 +57,9 @@ use Symfony\Component\TypeInfo\Type\ObjectShapeType;
 use Symfony\Component\TypeInfo\Type\ObjectType;
 use Symfony\Component\TypeInfo\Type\TemplateType;
 use Symfony\Component\TypeInfo\Type\UnionType;
+use Symfony\Component\TypeInfo\TypeContext\TypeContextFactory;
 use Symfony\Component\TypeInfo\TypeIdentifier;
+use Symfony\Component\TypeInfo\TypeResolver\StringTypeResolver;
 use Symfony\Component\TypeInfo\TypeResolver\TypeResolver;
 use Symfony\Component\TypeInfo\TypeResolver\TypeResolverInterface;
 use Symfony\Component\Validator\Validation;
@@ -66,12 +69,22 @@ use Symfony\Component\Validator\Validation;
  */
 final class SchemaGenerator implements SchemaGeneratorInterface
 {
+    private const MAX_GENERIC_DEPTH = 64;
+    private const MAX_GENERIC_SIZE = 1024;
+
     /**
      * @var array<class-string, list<string>>
      */
     private array $mandatoryConstructorArguments = [];
 
     private readonly ?ClassDiscriminatorResolverInterface $classDiscriminatorResolver;
+
+    /**
+     * @var array<class-string, list<string>>
+     */
+    private array $templateNames = [];
+
+    private ?TypeContextFactory $typeContextFactory = null;
 
     /**
      * @param iterable<ClassSchemaResolverInterface>    $classSchemaResolvers
@@ -227,13 +240,14 @@ final class SchemaGenerator implements SchemaGeneratorInterface
     private function buildTypeSchema(Type $type, Configuration $config, ?DefinitionParent $parent, SchemaDocument $document): array
     {
         return match (true) {
-            $type instanceof UnionType => $this->buildUnionSchema($type, $config, $parent, $document),
+            $type instanceof UnionType => $this->buildUnionSchema($type->getTypes(), $config, $parent, $document),
             $type instanceof IntersectionType => $this->buildIntersectionSchema($type, $config, $parent, $document),
             $type instanceof ArrayShapeType => $this->buildArrayShapeSchema($type, $config, $parent, $document),
             $type instanceof CollectionType => $this->buildCollectionSchema($type, $config, $parent, $document),
             $type instanceof ObjectShapeType => $this->buildShapeSchema($type->getShape(), $config, $parent, $document),
-            $type instanceof GenericType, $type instanceof TemplateType => $this->buildTypeSchema($type->getWrappedType(), $config, $parent, $document),
-            $type instanceof ObjectType => $this->buildObjectSchema($type->getClassName(), $config, $parent, $document),
+            $type instanceof GenericType => $this->buildGenericSchema($type, $config, $parent, $document),
+            $type instanceof TemplateType => $this->buildTypeSchema($type->getWrappedType(), $config, $parent, $document),
+            $type instanceof ObjectType => $this->buildObjectSchema($type, $config, $parent, $document),
             $type instanceof BuiltinType => $this->buildBuiltinSchema($type, $config->dialect),
             default => throw new InvalidArgumentException(\sprintf('Cannot generate a JSON Schema for type "%s".', $type)),
         };
@@ -254,15 +268,17 @@ final class SchemaGenerator implements SchemaGeneratorInterface
     }
 
     /**
+     * @param list<Type> $types
+     *
      * @return array<string, mixed>
      */
-    private function buildUnionSchema(UnionType $type, Configuration $config, ?DefinitionParent $parent, SchemaDocument $document): array
+    private function buildUnionSchema(array $types, Configuration $config, ?DefinitionParent $parent, SchemaDocument $document): array
     {
         $nullable = false;
         $schemas = [];
-        $dropUnrepresentable = self::isRepresentable($type);
+        $dropUnrepresentable = array_any($types, static fn (Type $t): bool => !$t->isIdentifiedBy(TypeIdentifier::NULL) && self::isRepresentable($t));
 
-        foreach ($type->getTypes() as $t) {
+        foreach ($types as $t) {
             if ($t instanceof BuiltinType && TypeIdentifier::NULL === $t->getTypeIdentifier()) {
                 $nullable = true;
 
@@ -273,7 +289,15 @@ final class SchemaGenerator implements SchemaGeneratorInterface
                 continue;
             }
 
-            $schemas[] = $this->buildTypeSchema($t, $config, $parent, $document);
+            $schema = $this->buildTypeSchema($t, $config, $parent, $document);
+
+            if (!\in_array($schema, $schemas, true)) {
+                $schemas[] = $schema;
+            }
+        }
+
+        if (!$schemas && $nullable) {
+            return $this->buildBuiltinSchema(Type::null(), $config->dialect);
         }
 
         $schema = 1 === \count($schemas) ? $schemas[0] : ['anyOf' => $schemas];
@@ -342,8 +366,25 @@ final class SchemaGenerator implements SchemaGeneratorInterface
             return $this->buildShapeSchema($shape, $config, $parent, $document) + ['additionalProperties' => null === $extraValueType ? false : $this->buildTypeSchema($extraValueType, $config, $parent, $document)];
         }
 
-        $valueType = null === $extraValueType ? $type->getCollectionValueType() : CollectionType::mergeCollectionValueTypes([$type->getCollectionValueType(), $extraValueType]);
-        $schema = ['type' => 'array', 'items' => $this->buildTypeSchema($valueType, $config, $parent, $document)];
+        // Merging PHP types can discard classes that serialize to arrays or scalars instead of objects.
+        $itemTypes = array_column($shape, 'type');
+
+        if (null !== $extraValueType) {
+            $itemTypes[] = $extraValueType;
+        }
+
+        $valueTypes = [];
+
+        foreach ($itemTypes as $itemType) {
+            array_push($valueTypes, ...($itemType instanceof UnionType ? $itemType->getTypes() : [$itemType]));
+        }
+
+        if (array_any($valueTypes, static fn (Type $t): bool => $t->isIdentifiedBy(TypeIdentifier::MIXED))) {
+            $valueTypes = [];
+        }
+
+        usort($valueTypes, static fn (Type $a, Type $b): int => strcmp((string) $a, (string) $b));
+        $schema = ['type' => 'array', 'items' => $this->buildUnionSchema($valueTypes ?: [Type::mixed()], $config, $parent, $document)];
 
         if ($minItems = \count(array_filter($shape, static fn (array $element): bool => !$element['optional']))) {
             $schema['minItems'] = $minItems;
@@ -397,35 +438,40 @@ final class SchemaGenerator implements SchemaGeneratorInterface
     }
 
     /**
-     * @param class-string $class
+     * @param ObjectType|GenericType<ObjectType> $type
      *
      * @return array<string, mixed>
      */
-    private function buildObjectSchema(string $class, Configuration $config, ?DefinitionParent $parent, SchemaDocument $document, bool $resolveDiscriminator = true): array
+    private function buildObjectSchema(ObjectType|GenericType $type, Configuration $config, ?DefinitionParent $parent, SchemaDocument $document, bool $resolveDiscriminator = true): array
     {
+        $class = ($type instanceof GenericType ? $type->getWrappedType() : $type)->getClassName();
+
         foreach ($this->classSchemaResolvers as $resolver) {
-            if (null !== $schema = $resolver->resolve($class, $config, $document, $parent)) {
+            if (null !== $schema = $resolver->resolve($type, $config, $document, $parent)) {
                 return $schema;
             }
         }
 
         if ($resolveDiscriminator && null !== $mapping = $this->classDiscriminatorResolver?->getMappingForClass($class)) {
-            return $this->buildDiscriminatedSchema($class, $mapping, $config, $parent, $document);
+            return $this->buildDiscriminatedSchema($type, $mapping, $config, $parent, $document);
         }
 
-        $name = $this->definitionPolicy->nameFor($class, $config, $document, $parent);
-        $fingerprint = serialize([$class, $config->groups, $config->attributes, $config->ignoredAttributes, $config->allowExtraAttributes, $config->getValidationGroupNames(), $config->format, $config->direction]);
+        $name = $this->definitionPolicy->nameFor($type, $config, $document, $parent);
+        $fingerprint = serialize([(string) $type, $config->groups, $config->attributes, $config->ignoredAttributes, $config->allowExtraAttributes, $config->getValidationGroupNames(), $config->format, $config->direction]);
 
-        if (null === $reservation = $document->reserve($name, $class, $fingerprint, $config->dialect)) {
-            $definition = $this->buildDefinition($class, $config, $parent, $document);
+        if (null === $reservation = $document->reserve($name, $type, $fingerprint, $config->dialect)) {
+            $definition = $this->buildDefinition($type, $config, $parent, $document);
 
             foreach ($this->definitionProcessors as $processor) {
-                $definition = $processor->process($definition, $class, $config, $document, $parent);
+                $definition = $processor->process($definition, $type, $config, $document, $parent);
             }
 
             $document->define($name, $definition);
         } elseif ($reservation[1] !== $fingerprint) {
-            throw new LogicException(\sprintf('Definition "%s" already describes class "%s" with a different configuration, it cannot also describe class "%s", "%s" must return distinct names for distinct shapes.', $name, $reservation[0], $class, $this->definitionPolicy::class));
+            $reservedType = $reservation[0];
+            $reservedClass = ($reservedType instanceof GenericType ? $reservedType->getWrappedType() : $reservedType)->getClassName();
+
+            throw new LogicException(\sprintf('Definition "%s" already describes class "%s" with a different type or configuration, it cannot also describe class "%s", "%s" must return distinct names for distinct shapes.', $name, $reservedClass, $class, $this->definitionPolicy::class));
         }
 
         return ['$ref' => $config->dialect->refPath.$name];
@@ -434,22 +480,23 @@ final class SchemaGenerator implements SchemaGeneratorInterface
     /**
      * Describes a class that declares a discriminator map: the value is one of the mapped classes, and the type property tells which one.
      *
-     * @param class-string $class
+     * @param ObjectType|GenericType<ObjectType> $type
      *
      * @return array<string, mixed>
      */
-    private function buildDiscriminatedSchema(string $class, ClassDiscriminatorMapping $mapping, Configuration $config, ?DefinitionParent $parent, SchemaDocument $document): array
+    private function buildDiscriminatedSchema(ObjectType|GenericType $type, ClassDiscriminatorMapping $mapping, Configuration $config, ?DefinitionParent $parent, SchemaDocument $document): array
     {
+        $class = ($type instanceof GenericType ? $type->getWrappedType() : $type)->getClassName();
         $typeProperty = $this->getSerializedName($mapping->getTypeProperty(), $class, $config);
         $typesByClass = [];
 
-        foreach ($mapping->getTypesMapping() as $type => $mappedClass) {
-            $typesByClass[$mappedClass][] = (string) $type;
+        foreach ($mapping->getTypesMapping() as $discriminatorType => $mappedClass) {
+            $typesByClass[$mappedClass][] = (string) $discriminatorType;
         }
 
         $schemas = [];
         foreach ($typesByClass as $mappedClass => $types) {
-            $schema = $this->buildObjectSchema($mappedClass, $config, $parent, $document, $mappedClass !== $class);
+            $schema = $this->buildObjectSchema($mappedClass === $class ? $type : Type::object($mappedClass), $config, $parent, $document, $mappedClass !== $class);
 
             if (Direction::Output === $config->direction || !\in_array($mapping->getDefaultType(), $types, true)) {
                 $schema = self::wrapReferenceSiblings([...$schema, 'required' => [...$schema['required'] ?? [], $typeProperty]], $config->dialect);
@@ -462,12 +509,21 @@ final class SchemaGenerator implements SchemaGeneratorInterface
     }
 
     /**
-     * @param class-string $class
+     * @param ObjectType|GenericType<ObjectType> $objectType
      *
      * @return array<string, mixed>
      */
-    private function buildDefinition(string $class, Configuration $config, ?DefinitionParent $parent, SchemaDocument $document): array
+    private function buildDefinition(ObjectType|GenericType $objectType, Configuration $config, ?DefinitionParent $parent, SchemaDocument $document): array
     {
+        $class = ($objectType instanceof GenericType ? $objectType->getWrappedType() : $objectType)->getClassName();
+        $bindings = [];
+        if ($objectType instanceof GenericType) {
+            foreach ($this->getTemplateNames($class) as $position => $name) {
+                if (isset($objectType->getVariableTypes()[$position])) {
+                    $bindings[$name] = $objectType->getVariableTypes()[$position];
+                }
+            }
+        }
         $context = [...$config->context, 'serializer_groups' => $config->groups ?: null];
 
         $definition = ['type' => 'object'];
@@ -486,6 +542,13 @@ final class SchemaGenerator implements SchemaGeneratorInterface
             }
 
             $type = $this->propertyInfoExtractor->getType($class, $property, $context);
+            if (null !== $type && $bindings) {
+                try {
+                    $type = $type->map(static fn (Type $type): Type => $type instanceof TemplateType ? ($bindings[$type->getName()] ?? $type) : $type);
+                } catch (TypeInfoInvalidArgumentException $e) {
+                    throw new InvalidArgumentException(\sprintf('Cannot substitute template arguments for "%s::$%s": %s', $class, $property, $e->getMessage()), 0, $e);
+                }
+            }
             $schema = $this->provideSchema($class, $property, $config, $document);
 
             if (null === $schema) {
@@ -518,8 +581,8 @@ final class SchemaGenerator implements SchemaGeneratorInterface
                 $propertySchema = $enricher->enrich($propertySchema, $config, $document);
             }
 
-            $path = $this->getSerializedPath($class, $property) ?? [$this->getSerializedName($property, $class, $config)];
-            self::setPropertySchema($definition, $path, self::wrapReferenceSiblings($propertySchema->schema, $config->dialect), $propertySchema->required);
+            $path = $this->getSerializedPath($class, $property, $config) ?? [$this->getSerializedName($property, $class, $config)];
+            self::setPropertySchema($definition, $path, self::wrapReferenceSiblings($propertySchema->schema, $config->dialect), $propertySchema->required, $config->allowExtraAttributes);
         }
 
         $typeProperties = [];
@@ -566,13 +629,13 @@ final class SchemaGenerator implements SchemaGeneratorInterface
      *
      * @return list<string>|null
      */
-    private function getSerializedPath(string $class, string $property): ?array
+    private function getSerializedPath(string $class, string $property, Configuration $config): ?array
     {
         if (null === $this->classMetadataFactory || !$this->classMetadataFactory->hasMetadataFor($class)) {
             return null;
         }
 
-        return ($this->classMetadataFactory->getMetadataFor($class)->getAttributesMetadata()[$property] ?? null)?->getSerializedPath()?->getElements();
+        return ($this->classMetadataFactory->getMetadataFor($class)->getAttributesMetadata()[$property] ?? null)?->getSerializedPath($config->groups)?->getElements();
     }
 
     /**
@@ -623,13 +686,13 @@ final class SchemaGenerator implements SchemaGeneratorInterface
      * @param list<string>         $path
      * @param array<string, mixed> $schema
      */
-    private static function setPropertySchema(array &$object, array $path, array $schema, bool $required): void
+    private static function setPropertySchema(array &$object, array $path, array $schema, bool $required, bool $allowExtraAttributes): void
     {
         $key = array_shift($path);
 
         if ($path) {
-            $object['properties'][$key] ??= ['type' => 'object'];
-            self::setPropertySchema($object['properties'][$key], $path, $schema, $required);
+            $object['properties'][$key] ??= $allowExtraAttributes ? ['type' => 'object'] : ['type' => 'object', 'additionalProperties' => false];
+            self::setPropertySchema($object['properties'][$key], $path, $schema, $required, $allowExtraAttributes);
         } else {
             $object['properties'][$key] = $schema;
         }
@@ -778,6 +841,122 @@ final class SchemaGenerator implements SchemaGeneratorInterface
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    private function buildGenericSchema(GenericType $type, Configuration $config, ?DefinitionParent $parent, SchemaDocument $document): array
+    {
+        $wrapped = $type->getWrappedType();
+        if (!$wrapped instanceof ObjectType) {
+            return $this->buildTypeSchema($wrapped, $config, $parent, $document);
+        }
+
+        // Remove this check when symfony/type-info >= 8.2 is required.
+        if (!\is_callable([$type, 'map']) || !$type->getVariableTypes() || self::requiresRawDefinition($type)) {
+            return $this->buildObjectSchema($wrapped, $config, $parent, $document);
+        }
+
+        $size = 0;
+        /** @var \WeakMap<Type, int> $sizes */
+        $sizes = new \WeakMap();
+        foreach ($type->getVariableTypes() as $argument) {
+            $size += self::getTypeSize($argument, $sizes);
+            if ($size > self::MAX_GENERIC_SIZE) {
+                return $this->buildObjectSchema($wrapped, $config, $parent, $document);
+            }
+        }
+
+        return $this->buildObjectSchema(new GenericType($wrapped, ...$type->getVariableTypes()), $config, $parent, $document);
+    }
+
+    /**
+     * @param class-string $class
+     *
+     * @return list<string>
+     */
+    private function getTemplateNames(string $class): array
+    {
+        if (isset($this->templateNames[$class])) {
+            return $this->templateNames[$class];
+        }
+        if (!class_exists(PhpDocParser::class) || (!class_exists($class) && !interface_exists($class))) {
+            return $this->templateNames[$class] = [];
+        }
+
+        $this->typeContextFactory ??= new TypeContextFactory(new StringTypeResolver());
+
+        return $this->templateNames[$class] = array_keys($this->typeContextFactory->createFromClassName($class)->templates);
+    }
+
+    /**
+     * Detects arguments that require the raw class because they contain templates or exceed the nesting limit.
+     */
+    private static function requiresRawDefinition(Type $type): bool
+    {
+        $pending = [[$type, 0]];
+        /** @var \WeakMap<Type, int> $visited */
+        $visited = new \WeakMap();
+        while ($pending) {
+            [$type, $depth] = array_pop($pending);
+            if ($depth > self::MAX_GENERIC_DEPTH) {
+                return true;
+            }
+            if (($visited[$type] ?? -1) >= $depth) {
+                continue;
+            }
+            $visited[$type] = $depth;
+            if ($type instanceof TemplateType) {
+                return true;
+            }
+            foreach (self::getTypeChildren($type) as $child) {
+                $pending[] = [$child, $depth + 1];
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Counts each occurrence of shared argument types without expanding their exponentially growing string forms.
+     *
+     * @param \WeakMap<Type, int> $sizes
+     */
+    private static function getTypeSize(Type $type, \WeakMap $sizes): int
+    {
+        if (null !== $cached = $sizes[$type] ?? null) {
+            return $cached;
+        }
+        $size = 1;
+        foreach (self::getTypeChildren($type) as $child) {
+            $size += self::getTypeSize($child, $sizes);
+            if ($size > self::MAX_GENERIC_SIZE) {
+                break;
+            }
+        }
+
+        return $sizes[$type] = $size;
+    }
+
+    /**
+     * @return list<Type>
+     */
+    private static function getTypeChildren(Type $type): array
+    {
+        if ($type instanceof ArrayShapeType || $type instanceof ObjectShapeType) {
+            $children = array_column($type->getShape(), 'type');
+            if ($type instanceof ArrayShapeType) {
+                array_push($children, ...array_filter([$type->getExtraKeyType(), $type->getExtraValueType()]));
+            }
+
+            return $children;
+        }
+        if ($type instanceof GenericType) {
+            return [$type->getWrappedType(), ...$type->getVariableTypes()];
+        }
+
+        return array_values(array_filter(iterator_to_array($type->traverse()), static fn (Type $child): bool => $child !== $type));
+    }
+
+    /**
      * Tells whether a default value of this type can be described.
      *
      * Objects other than enums cannot, and getting them would run their constructor.
@@ -817,6 +996,8 @@ final class SchemaGenerator implements SchemaGeneratorInterface
         return match (true) {
             $value instanceof \UnitEnum => true,
             \is_array($value) => array_all($value, self::isEncodableDefaultValue(...)),
+            \is_float($value) => is_finite($value),
+            \is_string($value) => preg_match('//u', $value),
             default => !\is_object($value),
         };
     }

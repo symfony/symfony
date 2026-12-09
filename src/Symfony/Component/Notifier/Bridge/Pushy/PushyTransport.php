@@ -19,6 +19,7 @@ use Symfony\Component\Notifier\Message\PushMessage;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -73,18 +74,23 @@ final class PushyTransport extends AbstractTransport
 
         try {
             $statusCode = $response->getStatusCode();
+            $content = $response->getContent(false);
         } catch (TransportExceptionInterface $e) {
-            throw new TransportException('Could not reach the remote Pushy server.', $response, 0, $e);
+            throw new TransportException('Could not reach the remote Pushy server.', $response);
         }
 
         if (200 !== $statusCode) {
-            throw new TransportException(\sprintf('Unable to send the Pushy push notification: "%s".', $response->getContent(false)), $response);
+            throw new TransportException(\sprintf('Unable to send the Pushy push notification: "%s".', $content), $response);
         }
 
-        $result = $response->toArray(false);
+        try {
+            $result = $response->toArray(false);
+        } catch (DecodingExceptionInterface|TransportExceptionInterface $e) {
+            throw new TransportException('Unable to send the Pushy push notification: Invalid response.', $response, $statusCode);
+        }
 
         if (!isset($result['id'])) {
-            throw new TransportException(\sprintf('Unable to find the message ID within the Pushy response: "%s".', $response->getContent(false)), $response);
+            throw new TransportException(\sprintf('Unable to find the message ID within the Pushy response: "%s".', $content), $response);
         }
 
         $sentMessage = new SentMessage($message, (string) $this);

@@ -119,13 +119,17 @@ class ArrayChoiceList implements ChoiceListInterface
 
         // Use the value callback to compare choices by their values, if present
         if ($this->valueCallback) {
-            $givenValues = [];
-
             foreach ($choices as $i => $givenChoice) {
-                $givenValues[$i] = (string) ($this->valueCallback)($givenChoice);
+                $values[$i] = (string) ($this->valueCallback)($givenChoice);
             }
 
-            return array_intersect($givenValues, array_keys($this->choices));
+            foreach ($values as $i => $value) {
+                if (!\array_key_exists($value, $this->choices)) {
+                    unset($values[$i]);
+                }
+            }
+
+            return $values;
         }
 
         // Otherwise compare choices by identity

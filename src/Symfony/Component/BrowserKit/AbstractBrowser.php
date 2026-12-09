@@ -354,7 +354,8 @@ abstract class AbstractBrowser
         }
 
         if (!isset($server['HTTP_REFERER']) && !$this->history->isEmpty()) {
-            $server['HTTP_REFERER'] = $this->history->current()->getUri();
+            // RFC 9110 forbids the userinfo and the fragment in the Referer header
+            $server['HTTP_REFERER'] = preg_replace(['{^([^:/?#]++://)[^/?#]*@}', '{#.*}s'], ['$1', ''], $this->history->current()->getUri());
         }
 
         if (empty($server['HTTP_HOST'])) {
@@ -580,6 +581,16 @@ abstract class AbstractBrowser
         $server = $request->getServer();
         $server = $this->updateServerFromUri($server, $this->redirect);
 
+        // Authorization and Cookie headers MUST NOT follow redirects to another scheme or authority
+        $uri = $this->getAbsoluteUri($this->redirect);
+        if (parse_url($uri, \PHP_URL_SCHEME) !== parse_url($request->getUri(), \PHP_URL_SCHEME) || $this->extractHost($uri) !== $this->extractHost($request->getUri())) {
+            foreach ($server as $key => $value) {
+                if (\in_array(strtolower(str_replace('_', '-', $key)), ['http-authorization', 'http-cookie'], true)) {
+                    unset($server[$key]);
+                }
+            }
+        }
+
         $this->isMainRequest = false;
 
         $response = $this->request($method, $this->redirect, $parameters, $files, $server, $content);
@@ -590,15 +601,25 @@ abstract class AbstractBrowser
     }
 
     /**
-     * @see https://dev.w3.org/html5/spec-preview/the-meta-element.html#attr-meta-http-equiv-refresh
+     * @see https://html.spec.whatwg.org/multipage/semantics.html#shared-declarative-refresh-steps
      */
     private function getMetaRefreshUrl(): ?string
     {
         $metaRefresh = $this->getCrawler()->filter('head meta[http-equiv="refresh"]');
         foreach ($metaRefresh->extract(['content']) as $content) {
-            if (preg_match('/^\s*0\s*;\s*URL\s*=\s*(?|\'([^\']++)|"([^"]++)|([^\'"].*))/i', $content, $m)) {
-                return str_replace("\t\r\n", '', rtrim($m[1]));
+            if (!preg_match('/^[\t\n\f\r ]*+(?:([0-9]++)|(?=\.))[0-9.]*+(?:(?=[;,\t\n\f\r ])[\t\n\f\r ]*+[;,]?[\t\n\f\r ]*+(.*+))?+\z/s', $content, $m)) {
+                continue;
             }
+
+            $url = preg_replace('/^(?:url[\t\n\f\r ]*+=[\t\n\f\r ]*+)?+(?|\'([^\']*+)|"([^"]*+)|(.*+)).*+\z/is', '$1', $m[2] ?? '');
+            $url = str_replace(["\t", "\r", "\n"], '', trim($url, "\x00..\x20"));
+
+            if (preg_match('/^javascript:/i', $url)) {
+                continue;
+            }
+
+            // The first valid refresh wins, and it is followed only when it has a URL and no delay
+            return '' === ltrim($m[1] ?? '', '0') && '' !== $url ? $url : null;
         }
 
         return null;

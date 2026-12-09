@@ -60,7 +60,7 @@ class AssetMapperTest extends TestCase
         $repository = new AssetMapperRepository(['dir1' => '', 'dir2' => '', 'dir3' => ''], __DIR__.'/Fixtures');
 
         $filesystem = new Filesystem();
-        $writableRoot = __DIR__.'/Fixtures/debug_compiled_manifest';
+        $writableRoot = sys_get_temp_dir().'/sf_asset-mapper_'.hash('xxh32', __FILE__);
         $filesystem->dumpFile($writableRoot.'/manifest.json', json_encode(['file1.css' => '/from-manifest/file1.css']));
 
         try {

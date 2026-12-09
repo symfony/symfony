@@ -181,6 +181,87 @@ class TerminalTest extends TestCase
         }
     }
 
+    public function testWritesTheWholeStringWhenStdoutIsNonBlocking()
+    {
+        // More than a pipe buffer holds, so the child has to wait for the reader
+        $length = 1_000_000;
+
+        $process = proc_open([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/write_to_non_blocking_stdout.php', (string) $length], [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes);
+        fclose($pipes[0]);
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        $errors = stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+
+        $this->assertSame(0, proc_close($process), $errors);
+        $this->assertSame($length + 5, \strlen($output));
+        $this->assertStringEndsWith('[end]', $output);
+    }
+
+    public function testStopsWatchingStdinOnceItReachedEof()
+    {
+        $process = proc_open([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/stdin_at_eof.php'], [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes);
+        fclose($pipes[0]);
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        $errors = stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+
+        $this->assertSame(0, proc_close($process), $errors);
+        $this->assertStringEndsWith('[stdin no longer watched]', $output);
+    }
+
+    public function testLeavesNoCallbackBehindOnceStoppedAfterStdinReachedEof()
+    {
+        $process = proc_open([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/stop_after_stdin_eof.php'], [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes);
+        fclose($pipes[0]);
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        $errors = stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+
+        $this->assertSame(0, proc_close($process), $errors);
+        $this->assertStringContainsString('[kept alive]', $output);
+        $this->assertStringEndsWith('[no callback left]', $output);
+    }
+
+    public function testWriteGivesUpWhenNothingReadsStdoutAnymore()
+    {
+        $process = proc_open([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/write_to_non_blocking_stdout.php', '1000000'], [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes);
+        fclose($pipes[0]);
+        fclose($pipes[1]);
+
+        $deadline = hrtime(true) + 10_000_000_000;
+        while (($status = proc_get_status($process))['running'] && hrtime(true) < $deadline) {
+            usleep(10_000);
+        }
+        if ($status['running']) {
+            proc_terminate($process, 9);
+        }
+        $errors = stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+        proc_close($process);
+
+        $this->assertFalse($status['running'], 'The write keeps retrying after the reader went away.');
+        $this->assertSame(0, $status['exitcode'], $errors);
+    }
+
     /**
      * @return array{Terminal, \ReflectionMethod, \ArrayObject<int, string>}
      */

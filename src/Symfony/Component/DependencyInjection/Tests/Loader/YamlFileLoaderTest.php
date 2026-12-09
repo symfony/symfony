@@ -11,7 +11,6 @@
 
 namespace Symfony\Component\DependencyInjection\Tests\Loader;
 
-use Opis\JsonSchema\Errors\ErrorFormatter;
 use Opis\JsonSchema\Validator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -54,6 +53,7 @@ use Symfony\Component\DependencyInjection\Tests\Fixtures\NamedArgumentsDummy;
 use Symfony\Component\DependencyInjection\Tests\Fixtures\Prototype;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Yaml\Schema\SchemaValidator;
 use Symfony\Component\Yaml\Tag\TaggedValue;
 use Symfony\Component\Yaml\Yaml;
 
@@ -990,7 +990,7 @@ class YamlFileLoaderTest extends TestCase
         $ids = [];
 
         foreach (['project_a', 'project_b'] as $project) {
-            $dir = sys_get_temp_dir().'/sf_anonymous_services_'.$project;
+            $dir = sys_get_temp_dir().'/sf_dependency-injection_'.hash('xxh32', __FILE__).'/'.$project;
             $filesystem->copy(self::$fixturesPath.'/yaml/anonymous_services.yml', $dir.'/config/services.yml', true);
             $filesystem->copy(self::$fixturesPath.'/yaml/anonymous_services_in_instanceof.yml', $dir.'/config/anonymous_services_in_instanceof.yml', true);
 
@@ -1000,7 +1000,7 @@ class YamlFileLoaderTest extends TestCase
             try {
                 (new YamlFileLoader($container, new FileLocator($dir.'/config')))->load('services.yml');
             } finally {
-                $filesystem->remove($dir);
+                $filesystem->remove(\dirname($dir));
             }
 
             $ids[$project] = array_keys($container->getDefinitions());
@@ -1472,10 +1472,11 @@ class YamlFileLoaderTest extends TestCase
     }
 
     #[RequiresMethod(Validator::class, 'validate')]
+    #[RequiresMethod(SchemaValidator::class, 'validate')]
     public function testSchemaAcceptsTheFilesTheLoaderAccepts()
     {
-        $validator = new Validator(null, 100, false);
-        $schema = json_decode(file_get_contents(\dirname(self::$fixturesPath, 2).'/Loader/schema/services.schema.json'));
+        $validator = new SchemaValidator();
+        $schema = \dirname(self::$fixturesPath, 2).'/Loader/schema/services.schema.json';
         // A service without a class cannot be compiled, so the schema rejects the short syntax for ids that are not class names.
         $ignored = ['services_short_syntax.yml'];
         $failures = [];
@@ -1498,10 +1499,8 @@ class YamlFileLoaderTest extends TestCase
                 continue;
             }
 
-            $result = $validator->validate(self::toJsonData($data), $schema);
-
-            if (!$result->isValid()) {
-                $failures[basename($file)] = (new ErrorFormatter())->format($result->error(), false);
+            if ($errors = $validator->validate(self::toJsonData($data), $schema)) {
+                $failures[basename($file)] = array_column($errors, 'message');
             }
         }
 
@@ -1609,11 +1608,35 @@ class YamlFileLoaderTest extends TestCase
         $this->assertStringContainsString('.decorator.foo.', (string) $container->getAlias('foo'));
     }
 
+    public function testFileIsTrackedBeforeItIsRead()
+    {
+        $path = tempnam(sys_get_temp_dir(), 'sf_yaml_');
+        file_put_contents($path, "parameters:\n    foo: v1\n");
+        $container = new ContainerBuilder();
+        $loader = new class($container, new FileLocator()) extends YamlFileLoader {
+            protected function loadFile(string $file): ?array
+            {
+                $content = parent::loadFile($file);
+                file_put_contents($file, "parameters:\n    foo: v2\n");
+
+                return $content;
+            }
+        };
+
+        try {
+            $loader->load($path);
+
+            $this->assertSame('v1', $container->getParameter('foo'));
+            $this->assertFalse($container->getResources()[0]->isFresh(filemtime($path)));
+        } finally {
+            unlink($path);
+        }
+    }
+
     private static function toJsonData(mixed $value): mixed
     {
         return match (true) {
             $value instanceof TaggedValue => self::toJsonData($value->getValue()),
-            $value instanceof \UnitEnum => $value->name,
             $value instanceof \stdClass => (object) array_map(self::toJsonData(...), (array) $value),
             \is_array($value) => array_map(self::toJsonData(...), $value),
             default => $value,

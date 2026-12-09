@@ -32,6 +32,8 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\Lead;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\LeadDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\ToTypeDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\TypeDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\WriteBySetter\Activity;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\WriteBySetter\RenamedActivityInput;
 use Symfony\Component\PropertyAccess\PropertyAccess;
 
 class ReflectionPropertyMetadataFactoryTest extends TestCase
@@ -151,6 +153,25 @@ class ReflectionPropertyMetadataFactoryTest extends TestCase
         $this->assertSame(PropertyReadability::ACCESSOR, $metadata['readability']);
     }
 
+    public function testSetterIsReportedForAPropertyThatCannotBeAssigned()
+    {
+        $factory = $this->createFactory();
+
+        $this->assertSame('setName', $factory->create(new \stdClass(), new Activity(), 'name')['targetSetter']);
+        $this->assertSame('setName', $factory->create(new RenamedActivityInput(), new Activity(), 'title')['mappings'][0]['targetSetter']);
+        $this->assertNull($factory->create(new \stdClass(), new Activity(), 'id')['targetSetter']);
+        $this->assertNull($factory->create(new \stdClass(), new MagicGetUserView(), 'name')['targetSetter']);
+    }
+
+    public function testSetterIsNotReportedWhenAPropertyAccessorIsConfigured()
+    {
+        $metadataFactory = new ReflectionObjectMapperMetadataFactory();
+        $factory = new ReflectionPropertyMetadataFactory($metadataFactory, new ReflectionClassMetadataFactory($metadataFactory), PropertyAccess::createPropertyAccessor());
+
+        $this->assertNull($factory->create(new \stdClass(), new Activity(), 'name')['targetSetter']);
+        $this->assertNull($factory->create(new RenamedActivityInput(), new Activity(), 'title')['mappings'][0]['targetSetter']);
+    }
+
     public function testMetadataIsCachedPerSourceAndTargetClass()
     {
         $factory = $this->createFactory();
@@ -159,6 +180,35 @@ class ReflectionPropertyMetadataFactoryTest extends TestCase
             $factory->create(new Cost(1, 2), new CostRequestWithSourceAndAutoMappedView(), 'amount'),
             $factory->create(new Cost(3, 4), new CostRequestWithSourceAndAutoMappedView(), 'amount'),
         );
+    }
+
+    public function testVirtualHookedPropertiesMetadata()
+    {
+        $factory = $this->createFactory();
+        $target = new class {
+            public ?string $readable = null;
+            public string $writeOnly = '';
+        };
+
+        $hooked = new class {
+            private string $backing = '';
+            public ?string $readable {
+                get => null;
+            }
+            public string $writeOnly {
+                set {
+                    $this->backing = $value;
+                }
+            }
+        };
+
+        $readableMetadata = $factory->create($hooked, $target, 'readable');
+        $this->assertSame(PropertyReadability::ALWAYS, $readableMetadata['readability']);
+        $this->assertNull($readableMetadata['initializedKey']);
+
+        $writeOnlyMetadata = $factory->create($hooked, $target, 'writeOnly');
+        $this->assertSame(PropertyReadability::NEVER, $writeOnlyMetadata['readability']);
+        $this->assertNull($writeOnlyMetadata['initializedKey']);
     }
 
     private function createFactory(): ReflectionPropertyMetadataFactory

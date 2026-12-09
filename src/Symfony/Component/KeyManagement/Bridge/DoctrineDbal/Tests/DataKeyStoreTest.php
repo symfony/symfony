@@ -18,10 +18,7 @@ use Doctrine\DBAL\Logging\Middleware;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
-use Doctrine\DBAL\Types\BinaryType;
-use Doctrine\DBAL\Types\BlobType;
-use Doctrine\DBAL\Types\StringType;
-use Doctrine\DBAL\Types\Type;
+use Doctrine\DBAL\Types\Types;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -457,7 +454,9 @@ class DataKeyStoreTest extends TestCase
         $store->rewrap($row, new DataKey($plaintext, $kms->encrypt('app', $plaintext)), 'default');
     }
 
-    public function testRewrappingAKeyThatDoesNotMatchItsRowIsRefused()
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testRewrappingAKeyThatDoesNotMatchItsRowIsRefused(bool $acceptV1Binding)
     {
         $kms = new InMemoryKms();
         $store = $this->store(clients: ['default' => $kms]);
@@ -467,7 +466,7 @@ class DataKeyStoreTest extends TestCase
         $planted = str_repeat('A', 32);
 
         try {
-            $store->rewrap($row, new DataKey($planted, $kms->encrypt('app', $planted)), 'default');
+            $store->rewrap($row, new DataKey($planted, $kms->encrypt('app', $planted)), 'default', $acceptV1Binding);
             $this->fail('A key that does not match the binding of its row must be refused.');
         } catch (DecryptionFailedException) {
         }
@@ -504,6 +503,53 @@ class DataKeyStoreTest extends TestCase
         $handle = $this->store(clients: ['default' => $kms], secret: ['new', 'old'])->current('user.email');
 
         $this->assertSame(self::plaintextOf($handle), self::plaintextOf($this->reopen(['default' => $kms], 'new')->get($handle->reference)));
+    }
+
+    public function testAKeyBoundBy820IsRefused()
+    {
+        $store = $this->store();
+        $reference = $this->bindAsV1($store->current('user.email'), 'user.email', self::SECRET);
+        $store->forget();
+
+        try {
+            $store->current('user.email');
+            $this->fail('A key bound by 8.2.0 must not become the current key of its scope.');
+        } catch (DecryptionFailedException) {
+        }
+
+        $this->expectException(DecryptionFailedException::class);
+        $store->get($reference);
+    }
+
+    public function testRewrappingAKeyBoundBy820IsRefusedUnlessAccepted()
+    {
+        $kms = new InMemoryKms();
+        $store = $this->store(clients: ['default' => $kms]);
+        $handle = $store->current('user.email');
+        $plaintext = self::plaintextOf($handle);
+        $this->bindAsV1($handle, 'user.email', self::SECRET);
+        $before = $this->connection->fetchAssociative('SELECT * FROM key_management_data_keys');
+
+        try {
+            $store->rewrap(iterator_to_array($store->all(), false)[0], new DataKey($plaintext, $kms->encrypt('app', $plaintext)), 'default');
+            $this->fail('A key bound by 8.2.0 must not be rewrapped unless the rewrap accepts it.');
+        } catch (DecryptionFailedException) {
+        }
+
+        $this->assertSame($before, $this->connection->fetchAssociative('SELECT * FROM key_management_data_keys'));
+    }
+
+    public function testRewrappingAKeyBoundBy820BindsItAgainUnderTheFirstSecret()
+    {
+        $kms = new InMemoryKms();
+        $handle = $this->store(clients: ['default' => $kms], secret: 'old')->current('user.email');
+        $plaintext = self::plaintextOf($handle);
+        $this->bindAsV1($handle, 'user.email', 'old');
+
+        $store = $this->reopen(['default' => $kms], ['new', 'old']);
+        $store->rewrap(iterator_to_array($store->all(), false)[0], new DataKey($plaintext, $kms->encrypt('app', $plaintext)), 'default', true);
+
+        $this->assertSame($plaintext, self::plaintextOf($this->reopen(['default' => $kms], 'new')->get($handle->reference)));
     }
 
     #[TestWith([''])]
@@ -779,21 +825,19 @@ class DataKeyStoreTest extends TestCase
         $schema = $this->storeWithoutTable()->configureSchema(new Schema(), static fn (): bool => true);
 
         $table = $schema->getTable(DataKeyStore::DEFAULT_TABLE);
-        $types = method_exists($this->connection->getConfiguration(), 'getTypeProvider') ? $this->connection->getConfiguration()->getTypeProvider() : Type::getTypeRegistry();
         $columns = [];
         foreach (['id', 'scope', 'key_material', 'master_key_id', 'client', 'binding'] as $name) {
             $column = $table->getColumn($name);
-            $type = method_exists($column, 'getTypeName') ? $types->get($column->getTypeName()) : $column->getType();
-            $columns[$name] = [$type::class, $column->getLength()];
+            $columns[$name] = [$column->getTypeName(), $column->getLength()];
         }
 
         $this->assertSame([
-            'id' => [BinaryType::class, 16],
-            'scope' => [StringType::class, 191],
-            'key_material' => [BlobType::class, null],
-            'master_key_id' => [StringType::class, 255],
-            'client' => [StringType::class, 64],
-            'binding' => [BinaryType::class, 32],
+            'id' => [Types::BINARY, 16],
+            'scope' => [Types::STRING, 191],
+            'key_material' => [Types::BLOB, null],
+            'master_key_id' => [Types::STRING, 255],
+            'client' => [Types::STRING, 64],
+            'binding' => [Types::BINARY, 32],
         ], $columns);
         $this->assertCount(6, $table->getColumns(), 'the queries name these six columns and no other.');
     }
@@ -826,12 +870,7 @@ class DataKeyStoreTest extends TestCase
 
     public function testConfigureSchemaDoesNotOverwriteATableTheApplicationAlreadyDeclared()
     {
-        if (method_exists(Schema::class, 'edit')) {
-            $schema = (new Schema())->edit()->addTable(new Table(DataKeyStore::DEFAULT_TABLE))->create();
-        } else {
-            $schema = new Schema();
-            $schema->createTable(DataKeyStore::DEFAULT_TABLE);
-        }
+        $schema = (new Schema())->edit()->addTable(new Table(DataKeyStore::DEFAULT_TABLE))->create();
 
         $schema = $this->storeWithoutTable()->configureSchema($schema, static fn (): bool => true);
 
@@ -880,6 +919,20 @@ class DataKeyStoreTest extends TestCase
         ]);
 
         return $reference;
+    }
+
+    /**
+     * Gives the row of `$handle` the binding 8.2.0 stored, which no store writes anymore.
+     */
+    private function bindAsV1(DataKeyHandle $handle, string $scope, string $secret): string
+    {
+        $this->connection->executeStatement(
+            \sprintf('UPDATE %s SET binding = ? WHERE id = ?', DataKeyStore::DEFAULT_TABLE),
+            [$handle->use(static fn (#[\SensitiveParameter] string $plaintext): string => StoredDataKey::v1BindingFor($handle->reference, $scope, $plaintext, $secret)), $handle->reference],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+
+        return $handle->reference;
     }
 
     private function storeWithoutTable(string $table = DataKeyStore::DEFAULT_TABLE): DataKeyStore

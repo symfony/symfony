@@ -37,6 +37,7 @@ trait PdoTrait
     private ?string $password = null;
     private array $connectionOptions = [];
     private string $namespace;
+    private bool $useWal = false;
 
     private function init(#[\SensitiveParameter] \PDO|string $connOrDsn, string $namespace = '', int $defaultLifetime = 0, #[\SensitiveParameter] array $options = [], ?MarshallerInterface $marshaller = null): void
     {
@@ -55,6 +56,7 @@ trait PdoTrait
 
             $this->conn = $connOrDsn;
         } else {
+            $this->useWal = self::extractWalOption($connOrDsn);
             $this->dsn = $connOrDsn;
         }
 
@@ -79,8 +81,12 @@ trait PdoTrait
             return $dsn;
         }
 
+        $useWal = self::extractWalOption($dsn);
         $pdo = new \PDO($dsn);
         $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        if ($useWal) {
+            self::enableWal($pdo);
+        }
 
         return $pdo;
     }
@@ -114,11 +120,11 @@ trait PdoTrait
             // - trailing space removal
             // - case-insensitivity
             // - language processing like é == e
-            'mysql' => "CREATE TABLE $this->table ($this->idCol VARBINARY(255) NOT NULL PRIMARY KEY, $this->dataCol MEDIUMBLOB NOT NULL, $this->lifetimeCol INTEGER UNSIGNED, $this->timeCol INTEGER UNSIGNED NOT NULL) ENGINE = InnoDB",
+            'mysql' => "CREATE TABLE $this->table ($this->idCol VARBINARY(255) NOT NULL PRIMARY KEY, $this->dataCol MEDIUMBLOB NOT NULL, $this->lifetimeCol BIGINT UNSIGNED, $this->timeCol BIGINT UNSIGNED NOT NULL) ENGINE = InnoDB",
             'sqlite' => "CREATE TABLE $this->table ($this->idCol TEXT NOT NULL PRIMARY KEY, $this->dataCol BLOB NOT NULL, $this->lifetimeCol INTEGER, $this->timeCol INTEGER NOT NULL)",
-            'pgsql' => "CREATE TABLE $this->table ($this->idCol VARCHAR(255) NOT NULL PRIMARY KEY, $this->dataCol BYTEA NOT NULL, $this->lifetimeCol INTEGER, $this->timeCol INTEGER NOT NULL)",
+            'pgsql' => "CREATE TABLE $this->table ($this->idCol VARCHAR(255) NOT NULL PRIMARY KEY, $this->dataCol BYTEA NOT NULL, $this->lifetimeCol BIGINT, $this->timeCol BIGINT NOT NULL)",
             'oci' => "CREATE TABLE $this->table ($this->idCol VARCHAR2(255) NOT NULL PRIMARY KEY, $this->dataCol BLOB NOT NULL, $this->lifetimeCol INTEGER, $this->timeCol INTEGER NOT NULL)",
-            'sqlsrv' => "CREATE TABLE $this->table ($this->idCol VARCHAR(255) NOT NULL PRIMARY KEY, $this->dataCol VARBINARY(MAX) NOT NULL, $this->lifetimeCol INTEGER, $this->timeCol INTEGER NOT NULL)",
+            'sqlsrv' => "CREATE TABLE $this->table ($this->idCol VARCHAR(255) NOT NULL PRIMARY KEY, $this->dataCol VARBINARY(MAX) NOT NULL, $this->lifetimeCol BIGINT, $this->timeCol BIGINT NOT NULL)",
             default => throw new \DomainException(\sprintf('Creating the cache table is currently not implemented for PDO driver "%s".', $driver)),
         };
 
@@ -133,7 +139,7 @@ trait PdoTrait
         $expired = [];
 
         $sql = str_pad('', (\count($ids) << 1) - 1, '?,');
-        $sql = "SELECT $this->idCol, CASE WHEN $this->lifetimeCol IS NULL OR $this->lifetimeCol + $this->timeCol > ? THEN $this->dataCol ELSE NULL END FROM $this->table WHERE $this->idCol IN ($sql)";
+        $sql = "SELECT $this->idCol, CASE WHEN $this->lifetimeCol IS NULL OR ".$this->compareLifetime('>', '?')." THEN $this->dataCol ELSE NULL END FROM $this->table WHERE $this->idCol IN ($sql)";
         $stmt = $connection->prepare($sql);
         $stmt->bindValue($i = 1, $now, \PDO::PARAM_INT);
         foreach ($ids as $id) {
@@ -158,7 +164,7 @@ trait PdoTrait
 
         if ($expired) {
             $sql = str_pad('', (\count($expired) << 1) - 1, '?,');
-            $sql = "DELETE FROM $this->table WHERE $this->lifetimeCol + $this->timeCol <= ? AND $this->idCol IN ($sql)";
+            $sql = "DELETE FROM $this->table WHERE ".$this->compareLifetime('<=', '?')." AND $this->idCol IN ($sql)";
             $stmt = $connection->prepare($sql);
             $stmt->bindValue($i = 1, $now, \PDO::PARAM_INT);
             foreach ($expired as $id) {
@@ -172,7 +178,7 @@ trait PdoTrait
     {
         $connection = $this->getConnection();
 
-        $sql = "SELECT 1 FROM $this->table WHERE $this->idCol = :id AND ($this->lifetimeCol IS NULL OR $this->lifetimeCol + $this->timeCol > :time)";
+        $sql = "SELECT 1 FROM $this->table WHERE $this->idCol = :id AND ($this->lifetimeCol IS NULL OR ".$this->compareLifetime('>', ':time').')';
         $stmt = $connection->prepare($sql);
 
         $stmt->bindValue(':id', $id);
@@ -343,8 +349,12 @@ trait PdoTrait
     private function getConnection(): \PDO
     {
         if (!isset($this->conn)) {
-            $this->conn = new \PDO($this->dsn, $this->username, $this->password, $this->connectionOptions);
-            $this->conn->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+            $conn = new \PDO($this->dsn, $this->username, $this->password, $this->connectionOptions);
+            $conn->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+            if ($this->useWal) {
+                self::enableWal($conn);
+            }
+            $this->conn = $conn;
         }
 
         return $this->conn;
@@ -358,6 +368,18 @@ trait PdoTrait
     private function getServerVersion(): string
     {
         return $this->serverVersion ??= $this->getConnection()->getAttribute(\PDO::ATTR_SERVER_VERSION);
+    }
+
+    /**
+     * Subtracting avoids overflowing 32-bit integer columns, but MySQL fails when an unsigned subtraction is negative.
+     */
+    private function compareLifetime(string $operator, string $now): string
+    {
+        if ('mysql' === $this->getDriver()) {
+            return "$this->lifetimeCol + $this->timeCol $operator $now";
+        }
+
+        return "$this->lifetimeCol $operator $now - $this->timeCol";
     }
 
     private function isTableMissing(\PDOException $exception): bool
@@ -377,7 +399,7 @@ trait PdoTrait
 
     public function prune(): bool
     {
-        $deleteSql = "DELETE FROM $this->table WHERE $this->lifetimeCol + $this->timeCol <= :time";
+        $deleteSql = "DELETE FROM $this->table WHERE ".$this->compareLifetime('<=', ':time');
 
         if ('' !== $this->namespace) {
             $deleteSql .= " AND $this->idCol LIKE :namespace";
@@ -432,5 +454,50 @@ trait PdoTrait
 
             $statement->execute();
         }
+    }
+
+    private static function extractWalOption(string &$dsn): bool
+    {
+        if (!str_starts_with($dsn, 'sqlite:') || false === $question = strpos($dsn, '?')) {
+            return false;
+        }
+
+        $fragment = strpos($dsn, '#', $question);
+        $query = false === $fragment ? substr($dsn, $question + 1) : substr($dsn, $question + 1, $fragment - $question - 1);
+        $parts = explode('&', $query);
+        $wal = null;
+
+        foreach ($parts as $i => $part) {
+            if ('wal' !== $part && !str_starts_with($part, 'wal=')) {
+                continue;
+            }
+            if (null !== $wal) {
+                throw new InvalidArgumentException('Invalid SQLite DSN: parameter "wal" must be specified only once.');
+            }
+
+            $value = substr($part, 4);
+            $wal = '' !== $value ? filter_var($value, \FILTER_VALIDATE_BOOL, \FILTER_NULL_ON_FAILURE) : null;
+            if (null === $wal) {
+                throw new InvalidArgumentException('Invalid SQLite DSN: parameter "wal" must be a boolean.');
+            }
+            unset($parts[$i]);
+        }
+
+        if (null === $wal) {
+            return false;
+        }
+
+        $dsn = substr($dsn, 0, $question).($parts ? '?'.implode('&', $parts) : '').(false === $fragment ? '' : substr($dsn, $fragment));
+
+        return $wal;
+    }
+
+    private static function enableWal(\PDO $conn): void
+    {
+        if ('wal' !== $conn->query('PRAGMA journal_mode=WAL')->fetchColumn()) {
+            throw new InvalidArgumentException('SQLite WAL mode could not be enabled.');
+        }
+
+        $conn->exec('PRAGMA synchronous=NORMAL');
     }
 }

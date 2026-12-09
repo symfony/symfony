@@ -161,12 +161,12 @@ class EsiTest extends TestCase
 
     public function testProcessWhenNoSrcInAnEsi()
     {
-        $this->expectException(\RuntimeException::class);
         $esi = new Esi();
 
         $request = Request::create('/');
         $response = new Response('foo <esi:include />');
-        $this->assertSame($response, $esi->process($request, $response));
+        $this->expectException(\RuntimeException::class);
+        $esi->process($request, $response);
     }
 
     public function testProcessRemoveSurrogateControlHeader()
@@ -195,6 +195,28 @@ class EsiTest extends TestCase
         $esi = new Esi();
         $cache = $this->getCache(Request::create('/'), new Response('foo'));
         $this->assertEquals('foo', $esi->handle($cache, '/', '/alt', true));
+    }
+
+    public function testHandleDoesNotLetTheSubRequestReadTheBodyOfTheMainRequest()
+    {
+        $esi = new Esi();
+        $cache = $this->getMockBuilder(HttpCache::class)->onlyMethods(['getRequest', 'handle'])->disableOriginalConstructor()->getMock();
+        $cache->expects($this->atLeastOnce())
+            ->method('getRequest')
+            ->willReturn(Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{"foo":"bar"}'));
+        $cache->expects($this->once())
+            ->method('handle')
+            ->willReturnCallback(function (Request $request) use (&$subRequest) {
+                $subRequest = $request;
+
+                return new Response('foo');
+            });
+
+        $this->assertSame('foo', $esi->handle($cache, '/', '', false));
+
+        // a null content would be read from php://input, which holds the body of the main request
+        $content = new \ReflectionProperty(Request::class, 'content');
+        $this->assertSame('', $content->getValue($subRequest));
     }
 
     public function testHandleWhenResponseIsNot200()

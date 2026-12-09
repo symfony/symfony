@@ -19,6 +19,7 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
 use Symfony\Component\Messenger\Exception\InvalidMessageSignatureException;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
+use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 use Symfony\Component\Messenger\Stamp\BusNameStamp;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
@@ -690,6 +691,48 @@ class SigningSerializerTest extends TestCase
         $this->assertTrue($serializer->decode($reencoded)->last(TrustStamp::class)?->isTrusted());
     }
 
+    #[DataProvider('provideExceptionsThrownByTheInnerSerializer')]
+    public function testDecodeReturnsATrustedUnrecoverableFailureWhenTheInnerSerializerThrowsOnAVerifiedMessage(\Throwable $exception)
+    {
+        $encoded = (new SigningSerializer(self::createTenantSerializer(), 'secret-key'))->encode(new Envelope(new DummyMessage('hello')));
+        $signedEncoded = $encoded;
+        $encoded['headers']['x-added'] = 'added on the way';
+        $serializer = new SigningSerializer(self::createThrowingSerializer($exception), 'secret-key');
+
+        $envelope = $serializer->decode($encoded);
+        $failure = $envelope->getMessage();
+
+        $this->assertInstanceOf(MessageDecodingFailedException::class, $failure);
+        $this->assertSame('Cannot fetch the key.', $failure->getMessage());
+        $this->assertSame(123, $failure->getCode());
+        $this->assertInstanceOf(UnrecoverableMessageHandlingException::class, $failure->getPrevious());
+        $this->assertSame($exception, $failure->getPrevious()->getPrevious());
+        $this->assertSame($signedEncoded, $failure->encodedEnvelope);
+        $this->assertTrue($envelope->last(TrustStamp::class)?->isTrusted());
+    }
+
+    public static function provideExceptionsThrownByTheInnerSerializer(): iterable
+    {
+        yield 'decoding failure' => [new MessageDecodingFailedException('Cannot fetch the key.', 123)];
+        yield 'other exception' => [new \RuntimeException('Cannot fetch the key.', 123)];
+    }
+
+    public function testDecodeReturnsAnUntrustedUnrecoverableFailureWhenTheInnerSerializerThrowsOnAMessageWithABodyOnlySignature()
+    {
+        $exception = new \RuntimeException('Cannot fetch the key.');
+        $encoded = self::signBodyOnly((new Serializer())->encode(new Envelope(new DummyMessage('hello'))));
+        $serializer = SigningSerializer::forMessageTypes(self::createThrowingSerializer($exception), 'secret-key', [DummyMessage::class]);
+
+        $envelope = $serializer->decode($encoded);
+        $failure = $envelope->getMessage();
+
+        $this->assertInstanceOf(MessageDecodingFailedException::class, $failure);
+        $this->assertInstanceOf(UnrecoverableMessageHandlingException::class, $failure->getPrevious());
+        $this->assertSame($exception, $failure->getPrevious()->getPrevious());
+        $this->assertSame($encoded, $failure->encodedEnvelope);
+        $this->assertNull($envelope->last(TrustStamp::class));
+    }
+
     #[DataProvider('provideEnumCasesCarriedBySignedMessages')]
     #[Group('legacy')]
     #[IgnoreDeprecations]
@@ -830,6 +873,72 @@ class SigningSerializerTest extends TestCase
 
         $this->assertSame('Cannot decode.', $failure->getMessage());
         $this->assertSame($encoded, $failure->encodedEnvelope);
+    }
+
+    public function testDecodeFailureThrownByTheInnerSerializerOfAnUnverifiedMessageIsThrown()
+    {
+        $inner = new class implements SerializerInterface {
+            public function decode(array $encodedEnvelope): Envelope
+            {
+                throw new MessageDecodingFailedException('Cannot decode.');
+            }
+
+            public function encode(Envelope $envelope): array
+            {
+                return ['body' => 'the-body'];
+            }
+        };
+        $serializer = new SigningSerializer($inner, 'secret-key', 'sha256', true);
+
+        $this->expectException(MessageDecodingFailedException::class);
+        $this->expectExceptionMessage('Cannot decode.');
+
+        $serializer->decode($serializer->encode(new Envelope(new DummyMessage('hello'), [new ReceivedStamp('async')])));
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testDecodeRejectsUnsignedIncompleteObjectNamedAfterASignedType()
+    {
+        $serializer = $this->createSerializer([DummyMessage::class]);
+        // serialize() writes this object back as a DummyMessage
+        $message = 'O:22:"__PHP_Incomplete_Class":1:{s:27:"__PHP_Incomplete_Class_Name";'.serialize(DummyMessage::class).'}';
+        $body = str_replace('O:8:"stdClass":0:{}', $message, serialize(new Envelope(new \stdClass())));
+
+        $envelope = $serializer->decode(['body' => addslashes($body), 'headers' => []]);
+        $this->assertInstanceOf(MessageDecodingFailedException::class, $envelope->getMessage());
+        $this->assertSame('Could not decode Envelope: The message cannot be an instance of "__PHP_Incomplete_Class".', $envelope->getMessage()->getMessage());
+    }
+
+    public function testExceptionThrownByTheInnerSerializerOfAnUnverifiedMessageIsThrownAsADecodingFailure()
+    {
+        $exception = new \RuntimeException('Cannot fetch the key.', 123);
+        $inner = new class($exception) implements SerializerInterface {
+            public function __construct(
+                private \Throwable $exception,
+            ) {
+            }
+
+            public function decode(array $encodedEnvelope): Envelope
+            {
+                throw $this->exception;
+            }
+
+            public function encode(Envelope $envelope): array
+            {
+                return ['body' => 'the-body'];
+            }
+        };
+        $serializer = new SigningSerializer($inner, 'secret-key', 'sha256', true);
+
+        try {
+            $serializer->decode($serializer->encode(new Envelope(new DummyMessage('hello'), [new ReceivedStamp('async')])));
+            $this->fail('An exception should have been thrown.');
+        } catch (MessageDecodingFailedException $e) {
+            $this->assertSame('Cannot fetch the key.', $e->getMessage());
+            $this->assertSame(123, $e->getCode());
+            $this->assertSame($exception, $e->getPrevious());
+        }
     }
 
     #[Group('legacy')]
@@ -1402,6 +1511,43 @@ class SigningSerializerTest extends TestCase
         new SigningSerializer(new PhpSerializer(), []);
     }
 
+    #[DataProvider('provideEmptyKeys')]
+    public function testConstructorRejectsEmptyKeys(string|array $signingKey)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A non-empty signing key is required.');
+
+        new SigningSerializer(new PhpSerializer(), $signingKey);
+    }
+
+    public static function provideEmptyKeys(): iterable
+    {
+        yield 'empty string' => [''];
+        yield 'empty string in a list' => [['secret-key', '']];
+    }
+
+    public function testEncodeRejectsAnEmptyLazyKey()
+    {
+        $serializer = new SigningSerializer(new PhpSerializer(), self::createEmptyLazyKey());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A non-empty signing key is required.');
+
+        $serializer->encode(new Envelope(new DummyMessage('hello')));
+    }
+
+    public function testDecodeRejectsAMessageSignedWithAnEmptyLazyKey()
+    {
+        $encoded = (new PhpSerializer())->encode(new Envelope(new DummyMessage('forged')));
+        $encoded['headers'] = ['Body-Sign' => 'v2:'.hash_hmac('sha256', serialize([$encoded['body'], []]), hash_hmac('sha256', 'v2:', ''))];
+        $serializer = new SigningSerializer(new PhpSerializer(), ['secret-key', self::createEmptyLazyKey()]);
+
+        $this->expectException(MessageDecodingFailedException::class);
+        $this->expectExceptionMessage('A non-empty signing key is required.');
+
+        $serializer->decode($encoded);
+    }
+
     public function testConstructorTakesTheAlgorithmAsThirdArgument()
     {
         $serializer = new SigningSerializer(new Serializer(), 'secret-key', 'sha512');
@@ -1556,11 +1702,41 @@ class SigningSerializerTest extends TestCase
         };
     }
 
+    private static function createThrowingSerializer(\Throwable $exception): SerializerInterface
+    {
+        return new class($exception) implements SerializerInterface {
+            public function __construct(
+                private \Throwable $exception,
+            ) {
+            }
+
+            public function decode(array $encodedEnvelope): Envelope
+            {
+                throw $this->exception;
+            }
+
+            public function encode(Envelope $envelope): array
+            {
+                throw new \BadMethodCallException();
+            }
+        };
+    }
+
     private static function signBodyOnly(array $encoded): array
     {
         $encoded['headers']['Body-Sign'] = hash_hmac('sha256', $encoded['body'] ?? '', 'secret-key');
         $encoded['headers']['Sign-Algo'] = 'sha256';
 
         return $encoded;
+    }
+
+    private static function createEmptyLazyKey(): \Stringable
+    {
+        return new class implements \Stringable {
+            public function __toString(): string
+            {
+                return '';
+            }
+        };
     }
 }

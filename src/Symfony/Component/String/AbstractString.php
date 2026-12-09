@@ -140,7 +140,7 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
             $j = $this->indexOfLast($n, $offset);
 
             if (null !== $j && $j >= $i) {
-                $i = $offset = $j;
+                $i = $j;
                 $str->string = $n;
             }
         }
@@ -208,7 +208,7 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
             $j = $this->indexOfLast($n, $offset);
 
             if (null !== $j && $j >= $i) {
-                $i = $offset = $j;
+                $i = $j;
                 $str->string = $n;
             }
         }
@@ -282,7 +282,8 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
         }
 
         $suffix = preg_quote($suffix);
-        $regex = '{('.$suffix.')(?:'.$suffix.')++$}D';
+        // Trying each position that follows a suffix would cost a pass over the run of suffixes
+        $regex = '{(?<!'.$suffix.')('.$suffix.')(?:'.$suffix.')++$}D';
 
         return $this->replaceMatches($regex.($this->ignoreCase ? 'i' : ''), '$1');
     }
@@ -296,14 +297,35 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
         }
 
         $str = clone $this;
-        $i = $prefixLen = $prefix->length();
+        $str->ignoreCase = $this->ignoreCase;
+        $prefixLen = $prefix->length();
+        $offset = 0;
 
-        while ($this->indexOf($prefix, $i) === $i) {
-            $str = $str->slice($prefixLen);
-            $i += $prefixLen;
+        // Two repetitions of the prefix and the char after them fit in this many bytes, whatever their case or normalization form.
+        // Checking each repetition on these bytes only saves a pass over the rest of the string per repetition.
+        $headLength = 8 * \strlen($prefix->string) + 4;
+
+        while (true) {
+            for ($end = $offset + $headLength, $i = 0; $i < 3 && 0x80 === (0xC0 & \ord($this->string[$end] ?? "\0")); --$end, ++$i) {
+                // Don't cut a UTF-8 char
+            }
+
+            $str->string = substr($this->string, $offset, $end - $offset);
+            $length = \strlen($str->slice(0, $prefixLen)->string);
+            $str->string = substr($str->string, $length);
+
+            // A repetition can be longer than planned when U+0345 matches an iota. Don't check the next one on a truncated head then.
+            if ('' === $str->string || (isset($this->string[$end]) && 2 * \strlen($str->string) < $headLength) || !$str->startsWith($prefix)) {
+                break;
+            }
+
+            $offset += $length;
         }
 
-        return $str;
+        $str->string = substr($this->string, $offset);
+
+        // Cloning resets ignoreCase and the normalization form, as in other methods
+        return clone $str;
     }
 
     /**
@@ -371,7 +393,7 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
             $j = $this->indexOfLast((string) $n, $offset);
 
             if (null !== $j && $j >= $i) {
-                $i = $offset = $j;
+                $i = $j;
             }
         }
 
@@ -521,20 +543,20 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
 
         $toEncoding = \in_array($toEncoding, ['utf8', 'utf-8', 'UTF8'], true) ? 'UTF-8' : $toEncoding;
 
-        if (null === $toEncoding || $toEncoding === $fromEncoding = $this instanceof AbstractUnicodeString || preg_match('//u', $b->string) ? 'UTF-8' : 'Windows-1252') {
+        if (null === $toEncoding || $toEncoding === $fromEncoding = $this instanceof AbstractUnicodeString || preg_match('//u', $this->string) ? 'UTF-8' : 'Windows-1252') {
             $b->string = $this->string;
 
             return $b;
         }
 
         try {
-            $b->string = mb_convert_encoding($this->string, $toEncoding, 'UTF-8');
+            $b->string = mb_convert_encoding($this->string, $toEncoding, $fromEncoding);
         } catch (\ValueError $e) {
             if (!\function_exists('iconv')) {
                 throw new InvalidArgumentException($e->getMessage(), $e->getCode(), $e);
             }
 
-            $b->string = iconv('UTF-8', $toEncoding, $this->string);
+            $b->string = iconv($fromEncoding, $toEncoding, $this->string);
         }
 
         return $b;

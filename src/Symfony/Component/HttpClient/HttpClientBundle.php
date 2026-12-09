@@ -13,12 +13,13 @@ namespace Symfony\Component\HttpClient;
 
 use Http\Client\HttpAsyncClient;
 use Psr\Http\Client\ClientInterface;
+use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\Config\Definition\Builder\NodeBuilder;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ChildDefinition;
-use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Exception\ExceptionInterface;
 use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
 use Symfony\Component\DependencyInjection\Exception\LogicException;
@@ -31,6 +32,7 @@ use Symfony\Component\HttpClient\DependencyInjection\HttpClientPass;
 use Symfony\Component\HttpClient\Exception\ChunkCacheItemNotFoundException;
 use Symfony\Component\HttpClient\Retry\GenericRetryStrategy;
 use Symfony\Component\RateLimiter\LimiterInterface;
+use Symfony\Contracts\Cache\TagAwareCacheInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -48,8 +50,7 @@ class HttpClientBundle extends AbstractBundle
 
     public function build(ContainerBuilder $container): void
     {
-        // the container can drop the data collector this pass looks for, so run after it
-        $container->addCompilerPass(new HttpClientPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, -16);
+        $container->addCompilerPass(new HttpClientPass());
     }
 
     public function configure(DefinitionConfigurator $definition): void
@@ -108,6 +109,7 @@ class HttpClientBundle extends AbstractBundle
                             ->resolvesAtCompileTime()
                         ->end()
                         ->scalarNode('redactor')
+                            ->resolvesAtCompileTime()
                             ->info('Service id of a RedactorInterface; when set, "redact" and "redact_except" are ignored.')
                             ->defaultNull()
                         ->end()
@@ -133,6 +135,7 @@ class HttpClientBundle extends AbstractBundle
                     ->end()
                 ->end()
                 ->scalarNode('mock_response_factory')
+                    ->resolvesAtCompileTime()
                     ->info('`true` to always return empty 200 responses, or the id of the service to use to generate mock responses - which should be either an invokable or an iterable.')
                 ->end()
                 ->arrayNode('scoped_clients', 'scoped_client')
@@ -154,7 +157,7 @@ class HttpClientBundle extends AbstractBundle
                         ->end()
                         ->children()
                             ->scalarNode('scope')
-                                ->info('The regular expression that the request URL must match before adding the other options. When none is provided, the base URI is used instead.')
+                                ->info('The regular expression that the request URL must match before adding the other options. When none is provided, the base URI is used instead. The regular expression should end with a "/", for example "https://api\.github\.com/", so that it doesn\'t match other hosts.')
                                 ->cannotBeEmpty()
                             ->end()
                             ->scalarNode('base_uri')
@@ -187,6 +190,7 @@ class HttpClientBundle extends AbstractBundle
                                 ->scalarPrototype()->end()
                             ->end()
                             ->scalarNode('mock_response_factory')
+                                ->resolvesAtCompileTime()
                                 ->info('`true` to always return empty 200 responses, `false` to disable mocking, or the id of the service to use to generate mock responses (invokable or iterable).')
                             ->end()
                             ->appendFromCallback($this->appendCommonOptions(...))
@@ -225,10 +229,7 @@ class HttpClientBundle extends AbstractBundle
         }
 
         $configurator->import('Resources/config/http_client.php');
-
-        if ($container->getParameter('kernel.debug')) {
-            $configurator->import('Resources/config/http_client_debug.php');
-        }
+        $configurator->import('Resources/config/http_client_debug.php');
 
         $options = $config['default_options'] ?? [];
         $cachingOptions = $options['caching'] ?? ['enabled' => false];
@@ -251,8 +252,11 @@ class HttpClientBundle extends AbstractBundle
             $container->removeAlias(HttpAsyncClient::class);
         }
 
+        $cachePools = [];
+
         if ($cachingOptions['enabled']) {
             $this->registerCachingClient($cachingOptions, $options, 'http_client', $container);
+            $cachePools['http_client'] = $cachingOptions['cache_pool'];
         }
 
         if (null !== $rateLimiter) {
@@ -372,7 +376,9 @@ class HttpClientBundle extends AbstractBundle
             }
 
             if ($cachingOptions['enabled']) {
-                $this->registerCachingClient($cachingOptions, $scopeConfig, $name, $container);
+                // ScopingHttpClient applies the options of the scope, and only to the URLs in the scope
+                $this->registerCachingClient($cachingOptions, [], $name, $container);
+                $cachePools[$name] = $cachingOptions['cache_pool'];
             }
 
             if (null !== $rateLimiter) {
@@ -407,6 +413,19 @@ class HttpClientBundle extends AbstractBundle
                     ->replaceArgument(0, new Reference($name));
 
                 $container->registerAliasForArgument('httplug.'.$name, HttpAsyncClient::class, $name);
+            }
+        }
+
+        if (method_exists(TagAwareAdapter::class, 'withSubNamespace')) {
+            $clientsPerPool = array_count_values($cachePools);
+
+            foreach ($cachePools as $name => $cachePool) {
+                if (1 < $clientsPerPool[$cachePool]) {
+                    // Clients don't share cached responses, since the cache key doesn't contain all their options, like custom headers
+                    $container->getDefinition($name.'.caching')->replaceArgument(1, (new Definition(TagAwareCacheInterface::class))
+                        ->setFactory([new Reference($cachePool), 'withSubNamespace'])
+                        ->setArguments([rawurlencode($name)]));
+                }
             }
         }
 
@@ -519,6 +538,7 @@ class HttpClientBundle extends AbstractBundle
                 ->variablePrototype()->end()
             ->end()
             ->scalarNode('rate_limiter')
+                ->resolvesAtCompileTime()
                 ->defaultNull()
                 ->info('Rate limiter name to use for throttling requests.')
             ->end()
@@ -528,6 +548,7 @@ class HttpClientBundle extends AbstractBundle
                 ->addDefaultsIfNotSet()
                 ->children()
                     ->stringNode('cache_pool')
+                        ->resolvesAtCompileTime()
                         ->info('The taggable cache pool to use for storing the responses.')
                         ->defaultValue('cache.http_client')
                         ->cannotBeEmpty()
@@ -574,20 +595,22 @@ class HttpClientBundle extends AbstractBundle
                         ->beforeNormalization()->ifString()->then(static fn ($v) => [$v])->end()
                         ->stringPrototype()->cannotBeEmpty()->end()
                     ->end()
-                    ->scalarNode('retry_strategy')->defaultNull()->info('service id to override the retry strategy.')->end()
+                    ->scalarNode('retry_strategy')->resolvesAtCompileTime()->defaultNull()->info('service id to override the retry strategy.')->end()
                     ->arrayNode('http_codes', 'http_code')
+                        ->resolvesAtCompileTime()
                         ->performNoDeepMerging()
                         ->acceptAndWrap(['int', 'string'])
                         ->beforeNormalization()
                             ->ifArray()
                             ->then(static function ($v) {
+                                $isList = array_is_list($v);
                                 $list = [];
                                 foreach ($v as $key => $val) {
                                     if (is_numeric($val)) {
                                         $list[] = ['code' => $val];
                                     } elseif (\is_array($val)) {
                                         if (isset($val['code']) || isset($val['methods'])) {
-                                            $list[] = $val;
+                                            $list[] = $isList ? $val : $val + ['code' => $key];
                                         } else {
                                             $list[] = ['code' => $key, 'methods' => $val];
                                         }
@@ -601,6 +624,9 @@ class HttpClientBundle extends AbstractBundle
                         ->end()
                         ->useAttributeAsKey('code')
                         ->arrayPrototype()
+                            // Internal hints for JSON-schema generation; they do not change processing.
+                            ->attribute('_json_schema_accepted_types', ['bool'])
+                            ->attribute('_json_schema_wraps_arrays_into', 'methods')
                             ->children()
                                 ->integerNode('code')->end()
                                 ->arrayNode('methods', 'method')

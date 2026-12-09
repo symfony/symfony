@@ -22,7 +22,16 @@ class GlobTest extends TestCase
         $this->assertEquals('#^(?=[^\.])\#$#', Glob::toRegex('#'));
         $this->assertEquals('#^\.[^/]*$#', Glob::toRegex('.*'));
         $this->assertEquals('^\.[^/]*$', Glob::toRegex('.*', true, true, ''));
-        $this->assertEquals('/^\.[^/]*$/', Glob::toRegex('.*', true, true, '/'));
+        $this->assertEquals('/^\.[^\/]*$/', Glob::toRegex('.*', true, true, '/'));
+
+        foreach (['/', '#', '~'] as $delimiter) {
+            $this->assertSame(1, preg_match(Glob::toRegex('*.php', true, true, $delimiter), 'a.php'));
+            $this->assertSame(0, preg_match(Glob::toRegex('*.php', true, true, $delimiter), 'a/b.php'));
+            $this->assertSame(1, preg_match(Glob::toRegex('?.php', true, true, $delimiter), 'a.php'));
+            $this->assertSame(0, preg_match(Glob::toRegex('?.php', true, true, $delimiter), '/.php'));
+            $this->assertSame(1, preg_match(Glob::toRegex('**/*.php', true, true, $delimiter), 'a/b.php'));
+            $this->assertSame(1, preg_match(Glob::toRegex('a'.$delimiter.'[bc]', true, true, $delimiter), 'a'.$delimiter.'c'));
+        }
     }
 
     public function testGlobToRegexBracketExpressions()
@@ -226,8 +235,35 @@ class GlobTest extends TestCase
 
     public function testGlobToRegexBracketsAfterAnUnclosedOne()
     {
-        $this->assertSame('#^(?=[^\.])\[\[:alpha:]$#', Glob::toRegex('[[:alpha:]'));
-        $this->assertSame(1, preg_match(Glob::toRegex('[[:alpha:]'), '[[:alpha:]'));
+        $this->assertSame('#^(?=[^\.])\[[\:alpha\:]$#', Glob::toRegex('[[:alpha:]'));
+        $this->assertSame(1, preg_match(Glob::toRegex('[[:alpha:]'), '[:'));
+        $this->assertSame(1, preg_match(Glob::toRegex('[[:alpha:]'), '[a'));
+        $this->assertSame(0, preg_match(Glob::toRegex('[[:alpha:]'), '[z'));
+        $this->assertSame(0, preg_match(Glob::toRegex('[[:alpha:]'), '[[:alpha:]'));
+
+        $this->assertSame('#^(?=[^\.])\[[\:alpha\:]/(?=[^\.])]$#', Glob::toRegex('[[:alpha:]/]'));
+        $this->assertSame(1, preg_match(Glob::toRegex('[[:alpha:]/]'), '[a/]'));
+        $this->assertSame(0, preg_match(Glob::toRegex('[[:alpha:]/]'), '[z/]'));
+    }
+
+    public function testGlobToRegexColonsAreNotAPosixClass()
+    {
+        $this->assertSame('#^(?=[^\.])[\:alpha\:]$#', Glob::toRegex('[:alpha:]'));
+        $this->assertSame(1, preg_match(Glob::toRegex('[:alpha:]'), ':'));
+        $this->assertSame(1, preg_match(Glob::toRegex('[:alpha:]'), 'a'));
+        $this->assertSame(0, preg_match(Glob::toRegex('[:alpha:]'), 'z'));
+
+        $this->assertSame('#^(?=[^\.])[[:alpha:]]$#', Glob::toRegex('[[:alpha:]]'));
+        $this->assertSame(1, preg_match(Glob::toRegex('[[:alpha:]]'), 'z'));
+        $this->assertSame(0, preg_match(Glob::toRegex('[[:alpha:]]'), ':'));
+    }
+
+    public function testGlobToRegexBracketExpressionPcreRejects()
+    {
+        $this->assertSame('#^(?=[^\.])(?!)$#', Glob::toRegex('[[-?]'));
+        $this->assertSame(0, preg_match(Glob::toRegex('[[-?]'), '['));
+        $this->assertSame(0, preg_match(Glob::toRegex('[[-?]'), '?'));
+        $this->assertSame(0, preg_match(Glob::toRegex('[[-?]'), '[[-?]'));
     }
 
     public function testGlobToRegexUnclosedCurlies()

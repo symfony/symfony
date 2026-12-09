@@ -12,6 +12,7 @@
 namespace Symfony\Component\AssetMapper\Tests\ImportMap;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\AssetMapper\ImportMap\ImportMapEntry;
 use Symfony\Component\AssetMapper\ImportMap\ImportMapType;
@@ -26,7 +27,7 @@ class RemotePackageStorageTest extends TestCase
 
     protected function setUp(): void
     {
-        self::$writableRoot = sys_get_temp_dir().'/remote_package_storage'.++self::$writableRootIndex;
+        self::$writableRoot = sys_get_temp_dir().'/sf_asset-mapper_'.hash('xxh32', __FILE__).'/'.++self::$writableRootIndex;
         $this->filesystem = new Filesystem();
         $this->filesystem->mkdir(self::$writableRoot);
     }
@@ -42,6 +43,7 @@ class RemotePackageStorageTest extends TestCase
         $this->assertSame(realpath(self::$writableRoot.'/assets/vendor'), realpath($storage->getStorageDir()));
     }
 
+    #[Group('not-root')]
     public function testSaveThrowsWhenFailing()
     {
         $vendorDir = self::$writableRoot.'/assets/acme/vendor';
@@ -114,6 +116,17 @@ class RemotePackageStorageTest extends TestCase
         $this->assertEquals('any content', $this->filesystem->readFile($targetPath));
     }
 
+    public function testSaveExtraFileKeepsItInThePackageDirectory()
+    {
+        $storage = new RemotePackageStorage(self::$writableRoot.'/assets/vendor');
+        $entry = ImportMapEntry::createRemote('foo', ImportMapType::JS, '/does/not/matter', '1.0.0', 'module_specifier', false);
+        $storage->saveExtraFile($entry, '../../extra-file.woff2', 'any content');
+        $targetPath = self::$writableRoot.'/assets/vendor/module_specifier/extra-file.woff2';
+        $this->assertFileExists($targetPath);
+        $this->assertTrue($storage->isExtraFileDownloaded($entry, '../../extra-file.woff2'));
+        $this->assertFileDoesNotExist(self::$writableRoot.'/extra-file.woff2');
+    }
+
     #[DataProvider('getDownloadPathTests')]
     public function testGetDownloadedPath(string $packageModuleSpecifier, ImportMapType $importMapType, string $expectedPath)
     {
@@ -145,6 +158,12 @@ class RemotePackageStorageTest extends TestCase
             'packageModuleSpecifier' => 'foo/bar',
             'importMapType' => ImportMapType::CSS,
             'expectedPath' => '/assets/vendor/foo/bar.css',
+        ];
+
+        yield 'javascript package with dot segments in its path' => [
+            'packageModuleSpecifier' => 'foo/../../../bar@1.0.0/bar.js',
+            'importMapType' => ImportMapType::JS,
+            'expectedPath' => '/assets/vendor/bar@1.0.0/bar.js',
         ];
     }
 }

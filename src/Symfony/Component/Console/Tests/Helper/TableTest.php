@@ -1210,6 +1210,21 @@ class TableTest extends TestCase
         $this->assertEquals($expected, $this->getOutputContent($output));
     }
 
+    public function testRenderWithZeroPadding()
+    {
+        $style = (new TableStyle())
+            ->setCellRowContentFormat('%s')
+            ->setPaddingChar('0')
+            ->setPadType(\STR_PAD_LEFT)
+        ;
+
+        $table = new Table($output = $this->getOutputStream());
+        $table->setStyle($style)->setRows([['7'], ['123']]);
+        $table->render();
+
+        $this->assertSame("+---+\n|007|\n|123|\n+---+\n", $this->getOutputContent($output));
+    }
+
     public function testStyleWithoutPaddingAfterACellEndingWithABackslash()
     {
         $style = new TableStyle();
@@ -1339,6 +1354,34 @@ class TableTest extends TestCase
                 | 99921-58-10-7 | Divine Comedy        | Dante Alighieri |   9.95 |
                 | 9971-5-0210-0 | A Tale of Two Cities | Charles Dickens | 139.25 |
                 +---------------+----------------------+-----------------+--------+
+
+                TABLE;
+
+        $this->assertEquals($expected, $this->getOutputContent($output));
+    }
+
+    public function testColumnStyleWithAnotherCellRowContentFormat()
+    {
+        $table = new Table($output = $this->getOutputStream());
+        $table
+            ->setHeaders(['Name', 'Value'])
+            ->setRows([
+                ['a', 'c'],
+            ]);
+
+        $style = new TableStyle();
+        $style->setCellRowContentFormat('  %s  ');
+        $table->setColumnStyle(1, $style);
+
+        $table->render();
+
+        $expected =
+            <<<TABLE
+                +------+---------+
+                | Name |  Value  |
+                +------+---------+
+                | a    |  c      |
+                +------+---------+
 
                 TABLE;
 
@@ -2069,6 +2112,22 @@ class TableTest extends TestCase
                     | 960-425-059-0 | The Lord of the Rings    | J. R. R. Tolkien |
                     | 80-902734-1-6 | And Then There Were None | Agatha Christie  |
                     +- Page 1/99999999999999999999999999999999999999999999999... -+
+
+                    TABLE,
+            ],
+            'long titles with wide characters' => [
+                str_repeat('日本語', 20),
+                'a'.str_repeat('日本語', 20),
+                'default',
+                <<<'TABLE'
+                    +- 日本語日本語日本語日本語日本語日本語日本語日本語日本語... -+
+                    | ISBN          | Title                    | Author           |
+                    +---------------+--------------------------+------------------+
+                    | 99921-58-10-7 | Divine Comedy            | Dante Alighieri  |
+                    | 9971-5-0210-0 | A Tale of Two Cities     | Charles Dickens  |
+                    | 960-425-059-0 | The Lord of the Rings    | J. R. R. Tolkien |
+                    | 80-902734-1-6 | And Then There Were None | Agatha Christie  |
+                    +- a日本語日本語日本語日本語日本語日本語日本語日本語日本... --+
 
                     TABLE,
             ],
@@ -3423,6 +3482,15 @@ class TableTest extends TestCase
         $this->expectNotToPerformAssertions();
 
         $table->render();
+    }
+
+    public function testStyleOpenedAfterLongRunsOfEscapedTagDelimitersIsClosed()
+    {
+        $table = new Table($output = $this->getOutputStream(true));
+        $table->setRows([[OutputFormatter::escape(str_repeat('array<int> ', 10000)).'<info>foo', 'bar']]);
+        $table->render();
+
+        $this->assertStringContainsString("\033[32mfoo\033[39m | bar |\n", $this->getOutputContent($output));
     }
 
     public function testWithHyperlinkAndMaxWidth()

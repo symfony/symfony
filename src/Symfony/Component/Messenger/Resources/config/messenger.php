@@ -206,6 +206,9 @@ return static function (ContainerConfigurator $container) {
         ->set('messenger.middleware.reject_redelivered_message_middleware', RejectRedeliveredMessageMiddleware::class)
 
         ->set('messenger.middleware.failed_message_processing_middleware', FailedMessageProcessingMiddleware::class)
+            ->args([
+                abstract_arg('failure transport names'),
+            ])
 
         ->set('messenger.transport.serializer_locator', ServiceLocator::class)
             ->args([[]])
@@ -214,6 +217,7 @@ return static function (ContainerConfigurator $container) {
         ->set('messenger.middleware.decode_failed_message_middleware', DecodeFailedMessageMiddleware::class)
             ->args([
                 service('messenger.transport.serializer_locator'),
+                abstract_arg('failure transport names'),
             ])
 
         ->set('messenger.middleware.traceable', TraceableMiddleware::class)

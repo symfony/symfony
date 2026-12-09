@@ -57,7 +57,6 @@ class PropertyAccessor implements PropertyAccessorInterface
     private const IS_REF_CHAINED = 2;
     private const CACHE_PREFIX_READ = 'r';
     private const CACHE_PREFIX_WRITE = 'w';
-    private const CACHE_PREFIX_PROPERTY_PATH = 'p';
     private const RESULT_PROTO = [self::VALUE => null];
 
     private static array $dynamicPropertiesCache = [];
@@ -99,8 +98,8 @@ class PropertyAccessor implements PropertyAccessorInterface
 
     public function getValue(object|array $objectOrArray, string|PropertyPathInterface $propertyPath): mixed
     {
-        if (\is_object($objectOrArray) && (\is_string($propertyPath) || $propertyPath instanceof PropertyPath) && (false === strpbrk((string) $propertyPath, '.[?') || $objectOrArray instanceof \stdClass && property_exists($objectOrArray, $propertyPath))) {
-            return $this->readProperty($objectOrArray, $propertyPath, $this->ignoreInvalidProperty)[self::VALUE];
+        if (\is_object($objectOrArray) && (\is_string($propertyPath) || $propertyPath instanceof PropertyPath) && (false === strpbrk($path = (string) $propertyPath, '.[?') || $objectOrArray instanceof \stdClass && property_exists($objectOrArray, $path))) {
+            return $this->readProperty($objectOrArray, $path, $this->ignoreInvalidProperty, false, false, true);
         }
 
         $propertyPath = $this->getPropertyPath($propertyPath);
@@ -307,35 +306,41 @@ class PropertyAccessor implements PropertyAccessorInterface
             }
 
             if ($isIndex) {
-                $property = $this->unescapeWildcard($property);
-
-                // Create missing nested arrays on demand
-                if (($zval[self::VALUE] instanceof \ArrayAccess && !$zval[self::VALUE]->offsetExists($property))
-                    || (\is_array($zval[self::VALUE]) && !isset($zval[self::VALUE][$property]) && !\array_key_exists($property, $zval[self::VALUE]))
-                ) {
-                    if (!$ignoreInvalidIndices && !$isNullSafe) {
-                        if (!\is_array($zval[self::VALUE])) {
-                            if (!$zval[self::VALUE] instanceof \Traversable) {
-                                throw new NoSuchIndexException(\sprintf('Cannot read index "%s" while trying to traverse path "%s".', $property, (string) $propertyPath));
-                            }
-
-                            $zval[self::VALUE] = iterator_to_array($zval[self::VALUE]);
-                        }
-
-                        throw new NoSuchIndexException(\sprintf('Cannot read index "%s" while trying to traverse path "%s". Available indices are "%s".', $property, (string) $propertyPath, print_r(array_keys($zval[self::VALUE]), true)));
-                    }
-
-                    if ($i + 1 < $propertyPath->getLength()) {
-                        if (isset($zval[self::REF])) {
-                            $zval[self::VALUE][$property] = [];
-                            $zval[self::REF] = $zval[self::VALUE];
-                        } else {
-                            $zval[self::VALUE] = [$property => []];
-                        }
-                    }
+                if ($this->wildcardReads) {
+                    $property = $this->unescapeWildcard($property);
                 }
 
-                $zval = $this->readIndex($zval, $property);
+                if (\is_array($zval[self::VALUE]) && !isset($zval[self::REF]) && isset($zval[self::VALUE][$property])) {
+                    $zval = [self::VALUE => $zval[self::VALUE][$property]];
+                } else {
+                    // Create missing nested arrays on demand
+                    if (($zval[self::VALUE] instanceof \ArrayAccess && !$zval[self::VALUE]->offsetExists($property))
+                        || (\is_array($zval[self::VALUE]) && !isset($zval[self::VALUE][$property]) && !\array_key_exists($property, $zval[self::VALUE]))
+                    ) {
+                        if (!$ignoreInvalidIndices && !$isNullSafe) {
+                            if (!\is_array($zval[self::VALUE])) {
+                                if (!$zval[self::VALUE] instanceof \Traversable) {
+                                    throw new NoSuchIndexException(\sprintf('Cannot read index "%s" while trying to traverse path "%s".', $property, (string) $propertyPath));
+                                }
+
+                                $zval[self::VALUE] = iterator_to_array($zval[self::VALUE]);
+                            }
+
+                            throw new NoSuchIndexException(\sprintf('Cannot read index "%s" while trying to traverse path "%s". Available indices are "%s".', $property, (string) $propertyPath, print_r(array_keys($zval[self::VALUE]), true)));
+                        }
+
+                        if ($i + 1 < $propertyPath->getLength()) {
+                            if (isset($zval[self::REF])) {
+                                $zval[self::VALUE][$property] = [];
+                                $zval[self::REF] = $zval[self::VALUE];
+                            } else {
+                                $zval[self::VALUE] = [$property => []];
+                            }
+                        }
+                    }
+
+                    $zval = $this->readIndex($zval, $property);
+                }
             } elseif ($isNullSafe && !\is_object($zval[self::VALUE])) {
                 $zval[self::VALUE] = null;
             } else {
@@ -440,15 +445,18 @@ class PropertyAccessor implements PropertyAccessorInterface
     /**
      * Reads the value of a property from an object.
      *
+     * @return ($valueOnly is true ? mixed : array)
+     *
      * @throws NoSuchPropertyException If $ignoreInvalidProperty is false and the property does not exist or is not public
      */
-    private function readProperty(mixed $object, string $property, bool $ignoreInvalidProperty = false, bool $isNullSafe = false, bool $byRef = false): array
+    private function readProperty(mixed $object, string $property, bool $ignoreInvalidProperty = false, bool $isNullSafe = false, bool $byRef = false, bool $valueOnly = false): mixed
     {
         if (!\is_object($object)) {
             throw new NoSuchPropertyException(\sprintf('Cannot read property "%s" from an array. Maybe you intended to write the property path as "[%1$s]" instead.', $property));
         }
 
         $result = self::RESULT_PROTO;
+        $value = null;
         $class = $object::class;
         $access = $this->readPropertyCache[$class][$property] ?? $this->getReadInfo($class, $property);
 
@@ -459,7 +467,7 @@ class PropertyAccessor implements PropertyAccessorInterface
             try {
                 if (PropertyReadInfo::TYPE_METHOD === $type) {
                     try {
-                        $result[self::VALUE] = $object->$name();
+                        $value = $object->$name();
                     } catch (\TypeError $e) {
                         [$trace] = $e->getTrace();
 
@@ -475,11 +483,19 @@ class PropertyAccessor implements PropertyAccessorInterface
                         throw $e;
                     }
                 } elseif (PropertyReadInfo::TYPE_PROPERTY === $type) {
-                    if (!isset($object->$name) && !\array_key_exists($name, (array) $object)) {
+                    if (PropertyReadInfo::VISIBILITY_PUBLIC !== $access->getVisibility()) {
+                        if (!$isNullSafe && !$ignoreInvalidProperty) {
+                            throw new NoSuchPropertyException(\sprintf('The property "%s" in class "%s" is not publicly readable.', $name, get_debug_type($object)));
+                        }
+
+                        return $valueOnly ? null : $result;
+                    }
+
+                    if (!isset($object->$name) && !\array_key_exists($name, get_mangled_object_vars($object))) {
                         try {
                             $r = new \ReflectionProperty($class, $name);
 
-                            if ($r->isPublic() && !$r->hasType()) {
+                            if ($r->isPublic() && !$r->hasType() && !$r->isVirtual()) {
                                 throw new UninitializedPropertyException(\sprintf('The property "%s::$%s" is not initialized.', $class, $name));
                             }
                         } catch (\ReflectionException $e) {
@@ -489,7 +505,7 @@ class PropertyAccessor implements PropertyAccessorInterface
                         }
                     }
 
-                    $result[self::VALUE] = $object->$name;
+                    $value = $object->$name;
 
                     if ($byRef && $access->canBeReference()) {
                         $result[self::REF] = &$object->$name;
@@ -504,18 +520,32 @@ class PropertyAccessor implements PropertyAccessorInterface
                     throw new UninitializedPropertyException(\sprintf('The property "%s::$%s" is not readable because it is typed "%s". You should initialize it or declare a default value instead.', $matches[1], $r->getName(), $type), 0, $e);
                 }
 
+                if (__FILE__ === $e->getFile() && ($r = new \ReflectionClass($class))->hasProperty($name) && ($r = $r->getProperty($name))->isVirtual() && !$r->hasHook(\PropertyHookType::Get)) {
+                    if (!$isNullSafe && !$ignoreInvalidProperty) {
+                        throw new NoSuchPropertyException(\sprintf('The property "%s" in class "%s" is not publicly readable.', $name, get_debug_type($object)), 0, $e);
+                    }
+
+                    return $valueOnly ? null : $result;
+                }
+
                 throw $e;
             }
         } elseif (property_exists($object, $property) && \array_key_exists($property, (array) $object)) {
-            $result[self::VALUE] = $object->$property;
+            $value = $object->$property;
             if ($byRef) {
                 $result[self::REF] = &$object->$property;
             }
         } elseif ($isNullSafe) {
-            $result[self::VALUE] = null;
+            $value = null;
         } elseif (!$ignoreInvalidProperty) {
             throw new NoSuchPropertyException(\sprintf('Can\'t get a way to read the property "%s" in class "%s".', $property, $class));
         }
+
+        if ($valueOnly) {
+            return $value;
+        }
+
+        $result[self::VALUE] = $value;
 
         // Objects are always passed around by reference
         if ($byRef && \is_object($result[self::VALUE])) {
@@ -535,6 +565,11 @@ class PropertyAccessor implements PropertyAccessorInterface
             return $this->readPropertyCache[$class][$property];
         }
 
+        if (1000 < \count($this->readPropertyCache[$class] ?? [])) {
+            // stop memory leak if there are many keys
+            $this->readPropertyCache[$class] = \array_slice($this->readPropertyCache[$class], 500, null, true);
+        }
+
         if ($this->cacheItemPool) {
             $item = $this->cacheItemPool->getItem(self::CACHE_PREFIX_READ.rawurlencode(str_replace('\\', '.', $class).'..'.$property));
             if ($item->isHit()) {
@@ -548,7 +583,7 @@ class PropertyAccessor implements PropertyAccessorInterface
             'enable_constructor_extraction' => false,
         ]);
 
-        if (isset($item)) {
+        if (isset($item) && self::isPersistable($class, $property, $accessor)) {
             $this->cacheItemPool->save($item->set($accessor));
         }
 
@@ -591,7 +626,11 @@ class PropertyAccessor implements PropertyAccessorInterface
                 if (PropertyWriteInfo::TYPE_METHOD === $type) {
                     $object->{$mutator->getName()}($value);
                 } elseif (PropertyWriteInfo::TYPE_PROPERTY === $type) {
-                    $object->{$mutator->getName()} = $value;
+                    if (PropertyWriteInfo::VISIBILITY_PUBLIC === $mutator->getVisibility()) {
+                        $object->{$mutator->getName()} = $value;
+                    } elseif (!$this->ignoreInvalidProperty) {
+                        throw new NoSuchPropertyException(\sprintf('The property "%s" in class "%s" is not publicly writable.', $mutator->getName(), get_debug_type($object)));
+                    }
                 } elseif (PropertyWriteInfo::TYPE_ADDER_AND_REMOVER === $type) {
                     $this->writeCollection($zval, $property, $value, $mutator->getAdderInfo(), $mutator->getRemoverInfo());
                 }
@@ -599,7 +638,7 @@ class PropertyAccessor implements PropertyAccessorInterface
                 $object->$property = $value;
             } elseif (!$this->ignoreInvalidProperty) {
                 if ($mutator->hasErrors()) {
-                    throw new NoSuchPropertyException(implode('. ', $mutator->getErrors()).'.');
+                    throw new NoSuchPropertyException(implode('. ', array_map(static fn (string $error): string => rtrim($error, '.'), $mutator->getErrors())).'.');
                 }
 
                 throw new NoSuchPropertyException(\sprintf('Could not determine access type for property "%s" in class "%s".', $property, get_debug_type($object)));
@@ -663,6 +702,11 @@ class PropertyAccessor implements PropertyAccessorInterface
             return $this->writePropertyCache[$key];
         }
 
+        if (1000 < \count($this->writePropertyCache)) {
+            // stop memory leak if there are many keys
+            $this->writePropertyCache = \array_slice($this->writePropertyCache, 500, null, true);
+        }
+
         if ($this->cacheItemPool) {
             $item = $this->cacheItemPool->getItem(self::CACHE_PREFIX_WRITE.rawurlencode($key));
             if ($item->isHit()) {
@@ -677,7 +721,7 @@ class PropertyAccessor implements PropertyAccessorInterface
             'enable_adder_remover_extraction' => $useAdderAndRemover,
         ]);
 
-        if (isset($item)) {
+        if (isset($item) && self::isPersistable($class, $property, $mutator)) {
             $this->cacheItemPool->save($item->set($mutator));
         }
 
@@ -722,20 +766,13 @@ class PropertyAccessor implements PropertyAccessorInterface
             return $this->propertyPathCache[$propertyPath];
         }
 
-        if ($this->cacheItemPool) {
-            $item = $this->cacheItemPool->getItem(self::CACHE_PREFIX_PROPERTY_PATH.rawurlencode($propertyPath));
-            if ($item->isHit()) {
-                return $this->propertyPathCache[$propertyPath] = $item->get();
-            }
+        if (1000 < \count($this->propertyPathCache)) {
+            // stop memory leak if there are many keys
+            $this->propertyPathCache = \array_slice($this->propertyPathCache, 500, null, true);
         }
 
-        $propertyPathInstance = new PropertyPath($propertyPath);
-        if (isset($item)) {
-            $item->set($propertyPathInstance);
-            $this->cacheItemPool->save($item);
-        }
-
-        return $this->propertyPathCache[$propertyPath] = $propertyPathInstance;
+        // property paths are not persisted in the cache pool: they can come from the input and parsing them is as fast as fetching them
+        return $this->propertyPathCache[$propertyPath] = new PropertyPath($propertyPath);
     }
 
     /**
@@ -792,5 +829,42 @@ class PropertyAccessor implements PropertyAccessorInterface
         } while ($r = $r->getParentClass());
 
         return false;
+    }
+
+    /**
+     * Tells whether the info found for a property can be persisted in the cache pool.
+     *
+     * Magic methods accept any name, and a method can be found through many spellings of its name. Persisting all of them would let the pool grow with the input.
+     *
+     * @param PropertyReadInfo|PropertyWriteInfo|null $info
+     */
+    private static function isPersistable(string $class, string $property, $info): bool
+    {
+        if (property_exists($class, $property)) {
+            return true;
+        }
+
+        if ($info instanceof PropertyReadInfo && PropertyReadInfo::TYPE_METHOD === $info->getType()) {
+            $methods = [$info->getName()];
+        } elseif ($info instanceof PropertyWriteInfo && PropertyWriteInfo::TYPE_METHOD === $info->getType()) {
+            $methods = [$info->getName()];
+        } elseif ($info instanceof PropertyWriteInfo && PropertyWriteInfo::TYPE_ADDER_AND_REMOVER === $info->getType()) {
+            $methods = [$info->getAdderInfo()->getName(), $info->getRemoverInfo()->getName()];
+        } else {
+            return false;
+        }
+
+        // camelCase or snake_case only, since extractors also accept extra underscores and spaces
+        if (!preg_match('/^(?:[a-zA-Z0-9\x80-\xff]++|[a-z0-9\x80-\xff]++(?:_[a-z0-9\x80-\xff]++)++)$/D', $property)) {
+            return false;
+        }
+
+        foreach ($methods as $method) {
+            if (!method_exists($class, $method) || $method !== (new \ReflectionMethod($class, $method))->name) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

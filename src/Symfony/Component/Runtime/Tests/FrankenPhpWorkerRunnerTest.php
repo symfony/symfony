@@ -155,6 +155,9 @@ class FrankenPhpWorkerRunnerTest extends TestCase
     {
         $calls = [];
         $kernel = $this->createMock(TestKernelInterface::class);
+        $kernel->expects($this->once())->method('boot')->willReturnCallback(static function () use (&$calls) {
+            $calls[] = 'boot';
+        });
         $kernel->expects($this->once())->method('handle')->willReturn(new Response());
         $kernel->expects($this->once())->method('terminate')->willReturnCallback(static function () use (&$calls) {
             $calls[] = 'terminate';
@@ -168,8 +171,105 @@ class FrankenPhpWorkerRunnerTest extends TestCase
 
         $runner = new FrankenPhpWorkerRunner($kernel, 1);
         $this->assertSame(0, $runner->run());
-        $this->assertSame(['terminate', 'shutdown'], $calls);
+        $this->assertSame(['boot', 'terminate', 'shutdown'], $calls);
         $this->assertSame(1, self::$gcCollections);
+    }
+
+    #[DataProvider('provideKernelBootSequences')]
+    public function testKernelBootsOutsideOfEachRequest(int $loopMax, array $expectedCalls)
+    {
+        $calls = [];
+        $kernel = $this->createStub(TestKernelInterface::class);
+        $kernel->method('boot')->willReturnCallback(static function () use (&$calls) {
+            $calls[] = self::$handlingRequest ? 'boot during request' : 'boot';
+        });
+        $kernel->method('handle')->willReturnCallback(static function () use (&$calls): Response {
+            $calls[] = 'handle';
+
+            return new Response();
+        });
+        self::$requests = 2;
+        $server = $_SERVER;
+
+        try {
+            $this->assertSame(0, (new FrankenPhpWorkerRunner($kernel, $loopMax))->run());
+        } finally {
+            $_SERVER = $server;
+        }
+
+        $this->assertSame($expectedCalls, $calls);
+    }
+
+    public static function provideKernelBootSequences(): iterable
+    {
+        yield 'worker stopped by FrankenPHP' => [500, ['boot', 'handle', 'boot', 'handle', 'boot']];
+        yield 'request limit reached' => [2, ['boot', 'handle', 'boot', 'handle']];
+    }
+
+    #[DataProvider('provideRuntimeModes')]
+    public function testKernelBootsWithTheRuntimeMode(bool $resetKernel, string $expectedMode)
+    {
+        $modes = [];
+        $kernel = $this->createStub(TestKernelInterface::class);
+        $kernel->method('boot')->willReturnCallback(static function () use (&$modes) {
+            $modes[] = $_SERVER['APP_RUNTIME_MODE'] ?? null;
+            // FrankenPHP replaces $_SERVER with the variables of each request
+            unset($_SERVER['APP_RUNTIME_MODE']);
+        });
+        $kernel->method('handle')->willReturn(new Response());
+        if ($resetKernel) {
+            $_SERVER['FRANKENPHP_RESET_KERNEL'] = '1';
+        }
+        self::$requests = 1;
+        $server = $_SERVER;
+
+        try {
+            $this->assertSame(0, (new FrankenPhpWorkerRunner($kernel, 500))->run());
+        } finally {
+            $_SERVER = $server;
+        }
+
+        $this->assertSame([$expectedMode, $expectedMode], $modes);
+    }
+
+    public static function provideRuntimeModes(): iterable
+    {
+        yield 'kept kernel' => [false, 'web=1&worker=1'];
+        yield 'reset kernel' => [true, 'web=1&worker=2'];
+    }
+
+    public function testKernelBootFailureStopsTheWorkerBeforeHandlingRequests()
+    {
+        $exception = new \LogicException('Boot failed');
+        $kernel = $this->createMock(TestKernelInterface::class);
+        $kernel->method('isDebug')->willReturn(false);
+        $kernel->expects($this->once())->method('boot')->willThrowException($exception);
+        $kernel->expects($this->never())->method('handle');
+
+        try {
+            (new FrankenPhpWorkerRunner($kernel, 500))->run();
+            $this->fail('The boot failure must be thrown.');
+        } catch (\LogicException $caught) {
+            $this->assertSame($exception, $caught);
+            $this->assertSame(1, self::$requests);
+        }
+    }
+
+    public function testKernelBootFailureIsReportedByTheRequestInDebugMode()
+    {
+        $kernel = $this->createMock(TestKernelInterface::class);
+        $kernel->method('isDebug')->willReturn(true);
+        $kernel->expects($this->once())->method('boot')->willThrowException(new \LogicException('Boot failed'));
+        $kernel->expects($this->once())->method('handle')->willReturn(new Response('', 500));
+        $server = $_SERVER;
+
+        try {
+            $this->assertSame(0, (new FrankenPhpWorkerRunner($kernel, 1))->run());
+        } finally {
+            $_SERVER = $server;
+        }
+
+        $this->assertSame(1, self::$completedRequests);
     }
 
     public function testRunDoesNotCollectCyclesBeforeTheRootBufferIsHalfFull()
@@ -228,6 +328,31 @@ class FrankenPhpWorkerRunnerTest extends TestCase
 
         $this->assertSame([true, true, $handledRequest, $response], $termination);
         $this->assertFalse(self::$handlingRequest);
+    }
+
+    public function testEachRequestReportsItsOwnMemoryPeak()
+    {
+        $peaks = [];
+        $application = $this->createMock(TestAppInterface::class);
+        $application->expects($this->exactly(2))->method('handle')->willReturnCallback(static function () use (&$peaks): Response {
+            if (!$peaks) {
+                $allocation = str_repeat('x', 10 * 1024 * 1024);
+                unset($allocation);
+            }
+            $peaks[] = memory_get_peak_usage();
+
+            return new Response();
+        });
+        self::$requests = 2;
+        $server = $_SERVER;
+
+        try {
+            (new FrankenPhpWorkerRunner($application, 2))->run();
+        } finally {
+            $_SERVER = $server;
+        }
+
+        $this->assertLessThan($peaks[0] - 5 * 1024 * 1024, $peaks[1]);
     }
 
     #[DataProvider('provideTerminationFailures')]

@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\ConfigCache;
 use Symfony\Component\Config\Loader\LoaderInterface;
+use Symfony\Component\Config\Resource\SelfCheckingResourceInterface;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\Compiler\ResettableServicePass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -23,6 +24,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
 use Symfony\Component\DependencyInjection\Kernel\AbstractBundle;
+use Symfony\Component\DependencyInjection\Kernel\KernelTrait;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\DependencyInjection\ServicesResetter;
 use Symfony\Component\Filesystem\Exception\IOException;
@@ -45,10 +47,19 @@ use Symfony\Component\HttpKernel\Tests\Fixtures\ResettableService;
 
 class KernelTest extends TestCase
 {
+    /**
+     * Kernels of this test write their cache and logs out of the source tree: PHPUnit lists the files of
+     * src/Symfony/ in parallel suites, and fails when it meets a directory that tearDown() is removing.
+     */
+    public static function getVarDir(): string
+    {
+        return sys_get_temp_dir().'/sf_http-kernel_'.hash('xxh32', __FILE__);
+    }
+
     protected function tearDown(): void
     {
         try {
-            (new Filesystem())->remove(__DIR__.'/Fixtures/var');
+            (new Filesystem())->remove(self::getVarDir());
         } catch (IOException $e) {
         }
     }
@@ -102,15 +113,15 @@ class KernelTest extends TestCase
     public function testInitializeContainerClearsOldContainers()
     {
         $fs = new Filesystem();
-        $legacyContainerDir = __DIR__.'/Fixtures/var/cache/custom/ContainerA123456';
+        $legacyContainerDir = self::getVarDir().'/cache/custom/ContainerA123456';
         $fs->mkdir($legacyContainerDir);
         touch($legacyContainerDir.'.legacy');
 
         $kernel = new CustomProjectDirKernel();
         $kernel->boot();
 
-        $containerDir = __DIR__.'/Fixtures/var/cache/custom/'.substr($kernel->getContainer()::class, 0, 16);
-        $this->assertTrue(unlink(__DIR__.'/Fixtures/var/cache/custom/Symfony_Component_HttpKernel_Tests_CustomProjectDirKernelCustomDebugContainer.php.meta'));
+        $containerDir = self::getVarDir().'/cache/custom/'.substr($kernel->getContainer()::class, 0, 16);
+        $this->assertTrue(unlink(self::getVarDir().'/cache/custom/Symfony_Component_HttpKernel_Tests_CustomProjectDirKernelCustomDebugContainer.php.meta'));
         $this->assertFileExists($containerDir);
         $this->assertFileDoesNotExist($containerDir.'.legacy');
 
@@ -127,7 +138,7 @@ class KernelTest extends TestCase
     #[DataProvider('provideFailingContainerBuilds')]
     public function testContainerBuildLockIsReleasedWhenContainerFailsToBuild(\Closure $createKernel, string $exceptionMessage)
     {
-        $cacheDir = __DIR__.'/Fixtures/var/cache/container-build-lock-'.uniqid('', true);
+        $cacheDir = self::getVarDir().'/cache/container-build-lock-'.uniqid('', true);
 
         $kernel = $createKernel($cacheDir);
 
@@ -167,11 +178,75 @@ class KernelTest extends TestCase
 
     public function testContainerBuildLockIsHeldWhileDumpingAndReleasedAfterBoot()
     {
-        $kernel = new DumpProbingKernel(__DIR__.'/Fixtures/var/cache/container-build-lock-'.uniqid('', true));
+        $kernel = new DumpProbingKernel(self::getVarDir().'/cache/container-build-lock-'.uniqid('', true));
         $kernel->boot();
 
         $this->assertTrue($kernel->lockHeldWhileDumping, 'The build lock should be held while the container is dumped.');
         $this->assertFalse($kernel->isLockHeld(), 'The build lock should be released once the kernel is booted.');
+    }
+
+    public function testBundleCacheIsDumpedByParentDumpContainer()
+    {
+        $cacheDir = self::getVarDir().'/cache/parent-dump-container-'.uniqid('', true);
+
+        $kernel = new ParentDumpContainerKernel($cacheDir);
+        $kernel->boot();
+
+        $this->assertSame(['DuplicateName'], array_keys($kernel->getBundles()));
+        $kernel->shutdown();
+
+        $kernel = new ParentDumpContainerKernel($cacheDir);
+        $kernel->boot();
+
+        $this->assertSame(['DuplicateName'], array_keys($kernel->getBundles()));
+    }
+
+    #[DataProvider('provideConcurrentRebuilds')]
+    public function testStaleContainerIsReusedWhenAConcurrentProcessAlreadyRebuiltIt(bool $rebuildsTheSameContainer)
+    {
+        $builds = [];
+        $resourceId = uniqid();
+        $createKernel = static function (string $name) use (&$builds, $resourceId, $rebuildsTheSameContainer) {
+            return new CustomProjectDirKernel(static function (ContainerBuilder $container) use (&$builds, $name, $resourceId, $rebuildsTheSameContainer) {
+                $builds[] = $name;
+                if ($rebuildsTheSameContainer) {
+                    ConcurrentlyRebuiltResource::$stale = false;
+                } else {
+                    $container->setParameter('built_by', $name);
+                }
+                $container->addResource(new ConcurrentlyRebuiltResource($resourceId));
+            });
+        };
+        $cachePath = self::getVarDir().'/cache/custom/Symfony_Component_HttpKernel_Tests_CustomProjectDirKernelCustomDebugContainer.php';
+        $rebuildConcurrentlyOneSecondLater = static function () use ($createKernel, $cachePath) {
+            $createKernel('concurrent')->boot();
+            touch($cachePath, filemtime($cachePath) + 1);
+            touch($cachePath.'.meta', filemtime($cachePath.'.meta') + 1);
+        };
+
+        try {
+            $initialKernel = $createKernel('initial');
+            $initialKernel->boot();
+
+            ConcurrentlyRebuiltResource::$stale = true;
+            ConcurrentlyRebuiltResource::$onStaleCheck = $rebuildConcurrentlyOneSecondLater;
+
+            $waitingKernel = $createKernel('waiting');
+            $waitingKernel->boot();
+        } finally {
+            ConcurrentlyRebuiltResource::$stale = false;
+            ConcurrentlyRebuiltResource::$onStaleCheck = null;
+        }
+
+        $this->assertSame(['initial', 'concurrent'], $builds, 'The waiting kernel should not rebuild the container that the concurrent process just rebuilt.');
+        $this->assertSame($rebuildsTheSameContainer, $initialKernel->getContainer()::class === $waitingKernel->getContainer()::class, 'The concurrent process should rebuild the same container class only when nothing changed.');
+        $this->assertSame($waitingKernel, $waitingKernel->getContainer()->get('kernel'), 'The reused container should hold the kernel that reuses it.');
+    }
+
+    public static function provideConcurrentRebuilds(): iterable
+    {
+        yield 'the same container' => [true];
+        yield 'a different container' => [false];
     }
 
     public function testBootInitializesBundlesAndContainer()
@@ -500,14 +575,14 @@ class KernelTest extends TestCase
 
         $containerClass = $kernel->getContainer()::class;
         $containerFile = (new \ReflectionClass($kernel->getContainer()))->getFileName();
-        unlink(__DIR__.'/Fixtures/var/cache/custom/Symfony_Component_HttpKernel_Tests_CustomProjectDirKernelCustomDebugContainer.php.meta');
+        unlink(self::getVarDir().'/cache/custom/Symfony_Component_HttpKernel_Tests_CustomProjectDirKernelCustomDebugContainer.php.meta');
 
         $kernel = new CustomProjectDirKernel();
         $kernel->boot();
 
         $this->assertInstanceOf($containerClass, $kernel->getContainer());
         $this->assertFileExists($containerFile);
-        unlink(__DIR__.'/Fixtures/var/cache/custom/Symfony_Component_HttpKernel_Tests_CustomProjectDirKernelCustomDebugContainer.php.meta');
+        unlink(self::getVarDir().'/cache/custom/Symfony_Component_HttpKernel_Tests_CustomProjectDirKernelCustomDebugContainer.php.meta');
 
         $kernel = new CustomProjectDirKernel(static function ($container) { $container->register('foo', 'stdClass')->setPublic(true); });
         $kernel->boot();
@@ -681,7 +756,7 @@ class KernelTest extends TestCase
                 ->setPublic(true);
             $container->register('http_cache', HttpCache::class)
                 ->setPublic(true)
-                ->setArguments([new Reference('kernel'), new Definition(Store::class, [__DIR__.'/Fixtures/var/http_cache'])]);
+                ->setArguments([new Reference('kernel'), new Definition(Store::class, [self::getVarDir().'/http_cache'])]);
         }, $httpKernel, 'http_cache_terminate');
 
         $request = Request::create('/page');
@@ -788,6 +863,16 @@ class KernelTest extends TestCase
             {
                 return __DIR__.'/Fixtures';
             }
+
+            public function getCacheDir(): string
+            {
+                return KernelTest::getVarDir().'/cache/'.$this->environment;
+            }
+
+            public function getLogDir(): string
+            {
+                return KernelTest::getVarDir().'/log';
+            }
         };
 
         $kernel->boot();
@@ -813,6 +898,143 @@ class KernelTest extends TestCase
         $this->assertSame($kernelBuildTime, $container->getParameter('container.build_time'));
     }
 
+    #[Group('time-sensitive')]
+    public function testStartTimeIsRefreshedForTheFirstRequestOfAKernelBootedAheadOfIt()
+    {
+        $kernel = null;
+        $startTimes = [];
+        $httpKernel = $this->createStub(HttpKernelInterface::class);
+        $httpKernel->method('handle')->willReturnCallback(static function (Request $request, int $type) use (&$kernel, &$startTimes) {
+            $startTimes[] = $kernel->getStartTime();
+            if (HttpKernelInterface::MAIN_REQUEST === $type) {
+                sleep(10);
+                $kernel->handle(new Request(), HttpKernelInterface::SUB_REQUEST);
+            }
+
+            return new Response();
+        });
+        $kernel = new CustomProjectDirKernel(null, $httpKernel);
+        $kernel->boot();
+        $bootTime = $kernel->getStartTime();
+
+        sleep(10);
+        $kernel->handle(new Request());
+
+        $this->assertGreaterThan($bootTime, $startTimes[0]);
+        $this->assertSame($startTimes[0], $startTimes[1]);
+    }
+
+    #[Group('time-sensitive')]
+    public function testStartTimeIncludesBootingForTheFirstRequestOfAKernelBootedByIt()
+    {
+        $httpKernel = $this->createStub(HttpKernelInterface::class);
+        $httpKernel->method('handle')->willReturnCallback(static function () {
+            sleep(10);
+
+            return new Response();
+        });
+        $kernel = new CustomProjectDirKernel(null, $httpKernel);
+        $before = microtime(true);
+
+        $kernel->handle(new Request());
+
+        $this->assertLessThan($before + 10, $kernel->getStartTime());
+    }
+
+    #[DataProvider('provideRemoteAddrAtBoot')]
+    public function testRemoteAddrTrustedProxyIsResolvedForEachMainRequest(bool $bootAhead, ?string $remoteAddr)
+    {
+        $isSecure = [];
+        $httpKernel = $this->createStub(HttpKernelInterface::class);
+        $httpKernel->method('handle')->willReturnCallback(static function (Request $request) use (&$isSecure) {
+            $isSecure[] = $request->isSecure();
+
+            return new Response();
+        });
+        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container) {
+            $container->setParameter('kernel.trusted_proxies', '192.0.2.1,REMOTE_ADDR');
+            $container->setParameter('kernel.trusted_headers', 'x-forwarded-for,x-forwarded-proto');
+        }, $httpKernel);
+        $serverRemoteAddr = $this->setServerRemoteAddr($remoteAddr);
+
+        try {
+            if ($bootAhead) {
+                $kernel->boot();
+            }
+
+            $kernel->handle(Request::create('/', 'GET', [], [], [], ['REMOTE_ADDR' => '10.0.0.1', 'HTTP_X_FORWARDED_PROTO' => 'https']));
+            $kernel->handle(Request::create('/', 'GET', [], [], [], ['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_PROTO' => 'https']));
+
+            $this->assertSame([true, true], $isSecure);
+            $this->assertSame(['192.0.2.1', '10.0.0.2'], Request::getTrustedProxies());
+            $this->assertSame(Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO, Request::getTrustedHeaderSet());
+        } finally {
+            $this->setServerRemoteAddr($serverRemoteAddr);
+            Request::setTrustedProxies([], 0);
+        }
+    }
+
+    public static function provideRemoteAddrAtBoot(): iterable
+    {
+        yield 'booted by the first request' => [false, '10.0.0.1'];
+        yield 'booted ahead of the first request' => [true, null];
+    }
+
+    public function testRemoteAddrTrustedProxyIsKeptForRequestsForwardedByHttpCache()
+    {
+        $clientIp = null;
+        $httpKernel = $this->createStub(HttpKernelInterface::class);
+        $httpKernel->method('handle')->willReturnCallback(static function (Request $request) use (&$clientIp) {
+            $clientIp = $request->getClientIp();
+
+            return new Response();
+        });
+        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container) {
+            $container->setParameter('kernel.trusted_proxies', 'REMOTE_ADDR');
+            $container->setParameter('kernel.trusted_headers', 'x-forwarded-for');
+        }, $httpKernel);
+        $httpCache = new HttpCache($kernel, new Store(self::getVarDir().'/http_cache'));
+        $serverRemoteAddr = $this->setServerRemoteAddr('10.0.0.1');
+        Request::setTrustedProxies(['REMOTE_ADDR'], Request::HEADER_X_FORWARDED_FOR);
+
+        try {
+            $httpCache->handle(Request::create('/', 'GET', [], [], [], ['REMOTE_ADDR' => '10.0.0.1', 'HTTP_X_FORWARDED_FOR' => '203.0.113.7']));
+
+            $this->assertSame('203.0.113.7', $clientIp);
+            $this->assertSame(['10.0.0.1'], Request::getTrustedProxies());
+        } finally {
+            $this->setServerRemoteAddr($serverRemoteAddr);
+            Request::setTrustedProxies([], 0);
+        }
+    }
+
+    public function testTrustedProxiesChangedAfterTheKernelSetThemAreKept()
+    {
+        $httpKernel = $this->createStub(HttpKernelInterface::class);
+        $httpKernel->method('handle')->willReturn(new Response());
+        $kernel = new CustomProjectDirKernel(static function (ContainerBuilder $container) {
+            $container->setParameter('kernel.trusted_proxies', 'REMOTE_ADDR');
+            $container->setParameter('kernel.trusted_headers', 'x-forwarded-for');
+        }, $httpKernel);
+        $serverRemoteAddr = $this->setServerRemoteAddr(null);
+
+        try {
+            $kernel->boot();
+            Request::setTrustedProxies([...Request::getTrustedProxies(), '192.0.2.2'], Request::getTrustedHeaderSet());
+
+            $kernel->handle(Request::create('/', 'GET', [], [], [], ['REMOTE_ADDR' => '10.0.0.1']));
+            $this->assertSame(['10.0.0.1', '192.0.2.2'], Request::getTrustedProxies());
+
+            Request::setTrustedProxies(['192.0.2.3'], Request::getTrustedHeaderSet());
+
+            $kernel->handle(Request::create('/', 'GET', [], [], [], ['REMOTE_ADDR' => '10.0.0.2']));
+            $this->assertSame(['192.0.2.3'], Request::getTrustedProxies());
+        } finally {
+            $this->setServerRemoteAddr($serverRemoteAddr);
+            Request::setTrustedProxies([], 0);
+        }
+    }
+
     /**
      * Returns a mock for the abstract kernel.
      *
@@ -836,6 +1058,19 @@ class KernelTest extends TestCase
         ;
 
         return $kernel;
+    }
+
+    private function setServerRemoteAddr(?string $remoteAddr): ?string
+    {
+        $previous = $_SERVER['REMOTE_ADDR'] ?? null;
+
+        if (null === $remoteAddr) {
+            unset($_SERVER['REMOTE_ADDR']);
+        } else {
+            $_SERVER['REMOTE_ADDR'] = $remoteAddr;
+        }
+
+        return $previous;
     }
 }
 
@@ -886,6 +1121,16 @@ class CustomProjectDirKernel extends Kernel implements WarmableInterface
         return __DIR__.'/Fixtures';
     }
 
+    public function getCacheDir(): string
+    {
+        return KernelTest::getVarDir().'/cache/'.$this->environment;
+    }
+
+    public function getLogDir(): string
+    {
+        return KernelTest::getVarDir().'/log';
+    }
+
     public function warmUp(string $cacheDir, ?string $buildDir = null): array
     {
         $this->warmedUp = true;
@@ -904,6 +1149,36 @@ class CustomProjectDirKernel extends Kernel implements WarmableInterface
     protected function getHttpKernel(): HttpKernelInterface
     {
         return $this->httpKernel;
+    }
+}
+
+class ConcurrentlyRebuiltResource implements SelfCheckingResourceInterface
+{
+    public static bool $stale = false;
+    public static ?\Closure $onStaleCheck = null;
+
+    public function __construct(
+        private readonly string $id,
+    ) {
+    }
+
+    public function isFresh(int $timestamp): bool
+    {
+        if (!self::$stale) {
+            return true;
+        }
+
+        if ($onStaleCheck = self::$onStaleCheck) {
+            self::$onStaleCheck = null;
+            $onStaleCheck();
+        }
+
+        return false;
+    }
+
+    public function __toString(): string
+    {
+        return self::class.':'.$this->id;
     }
 }
 
@@ -1042,6 +1317,53 @@ class DumpProbingKernel extends Kernel
     }
 }
 
+class ParentDumpContainerKernel extends Kernel
+{
+    use KernelTrait {
+        initializeBundles as protected doInitializeBundles;
+    }
+
+    public function __construct(
+        private readonly string $cacheDir,
+    ) {
+        parent::__construct('test', false);
+    }
+
+    public function registerBundles(): iterable
+    {
+        return [new DuplicateNameBundleA()];
+    }
+
+    public function registerContainerConfiguration(LoaderInterface $loader): void
+    {
+    }
+
+    public function getCacheDir(): string
+    {
+        return $this->cacheDir;
+    }
+
+    public function getLogDir(): string
+    {
+        return parent::getLogDir();
+    }
+
+    protected function initializeBundles(): void
+    {
+        parent::initializeBundles();
+    }
+
+    protected function getKernelParameters(): array
+    {
+        return parent::getKernelParameters();
+    }
+
+    protected function dumpContainer(ConfigCache $cache, ContainerBuilder $container, string $class, string $baseClass): void
+    {
+        parent::dumpContainer($cache, $container, $class, $baseClass);
+    }
+}
+
 class PassKernel extends CustomProjectDirKernel implements CompilerPassInterface
 {
     public function __construct()
@@ -1176,6 +1498,16 @@ class LazyBundleKernel extends Kernel
     public function getProjectDir(): string
     {
         return __DIR__.'/Fixtures';
+    }
+
+    public function getCacheDir(): string
+    {
+        return KernelTest::getVarDir().'/cache/'.$this->environment;
+    }
+
+    public function getLogDir(): string
+    {
+        return KernelTest::getVarDir().'/log';
     }
 
     public function getInstantiatedBundles(): array

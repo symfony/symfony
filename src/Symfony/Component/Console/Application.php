@@ -729,14 +729,22 @@ class Application implements ResetInterface
                 continue;
             }
 
-            $namespaces[] = $this->extractAllNamespaces($command->getName());
+            foreach ($this->extractAllNamespaces($command->getName()) as $namespace) {
+                if ($namespace) {
+                    $namespaces[$namespace] = $namespace;
+                }
+            }
 
             foreach ($command->getAliases() as $alias) {
-                $namespaces[] = $this->extractAllNamespaces($alias);
+                foreach ($this->extractAllNamespaces($alias) as $namespace) {
+                    if ($namespace) {
+                        $namespaces[$namespace] = $namespace;
+                    }
+                }
             }
         }
 
-        return array_values(array_unique(array_filter(array_merge([], ...$namespaces))));
+        return array_values($namespaces);
     }
 
     /**
@@ -877,9 +885,9 @@ class Application implements ResetInterface
                     return false;
                 }
 
-                $abbrev = str_pad($cmd, $maxLen, ' ').' '.$commandList[$cmd]->getDescription();
+                $abbrev = $cmd.str_repeat(' ', $maxLen - Helper::width($cmd)).' '.$commandList[$cmd]->getDescription();
 
-                return Helper::width($abbrev) > $usableWidth ? Helper::substr($abbrev, 0, $usableWidth - 3).'...' : $abbrev;
+                return Helper::width($abbrev) > $usableWidth ? Helper::substrToWidth($abbrev, $usableWidth - 3).'...' : $abbrev;
             }, array_values($commands));
 
             if (\count($commands) > 1) {
@@ -1525,7 +1533,16 @@ class Application implements ResetInterface
             $definition->setIgnoreExtraArguments(true);
 
             $levelInput = null === $tokens ? clone $input : new ArgvInput(['', ...$tokens]);
-            $levelInput->bind($definition);
+            try {
+                $levelInput->bind($definition);
+            } catch (ExceptionInterface $e) {
+                if (!$this->ignoresValidationErrors($node)) {
+                    throw $e;
+                }
+
+                // the node ignores validation errors, so the remaining tokens are its own
+                break;
+            }
             $unparsed = $levelInput->getUnparsedTokens();
             $consumed = null === $tokens ? [] : \array_slice($tokens, 0, \count($tokens) - \count($unparsed));
 
@@ -1540,7 +1557,7 @@ class Application implements ResetInterface
             $has = $this->has($childPath) && $this->get($childPath)->getName() !== $path;
 
             if (!$has && !$this->getTreeDescendants($childPath)) {
-                if (!$node?->getNativeDefinition()->getArguments()) {
+                if (!$node?->getNativeDefinition()->getArguments() && !$this->ignoresValidationErrors($node)) {
                     throw $this->createUnknownSegmentException($segment, $path);
                 }
 
@@ -1619,6 +1636,19 @@ class Application implements ResetInterface
         }
 
         return $descendants;
+    }
+
+    private function ignoresValidationErrors(?Command $command): bool
+    {
+        if (null === $command) {
+            return false;
+        }
+
+        if ($command instanceof LazyCommand) {
+            $command = $command->getCommand();
+        }
+
+        return (new \ReflectionProperty(Command::class, 'ignoreValidationErrors'))->getValue($command);
     }
 
     private function createUnknownSegmentException(string $segment, string $path): CommandNotFoundException

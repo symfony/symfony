@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Cache\Tests\Adapter;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use Psr\Cache\CacheItemPoolInterface;
@@ -26,12 +27,223 @@ class PdoAdapterTest extends AbstractPdoAdapterTestCase
         return new PdoAdapter('sqlite:'.self::$dbFile, 'ns', $defaultLifetime);
     }
 
+    public function testWalDsnUsesTheDatabaseFileAndNormalSynchronousMode()
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sf_sqlite_cache');
+        @unlink($file);
+
+        try {
+            $cache = new PdoAdapter('sqlite:'.$file.'?wal=1');
+            $this->assertTrue($cache->save($cache->getItem('key')->set('value')));
+
+            $connection = (new \ReflectionMethod($cache, 'getConnection'))->invoke($cache);
+            $this->assertSame('wal', $connection->query('PRAGMA journal_mode')->fetchColumn());
+            $this->assertSame(1, (int) $connection->query('PRAGMA synchronous')->fetchColumn());
+            $this->assertFileExists($file);
+            $this->assertFileDoesNotExist($file.'?wal=1');
+
+            $cache->reset(true);
+            $connection = (new \ReflectionMethod($cache, 'getConnection'))->invoke($cache);
+            $this->assertSame(1, (int) $connection->query('PRAGMA synchronous')->fetchColumn());
+        } finally {
+            unset($connection, $cache);
+            @unlink($file);
+            @unlink($file.'?wal=1');
+        }
+    }
+
+    public function testWalDsnPreservesSqliteUriOptions()
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sf_sqlite_cache');
+        @unlink($file);
+
+        try {
+            $uriPath = str_replace('\\', '/', $file);
+            $cache = new PdoAdapter('sqlite:file:'.('/' === $uriPath[0] ? '' : '/').$uriPath.'?mode=rwc&wal=1');
+            $this->assertTrue($cache->save($cache->getItem('key')->set('value')));
+            $this->assertFileExists($file);
+            $this->assertSame('wal', (new \ReflectionMethod($cache, 'getConnection'))->invoke($cache)->query('PRAGMA journal_mode')->fetchColumn());
+        } finally {
+            unset($cache);
+            @unlink($file);
+        }
+    }
+
+    public function testEagerWalConnection()
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sf_sqlite_cache');
+        @unlink($file);
+
+        try {
+            $connection = PdoAdapter::createConnection('sqlite:'.$file.'?wal=1', ['lazy' => false]);
+            $this->assertInstanceOf(\PDO::class, $connection);
+            $this->assertSame('wal', $connection->query('PRAGMA journal_mode')->fetchColumn());
+            $this->assertSame(1, (int) $connection->query('PRAGMA synchronous')->fetchColumn());
+            $this->assertFileExists($file);
+        } finally {
+            unset($connection);
+            @unlink($file);
+            @unlink($file.'?wal=1');
+        }
+    }
+
+    public function testInvalidWalDsnOptionIsRejected()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('wal');
+
+        new PdoAdapter('sqlite::memory:?wal=maybe');
+    }
+
+    public function testWalOffKeepsTheDefaultJournalMode()
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sf_sqlite_cache');
+        @unlink($file);
+
+        try {
+            $baseline = new \PDO('sqlite:'.$file);
+            $expectedSynchronous = (int) $baseline->query('PRAGMA synchronous')->fetchColumn();
+            unset($baseline);
+
+            $cache = new PdoAdapter('sqlite:'.$file.'?wal=0');
+            $this->assertTrue($cache->save($cache->getItem('key')->set('value')));
+
+            $connection = (new \ReflectionMethod($cache, 'getConnection'))->invoke($cache);
+            $this->assertSame('delete', $connection->query('PRAGMA journal_mode')->fetchColumn());
+            $this->assertSame($expectedSynchronous, (int) $connection->query('PRAGMA synchronous')->fetchColumn());
+            $this->assertFileExists($file);
+            $this->assertFileDoesNotExist($file.'?wal=0');
+        } finally {
+            unset($connection, $cache);
+            @unlink($file);
+            @unlink($file.'?wal=0');
+        }
+    }
+
+    public function testWalCannotBeEnabledForAnInMemoryDatabase()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('WAL');
+
+        PdoAdapter::createConnection('sqlite::memory:?wal=1', ['lazy' => false]);
+    }
+
+    public function testProvidedConnectionKeepsItsSynchronousMode()
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sf_sqlite_cache');
+        try {
+            $connection = new \PDO('sqlite:'.$file);
+            $connection->exec('PRAGMA journal_mode=WAL');
+            $connection->exec('PRAGMA synchronous=FULL');
+            $cache = new PdoAdapter($connection);
+            $this->assertTrue($cache->save($cache->getItem('key')->set('value')));
+            $this->assertSame(2, (int) $connection->query('PRAGMA synchronous')->fetchColumn());
+        } finally {
+            unset($connection, $cache);
+            @unlink($file);
+        }
+    }
+
+    #[DataProvider('provideLifetimeAndTimeColumns')]
+    public function testCreateTableUses64BitLifetimeAndTimeColumns(string $driver, string $columns)
+    {
+        $queries = [];
+        $pdo = $this->createStub(\PDO::class);
+        $pdo->method('getAttribute')
+            ->willReturnMap([
+                [\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION],
+                [\PDO::ATTR_DRIVER_NAME, $driver],
+            ]);
+        $pdo->method('exec')->willReturnCallback(static function (string $sql) use (&$queries) {
+            $queries[] = $sql;
+
+            return 0;
+        });
+
+        (new PdoAdapter($pdo))->createTable();
+
+        $this->assertCount(1, $queries);
+        $this->assertStringContainsString($columns, $queries[0]);
+    }
+
+    public static function provideLifetimeAndTimeColumns(): iterable
+    {
+        yield 'MySQL' => ['mysql', 'item_lifetime BIGINT UNSIGNED, item_time BIGINT UNSIGNED NOT NULL'];
+        yield 'PostgreSQL' => ['pgsql', 'item_lifetime BIGINT, item_time BIGINT NOT NULL'];
+        yield 'SQL Server' => ['sqlsrv', 'item_lifetime BIGINT, item_time BIGINT NOT NULL'];
+        yield 'Oracle' => ['oci', 'item_lifetime INTEGER, item_time INTEGER NOT NULL'];
+        yield 'SQLite' => ['sqlite', 'item_lifetime INTEGER, item_time INTEGER NOT NULL'];
+    }
+
     public function testShutdownResetKeepsAConnectionPassedToTheConstructor()
     {
         $cache = new PdoAdapter($pdo = new \PDO('sqlite:'.self::$dbFile));
         $cache->reset(true);
 
         $this->assertSame($pdo, (new \ReflectionMethod($cache, 'getConnection'))->invoke($cache));
+    }
+
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
+    public function testLifetimeEndingAfter2038WithPostgreSQL()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $dsn = 'pgsql:host='.$host.';user=postgres;password=password';
+        $pdo = new \PDO($dsn);
+
+        try {
+            $pool = new PdoAdapter($dsn);
+            $pool->save($pool->getItem('long')->set('value')->expiresAfter(86400 * 365 * 20));
+            $pool->save($pool->getItem('short')->set('value')->expiresAfter(1));
+
+            sleep(2);
+
+            $this->assertTrue($pool->getItem('long')->isHit());
+            $this->assertTrue($pool->hasItem('long'));
+            $this->assertTrue($pool->prune());
+            $this->assertSame(1, (int) $pdo->query('SELECT COUNT(*) FROM cache_items')->fetchColumn());
+        } finally {
+            $pdo->exec('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    public function testLifetimeIsNotAddedToTimeOnPostgreSQL()
+    {
+        $pdo = new class('sqlite::memory:') extends \PDO {
+            public array $queries = [];
+
+            public function getAttribute(int $attribute): mixed
+            {
+                return \PDO::ATTR_DRIVER_NAME === $attribute ? 'pgsql' : parent::getAttribute($attribute);
+            }
+
+            public function prepare(string $query, array $options = []): \PDOStatement|false
+            {
+                $this->queries[] = $query;
+
+                return parent::prepare($query, $options);
+            }
+        };
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+
+        $pool = new PdoAdapter($pdo);
+        $pool->createTable();
+        $pool->save($pool->getItem('key')->set('value')->expiresAfter(1));
+
+        sleep(2);
+        $pdo->queries = [];
+
+        $this->assertFalse($pool->hasItem('key'));
+        $this->assertFalse($pool->getItem('key')->isHit());
+        $this->assertTrue($pool->prune());
+
+        $this->assertCount(4, $pdo->queries);
+        foreach ($pdo->queries as $query) {
+            $this->assertStringNotContainsString('item_lifetime + item_time', $query);
+        }
     }
 
     public function testOptionsAreNotExposedInTrace()

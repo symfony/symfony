@@ -26,7 +26,7 @@ class TranslatorCacheTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->tmpDir = sys_get_temp_dir().'/sf_translator_cache_test';
+        $this->tmpDir = sys_get_temp_dir().'/sf_translation_'.hash('xxh32', __FILE__);
         $this->deleteTmpDir();
     }
 
@@ -268,6 +268,36 @@ class TranslatorCacheTest extends TestCase
         $translator->addLoader('loader', $loader);
         $translator->addResource('loader', 'foo', 'fr');
         $translator->trans('foo');
+    }
+
+    public function testDumpedFallbackCatalogueKeepsIcuPriorityAndDomainOrder()
+    {
+        $translator = new class('fr', null, $this->tmpDir) extends Translator {
+            protected function initializeCatalogue(string $locale): void
+            {
+                parent::initializeCatalogue($locale);
+
+                if ('en' === $locale) {
+                    $this->catalogues['en'] = new MessageCatalogue('en', [
+                        'validators' => ['valid' => 'valid'],
+                        'messages' => ['overlap' => 'plain overlap', 'plain' => 'plain'],
+                        'messages+intl-icu' => ['overlap' => 'ICU overlap', 'icu' => 'ICU'],
+                        'security+intl-icu' => ['icuOnly' => 'ICU only'],
+                    ]);
+                }
+            }
+        };
+        $translator->setFallbackLocales(['en']);
+        $translator->getCatalogue('fr');
+
+        $expected = var_export([
+            'validators' => ['valid' => 'valid'],
+            'messages+intl-icu' => ['overlap' => 'ICU overlap', 'icu' => 'ICU'],
+            'messages' => ['plain' => 'plain'],
+            'security+intl-icu' => ['icuOnly' => 'ICU only'],
+        ], true);
+
+        $this->assertStringContainsString("new MessageCatalogue('en', $expected);", file_get_contents(glob($this->tmpDir.'/catalogue.fr.*.php')[0]));
     }
 
     public function testCachedCatalogueIsReDumpedWhenCacheVaryChange()

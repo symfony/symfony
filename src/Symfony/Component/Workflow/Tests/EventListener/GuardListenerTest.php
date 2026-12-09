@@ -127,6 +127,19 @@ class GuardListenerTest extends TestCase
         $this->assertTrue($event->isBlocked());
     }
 
+    public function testRoleNamesWithoutRoleHierarchy()
+    {
+        $event = $this->createEvent();
+        $token = new UsernamePasswordToken(new InMemoryUser('username', 'credentials', ['ROLE_USER']), 'provider', ['ROLE_USER']);
+        $tokenStorage = new TokenStorage();
+        $tokenStorage->setToken($token);
+
+        $listener = new GuardListener(['test_role_names' => '"ROLE_USER" in role_names'], new ExpressionLanguage(), $tokenStorage, $this->createStub(AuthorizationCheckerInterface::class), $this->createStub(AuthenticationTrustResolverInterface::class));
+        $listener->onTransition($event, 'test_role_names');
+
+        $this->assertFalse($event->isBlocked());
+    }
+
     private function createEvent(?Transition $transition = null): GuardEvent
     {
         $subject = new Subject();

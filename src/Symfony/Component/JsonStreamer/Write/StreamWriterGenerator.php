@@ -33,6 +33,7 @@ use Symfony\Component\TypeInfo\Type\GenericType;
 use Symfony\Component\TypeInfo\Type\IntersectionType;
 use Symfony\Component\TypeInfo\Type\ObjectType;
 use Symfony\Component\TypeInfo\Type\UnionType;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 
 /**
  * Generates and write stream writers PHP files.
@@ -43,6 +44,9 @@ use Symfony\Component\TypeInfo\Type\UnionType;
  */
 final class StreamWriterGenerator
 {
+    private const MAX_GENERIC_DEPTH = 512;
+    private const MAX_GENERIC_TYPE_LENGTH = 65536;
+
     private StreamerDumper $dumper;
     private ?PhpGenerator $phpGenerator = null;
 
@@ -82,7 +86,7 @@ final class StreamWriterGenerator
         $variant = $options['cache_variant'] ?? 'json';
 
         // the value ends up in the cache file name, so it must not reach the filesystem unchecked
-        if (!\is_string($variant) || !preg_match('/^[a-zA-Z0-9_-]++$/', $variant)) {
+        if (!\is_string($variant) || !preg_match('/^[a-zA-Z0-9_-]++$/D', $variant)) {
             throw new InvalidArgumentException(\sprintf('The "cache_variant" option must match "[a-zA-Z0-9_-]+", "%s" given.', \is_string($variant) ? $variant : get_debug_type($variant)));
         }
 
@@ -103,6 +107,11 @@ final class StreamWriterGenerator
         }
 
         if ($type instanceof UnionType) {
+            // types sharing the same runtime check cannot be told apart, so they are merged into a single one
+            if (\count($types = self::mergeIndistinguishableTypes($type->getTypes())) < \count($type->getTypes())) {
+                return $this->createDataModel(1 === \count($types) ? $types[0] : Type::union(...$types), $accessor, $options, $context);
+            }
+
             $nodes = [];
             foreach ($type->getTypes() as $t) {
                 $nodes[] = $this->createDataModel($t, $accessor, $options, $context);
@@ -119,20 +128,32 @@ final class StreamWriterGenerator
             return new BackedEnumNode($accessor, $type);
         }
 
+        $genericType = null;
+
         if ($type instanceof GenericType) {
+            $genericType = $type;
             $type = $type->getWrappedType();
         }
 
         if ($type instanceof ObjectType && !$type instanceof EnumType) {
-            $typeString = (string) $type;
+            $typeString = (string) ($genericType ?? $type);
             $className = $type->getClassName();
 
             if ($context['generated_classes'][$typeString] ??= false) {
-                return ObjectNode::createMock($accessor, $type);
+                return ObjectNode::createMock($accessor, $genericType ?? $type);
             }
 
             $context['generated_classes'][$typeString] = true;
-            $propertiesMetadata = $this->propertyMetadataLoader->load($className, $options, $context);
+            $propertiesMetadata = $this->propertyMetadataLoader->load($className, $options, $genericType ? ['original_type' => $genericType] + $context : $context);
+
+            if ($genericType) {
+                $context['generic_depths'][$className] ??= 0;
+
+                // a class that contains itself with growing generic types would be expanded forever
+                if (++$context['generic_depths'][$className] > self::MAX_GENERIC_DEPTH || \strlen($typeString) > self::MAX_GENERIC_TYPE_LENGTH) {
+                    throw new UnsupportedException(\sprintf('"%s" contains itself with generic types that keep growing, which is not supported.', $className));
+                }
+            }
 
             try {
                 $classReflection = new \ReflectionClass($className);
@@ -143,6 +164,10 @@ final class StreamWriterGenerator
             $propertiesNodes = [];
 
             foreach ($propertiesMetadata as $streamedName => $propertyMetadata) {
+                if (($name = $propertyMetadata->getName()) && $classReflection->hasProperty($name) && ($propertyReflection = $classReflection->getProperty($name))->isVirtual() && !$propertyReflection->hasHook(\PropertyHookType::Get)) {
+                    continue;
+                }
+
                 $propertyAccessor = $propertyMetadata->getName() ? $accessor.'->'.$propertyMetadata->getName() : 'null';
 
                 foreach ($propertyMetadata->getValueTransformers() as $valueTransformer) {
@@ -175,7 +200,11 @@ final class StreamWriterGenerator
                 $propertiesNodes[$streamedName] = $this->createDataModel($propertyMetadata->getType(), $propertyAccessor, $options, $context);
             }
 
-            return new ObjectNode($accessor, $type, $propertiesNodes);
+            if ($genericType) {
+                --$context['generic_depths'][$className];
+            }
+
+            return new ObjectNode($accessor, $genericType ?? $type, $propertiesNodes);
         }
 
         if ($type instanceof CollectionType) {
@@ -192,5 +221,59 @@ final class StreamWriterGenerator
         }
 
         throw new UnsupportedException(\sprintf('"%s" type is not supported.', (string) $type));
+    }
+
+    /**
+     * Merges generic objects of the same class, and collections sharing the same key type.
+     *
+     * @param list<Type> $types
+     *
+     * @return list<Type>
+     */
+    private static function mergeIndistinguishableTypes(array $types): array
+    {
+        $groups = $genericTypes = [];
+        foreach ($types as $i => $type) {
+            $genericType = $type instanceof CollectionType ? $type->getWrappedType() : $type;
+            if (!$genericType instanceof GenericType) {
+                $groups[$i] = [$type];
+
+                continue;
+            }
+
+            $groupKey = $genericType->getWrappedType().'<'.\count($genericType->getVariableTypes());
+            if ($type instanceof CollectionType) {
+                $groupKey .= ' '.$type->getCollectionKeyType();
+            }
+
+            $groups[$groupKey][] = $type;
+            $genericTypes[$groupKey][] = $genericType;
+        }
+
+        $mergedTypes = [];
+        foreach ($groups as $groupKey => $group) {
+            if (1 === \count($group)) {
+                $mergedTypes[] = $group[0];
+
+                continue;
+            }
+
+            $variableTypes = [];
+            foreach (array_keys($genericTypes[$groupKey][0]->getVariableTypes()) as $i) {
+                $variableTypes[] = CollectionType::mergeCollectionValueTypes(array_map(static function (GenericType $t) use ($i): Type {
+                    $variableType = $t->getVariableTypes()[$i];
+
+                    // like "null", "never" and "void" are written as null, but they cannot be part of a union
+                    return $variableType->isIdentifiedBy(TypeIdentifier::NEVER, TypeIdentifier::VOID) ? Type::null() : $variableType;
+                }, $genericTypes[$groupKey]));
+            }
+
+            $genericType = Type::generic($genericTypes[$groupKey][0]->getWrappedType(), ...$variableTypes);
+
+            // the merged collection is a list only when all the merged ones are
+            $mergedTypes[] = $group[0] instanceof CollectionType ? new CollectionType($genericType, [] === array_filter($group, static fn (CollectionType $t): bool => !$t->isList())) : $genericType;
+        }
+
+        return $mergedTypes;
     }
 }

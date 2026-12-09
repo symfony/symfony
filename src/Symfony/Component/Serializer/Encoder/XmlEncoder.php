@@ -34,7 +34,7 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
     public const AS_COLLECTION = 'as_collection';
 
     /**
-     * An array of XML tags who should always be treated as a collection, even when it has only one child.
+     * An array of XML tags that should always be treated as a collection, even when there is only one occurrence.
      */
     public const FORCE_COLLECTION = 'force_collection';
 
@@ -227,6 +227,11 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
 
     final protected function appendComment(\DOMNode $node, string $data): bool
     {
+        // comments are written as is: "-->" would end the comment and turn what follows into markup
+        if (str_contains($data, '--') || str_ends_with($data, '-')) {
+            throw new NotEncodableValueException('An XML comment cannot contain "--" nor end with "-".');
+        }
+
         $node->appendChild($node->ownerDocument->createComment($data));
 
         return true;
@@ -237,9 +242,12 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
      */
     final protected function isElementNameValid(string $name): bool
     {
-        return $name
-            && !str_contains($name, ' ')
-            && preg_match('#^[\pL_][\pL0-9._:-]*$#ui', $name);
+        if (preg_match('#^[a-zA-Z_][a-zA-Z0-9._-]*(?::[a-zA-Z_][a-zA-Z0-9._-]*)?$#D', $name)) {
+            return true;
+        }
+
+        // \pL also matches letters that XML names don't allow, like "µ"
+        return preg_match('#^[\pL_][\pL0-9._:-]*$#ui', $name) && $this->canCreateElement(new \DOMDocument(), $name);
     }
 
     /**
@@ -250,14 +258,6 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
         $data = $this->parseXmlAttributes($node, $context);
 
         $value = $this->parseXmlValue($node, $context);
-
-        if (\is_array($value)
-            && ($childNodeName = $node->firstChild?->nodeName)
-            && 1 === \count($value)
-            && \in_array($node->nodeName, $context[self::FORCE_COLLECTION] ?? $this->defaultContext[self::FORCE_COLLECTION], true)
-        ) {
-            return [$childNodeName => [$value[$childNodeName]]];
-        }
 
         if (!$data) {
             return $value;
@@ -343,8 +343,9 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
         }
 
         $asCollection = $context[self::AS_COLLECTION] ?? $this->defaultContext[self::AS_COLLECTION];
+        $forceCollection = $context[self::FORCE_COLLECTION] ?? $this->defaultContext[self::FORCE_COLLECTION];
         foreach ($value as $key => $val) {
-            if (!$asCollection && \is_array($val) && 1 === \count($val)) {
+            if (!$asCollection && \is_array($val) && 1 === \count($val) && !\in_array($key, $forceCollection, true)) {
                 $value[$key] = current($val);
             }
         }
@@ -354,6 +355,18 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
 
     private function addXmlNamespaces(array $data, \DOMNode $node, \DOMDocument $document): array
     {
+        if (\extension_loaded('simplexml')) {
+            // the "namespace::*" XPath query takes quadratic time in the number of declarations
+            foreach (array_reverse(simplexml_import_dom($node)->getDocNamespaces(false, false), true) as $prefix => $uri) {
+                // older versions of libxml keep "&" as "&#38;" in namespace URIs
+                $data['' === $prefix ? '@xmlns' : '@xmlns:'.$prefix] = '' === $uri ? null : str_replace('&#38;', '&', $uri);
+            }
+
+            unset($data['@xmlns:xml']);
+
+            return $data;
+        }
+
         $xpath = new \DOMXPath($document);
 
         foreach ($xpath->query('namespace::*', $node) as $nsNode) {
@@ -401,7 +414,7 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
                     if (!\in_array(\XML_COMMENT_NODE, $encoderIgnoredNodeTypes, true)) {
                         $append = $this->appendComment($parentNode, $data);
                     }
-                } elseif (\is_array($data) && !is_numeric($key)) {
+                } elseif (\is_array($data) && !is_numeric($key) && ($this->isElementNameValid($key) || $this->canCreateElement($parentNode->ownerDocument, $key))) {
                     // Is this array fully numeric keys?
                     if (!$preserveNumericKeys && $data && null === array_find_key($data, static fn ($v, $k) => \is_string($k))) {
                         /*
@@ -582,6 +595,22 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
             return $document->saveXML($node, $options);
         } finally {
             restore_error_handler();
+        }
+    }
+
+    private function canCreateElement(\DOMDocument $document, string $name): bool
+    {
+        // decode() rejects names that are not qualified names, like ":a", "a:" or "a:1"
+        if (!preg_match('#^[^:]+(?::[^:\-.0-9\x{B7}\x{300}-\x{36F}\x{203F}\x{2040}][^:]*)?$#Du', $name)) {
+            return false;
+        }
+
+        try {
+            $document->createElement($name);
+
+            return true;
+        } catch (\DOMException) {
+            return false;
         }
     }
 }

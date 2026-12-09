@@ -37,6 +37,7 @@ use Symfony\Component\HttpKernel\Tests\Fixtures\Attribute\Buz;
 use Symfony\Component\HttpKernel\Tests\Fixtures\Controller\BasicTypesController;
 use Symfony\Component\HttpKernel\Tests\Fixtures\Controller\ControllerAttributesController;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
+use Symfony\Component\Serializer\Encoder\CsvEncoder;
 use Symfony\Component\Serializer\Encoder\DecoderInterface;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
 use Symfony\Component\Serializer\Encoder\XmlEncoder;
@@ -837,7 +838,7 @@ class RequestPayloadValueResolverTest extends TestCase
     #[DataProvider('provideMatchedFormatContext')]
     public function testAcceptFormatPassed(mixed $acceptFormat, string $contentType, string $content)
     {
-        $encoders = ['json' => new JsonEncoder(), 'xml' => new XmlEncoder()];
+        $encoders = [new JsonEncoder(), new XmlEncoder(), new CsvEncoder([CsvEncoder::AS_COLLECTION_KEY => false])];
         $serializer = new Serializer([new ObjectNormalizer()], $encoders);
         $validator = (new ValidatorBuilder())->getValidator();
         $resolver = new RequestPayloadValueResolver($serializer, $validator);
@@ -894,12 +895,114 @@ class RequestPayloadValueResolverTest extends TestCase
             'contentType' => 'application/xml',
             'content' => '<?xml version="1.0"?><request><price>50</price></request>',
         ];
+
+        yield 'configure with no format, sends json' => [
+            'acceptFormat' => null,
+            'contentType' => 'application/json',
+            'content' => '{"price": 50}',
+        ];
+
+        yield 'configure with no format, sends xml' => [
+            'acceptFormat' => null,
+            'contentType' => 'application/xml',
+            'content' => '<?xml version="1.0"?><request><price>50</price></request>',
+        ];
+
+        yield 'configure with csv, sends csv' => [
+            'acceptFormat' => 'csv',
+            'contentType' => 'text/csv',
+            'content' => "price\n50",
+        ];
+
+        yield 'configure with no format, sends jsonld without a decoder' => [
+            'acceptFormat' => null,
+            'contentType' => 'application/ld+json',
+            'content' => '{"price": 50}',
+        ];
+
+        yield 'configure with no format, sends jsonapi without a decoder' => [
+            'acceptFormat' => null,
+            'contentType' => 'application/vnd.api+json',
+            'content' => '{"price": 50}',
+        ];
+
+        yield 'configure with no format, sends a json variant with parameters' => [
+            'acceptFormat' => null,
+            'contentType' => 'application/ld+json; charset=utf-8; profile="urn:example+yaml"',
+            'content' => '{"price": 50}',
+        ];
+
+        yield 'configure with no format, sends an xml variant without a decoder' => [
+            'acceptFormat' => null,
+            'contentType' => 'application/hal+xml',
+            'content' => '<?xml version="1.0"?><request><price>50</price></request>',
+        ];
+
+        yield 'configure with no format, sends an xml variant with parameters' => [
+            'acceptFormat' => null,
+            'contentType' => 'application/atom+xml; charset=utf-8',
+            'content' => '<?xml version="1.0"?><request><price>50</price></request>',
+        ];
+
+        yield 'configure with jsonapi, sends jsonapi without a decoder' => [
+            'acceptFormat' => 'jsonapi',
+            'contentType' => 'application/vnd.api+json',
+            'content' => '{"price": 50}',
+        ];
+
+        yield 'configure with hal, sends an xml variant without a decoder' => [
+            'acceptFormat' => 'hal',
+            'contentType' => 'application/hal+xml',
+            'content' => '<?xml version="1.0"?><request><price>50</price></request>',
+        ];
+    }
+
+    #[DataProvider('providePayloadFormatsSupportedByTheSerializer')]
+    public function testPayloadFormatSupportedByTheSerializerIsNotNormalized(string $format, string $contentType, string $content, ?string $acceptFormat, DecoderInterface $decoder)
+    {
+        $decoder = new class($format, $decoder) implements DecoderInterface {
+            public function __construct(private string $format, private DecoderInterface $decoder)
+            {
+            }
+
+            public function decode(string $data, string $format, array $context = []): mixed
+            {
+                $decoded = $this->decoder->decode($data, $format, $context);
+                $decoded['price'] *= 21;
+
+                return $decoded;
+            }
+
+            public function supportsDecoding(string $format): bool
+            {
+                return $this->format === $format;
+            }
+        };
+        $serializer = new Serializer([new ObjectNormalizer()], [new JsonEncoder(), new XmlEncoder(), $decoder]);
+        $resolver = new RequestPayloadValueResolver($serializer);
+        $request = Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => $contentType], $content);
+        $argument = new ArgumentMetadata('valid', RequestPayload::class, false, false, null, false, [new MapRequestPayload(acceptFormat: $acceptFormat)]);
+        $event = new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), static function () {}, [...$resolver->resolve($request, $argument)], $request, HttpKernelInterface::MAIN_REQUEST);
+
+        $resolver->onKernelControllerArguments($event);
+
+        $this->assertEquals([new RequestPayload(1050)], $event->getArguments());
+    }
+
+    public static function providePayloadFormatsSupportedByTheSerializer(): iterable
+    {
+        yield 'jsonld' => ['jsonld', 'application/ld+json', '{"price": 50}', null, new JsonEncoder()];
+        yield 'jsonapi' => ['jsonapi', 'application/vnd.api+json', '{"price": 50}', null, new JsonEncoder()];
+        yield 'xml' => ['hal', 'application/hal+xml', '<request><price>50</price></request>', null, new XmlEncoder()];
+        yield 'explicit format' => ['jsonld', 'application/ld+json', '{"price": 50}', 'jsonld', new JsonEncoder()];
+        yield 'parameters' => ['jsonld', 'application/ld+json; charset=utf-8', '{"price": 50}', null, new JsonEncoder()];
     }
 
     #[DataProvider('provideMismatchedFormatContext')]
     public function testAcceptFormatNotPassed(mixed $acceptFormat, string $contentType, string $content, string $expectedExceptionMessage)
     {
-        $serializer = new Serializer([new ObjectNormalizer()]);
+        $encoders = [new JsonEncoder(), new XmlEncoder(), new CsvEncoder([CsvEncoder::AS_COLLECTION_KEY => false])];
+        $serializer = new Serializer([new ObjectNormalizer()], $encoders);
         $validator = (new ValidatorBuilder())->getValidator();
         $resolver = new RequestPayloadValueResolver($serializer, $validator);
 
@@ -958,6 +1061,55 @@ class RequestPayloadValueResolverTest extends TestCase
             'content' => '{"@context": "https://schema.org", "@type": "FakeType", "price": 50}',
             'expectedExceptionMessage' => 'Unsupported format, expects "json", "xml", but "jsonld" given.',
         ];
+
+        yield 'configure with no format, sends yaml' => [
+            'acceptFormat' => null,
+            'contentType' => 'application/x-yaml',
+            'content' => 'price: 50',
+            'expectedExceptionMessage' => 'Unsupported format, "yaml" must be explicitly listed in "acceptFormat".',
+        ];
+
+        yield 'configure with no format, sends a +yaml media type' => [
+            'acceptFormat' => null,
+            'contentType' => 'application/vnd.example+yaml',
+            'content' => 'price: 50',
+            'expectedExceptionMessage' => 'Unsupported format, "yaml" must be explicitly listed in "acceptFormat".',
+        ];
+
+        yield 'configure with no format, sends csv' => [
+            'acceptFormat' => null,
+            'contentType' => 'text/csv',
+            'content' => "price\n50",
+            'expectedExceptionMessage' => 'Unsupported format, "csv" must be explicitly listed in "acceptFormat".',
+        ];
+
+        yield 'configure with no format, sends plain text' => [
+            'acceptFormat' => null,
+            'contentType' => 'text/plain',
+            'content' => 'price: 50',
+            'expectedExceptionMessage' => 'Unsupported format, "txt" must be explicitly listed in "acceptFormat".',
+        ];
+
+        yield 'configure with xml, sends an xml variant' => [
+            'acceptFormat' => 'xml',
+            'contentType' => 'application/hal+xml',
+            'content' => '<request><price>50</price></request>',
+            'expectedExceptionMessage' => 'Unsupported format, expects "xml", but "hal" given.',
+        ];
+
+        yield 'configure with no format, sends yaml with a json suffix in a parameter' => [
+            'acceptFormat' => null,
+            'contentType' => 'application/x-yaml; profile=+json',
+            'content' => 'price: 50',
+            'expectedExceptionMessage' => 'Unsupported format, "yaml" must be explicitly listed in "acceptFormat".',
+        ];
+
+        yield 'configure with no format, sends plain text with an xml suffix in a parameter' => [
+            'acceptFormat' => null,
+            'contentType' => 'text/plain; profile=+xml',
+            'content' => 'price: 50',
+            'expectedExceptionMessage' => 'Unsupported format, "txt" must be explicitly listed in "acceptFormat".',
+        ];
     }
 
     #[DataProvider('provideStructuredSuffixContext')]
@@ -1008,42 +1160,6 @@ class RequestPayloadValueResolverTest extends TestCase
             'contentType' => 'application/vnd.api+json',
             'content' => '{"price": 50}',
         ];
-    }
-
-    public function testPayloadFormatSupportedByTheSerializerIsNotNormalized()
-    {
-        $jsonapiDecoder = new class implements DecoderInterface {
-            public function decode(string $data, string $format, array $context = []): mixed
-            {
-                $decoded = json_decode($data, true);
-                $decoded['price'] *= 21;
-
-                return $decoded;
-            }
-
-            public function supportsDecoding(string $format): bool
-            {
-                return 'jsonapi' === $format;
-            }
-        };
-
-        $serializer = new Serializer([new ObjectNormalizer()], ['json' => new JsonEncoder(), 'jsonapi' => $jsonapiDecoder]);
-        $validator = (new ValidatorBuilder())->getValidator();
-        $resolver = new RequestPayloadValueResolver($serializer, $validator);
-
-        $request = Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/vnd.api+json'], '{"price": 50}');
-
-        $argument = new ArgumentMetadata('valid', RequestPayload::class, false, false, null, false, [
-            MapRequestPayload::class => new MapRequestPayload(),
-        ]);
-
-        $kernel = $this->createStub(HttpKernelInterface::class);
-        $arguments = $resolver->resolve($request, $argument);
-        $event = new ControllerArgumentsEvent($kernel, static function () {}, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
-
-        $resolver->onKernelControllerArguments($event);
-
-        $this->assertEquals([new RequestPayload(1050)], $event->getArguments());
     }
 
     #[DataProvider('provideValidationGroupsOnManyTypes')]

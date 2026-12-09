@@ -14,6 +14,7 @@ namespace Symfony\Component\Scheduler;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Scheduler\Exception\InvalidArgumentException;
 use Symfony\Component\Scheduler\Generator\MessageContext;
+use Symfony\Component\Scheduler\Trigger\AbstractDecoratedTrigger;
 use Symfony\Component\Scheduler\Trigger\CronExpressionTrigger;
 use Symfony\Component\Scheduler\Trigger\JitterTrigger;
 use Symfony\Component\Scheduler\Trigger\MessageProviderInterface;
@@ -56,7 +57,8 @@ final class RecurringMessage implements MessageProviderInterface
      */
     public static function cron(string $expression, object $message, \DateTimeZone|string|null $timezone = null): self
     {
-        if (!str_contains($expression, '#')) {
+        // a hashed part starts a field ("#", "#(0-2)", "#daily"...); "1#2" is the standard "nth weekday" syntax
+        if (!preg_match('/(?:^|\s)#/', $expression)) {
             return self::trigger(CronExpressionTrigger::fromSpec($expression, null, $timezone), $message);
         }
 
@@ -104,11 +106,15 @@ final class RecurringMessage implements MessageProviderInterface
             return $this->id;
         }
 
+        $trigger = $this->trigger instanceof AbstractDecoratedTrigger ? $this->trigger->inner() : $this->trigger;
+
         return $this->id = hash('crc32c', implode('', [
             $this->provider::class,
             $this->provider->getId(),
             $this->trigger::class,
             (string) $this->trigger,
+            $trigger instanceof CronExpressionTrigger ? $trigger->getTimezone() : '',
+            $trigger instanceof PeriodicalTrigger ? $trigger->getScheduleBounds() : '',
         ]));
     }
 

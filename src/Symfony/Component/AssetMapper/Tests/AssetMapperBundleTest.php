@@ -20,12 +20,15 @@ use Symfony\Component\Asset\VersionStrategy\EmptyVersionStrategy;
 use Symfony\Component\AssetMapper\AssetMapperBundle;
 use Symfony\Component\AssetMapper\AssetMapperDevServerSubscriber;
 use Symfony\Component\AssetMapper\Compressor\CompressorInterface;
+use Symfony\Component\AssetMapper\ImportMap\ImportMapEntry;
 use Symfony\Component\AssetMapper\ImportMap\ImportMapManager;
+use Symfony\Component\AssetMapper\ImportMap\ImportMapType;
 use Symfony\Component\AssetMapper\MapperAwareAssetPackage;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Config\Definition\Configuration;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Processor;
+use Symfony\Component\DependencyInjection\Compiler\MergeExtensionConfigurationPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Kernel\AbstractKernel;
@@ -35,6 +38,7 @@ use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 class AssetMapperBundleTest extends TestCase
@@ -103,6 +107,29 @@ class AssetMapperBundleTest extends TestCase
         $container = $this->createContainer(['server' => true], false);
 
         $this->assertTrue($container->hasDefinition('asset_mapper.dev_server_subscriber'));
+    }
+
+    #[TestWith(['true', true])]
+    #[TestWith(['false', false])]
+    public function testTheEnvVarOfTheServerOptionIsResolvedWhenTheContainerIsCompiled(string $env, bool $enabled)
+    {
+        $_ENV['ASSET_MAPPER_SERVER'] = $env;
+
+        try {
+            $container = new ContainerBuilder();
+            $container->setParameter('kernel.debug', !$enabled);
+            $container->setParameter('kernel.project_dir', $this->varDir);
+            $container->setParameter('kernel.share_dir', $this->varDir.'/shared');
+            $container->setParameter('kernel.bundles_metadata', []);
+            $container->registerExtension(new AssetMapperBundle()->getContainerExtension());
+            $container->loadFromExtension('asset_mapper', ['server' => '%env(bool:ASSET_MAPPER_SERVER)%']);
+
+            new MergeExtensionConfigurationPass()->process($container);
+        } finally {
+            unset($_ENV['ASSET_MAPPER_SERVER']);
+        }
+
+        $this->assertSame($enabled, $container->hasDefinition('asset_mapper.dev_server_subscriber'));
     }
 
     #[TestWith([true, 'strict'])]
@@ -225,6 +252,38 @@ class AssetMapperBundleTest extends TestCase
         $this->assertSame($this->varDir.'/public/static', $container->getDefinition('asset_mapper.compiled_asset_mapper_config_reader')->getArgument(0));
     }
 
+    public function testTheGitHubTokenIsPassedToTheAuditor()
+    {
+        $this->assertNull($this->createContainer()->getDefinition('asset_mapper.importmap.auditor')->getArgument(2));
+
+        $container = $this->createContainer(['github_token' => '%env(default::GITHUB_TOKEN)%']);
+
+        $this->assertSame('%env(default::GITHUB_TOKEN)%', $container->getDefinition('asset_mapper.importmap.auditor')->getArgument(2));
+    }
+
+    #[TestWith([null])]
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testLicenseDownloadsAreOptIn(?bool $enabled)
+    {
+        $config = null === $enabled ? [] : ['importmap_download_licenses' => $enabled];
+        $kernel = new TestAssetMapperKernel('test', true, $this->varDir, true, $config);
+        $kernel->boot();
+        $container = $kernel->getContainer();
+        $httpClient = $container->get('test.http_client');
+        $httpClient->setResponseFactory([
+            new MockResponse('package contents'),
+            new MockResponse('{"files":[{"type":"file","name":"LICENSE"}]}'),
+            new MockResponse('package license'),
+        ]);
+        $entry = ImportMapEntry::createRemote('package', ImportMapType::JS, 'unused', '1.0.0', 'package', false);
+
+        $result = $container->get('test.importmap_resolver')->downloadPackages(['package' => $entry]);
+
+        $this->assertSame($enabled ? ['/LICENSE' => 'package license'] : [], $result['package']['extraFiles']);
+        $this->assertSame($enabled ? 3 : 1, $httpClient->getRequestsCount());
+    }
+
     public function testDefaultConfig()
     {
         $config = new Processor()->processConfiguration($this->getConfiguration(), [[]]);
@@ -244,8 +303,10 @@ class AssetMapperBundleTest extends TestCase
             'importmap_entries' => 'all',
             'importmap_script_attributes' => [],
             'importmap_integrity_algorithms' => [],
+            'importmap_download_licenses' => false,
             'vendor_dir' => '%kernel.project_dir%/assets/vendor',
             'minimum_release_age' => 0,
+            'github_token' => null,
             'precompress' => [
                 'enabled' => false,
                 'formats' => [],
@@ -319,6 +380,7 @@ class TestAssetMapperKernel extends AbstractKernel
         bool $debug,
         private string $dir,
         private bool $withHttpClient = true,
+        private array $assetMapperConfig = [],
     ) {
         parent::__construct($env, $debug);
     }
@@ -336,6 +398,7 @@ class TestAssetMapperKernel extends AbstractKernel
     private function configureContainer(ContainerConfigurator $container): void
     {
         $container->parameters()->set('kernel.charset', 'UTF-8');
+        $container->extension('asset_mapper', $this->assetMapperConfig);
 
         $services = $container->services();
         $services
@@ -349,6 +412,7 @@ class TestAssetMapperKernel extends AbstractKernel
             ->alias('test.asset_mapper', 'asset_mapper')->public()
             ->alias('test.cache', 'cache.asset_mapper')->public()
             ->alias('test.importmap_manager', 'asset_mapper.importmap.manager')->public()
+            ->alias('test.importmap_resolver', 'asset_mapper.importmap.resolver')->public()
         ;
 
         if ($this->debug) {
@@ -357,6 +421,7 @@ class TestAssetMapperKernel extends AbstractKernel
 
         if ($this->withHttpClient) {
             $services->set('http_client', MockHttpClient::class);
+            $services->alias('test.http_client', 'http_client')->public();
         }
     }
 }

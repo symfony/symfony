@@ -11,12 +11,15 @@
 
 namespace Symfony\Component\Webhook\Tests\Server;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\HttpOptions;
 use Symfony\Component\RemoteEvent\RemoteEvent;
 use Symfony\Component\Serializer\SerializerInterface;
 use Symfony\Component\Webhook\Server\JsonBodyConfigurator;
+use Symfony\Component\Webhook\Server\NativeJsonPayloadSerializer;
 use Symfony\Component\Webhook\Server\PayloadSerializerInterface;
+use Symfony\Component\Webhook\Server\SignatureFormat;
 
 class JsonBodyConfiguratorTest extends TestCase
 {
@@ -63,5 +66,21 @@ class JsonBodyConfiguratorTest extends TestCase
         $configurator->configure(new RemoteEvent('event-name', 'event-id', $payload), 's3cr3t', $httpOptions);
 
         $this->assertJsonStringEqualsJsonString('{"foo": "bar"}', $httpOptions->toArray()['body']);
+    }
+
+    #[TestWith(['standard', ['name' => 'Alice'], '{"name":"Alice","type":"customer.updated"}'])]
+    #[TestWith(['transitional', ['name' => 'Alice'], '{"name":"Alice","type":"customer.updated"}'])]
+    #[TestWith(['standard', ['type' => 'invoice.paid', 'name' => 'Alice'], '{"type":"customer.updated","name":"Alice"}'])]
+    #[TestWith(['transitional', ['type' => 'invoice.paid', 'name' => 'Alice'], '{"type":"customer.updated","name":"Alice"}'])]
+    #[TestWith(['standard', ['type' => 42], '{"type":"customer.updated"}'])]
+    #[TestWith(['legacy', ['type' => 'premium', 'name' => 'Alice'], '{"type":"premium","name":"Alice"}'])]
+    public function testTheEventNameIsWrittenInTheTypeKeyUnlessTheFormatIsLegacy(string $format, array $payload, string $expectedBody)
+    {
+        $httpOptions = new HttpOptions();
+        $configurator = new JsonBodyConfigurator(new NativeJsonPayloadSerializer(), SignatureFormat::from($format));
+
+        $configurator->configure(new RemoteEvent('customer.updated', 'event-id', $payload), 's3cr3t', $httpOptions);
+
+        $this->assertSame($expectedBody, $httpOptions->toArray()['body']);
     }
 }

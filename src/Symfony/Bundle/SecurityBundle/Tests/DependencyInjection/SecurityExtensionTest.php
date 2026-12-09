@@ -17,8 +17,10 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\Security\Factory\AuthenticatorFactoryInterface;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\Security\Factory\FirewallListenerFactoryInterface;
+use Symfony\Bundle\SecurityBundle\DependencyInjection\Security\UserProvider\UserProviderFactoryInterface;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\SecurityExtension;
 use Symfony\Bundle\SecurityBundle\Routing\SecurityRouteLoader;
+use Symfony\Bundle\SecurityBundle\Security\FirewallContext;
 use Symfony\Bundle\SecurityBundle\Security\TestBrowserAccessTokenAuthenticator;
 use Symfony\Bundle\SecurityBundle\SecurityBundle;
 use Symfony\Bundle\SecurityBundle\Tests\DependencyInjection\Fixtures\UserProviderFactory\CustomProviderFactory;
@@ -39,14 +41,16 @@ use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
+use Symfony\Component\HttpFoundation\RateLimiter\RequestRateLimiterInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestMatcher\PathRequestMatcher;
+use Symfony\Component\HttpFoundation\RequestMatcherInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Ldap\Ldap;
-use Symfony\Component\Ldap\Security\CheckLdapCredentialsListener;
+use Symfony\Component\Ldap\Security\LdapAuthenticator;
 use Symfony\Component\PasswordHasher\PasswordHasherInterface;
 use Symfony\Component\Security\Core\Authentication\AuthenticationTrustResolver;
 use Symfony\Component\Security\Core\Authentication\Token\NullToken;
@@ -54,7 +58,9 @@ use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\ExpressionVoter;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
+use Symfony\Component\Security\Core\User\InMemoryUser;
 use Symfony\Component\Security\Core\User\InMemoryUserChecker;
+use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserCheckerInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Core\User\UserProviderInterface;
@@ -68,6 +74,7 @@ use Symfony\Component\Security\Http\Authenticator\Passport\Passport;
 use Symfony\Component\Security\Http\EntryPoint\FallbackAuthenticationEntryPointInterface;
 use Symfony\Component\Security\Http\EntryPoint\RedirectAuthenticationEntryPoint;
 use Symfony\Component\Security\Http\Event\CheckRefreshedUserEvent;
+use Symfony\Component\Security\Http\EventListener\UserNotFoundPasswordCheckListener;
 use Symfony\Component\Security\Http\Firewall;
 use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretBasic;
 use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretJwt;
@@ -169,9 +176,9 @@ class SecurityExtensionTest extends TestCase
         $this->assertEqualsCanonicalizing($expressionLanguage->variables, $tags[0]['variables']);
     }
 
-    public function testLdapUsersOnlyReachesTheCredentialsListener()
+    public function testLdapUsersOnlyReachesTheLdapAuthenticator()
     {
-        if (!property_exists(CheckLdapCredentialsListener::class, 'ldapUsersOnly')) {
+        if (!property_exists(LdapAuthenticator::class, 'ldapUsersOnly')) {
             $this->markTestSkipped('symfony/ldap 8.2 is required.');
         }
 
@@ -190,13 +197,41 @@ class SecurityExtensionTest extends TestCase
         ]);
         $container->compile();
 
-        $listener = $container->getDefinition('security.listener.form_login_ldap.main');
-        $this->assertTrue($listener->getArgument(1));
+        $this->assertTrue($this->getLdapUsersOnlyArgument($container, 'form_login_ldap'));
+    }
+
+    public function testLdapUsersOnlyIsSetPerAuthenticator()
+    {
+        if (!property_exists(LdapAuthenticator::class, 'ldapUsersOnly')) {
+            $this->markTestSkipped('symfony/ldap 8.2 is required.');
+        }
+
+        $container = $this->getRawContainer();
+        $container->register('Symfony\\Component\\Ldap\\Ldap', Ldap::class)->addTag('ldap');
+        $container->loadFromExtension('security', [
+            'providers' => ['default' => ['id' => 'foo']],
+            'firewalls' => [
+                'main' => [
+                    'entry_point' => 'http_basic_ldap',
+                    'form_login_ldap' => [
+                        'service' => 'Symfony\\Component\\Ldap\\Ldap',
+                        'ldap_users_only' => true,
+                    ],
+                    'http_basic_ldap' => [
+                        'service' => 'Symfony\\Component\\Ldap\\Ldap',
+                    ],
+                ],
+            ],
+        ]);
+        $container->compile();
+
+        $this->assertTrue($this->getLdapUsersOnlyArgument($container, 'form_login_ldap'));
+        $this->assertFalse($this->getLdapUsersOnlyArgument($container, 'http_basic_ldap'));
     }
 
     public function testLdapUsersOnlyIsRejectedWithoutAnLdapUserProvider()
     {
-        if (!property_exists(CheckLdapCredentialsListener::class, 'ldapUsersOnly')) {
+        if (!property_exists(LdapAuthenticator::class, 'ldapUsersOnly')) {
             $this->markTestSkipped('symfony/ldap 8.2 is required.');
         }
 
@@ -346,7 +381,7 @@ class SecurityExtensionTest extends TestCase
 
     public function testLdapUsersOnlyIsAcceptedWithAnLdapLegInAChainProvider()
     {
-        if (!property_exists(CheckLdapCredentialsListener::class, 'ldapUsersOnly')) {
+        if (!property_exists(LdapAuthenticator::class, 'ldapUsersOnly')) {
             $this->markTestSkipped('symfony/ldap 8.2 is required.');
         }
 
@@ -370,7 +405,7 @@ class SecurityExtensionTest extends TestCase
         ]);
         $container->compile();
 
-        $this->assertTrue($container->getDefinition('security.listener.form_login_ldap.main')->getArgument(1));
+        $this->assertTrue($this->getLdapUsersOnlyArgument($container, 'form_login_ldap'));
     }
 
     public function testLdapUsersOnlyDefaultsToCheckingEveryUser()
@@ -385,7 +420,7 @@ class SecurityExtensionTest extends TestCase
         ]);
         $container->compile();
 
-        $this->assertFalse($container->getDefinition('security.listener.form_login_ldap.main')->getArgument(1));
+        $this->assertFalse($this->getLdapUsersOnlyArgument($container, 'form_login_ldap'));
     }
 
     public function testAttributeExpressionLanguagesAreLazy()
@@ -1022,6 +1057,112 @@ class SecurityExtensionTest extends TestCase
         $container->compile();
     }
 
+    #[DataProvider('provideFalsyAllowIf')]
+    public function testFalsyAllowIfIsKeptAsAnExpression($allowIf, string $expectedExpression)
+    {
+        $container = $this->getRawContainer();
+        $container->setParameter('closed', false);
+
+        $container->loadFromExtension('security', [
+            'providers' => [
+                'default' => ['id' => 'foo'],
+            ],
+            'firewalls' => [
+                'some_firewall' => [
+                    'pattern' => '/.*',
+                    'http_basic' => [],
+                ],
+            ],
+            'access_control' => [
+                ['path' => '/', 'allow_if' => $allowIf],
+            ],
+        ]);
+
+        $container->compile();
+        $args = $container->getDefinition('security.access_map')->getMethodCalls()[0][1];
+        $this->assertCount(1, $args[1]);
+        $this->assertSame($expectedExpression, $container->getDefinition((string) $args[1][0])->getArgument(0));
+    }
+
+    public static function provideFalsyAllowIf(): iterable
+    {
+        yield 'false' => [false, 'false'];
+        yield 'true' => [true, 'true'];
+        yield 'int 0' => [0, '0'];
+        yield 'string 0' => ['0', '0'];
+        yield 'parameter' => ['%closed%', 'false'];
+    }
+
+    public function testAccessControlRuleRestrictedToGetAppliesToHeadRequests()
+    {
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', [
+            'providers' => [
+                'default' => ['id' => 'foo'],
+            ],
+            'firewalls' => [
+                'main' => ['pattern' => '^/', 'http_basic' => []],
+            ],
+            'access_control' => [
+                ['path' => '^/admin', 'roles' => 'ROLE_ADMIN', 'methods' => ['GET']],
+                ['path' => '^/upload', 'roles' => 'ROLE_USER', 'methods' => ['POST']],
+            ],
+        ]);
+        $container->compile();
+
+        [$adminRule, $uploadRule] = $container->getDefinition('security.access_map')->getMethodCalls();
+
+        $matcher = $this->createRequestMatcher($container, $adminRule[1][0]);
+        $this->assertTrue($matcher->matches(Request::create('/admin', 'GET')));
+        $this->assertTrue($matcher->matches(Request::create('/admin', 'HEAD')));
+
+        $matcher = $this->createRequestMatcher($container, $uploadRule[1][0]);
+        $this->assertFalse($matcher->matches(Request::create('/upload', 'HEAD')));
+        $this->assertTrue($matcher->matches(Request::create('/upload', 'POST')));
+    }
+
+    public function testFirewallRestrictedToMethodsOnly()
+    {
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', [
+            'providers' => [
+                'default' => ['id' => 'foo'],
+            ],
+            'firewalls' => [
+                'preflight' => ['methods' => ['OPTIONS'], 'security' => false],
+                'main' => ['http_basic' => []],
+            ],
+        ]);
+        $container->compile();
+
+        $map = $container->getDefinition('security.firewall.map')->getArgument(1)->getValues();
+        $this->assertNull($map['security.firewall.map.context.main']);
+
+        $matcher = $this->createRequestMatcher($container, $map['security.firewall.map.context.preflight']);
+        $this->assertTrue($matcher->matches(Request::create('/api', 'OPTIONS')));
+        $this->assertFalse($matcher->matches(Request::create('/api', 'GET')));
+        $this->assertFalse($matcher->matches(Request::create('/api', 'POST')));
+    }
+
+    private function createRequestMatcher(ContainerBuilder $container, $reference): RequestMatcherInterface
+    {
+        $definition = $container->getDefinition((string) $reference);
+        $class = $definition->getClass();
+        $arguments = [];
+
+        foreach ($definition->getArguments() as $argument) {
+            if (\is_array($argument)) {
+                $argument = array_map(fn ($child) => $child instanceof Reference ? $this->createRequestMatcher($container, $child) : $child, $argument);
+            } elseif ($argument instanceof Reference) {
+                $argument = $this->createRequestMatcher($container, $argument);
+            }
+
+            $arguments[] = $argument;
+        }
+
+        return new $class(...$arguments);
+    }
+
     public function testRegisterTheUserProviderAlias()
     {
         $container = $this->getRawContainer();
@@ -1566,6 +1707,33 @@ class SecurityExtensionTest extends TestCase
         $this->assertTrue($container->has('security.listener.session.'.$firewallId));
     }
 
+    public function testLoginThrottlingListenerKnowsWhetherItsFirewallIsStateless()
+    {
+        $container = $this->getRawContainer();
+        $container->register('app.rate_limiter', RequestRateLimiterInterface::class);
+
+        $container->loadFromExtension('security', [
+            'firewalls' => [
+                'api' => [
+                    'pattern' => '^/api',
+                    'stateless' => true,
+                    'http_basic' => true,
+                    'login_throttling' => ['limiter' => 'app.rate_limiter'],
+                ],
+                'main' => [
+                    'pattern' => '/.*',
+                    'http_basic' => true,
+                    'login_throttling' => ['limiter' => 'app.rate_limiter'],
+                ],
+            ],
+        ]);
+
+        $container->compile();
+
+        $this->assertTrue($container->getDefinition('security.listener.login_throttling.api')->getArgument(3));
+        $this->assertFalse($container->getDefinition('security.listener.login_throttling.main')->getArgument(3));
+    }
+
     public function testFirewallsSharingAContextDispatchOnTheirOwnEventDispatcher()
     {
         $container = $this->getRawContainer();
@@ -1706,6 +1874,223 @@ class SecurityExtensionTest extends TestCase
         $this->expectExceptionMessage('The "user_checker_on_refresh" option of the "main" firewall requires a stateful firewall');
 
         $container->compile();
+    }
+
+    public function testUserNotFoundPasswordCheckListenerIsRegisteredPerFirewall()
+    {
+        $container = $this->getRawContainer();
+        $container->getExtension('security')->addUserProviderFactory(new TestEntityProviderFactory());
+
+        $container->loadFromExtension('security', [
+            'providers' => [
+                'admins' => ['memory' => ['users' => ['bob' => ['password' => 'x']]]],
+                'customers' => ['entity' => ['class' => 'App\Entity\Customer']],
+            ],
+            'firewalls' => [
+                'admin' => ['pattern' => '^/admin', 'provider' => 'admins', 'http_basic' => true],
+                'main' => ['provider' => 'customers', 'http_basic' => true],
+            ],
+        ]);
+
+        $container->compile();
+
+        foreach (['admin' => InMemoryUser::class, 'main' => 'App\Entity\Customer'] as $firewallName => $userClass) {
+            $listener = $container->getDefinition('security.listener.user_not_found_password_check.'.$firewallName);
+
+            $this->assertSame(UserNotFoundPasswordCheckListener::class, $listener->getClass());
+            $this->assertEquals(new Reference('security.password_hasher_factory'), $listener->getArgument(0));
+            $this->assertSame($userClass, $listener->getArgument(1));
+            $this->assertSame([['dispatcher' => 'security.event_dispatcher.'.$firewallName]], $listener->getTag('kernel.event_subscriber'));
+        }
+    }
+
+    #[DataProvider('provideUserClassesOfTheDefaultProvider')]
+    public function testUserNotFoundPasswordCheckListenerUsesTheUserClassOfTheDefaultProvider(array $providers, array $firewall, string $expectedUserClass)
+    {
+        $container = $this->getRawContainer();
+        $container->getExtension('security')->addUserProviderFactory(new TestEntityProviderFactory());
+
+        $container->loadFromExtension('security', [
+            'providers' => $providers,
+            'firewalls' => ['main' => $firewall],
+        ]);
+
+        $container->compile();
+
+        $this->assertSame($expectedUserClass, $container->getDefinition('security.listener.user_not_found_password_check.main')->getArgument(1));
+    }
+
+    public static function provideUserClassesOfTheDefaultProvider(): iterable
+    {
+        yield 'memory' => [
+            ['default' => ['memory' => ['users' => ['bob' => ['password' => 'x']]]]],
+            ['http_basic' => true],
+            InMemoryUser::class,
+        ];
+
+        yield 'entity' => [
+            ['default' => ['entity' => ['class' => 'App\Entity\Customer']]],
+            ['http_basic' => true],
+            'App\Entity\Customer',
+        ];
+
+        yield 'id' => [
+            ['default' => ['id' => 'app.user_provider']],
+            ['http_basic' => true],
+            PasswordAuthenticatedUserInterface::class,
+        ];
+
+        yield 'chain' => [
+            [
+                'default' => ['chain' => ['providers' => ['users', 'customers']]],
+                'users' => ['memory' => ['users' => ['bob' => ['password' => 'x']]]],
+                'customers' => ['entity' => ['class' => 'App\Entity\Customer']],
+            ],
+            ['provider' => 'default', 'http_basic' => true],
+            InMemoryUser::class,
+        ];
+
+        yield 'chain starting with a provider of unknown class' => [
+            [
+                'default' => ['chain' => ['providers' => ['ids', 'customers']]],
+                'ids' => ['id' => 'app.user_provider'],
+                'customers' => ['entity' => ['class' => 'App\Entity\Customer']],
+            ],
+            ['provider' => 'default', 'http_basic' => true],
+            'App\Entity\Customer',
+        ];
+
+        yield 'chain of providers of unknown class' => [
+            [
+                'default' => ['chain' => ['providers' => ['ids']]],
+                'ids' => ['id' => 'app.user_provider'],
+            ],
+            ['provider' => 'default', 'http_basic' => true],
+            PasswordAuthenticatedUserInterface::class,
+        ];
+
+        yield 'no default provider' => [
+            [
+                'users' => ['memory' => ['users' => ['bob' => ['password' => 'x']]]],
+                'customers' => ['entity' => ['class' => 'App\Entity\Customer']],
+            ],
+            ['http_basic' => ['provider' => 'users']],
+            PasswordAuthenticatedUserInterface::class,
+        ];
+    }
+
+    #[TestWith(['none', true])]
+    #[TestWith(['account_status', true])]
+    #[TestWith(['all', false])]
+    public function testUserNotFoundPasswordCheckListenerIsRegisteredUnlessAllSecurityErrorsAreExposed(string $exposeSecurityErrors, bool $registered)
+    {
+        $container = $this->getRawContainer();
+
+        $container->loadFromExtension('security', [
+            'expose_security_errors' => $exposeSecurityErrors,
+            'providers' => ['default' => ['memory' => ['users' => ['bob' => ['password' => 'x']]]]],
+            'firewalls' => ['main' => ['http_basic' => true]],
+        ]);
+
+        $container->compile();
+
+        $this->assertSame($registered, $container->hasDefinition('security.listener.user_not_found_password_check.main'));
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testLdapUsersOnlyHashesThePasswordOfLdapLogins(bool $ldapUsersOnly)
+    {
+        if (!property_exists(LdapAuthenticator::class, 'ldapUsersOnly')) {
+            $this->markTestSkipped('symfony/ldap 8.2 is required.');
+        }
+
+        $container = $this->getRawContainer();
+        $container->register('Symfony\\Component\\Ldap\\Ldap', Ldap::class)->addTag('ldap');
+        $container->loadFromExtension('security', [
+            'providers' => [
+                'directory' => ['ldap' => ['service' => 'Symfony\\Component\\Ldap\\Ldap', 'base_dn' => 'dc=example,dc=com']],
+                'local' => ['memory' => ['users' => ['bob' => ['password' => 'x']]]],
+                'chain' => ['chain' => ['providers' => ['directory', 'local']]],
+            ],
+            'firewalls' => [
+                'main' => [
+                    'provider' => 'chain',
+                    'form_login_ldap' => [
+                        'service' => 'Symfony\\Component\\Ldap\\Ldap',
+                        'ldap_users_only' => $ldapUsersOnly,
+                    ],
+                ],
+            ],
+        ]);
+        $container->compile();
+
+        $userNotFoundListener = $container->getDefinition('security.listener.user_not_found_password_check.main');
+        $this->assertSame(InMemoryUser::class, $userNotFoundListener->getArgument(1));
+        $this->assertSame($ldapUsersOnly, $userNotFoundListener->getArgument(2));
+        $this->assertSame($ldapUsersOnly, $container->getDefinition('security.listener.user_checker.main')->getArgument(2));
+
+        $ldapListener = $container->getDefinition('security.listener.form_login_ldap.main');
+        if ($ldapUsersOnly) {
+            $this->assertEquals([new Reference('security.ldap_locator'), new Reference('security.password_hasher_factory'), InMemoryUser::class], $ldapListener->getArguments());
+        } else {
+            $this->assertEquals([new Reference('security.ldap_locator')], $ldapListener->getArguments());
+        }
+    }
+
+    public function testLdapUsersOnlyHashesThePasswordInEveryLdapListenerOfTheFirewall()
+    {
+        if (!property_exists(LdapAuthenticator::class, 'ldapUsersOnly')) {
+            $this->markTestSkipped('symfony/ldap 8.2 is required.');
+        }
+
+        $container = $this->getRawContainer();
+        $container->register('Symfony\\Component\\Ldap\\Ldap', Ldap::class)->addTag('ldap');
+        $container->loadFromExtension('security', [
+            'providers' => [
+                'directory' => ['ldap' => ['service' => 'Symfony\\Component\\Ldap\\Ldap', 'base_dn' => 'dc=example,dc=com']],
+                'local' => ['memory' => ['users' => ['bob' => ['password' => 'x']]]],
+                'chain' => ['chain' => ['providers' => ['directory', 'local']]],
+            ],
+            'firewalls' => [
+                'main' => [
+                    'provider' => 'chain',
+                    'entry_point' => 'http_basic_ldap',
+                    'form_login_ldap' => [
+                        'service' => 'Symfony\\Component\\Ldap\\Ldap',
+                        'ldap_users_only' => true,
+                    ],
+                    'http_basic_ldap' => [
+                        'service' => 'Symfony\\Component\\Ldap\\Ldap',
+                    ],
+                ],
+            ],
+        ]);
+        $container->compile();
+
+        // the first LDAP listener of the firewall checks the passports of all its LDAP authenticators
+        $arguments = [new Reference('security.ldap_locator'), new Reference('security.password_hasher_factory'), InMemoryUser::class];
+        $this->assertEquals($arguments, $container->getDefinition('security.listener.form_login_ldap.main')->getArguments());
+        $this->assertEquals($arguments, $container->getDefinition('security.listener.http_basic_ldap.main')->getArguments());
+    }
+
+    #[TestWith(['none', true])]
+    #[TestWith(['account_status', false])]
+    #[TestWith(['all', false])]
+    public function testUserCheckerListenerHashesPasswordsUnlessAccountStatusErrorsAreExposed(string $exposeSecurityErrors, bool $hashes)
+    {
+        $container = $this->getRawContainer();
+
+        $container->loadFromExtension('security', [
+            'expose_security_errors' => $exposeSecurityErrors,
+            'providers' => ['default' => ['memory' => ['users' => ['bob' => ['password' => 'x']]]]],
+            'firewalls' => ['main' => ['http_basic' => true]],
+        ]);
+
+        $container->compile();
+
+        $hasherFactory = $hashes ? new Reference('security.password_hasher_factory') : null;
+        $this->assertEquals($hasherFactory, $container->getDefinition('security.listener.user_checker.main')->getArgument(1));
     }
 
     /**
@@ -2051,6 +2436,47 @@ class SecurityExtensionTest extends TestCase
         $container->compile();
 
         $this->assertTrue($container->hasDefinition('security.authenticator.oidc_login.main'));
+    }
+
+    public function testFirewallOptionsResolveEnvVars()
+    {
+        $container = $this->getRawContainer();
+        $container->setParameter('env(SECURITY_FLAG)', '0');
+        $container->setParameter('env(SECURITY_USER_CHECKER)', 'security.user_checker');
+        $container->loadFromExtension('security', [
+            'firewalls' => [
+                'disabled' => ['security' => '%env(bool:SECURITY_FLAG)%'],
+                'main' => [
+                    'stateless' => '%env(bool:SECURITY_FLAG)%',
+                    'lazy' => '%env(bool:SECURITY_FLAG)%',
+                    'user_checker' => '%env(SECURITY_USER_CHECKER)%',
+                    'user_checker_on_refresh' => '%env(bool:SECURITY_FLAG)%',
+                    'http_basic' => true,
+                ],
+            ],
+        ]);
+
+        $container->compile();
+
+        $this->assertFalse($container->hasDefinition('security.authenticator.manager.disabled'));
+        $this->assertTrue($container->hasDefinition('security.listener.session.main'));
+        $this->assertFalse($container->hasDefinition('security.listener.user_checker_on_refresh.main'));
+        $this->assertSame('security.user_checker', (string) $container->getAlias('security.user_checker.main'));
+        $this->assertSame(FirewallContext::class, $container->getDefinition('security.firewall.map.context.main')->getClass());
+    }
+
+    public function testSecurityErrorLevelResolvesEnvVars()
+    {
+        $container = $this->getRawContainer();
+        $container->setParameter('env(SECURITY_ERROR_LEVEL)', 'all');
+        $container->loadFromExtension('security', [
+            'expose_security_errors' => '%env(SECURITY_ERROR_LEVEL)%',
+            'firewalls' => ['main' => ['http_basic' => true]],
+        ]);
+
+        $container->compile();
+
+        $this->assertFalse($container->hasDefinition('security.listener.user_not_found_password_check.main'));
     }
 
     #[DataProvider('provideOidcDiscoveryEnvironmentVariables')]
@@ -2471,6 +2897,11 @@ class SecurityExtensionTest extends TestCase
         $this->assertSame('oidc.http_client', (string) $container->getDefinition('security.authenticator.oidc_login.signature_verifier.main')->getArgument(2));
     }
 
+    private function getLdapUsersOnlyArgument(ContainerBuilder $container, string $key): bool
+    {
+        return $container->getDefinition('security.authenticator.'.$key.'.main')->getArguments()['$ldapUsersOnly'] ?? false;
+    }
+
     protected function getRawContainer()
     {
         $container = new ContainerBuilder();
@@ -2801,5 +3232,27 @@ class TestFirewallListenerFactory implements AuthenticatorFactoryInterface, Fire
 
     public function addConfiguration(NodeDefinition $builder): void
     {
+    }
+}
+
+class TestEntityProviderFactory implements UserProviderFactoryInterface
+{
+    public function create(ContainerBuilder $container, string $id, array $config): void
+    {
+        $container->register($id, UserProviderInterface::class);
+    }
+
+    public function getKey(): string
+    {
+        return 'entity';
+    }
+
+    public function addConfiguration(NodeDefinition $builder): void
+    {
+        $builder
+            ->children()
+                ->scalarNode('class')->isRequired()->end()
+            ->end()
+        ;
     }
 }

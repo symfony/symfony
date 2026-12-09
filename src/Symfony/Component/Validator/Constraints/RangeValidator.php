@@ -48,7 +48,7 @@ class RangeValidator extends ConstraintValidator
         $min = $this->getLimit($constraint->minPropertyPath, $constraint->min, $constraint);
         $max = $this->getLimit($constraint->maxPropertyPath, $constraint->max, $constraint);
 
-        if (!is_numeric($value) && !$value instanceof \DateTimeInterface && !$value instanceof \BcMath\Number) {
+        if ((!is_numeric($value) || \is_float($value) && is_nan($value)) && !$value instanceof \DateTimeInterface && !$value instanceof \BcMath\Number) {
             if ($this->isParsableDatetimeString($min) && $this->isParsableDatetimeString($max)) {
                 $this->context->buildViolation($constraint->invalidDateTimeMessage)
                     ->setParameter('{{ value }}', $this->formatValue($value, self::PRETTY_DATE))
@@ -73,7 +73,9 @@ class RangeValidator extends ConstraintValidator
                 try {
                     $min = $this->clock ? $value::createFromInterface(new DatePoint($min, null, $this->clock->now())) : new $value($min);
                 } catch (\Exception) {
-                    throw new ConstraintDefinitionException(\sprintf('The min value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $min, get_debug_type($value), get_debug_type($constraint)));
+                    if (null === $constraint->minPropertyPath) {
+                        throw new ConstraintDefinitionException(\sprintf('The min value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $min, get_debug_type($value), get_debug_type($constraint)));
+                    }
                 }
             }
 
@@ -81,7 +83,9 @@ class RangeValidator extends ConstraintValidator
                 try {
                     $max = $this->clock ? $value::createFromInterface(new DatePoint($max, null, $this->clock->now())) : new $value($max);
                 } catch (\Exception) {
-                    throw new ConstraintDefinitionException(\sprintf('The max value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $max, get_debug_type($value), get_debug_type($constraint)));
+                    if (null === $constraint->maxPropertyPath) {
+                        throw new ConstraintDefinitionException(\sprintf('The max value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $max, get_debug_type($value), get_debug_type($constraint)));
+                    }
                 }
             }
         }
@@ -157,6 +161,14 @@ class RangeValidator extends ConstraintValidator
 
     private function isGreaterThan(mixed $value, mixed $limit): bool
     {
+        // PHP can't compare these meaningfully: NAN, strings that aren't numbers, and a date with something else
+        if (\is_float($value) && is_nan($value) || \is_float($limit) && is_nan($limit)
+            || \is_string($value) && !is_numeric($value) || \is_string($limit) && !is_numeric($limit)
+            || ($value instanceof \DateTimeInterface) !== ($limit instanceof \DateTimeInterface)
+        ) {
+            return true;
+        }
+
         // PHP compares numeric strings beyond the int range as floats, so only those can lose precision
         if (!$this->isFloatString($value) && !$this->isFloatString($limit)) {
             return $value > $limit;

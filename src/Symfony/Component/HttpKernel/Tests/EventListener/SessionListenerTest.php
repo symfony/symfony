@@ -604,12 +604,11 @@ class SessionListenerTest extends TestCase
 
         $response = new Response();
         $response->setPrivate();
-        $expiresHeader = gmdate('D, d M Y H:i:s', time() + 600).' GMT';
         $response->setMaxAge(600);
         $listener->onKernelResponse(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, $response));
 
         $this->assertTrue($response->headers->has('expires'));
-        $this->assertSame($expiresHeader, $response->headers->get('expires'));
+        $this->assertEqualsWithDelta(time() + 600, $response->getExpires()->getTimestamp(), 1);
         $this->assertFalse($response->headers->has('max-age'));
         $this->assertSame('600', $response->headers->getCacheControlDirective('max-age'));
         $this->assertFalse($response->headers->hasCacheControlDirective('public'));
@@ -633,11 +632,10 @@ class SessionListenerTest extends TestCase
         $listener->onKernelRequest(new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST));
 
         $response = new Response();
-        $expiresHeader = gmdate('D, d M Y H:i:s', time()).' GMT';
         $listener->onKernelResponse(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, $response));
 
         $this->assertTrue($response->headers->has('expires'));
-        $this->assertSame($expiresHeader, $response->headers->get('expires'));
+        $this->assertEqualsWithDelta(time(), $response->getExpires()->getTimestamp(), 1);
         $this->assertFalse($response->headers->has('max-age'));
         $this->assertSame('0', $response->headers->getCacheControlDirective('max-age'));
         $this->assertFalse($response->headers->hasCacheControlDirective('public'));
@@ -667,6 +665,35 @@ class SessionListenerTest extends TestCase
         $listener->onKernelResponse(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, $response));
 
         $this->assertSame('Fri, 13 Feb 2009 23:41:30 GMT', $response->headers->get('Expires'));
+    }
+
+    #[Group('time-sensitive')]
+    public function testResponseHeadersExpiresDuringTheRepeatedHourOfADaylightSavingTimeChange()
+    {
+        $defaultTimezone = date_default_timezone_get();
+        date_default_timezone_set('America/Los_Angeles');
+        // 2026-11-01 01:38:00 PST, the second 01:38:00 of that day
+        ClockMock::withClockMock(1793525880);
+
+        try {
+            $session = $this->createMock(Session::class);
+            $session->expects($this->once())->method('getUsageIndex')->willReturn(1);
+
+            $listener = new SessionListener(new Container());
+            $kernel = $this->createStub(HttpKernelInterface::class);
+
+            $request = new Request();
+            $request->setSession($session);
+            $listener->onKernelRequest(new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST));
+
+            $response = new Response();
+            $response->setMaxAge(600);
+            $listener->onKernelResponse(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, $response));
+
+            $this->assertSame('Sun, 01 Nov 2026 09:48:00 GMT', $response->headers->get('expires'));
+        } finally {
+            date_default_timezone_set($defaultTimezone);
+        }
     }
 
     public function testPrivateResponseMaxAgeIsRespectedIfSessionStarted()

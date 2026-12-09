@@ -86,6 +86,20 @@ class GraphvizDumperTest extends TestCase
         $this->assertStringEqualsGeneratedFile('services_inline.dot', $dumper->dump(), '->dump() dumps nested references');
     }
 
+    public function testDumpMatchesNumericLikeAliasesStrictly()
+    {
+        $container = new ContainerBuilder();
+        $container->register('1', \stdClass::class);
+        $container->register('01', \stdClass::class);
+        $container->setAlias('001', '1');
+        $container->setAlias('0001', '01');
+
+        $dump = (new GraphvizDumper($container))->dump();
+
+        $this->assertStringContainsString('node_1 [label="1 (001)\nstdClass\n"', $dump);
+        $this->assertStringContainsString('node_01 [label="01 (0001)\nstdClass\n"', $dump);
+    }
+
     private static function assertStringEqualsGeneratedFile(string $expectedFile, string $dumpedCode): void
     {
         $expectedFile = self::$fixturesPath.'/graphviz/'.$expectedFile;

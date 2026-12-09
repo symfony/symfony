@@ -11,10 +11,13 @@
 
 namespace Symfony\Component\Form\Tests\DependencyInjection;
 
+use PHPUnit\Framework\Attributes\RequiresPhp;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Dumper\PhpDumper;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Form\AbstractTypeExtension;
 use Symfony\Component\Form\Attribute\AsFormType;
@@ -31,6 +34,7 @@ use Symfony\Component\Form\Forms;
 use Symfony\Component\Form\Tests\Fixtures\AsFormType\AdminData;
 use Symfony\Component\Form\Tests\Fixtures\AsFormType\CarData;
 use Symfony\Component\Form\Tests\Fixtures\AsFormType\KeynoteSpeakerData;
+use Symfony\Component\Form\Tests\Fixtures\AsFormType\PaletteData;
 use Symfony\Component\Form\Tests\Fixtures\AsFormType\SpeakerData;
 use Symfony\Component\Form\Tests\Fixtures\AsFormType\UserData;
 use Symfony\Component\Form\Tests\Fixtures\AsFormType\VehicleData;
@@ -162,6 +166,56 @@ class DataClassFormIntegrationTest extends TestCase
         $this->assertSame(['RED', 'BLUE'], array_map(static fn ($choice) => $choice->label, $choices));
     }
 
+    #[RequiresPhp('>=8.5.0')]
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testClosuresInOptions(bool $dumpContainer)
+    {
+        $factory = $this->createFormFactory(static function (ContainerBuilder $container) {
+            $container->register(PaletteData::class, PaletteData::class)->addResourceTag('form.data_class');
+        }, $dumpContainer);
+
+        $palette = new PaletteData();
+        $palette->accents = ['red'];
+        $view = $factory->create(PaletteData::class, $palette)->createView();
+
+        $this->assertSame(['RED', 'BLUE'], array_map(static fn ($choice) => $choice->label, $view['primary']->vars['choices']));
+        $this->assertSame(['Red', 'Blue'], array_map(static fn ($choice) => $choice->label, $view['accents'][0]->vars['choices']));
+
+        $form = $factory->create(PaletteData::class);
+        $form->submit(['primary' => 'blue'], false);
+
+        $this->assertTrue($form->isSynchronized());
+        $this->assertSame('Untitled', $form->getData()->name);
+        $this->assertSame('blue', $form->getData()->primary);
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testClosuresInOptionsOfFormFieldSubclasses(bool $dumpContainer)
+    {
+        $factory = $this->createFormFactory(static function (ContainerBuilder $container) {
+            $container->register(ColorChoiceData::class, ColorChoiceData::class)->addResourceTag('form.data_class');
+        }, $dumpContainer);
+
+        $choices = $factory->create(ColorChoiceData::class)->get('color')->createView()->vars['choices'];
+
+        $this->assertSame(['RED', 'BLUE'], array_map(static fn ($choice) => $choice->label, $choices));
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testClosuresInOptionsOfPrivatePropertiesOfParentClasses(bool $dumpContainer)
+    {
+        $factory = $this->createFormFactory(static function (ContainerBuilder $container) {
+            $container->register(ChildColorChoiceData::class, ChildColorChoiceData::class)->addResourceTag('form.data_class');
+        }, $dumpContainer);
+
+        $choices = $factory->create(ChildColorChoiceData::class)->get('color')->createView()->vars['choices'];
+
+        $this->assertSame(['RED', 'BLUE'], array_map(static fn ($choice) => $choice->label, $choices));
+    }
+
     public function testTypeExtensionCanTargetADataClass()
     {
         $factory = $this->createFormFactory(static function (ContainerBuilder $container) {
@@ -229,7 +283,7 @@ class DataClassFormIntegrationTest extends TestCase
         $factory->create(ReferenceData::class);
     }
 
-    private function createFormFactory(?callable $configurator = null): FormFactoryInterface
+    private function createFormFactory(?callable $configurator = null, bool $dumpContainer = false): FormFactoryInterface
     {
         $container = new ContainerBuilder();
         $container->register('form.extension', DependencyInjectionExtension::class)
@@ -247,6 +301,12 @@ class DataClassFormIntegrationTest extends TestCase
         }
 
         $container->compile();
+
+        if ($dumpContainer) {
+            $class = 'DataClassFormIntegrationTestContainer'.md5($this->name().$this->dataName());
+            eval('?>'.(new PhpDumper($container))->dump(['class' => $class]));
+            $container = new $class();
+        }
 
         return Forms::createFormFactoryBuilder()
             ->addExtension($container->get('form.extension'))
@@ -303,6 +363,36 @@ class CompanionExtension extends AbstractTypeExtension
     {
         $builder->add('companion', null, ['mapped' => false]);
     }
+}
+
+#[\Attribute(\Attribute::TARGET_PROPERTY)]
+class ColorChoiceField extends FormField
+{
+    public function __construct()
+    {
+        parent::__construct(ChoiceType::class, [
+            'choices' => ['red', 'blue'],
+            'choice_label' => static fn (string $choice): string => strtoupper($choice),
+        ]);
+    }
+}
+
+#[AsFormType]
+class ColorChoiceData
+{
+    #[ColorChoiceField]
+    public ?string $color = null;
+}
+
+abstract class ParentColorChoiceData
+{
+    #[ColorChoiceField]
+    private ?string $color = null;
+}
+
+#[AsFormType]
+class ChildColorChoiceData extends ParentColorChoiceData
+{
 }
 
 #[AsFormType]

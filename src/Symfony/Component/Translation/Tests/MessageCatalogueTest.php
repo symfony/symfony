@@ -160,6 +160,30 @@ class MessageCatalogueTest extends TestCase
         $this->assertEquals([$r, $r1], $catalogue->getResources());
     }
 
+    public function testAddCatalogueKeepsIcuPriorityAndMessageOrder()
+    {
+        $catalogue = new MessageCatalogue('en', [
+            'messages' => ['overlap' => 'old', 'existing' => 'existing'],
+            'messages+intl-icu' => ['oldIcu' => 'existing ICU', 'plain' => 'old ICU'],
+        ]);
+        $source = new MessageCatalogue('en', [
+            'messages' => ['plain' => 'new plain', 'overlap' => 'new plain overlap', 'last' => 'last'],
+            'messages+intl-icu' => ['overlap' => 'new ICU overlap', 'newIcu' => 'new ICU'],
+        ]);
+
+        $catalogue->addCatalogue($source);
+
+        $this->assertSame(['oldIcu' => 'existing ICU', 'overlap' => 'new ICU overlap', 'newIcu' => 'new ICU'], $catalogue->all('messages+intl-icu'));
+        $this->assertSame([
+            'oldIcu' => 'existing ICU',
+            'overlap' => 'new ICU overlap',
+            'newIcu' => 'new ICU',
+            'existing' => 'existing',
+            'plain' => 'new plain',
+            'last' => 'last',
+        ], $catalogue->all('messages'));
+    }
+
     public function testAddFallbackCatalogue()
     {
         $r = $this->createStub(ResourceInterface::class);
@@ -261,6 +285,46 @@ class MessageCatalogueTest extends TestCase
 
         $catalogue->deleteMetadata('key2', 'domain');
         $this->assertNull($catalogue->getMetadata('key2', 'domain'), 'Metadata key2 should is deleted.');
+    }
+
+    public function testCatalogueMetadataWithZeroKey()
+    {
+        $catalogue = new MessageCatalogue('en');
+        $catalogue->setCatalogueMetadata('0', 'zero');
+        $catalogue->setCatalogueMetadata('other', 'value');
+
+        $this->assertSame('zero', $catalogue->getCatalogueMetadata('0'));
+        $this->assertSame([0 => 'zero', 'other' => 'value'], $catalogue->getCatalogueMetadata());
+
+        $catalogue->deleteCatalogueMetadata('0');
+
+        $this->assertNull($catalogue->getCatalogueMetadata('0'));
+        $this->assertSame('value', $catalogue->getCatalogueMetadata('other'));
+    }
+
+    public function testCatalogueMetadataWithZeroDomain()
+    {
+        $catalogue = new MessageCatalogue('en');
+        $catalogue->setCatalogueMetadata('key', 'zero domain', '0');
+        $catalogue->setCatalogueMetadata('other', 'keep', '0');
+        $catalogue->setCatalogueMetadata('key', 'default domain');
+
+        $this->assertSame('zero domain', $catalogue->getCatalogueMetadata('key', '0'));
+        $this->assertSame(['key' => 'zero domain', 'other' => 'keep'], $catalogue->getCatalogueMetadata('', '0'));
+
+        $catalogue->deleteCatalogueMetadata('key', '0');
+
+        $this->assertNull($catalogue->getCatalogueMetadata('key', '0'));
+        $this->assertSame('keep', $catalogue->getCatalogueMetadata('other', '0'));
+        $this->assertSame('default domain', $catalogue->getCatalogueMetadata('key'));
+
+        $catalogue->deleteCatalogueMetadata('', '0');
+
+        $this->assertSame(['messages' => ['key' => 'default domain']], $catalogue->getCatalogueMetadata('', ''));
+
+        $catalogue->deleteCatalogueMetadata('', '');
+
+        $this->assertSame([], $catalogue->getCatalogueMetadata('', ''));
     }
 
     public function testMetadataMerge()

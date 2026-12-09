@@ -30,14 +30,16 @@ class AssetMapperTestAppKernel extends Kernel
 
     public function getProjectDir(): string
     {
-        return __DIR__;
+        return sys_get_temp_dir().'/sf_asset-mapper_'.hash('xxh32', __FILE__);
     }
 
     public function registerContainerConfiguration(LoaderInterface $loader): void
     {
         $loader->load(function (ContainerBuilder $container) {
             $assetMapper = [
-                'paths' => ['dir1', 'dir2', 'non_ascii', 'assets'],
+                'paths' => [__DIR__.'/dir1', __DIR__.'/dir2', __DIR__.'/non_ascii', __DIR__.'/assets'],
+                'importmap_path' => __DIR__.'/importmap.php',
+                'vendor_dir' => __DIR__.'/assets/vendor',
                 'public_prefix' => 'assets',
                 'metadata_dir' => '%kernel.project_dir%/public/assets',
             ];

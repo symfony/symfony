@@ -27,7 +27,7 @@ abstract class AbstractUidType extends Type
 
     public function getSQLDeclaration(array $column, AbstractPlatform $platform): string
     {
-        if ($this->hasNativeGuidType($platform)) {
+        if (PlatformHelper::hasNativeGuidType($platform)) {
             return $platform->getGuidTypeDeclarationSQL($column);
         }
 
@@ -62,10 +62,20 @@ abstract class AbstractUidType extends Type
      */
     public function convertToDatabaseValue($value, AbstractPlatform $platform): ?string
     {
-        $toString = $this->hasNativeGuidType($platform) ? 'toRfc4122' : 'toBinary';
+        $toString = PlatformHelper::hasNativeGuidType($platform) ? 'toRfc4122' : 'toBinary';
 
         if ($value instanceof AbstractUid) {
-            return $value->$toString();
+            $uid = $value->$toString();
+
+            if (!$value instanceof ($uidClass = $this->getUidClass())) {
+                try {
+                    $uidClass::fromString($uid);
+                } catch (\InvalidArgumentException $e) {
+                    $this->throwValueNotConvertible($value, $e);
+                }
+            }
+
+            return $uid;
         }
 
         if (null === $value || '' === $value) {
@@ -88,18 +98,13 @@ abstract class AbstractUidType extends Type
         return true;
     }
 
-    private function hasNativeGuidType(AbstractPlatform $platform): bool
-    {
-        return $platform->getGuidTypeDeclarationSQL([]) !== $platform->getStringTypeDeclarationSQL(['fixed' => true, 'length' => 36]);
-    }
-
     private function throwInvalidType(mixed $value): never
     {
-        throw InvalidType::new($value, $this->getName(), ['null', 'string', AbstractUid::class]);
+        throw InvalidType::new($value, static::class, ['null', 'string', AbstractUid::class]);
     }
 
     private function throwValueNotConvertible(mixed $value, \Throwable $previous): never
     {
-        throw ValueNotConvertible::new($value, $this->getName(), null, $previous);
+        throw ValueNotConvertible::new($value, static::class, null, $previous);
     }
 }

@@ -50,6 +50,21 @@ class JsonSchemaDumperTest extends TestCase
         $this->assertJsonStringEqualsJsonString($expectedJson, $actualJson);
     }
 
+    public function testAMissingInternalWrapHintFailsWhenDumpingTheSchema()
+    {
+        $node = (new ArrayNodeDefinition('root'))
+            ->children()
+                ->scalarNode('value')->end()
+            ->end()
+            ->attribute('_json_schema_wraps_arrays_into', 'missing')
+            ->getNode();
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('The "_json_schema_wraps_arrays_into" hint cannot wrap arrays into "missing"');
+
+        (new JsonSchemaDumper())->dumpNode($node);
+    }
+
     private static function param(): array
     {
         return ['$ref' => '#/$defs/types/param'];
@@ -86,6 +101,64 @@ class JsonSchemaDumperTest extends TestCase
                 '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Ccc',
             ],
         ]];
+
+        $enumWithDefault = new EnumNode('node', values: TestEnum::cases());
+        $enumWithDefault->setDefaultValue(TestEnum::Bar);
+        yield 'enum with a non-backed enum default' => [$enumWithDefault, [
+            'enum' => [
+                '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Foo',
+                '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Bar',
+                '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Ccc',
+            ],
+            'default' => '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Bar',
+        ]];
+
+        $nestedEnumDefaults = (new ArrayNodeDefinition('root'))
+            ->addDefaultsIfNotSet()
+            ->children()
+                ->enumNode('enum')->values(TestEnum::cases())->defaultValue(TestEnum::Bar)->end()
+                ->arrayNode('list')->enumPrototype()->values(TestEnum::cases())->end()->defaultValue([TestEnum::Foo])->end()
+            ->end()
+            ->getNode();
+        $enumItems = [
+            'enum' => [
+                '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Foo',
+                '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Bar',
+                '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Ccc',
+            ],
+        ];
+        yield 'array with non-backed enum defaults in its children' => [$nestedEnumDefaults, [
+            '$ref' => '#/$defs/types/object_null',
+            'properties' => [
+                'enum' => [
+                    'enum' => [
+                        '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Foo',
+                        '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Bar',
+                        '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Ccc',
+                    ],
+                    'default' => '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Bar',
+                ],
+                'list' => [
+                    'anyOf' => [
+                        [
+                            '$ref' => '#/$defs/types/array_null',
+                            'items' => $enumItems,
+                        ],
+                        [
+                            '$ref' => '#/$defs/types/object_null',
+                            'additionalProperties' => $enumItems,
+                        ],
+                    ],
+                    'default' => ['!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Foo'],
+                ],
+            ],
+            'additionalProperties' => false,
+            'default' => [
+                'enum' => '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Bar',
+                'list' => ['!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\TestEnum::Foo'],
+            ],
+        ]];
+
         yield [new EnumNode('node', values: StringBackedTestEnum::cases()), [
             'enum' => [
                 '!php/enum Symfony\\Component\\Config\\Tests\\Fixtures\\StringBackedTestEnum::Foo',
@@ -112,8 +185,16 @@ class JsonSchemaDumperTest extends TestCase
         $root = new ArrayNode('root');
         $root->addChild($prototype);
         yield [$prototype, [
-            '$ref' => '#/$defs/types/array',
-            'items' => ['$ref' => '#/$defs/types/string'],
+            'anyOf' => [
+                [
+                    '$ref' => '#/$defs/types/array',
+                    'items' => ['$ref' => '#/$defs/types/string'],
+                ],
+                [
+                    '$ref' => '#/$defs/types/object',
+                    'additionalProperties' => ['$ref' => '#/$defs/types/string'],
+                ],
+            ],
         ]];
 
         $prototype = new PrototypedArrayNode('proto');
@@ -124,6 +205,18 @@ class JsonSchemaDumperTest extends TestCase
         yield 'key-attribute map with scalar prototype' => [$prototype, [
             '$ref' => '#/$defs/types/object',
             'additionalProperties' => ['$ref' => '#/$defs/types/string'],
+        ]];
+
+        $nonEmptyMap = (new ArrayNodeDefinition('proto'))
+            ->useAttributeAsKey('name')
+            ->requiresAtLeastOneElement()
+            ->stringPrototype()->end()
+            ->getNode();
+        yield 'key-attribute map requiring at least one element' => [$nonEmptyMap, [
+            '$ref' => '#/$defs/types/object_null',
+            'additionalProperties' => ['$ref' => '#/$defs/types/string_null'],
+            'minProperties' => 1,
+            'minItems' => 1,
         ]];
 
         $mapWithNormalization = (new ArrayNodeDefinition('proto'))
@@ -144,11 +237,121 @@ class JsonSchemaDumperTest extends TestCase
             ],
         ]];
 
+        $itemSchema = [
+            '$ref' => '#/$defs/types/object_null',
+            'properties' => [
+                'name' => ['$ref' => '#/$defs/types/scalar'],
+                'value' => ['$ref' => '#/$defs/types/scalar'],
+            ],
+            'additionalProperties' => false,
+        ];
+
+        $mapOfArraysWithNormalization = (new ArrayNodeDefinition('proto'))
+            ->useAttributeAsKey('name')
+            ->beforeNormalization()->ifArray()->then(static fn ($v) => $v)->end()
+            ->arrayPrototype()
+                ->children()
+                    ->scalarNode('name')->end()
+                    ->scalarNode('value')->end()
+                ->end()
+            ->end()
+            ->getNode();
+        yield 'an identity-normalized array-prototype map retains the map schema' => [$mapOfArraysWithNormalization, [
+            '$ref' => '#/$defs/types/object_null',
+            'additionalProperties' => $itemSchema,
+        ]];
+
+        $mapOfArraysWrappingScalarsIntoAList = (new ArrayNodeDefinition('proto'))
+            ->useAttributeAsKey('name')
+            ->acceptAndWrap(['string'])
+            ->beforeNormalization()->ifArray()->then(static fn ($v) => array_map(static fn ($v) => \is_string($v) ? ['name' => $v] : $v, $v))->end()
+            ->arrayPrototype()
+                ->children()
+                    ->scalarNode('name')->end()
+                    ->scalarNode('value')->end()
+                ->end()
+            ->end()
+            ->getNode();
+        yield 'an array-prototype map that wraps scalars into a list with acceptAndWrap() also accepts a list of them' => [$mapOfArraysWrappingScalarsIntoAList, [
+            'anyOf' => [
+                [
+                    '$ref' => '#/$defs/types/object_null',
+                    'additionalProperties' => $itemSchema,
+                ],
+                [
+                    '$ref' => '#/$defs/types/array_null',
+                    'items' => ['type' => ['string']],
+                ],
+                ['type' => ['string']],
+            ],
+        ]];
+
+        $mapOfArraysWrappingScalarsIntoAKey = (new ArrayNodeDefinition('proto'))
+            ->useAttributeAsKey('name')
+            ->acceptAndWrap(['string'], 'value')
+            ->arrayPrototype()
+                ->children()
+                    ->scalarNode('name')->end()
+                    ->scalarNode('value')->end()
+                ->end()
+            ->end()
+            ->getNode();
+        yield 'an array-prototype map that wraps scalars into a key with acceptAndWrap() does not accept a list of them' => [$mapOfArraysWrappingScalarsIntoAKey, [
+            'anyOf' => [
+                [
+                    '$ref' => '#/$defs/types/object_null',
+                    'additionalProperties' => $itemSchema,
+                ],
+                ['type' => ['string']],
+            ],
+        ]];
+
+        $listOrMap = (new ArrayNodeDefinition('servers'))
+            ->requiresAtLeastOneElement()
+            ->arrayPrototype()
+                ->children()
+                    ->scalarNode('command')->isRequired()->end()
+                ->end()
+            ->end()
+            ->getNode();
+        yield 'a prototyped array without key attribute also accepts a map, as normalization keeps its keys' => [$listOrMap, [
+            'anyOf' => [
+                [
+                    '$ref' => '#/$defs/types/array_null',
+                    'items' => [
+                        '$ref' => '#/$defs/types/object_null',
+                        'properties' => ['command' => ['$ref' => '#/$defs/types/scalar']],
+                        'required' => ['command'],
+                        'additionalProperties' => false,
+                    ],
+                    'minItems' => 1,
+                ],
+                [
+                    '$ref' => '#/$defs/types/object_null',
+                    'additionalProperties' => [
+                        '$ref' => '#/$defs/types/object_null',
+                        'properties' => ['command' => ['$ref' => '#/$defs/types/scalar']],
+                        'additionalProperties' => false,
+                    ],
+                    'minProperties' => 1,
+                    'minItems' => 1,
+                ],
+            ],
+        ]];
+
         // A prototyped list with a null default is nullable, so it uses the array_null ref.
         $listWithNullDefault = (new ArrayNodeDefinition('proto'))->defaultNull()->stringPrototype()->end()->getNode();
         yield 'array list with null default uses the nullable ref' => [$listWithNullDefault, [
-            '$ref' => '#/$defs/types/array_null',
-            'items' => ['$ref' => '#/$defs/types/string_null'],
+            'anyOf' => [
+                [
+                    '$ref' => '#/$defs/types/array_null',
+                    'items' => ['$ref' => '#/$defs/types/string_null'],
+                ],
+                [
+                    '$ref' => '#/$defs/types/object_null',
+                    'additionalProperties' => ['$ref' => '#/$defs/types/string_null'],
+                ],
+            ],
             'default' => null,
         ]];
 
@@ -177,13 +380,25 @@ class JsonSchemaDumperTest extends TestCase
                 ->end()
             ->end()
             ->getNode();
-        yield 'a required child is required in the items of a list' => [$list, [
-            '$ref' => '#/$defs/types/array_null',
-            'items' => [
-                '$ref' => '#/$defs/types/object_null',
-                'properties' => ['node' => ['$ref' => '#/$defs/types/boolean']],
-                'required' => ['node'],
-                'additionalProperties' => false,
+        yield 'a required child is required in the items of a list, not in the items of a map' => [$list, [
+            'anyOf' => [
+                [
+                    '$ref' => '#/$defs/types/array_null',
+                    'items' => [
+                        '$ref' => '#/$defs/types/object_null',
+                        'properties' => ['node' => ['$ref' => '#/$defs/types/boolean']],
+                        'required' => ['node'],
+                        'additionalProperties' => false,
+                    ],
+                ],
+                [
+                    '$ref' => '#/$defs/types/object_null',
+                    'additionalProperties' => [
+                        '$ref' => '#/$defs/types/object_null',
+                        'properties' => ['node' => ['$ref' => '#/$defs/types/boolean']],
+                        'additionalProperties' => false,
+                    ],
+                ],
             ],
         ]];
 
@@ -305,26 +520,28 @@ class JsonSchemaDumperTest extends TestCase
                 ->arrayNode('connections')->useAttributeAsKey('name')->scalarPrototype()->end()->end()
             ->end()
             ->getNode();
+        $adapterList = [
+            '$ref' => '#/$defs/types/array_null',
+            'items' => ['$ref' => '#/$defs/types/scalar'],
+        ];
+        $adapters = ['anyOf' => [
+            $adapterList,
+            [
+                '$ref' => '#/$defs/types/object_null',
+                'additionalProperties' => ['$ref' => '#/$defs/types/scalar'],
+            ],
+        ]];
         yield 'the singular key of a remapped node is accepted' => [$remapped, [
             '$ref' => '#/$defs/types/object_null',
             'properties' => [
-                'adapters' => [
-                    '$ref' => '#/$defs/types/array_null',
-                    'items' => ['$ref' => '#/$defs/types/scalar'],
-                ],
+                'adapters' => $adapters,
                 'connections' => [
                     '$ref' => '#/$defs/types/object_null',
                     'additionalProperties' => ['$ref' => '#/$defs/types/scalar'],
                 ],
             ],
             'patternProperties' => [
-                '^adapter$' => ['anyOf' => [
-                    ['$ref' => '#/$defs/types/scalar'],
-                    [
-                        '$ref' => '#/$defs/types/array_null',
-                        'items' => ['$ref' => '#/$defs/types/scalar'],
-                    ],
-                ]],
+                '^adapter$' => ['anyOf' => [['$ref' => '#/$defs/types/scalar'], $adapterList]],
                 '^connection$' => ['$ref' => '#/$defs/types/variable'],
             ],
             'additionalProperties' => false,
@@ -337,10 +554,6 @@ class JsonSchemaDumperTest extends TestCase
                 ->arrayNode('connections', 'connection')->useAttributeAsKey('name')->scalarPrototype()->end()->end()
             ->end()
             ->getNode();
-        $adapters = [
-            '$ref' => '#/$defs/types/array_null',
-            'items' => ['$ref' => '#/$defs/types/scalar'],
-        ];
         yield 'an array that does not set the child declared by acceptAndWrap() goes into that child' => [$wrapping, [
             'anyOf' => [
                 [
@@ -353,7 +566,7 @@ class JsonSchemaDumperTest extends TestCase
                         ],
                     ],
                     'patternProperties' => [
-                        '^adapter$' => ['anyOf' => [['$ref' => '#/$defs/types/scalar'], $adapters]],
+                        '^adapter$' => ['anyOf' => [['$ref' => '#/$defs/types/scalar'], $adapterList]],
                         '^connection$' => ['$ref' => '#/$defs/types/variable'],
                     ],
                     'additionalProperties' => false,
@@ -362,7 +575,7 @@ class JsonSchemaDumperTest extends TestCase
                     '$ref' => '#/$defs/types/object_null',
                     'properties' => ['adapters' => $adapters],
                     'patternProperties' => [
-                        '^adapter$' => ['anyOf' => [['$ref' => '#/$defs/types/scalar'], $adapters]],
+                        '^adapter$' => ['anyOf' => [['$ref' => '#/$defs/types/scalar'], $adapterList]],
                     ],
                     'additionalProperties' => ['$ref' => '#/$defs/types/scalar'],
                     'propertyNames' => ['not' => ['enum' => ['connections', 'connection']]],
@@ -400,6 +613,7 @@ class JsonSchemaDumperTest extends TestCase
                     '$ref' => '#/$defs/types/object_null',
                     'additionalProperties' => $item,
                     'minProperties' => 1,
+                    'minItems' => 1,
                 ],
             ],
         ]];
@@ -570,6 +784,10 @@ class JsonSchemaDumperTest extends TestCase
         $types = (new JsonSchemaDumper(parameterSchemas: [$param]))->getAllDefs()['types'];
         $this->assertSame(['anyOf' => [['type' => 'boolean'], $param]], $types['boolean']);
         $this->assertSame(['anyOf' => [['type' => 'integer'], $param]], $types['integer']);
+        $this->assertSame(['anyOf' => [['type' => 'array'], $param]], $types['array']);
+        $this->assertSame(['anyOf' => [['type' => ['array', 'null']], $param]], $types['array_null']);
+        $this->assertSame(['anyOf' => [['type' => ['object', 'array'], 'maxItems' => 0], $param]], $types['object']);
+        $this->assertSame(['anyOf' => [['type' => ['object', 'array', 'null'], 'maxItems' => 0], $param]], $types['object_null']);
     }
 
     public function testExampleConfiguration()

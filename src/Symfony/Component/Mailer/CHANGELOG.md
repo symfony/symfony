@@ -4,6 +4,7 @@ CHANGELOG
 8.2
 ---
 
+ * Resolve env vars at compile time in bundle options used to build the container
  * Add the `cache.mailer.webhook` cache pool, which the Scaleway webhook request parser uses instead of `cache.app`
  * Deprecate the autowiring aliases named after the webhook request parsers, use `#[Target('mailer.<provider>')]` with `RequestParserInterface` instead
  * Add `MailerBundle`, which provides the `mailer` configuration and the services previously provided by `FrameworkBundle` under `framework.mailer`
@@ -21,6 +22,7 @@ CHANGELOG
  * Add a configurable behavior to `PgpMimeEncryptedMessageListener` when a recipient has no key (`fail`, `encrypt`, `skip`), overridable per message via the `X-Pgp-Encrypt` header
  * Add `TrackingHeader` and the `mailer.tracking` option to set open and click tracking per message or for every message, mapped to the settings of the AhaSend, Azure, Brevo, Infobip, Mailchimp/Mandrill, MailerSend, Mailgun, Mailjet, Postmark and Sendgrid transports
  * Deprecate reading a value that is not a boolean with `Dsn::getBooleanOption()`; it will throw in 9.0
+ * Deprecate passing a value that is not a boolean to the `verify_peer` and `auto_tls` DSN options of the SMTP transport; it will throw in 9.0
  * Use the global clock of symfony/clock, when installed, for the throttling of `AbstractTransport::setMaxPerSecond()` and the retry period of `RoundRobinTransport` and `FailoverTransport`
  * Add `Transports::close()`, `RoundRobinTransport::stop()` and `SendmailTransport::stop()`
  * Stop the SMTP transports when the kernel shuts down

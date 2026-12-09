@@ -6,4 +6,7 @@
 # "ser" is the $ser variable of Config's ResourceCheckerConfigCache
 # "atleast" is PHPUnit's TestCase::atLeast()
 # "grigorian" is the name of an author of Console's Table helper
-ignore-words-list = smove,hastable,signall,caf,ser,atleast,grigorian
+# "truncat" is the expected output of FormatterHelper::truncate() in Console's FormatterHelperTest
+# "eror" is used in TwigBridge's DebugCommandTest to test alternative suggestions
+# "filetest" is the FileTest class of the HttpFoundation and Validator tests
+ignore-words-list = smove,hastable,signall,caf,ser,atleast,grigorian,truncat,eror,filetest

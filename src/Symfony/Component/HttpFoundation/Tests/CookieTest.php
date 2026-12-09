@@ -13,7 +13,9 @@ namespace Symfony\Component\HttpFoundation\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\HttpFoundation\Cookie;
 
 /**
@@ -229,7 +231,7 @@ class CookieTest extends TestCase
 
     public function testInstantiationThrowsExceptionIfPrefixedNameIsExplicitlyInsecure()
     {
-        foreach (['__Secure-foo', '__Host-foo'] as $name) {
+        foreach (['__Secure-foo', '__Host-foo', '__Http-foo', '__Host-Http-foo'] as $name) {
             try {
                 Cookie::create($name, 'bar', 0, '/', null, false);
                 $this->fail(\sprintf('Expected an exception for "%s".', $name));
@@ -241,7 +243,7 @@ class CookieTest extends TestCase
 
     public function testWithSecureThrowsExceptionIfPrefixedNameIsMadeInsecure()
     {
-        foreach (['__Secure-foo', '__Host-foo'] as $name) {
+        foreach (['__Secure-foo', '__Host-foo', '__Http-foo', '__Host-Http-foo'] as $name) {
             try {
                 Cookie::create($name, 'bar', 0, '/', null, true)->withSecure(false);
                 $this->fail(\sprintf('Expected an exception for "%s".', $name));
@@ -253,7 +255,7 @@ class CookieTest extends TestCase
 
     public function testPrefixedNameWithNullSecureIsAccepted()
     {
-        foreach (['__Secure-foo', '__Host-foo'] as $name) {
+        foreach (['__Secure-foo', '__Host-foo', '__Http-foo', '__Host-Http-foo'] as $name) {
             $cookie = Cookie::create($name, 'bar', 0, '/', null, null);
 
             $this->assertFalse($cookie->isSecure());
@@ -271,6 +273,48 @@ class CookieTest extends TestCase
         $this->assertSame('__Host-foo', $cookie->getName());
         $this->assertNull($cookie->getDomain());
         $this->assertSame('/', $cookie->getPath());
+    }
+
+    #[DataProvider('httpPrefixedNames')]
+    public function testInstantiationThrowsExceptionIfHttpPrefixedNameIsNotHttpOnly(string $name)
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('The cookie name "%s" uses a reserved prefix, which requires the "httpOnly" flag to be enabled.', $name));
+
+        Cookie::create($name, 'bar', 0, '/', null, true, false);
+    }
+
+    #[DataProvider('httpPrefixedNames')]
+    public function testWithHttpOnlyThrowsExceptionIfHttpPrefixedNameIsMadeAccessibleToScripts(string $name)
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('The cookie name "%s" uses a reserved prefix, which requires the "httpOnly" flag to be enabled.', $name));
+
+        Cookie::create($name, 'bar')->withHttpOnly(false);
+    }
+
+    #[DataProvider('httpPrefixedNames')]
+    public function testHttpPrefixedNameIsParsedFromAValidHeader(string $name)
+    {
+        $cookie = Cookie::fromString($name.'=bar; path=/; secure; httponly');
+
+        $this->assertSame($name, $cookie->getName());
+        $this->assertTrue($cookie->isSecure());
+        $this->assertTrue($cookie->isHttpOnly());
+    }
+
+    public static function httpPrefixedNames(): array
+    {
+        return [['__Http-foo'], ['__Host-Http-foo']];
+    }
+
+    public function testHttpPrefixMatchingIsCaseSensitive()
+    {
+        foreach (['__http-foo', '__host-http-foo'] as $name) {
+            $cookie = Cookie::create($name, 'bar', 0, '/admin', 'example.com', false, false);
+
+            $this->assertSame($name, $cookie->getName());
+        }
     }
 
     public function testParsingAHeaderWithoutSecureDefersInsteadOfFailing()
@@ -379,6 +423,25 @@ class CookieTest extends TestCase
         $cookie = Cookie::create('foo')->withValue('bar')->withExpires($value);
 
         $this->assertEqualsWithDelta($expire, $cookie->getExpiresTime(), 1, '->getExpiresTime() returns the expire date');
+    }
+
+    #[TestWith(['Europe/Paris', '2026-10-25 02:30:00 +02:00', '+30 seconds', '2026-10-25 00:30:30'])]
+    #[TestWith(['America/Los_Angeles', '2026-11-01 01:10:00 -08:00', '+30 minutes', '2026-11-01 09:40:00'])]
+    #[TestWith(['Europe/Paris', '2026-10-25 02:30:00 +02:00', 'tomorrow', '2026-10-25 23:00:00'])]
+    #[TestWith(['Europe/Paris', '2026-10-25 02:30:00 +02:00', '2026-12-01', '2026-11-30 23:00:00'])]
+    #[TestWith(['Europe/Paris', '2026-10-25 02:30:00 +02:00', 'Fri, 24 Aug 2029 00:00:00 GMT', '2029-08-24 00:00:00'])]
+    public function testGetExpiresTimeDuringTheRepeatedHourOfADaylightSavingTimeChange(string $timezone, string $now, string $value, string $expected)
+    {
+        $defaultTimezone = date_default_timezone_get();
+        date_default_timezone_set($timezone);
+        ClockMock::withClockMock((new \DateTimeImmutable($now))->getTimestamp());
+
+        try {
+            $this->assertSame($expected, gmdate('Y-m-d H:i:s', Cookie::create('foo', 'bar', $value)->getExpiresTime()));
+            $this->assertSame($expected, gmdate('Y-m-d H:i:s', Cookie::create('foo')->withExpires($value)->getExpiresTime()));
+        } finally {
+            date_default_timezone_set($defaultTimezone);
+        }
     }
 
     public function testGetDomain()

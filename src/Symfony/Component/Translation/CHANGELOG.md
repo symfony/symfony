@@ -1,9 +1,16 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Include container-discovered PHP translation calls when passing a bundle or directory to `translation:extract` or `debug:translation`
+ * Add `TranslatableMoney` to format an amount in a given currency with the locale of the translation
+
 8.2
 ---
 
+ * Resolve env vars at compile time in bundle options used to build the container
  * Add the `cache.translation.providers` cache pool, which the Phrase provider uses instead of `cache.app`
  * Add `CacheWarmer\TranslationsCacheWarmer`, `Command\TranslationDebugCommand`, `Command\TranslationExtractCommand`, `DependencyInjection\TranslationLintCommandPass`, `DependencyInjection\TranslationUpdateCommandPass` and `DependencyInjection\Translator`, which `FrameworkBundle` used to provide
  * Add `TranslationBundle`, which provides the `translation` configuration and the services previously provided by `FrameworkBundle` under `framework.translator`

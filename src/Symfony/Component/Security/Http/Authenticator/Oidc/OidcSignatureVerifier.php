@@ -158,8 +158,8 @@ final class OidcSignatureVerifier
      * They are refetched when the ID token announces a "kid" none of them holds.
      *
      * A provider that rotated its keys signs with one the cached JWKS does not know yet.
-     * The refetch is throttled, so that tokens carrying an unknown "kid" cannot drive
-     * one outbound request each.
+     * The refetch is throttled, even when it fails, so that tokens carrying an unknown
+     * "kid" cannot drive one outbound request each.
      *
      * @return list<array<string, mixed>>
      */
@@ -192,7 +192,16 @@ final class OidcSignatureVerifier
             && !$this->hasKey($jwks['keys'], $kid)
             && ($jwks['fetched_at'] ?? 0) <= ($this->clock?->now()->getTimestamp() ?? time()) - self::ROTATION_COOLDOWN
         ) {
-            $jwks = $this->jwksCache->get($cacheKey, $compute, \INF);
+            $jwks = $this->jwksCache->get($cacheKey, function (ItemInterface $item) use ($compute, $jwks): array {
+                try {
+                    return $compute($item);
+                } catch (AuthenticationException $e) {
+                    // a failed refetch keeps the cached keys until they expire, and is throttled like a successful one
+                    $item->expiresAt(\DateTimeImmutable::createFromTimestamp($item->getMetadata()[ItemInterface::METADATA_EXPIRY] ?? throw $e));
+
+                    return ['keys' => $jwks['keys'], 'fetched_at' => $this->clock?->now()->getTimestamp() ?? time()];
+                }
+            }, \INF);
         }
 
         return $jwks['keys'];

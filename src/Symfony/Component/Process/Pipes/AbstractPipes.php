@@ -45,12 +45,9 @@ abstract class AbstractPipes implements PipesInterface
 
     public function close(): void
     {
-        foreach ($this->pipes as $pipe) {
-            if (\is_resource($pipe)) {
-                fclose($pipe);
-            }
+        foreach (array_keys($this->pipes) as $type) {
+            $this->closePipe($type);
         }
-        $this->pipes = [];
     }
 
     /**
@@ -64,6 +61,15 @@ abstract class AbstractPipes implements PipesInterface
             fopen('php://stdout', 'w'),
             fopen('php://stderr', 'w'),
         ];
+    }
+
+    /**
+     * Returns the descriptor of the standard input: a pipe when an input is set, the null device otherwise.
+     */
+    protected function getInputDescriptor(): array
+    {
+        // proc_open() opens /dev/null itself, outside of the open_basedir restriction
+        return $this->hasInput ? ['pipe', 'r'] : ['null'];
     }
 
     /**
@@ -141,11 +147,11 @@ abstract class AbstractPipes implements PipesInterface
             }
         }
 
-        $r = $e = [];
-        $w = [$this->pipes[0]];
+        $hasInput = $input || isset($this->inputBuffer[0]);
+        $r = [];
+        $w = $hasInput ? [$this->pipes[0]] : [];
 
-        // let's have a look if something changed in streams
-        if (false === @stream_select($r, $w, $e, 0, 0)) {
+        if ($hasInput && !@$this->select($r, $w, 0)) {
             return null;
         }
 
@@ -189,13 +195,27 @@ abstract class AbstractPipes implements PipesInterface
         // no input to read on resource, buffer is empty
         if (!isset($this->inputBuffer[0]) && !($this->input instanceof \Iterator ? $this->input->valid() : $this->input)) {
             $this->input = null;
-            fclose($this->pipes[0]);
-            unset($this->pipes[0]);
-        } elseif (!$w || $this->hasReadyInput()) {
+            $this->closePipe(0);
+        } elseif (($hasInput && !$w) || $this->hasReadyInput()) {
             return [$this->pipes[0]];
         }
 
         return null;
+    }
+
+    protected function closePipe(int $type): void
+    {
+        if (\is_resource($this->pipes[$type] ?? null)) {
+            fclose($this->pipes[$type]);
+        }
+        unset($this->pipes[$type]);
+    }
+
+    protected function select(array &$read, ?array &$write, int $timeout): bool
+    {
+        $except = [];
+
+        return false !== stream_select($read, $write, $except, 0, $timeout);
     }
 
     /**
@@ -215,10 +235,7 @@ abstract class AbstractPipes implements PipesInterface
     private function closeBrokenInputPipe(): void
     {
         $this->lastError = error_get_last()['message'] ?? null;
-        if (\is_resource($this->pipes[0] ?? null)) {
-            fclose($this->pipes[0]);
-        }
-        unset($this->pipes[0]);
+        $this->closePipe(0);
 
         $this->input = null;
         $this->inputBuffer = '';

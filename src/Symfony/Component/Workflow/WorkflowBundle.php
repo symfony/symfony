@@ -116,23 +116,27 @@ class WorkflowBundle extends AbstractBundle
                                 ->canBeEnabled()
                             ->end()
                             ->enumNode('type')
+                                ->resolvesAtCompileTime()
                                 ->values(['workflow', 'state_machine'])
                                 ->defaultValue('state_machine')
                             ->end()
                             ->arrayNode('marking_store')
                                 ->children()
                                     ->enumNode('type')
+                                        ->resolvesAtCompileTime()
                                         ->values(['method'])
                                     ->end()
                                     ->scalarNode('property')
                                         ->cannotBeEmpty()
                                     ->end()
                                     ->scalarNode('service')
+                                        ->resolvesAtCompileTime()
                                         ->cannotBeEmpty()
                                     ->end()
                                 ->end()
                             ->end()
                             ->arrayNode('supports', 'support')
+                                ->resolvesAtCompileTime()
                                 ->acceptAndWrap(['string'])
                                 ->prototype('scalar')
                                     ->cannotBeEmpty()
@@ -143,6 +147,7 @@ class WorkflowBundle extends AbstractBundle
                                 ->end()
                             ->end()
                             ->arrayNode('definition_validators', 'definition_validator')
+                                ->resolvesAtCompileTime()
                                 ->prototype('scalar')
                                     ->cannotBeEmpty()
                                     ->validate()
@@ -160,6 +165,7 @@ class WorkflowBundle extends AbstractBundle
                                 ->end()
                             ->end()
                             ->scalarNode('support_strategy')
+                                ->resolvesAtCompileTime()
                                 ->cannotBeEmpty()
                             ->end()
                             ->arrayNode('initial_marking')
@@ -183,6 +189,10 @@ class WorkflowBundle extends AbstractBundle
                                 ->stringPrototype()->end()
                                 ->validate()
                                     ->ifTrue(static function ($v) {
+                                        if (null === $v) {
+                                            return false;
+                                        }
+
                                         foreach ($v as $value) {
                                             $name = str_starts_with($value, '!') ? substr($value, 1) : $value;
                                             if (!\in_array($name, WorkflowEvents::ALIASES, true)) {
@@ -269,6 +279,7 @@ class WorkflowBundle extends AbstractBundle
                                     ->acceptAndWrap(['string'], 'name')
                                     ->children()
                                         ->scalarNode('name')
+                                            ->resolvesAtCompileTime()
                                             ->isRequired()
                                             ->cannotBeEmpty()
                                         ->end()
@@ -310,10 +321,12 @@ class WorkflowBundle extends AbstractBundle
                                 ->prototype('array')
                                     ->children()
                                         ->stringNode('name')
+                                            ->resolvesAtCompileTime()
                                             ->isRequired()
                                             ->cannotBeEmpty()
                                         ->end()
                                         ->stringNode('guard')
+                                            ->resolvesAtCompileTime()
                                             ->cannotBeEmpty()
                                             ->info('An expression to block the transition.')
                                             ->example('is_fully_authenticated() and is_granted(\'ROLE_JOURNALIST\') and subject.getTitle() == \'My first article\'')
@@ -456,9 +469,7 @@ class WorkflowBundle extends AbstractBundle
             $container->removeDefinition('console.command.workflow_dump');
         }
 
-        if ($container->getParameter('kernel.debug')) {
-            $configurator->import('Resources/config/workflow_debug.php');
-        }
+        $configurator->import('Resources/config/workflow_debug.php');
 
         $registrar = new WorkflowServiceRegistrar();
         foreach ($config['workflows'] as $name => $workflow) {

@@ -23,11 +23,12 @@ use Symfony\Component\Filesystem\Filesystem;
 class CachedMappedAssetFactoryTest extends TestCase
 {
     private Filesystem $filesystem;
-    private string $cacheDir = __DIR__.'/../Fixtures/var/cache_for_mapped_asset_factory_test';
+    private string $cacheDir;
 
     protected function setUp(): void
     {
         $this->filesystem = new Filesystem();
+        $this->cacheDir = sys_get_temp_dir().'/sf_asset-mapper_'.hash('xxh32', __FILE__);
         $this->filesystem->mkdir($this->cacheDir);
     }
 

@@ -80,6 +80,8 @@ class ResponseHeaderBag extends HeaderBag
     public function replace(array $headers = []): void
     {
         $this->headerNames = [];
+        $this->cookies = [];
+        $this->computedCacheControl = [];
 
         parent::replace($headers);
 
@@ -201,7 +203,7 @@ class ResponseHeaderBag extends HeaderBag
     /**
      * Returns an array with all cookies.
      *
-     * @return Cookie[]
+     * @return ($format is self::COOKIES_ARRAY ? array<array<array<Cookie>>> : list<Cookie>)
      *
      * @throws \InvalidArgumentException When the $format is invalid
      */

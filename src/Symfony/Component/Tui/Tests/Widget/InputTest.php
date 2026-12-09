@@ -381,6 +381,22 @@ class InputTest extends TestCase
         $this->assertSame('hel', $input->getValue());
     }
 
+    public function testInvalidUtf8BytesAreIgnored()
+    {
+        $changes = 0;
+        $input = new InputWidget();
+        $input->onChange(static function () use (&$changes) {
+            ++$changes;
+        });
+        $input->handleInput('a');
+        $input->handleInput("\xff");
+        $input->handleInput("\xc3");
+        $input->handleInput("\xe9b");
+
+        $this->assertSame('ab', $input->getValue());
+        $this->assertSame(2, $changes);
+    }
+
     #[DataProvider('utf8DeletionProvider')]
     public function testUtf8Deletion(string $initial, string $expected)
     {

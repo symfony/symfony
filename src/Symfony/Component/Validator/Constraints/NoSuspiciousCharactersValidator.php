@@ -49,6 +49,24 @@ class NoSuspiciousCharactersValidator extends ConstraintValidator
     ];
 
     /**
+     * Matches the default ignorable code points that restriction levels let through as part of the Common script:
+     * zero-width spaces, word joiner, invisible operators, bidirectional embeddings, overrides and isolates, deprecated,
+     * shorthand and musical format characters, tag characters, and the code points reserved for such characters.
+     * Also matches the Hangul fillers and the deprecated Khmer inherent vowels, as restriction levels allow them next to
+     * Latin letters.
+     *
+     * Tag characters are skipped in the flags of England, Scotland and Wales. Hangul choseong and jungseong fillers are
+     * skipped when they are part of a syllable. Soft hyphens, direction marks, joiners, variation selectors and the
+     * Mongolian vowel separator are not matched, as some scripts and emoji need them.
+     */
+    private const INVISIBLE_CHARACTERS = '/
+        \x{1F3F4}\x{E0067}\x{E0062}(?:\x{E0065}\x{E006E}\x{E0067}|\x{E0073}\x{E0063}\x{E0074}|\x{E0077}\x{E006C}\x{E0073})\x{E007F}(*SKIP)(*FAIL)
+        | [\x{17B4}\x{17B5}\x{200B}\x{202A}-\x{202E}\x{2060}-\x{206F}\x{3164}\x{FEFF}\x{FFA0}\x{FFF0}-\x{FFF8}\x{1BCA0}-\x{1BCA3}\x{1D173}-\x{1D17A}\x{E0000}-\x{E00FF}\x{E01F0}-\x{E0FFF}]
+        | \x{115F}(?![\x{1161}-\x{11A7}\x{D7B0}-\x{D7C6}]|\x{1160}[\x{11A8}-\x{11FF}\x{D7CB}-\x{D7FB}])
+        | (?<![\x{1100}-\x{115F}\x{A960}-\x{A97C}])\x{1160}
+    /xu';
+
+    /**
      * @param string[] $defaultLocales
      */
     public function __construct(private array $defaultLocales = [])
@@ -79,12 +97,15 @@ class NoSuspiciousCharactersValidator extends ConstraintValidator
         $checker->setAllowedLocales(implode(',', $constraint->locales ?? $this->defaultLocales));
         $checker->setChecks($constraint->checks | self::CHECK_RESTRICTION_LEVEL);
 
-        if (!$checker->isSuspicious($value, $errorCode)) {
+        // ICU only looks for repeated non-spacing marks; mb_scrub() keeps invalid UTF-8 from hiding the rest of the value
+        $hasInvisibleCharacters = ($constraint->checks & NoSuspiciousCharacters::CHECK_INVISIBLE) && preg_match(self::INVISIBLE_CHARACTERS, mb_scrub($value, 'UTF-8'));
+
+        if (!$checker->isSuspicious($value, $errorCode) && !$hasInvisibleCharacters) {
             return;
         }
 
         foreach (self::CHECK_ERROR as $check => $error) {
-            if (!($errorCode & $check)) {
+            if (!($errorCode & $check) && (NoSuspiciousCharacters::CHECK_INVISIBLE !== $check || !$hasInvisibleCharacters)) {
                 continue;
             }
 

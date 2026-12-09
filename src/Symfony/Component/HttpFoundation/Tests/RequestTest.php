@@ -320,6 +320,18 @@ class RequestTest extends TestCase
         Request::setAllowedHttpMethodOverride([$httpOverrideMethod]);
     }
 
+    public function testCreateWithUppercaseScheme()
+    {
+        $request = Request::create('HTTPS://test.com/foo');
+        $this->assertTrue($request->isSecure());
+        $this->assertSame(443, $request->getPort());
+        $this->assertSame('https://test.com/foo', $request->getUri());
+
+        $request = Request::create('HTTP://test.com/foo', 'GET', [], [], [], ['HTTPS' => 'on']);
+        $this->assertFalse($request->isSecure());
+        $this->assertSame('http://test.com/foo', $request->getUri());
+    }
+
     public function testCreateWithRequestUri()
     {
         $request = Request::create('http://test.com:80/foo');
@@ -420,6 +432,11 @@ b'])]
         yield ['http://test.com:80/foo', '/foo', $message];
         yield ['https://test.com:8080/foo', '/foo', $message];
         yield ['https://test.com:443/foo', '/foo', $message];
+
+        $message = 'Handle when the scheme and host are on REQUEST_URI without a path.';
+        yield ['http://test.com', '/', $message];
+        yield ['http://test.com?bar=baz', '/?bar=baz', $message];
+        yield ['http://test.com:8080?bar=baz', '/?bar=baz', $message];
 
         $message = 'Fragment should not be included in the URI';
         yield ['http://test.com/foo#bar', '/foo', $message];
@@ -882,6 +899,10 @@ b'])]
             ['../baz/me.png', '/foo/bar/b', '/foo/baz/me.png'],
             ['../../fooz/baz/me.png', '/foo/bar/b', '/fooz/baz/me.png'],
             ['baz/me.png', '/foo/bar/b', 'baz/me.png'],
+            ['./\\\\example.com', '/foo/bar', '/foo/\\\\example.com'],
+            ['./\\/example.com', '/foo/bar', '/foo/\\/example.com'],
+            ['./ //example.com', '/foo/bar', '/foo/ //example.com'],
+            ["./\t//example.com", '/foo/bar', "/foo/\t//example.com"],
         ];
     }
 
@@ -1193,6 +1214,10 @@ b'])]
             [['88.88.88.88'],              '127.0.0.1',                '88.88.88.88',               ['127.0.0.1', '88.88.88.88']],
             // forwarded for with remote IPv4 range trusted
             [['88.88.88.88'],              '123.45.67.89',             '88.88.88.88',               ['123.45.67.0/24']],
+            // forwarded for with remote IPv4-mapped addr in a trusted IPv4 range
+            [['88.88.88.88'],              '::ffff:123.45.67.89',      '88.88.88.88',               ['123.45.67.0/24']],
+            // forwarded for with remote IPv4-mapped addr out of the trusted IPv4 range
+            [['::ffff:123.45.68.89'],      '::ffff:123.45.68.89',      '88.88.88.88',               ['123.45.67.0/24']],
 
             // forwarded for with remote IPv6 addr not trusted
             [['1620:0:1cfe:face:b00c::3'], '1620:0:1cfe:face:b00c::3', '2620:0:1cfe:face:b00c::3',  null],
@@ -1667,6 +1692,8 @@ b'])]
         yield '"zh_Hans" is selected over "zh_TW" as the script as a greater priority over the region' => ['zh_Hans', 'zh-hans-tw, zh-hant-tw', ['zh_Hans', 'zh_tw']];
         yield '"en" is selected as "fil" is another language than "fi"' => ['en', 'fi', ['en', 'fil']];
         yield '"fil" is selected as "fil_PH" is a similar dialect' => ['fil', 'fi, fil-ph;q=0.5', ['en', 'fil']];
+        yield 'No language is selected as "fr" is not acceptable' => [null, 'fr;q=0', []];
+        yield '"en" selected as first choice as "fr" is not acceptable' => ['en', 'de, fr;q=0', ['en', 'fr']];
     }
 
     public function testIsXmlHttpRequest()
@@ -1713,6 +1740,10 @@ b'])]
         $request = new Request();
         $request->headers->set('Accept-Charset', 'ISO-8859-1,utf-8;q=0.7,*;q=0.7');
         $this->assertEquals(['ISO-8859-1', 'utf-8', '*'], $request->getCharsets());
+
+        $request = new Request();
+        $request->headers->set('Accept-Charset', 'utf-8, ISO-8859-1;q=0');
+        $this->assertEquals(['utf-8'], $request->getCharsets());
     }
 
     public function testGetEncodings()
@@ -1729,6 +1760,10 @@ b'])]
         $request = new Request();
         $request->headers->set('Accept-Encoding', 'gzip;q=0.4,deflate;q=0.9,compress;q=0.7');
         $this->assertEquals(['deflate', 'compress', 'gzip'], $request->getEncodings());
+
+        $request = new Request();
+        $request->headers->set('Accept-Encoding', 'gzip, identity;q=0');
+        $this->assertEquals(['gzip'], $request->getEncodings());
     }
 
     public function testGetAcceptableContentTypes()
@@ -1763,6 +1798,7 @@ b'])]
         yield 'Test irregular locale' => [['zh', 'cherokee'], 'zh, i-cherokee; q=0.6'];
         yield 'Test with variants, unicode extensions and private information' => [['pt_BR', 'hy_Latn_IT', 'zh_Hans_TW'], 'pt-BR-u-ca-gregory-nu-latn, hy-Latn-IT-arevela, zh-Hans-TW-fonapi-u-islamcal-x-AZE-derbend; q=0.6'];
         yield 'Test multiple regions' => [['en_US', 'en_CA', 'en_GB', 'en'], 'en-us, en-ca, en-gb, en'];
+        yield 'Test quality zero is not acceptable' => [['en'], 'fr;q=0, en'];
     }
 
     public function testGetAcceptHeadersReturnString()
@@ -1902,6 +1938,37 @@ b'])]
         $this->assertSame($expectedPathInfo, $request->getPathInfo(), 'pathInfo');
     }
 
+    public function testGetBaseUrlDoesNotStartWithTwoSlashes()
+    {
+        foreach (['//evil.example/public/index.php/admin', '/\\evil.example/public/index.php/admin', "/\t/evil.example/public/index.php/admin", "/\r\n\\evil.example/public/index.php/admin"] as $requestUri) {
+            $request = new Request([], [], [], [], [], [
+                'REQUEST_URI' => $requestUri,
+                'SCRIPT_FILENAME' => '/var/www/public/index.php',
+                'SCRIPT_NAME' => '/public/index.php',
+                'PHP_SELF' => '/public/index.php',
+            ]);
+
+            $this->assertSame('', $request->getBaseUrl());
+            $this->assertSame('', $request->getBasePath());
+            $this->assertSame($requestUri, $request->getPathInfo());
+        }
+    }
+
+    public function testGetBaseUrlDoesNotStartWithTwoSlashesWhenTheScriptNameIsTheRequestPath()
+    {
+        foreach (['//evil.example/index.php', '/\\evil.example/index.php', "/\t/evil.example/index.php", "/\n\\evil.example/index.php"] as $requestUri) {
+            $request = new Request([], [], [], [], [], [
+                'REQUEST_URI' => $requestUri,
+                'SCRIPT_FILENAME' => '/var/www/public/index.php',
+                'SCRIPT_NAME' => $requestUri,
+                'PHP_SELF' => $requestUri,
+            ]);
+
+            $this->assertSame('', $request->getBaseUrl());
+            $this->assertSame('', $request->getBasePath());
+        }
+    }
+
     public static function getBaseUrlData()
     {
         return [
@@ -2022,8 +2089,118 @@ b'])]
                     'SCRIPT_NAME' => '/api/index.php',
                     'PHP_SELF' => '/api/index.php',
                 ],
+                '/api',
+                '/index.phpfoo',
+            ],
+            [
+                '/index.phpfoo',
+                [
+                    'SCRIPT_FILENAME' => '/var/www/index.php',
+                    'SCRIPT_NAME' => '/index.php',
+                    'PHP_SELF' => '/index.php',
+                ],
+                '',
+                '/index.phpfoo',
+            ],
+            [
+                '/api/index.php?foo=bar',
+                [
+                    'SCRIPT_FILENAME' => '/var/www/api/index.php',
+                    'SCRIPT_NAME' => '/api/index.php',
+                    'PHP_SELF' => '/api/index.php',
+                ],
                 '/api/index.php',
+                '/',
+            ],
+            [
+                '/sub/api/index.phpfoo',
+                [
+                    'SCRIPT_FILENAME' => '/var/www/api/index.php',
+                    'SCRIPT_NAME' => '/api/index.php',
+                    'PHP_SELF' => '/api/index.php',
+                ],
+                '',
+                '/sub/api/index.phpfoo',
+            ],
+            [
+                '/api%2Ffoo',
+                [
+                    'SCRIPT_FILENAME' => '/var/www/api/index.php',
+                    'SCRIPT_NAME' => '/api/index.php',
+                    'PHP_SELF' => '/api/index.php',
+                ],
+                '/api%2F',
                 '/foo',
+            ],
+            [
+                '/x/index.php/foo',
+                [
+                    'SCRIPT_FILENAME' => '/var/www/api/index.php',
+                    'SCRIPT_NAME' => '/api/index.php',
+                    'PHP_SELF' => '/api/index.php',
+                ],
+                '',
+                '/x/index.php/foo',
+            ],
+            [
+                '/sub/index.php?next=/api/index.php',
+                [
+                    'SCRIPT_FILENAME' => '/var/www/api/index.php',
+                    'SCRIPT_NAME' => '/api/index.php',
+                    'PHP_SELF' => '/api/index.php',
+                ],
+                '',
+                '/sub/index.php',
+            ],
+            [
+                '/sub/api/index.php?foo=bar',
+                [
+                    'SCRIPT_FILENAME' => '/var/www/api/index.php',
+                    'SCRIPT_NAME' => '/api/index.php',
+                    'PHP_SELF' => '/api/index.php',
+                ],
+                '/sub/api/index.php',
+                '/',
+            ],
+            'Percent-encoded script name after a prefix' => [
+                '/sub/foo%20bar/app.php/home',
+                [
+                    'SCRIPT_FILENAME' => '/var/www/foo bar/app.php',
+                    'SCRIPT_NAME' => '/foo bar/app.php',
+                    'PHP_SELF' => '/foo bar/app.php',
+                ],
+                '/sub/foo%20bar/app.php',
+                '/home',
+            ],
+            'Script name after a long prefix' => [
+                '/'.str_repeat('a', 2000).'/api/index.php/foo',
+                [
+                    'SCRIPT_FILENAME' => '/var/www/api/index.php',
+                    'SCRIPT_NAME' => '/api/index.php',
+                    'PHP_SELF' => '/api/index.php',
+                ],
+                '/'.str_repeat('a', 2000).'/api/index.php',
+                '/foo',
+            ],
+            'Long script name' => [
+                '/'.str_repeat('a', 2000).'/index.php/foo',
+                [
+                    'SCRIPT_FILENAME' => '/var/www/'.str_repeat('a', 2000).'/index.php',
+                    'SCRIPT_NAME' => '/'.str_repeat('a', 2000).'/index.php',
+                    'PHP_SELF' => '/'.str_repeat('a', 2000).'/index.php/foo',
+                ],
+                '/'.str_repeat('a', 2000).'/index.php',
+                '/foo',
+            ],
+            'Script name taken from the request path' => [
+                '/x/index.php/foo',
+                [
+                    'SCRIPT_FILENAME' => '/var/www/app/index.php',
+                    'SCRIPT_NAME' => '/x/index.php/foo',
+                    'PHP_SELF' => '/x/index.php/foo',
+                ],
+                '',
+                '/x/index.php/foo',
             ],
         ];
     }
@@ -2078,6 +2255,20 @@ b'])]
                 'UNENCODED_URL' => '/RoutingTest/foo/bar',
             ],
             '/RoutingTest',
+            '/foo/bar',
+        ];
+
+        yield 'Rewrite with case mismatch after a prefix' => [
+            [
+                'IIS_WasUrlRewritten' => '1',
+                'PATH_INFO' => '/foo/bar',
+                'PHP_SELF' => '/routingtest/index.php/foo/bar',
+                'REQUEST_URI' => '/Sub/RoutingTest/Index.php/foo/bar',
+                'SCRIPT_FILENAME' => 'C:/Users/derrabus/Projects/routing-test/public/index.php',
+                'SCRIPT_NAME' => '/routingtest/index.php',
+                'UNENCODED_URL' => '/Sub/RoutingTest/Index.php/foo/bar',
+            ],
+            '/Sub/RoutingTest/Index.php',
             '/foo/bar',
         ];
     }
@@ -2738,6 +2929,49 @@ b'])]
         $this->assertSame('', $request->getBaseUrl());
     }
 
+    #[DataProvider('provideTrustedPrefixesThatAreNotPaths')]
+    public function testTrustedPrefixThatIsNotAPathIsIgnored(string $prefix)
+    {
+        Request::setTrustedProxies(['1.1.1.1'], Request::HEADER_X_FORWARDED_PREFIX);
+
+        $request = Request::create('http://example.com/method');
+        $request->server->set('REMOTE_ADDR', '1.1.1.1');
+        $request->headers->set('X-Forwarded-Prefix', $prefix);
+
+        $this->assertSame('', $request->getBaseUrl());
+        $this->assertSame('', $request->getBasePath());
+        $this->assertSame('/method', $request->getPathInfo());
+        $this->assertSame('http://example.com/method', $request->getUri());
+        $this->assertSame('http://example.com/other', $request->getUriForPath('/other'));
+    }
+
+    public static function provideTrustedPrefixesThatAreNotPaths(): iterable
+    {
+        yield ['prefix'];
+        yield ['.example.net'];
+        yield ['@example.net'];
+        yield [':8080'];
+        yield ['https://example.net'];
+        yield ['//example.net'];
+        yield ['\\example.net'];
+        yield ['/\\example.net'];
+        yield ["/\t/example.net"];
+        yield ['/prefix?a=b'];
+        yield ['/prefix#a'];
+    }
+
+    public function testTrustedPrefixThatIsAPath()
+    {
+        Request::setTrustedProxies(['1.1.1.1'], Request::HEADER_X_FORWARDED_PREFIX);
+
+        $request = Request::create('http://example.com/method');
+        $request->server->set('REMOTE_ADDR', '1.1.1.1');
+        $request->headers->set('X-Forwarded-Prefix', '/my%20prefix/@v1:2/');
+
+        $this->assertSame('/my%20prefix/@v1:2', $request->getBaseUrl());
+        $this->assertSame('http://example.com/my%20prefix/@v1:2/method', $request->getUri());
+    }
+
     public function testTrustedPort()
     {
         Request::setTrustedProxies(['1.1.1.1'], -1);
@@ -2800,7 +3034,30 @@ b'])]
     public function testTrustedProxiesPrivateSubnets(string $key)
     {
         Request::setTrustedProxies([$key], Request::HEADER_X_FORWARDED_FOR);
-        $this->assertSame(IpUtils::PRIVATE_SUBNETS, Request::getTrustedProxies());
+        $this->assertSame(IpUtils::PRIVATE_RANGES, Request::getTrustedProxies());
+    }
+
+    public function testPrivateRangesDoNotTrustAddressesEmbeddingARemoteIpv4()
+    {
+        Request::setTrustedProxies(['private_ranges'], Request::HEADER_X_FORWARDED_FOR);
+
+        foreach (['::ffff:8.8.8.8', '::8.8.8.8', '2002:808:808::1', '2001:0:4136:e378:8000:63bf:3fff:fdd2', '64:ff9b::8.8.8.8'] as $remoteAddr) {
+            $request = Request::create('/');
+            $request->server->set('REMOTE_ADDR', $remoteAddr);
+            $request->headers->set('X-Forwarded-For', '1.2.3.4');
+
+            $this->assertFalse($request->isFromTrustedProxy(), $remoteAddr);
+            $this->assertSame($remoteAddr, $request->getClientIp());
+        }
+
+        foreach (['10.0.0.5', '::ffff:10.0.0.5', '::ffff:127.0.0.1', 'fd00::1'] as $remoteAddr) {
+            $request = Request::create('/');
+            $request->server->set('REMOTE_ADDR', $remoteAddr);
+            $request->headers->set('X-Forwarded-For', '1.2.3.4');
+
+            $this->assertTrue($request->isFromTrustedProxy(), $remoteAddr);
+            $this->assertSame('1.2.3.4', $request->getClientIp());
+        }
     }
 
     public function testTrustedValuesCache()
@@ -2915,6 +3172,13 @@ b'])]
             ['http>://example.com', 'Invalid URI: Scheme is malformed.'],
             ['0http://example.com', 'Invalid URI: Scheme is malformed.'],
             [':path', 'Invalid URI: Path is malformed.'],
+            ['http:example.com/path', 'Invalid URI: Host is missing.'],
+            ['http:/example.com/path', 'Invalid URI: Host is missing.'],
+            ['HTTPS:/example.com/path', 'Invalid URI: Host is missing.'],
+            ['http:@example.com/path', 'Invalid URI: Host is missing.'],
+            ['Https:example.com/path', 'Invalid URI: Host is missing.'],
+            ['http:', 'Invalid URI: Host is missing.'],
+            ['http:?foo=bar', 'Invalid URI: Host is missing.'],
         ];
     }
 
@@ -3050,6 +3314,12 @@ b'])]
         yield 'mixed case media types' => [
             'Text/HTML, Application/JSON',
             ['Text/HTML', 'Application/JSON'],
+        ];
+
+        // Quality zero means not acceptable
+        yield 'quality zero excluded' => [
+            'text/html;q=0, application/json, text/plain;q=0.000',
+            ['application/json'],
         ];
     }
 
@@ -3197,6 +3467,13 @@ b'])]
         yield 'rss/atom feeds' => [
             'application/atom+xml;q=0.9, application/rss+xml;q=0.8',
             'atom',
+            'html',
+        ];
+
+        // Quality zero means not acceptable
+        yield 'json with quality zero returns default' => [
+            'application/json;q=0',
+            'html',
             'html',
         ];
     }

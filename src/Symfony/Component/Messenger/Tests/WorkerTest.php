@@ -76,6 +76,8 @@ use Symfony\Component\Messenger\Stamp\SentStamp;
 use Symfony\Component\Messenger\Stamp\StampInterface;
 use Symfony\Component\Messenger\Stamp\TrustStamp;
 use Symfony\Component\Messenger\Tests\Fixtures\App\ConnectionStamp;
+use Symfony\Component\Messenger\Tests\Fixtures\App\ConnectStamp;
+use Symfony\Component\Messenger\Tests\Fixtures\App\FailingResetStamp;
 use Symfony\Component\Messenger\Tests\Fixtures\App\HandledByBusStamp;
 use Symfony\Component\Messenger\Tests\Fixtures\App\SeenByWorkerStamp;
 use Symfony\Component\Messenger\Tests\Fixtures\ChildDummyMessage;
@@ -83,7 +85,9 @@ use Symfony\Component\Messenger\Tests\Fixtures\DummyMessage;
 use Symfony\Component\Messenger\Tests\Fixtures\DummyMessageInterface;
 use Symfony\Component\Messenger\Tests\Fixtures\DummyReceiver;
 use Symfony\Component\Messenger\Tests\Fixtures\ResettableDummyReceiver;
+use Symfony\Component\Messenger\Tests\Fixtures\ThirdMessage;
 use Symfony\Component\Messenger\TraceableMessageBus;
+use Symfony\Component\Messenger\Transport\CloseableTransportInterface;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
@@ -349,6 +353,84 @@ class WorkerTest extends TestCase
         $this->assertSame(1, $receiver->getAcknowledgedEnvelopes()[0]->last(HandledStamp::class)?->getResult());
     }
 
+    public function testParallelExecutionSendsTheNextMessageToAnotherChildOnceTheMemoryLimitIsReached()
+    {
+        $receiver = new DummyReceiver([
+            [new Envelope(new DummyMessage('Hey'))],
+            [new Envelope(new DummyMessage('Bob'))],
+            [],
+        ]);
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+            if ($event->isWorkerIdle()) {
+                $event->getWorker()->stop();
+            }
+        });
+
+        $messageExecutionStrategy = new ParallelExecutionStrategy($this->console, 1, 1, 1);
+        $worker = new Worker(['transport' => $receiver], new MessageBus(), $dispatcher, null, null, new MockClock(), $messageExecutionStrategy);
+
+        $worker->run();
+        $messageExecutionStrategy->shutdown();
+
+        $this->assertSame(0, $receiver->getRejectCount());
+        $this->assertSame([1, 1], array_map(static fn (Envelope $envelope) => $envelope->last(HandledStamp::class)?->getResult(), $receiver->getAcknowledgedEnvelopes()));
+    }
+
+    public function testParallelExecutionSendsTheNextMessageToAnotherChildOnceTheResetOfServicesFails()
+    {
+        $receiver = new DummyReceiver([
+            [new Envelope(new DummyMessage('Hey'), [new FailingResetStamp()])],
+            [new Envelope(new DummyMessage('Bob'))],
+            [],
+        ]);
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+            if ($event->isWorkerIdle()) {
+                $event->getWorker()->stop();
+            }
+        });
+
+        $messageExecutionStrategy = new ParallelExecutionStrategy($this->console);
+        $worker = new Worker(['transport' => $receiver], new MessageBus(), $dispatcher, null, null, new MockClock(), $messageExecutionStrategy);
+
+        $worker->run();
+        $messageExecutionStrategy->shutdown();
+
+        $this->assertSame(0, $receiver->getRejectCount());
+        $this->assertSame([1, 1], array_map(static fn (Envelope $envelope) => $envelope->last(HandledStamp::class)?->getResult(), $receiver->getAcknowledgedEnvelopes()));
+    }
+
+    public function testParallelExecutionFailsTheMessagesOfAChildWhoseTaskFailed()
+    {
+        $receiver = new DummyReceiver([
+            [new Envelope(new DummyMessage('Hey'))],
+        ]);
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
+
+        $failure = null;
+        $dispatcher->addListener(WorkerMessageFailedEvent::class, static function (WorkerMessageFailedEvent $event) use (&$failure) {
+            $failure = $event->getThrowable();
+        });
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('error')->with('A parallel worker failed: {error}');
+
+        $messageExecutionStrategy = new ParallelExecutionStrategy(__DIR__.'/Fixtures/App/bin/missing', 1, 1, null, $logger);
+        $worker = new Worker(['transport' => $receiver], new MessageBus(), $dispatcher, null, null, new MockClock(), $messageExecutionStrategy);
+
+        $worker->run();
+        $messageExecutionStrategy->shutdown();
+
+        $this->assertSame(1, $receiver->getRejectCount());
+        $this->assertSame('The parallel worker stopped before returning a result.', $failure?->getMessage());
+        $this->assertStringContainsString('Unable to bootstrap the Messenger worker', $failure->getPrevious()?->getMessage());
+    }
+
     public function testParallelExecutionBatchesMessagesOnTheSameTask()
     {
         $receiver = new DummyReceiver([
@@ -605,6 +687,25 @@ class WorkerTest extends TestCase
         $envelope = $receiver->getAcknowledgedEnvelopes()[0];
         $this->assertContains(ConnectionStamp::class, $envelope->last(SeenByWorkerStamp::class)?->stampClasses ?? []);
         $this->assertSame($stamp, $envelope->last(ConnectionStamp::class));
+    }
+
+    public function testParallelExecutionDropsTheNonSendableStampsThatTheChildAdded()
+    {
+        $receiver = new DummyReceiver([
+            [new Envelope(new ThirdMessage(), [new ConnectStamp()])],
+        ]);
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
+
+        $messageExecutionStrategy = new ParallelExecutionStrategy($this->console);
+        $worker = new Worker(['transport' => $receiver], new MessageBus(), $dispatcher, null, null, new MockClock(), $messageExecutionStrategy);
+
+        $worker->run();
+        $messageExecutionStrategy->shutdown();
+
+        $this->assertSame(1, $receiver->getAcknowledgeCount());
+        $this->assertNull($receiver->getAcknowledgedEnvelopes()[0]->last(ConnectionStamp::class));
     }
 
     #[DataProvider('provideTrustStamps')]
@@ -1010,6 +1111,65 @@ class WorkerTest extends TestCase
         $worker->run(['sleep' => 1000000, 'time_limit' => 60]);
 
         $this->assertTrue($timeLimitLogged ?? false);
+    }
+
+    public function testWorkerClosesCloseableReceiversAfterItStopped()
+    {
+        $clock = new MockClock('2023-03-19 14:00:00+00:00');
+        $closeableReceiver = new DummyCloseableReceiver([[]]);
+        $receiver = new DummyReceiver([[]]);
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use ($clock) {
+            if ($event->isWorkerIdle()) {
+                $clock->sleep(70);
+            }
+        });
+        $dispatcher->addListener(WorkerStoppedEvent::class, static function () use ($closeableReceiver, &$closeCountWhenStopped) {
+            $closeCountWhenStopped = $closeableReceiver->closeCount;
+        });
+
+        $worker = new Worker(['closeable' => $closeableReceiver, 'other' => $receiver], new MessageBus(), $dispatcher, null, null, $clock);
+        $worker->run(['sleep' => 1000000, 'time_limit' => 60]);
+
+        $this->assertSame(0, $closeCountWhenStopped, 'Listeners of WorkerStoppedEvent can still use the receivers.');
+        $this->assertSame(1, $closeableReceiver->closeCount);
+    }
+
+    public function testWorkerClosesCloseableReceiversWhenItFails()
+    {
+        $closeableReceiver = new DummyCloseableReceiver([[]]);
+        $failingReceiver = $this->createStub(ReceiverInterface::class);
+        $failingReceiver->method('get')->willThrowException(new TransportException('Connection refused.'));
+
+        $worker = new Worker(['closeable' => $closeableReceiver, 'failing' => $failingReceiver], new MessageBus(), null, null, null, new MockClock());
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Connection refused.');
+
+        try {
+            $worker->run();
+        } finally {
+            $this->assertSame(1, $closeableReceiver->closeCount);
+        }
+    }
+
+    public function testFailingToCloseAReceiverIsLoggedAndDoesNotPreventClosingTheOthers()
+    {
+        $failingReceiver = new DummyCloseableReceiver([[new Envelope(new DummyMessage('Hey'))]], new TransportException('Connection lost.'));
+        $receiver = new DummyCloseableReceiver([[]]);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('warning')
+            ->with('Closing the transport "{transport}" failed: {error}', $this->callback(static fn (array $context) => 'failing' === $context['transport'] && 'Connection lost.' === $context['error']));
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
+
+        $worker = new Worker(['failing' => $failingReceiver, 'other' => $receiver], new MessageBus(), $dispatcher, $logger, null, new MockClock());
+        $worker->run();
+
+        $this->assertSame(1, $failingReceiver->closeCount);
+        $this->assertSame(1, $receiver->closeCount);
     }
 
     public function testWorkerReachesTheTimeLimitWhenOneMicrosecondRemains()
@@ -2775,7 +2935,7 @@ class WorkerTest extends TestCase
             [new Envelope($expectedMessages[0])],
         ]);
 
-        $handler = new DummyBatchHandler();
+        $handler = new DummyBatchHandler(idleTimeout: null);
 
         $middleware = new HandleMessageMiddleware(new HandlersLocator([
             DummyMessage::class => [new HandlerDescriptor($handler)],
@@ -3027,7 +3187,7 @@ class WorkerTest extends TestCase
         $worker->run();
         $worker->keepalive(2);
 
-        $this->assertSame([[$envelope], [$envelope, $envelope]], $keepalives);
+        $this->assertSame([[$envelope, $envelope], [$envelope, $envelope]], $keepalives);
         $this->assertSame([], $receiver->keepaliveEnvelopes);
         $this->assertSame(2, $receiver->getAcknowledgeCount());
     }
@@ -3170,7 +3330,7 @@ class WorkerTest extends TestCase
         $worker->run();
         $worker->keepalive(2);
 
-        $this->assertSame([[$envelope], [$envelope]], $keepalives);
+        $this->assertSame([[$envelope, $envelope], [$envelope]], $keepalives);
         $this->assertSame([], $receiver->keepaliveEnvelopes);
         $this->assertSame(1, $receiver->getAcknowledgeCount());
         $this->assertSame(1, $receiver->getRejectCount());
@@ -3341,27 +3501,106 @@ class WorkerTest extends TestCase
         $this->assertCount(0, $receiver->keepaliveEnvelopes);
     }
 
+    public function testKeepaliveIsSentForTheFetchedMessagesThatWaitForTheirTurn()
+    {
+        $first = new Envelope(new DummyMessage('Hey'));
+        $second = new Envelope(new DummyMessage('Bob'));
+        $receiver = new DummyKeepaliveReceiver([[$first, $second]]);
+
+        $keepalives = [];
+        $worker = null;
+        $handler = static function () use ($receiver, &$keepalives, &$worker) {
+            $worker->keepalive(2);
+            $keepalives[] = $receiver->keepaliveEnvelopes;
+            $receiver->keepaliveEnvelopes = [];
+        };
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
+            DummyMessage::class => [new HandlerDescriptor($handler)],
+        ]))]);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+            if ($event->isWorkerIdle()) {
+                $event->getWorker()->stop();
+            }
+        });
+
+        $worker = new Worker([$receiver], $bus, $dispatcher, null, null, new MockClock());
+        $worker->run(['fetch_size' => 2]);
+        $worker->keepalive(2);
+
+        $this->assertSame([[$first, $second], [$second]], $keepalives);
+        $this->assertSame([], $receiver->keepaliveEnvelopes);
+        $this->assertSame(2, $receiver->getAcknowledgeCount());
+    }
+
+    public function testKeepaliveIsNotSentForTheFetchedMessagesThatAStoppedWorkerLeaves()
+    {
+        $receiver = new DummyKeepaliveReceiver([[new Envelope(new DummyMessage('Hey')), new Envelope(new DummyMessage('Bob'))]]);
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
+            DummyMessage::class => [new HandlerDescriptor(static function () {})],
+        ]))]);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+            $event->getWorker()->stop();
+        });
+
+        $worker = new Worker([$receiver], $bus, $dispatcher, null, null, new MockClock());
+        $worker->run(['fetch_size' => 2]);
+        $worker->keepalive(2);
+
+        $this->assertSame([], $receiver->keepaliveEnvelopes);
+        $this->assertSame(1, $receiver->getAcknowledgeCount());
+    }
+
+    public function testKeepaliveIsNotSentForTheFetchedMessagesThatAFailedWorkerLeaves()
+    {
+        $receiver = new class([[new Envelope(new DummyMessage('Hey')), new Envelope(new DummyMessage('Bob'))]]) extends DummyKeepaliveReceiver {
+            public function ack(Envelope $envelope): void
+            {
+                throw new TransportException('Could not acknowledge the message.');
+            }
+        };
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
+            DummyMessage::class => [new HandlerDescriptor(static function () {})],
+        ]))]);
+
+        $worker = new Worker([$receiver], $bus, new EventDispatcher(), null, null, new MockClock());
+
+        try {
+            $worker->run(['fetch_size' => 2]);
+            $this->fail('The worker should fail when the message cannot be acknowledged.');
+        } catch (TransportException) {
+        }
+
+        $worker->keepalive(2);
+
+        $this->assertSame([], $receiver->keepaliveEnvelopes);
+    }
+
     public function testKeepaliveIsNotSentForAMessageThatIsNotHandled()
     {
         $receiver = new DummyKeepaliveReceiver([
-            [new Envelope(new DummyMessage('Hey')), new Envelope(new DummyMessage('Bob'))],
+            $envelopes = [new Envelope(new DummyMessage('Hey')), new Envelope(new DummyMessage('Bob'))],
         ]);
 
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->never())->method('dispatch');
 
         $dispatcher = new EventDispatcher();
-        $dispatcher->addListener(WorkerMessageReceivedEvent::class, function (WorkerMessageReceivedEvent $event) use ($receiver, &$worker) {
+        $dispatcher->addListener(WorkerMessageReceivedEvent::class, function (WorkerMessageReceivedEvent $event) use ($receiver, &$worker, &$envelopes) {
             $event->shouldHandle(false);
 
             $worker->keepalive(2);
-            $this->assertSame([$event->getEnvelope()], $receiver->keepaliveEnvelopes);
+            $this->assertSame($envelopes, $receiver->keepaliveEnvelopes);
+            $this->assertSame($envelopes[0], $event->getEnvelope());
+            array_shift($envelopes);
             $receiver->keepaliveEnvelopes = [];
         });
         $received = 0;
-        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use ($receiver, &$received) {
+        $dispatcher->addListener(WorkerRunningEvent::class, function (WorkerRunningEvent $event) use ($receiver, &$received, &$envelopes) {
             $event->getWorker()->keepalive(2);
-            $this->assertSame([], $receiver->keepaliveEnvelopes);
+            $this->assertSame($envelopes, $receiver->keepaliveEnvelopes);
+            $receiver->keepaliveEnvelopes = [];
 
             if (2 === ++$received) {
                 $event->getWorker()->stop();
@@ -3851,6 +4090,27 @@ class DummyKeepaliveReceiver extends DummyReceiver implements KeepaliveReceiverI
     public function keepalive(Envelope $envelope, ?int $seconds = null): void
     {
         $this->keepaliveEnvelopes[] = $envelope;
+    }
+}
+
+class DummyCloseableReceiver extends DummyReceiver implements CloseableTransportInterface
+{
+    public int $closeCount = 0;
+
+    public function __construct(
+        array $deliveriesOfEnvelopes,
+        private ?\Throwable $closeException = null,
+    ) {
+        parent::__construct($deliveriesOfEnvelopes);
+    }
+
+    public function close(): void
+    {
+        ++$this->closeCount;
+
+        if ($this->closeException) {
+            throw $this->closeException;
+        }
     }
 }
 

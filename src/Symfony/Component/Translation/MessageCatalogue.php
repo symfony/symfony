@@ -132,12 +132,24 @@ class MessageCatalogue implements MessageCatalogueInterface, MetadataAwareInterf
             throw new LogicException(\sprintf('Cannot add a catalogue for locale "%s" as the current locale for this catalogue is "%s".', $catalogue->getLocale(), $this->locale));
         }
 
-        foreach ($catalogue->all() as $domain => $messages) {
-            if ($intlMessages = $catalogue->all($domain.self::INTL_DOMAIN_SUFFIX)) {
-                $this->add($intlMessages, $domain.self::INTL_DOMAIN_SUFFIX);
-                $messages = array_diff_key($messages, $intlMessages);
+        if (self::class === static::class && self::class === $catalogue::class && $this !== $catalogue) {
+            foreach ($catalogue->getDomains() as $domain) {
+                $intlDomain = $domain.self::INTL_DOMAIN_SUFFIX;
+                $messages = str_ends_with($domain, self::INTL_DOMAIN_SUFFIX) ? [] : ($catalogue->messages[$domain] ?? []);
+                if ($intlMessages = $catalogue->messages[$intlDomain] ?? []) {
+                    $this->add($intlMessages, $intlDomain);
+                    $messages = array_diff_key($messages, $intlMessages);
+                }
+                $this->add($messages, $domain);
             }
-            $this->add($messages, $domain);
+        } else {
+            foreach ($catalogue->all() as $domain => $messages) {
+                if ($intlMessages = $catalogue->all($domain.self::INTL_DOMAIN_SUFFIX)) {
+                    $this->add($intlMessages, $domain.self::INTL_DOMAIN_SUFFIX);
+                    $messages = array_diff_key($messages, $intlMessages);
+                }
+                $this->add($messages, $domain);
+            }
         }
 
         foreach ($catalogue->getResources() as $resource) {
@@ -246,12 +258,12 @@ class MessageCatalogue implements MessageCatalogueInterface, MetadataAwareInterf
 
     public function getCatalogueMetadata(string $key = '', string $domain = 'messages'): mixed
     {
-        if (!$domain) {
+        if ('' === $domain) {
             return $this->catalogueMetadata;
         }
 
         if (isset($this->catalogueMetadata[$domain])) {
-            if (!$key) {
+            if ('' === $key) {
                 return $this->catalogueMetadata[$domain];
             }
 
@@ -270,9 +282,9 @@ class MessageCatalogue implements MessageCatalogueInterface, MetadataAwareInterf
 
     public function deleteCatalogueMetadata(string $key = '', string $domain = 'messages'): void
     {
-        if (!$domain) {
+        if ('' === $domain) {
             $this->catalogueMetadata = [];
-        } elseif (!$key) {
+        } elseif ('' === $key) {
             unset($this->catalogueMetadata[$domain]);
         } else {
             unset($this->catalogueMetadata[$domain][$key]);

@@ -18,6 +18,12 @@ use Doctrine\DBAL\Driver\Middleware;
 use Doctrine\DBAL\Driver\Middleware\AbstractDriverMiddleware;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
+use Doctrine\DBAL\Platforms\OraclePlatform;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Doctrine\DBAL\Platforms\SQLServerPlatform;
+use Doctrine\DBAL\Result;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -46,6 +52,137 @@ class DoctrineDbalAdapterTest extends AdapterTestCase
     public function createCachePool(int $defaultLifetime = 0): CacheItemPoolInterface
     {
         return new DoctrineDbalAdapter(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => self::$dbFile], $this->getDbalConfig()), '', $defaultLifetime);
+    }
+
+    public function testWalDsnUsesNormalSynchronousMode()
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sf_sqlite_cache');
+        $connection = null;
+        try {
+            $cache = new DoctrineDbalAdapter('sqlite://localhost/'.$file.'?wal=1');
+            $connection = (new \ReflectionProperty($cache, 'conn'))->getValue($cache);
+            $this->assertFalse($connection->isConnected());
+
+            $this->assertTrue($cache->save($cache->getItem('key')->set('value')));
+            $this->assertSame('wal', $connection->fetchOne('PRAGMA journal_mode'));
+            $this->assertSame(1, (int) $connection->fetchOne('PRAGMA synchronous'));
+
+            $cache->reset(true);
+            $this->assertTrue($cache->getItem('key')->isHit());
+            $this->assertSame(1, (int) $connection->fetchOne('PRAGMA synchronous'));
+        } finally {
+            $connection?->close();
+            @unlink($file);
+        }
+    }
+
+    public function testWalDsnConfiguresBeforeCreatingTheTable()
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sf_sqlite_cache');
+        $connection = null;
+        try {
+            $cache = new DoctrineDbalAdapter('sqlite://localhost/'.$file.'?wal=1');
+            $cache->getItem('missing');
+            $cache->reset(true);
+            $cache->createTable();
+            $connection = (new \ReflectionProperty($cache, 'conn'))->getValue($cache);
+
+            $this->assertSame('wal', $connection->fetchOne('PRAGMA journal_mode'));
+            $this->assertSame(1, (int) $connection->fetchOne('PRAGMA synchronous'));
+        } finally {
+            $connection?->close();
+            @unlink($file);
+        }
+    }
+
+    public function testWalDsnConfiguresBeforeClearingAfterReset()
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sf_sqlite_cache');
+        $connection = null;
+        try {
+            $cache = new DoctrineDbalAdapter('sqlite://localhost/'.$file.'?wal=1', 'ns');
+            $this->assertTrue($cache->save($cache->getItem('key')->set('value')));
+            $connection = (new \ReflectionProperty($cache, 'conn'))->getValue($cache);
+
+            $cache->reset(true);
+            $this->assertTrue($cache->clear());
+            $this->assertSame(1, (int) $connection->fetchOne('PRAGMA synchronous'));
+        } finally {
+            $connection?->close();
+            @unlink($file);
+        }
+    }
+
+    #[RequiresPhpExtension('sqlite3')]
+    public function testWalDsnWithNativeSqliteDriver()
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sf_sqlite_cache');
+        $connection = null;
+        try {
+            $cache = new DoctrineDbalAdapter('sqlite://localhost/'.$file.'?driver=sqlite3&wal=1');
+            $connection = (new \ReflectionProperty($cache, 'conn'))->getValue($cache);
+
+            $this->assertTrue($cache->save($cache->getItem('key')->set('value')));
+            $this->assertSame('wal', $connection->fetchOne('PRAGMA journal_mode'));
+            $this->assertSame(1, (int) $connection->fetchOne('PRAGMA synchronous'));
+        } finally {
+            $connection?->close();
+            @unlink($file);
+        }
+    }
+
+    public function testInvalidWalDsnOptionIsRejected()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('wal');
+
+        new DoctrineDbalAdapter('sqlite://localhost/:memory:?wal=maybe');
+    }
+
+    public function testWalCannotBeEnabledForAnInMemoryDatabase()
+    {
+        $cache = new DoctrineDbalAdapter('sqlite://localhost/:memory:?wal=1');
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('WAL');
+
+        (new \ReflectionMethod($cache, 'getConnection'))->invoke($cache);
+    }
+
+    public function testWalOffKeepsTheDefaultJournalMode()
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sf_sqlite_cache');
+        $connection = null;
+        try {
+            $baseline = new \PDO('sqlite:'.$file);
+            $expectedSynchronous = (int) $baseline->query('PRAGMA synchronous')->fetchColumn();
+            unset($baseline);
+
+            $cache = new DoctrineDbalAdapter('sqlite://localhost/'.$file.'?wal=0');
+            $connection = (new \ReflectionProperty($cache, 'conn'))->getValue($cache);
+            $this->assertTrue($cache->save($cache->getItem('key')->set('value')));
+            $this->assertSame('delete', $connection->fetchOne('PRAGMA journal_mode'));
+            $this->assertSame($expectedSynchronous, (int) $connection->fetchOne('PRAGMA synchronous'));
+        } finally {
+            $connection?->close();
+            @unlink($file);
+        }
+    }
+
+    public function testProvidedConnectionKeepsItsSynchronousMode()
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sf_sqlite_cache');
+        $connection = null;
+        try {
+            $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $file], $this->getDbalConfig());
+            $connection->executeStatement('PRAGMA journal_mode=WAL');
+            $connection->executeStatement('PRAGMA synchronous=FULL');
+            $cache = new DoctrineDbalAdapter($connection);
+            $this->assertTrue($cache->save($cache->getItem('key')->set('value')));
+            $this->assertSame(2, (int) $connection->fetchOne('PRAGMA synchronous'));
+        } finally {
+            $connection?->close();
+            @unlink($file);
+        }
     }
 
     public function testConfigureSchemaDecoratedDbalDriver()
@@ -120,6 +257,36 @@ class DoctrineDbalAdapterTest extends AdapterTestCase
         $this->assertSame([], $table->getColumns(), 'The table was not overwritten');
     }
 
+    /**
+     * @param class-string<AbstractPlatform> $platform
+     */
+    #[DataProvider('provideLifetimeAndTimeColumns')]
+    public function testCreateTableUses64BitLifetimeAndTimeColumns(string $platform, string $columns)
+    {
+        $queries = [];
+        $conn = $this->createStub(Connection::class);
+        $conn->method('getDatabasePlatform')->willReturn(new $platform());
+        $conn->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$queries) {
+            $queries[] = $sql;
+
+            return 0;
+        });
+
+        (new DoctrineDbalAdapter($conn))->createTable();
+
+        $this->assertCount(1, $queries);
+        $this->assertStringContainsString($columns, $queries[0]);
+    }
+
+    public static function provideLifetimeAndTimeColumns(): iterable
+    {
+        yield 'MySQL' => [MySQLPlatform::class, 'item_lifetime BIGINT UNSIGNED DEFAULT NULL, item_time BIGINT UNSIGNED NOT NULL'];
+        yield 'PostgreSQL' => [PostgreSQLPlatform::class, 'item_lifetime BIGINT DEFAULT NULL, item_time BIGINT NOT NULL'];
+        yield 'SQL Server' => [SQLServerPlatform::class, 'item_lifetime BIGINT, item_time BIGINT NOT NULL'];
+        yield 'Oracle' => [OraclePlatform::class, 'item_lifetime NUMBER(20) DEFAULT NULL NULL, item_time NUMBER(20) NOT NULL'];
+        yield 'SQLite' => [SQLitePlatform::class, 'item_lifetime BIGINT UNSIGNED DEFAULT NULL, item_time BIGINT UNSIGNED NOT NULL'];
+    }
+
     #[DataProvider('provideDsnWithSQLite')]
     public function testDsnWithSQLite(string $dsn, ?string $file = null)
     {
@@ -161,6 +328,63 @@ class DoctrineDbalAdapterTest extends AdapterTestCase
         } finally {
             $pdo = new \PDO('pgsql:host='.$host.';user=postgres;password=password');
             $pdo->exec('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
+    public function testLifetimeEndingAfter2038WithPostgreSQL()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $pdo = new \PDO('pgsql:host='.$host.';user=postgres;password=password');
+
+        try {
+            $pool = new DoctrineDbalAdapter('pgsql://postgres:password@'.$host);
+            $pool->save($pool->getItem('long')->set('value')->expiresAfter(86400 * 365 * 20));
+            $pool->save($pool->getItem('short')->set('value')->expiresAfter(1));
+
+            sleep(2);
+
+            $this->assertTrue($pool->getItem('long')->isHit());
+            $this->assertTrue($pool->hasItem('long'));
+            $this->assertTrue($pool->prune());
+            $this->assertSame(1, (int) $pdo->query('SELECT COUNT(*) FROM cache_items')->fetchColumn());
+        } finally {
+            $pdo->exec('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    public function testLifetimeIsNotAddedToTimeOnPostgreSQL()
+    {
+        $queries = [];
+        $result = $this->createStub(Result::class);
+        $result->method('iterateNumeric')->willReturn(new \ArrayIterator([['key', null]]));
+
+        $conn = $this->createStub(Connection::class);
+        $conn->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
+        $conn->method('executeQuery')->willReturnCallback(static function (string $sql) use (&$queries, $result) {
+            $queries[] = $sql;
+
+            return $result;
+        });
+        $conn->method('executeStatement')->willReturnCallback(static function (string $sql) use (&$queries) {
+            $queries[] = $sql;
+
+            return 1;
+        });
+
+        $pool = new DoctrineDbalAdapter($conn);
+
+        $this->assertFalse($pool->hasItem('key'));
+        $this->assertFalse($pool->getItem('key')->isHit());
+        $this->assertTrue($pool->prune());
+
+        $this->assertCount(4, $queries);
+        foreach ($queries as $query) {
+            $this->assertStringNotContainsString('item_lifetime + item_time', $query);
         }
     }
 

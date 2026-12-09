@@ -95,6 +95,34 @@ class ProcessTest extends TestCase
         $this->assertEquals(\E_USER_NOTICE, $actualError['type']);
     }
 
+    public function testPipesWithHighFileDescriptors()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR || \PHP_VERSION_ID < 80600 || !class_exists(\Io\Poll\Context::class)) {
+            $this->markTestSkipped('Native polling on Unix requires PHP 8.6 or later.');
+        }
+
+        $files = [];
+        try {
+            for ($i = 0; $i < 1100; ++$i) {
+                if (false === $file = @fopen('/dev/null', 'r')) {
+                    $this->markTestSkipped('The open file limit is too low to allocate high file descriptors.');
+                }
+                $files[] = $file;
+            }
+
+            $input = str_repeat('hello', 30000);
+            $process = new Process([self::$phpBin, '-r', 'stream_copy_to_stream(STDIN, STDOUT); fwrite(STDERR, str_repeat("e", 131072));'], null, null, $input, 3);
+
+            $this->assertSame(0, $process->run());
+            $this->assertSame($input, $process->getOutput());
+            $this->assertSame(str_repeat('e', 131072), $process->getErrorOutput());
+        } finally {
+            foreach ($files as $file) {
+                fclose($file);
+            }
+        }
+    }
+
     public function testNegativeTimeoutFromConstructor()
     {
         $this->expectException(InvalidArgumentException::class);
@@ -780,6 +808,44 @@ class ProcessTest extends TestCase
         $process->setIdleTimeout(1);
     }
 
+    public function testStandardInputIsTheNullDeviceWithoutInput()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('/dev/null does not exist on Windows.');
+        }
+
+        $code = '$s = fstat(STDIN); echo 0020000 === ($s["mode"] & 0170000) && $s["rdev"] === stat("/dev/null")["rdev"] ? "null device" : "not the null device";';
+
+        $process = $this->getProcessForCode($code);
+        $process->run();
+        $this->assertSame('null device', $process->getOutput());
+
+        $process->setInput('');
+        $process->run();
+        $this->assertSame('not the null device', $process->getOutput());
+    }
+
+    public function testStandardInputIsTheNullDeviceWithoutInputWhileOutputIsDisabled()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('/dev/null does not exist on Windows.');
+        }
+
+        $process = $this->getProcessForCode('$s = fstat(STDIN); exit(0020000 === ($s["mode"] & 0170000) && $s["rdev"] === stat("/dev/null")["rdev"] ? 0 : 1);');
+        $process->disableOutput();
+
+        $this->assertSame(0, $process->run());
+    }
+
+    public function testStandardInputIsEmptyWithoutInput()
+    {
+        $process = $this->getProcessForCode('echo json_encode(stream_get_contents(STDIN));');
+        $process->run();
+
+        $this->assertSame(0, $process->getExitCode());
+        $this->assertSame('""', $process->getOutput());
+    }
+
     public function testExitCodeTextIsNullWhenExitCodeIsNull()
     {
         $process = $this->getProcess('');
@@ -1311,6 +1377,22 @@ class ProcessTest extends TestCase
         $this->assertFalse($p->isOutputDisabled());
     }
 
+    public function testDisableOutputWithOpenBasedir()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('Windows opens the null device as a file, which open_basedir restricts.');
+        }
+
+        if (\ini_get('open_basedir')) {
+            $this->markTestSkipped('Cannot test when open_basedir is set');
+        }
+
+        $process = new Process([\PHP_BINARY, '-d', 'open_basedir='.\dirname(__DIR__), __DIR__.'/Fixtures/disabled_output_open_basedir.php']);
+        $process->run();
+
+        $this->assertSame('0', $process->getOutput(), $process->getErrorOutput());
+    }
+
     public function testDisableOutputWhileRunningThrowsException()
     {
         $p = $this->getProcessForCode('sleep(39);');
@@ -1638,6 +1720,26 @@ class ProcessTest extends TestCase
             [$process::ERR, '456'],
         ];
         $this->assertSame($expectedOutput, $output);
+    }
+
+    public function testIteratorOutputComesInBoundedPiecesWhenWrittenFasterThanRead()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('Output files are polled on Windows, so the size of a piece depends on the time between two polls.');
+        }
+
+        $process = $this->getProcessForCode('echo str_repeat("*", 8 << 20);');
+        $process->start();
+
+        $total = $max = 0;
+        foreach ($process as $data) {
+            $total += \strlen($data);
+            $max = max($max, \strlen($data));
+        }
+
+        $this->assertSame(8 << 20, $total);
+        // a piece stops growing once it reaches 1 MiB, the read that crosses that size can add up to one chunk
+        $this->assertLessThan((1 << 20) + PipesInterface::CHUNK_SIZE, $max);
     }
 
     public function testNonBlockingNorClearingIteratorOutput()

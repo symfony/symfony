@@ -1056,6 +1056,30 @@ class CollectionTypeTest extends BaseTypeTestCase
         $form->setData([new Product(1, 'Tea'), new Product(2, 'Coffee'), new Product(1, 'Milk')]);
     }
 
+    public function testBlockPrefixesOfEntriesAddedOnSubmit()
+    {
+        $form = $this->factory->createNamed('fields', static::TESTED_TYPE, [''], [
+            'allow_add' => true,
+            'prototype_options' => ['block_prefix' => 'field'],
+        ]);
+        $form->submit(['', '']);
+        $collectionView = $form->createView();
+
+        $this->assertSame(['form', 'collection_entry', 'text', '_fields_entry'], $collectionView[0]->vars['block_prefixes']);
+        $this->assertSame(['form', 'collection_entry', 'text', 'field', '_fields_entry'], $collectionView[1]->vars['block_prefixes']);
+
+        $form = $this->factory->createNamed('fields', static::TESTED_TYPE, [''], [
+            'allow_add' => true,
+            'entry_options' => ['block_prefix' => 'field'],
+            'prototype_options' => ['block_prefix' => null],
+        ]);
+        $form->submit(['', '']);
+        $collectionView = $form->createView();
+
+        $this->assertSame(['form', 'collection_entry', 'text', 'field', '_fields_entry'], $collectionView[0]->vars['block_prefixes']);
+        $this->assertSame(['form', 'collection_entry', 'text', '_fields_entry'], $collectionView[1]->vars['block_prefixes']);
+    }
+
     public function testSubmitNull($expected = null, $norm = null, $view = null)
     {
         parent::testSubmitNull([], [], []);

@@ -27,6 +27,12 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\Routing\Generator\UrlGenerator;
+use Symfony\Component\Routing\Matcher\UrlMatcher;
+use Symfony\Component\Routing\Matcher\UrlMatcherInterface;
+use Symfony\Component\Routing\RequestContext;
+use Symfony\Component\Routing\Route;
+use Symfony\Component\Routing\RouteCollection;
 use Symfony\Component\Security\Core\Authentication\AuthenticationTrustResolver;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
@@ -163,6 +169,41 @@ class SecurityDataCollectorTest extends TestCase
         $this->assertNull($collector->getFirewall());
     }
 
+    public function testCollectDoesNotTriggerLazyFirewallOnStatelessRequest()
+    {
+        $cases = [
+            'stateless request, lazy firewall not triggered' => [true, false, true, false, false],
+            'stateless request, firewall already run' => [true, false, true, true, true],
+            'stateless request, stateless firewall' => [true, true, true, false, true],
+            'stateless request, security disabled' => [true, false, false, false, true],
+            'stateful request, lazy firewall not triggered' => [false, false, true, false, true],
+        ];
+
+        foreach ($cases as $case => [$stateless, $statelessFirewall, $securityEnabled, $firewallRun, $expectedInitialized]) {
+            $initialized = false;
+            $tokenStorage = new TokenStorage();
+            $tokenStorage->setInitializer(static function () use (&$initialized) {
+                $initialized = true;
+            });
+
+            $request = new Request();
+            $request->attributes->set('_stateless', $stateless);
+            if ($firewallRun) {
+                $request->attributes->set('_security_firewall_run', '_security_main');
+            }
+
+            $firewallMap = $this->createStub(FirewallMap::class);
+            $firewallMap->method('getFirewallConfig')->willReturn(new FirewallConfig('main', 'security.user_checker.main', null, $securityEnabled, $statelessFirewall));
+
+            $collector = new SecurityDataCollector($tokenStorage, null, null, null, $firewallMap, null);
+            $collector->collect($request, new Response());
+
+            $this->assertTrue($collector->isEnabled(), $case);
+            $this->assertFalse($collector->isAuthenticated(), $case);
+            $this->assertSame($expectedInitialized, $initialized, $case);
+        }
+    }
+
     #[DataProvider('provideRoles')]
     public function testCollectAuthenticationTokenAndRoles(array $roles, array $normalizedRoles, array $inheritedRoles)
     {
@@ -252,6 +293,243 @@ class SecurityDataCollectorTest extends TestCase
         $collector->collect($request, new Response());
 
         $this->assertSame('/switch-user?_switch_user=_exit&_csrf_token=T0K3N&_target_path=%2Fprofile', $collector->getImpersonationExitPath());
+    }
+
+    #[DataProvider('provideLogoutRouteMethods')]
+    public function testCollectLogoutFormOnlyWhenTheLogoutRouteRejectsGet(string $logoutPath, array $methods, bool $expectsForm)
+    {
+        $routes = new RouteCollection();
+        $routes->add('app_logout', (new Route('/logout'))->setMethods($methods));
+        $context = (new RequestContext())->setMethod('POST');
+
+        [$collector, $request] = $this->createLogoutCollector($logoutPath, $routes, $context);
+        $collector->collect($request, new Response());
+
+        $this->assertSame('/logout?_csrf_token=T0K3N', $collector->getLogoutUrl());
+        $this->assertSame($expectsForm ? ['action' => '/logout', 'fields' => ['_csrf_token' => 'T0K3N'], 'csrf_field' => '_csrf_token', 'csrf_field_attr' => ['data-controller' => 'csrf-protection']] : null, $collector->getLogoutForm());
+        $this->assertSame('POST', $context->getMethod());
+
+        $collector->lateCollect();
+        $collector = unserialize(serialize($collector));
+
+        if ($expectsForm) {
+            $this->assertSame(['action' => '/logout', 'fields' => ['_csrf_token' => 'T0K3N'], 'csrf_field' => '_csrf_token', 'csrf_field_attr' => ['data-controller' => 'csrf-protection']], $collector->getLogoutForm());
+        } else {
+            $this->assertNull($collector->getLogoutForm());
+        }
+    }
+
+    public static function provideLogoutRouteMethods(): iterable
+    {
+        foreach (['route name' => 'app_logout', 'path' => '/logout'] as $type => $logoutPath) {
+            yield "GET only, $type" => [$logoutPath, ['GET'], false];
+            yield "POST only, $type" => [$logoutPath, ['POST'], true];
+            yield "any method, $type" => [$logoutPath, [], false];
+            yield "GET and POST, $type" => [$logoutPath, ['GET', 'POST'], false];
+            yield "POST and DELETE, $type" => [$logoutPath, ['POST', 'DELETE'], true];
+            yield "DELETE only, $type" => [$logoutPath, ['DELETE'], false];
+            yield "HEAD only, $type" => [$logoutPath, ['HEAD'], false];
+        }
+    }
+
+    public function testCollectLogoutFormStripsTheBaseUrl()
+    {
+        $routes = new RouteCollection();
+        $routes->add('app_logout', (new Route('/logout'))->setMethods(['POST']));
+        $context = new RequestContext('/index.php');
+
+        [$collector, $request] = $this->createLogoutCollector('app_logout', $routes, $context);
+        $collector->collect($request, new Response());
+
+        $this->assertSame('/index.php/logout', $collector->getLogoutForm()['action']);
+    }
+
+    public function testCollectNoLogoutFormWithoutUrlMatcher()
+    {
+        $routes = new RouteCollection();
+        $routes->add('app_logout', (new Route('/logout'))->setMethods(['POST']));
+
+        [$collector, $request] = $this->createLogoutCollector('app_logout', $routes, new RequestContext(), false);
+        $collector->collect($request, new Response());
+
+        $this->assertSame('/logout?_csrf_token=T0K3N', $collector->getLogoutUrl());
+        $this->assertNull($collector->getLogoutForm());
+    }
+
+    public function testCollectNoLogoutFormWhenNoRouteMatchesTheLogoutPath()
+    {
+        [$collector, $request] = $this->createLogoutCollector('/logout', new RouteCollection(), new RequestContext());
+        $collector->collect($request, new Response());
+
+        $this->assertSame('/logout?_csrf_token=T0K3N', $collector->getLogoutUrl());
+        $this->assertNull($collector->getLogoutForm());
+    }
+
+    public function testCollectLogoutFormWhenOnlyAPostRequestMatchesTheConditionOfTheLogoutRoute()
+    {
+        $routes = new RouteCollection();
+        $routes->add('app_logout', (new Route('/logout'))->setCondition("request.isMethod('POST')"));
+
+        [$collector, $request] = $this->createLogoutCollector('app_logout', $routes, new RequestContext());
+        $collector->collect($request, new Response());
+
+        $this->assertSame('/logout', $collector->getLogoutForm()['action']);
+    }
+
+    public function testCollectNoLogoutFormWhenTheGetOnlyLogoutRouteIsOnAnotherHost()
+    {
+        $routes = new RouteCollection();
+        $routes->add('app_logout', (new Route('/logout'))->setHost('auth.example.com')->setMethods(['GET']));
+        $routes->add('app_other', (new Route('/logout'))->setHost('app.example.com')->setMethods(['POST']));
+
+        [$collector, $request] = $this->createLogoutCollector('app_logout', $routes, (new RequestContext())->setHost('app.example.com'));
+        $collector->collect($request, new Response());
+
+        $this->assertSame('//auth.example.com/logout?_csrf_token=T0K3N', $collector->getLogoutUrl());
+        $this->assertNull($collector->getLogoutForm());
+    }
+
+    public function testCollectLogoutFormWhenThePostOnlyLogoutRouteIsOnAnotherHost()
+    {
+        $routes = new RouteCollection();
+        $routes->add('app_logout', (new Route('/logout'))->setHost('auth.example.com')->setMethods(['POST']));
+        $routes->add('app_other', (new Route('/logout'))->setHost('app.example.com')->setMethods(['GET']));
+
+        [$collector, $request] = $this->createLogoutCollector('app_logout', $routes, (new RequestContext())->setHost('app.example.com'));
+        $collector->collect($request, new Response());
+
+        $this->assertSame('//auth.example.com/logout', $collector->getLogoutForm()['action']);
+    }
+
+    public function testCollectLogoutFormWhenThePostOnlyLogoutRouteRequiresAnotherScheme()
+    {
+        $routes = new RouteCollection();
+        $routes->add('app_logout', (new Route('/logout'))->setSchemes(['https'])->setMethods(['POST']));
+
+        [$collector, $request] = $this->createLogoutCollector('app_logout', $routes, (new RequestContext())->setHost('app.example.com'));
+        $collector->collect($request, new Response());
+
+        $this->assertSame('https://app.example.com/logout', $collector->getLogoutForm()['action']);
+    }
+
+    public function testCollectNoLogoutFormWhenTheLogoutPathIsNotUnderTheBaseUrl()
+    {
+        $routes = new RouteCollection();
+        $routes->add('app_logout', (new Route('/logout'))->setMethods(['POST']));
+        $context = new RequestContext('/app');
+
+        [$collector, $request] = $this->createLogoutCollector('/abc/logout', $routes, $context);
+        $collector->collect($request, new Response());
+
+        $this->assertSame('/abc/logout?_csrf_token=T0K3N', $collector->getLogoutUrl());
+        $this->assertNull($collector->getLogoutForm());
+    }
+
+    public function testCollectLogoutFormWithCustomCsrfFieldAttributes()
+    {
+        $routes = new RouteCollection();
+        $routes->add('app_logout', (new Route('/logout'))->setMethods(['POST']));
+
+        [$collector, $request] = $this->createLogoutCollector('app_logout', $routes, new RequestContext(), true, ['data-csrf' => 'on']);
+        $collector->collect($request, new Response());
+
+        $this->assertSame(['data-csrf' => 'on'], $collector->getLogoutForm()['csrf_field_attr']);
+    }
+
+    public function testCollectLogoutFormWithoutCsrfProtection()
+    {
+        $routes = new RouteCollection();
+        $routes->add('app_logout', (new Route('/logout'))->setMethods(['POST']));
+
+        $tokenStorage = new TokenStorage();
+        $tokenStorage->setToken(new UsernamePasswordToken(new InMemoryUser('hhamon', 'P4$$w0rD', ['ROLE_USER']), 'main', ['ROLE_USER']));
+        $context = new RequestContext();
+        $logoutUrlGenerator = new LogoutUrlGenerator(null, new UrlGenerator($routes, $context), $tokenStorage);
+        $logoutUrlGenerator->registerListener('main', 'app_logout', null, null);
+
+        $collector = new SecurityDataCollector($tokenStorage, null, $logoutUrlGenerator, null, null, null, null, new MermaidDumper(), new UrlMatcher($routes, $context), ['data-controller' => 'csrf-protection']);
+        $collector->collect(new Request(), new Response());
+
+        $this->assertSame(['action' => '/logout', 'fields' => [], 'csrf_field' => null, 'csrf_field_attr' => []], $collector->getLogoutForm());
+    }
+
+    public function testCollectRestoresTheRequestContextWhenTheUrlMatcherFails()
+    {
+        $routes = new RouteCollection();
+        $routes->add('app_logout', (new Route('/logout'))->setMethods(['POST']));
+        $context = new RequestContext();
+
+        $calls = [];
+        $urlMatcher = $this->createMock(UrlMatcherInterface::class);
+        $urlMatcher->method('getContext')->willReturn($context);
+        $urlMatcher->expects($this->exactly(2))->method('setContext')->willReturnCallback(static function (RequestContext $c) use ($context, &$calls) {
+            $calls[] = $c === $context ? 'original' : $c->getMethod().' '.$c->getPathInfo();
+        });
+        $urlMatcher->method('match')->willThrowException(new \RuntimeException('Condition failed.'));
+
+        [$collector, $request] = $this->createLogoutCollector('app_logout', $routes, $context, true, ['data-controller' => 'csrf-protection'], $urlMatcher);
+        $collector->collect($request, new Response());
+
+        $this->assertSame(['GET /logout', 'original'], $calls);
+        $this->assertSame('/logout?_csrf_token=T0K3N', $collector->getLogoutUrl());
+        $this->assertNull($collector->getLogoutForm());
+    }
+
+    public function testGetLogoutFormFromAProfileWithoutIt()
+    {
+        $collector = new SecurityDataCollector();
+        $collector->__unserialize(['data' => []]);
+
+        $this->assertNull($collector->getLogoutForm());
+        $this->assertNull($collector->getImpersonationExitForm());
+    }
+
+    #[DataProvider('provideImpersonationExitRouteMethods')]
+    public function testCollectImpersonationExitFormOnlyWhenTheSwitchUserRouteRejectsGet(array $methods, bool $expectsForm)
+    {
+        $adminToken = new UsernamePasswordToken(new InMemoryUser('yceruto', 'P4$$w0rD', ['ROLE_ADMIN']), 'provider', ['ROLE_ADMIN']);
+
+        $tokenStorage = new TokenStorage();
+        $tokenStorage->setToken(new SwitchUserToken(new InMemoryUser('hhamon', 'P4$$w0rD', ['ROLE_USER']), 'provider', ['ROLE_USER'], $adminToken));
+
+        $switchUser = [
+            'parameter' => '_switch_user',
+            'path' => 'app_switch_user',
+            'enable_csrf' => true,
+            'csrf_parameter' => '_csrf_token',
+            'csrf_token_id' => 'switch_user',
+        ];
+
+        $firewallMap = $this->createStub(FirewallMap::class);
+        $firewallMap->method('getFirewallConfig')->willReturn(new FirewallConfig('dummy', 'security.user_checker.dummy', null, true, false, null, null, null, null, null, [], $switchUser));
+
+        $request = Request::create('/profile');
+        $requestStack = new RequestStack();
+        $requestStack->push($request);
+
+        $csrfTokenManager = $this->createStub(CsrfTokenManagerInterface::class);
+        $csrfTokenManager->method('getToken')->willReturn(new CsrfToken('switch_user', 'T0K3N'));
+
+        $routes = new RouteCollection();
+        $routes->add('app_switch_user', (new Route('/switch-user'))->setMethods($methods));
+        $context = new RequestContext();
+
+        $impersonateUrlGenerator = new ImpersonateUrlGenerator($requestStack, $firewallMap, $tokenStorage, new UrlGenerator($routes, $context), $csrfTokenManager);
+
+        $collector = new SecurityDataCollector($tokenStorage, null, null, null, $firewallMap, null, $impersonateUrlGenerator, new MermaidDumper(), new UrlMatcher($routes, $context), ['data-controller' => 'csrf-protection']);
+        $collector->collect($request, new Response());
+
+        $this->assertSame('/switch-user?_switch_user=_exit&_csrf_token=T0K3N&_target_path=%2Fprofile', $collector->getImpersonationExitPath());
+        $this->assertSame($expectsForm ? ['action' => '/switch-user', 'fields' => ['_switch_user' => '_exit', '_csrf_token' => 'T0K3N', '_target_path' => '/profile'], 'csrf_field' => '_csrf_token', 'csrf_field_attr' => ['data-controller' => 'csrf-protection']] : null, $collector->getImpersonationExitForm());
+    }
+
+    public static function provideImpersonationExitRouteMethods(): iterable
+    {
+        yield 'GET only' => [['GET'], false];
+        yield 'POST only' => [['POST'], true];
+        yield 'any method' => [[], false];
+        yield 'GET and POST' => [['GET', 'POST'], false];
+        yield 'DELETE only' => [['DELETE'], false];
     }
 
     public function testGetFirewall()
@@ -625,6 +903,30 @@ class SecurityDataCollectorTest extends TestCase
                 ['ROLE_USER', 'ROLE_ALLOWED_TO_SWITCH'],
             ],
         ];
+    }
+
+    /**
+     * @return array{0: SecurityDataCollector, 1: Request}
+     */
+    private function createLogoutCollector(string $logoutPath, RouteCollection $routes, RequestContext $context, bool $withUrlMatcher = true, array $csrfFieldAttr = ['data-controller' => 'csrf-protection'], ?UrlMatcherInterface $urlMatcher = null): array
+    {
+        $tokenStorage = new TokenStorage();
+        $tokenStorage->setToken(new UsernamePasswordToken(new InMemoryUser('hhamon', 'P4$$w0rD', ['ROLE_USER']), 'main', ['ROLE_USER']));
+
+        $request = Request::create('/profile');
+        $request->setMethod($context->getMethod());
+        $requestStack = new RequestStack();
+        $requestStack->push($request);
+
+        $csrfTokenManager = $this->createStub(CsrfTokenManagerInterface::class);
+        $csrfTokenManager->method('getToken')->willReturn(new CsrfToken('logout', 'T0K3N'));
+
+        $logoutUrlGenerator = new LogoutUrlGenerator($requestStack, new UrlGenerator($routes, $context), $tokenStorage);
+        $logoutUrlGenerator->registerListener('main', $logoutPath, 'logout', '_csrf_token', $csrfTokenManager);
+
+        $collector = new SecurityDataCollector($tokenStorage, null, $logoutUrlGenerator, null, null, null, null, new MermaidDumper(), $withUrlMatcher ? $urlMatcher ?? new UrlMatcher($routes, $context) : null, $csrfFieldAttr);
+
+        return [$collector, $request];
     }
 
     private function getRoleHierarchy()

@@ -11,12 +11,17 @@
 
 namespace Symfony\Component\ObjectMapper\Tests;
 
+use Doctrine\Persistence\Proxy;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
+use Symfony\Bridge\PhpUnit\ClassExistsMock;
+use Symfony\Component\ObjectMapper\Attribute\Map;
 use Symfony\Component\ObjectMapper\Condition\ClassRule;
 use Symfony\Component\ObjectMapper\Condition\ClassRuleList;
 use Symfony\Component\ObjectMapper\Exception\InvalidArgumentException;
+use Symfony\Component\ObjectMapper\Exception\LogicException;
 use Symfony\Component\ObjectMapper\Exception\MappingException;
 use Symfony\Component\ObjectMapper\Exception\MappingTransformException;
 use Symfony\Component\ObjectMapper\Exception\NoSuchCallableException;
@@ -28,6 +33,23 @@ use Symfony\Component\ObjectMapper\Metadata\ReverseClassObjectMapperMetadataFact
 use Symfony\Component\ObjectMapper\ObjectMapper;
 use Symfony\Component\ObjectMapper\ObjectMapperInterface;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\A;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\AbstractTarget\AmbiguousVehicleSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\AbstractTarget\Car;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\AbstractTarget\CarFromRecord;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\AbstractTarget\Drivable;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\AbstractTarget\ElectricTruckRecord;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\AbstractTarget\FleetVehicleSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\AbstractTarget\LabeledTruckFromRecord;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\AbstractTarget\LorryFromRecord;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\AbstractTarget\NamedTruckFromRecord;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\AbstractTarget\Truck;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\AbstractTarget\TruckFromRecord;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\AbstractTarget\TruckRecord;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\AbstractTarget\UnmappedVehicleSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\AbstractTarget\Vehicle;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\AbstractTarget\VehicleRecord;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\AbstractTarget\VehicleSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\AbstractTarget\VehicleSummary;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\B;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Bundle\NestedEntity;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Bundle\NestedEntityResource;
@@ -57,6 +79,9 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\ExtensibleTargetChild
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\ExtensibleTargetParent;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Invoice;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\InvoiceView;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Parcel;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\ParcelSummary;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\ParcelView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Payment;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\PaymentView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\PreMappedSource;
@@ -90,6 +115,7 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\DefaultLazy\OrderTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\DefaultLazy\UserSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\DefaultLazy\UserTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\DefaultValueStdClass\TargetDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\DirectAccess\PlainTarget as DirectAccessPlainTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\DirectionlessTargetTransform\Product as DirectionlessTransformProduct;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\DirectionlessTargetTransform\ProductInput as DirectionlessTransformProductInput;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EmbeddedMapping\Address;
@@ -104,6 +130,9 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ExplicitTargetPriority\ChildSo
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ExplicitTargetPriority\ConditionalSource as ExplicitTargetPriorityConditionalSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ExplicitTargetPriority\ReversedSource as ExplicitTargetPriorityReversedSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ExplicitTargetPriority\Source as ExplicitTargetPrioritySource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\FalseCondition\DisabledSource as FalseConditionDisabledSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\FalseCondition\OtherTarget as FalseConditionOtherTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\FalseCondition\Source as FalseConditionSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Flatten\TargetUser;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Flatten\User;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Flatten\UserProfile;
@@ -112,7 +141,11 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\InferredFromPropertyType\Abstr
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InferredFromPropertyType\AbstractTagHolder;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InferredFromPropertyType\AmbiguousTagHolder;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InferredFromPropertyType\AmbiguousTagHolderWithPrivateProperty;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\InferredFromPropertyType\ChildFriendDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\InferredFromPropertyType\ChildNameAndFriendDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\InferredFromPropertyType\FriendDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InferredFromPropertyType\InterfaceTagHolder;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\InferredFromPropertyType\NameDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InferredFromPropertyType\Person;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InferredFromPropertyType\PersonDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InferredFromPropertyType\PropertyOnlyMetadataFactory;
@@ -123,6 +156,7 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\InitializedConstructor\A as In
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InitializedConstructor\B as InitializedConstructorB;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InitializedConstructor\C as InitializedConstructorC;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InitializedConstructor\D as InitializedConstructorD;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\InitializedConstructor\VariadicTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InstanceCallback\A as InstanceCallbackA;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InstanceCallback\B as InstanceCallbackB;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InstanceCallbackWithArguments\A as InstanceCallbackWithArgumentsA;
@@ -181,10 +215,26 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedConstructedTarget\Outer;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMapping\NestedBankDataDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMapping\NestedBankDataResource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMapping\NestedBankDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedLazyGhost\ArrayObjectTarget as NestedLazyGhostArrayObjectTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedLazyGhost\ParentSource as NestedLazyGhostParentSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedLazyGhost\StdClassTarget as NestedLazyGhostStdClassTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ChildWithClassTransformTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ChildWithoutClassTransformerTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ParentSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ParentTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRead\Address as NestedMergeReadAddress;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRead\DublinAddress;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRead\ExpensiveSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRead\HookSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRead\InterfaceMapped;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRead\NestedSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRead\Other as NestedMergeReadOther;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRead\ParentTypedSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRead\Plain;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRead\ReverseSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRead\SubAddress;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRead\Target as NestedMergeReadTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRead\WithPrivateProperty;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRecursion\Source as NestedMergeRecursionSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRecursion\Target as NestedMergeRecursionTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\InnerTargetA;
@@ -210,6 +260,12 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructor\Source as 
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructor\Target as PromotedConstructorTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructorWithMetadata\Source as PromotedConstructorWithMetadataSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructorWithMetadata\Target as PromotedConstructorWithMetadataTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ProxiedSource\Address as ProxiedSourceAddress;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ProxiedSource\AddressDto as ProxiedSourceAddressDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ProxiedSource\CountryDoctrineProxy;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ProxiedSource\CountryDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ProxiedSource\CountrySubclass;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ProxiedSource\CountryVirtualProxy;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ReadOnlyPromotedProperty\ReadOnlyPromotedPropertyA;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ReadOnlyPromotedProperty\ReadOnlyPromotedPropertyAMapped;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ReadOnlyPromotedProperty\ReadOnlyPromotedPropertyB;
@@ -223,6 +279,12 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\Item
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\SelfSource as RecursionCacheSelfSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\SelfSummaryTarget as RecursionCacheSelfSummaryTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\SelfTarget as RecursionCacheSelfTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\CopiedPropertyTarget as RenamedConstructorArgumentCopiedPropertyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\MappedFromAnotherPropertyTarget as RenamedConstructorArgumentMappedFromAnotherPropertyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\OptionalArgumentsTarget as RenamedConstructorArgumentOptionalArgumentsTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\RequiredArgumentsTarget as RenamedConstructorArgumentRequiredArgumentsTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\Source as RenamedConstructorArgumentSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\SourceWithoutMetadata as RenamedConstructorArgumentSourceWithoutMetadata;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\CopiedObjectTarget as RepeatedMapCopiedObjectTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\LastWinsTarget as RepeatedMapLastWinsTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\NestedTarget as RepeatedMapNestedTarget;
@@ -237,6 +299,13 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\ThreeSourcesTarget
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\TransformTarget as RepeatedMapTransformTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfReferencing\Category;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfReferencing\CategoryDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfTypedProperty\ChildSource as SelfTypedPropertyChildSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfTypedProperty\ChildTarget as SelfTypedPropertyChildTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfTypedProperty\ParentlessTarget as SelfTypedPropertyParentlessTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfTypedProperty\ParentTarget as SelfTypedPropertyParentTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfTypedProperty\RelatedSource as SelfTypedPropertyRelatedSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfTypedProperty\Source as SelfTypedPropertySource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfTypedProperty\Target as SelfTypedPropertyTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ServiceLoadedValue\LoadedValueService;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ServiceLoadedValue\ServiceLoadedValueTransformer;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ServiceLoadedValue\ValueToMap;
@@ -247,7 +316,11 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ServiceLocator\ConditionCallab
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ServiceLocator\TransformCallable;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\MappedThenRejectedTarget as SkippedPromotedMapMappedThenRejectedTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\MappedThenSkippedTarget as SkippedPromotedMapMappedThenSkippedTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\ReadonlyTarget as SkippedPromotedMapReadonlyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\RejectedThenMappedReadonlyTarget as SkippedPromotedMapRejectedThenMappedReadonlyTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\SkippedTarget as SkippedPromotedMapSkippedTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\SkippedThenMappedReadonlyTarget as SkippedPromotedMapSkippedThenMappedReadonlyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\SkippedThenSameNameSource as SkippedPromotedMapSkippedThenSameNameSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\Source as SkippedPromotedMapSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\Lead as SourceCarriesMetadataLead;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\LeadDto as SourceCarriesMetadataLeadDto;
@@ -255,6 +328,17 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\TypeDto 
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SubclassTargetWithTransform\ChildTarget as SubclassTargetWithTransformChildTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SubclassTargetWithTransform\ParentTarget as SubclassTargetWithTransformParentTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SubclassTargetWithTransform\Source as SubclassTargetWithTransformSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetClassConstructorArgument\AllowedTarget as TargetClassConstructorArgumentAllowedTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetClassConstructorArgument\GuardedTarget as TargetClassConstructorArgumentGuardedTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetClassConstructorArgument\PerTargetSource as TargetClassConstructorArgumentPerTargetSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetClassConstructorArgument\Source as TargetClassConstructorArgumentSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetDeclaredMapping\CopiedPropertyTarget as TargetDeclaredMappingCopiedPropertyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetDeclaredMapping\MappedFromAnotherPropertyAndCopiedTarget as TargetDeclaredMappingMappedFromAnotherPropertyAndCopiedTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetDeclaredMapping\MappedFromAnotherPropertyConstructorTarget as TargetDeclaredMappingMappedFromAnotherPropertyConstructorTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetDeclaredMapping\MappedFromAnotherPropertyTarget as TargetDeclaredMappingMappedFromAnotherPropertyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetDeclaredMapping\SkippedAndCopiedTarget as TargetDeclaredMappingSkippedAndCopiedTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetDeclaredMapping\Source as TargetDeclaredMappingSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetDeclaredMapping\TransformedTarget as TargetDeclaredMappingTransformedTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetInClassMap\OtherView as TargetInClassMapOtherView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetInClassMap\Source as TargetInClassMapSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetInClassMap\Target as TargetInClassMapTarget;
@@ -268,13 +352,25 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\TransformCollection\TransformC
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TransformCollection\TransformCollectionD;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TransformSourceProperty\Source as TransformSourcePropertySource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TransformSourceProperty\Target as TransformSourcePropertyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TrueCondition\Source as TrueConditionSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TrueCondition\Target as TrueConditionTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Uninitialized\Draft;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Uninitialized\DraftView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Uninitialized\Post;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Uninitialized\PostView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Unreadable\Order;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Unreadable\OrderView;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\UnwritableTargetProperty\AsymmetricVisibilityTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\UnwritableTargetProperty\ReadonlyPropertyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\WriteBySetter\Activity as WriteBySetterActivity;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\WriteBySetter\ActivityInput as WriteBySetterActivityInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\WriteBySetter\PrivateSetActivity as WriteBySetterPrivateSetActivity;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\WriteBySetter\PromotedActivity as WriteBySetterPromotedActivity;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\WriteBySetter\RenamedActivityInput as WriteBySetterRenamedActivityInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\WriteOnlyVirtualProperty\ConstructorTarget as WriteOnlyVirtualPropertyConstructorTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\WriteOnlyVirtualProperty\Source as WriteOnlyVirtualPropertySource;
 use Symfony\Component\PropertyAccess\PropertyAccess;
+use Symfony\Component\PropertyAccess\PropertyAccessor;
 use Symfony\Component\PropertyAccess\PropertyAccessorInterface;
 
 final class ObjectMapperTest extends TestCase
@@ -437,6 +533,72 @@ final class ObjectMapperTest extends TestCase
 
         $this->assertInstanceOf(InitializedConstructorD::class, $actual);
         $this->assertStringContainsStringIgnoringCase($expected, $actual->barUpperCase);
+    }
+
+    public function testMissingVariadicConstructorArgument()
+    {
+        $mapper = new ObjectMapper();
+        $source = (object) ['name' => 'first'];
+
+        $target = $mapper->map($source, VariadicTarget::class);
+        $this->assertSame('first', $target->name);
+        $this->assertSame([], $target->values);
+    }
+
+    public function testExplicitMappingToVariadicConstructorArgument()
+    {
+        $source = new class {
+            public string $name = 'first';
+
+            #[Map(if: false)]
+            public string $category = 'ignored';
+
+            #[Map(target: 'tags')]
+            public array $labels = ['a', 'b'];
+        };
+
+        $target = (new ObjectMapper())->map($source, VariadicTarget::class);
+        $this->assertSame('default', $target->category);
+        $this->assertSame(['a', 'b'], $target->values);
+    }
+
+    public function testMappedVariadicConstructorArgumentPreservesNamedArguments()
+    {
+        $source = (object) ['name' => 'first', 'tags' => ['a', 'second' => 'b']];
+
+        $target = (new ObjectMapper())->map($source, VariadicTarget::class);
+        $this->assertSame('first', $target->name);
+        $this->assertSame(['a', 'second' => 'b'], $target->values);
+    }
+
+    #[DataProvider('provideNonArrayVariadicConstructorArguments')]
+    public function testNonArrayVariadicConstructorArgument(mixed $tags)
+    {
+        $this->expectException(MappingException::class);
+        $this->expectExceptionMessage(\sprintf('The variadic parameter "$tags" of "%s::__construct()" expects an array, "%s" given.', VariadicTarget::class, get_debug_type($tags)));
+
+        (new ObjectMapper())->map((object) ['name' => 'first', 'tags' => $tags], VariadicTarget::class);
+    }
+
+    public static function provideNonArrayVariadicConstructorArguments(): iterable
+    {
+        yield ['a'];
+        yield [null];
+    }
+
+    public function testVariadicConstructorArgumentsCannotFillASkippedRequiredParameter()
+    {
+        $source = new class {
+            #[Map(if: false)]
+            public string $name = 'ignored';
+
+            public array $tags = ['a', 'b'];
+        };
+
+        $this->expectException(MappingException::class);
+        $this->expectExceptionMessage(\sprintf('Cannot pass variadic arguments to "%s::__construct()" because the required parameter "$name" is missing.', VariadicTarget::class));
+
+        (new ObjectMapper())->map($source, VariadicTarget::class);
     }
 
     public function testMapToWithInstanceHook()
@@ -772,6 +934,38 @@ final class ObjectMapperTest extends TestCase
         });
 
         $this->assertNull(new ObjectMapper()->map($lazy, LazyConstructorTarget::class)->name);
+    }
+
+    public function testMapReadsClassMetadataOfTheProxiedClass()
+    {
+        if (!interface_exists(Proxy::class)) {
+            $this->markTestSkipped('"doctrine/persistence" is not installed.');
+        }
+
+        $mapper = new ObjectMapper();
+
+        $this->assertInstanceOf(CountryDto::class, $mapper->map(new CountryDoctrineProxy()));
+
+        $address = $mapper->map(new ProxiedSourceAddress(new CountryDoctrineProxy()));
+
+        $this->assertInstanceOf(ProxiedSourceAddressDto::class, $address);
+        $this->assertInstanceOf(CountryDto::class, $address->country);
+        $this->assertSame('France', $address->country->name);
+    }
+
+    public function testMapVirtualProxyToAnExplicitTarget()
+    {
+        $country = (new ObjectMapper())->map(new CountryVirtualProxy(), CountryDto::class);
+
+        $this->assertSame('France', $country->name);
+    }
+
+    public function testMapDoesNotReadClassMetadataOfTheParentClass()
+    {
+        $this->expectException(MappingException::class);
+        $this->expectExceptionMessage(\sprintf('Mapping target not found for source "%s".', CountrySubclass::class));
+
+        (new ObjectMapper())->map(new CountrySubclass());
     }
 
     public function testDecorateObjectMapper()
@@ -1297,6 +1491,166 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame(500, $view->amountCents);
     }
 
+    #[DataProvider('sourceDeclaredSubclassOfAbstractTargetProvider')]
+    public function testMapToAbstractTargetResolvesSubclassDeclaredBySource(object $source, string $target, string $expected)
+    {
+        $mapped = (new ObjectMapper())->map($source, $target);
+
+        $this->assertInstanceOf($expected, $mapped);
+        $this->assertSame($source->name, $mapped->name);
+    }
+
+    public static function sourceDeclaredSubclassOfAbstractTargetProvider(): iterable
+    {
+        yield 'abstract class' => [new VehicleSource('Clio', 4), Vehicle::class, Car::class];
+        yield 'interface' => [new VehicleSource('Clio', 4), Drivable::class, Car::class];
+        yield 'condition' => [new VehicleSource('Actros', 18), Vehicle::class, Truck::class];
+    }
+
+    #[DataProvider('reverseSubclassOfAbstractTargetProvider')]
+    public function testMapToAbstractTargetResolvesSubclassMappedFromClosestSourceAncestor(VehicleRecord $source, string $expected)
+    {
+        $classMap = [
+            VehicleRecord::class => [CarFromRecord::class],
+            TruckRecord::class => [TruckFromRecord::class],
+        ];
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), $classMap));
+
+        $mapped = $mapper->map($source, Vehicle::class);
+
+        $this->assertInstanceOf($expected, $mapped);
+        $this->assertSame($source->name, $mapped->name);
+    }
+
+    public static function reverseSubclassOfAbstractTargetProvider(): iterable
+    {
+        yield 'declared source' => [new VehicleRecord('Clio'), CarFromRecord::class];
+        yield 'declared subclass source' => [new TruckRecord('Actros'), TruckFromRecord::class];
+        yield 'closest ancestor' => [new ElectricTruckRecord('eActros'), TruckFromRecord::class];
+    }
+
+    #[DataProvider('conditionalReverseSubclassOfAbstractTargetProvider')]
+    public function testMapToAbstractTargetSkipsReverseSubclassExcludedByCondition(VehicleRecord $source, string $expected)
+    {
+        $classMap = [
+            VehicleRecord::class => [CarFromRecord::class],
+            TruckRecord::class => [NamedTruckFromRecord::class],
+        ];
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), $classMap));
+
+        $this->assertInstanceOf($expected, $mapper->map($source, Vehicle::class));
+    }
+
+    public static function conditionalReverseSubclassOfAbstractTargetProvider(): iterable
+    {
+        yield 'condition met' => [new ElectricTruckRecord('eActros'), NamedTruckFromRecord::class];
+    }
+
+    public function testMapToAbstractTargetIgnoresFartherSourceAncestorWhenClosestOneIsExcludedByCondition()
+    {
+        $classMap = [
+            VehicleRecord::class => [CarFromRecord::class],
+            TruckRecord::class => [NamedTruckFromRecord::class],
+        ];
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), $classMap));
+
+        $this->expectException(MappingException::class);
+        $this->expectExceptionMessage(\sprintf('Cannot map "%1$s" to "%2$s": no subclass of "%2$s" maps from it.', ElectricTruckRecord::class, Vehicle::class));
+
+        $mapper->map(new ElectricTruckRecord(), Vehicle::class);
+    }
+
+    public function testMapResolvesReverseTargetDeclaredForClosestSourceAncestor()
+    {
+        $classMap = [
+            VehicleRecord::class => [CarFromRecord::class],
+            TruckRecord::class => [TruckFromRecord::class],
+        ];
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), $classMap));
+
+        $mapped = $mapper->map(new ElectricTruckRecord('eActros'));
+
+        $this->assertInstanceOf(TruckFromRecord::class, $mapped);
+        $this->assertSame('eActros', $mapped->name);
+    }
+
+    #[DataProvider('targetOfClosestSourceAncestorProvider')]
+    public function testMapAppliesTargetPropertyMappingsDeclaredForClosestSourceAncestor(string $target)
+    {
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [TruckRecord::class => [LabeledTruckFromRecord::class]]));
+
+        $mapped = $mapper->map(new ElectricTruckRecord('eActros'), $target);
+
+        $this->assertInstanceOf(LabeledTruckFromRecord::class, $mapped);
+        $this->assertSame('eActros', $mapped->label);
+    }
+
+    public static function targetOfClosestSourceAncestorProvider(): iterable
+    {
+        yield 'concrete target' => [LabeledTruckFromRecord::class];
+        yield 'abstract target' => [Vehicle::class];
+    }
+
+    #[DataProvider('targetOfSubclassSourceProvider')]
+    public function testSubclassSourceIgnoresClassMapEntriesDeclaredByItsParent(?string $target, string $message)
+    {
+        // the class map as ReverseMappingPass builds it from the #[Map] attributes of VehicleSource
+        $classMap = [VehicleSource::class => [Car::class, Truck::class, VehicleSummary::class]];
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), $classMap));
+
+        $this->expectException(MappingException::class);
+        $this->expectExceptionMessage($message);
+
+        $mapper->map(new FleetVehicleSource('Actros', 18), $target);
+    }
+
+    public static function targetOfSubclassSourceProvider(): iterable
+    {
+        yield 'no target' => [null, \sprintf('Mapping target not found for source "%s".', FleetVehicleSource::class)];
+        yield 'abstract target' => [Vehicle::class, \sprintf('Cannot map "%1$s" to "%2$s": no subclass of "%2$s" maps from it.', FleetVehicleSource::class, Vehicle::class)];
+    }
+
+    #[DataProvider('ambiguousSubclassOfAbstractTargetProvider')]
+    public function testMapToAbstractTargetThrowsWhenSeveralSubclassesMatch(ObjectMapper $mapper, object $source, string $message)
+    {
+        $this->expectException(MappingException::class);
+        $this->expectExceptionMessage($message);
+
+        $mapper->map($source, Vehicle::class);
+    }
+
+    public static function ambiguousSubclassOfAbstractTargetProvider(): iterable
+    {
+        yield 'source-declared' => [
+            new ObjectMapper(),
+            new AmbiguousVehicleSource(),
+            \sprintf('Ambiguous mapping for "%s" to "%s": "%s", "%s" match.', AmbiguousVehicleSource::class, Vehicle::class, Car::class, Truck::class),
+        ];
+
+        $classMap = [TruckRecord::class => [TruckFromRecord::class, LorryFromRecord::class]];
+
+        yield 'reverse' => [
+            new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), $classMap)),
+            new ElectricTruckRecord(),
+            \sprintf('Ambiguous mapping for "%s" to "%s": "%s", "%s" match.', ElectricTruckRecord::class, Vehicle::class, TruckFromRecord::class, LorryFromRecord::class),
+        ];
+    }
+
+    #[DataProvider('unmappedAbstractTargetProvider')]
+    public function testMapToAbstractTargetThrowsWhenNoSubclassMapsFromSource(string $target)
+    {
+        $this->expectException(MappingException::class);
+        $this->expectExceptionMessage(\sprintf('Cannot map "%1$s" to "%2$s": no subclass of "%2$s" maps from it.', UnmappedVehicleSource::class, $target));
+
+        (new ObjectMapper())->map(new UnmappedVehicleSource(), $target);
+    }
+
+    public static function unmappedAbstractTargetProvider(): iterable
+    {
+        yield 'abstract class' => [Vehicle::class];
+        yield 'interface' => [Drivable::class];
+    }
+
     public function testClassMapKeepsEveryConditionalClassLevelMapDeclaredOnTarget()
     {
         $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(
@@ -1426,6 +1780,22 @@ final class ObjectMapperTest extends TestCase
         $source = new MultipleTargetPropertyA();
         $mapper = new ObjectMapper();
         $mapper->map($source);
+    }
+
+    public function testClassMappingWithFalseConditionIsSkipped()
+    {
+        $target = (new ObjectMapper())->map(new FalseConditionSource());
+
+        $this->assertInstanceOf(FalseConditionOtherTarget::class, $target);
+        $this->assertSame('test', $target->name);
+    }
+
+    public function testClassMappingWithFalseConditionIsNotATarget()
+    {
+        $this->expectException(MappingException::class);
+        $this->expectExceptionMessage(\sprintf('Mapping target not found for source "%s".', FalseConditionDisabledSource::class));
+
+        (new ObjectMapper())->map(new FalseConditionDisabledSource());
     }
 
     public function testExplicitTargetIsNotMappedWithTheTransformOfAnotherTarget()
@@ -1588,6 +1958,68 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame($mapped, $mapped->friend);
     }
 
+    public function testDestinationPropertyTypedWithSelfInfersItsDeclaringClass()
+    {
+        $person = new Person();
+        $person->friend = new Person('bob');
+
+        $mapped = (new ObjectMapper())->map($person, ChildFriendDto::class);
+
+        $this->assertInstanceOf(FriendDto::class, $mapped->friend);
+        $this->assertSame('bob', $mapped->friend->name);
+    }
+
+    public function testDestinationPropertyTypedWithParentInfersTheParentOfItsDeclaringClass()
+    {
+        $person = new Person();
+        $person->friend = new Person('bob');
+
+        $mapped = (new ObjectMapper())->map($person, ChildNameAndFriendDto::class);
+
+        $this->assertInstanceOf(NameDto::class, $mapped->friend);
+        $this->assertSame('bob', $mapped->friend->name);
+    }
+
+    public function testNestedPropertyTypedWithSelfIsMappedToTheDeclaringClass()
+    {
+        $mapper = new ObjectMapper();
+
+        $target = $mapper->map(new SelfTypedPropertySource('copy', new SelfTypedPropertySource('original')), SelfTypedPropertyTarget::class);
+
+        $this->assertInstanceOf(SelfTypedPropertyTarget::class, $target->derivedFrom);
+        $this->assertSame('original', $target->derivedFrom->name);
+    }
+
+    public function testNestedPropertyTypedWithParentIsMappedToTheParentClass()
+    {
+        $mapper = new ObjectMapper();
+
+        $target = $mapper->map(new SelfTypedPropertyChildSource('child', new SelfTypedPropertyRelatedSource('related')), SelfTypedPropertyChildTarget::class);
+
+        $this->assertInstanceOf(SelfTypedPropertyParentTarget::class, $target->related);
+        $this->assertSame('related', $target->related->name);
+    }
+
+    public function testInheritedNestedPropertyTypedWithSelfIsMappedToTheDeclaringClass()
+    {
+        $mapper = new ObjectMapper();
+
+        $target = $mapper->map(new SelfTypedPropertyChildSource('child', null, new SelfTypedPropertyRelatedSource('original')), SelfTypedPropertyChildTarget::class);
+
+        $this->assertInstanceOf(SelfTypedPropertyParentTarget::class, $target->derivedFrom);
+        $this->assertSame('original', $target->derivedFrom->name);
+    }
+
+    public function testNestedPropertyTypedWithParentInAClassWithoutParentIsWrittenAsIs()
+    {
+        $mapper = new ObjectMapper();
+
+        $this->expectException(\TypeError::class);
+        $this->expectExceptionMessage('of type ?parent');
+
+        $mapper->map(new SelfTypedPropertyChildSource('child', new SelfTypedPropertyRelatedSource('related')), SelfTypedPropertyParentlessTarget::class);
+    }
+
     public function testExplicitMappingTakesPriorityOverImplicitSameNameProperty()
     {
         $mapper = new ObjectMapper();
@@ -1621,6 +2053,74 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame('from-customerEmail', $target->email);
     }
 
+    #[DataProvider('providePropertiesWithMappingsAndTheOptionalConstructorArgumentOfTheirName')]
+    public function testPropertyWithMappingsDoesNotProvideTheOptionalConstructorArgumentOfItsName(object $source, string $targetClass)
+    {
+        $mapper = new ObjectMapper();
+
+        $target = $mapper->map($source, $targetClass);
+        $this->assertSame('default', $target->secret);
+    }
+
+    public static function providePropertiesWithMappingsAndTheOptionalConstructorArgumentOfTheirName(): iterable
+    {
+        yield 'source property mapped to another name' => [new RenamedConstructorArgumentSource(), RenamedConstructorArgumentOptionalArgumentsTarget::class];
+        yield 'target property mapped from another name' => [new RenamedConstructorArgumentSourceWithoutMetadata(), RenamedConstructorArgumentMappedFromAnotherPropertyTarget::class];
+    }
+
+    public function testPropertyWithMappingsStillProvidesTheRequiredConstructorArgumentOfItsName()
+    {
+        $mapper = new ObjectMapper();
+
+        $target = $mapper->map(new RenamedConstructorArgumentSource(), RenamedConstructorArgumentRequiredArgumentsTarget::class);
+        $this->assertSame('source', $target->alias);
+        $this->assertSame('source', $target->secret);
+    }
+
+    public function testMappingDeclaredByTheTargetClassDoesNotRemoveTheOptionalConstructorArgumentOfItsSource()
+    {
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [RenamedConstructorArgumentSourceWithoutMetadata::class => [RenamedConstructorArgumentCopiedPropertyTarget::class]]));
+
+        $target = $mapper->map(new RenamedConstructorArgumentSourceWithoutMetadata(), RenamedConstructorArgumentCopiedPropertyTarget::class);
+        $this->assertSame('source', $target->secret);
+        $this->assertSame('source', $target->copy);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testMappingDeclaredByTheTargetClassDoesNotPreventCopyingItsSourcePropertyByName(?PropertyAccessorInterface $accessor)
+    {
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [TargetDeclaredMappingSource::class => [TargetDeclaredMappingCopiedPropertyTarget::class]]), $accessor);
+
+        $target = $mapper->map(new TargetDeclaredMappingSource(), TargetDeclaredMappingCopiedPropertyTarget::class);
+        $this->assertSame('source', $target->value);
+        $this->assertSame('source', $target->copy);
+    }
+
+    #[DataProvider('provideTargetPropertiesWithMappingsOfTheirOwn')]
+    public function testTargetPropertyWithMappingsIsNotCopiedByNameWithTheReverseClassMap(string $targetClass)
+    {
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [TargetDeclaredMappingSource::class => [$targetClass]]));
+
+        $this->assertSame('default', $mapper->map(new TargetDeclaredMappingSource(), $targetClass)->value);
+    }
+
+    public static function provideTargetPropertiesWithMappingsOfTheirOwn(): iterable
+    {
+        yield 'mapped from an unreadable property' => [TargetDeclaredMappingMappedFromAnotherPropertyTarget::class];
+        yield 'promoted, mapped from an unreadable property' => [TargetDeclaredMappingMappedFromAnotherPropertyConstructorTarget::class];
+        yield 'mapped from an unreadable property, another property reads its source' => [TargetDeclaredMappingMappedFromAnotherPropertyAndCopiedTarget::class];
+        yield 'skipped, another property reads its source' => [TargetDeclaredMappingSkippedAndCopiedTarget::class];
+    }
+
+    public function testMappingDeclaredByTheTargetClassForAPropertyOfTheSameNameTransformsOnce()
+    {
+        TargetDeclaredMappingTransformedTarget::$transforms = 0;
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [TargetDeclaredMappingSource::class => [TargetDeclaredMappingTransformedTarget::class]]));
+
+        $this->assertSame('SOURCE', $mapper->map(new TargetDeclaredMappingSource(), TargetDeclaredMappingTransformedTarget::class)->value);
+        $this->assertSame(1, TargetDeclaredMappingTransformedTarget::$transforms);
+    }
+
     #[DataProvider('provideTargetsWithASkippedSecondMapOfAPromotedProperty')]
     public function testSkippedMapKeepsTheValueOfAnEarlierMapOfAPromotedProperty(string $targetClass)
     {
@@ -1644,6 +2144,22 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame('default', $target->one);
     }
 
+    #[DataProvider('provideSkippedMapsFollowedByAnotherMapOfAReadonlyPromotedProperty')]
+    public function testSkippedMapKeepsTheValueOfALaterMapOfAReadonlyPromotedProperty(object $source, string $targetClass)
+    {
+        $mapper = new ObjectMapper();
+
+        $target = $mapper->map($source, $targetClass);
+        $this->assertSame('one', $target->value);
+    }
+
+    public static function provideSkippedMapsFollowedByAnotherMapOfAReadonlyPromotedProperty(): iterable
+    {
+        yield 'if false' => [new SkippedPromotedMapSource(), SkippedPromotedMapSkippedThenMappedReadonlyTarget::class];
+        yield 'failing condition' => [new SkippedPromotedMapSource(), SkippedPromotedMapRejectedThenMappedReadonlyTarget::class];
+        yield 'same-name property' => [new SkippedPromotedMapSkippedThenSameNameSource(), SkippedPromotedMapReadonlyTarget::class];
+    }
+
     public function testConditionalMappingAppliedToConstructorArguments()
     {
         $mapper = new ObjectMapper();
@@ -1656,6 +2172,20 @@ final class ObjectMapperTest extends TestCase
         $sourceWithValue->name = 'test';
         $targetWithValue = $mapper->map($sourceWithValue);
         $this->assertSame('test', $targetWithValue->name);
+    }
+
+    #[DataProvider('objectMapperProvider')]
+    public function testTargetClassConditionAppliedToConstructorArguments(ObjectMapperInterface $mapper)
+    {
+        $this->assertSame('default', $mapper->map(new TargetClassConstructorArgumentSource(), TargetClassConstructorArgumentGuardedTarget::class)->value);
+        $this->assertSame('source', $mapper->map(new TargetClassConstructorArgumentSource(), TargetClassConstructorArgumentAllowedTarget::class)->value);
+    }
+
+    #[DataProvider('objectMapperProvider')]
+    public function testTargetClassConditionKeepsTheConstructorArgumentOfAnotherMapping(ObjectMapperInterface $mapper)
+    {
+        $this->assertSame('source', $mapper->map(new TargetClassConstructorArgumentPerTargetSource(), TargetClassConstructorArgumentAllowedTarget::class)->value);
+        $this->assertSame('SOURCE', $mapper->map(new TargetClassConstructorArgumentPerTargetSource(), TargetClassConstructorArgumentGuardedTarget::class)->value);
     }
 
     public function testNestedBankDataMapping()
@@ -1692,6 +2222,135 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame('root', $mapped->name);
     }
 
+    #[DataProvider('provideAccessor')]
+    public function testUnmappedSourcePropertiesAreNotRead(?PropertyAccessorInterface $accessor)
+    {
+        ExpensiveSource::$reads = 0;
+
+        $mapped = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new ExpensiveSource());
+
+        $this->assertInstanceOf(NestedMergeReadTarget::class, $mapped);
+        $this->assertSame('foo', $mapped->label);
+        $this->assertSame(0, ExpensiveSource::$reads);
+    }
+
+    #[DataProvider('provideNestedMergeProperties')]
+    public function testNestedMergeStillReadsPropertiesHoldingAMappedObject(?PropertyAccessorInterface $accessor, string $property)
+    {
+        $source = new NestedSource();
+        $source->{$property} = new NestedMergeReadAddress();
+
+        $mapped = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map($source);
+
+        $this->assertSame('Dublin', $mapped->city);
+    }
+
+    public static function provideNestedMergeProperties(): iterable
+    {
+        foreach (['nullable', 'union', 'iface', 'untyped'] as $property) {
+            foreach (self::provideAccessor() as $name => [$accessor]) {
+                yield "{$property} {$name}" => [$accessor, $property];
+            }
+        }
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNestedMergeThroughSelfTypedProperty(?PropertyAccessorInterface $accessor)
+    {
+        $child = new NestedSource();
+        $child->nullable = new NestedMergeReadAddress();
+        $source = new ParentTypedSource();
+        $source->child = $child;
+
+        $mapped = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map($source);
+
+        $this->assertSame('Dublin', $mapped->city);
+    }
+
+    #[DataProvider('provideAdvancedNestedMergeProperties')]
+    public function testNestedMergeThroughObjectMixedAbstractAndIntersectionTypes(string $property, object $value)
+    {
+        $source = new NestedSource();
+        $source->{$property} = $value;
+
+        $mapped = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor()))->map($source);
+
+        $this->assertSame('Dublin', $mapped->city);
+    }
+
+    public static function provideAdvancedNestedMergeProperties(): iterable
+    {
+        yield 'object' => ['object', new NestedMergeReadAddress()];
+        yield 'mixed' => ['mixed', new NestedMergeReadAddress()];
+        yield 'concrete class holding a mapped subclass' => ['base', new SubAddress()];
+        yield 'mapped to an interface of the target' => ['viaInterface', new InterfaceMapped()];
+        yield 'abstract' => ['abstract', new DublinAddress()];
+        yield 'intersection' => ['intersection', new NestedMergeReadAddress()];
+    }
+
+    public function testNestedMergeThroughParentTypedProperty()
+    {
+        $inner = new NestedSource();
+        $inner->nullable = new NestedMergeReadAddress();
+        $source = new ParentTypedSource();
+        $source->parentValue = $inner;
+
+        $mapped = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor()))->map($source);
+
+        $this->assertSame('Dublin', $mapped->city);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNestedMergeWithReverseClassMapOnUnattributedClasses(?PropertyAccessorInterface $accessor)
+    {
+        $source = new ReverseSource();
+        $source->nested = new Plain();
+
+        $metadataFactory = new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [
+            ReverseSource::class => NestedMergeReadTarget::class,
+            Plain::class => NestedMergeReadTarget::class,
+        ]);
+
+        $this->assertSame('Paris', (new ObjectMapper($metadataFactory, $accessor))->map($source)->city);
+    }
+
+    public function testUnmappedSourcePropertiesAreReadOnlyForTheMatchingTarget()
+    {
+        ExpensiveSource::$reads = 0;
+        $mapper = new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor());
+
+        $mapper->map(new ExpensiveSource());
+        $mapper->map(new ExpensiveSource());
+        $this->assertSame(0, ExpensiveSource::$reads);
+
+        $mapper->map(new ExpensiveSource(), NestedMergeReadOther::class);
+        $this->assertGreaterThan(0, ExpensiveSource::$reads);
+
+        ExpensiveSource::$reads = 0;
+        $mapper->map(new ExpensiveSource());
+        $this->assertSame(0, ExpensiveSource::$reads);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNestedMergeThroughHookedProperty(?PropertyAccessorInterface $accessor)
+    {
+        $mapped = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new HookSource());
+
+        $this->assertSame('Dublin', $mapped->city);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testUnattributedSourceIgnoresPrivatePropertiesOfTheTargetParent(?PropertyAccessorInterface $accessor)
+    {
+        $target = new class extends WithPrivateProperty {
+            public string $city;
+        };
+
+        $mapped = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new Plain(), $target);
+
+        $this->assertSame('Paris', $mapped->city);
+    }
+
     public function testNestedMappingWithClassTransform()
     {
         $target = (new ObjectMapper())->map(new ParentSource());
@@ -1719,6 +2378,14 @@ final class ObjectMapperTest extends TestCase
         $this->assertInstanceOf(ChildWithClassTransformTarget::class, $target->childWithBothTransformers);
         $this->assertSame('both', $target->childWithBothTransformers->name);
         $this->assertTrue($target->childWithBothTransformers->classTransformed);
+    }
+
+    public function testTrueConditionMapsUnconditionally()
+    {
+        $target = (new ObjectMapper())->map(new TrueConditionSource());
+
+        $this->assertInstanceOf(TrueConditionTarget::class, $target);
+        $this->assertSame('test', $target->name);
     }
 
     public function testIsNotNullConditionSkipsNullProperties()
@@ -2005,6 +2672,31 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame('lower', $mapper->map(new TargetInClassMapSource(), TargetInClassMapTarget::class)->label);
     }
 
+    public function testClassMapDoesNotApplyToAnotherTargetOfItsSource()
+    {
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [Parcel::class => ParcelView::class]));
+
+        $this->assertSame('fragile', $mapper->map(new Parcel())->name);
+
+        $summary = $mapper->map(new Parcel(), ParcelSummary::class);
+
+        $this->assertTrue($summary->created);
+        $this->assertSame('fragile', $summary->title);
+    }
+
+    public function testClassMapDoesNotApplyWhenItsSourceIsTheTarget()
+    {
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [Parcel::class => ParcelView::class]));
+
+        $data = new \stdClass();
+        $data->label = 'urgent';
+
+        $parcel = $mapper->map($data, Parcel::class);
+
+        $this->assertInstanceOf(Parcel::class, $parcel);
+        $this->assertSame('urgent', $parcel->label);
+    }
+
     public function testRecursionCacheIsNotReusedForADifferentTarget()
     {
         // mapping to ItemSummaryTarget caches it for $item, while the back-reference
@@ -2166,5 +2858,174 @@ final class ObjectMapperTest extends TestCase
 
         $this->assertSame('Jane', $profile->name);
         $this->assertSame($profile, $profile->owner);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testReadonlyTargetPropertiesAreSkipped(?PropertyAccessorInterface $accessor)
+    {
+        $mapper = new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor);
+        $source = (object) ['uninitialized' => 'source', 'initialized' => 'source', 'name' => 'source'];
+
+        $target = $mapper->map($source, ReadonlyPropertyTarget::class);
+
+        $this->assertFalse((new \ReflectionProperty($target, 'uninitialized'))->isInitialized($target));
+        $this->assertSame('target', $target->initialized);
+        $this->assertSame('source', $target->name);
+
+        $target = $mapper->map($source, new ReadonlyPropertyTarget());
+
+        $this->assertSame('target', $target->initialized);
+        $this->assertSame('source', $target->name);
+    }
+
+    public function testSetVisibilityOfTargetPropertiesIsHonored()
+    {
+        $source = (object) ['privateSet' => 'source', 'protectedSet' => 'source', 'uninitialized' => 'source', 'initialized' => 'source', 'virtual' => 'source'];
+
+        $target = (new ObjectMapper())->map($source, AsymmetricVisibilityTarget::class);
+
+        $this->assertSame('target', $target->privateSet);
+        $this->assertSame('target', $target->protectedSet);
+        $this->assertSame('source', $target->uninitialized);
+        $this->assertSame('target', $target->initialized);
+        $this->assertSame('target', $target->virtual);
+    }
+
+    #[DataProvider('providePropertyWrittenBySetter')]
+    public function testPropertyWrittenBySetterRequiresAPropertyAccessor(object $source, object|string|null $target)
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage(\sprintf('The "%s::$name" property can only be written with "setName()", which requires a property accessor. Pass a property accessor to the object mapper, or enable "property_access" in your configuration.', WriteBySetterActivity::class));
+
+        (new ObjectMapper())->map($source, $target);
+    }
+
+    public static function providePropertyWrittenBySetter(): iterable
+    {
+        yield 'stdClass to a class' => [(object) ['name' => 'Keyboard'], WriteBySetterActivity::class];
+        yield 'stdClass to an object' => [(object) ['name' => 'Keyboard'], new WriteBySetterActivity()];
+        yield '#[Map] on the source class' => [new WriteBySetterActivityInput(), null];
+        yield '#[Map] on the source property' => [new WriteBySetterRenamedActivityInput(), null];
+    }
+
+    public function testPrivateSetPropertyWrittenBySetterRequiresAPropertyAccessor()
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage(\sprintf('The "%s::$name" property can only be written with "setName()", which requires a property accessor.', WriteBySetterPrivateSetActivity::class));
+
+        (new ObjectMapper())->map((object) ['name' => 'Keyboard'], WriteBySetterPrivateSetActivity::class);
+    }
+
+    #[RunInSeparateProcess]
+    public function testPropertyWrittenBySetterSuggestsInstallingThePropertyAccessComponent()
+    {
+        ClassExistsMock::register(ObjectMapper::class);
+        ClassExistsMock::withMockedClasses([PropertyAccessor::class => false]);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage(\sprintf('The "%s::$name" property can only be written with "setName()", which requires a property accessor. Try running "composer require symfony/property-access".', WriteBySetterActivity::class));
+
+        (new ObjectMapper())->map((object) ['name' => 'Keyboard'], WriteBySetterActivity::class);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testPrivatePropertyWithoutSetterIsSkipped(?PropertyAccessorInterface $accessor)
+    {
+        $activity = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map((object) ['id' => 42], WriteBySetterActivity::class);
+
+        $this->assertNull($activity->getId());
+    }
+
+    public function testPropertyWrittenBySetterIsPassedToTheConstructorWithoutPropertyAccessor()
+    {
+        $activity = (new ObjectMapper())->map((object) ['name' => 'Keyboard'], WriteBySetterPromotedActivity::class);
+
+        $this->assertSame('Keyboard', $activity->getName());
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testVirtualHookedSourcePropertiesAreMapped(?PropertyAccessorInterface $accessor)
+    {
+        $mapper = new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor);
+
+        $source = new #[Map(target: DirectAccessPlainTarget::class)] class {
+            public string $first = 'Jane';
+            public string $last = 'Doe';
+            public string $name {
+                get => $this->first.' '.$this->last;
+            }
+            public ?string $nickname {
+                get => null;
+            }
+        };
+
+        $mapped = $mapper->map($source);
+        $this->assertInstanceOf(DirectAccessPlainTarget::class, $mapped);
+        $this->assertSame('Jane Doe', $mapped->name);
+        $this->assertNull($mapped->nickname);
+
+        $plainSource = new class {
+            public ?string $nickname {
+                get => null;
+            }
+        };
+
+        $this->assertNull($mapper->map($plainSource, DirectAccessPlainTarget::class)->nickname);
+    }
+
+    public function testWriteOnlyVirtualHookedSourcePropertyIsSkippedWithoutPropertyAccessor()
+    {
+        $source = new #[Map(target: DirectAccessPlainTarget::class)] class {
+            private string $backing = '';
+            public ?string $nickname {
+                set {
+                    $this->backing = $value ?? '';
+                }
+            }
+        };
+
+        $this->assertSame('none', (new ObjectMapper())->map($source)->nickname);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testArrayObjectSubclassPropertiesAreMapped(?PropertyAccessorInterface $accessor)
+    {
+        $mapper = new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor);
+
+        $source = new #[Map(target: DirectAccessPlainTarget::class)] class(['item']) extends \ArrayObject {
+            public string $name = 'alice';
+            public ?string $nickname = null;
+            public int $count;
+        };
+
+        $mapped = $mapper->map($source);
+        $this->assertInstanceOf(DirectAccessPlainTarget::class, $mapped);
+        $this->assertSame('alice', $mapped->name);
+        $this->assertNull($mapped->nickname);
+        $this->assertSame(7, $mapped->count);
+
+        $plainSource = new class(['item']) extends \ArrayObject {
+            public ?string $nickname = null;
+        };
+
+        $this->assertNull($mapper->map($plainSource, DirectAccessPlainTarget::class)->nickname);
+    }
+
+    public function testWriteOnlyVirtualSourcePropertyIsSkippedWithoutPropertyAccessor()
+    {
+        $mapper = new ObjectMapper();
+
+        $this->assertSame('none', $mapper->map(new WriteOnlyVirtualPropertySource())->nickname);
+        $this->assertSame('none', $mapper->map(new WriteOnlyVirtualPropertySource(), WriteOnlyVirtualPropertyConstructorTarget::class)->nickname);
+    }
+
+    public function testNestedTargetExtendingAnInternalClassIsMappedEagerly()
+    {
+        $target = (new ObjectMapper())->map(new NestedLazyGhostParentSource());
+
+        $this->assertInstanceOf(NestedLazyGhostArrayObjectTarget::class, $target->arrayObject);
+        $this->assertSame('array object', $target->arrayObject->name);
+        $this->assertTrue((new \ReflectionClass(NestedLazyGhostStdClassTarget::class))->isUninitializedLazyObject($target->stdClass));
+        $this->assertSame('std class', $target->stdClass->name);
     }
 }

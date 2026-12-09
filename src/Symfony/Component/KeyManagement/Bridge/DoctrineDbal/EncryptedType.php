@@ -68,15 +68,11 @@ use Symfony\Component\KeyManagement\Exception\InvalidArgumentException;
  * ciphertext outgrows it by the envelope's framing, so a column sized after it
  * would truncate the ciphertext and destroy the authentication tag with it.
  *
- * Register one instance per (parent type, key) pair:
- *
- *     $type = new EncryptedType(
- *         Type::getTypeRegistry()->get('string'),
- *         $container->get(EnvelopeEncrypterInterface::class),
- *         'alias/app-key',
- *         'string',
- *     );
- *     Type::getTypeRegistry()->register('app_user_email', $type);
+ * Register one instance per (parent type, key) pair. In a Symfony application,
+ * declare one service per type, tagged `doctrine.dbal.type`: the container
+ * builds it with its encrypter injected, and the connection resolves it from
+ * there. Outside Symfony, register it on the type registry the connection
+ * configuration carries. The README covers both.
  *
  * Then on the entity:
  *
@@ -119,7 +115,7 @@ class EncryptedType extends Type
         $this->context = self::CONTEXT_LABEL.pack('n', $length).$key.pack('n', $typeLength).$typeName;
     }
 
-    public function convertToDatabaseValue(#[\SensitiveParameter] mixed $value, AbstractPlatform $platform): mixed
+    public function convertToDatabaseValue(#[\SensitiveParameter] mixed $value, AbstractPlatform $platform): ?string
     {
         $plaintext = $this->parentType->convertToDatabaseValue($value, $platform);
         if (null === $plaintext) {
@@ -136,7 +132,7 @@ class EncryptedType extends Type
             $plaintext = var_export($plaintext, true);
         }
 
-        return $this->envelopes->encrypt($this->key, self::bytes($plaintext), $this->context);
+        return (string) $this->envelopes->encrypt($this->key, self::bytes($plaintext), $this->context);
     }
 
     public function convertToPHPValue(mixed $value, AbstractPlatform $platform): mixed

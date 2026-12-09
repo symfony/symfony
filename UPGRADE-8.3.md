@@ -1,0 +1,192 @@
+UPGRADE FROM 8.2 to 8.3
+=======================
+
+Symfony 8.3 is a minor release. According to the Symfony release process, there should be no significant
+backward compatibility breaks. Minor backward compatibility breaks are prefixed in this document with
+`[BC BREAK]`. Make sure your code is compatible with these entries before upgrading.
+Read more about this in the [Symfony documentation](https://symfony.com/doc/8.3/setup/upgrade_minor.html).
+
+If you're upgrading from a version below 8.2, follow the [8.2 upgrade guide](UPGRADE-8.2.md) first.
+
+Cache
+-----
+
+ * `DoctrineDbalAdapter`, `PdoAdapter` and `PdoTagAwareAdapter` now create the lifetime and time columns as 64-bit integers.
+   Existing tables are not changed.
+   On PostgreSQL and SQL Server, their `INT` columns overflow on 2038-01-19, and saving an item fails after that date.
+   If you use `DoctrineDbalAdapter` and the table is managed by Doctrine Migrations or `doctrine:schema:update`, they generate the change for you.
+   Otherwise, change the columns yourself (adapt `cache_items`, `item_lifetime` and `item_time` if you configured other names):
+
+   ```sql
+   -- PostgreSQL
+   ALTER TABLE cache_items ALTER COLUMN item_lifetime TYPE BIGINT, ALTER COLUMN item_time TYPE BIGINT;
+
+   -- SQL Server
+   ALTER TABLE cache_items ALTER COLUMN item_lifetime BIGINT;
+   ALTER TABLE cache_items ALTER COLUMN item_time BIGINT NOT NULL;
+   ```
+
+   Since the table only contains cached data, you can also drop it: the adapter creates it again on the next save.
+   Tables on MySQL, Oracle and SQLite can be kept as they are, since their columns can store timestamps until 2106 at least.
+ * Deprecate nesting `DeflateMarshaller` decorators. Use a single decorator and clear the affected cache pool.
+
+DoctrineBridge
+--------------
+
+ * Deprecate the `getName()` methods of `UuidType`, `UlidType`, `DatePointType`, `DayPointType` and `TimePointType`,
+   use their `NAME` constants instead
+
+   *Before*
+   ```php
+   use Symfony\Bridge\Doctrine\Types\UuidType;
+
+   $name = (new UuidType())->getName();
+   ```
+
+   *After*
+   ```php
+   $name = UuidType::NAME;
+   ```
+
+ErrorHandler
+------------
+
+ * Deprecate `ErrorHandler::setDefaultLogger()`, `setLoggers()`, `throwAt()`, `scopeAt()`, `traceAt()` and `screamAt()`.
+   These methods keep their current behavior in 8.x and will be removed in 9.0.
+   Use `configure()` to set your PHP logger, deprecation logger and debug mode:
+
+   ```php
+   use Symfony\Component\ErrorHandler\ErrorHandler;
+
+   $handler = ErrorHandler::register(new ErrorHandler(null, $debug));
+   $handler->configure($logger, $deprecationLogger, $debug);
+   ```
+
+   Passing `null` as the deprecation logger sends deprecations to your PHP logger.
+   Pass a `Psr\Log\NullLogger` instead to discard deprecation logs.
+   Remove your old setter calls when switching to `configure()`.
+   Loggers explicitly assigned with the old methods keep priority in 8.x.
+
+   Pass `false` as the fourth argument to log warnings and notices instead of throwing:
+
+   ```php
+   $handler->configure($logger, $deprecationLogger, $debug, false);
+   ```
+
+   Pass `true` to convert reported PHP errors to `\ErrorException`, or `null` to keep the current conversion policy.
+   Deprecations never throw; `E_USER_ERROR` and `E_RECOVERABLE_ERROR` always throw.
+   To select PHP severities to log, pass a severity mask as the fifth argument.
+   You can also pass a severity-to-log-level map:
+
+   ```php
+   use Psr\Log\LogLevel;
+
+   $handler->configure($logger, $deprecationLogger, $debug, null, [
+       E_WARNING => LogLevel::ERROR,
+       E_USER_WARNING => LogLevel::ERROR,
+       E_DEPRECATED => LogLevel::INFO,
+       E_USER_DEPRECATED => LogLevel::INFO,
+   ]);
+   ```
+
+   Replace custom per-severity logger assignments with a PSR-3 logger that delegates to your chosen loggers.
+   PHP error records contain the error under `$context['exception']`.
+   Call `getSeverity()` on `\ErrorException` or `SilencedErrorContext` to choose the logger.
+   Handle other throwables as uncaught exceptions.
+
+   Pass at least one logger to apply `$debug` to PHP error diagnostics.
+   The constructor's `$debug` argument still controls fallback HTML rendering.
+   Configure PHP's `zend.exception_ignore_args` setting to control argument collection by the engine.
+   With `$debug` set to `false`, logged PHP errors omit trace arguments.
+   Thrown errors keep the trace provided by PHP.
+   `configure()` keeps the default tracing policy.
+   Remove old `scopeAt()`, `traceAt()` and `screamAt()` calls to use the diagnostic defaults.
+   In 8.x, switching to production diagnostics preserves previously enabled silenced-error collection.
+   Arbitrary severity masks for conversion, argument retention, traces and silenced errors have no replacement.
+   Keep such custom policies in your own error handler if you need them.
+
+ * Add argument `$log` to `ErrorHandler::setExceptionHandler()`.
+   Pass `false` when your custom exception handler logs exceptions itself:
+
+   ```php
+   $handler->setExceptionHandler($exceptionHandler, false);
+   ```
+
+   Configure logging before installing this callback.
+
+   In 8.x, this also disables PHP error loggers for fatal errors and severities that are converted to exceptions.
+
+HttpFoundation
+--------------
+
+ * `PdoSessionHandler` now creates the lifetime and time columns as 64-bit integers on MySQL, PostgreSQL and SQL Server.
+   Existing tables are not changed.
+   On PostgreSQL and SQL Server, their `INT` columns overflow on 2038-01-19.
+   Saving a session fails as soon as its expiry time is after that date.
+   If the table is managed by Doctrine Migrations or `doctrine:schema:update`, they generate the change for you.
+   Otherwise, change the columns yourself (adapt `sessions`, `sess_lifetime`, `sess_time` and `sess_lifetime_idx` if you configured other names):
+
+   ```sql
+   -- PostgreSQL
+   ALTER TABLE sessions ALTER COLUMN sess_lifetime TYPE BIGINT, ALTER COLUMN sess_time TYPE BIGINT;
+
+   -- SQL Server
+   DROP INDEX sess_lifetime_idx ON sessions;
+   ALTER TABLE sessions ALTER COLUMN sess_lifetime BIGINT NOT NULL;
+   ALTER TABLE sessions ALTER COLUMN sess_time BIGINT NOT NULL;
+   CREATE INDEX sess_lifetime_idx ON sessions (sess_lifetime);
+   ```
+
+   SQL Server cannot change the type of a column that has an index.
+   Add the `DROP INDEX` and `CREATE INDEX` statements to migrations generated by Doctrine too.
+   Tables on MySQL, Oracle and SQLite can be kept as they are, since their columns can store timestamps until 2106 at least.
+
+HttpKernel
+----------
+
+ * Deprecate setting the `debug.error_handler.throw_at` parameter to a bit field that throws only some PHP errors.
+   Values that throw all errors or none, like `E_ALL & ~E_DEPRECATED` or a mask of fatal errors, keep working.
+   Use the `framework.php_errors.throw` option to turn the conversion of PHP errors into exceptions on or off.
+
+Lock
+----
+
+ * `DoctrineDbalStore` and `PdoStore` now create the expiration column as a 64-bit integer.
+   Existing tables are not changed.
+   On PostgreSQL and SQL Server, their `INT` column overflows on 2038-01-19, and saving a lock fails after that date.
+   If you use `DoctrineDbalStore` and the table is managed by Doctrine Migrations or `doctrine:schema:update`, they generate the change for you.
+   Otherwise, change the column yourself (adapt `lock_keys` and `key_expiration` if you configured other names):
+
+   ```sql
+   -- PostgreSQL
+   ALTER TABLE lock_keys ALTER COLUMN key_expiration TYPE BIGINT;
+
+   -- SQL Server, table created by DoctrineDbalStore
+   ALTER TABLE lock_keys ALTER COLUMN key_expiration BIGINT NOT NULL;
+
+   -- SQL Server, table created by PdoStore
+   ALTER TABLE lock_keys ALTER COLUMN key_expiration BIGINT;
+   ```
+
+   Tables on MySQL, Oracle and SQLite can be kept as they are, since their column can store timestamps until 2106 at least.
+
+Messenger
+---------
+
+ * Deprecate setting the `serializer` option of the Redis transport to another value than `0` (`\Redis::SERIALIZER_NONE`).
+   The transport now ignores the value `1` (`\Redis::SERIALIZER_PHP`) and still consumes the messages queued with it.
+   With another value, consume the queued messages before removing the option, or they will fail to decode.
+
+Process
+-------
+
+ * A process that has no input now gets the null device as standard input, instead of a pipe that is closed right away.
+   Commands that check whether their standard input is a pipe can behave differently.
+   Commands that wait for data on their standard input with epoll can hang, for example Python scripts that use `loop.connect_read_pipe()` from `asyncio`.
+   Call `setInput('')` to keep the pipe
+
+Validator
+---------
+
+ * Deprecate using `*` as a validation group name, in the `groups` option of constraints, in group sequences and in the groups passed to the validator.
+   The name is reserved for future use, rename the group

@@ -34,12 +34,21 @@ final class AnsiCodeTracker
     private ?string $fgColor = null;
     private ?string $bgColor = null;
     private ?string $underlineColor = null;
+    /** A styled underline, like 4:3 (curly): kept as is */
+    private ?string $underlineVariant = null;
+    /** The OSC 8 sequence that opened the hyperlink being drawn, its id and parameters kept: null outside one */
+    private ?string $link = null;
 
     /**
      * Process an ANSI escape code and update tracking state.
      */
     public function process(string $ansiCode): void
     {
+        if (str_starts_with($ansiCode, "\x1b]8;")) {
+            $this->link = self::linkOf($ansiCode);
+
+            return;
+        }
         // Fast direct parsing: skip regex, extract params between \x1b[ and m
         if (\strlen($ansiCode) < 3 || "\x1b" !== $ansiCode[0] || '[' !== $ansiCode[1] || 'm' !== $ansiCode[-1]) {
             return;
@@ -56,7 +65,7 @@ final class AnsiCodeTracker
     }
 
     /**
-     * Reset all tracking state.
+     * Reset the colors and attributes, like SGR 0: a hyperlink stays open, until an OSC 8 closes it.
      */
     public function reset(): void
     {
@@ -72,6 +81,7 @@ final class AnsiCodeTracker
         $this->fgColor = null;
         $this->bgColor = null;
         $this->underlineColor = null;
+        $this->underlineVariant = null;
     }
 
     /**
@@ -90,7 +100,9 @@ final class AnsiCodeTracker
         if ($this->italic) {
             $codes .= '3;';
         }
-        if ($this->underline) {
+        if (null !== $this->underlineVariant) {
+            $codes .= $this->underlineVariant.';';
+        } elseif ($this->underline) {
             $codes .= '4;';
         }
         if ($this->doubleUnderline) {
@@ -119,11 +131,11 @@ final class AnsiCodeTracker
         }
 
         if ("\x1b[" === $codes) {
-            return '';
+            return $this->link ?? '';
         }
         $codes[-1] = 'm';
 
-        return $codes;
+        return $codes.$this->link;
     }
 
     /**
@@ -142,20 +154,21 @@ final class AnsiCodeTracker
             || $this->strikethrough
             || null !== $this->fgColor
             || null !== $this->bgColor
-            || null !== $this->underlineColor;
+            || null !== $this->underlineColor
+            || null !== $this->link;
     }
 
     /**
-     * Get reset codes for attributes that need to be turned off at line end.
-     * Specifically underline which bleeds into padding.
+     * Get the codes that turn off the underline, strikethrough, inverse, background and a hyperlink at line end, as they bleed into the padding.
      */
     public function getLineEndReset(): string
     {
-        if ($this->underline || $this->doubleUnderline) {
-            return "\x1b[24m";
-        }
-
-        return '';
+        // A hyperlink is closed at the end of the line too, and opened again on the next one, like a style
+        return ($this->underline || $this->doubleUnderline ? "\x1b[24m" : '')
+            .($this->strikethrough ? "\x1b[29m" : '')
+            .($this->inverse ? "\x1b[27m" : '')
+            .(null !== $this->bgColor ? "\x1b[49m" : '')
+            .(null !== $this->link ? "\x1b]8;;\x07" : '');
     }
 
     /**
@@ -167,9 +180,13 @@ final class AnsiCodeTracker
         if (!str_contains($text, "\x1b")) {
             return;
         }
+        // The last hyperlink opened or closed
+        if (str_contains($text, "\x1b]8;") && preg_match_all('/\x1b\]8;[^;\x07\x1b]*;[^\x07\x1b]*(?:\x07|\x1b\\\\)/', $text, $links)) {
+            $this->link = self::linkOf(end($links[0]));
+        }
 
         // Use preg_match_all to find all SGR sequences at once (C-level scan)
-        if (!preg_match_all('/\x1b\[([\d;]*)m/', $text, $matches)) {
+        if (!preg_match_all('/\x1b\[([\d;:]*)m/', $text, $matches)) {
             return;
         }
         foreach ($matches[1] as $params) {
@@ -183,6 +200,14 @@ final class AnsiCodeTracker
     }
 
     /**
+     * The sequence of a hyperlink opened, null for one that closes it (an empty URI).
+     */
+    private static function linkOf(string $code): ?string
+    {
+        return preg_match('/^\x1b\]8;[^;\x07\x1b]*;(?:\x07|\x1b\\\\)$/', $code) ? null : $code;
+    }
+
+    /**
      * @param list<string> $parts
      */
     private function processParams(array $parts): void
@@ -191,6 +216,20 @@ final class AnsiCodeTracker
         $count = \count($parts);
 
         while ($i < $count) {
+            // A styled underline: 4:0 is none, 4:1 to 4:5 a shape
+            if (str_starts_with($parts[$i], '4:')) {
+                $this->underline = '4:0' !== $parts[$i];
+                $this->doubleUnderline = false;
+                $this->underlineVariant = $this->underline ? $parts[$i] : null;
+                ++$i;
+                continue;
+            }
+            if (str_contains($parts[$i], ':')) {
+                // Other colon forms, like 38:2::R:G:B colors, are not tracked
+                ++$i;
+                continue;
+            }
+
             $code = (int) $parts[$i];
 
             // Handle 256-color and RGB codes which consume multiple parameters
@@ -226,7 +265,7 @@ final class AnsiCodeTracker
                 1 => $this->bold = true,
                 2 => $this->dim = true,
                 3 => $this->italic = true,
-                4 => $this->underline = true,
+                4 => [$this->underline, $this->underlineVariant] = [true, null],
                 5 => $this->blink = true,
                 7 => $this->inverse = true,
                 8 => $this->hidden = true,
@@ -234,7 +273,7 @@ final class AnsiCodeTracker
                 21 => $this->doubleUnderline = true,
                 22 => $this->bold = $this->dim = false,
                 23 => $this->italic = false,
-                24 => $this->underline = $this->doubleUnderline = false,
+                24 => [$this->underline, $this->doubleUnderline, $this->underlineVariant] = [false, false, null],
                 25 => $this->blink = false,
                 27 => $this->inverse = false,
                 28 => $this->hidden = false,

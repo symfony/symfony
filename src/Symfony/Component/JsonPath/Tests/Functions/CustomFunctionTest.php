@@ -47,6 +47,18 @@ class CustomFunctionTest extends TestCase
         $this->assertEquals('world', $result[0]['second']);
     }
 
+    public function testCustomFunctionWithMultipleArgumentsAsFunctionArgument()
+    {
+        $concatFunction = static fn (mixed $first, mixed $second): string => \sprintf('%s%s', $first, $second);
+        $crawler = new JsonCrawler(<<<JSON
+                {"items": [{"first": "hello", "second": "world"}, {"first": "foo", "second": "bar"}]}
+            JSON, $this->createFunctionsLocator(['concat' => $concatFunction]));
+
+        $result = $crawler->find('$.items[?length(concat(@.first, @.second)) == 10]');
+        $this->assertCount(1, $result);
+        $this->assertEquals('hello', $result[0]['first']);
+    }
+
     public function testBooleanFunction()
     {
         $isPositiveFunction = static fn (mixed $value): bool => is_numeric($value) && $value > 0;

@@ -64,18 +64,15 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
             return $property;
         }
 
-        $schema = $property->schema;
-        $required = $property->required;
+        $constraints = $this->getConstraints($metadata, $property->property, $this->getGroups($metadata, $config));
+        $rejectsNull = array_any($constraints, static fn (Constraint $constraint): bool => ($constraint instanceof NotBlank && !$constraint->allowNull) || $constraint instanceof NotNull);
+        $schema = $base = $rejectsNull ? DialectKeywords::withoutNull($property->schema) : $property->schema;
 
-        foreach ($this->getConstraints($metadata, $property->property, $this->getGroups($metadata, $config)) as $constraint) {
-            if (($constraint instanceof NotBlank && !$constraint->allowNull) || $constraint instanceof NotNull) {
-                $required = true;
-            }
-
-            $schema = $this->apply($constraint, $schema, $config->dialect, $property->type);
+        foreach ($constraints as $constraint) {
+            $schema = self::intersect($schema, $this->apply($constraint, $base, $config->dialect, $property->type));
         }
 
-        return $property->withSchema($schema)->withRequired($required);
+        return $property->withSchema($schema)->withRequired($property->required || $rejectsNull);
     }
 
     /**
@@ -118,18 +115,30 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
         foreach ($metadata->getPropertyMetadata($property) as $propertyMetadata) {
             foreach ($groups as $group) {
                 foreach ($propertyMetadata->findConstraints($group) as $constraint) {
-                    $nested = $constraint instanceof Sequentially || $constraint instanceof Compound
-                        ? array_filter($constraint->getNestedConstraints(), static fn (Constraint $nested): bool => \in_array($group, $nested->groups, true))
-                        : [$constraint];
-
-                    foreach ($nested as $candidate) {
-                        $constraints[spl_object_id($candidate)] = $candidate;
-                    }
+                    self::collectConstraints($constraint, $group, $constraints);
                 }
             }
         }
 
         return array_values($constraints);
+    }
+
+    /**
+     * @param array<int, Constraint> $constraints
+     */
+    private static function collectConstraints(Constraint $constraint, string $group, array &$constraints): void
+    {
+        if ($constraint instanceof Sequentially || $constraint instanceof Compound) {
+            foreach ($constraint->getNestedConstraints() as $nested) {
+                if (null === $nested->groups || \in_array($group, $nested->groups, true)) {
+                    self::collectConstraints($nested, $group, $constraints);
+                }
+            }
+
+            return;
+        }
+
+        $constraints[spl_object_id($constraint)] = $constraint;
     }
 
     /**
@@ -139,14 +148,21 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
      */
     private function apply(Constraint $constraint, array $schema, Dialect $dialect, ?Type $type): array
     {
+        if (self::hasNormalizer($constraint)) {
+            return $schema;
+        }
+
+        [$values, $minCount, $maxCount] = \in_array('object', (array) ($schema['type'] ?? []), true) ? ['additionalProperties', 'minProperties', 'maxProperties'] : ['items', 'minItems', 'maxItems'];
+
         return match (true) {
             $constraint instanceof NotBlank => match (true) {
-                (bool) $type?->isIdentifiedBy(TypeIdentifier::STRING) => [...$schema, 'minLength' => max(1, $schema['minLength'] ?? 1)],
-                (bool) $type?->isIdentifiedBy(TypeIdentifier::ARRAY, TypeIdentifier::ITERABLE) => [...$schema, 'minItems' => max(1, $schema['minItems'] ?? 1)],
+                (bool) $type?->isIdentifiedBy(TypeIdentifier::STRING) => [...$schema, 'minLength' => 1],
+                (bool) $type?->isIdentifiedBy(TypeIdentifier::ARRAY, TypeIdentifier::ITERABLE) => [...$schema, $minCount => 1],
+                (bool) $type?->isIdentifiedBy(TypeIdentifier::BOOL) => [...$schema, 'not' => $dialect->const(false)],
                 default => $schema,
             },
-            $constraint instanceof Length => [...$schema, ...array_filter(['minLength' => $constraint->min, 'maxLength' => $constraint->max], self::isSet(...))],
-            $constraint instanceof Count => [...$schema, ...array_filter(['minItems' => $constraint->min, 'maxItems' => $constraint->max], self::isSet(...))],
+            $constraint instanceof Length && Length::COUNT_CODEPOINTS === $constraint->countUnit && 0 === strcasecmp('UTF-8', $constraint->charset) => [...$schema, ...array_filter(['minLength' => $constraint->min, 'maxLength' => $constraint->max], self::isSet(...))],
+            $constraint instanceof Count => [...$schema, ...array_filter([$minCount => $constraint->min, $maxCount => $constraint->max], self::isSet(...))],
             $constraint instanceof Range => [...$schema, ...array_filter(['minimum' => $constraint->min, 'maximum' => $constraint->max], self::isNumber(...))],
             $constraint instanceof GreaterThan => self::isNumber($constraint->value) && null === $constraint->propertyPath ? [...$schema, ...$dialect->exclusiveMinimum($constraint->value)] : $schema,
             $constraint instanceof GreaterThanOrEqual => self::isNumber($constraint->value) && null === $constraint->propertyPath ? [...$schema, 'minimum' => $constraint->value] : $schema,
@@ -154,10 +170,10 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
             $constraint instanceof LessThanOrEqual => self::isNumber($constraint->value) && null === $constraint->propertyPath ? [...$schema, 'maximum' => $constraint->value] : $schema,
             $constraint instanceof DivisibleBy => self::isNumber($constraint->value) && 0 != $constraint->value && null === $constraint->propertyPath ? [...$schema, 'multipleOf' => abs($constraint->value)] : $schema,
             $constraint instanceof Regex => $constraint->match && null !== ($pattern = $constraint->getHtmlPattern()) ? [...$schema, 'pattern' => '^('.$pattern.')$'] : $schema,
-            $constraint instanceof Choice => $this->applyChoice($constraint, $schema),
+            $constraint instanceof Choice => $this->applyChoice($constraint, $schema, $values, $minCount, $maxCount),
             $constraint instanceof Unique => [...$schema, 'uniqueItems' => true],
             $constraint instanceof Email => [...$schema, 'format' => 'email'],
-            $constraint instanceof Url => [...$schema, 'format' => 'uri'],
+            $constraint instanceof Url => [...$schema, 'format' => $constraint->relativeProtocol ? 'uri-reference' : 'uri'],
             $constraint instanceof Uuid => [...$schema, 'format' => 'uuid'],
             $constraint instanceof Ulid => [...$schema, 'format' => 'ulid'],
             $constraint instanceof Hostname => [...$schema, 'format' => 'hostname'],
@@ -172,8 +188,24 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
                 'Y-m-d' => [...$schema, 'format' => 'date'],
                 default => $schema,
             },
-            $constraint instanceof Time => $schema + ['pattern' => $constraint->withSeconds ? '^\\d{2}:\\d{2}:\\d{2}$' : '^\\d{2}:\\d{2}$'],
+            $constraint instanceof Time => [...$schema, 'pattern' => $constraint->withSeconds ? '^\\d{2}:\\d{2}:\\d{2}$' : '^\\d{2}:\\d{2}$'],
             default => $schema,
+        };
+    }
+
+    /**
+     * Tells whether the constraint validates a value transformed by its normalizer.
+     */
+    private static function hasNormalizer(Constraint $constraint): bool
+    {
+        return match (true) {
+            $constraint instanceof Length,
+            $constraint instanceof Regex,
+            $constraint instanceof Email,
+            $constraint instanceof Url,
+            $constraint instanceof Ip,
+            $constraint instanceof Uuid => null !== $constraint->normalizer,
+            default => false,
         };
     }
 
@@ -182,13 +214,17 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
      *
      * @return array<string, mixed>
      */
-    private function applyChoice(Choice $constraint, array $schema): array
+    private function applyChoice(Choice $constraint, array $schema, string $values, string $minCount, string $maxCount): array
     {
         if (!\is_array($constraint->choices) || !$constraint->match) {
             return $schema;
         }
 
-        $choices = array_values($constraint->choices);
+        $choices = array_map(static fn (mixed $choice): mixed => match (true) {
+            $choice instanceof \BackedEnum => $choice->value,
+            $choice instanceof \UnitEnum => $choice->name,
+            default => $choice,
+        }, array_values($constraint->choices));
 
         if (!$constraint->multiple) {
             return DialectKeywords::enum($schema, $choices);
@@ -196,13 +232,58 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
 
         return [
             ...$schema,
-            'items' => match ($items = $schema['items'] ?? true) {
+            $values => match ($items = $schema[$values] ?? true) {
                 true => ['enum' => $choices],
                 false => false,
                 default => [...$items, 'enum' => $choices],
             },
-            ...array_filter(['minItems' => $constraint->min, 'maxItems' => $constraint->max], self::isSet(...)),
+            ...array_filter([$minCount => $constraint->min, $maxCount => $constraint->max], self::isSet(...)),
         ];
+    }
+
+    /**
+     * Combines two schemas into one that accepts only the values that both of them accept.
+     *
+     * @param array<string, mixed> $schema
+     * @param array<string, mixed> $other
+     *
+     * @return array<string, mixed>
+     */
+    private static function intersect(array $schema, array $other): array
+    {
+        // OpenAPI 3.0 writes exclusive bounds as boolean flags next to minimum and maximum
+        foreach (['minimum' => 'exclusiveMinimum', 'maximum' => 'exclusiveMaximum'] as $bound => $exclusive) {
+            if (!isset($schema[$bound], $other[$bound]) || !\is_bool($schema[$exclusive] ?? $other[$exclusive] ?? null)) {
+                continue;
+            }
+
+            $tighter = 'minimum' === $bound ? $other[$bound] > $schema[$bound] : $other[$bound] < $schema[$bound];
+
+            if ($tighter || ($other[$bound] == $schema[$bound] && ($other[$exclusive] ?? false))) {
+                unset($schema[$exclusive]);
+                $schema = [...$schema, ...array_intersect_key($other, [$bound => true, $exclusive => true])];
+            }
+
+            unset($other[$bound], $other[$exclusive]);
+        }
+
+        foreach ($other as $keyword => $value) {
+            $schema = match (true) {
+                !\array_key_exists($keyword, $schema), $value === $schema[$keyword] => [...$schema, $keyword => $value],
+                \in_array($keyword, ['minLength', 'minItems', 'minProperties', 'minimum', 'exclusiveMinimum'], true) => [...$schema, $keyword => max($schema[$keyword], $value)],
+                \in_array($keyword, ['maxLength', 'maxItems', 'maxProperties', 'maximum', 'exclusiveMaximum'], true) => [...$schema, $keyword => min($schema[$keyword], $value)],
+                'enum' === $keyword && [] !== ($choices = array_values(array_filter($schema['enum'], static fn (mixed $choice): bool => \in_array($choice, $value, true)))) => [...$schema, 'enum' => $choices],
+                'items' === $keyword, 'additionalProperties' === $keyword => [...$schema, $keyword => match (true) {
+                    true === $schema[$keyword], false === $value => $value,
+                    true === $value, false === $schema[$keyword] => $schema[$keyword],
+                    default => self::intersect($schema[$keyword], $value),
+                }],
+                'allOf' === $keyword => [...$schema, 'allOf' => [...$schema['allOf'], ...array_filter($value, static fn (mixed $subschema): bool => !\in_array($subschema, $schema['allOf'], true))]],
+                default => self::intersect($schema, ['allOf' => [[$keyword => $value]]]),
+            };
+        }
+
+        return $schema;
     }
 
     private static function isSet(mixed $value): bool
@@ -212,6 +293,6 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
 
     private static function isNumber(mixed $value): bool
     {
-        return \is_int($value) || \is_float($value);
+        return \is_int($value) || (\is_float($value) && is_finite($value));
     }
 }

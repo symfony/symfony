@@ -357,6 +357,140 @@ class JsDelivrEsmResolverTest extends TestCase
         $this->assertSame(\count($expectedRequests), $httpClient->getRequestsCount());
     }
 
+    public function testLicenseFilesAreNotDownloadedByDefault()
+    {
+        $httpClient = new MockHttpClient([new MockResponse('package contents')]);
+        $resolver = new JsDelivrEsmResolver($httpClient);
+
+        $result = $resolver->downloadPackages(['package' => self::createRemoteEntry('package', '1.0.0')]);
+
+        $this->assertSame(['content' => 'package contents', 'dependencies' => [], 'extraFiles' => []], $result['package']);
+        $this->assertSame(1, $httpClient->getRequestsCount());
+    }
+
+    #[DataProvider('provideLicenseFiles')]
+    public function testDownloadPackageLicenseFiles(string $filename)
+    {
+        $requests = [];
+        $httpClient = new MockHttpClient(static function ($method, $url) use ($filename, &$requests) {
+            $requests[] = $url;
+
+            return match ($url) {
+                'https://cdn.jsdelivr.net/npm/@vendor/package@1.2.3/dist/index.js' => new MockResponse('export default 42;'),
+                'https://cdn.jsdelivr.net/npm/@vendor/package@1.2.3/other.js/+esm' => new MockResponse('export default 43;'),
+                'https://data.jsdelivr.com/v1/packages/npm/@vendor/package@1.2.3' => new MockResponse(json_encode(['files' => [
+                    ['type' => 'directory', 'name' => 'dist', 'files' => [['type' => 'file', 'name' => 'LICENSE']]],
+                    ['type' => 'directory', 'name' => 'LICENSE'],
+                    ['type' => 'file', 'name' => 'README.md'],
+                    ['type' => 'file', 'name' => '../LICENSE'],
+                    ['type' => 'file', 'name' => 'LICENSE-MIT'],
+                    ['type' => 'file', 'name' => 'LICENSE.txt~'],
+                    ['type' => 'file', 'name' => 'LICENSE.'],
+                    ['type' => 'file', 'name' => $filename],
+                ]])),
+                'https://cdn.jsdelivr.net/npm/@vendor/package@1.2.3/'.$filename => new MockResponse('Package license'),
+                default => throw new \LogicException('Unexpected URL: '.$url),
+            };
+        });
+        $resolver = new JsDelivrEsmResolver($httpClient, true);
+
+        $result = $resolver->downloadPackages([
+            'first' => self::createRemoteEntry('@vendor/package/dist/index.js', '1.2.3', ImportMapType::JS, null, false),
+            'second' => self::createRemoteEntry('@vendor/package/other.js', '1.2.3'),
+        ]);
+
+        $this->assertSame(['/'.$filename => 'Package license'], $result['first']['extraFiles']);
+        $this->assertSame(['/'.$filename => 'Package license'], $result['second']['extraFiles']);
+        $this->assertCount(4, $requests);
+        $this->assertSame('export default 42;', $result['first']['content']);
+    }
+
+    public static function provideLicenseFiles(): iterable
+    {
+        foreach (['LICENSE', 'LICENCE', 'license.txt', 'License.md', 'LICENCE.markdown', 'LICENSE.MIT', 'COPYING', 'copying.lesser'] as $filename) {
+            yield $filename => [$filename];
+        }
+    }
+
+    public function testDownloadCssPackageWithMultipleLicenseFiles()
+    {
+        $httpClient = new MockHttpClient(static fn ($method, $url) => match ($url) {
+            'https://cdn.jsdelivr.net/npm/package@1.0.0/dist/style.css' => new MockResponse('@font-face{src:url("font.woff2")}'),
+            'https://cdn.jsdelivr.net/npm/package@1.0.0/dist/font.woff2' => new MockResponse('font contents'),
+            'https://data.jsdelivr.com/v1/packages/npm/package@1.0.0' => new MockResponse('{"files":[{"type":"file","name":"LICENSE"},{"type":"file","name":"LICENCE.md"},{"type":"file","name":"LICENSE-MIT"}]}'),
+            'https://cdn.jsdelivr.net/npm/package@1.0.0/LICENSE' => new MockResponse('First license'),
+            'https://cdn.jsdelivr.net/npm/package@1.0.0/LICENCE.md' => new MockResponse('Second license'),
+            default => throw new \LogicException('Unexpected URL: '.$url),
+        });
+        $resolver = new JsDelivrEsmResolver($httpClient, true);
+
+        $result = $resolver->downloadPackages(['package/style' => self::createRemoteEntry('package/dist/style.css', '1.0.0', ImportMapType::CSS)]);
+
+        $this->assertSame([
+            '/dist/font.woff2' => 'font contents',
+            '/LICENSE' => 'First license',
+            '/LICENCE.md' => 'Second license',
+        ], $result['package/style']['extraFiles']);
+        $this->assertSame(5, $httpClient->getRequestsCount());
+    }
+
+    public function testDownloadLicenseFilesForDifferentPackageVersions()
+    {
+        $httpClient = new MockHttpClient(static fn ($method, $url) => match ($url) {
+            'https://data.jsdelivr.com/v1/packages/npm/package@1.0.0',
+            'https://data.jsdelivr.com/v1/packages/npm/package@2.0.0' => new MockResponse('{"files":[{"type":"file","name":"LICENSE"}]}'),
+            'https://cdn.jsdelivr.net/npm/package@1.0.0/LICENSE' => new MockResponse('First version license'),
+            'https://cdn.jsdelivr.net/npm/package@2.0.0/LICENSE' => new MockResponse('Second version license'),
+            default => new MockResponse('package contents'),
+        });
+        $resolver = new JsDelivrEsmResolver($httpClient, true);
+
+        $result = $resolver->downloadPackages([
+            'first' => self::createRemoteEntry('package/first.js', '1.0.0'),
+            'second' => self::createRemoteEntry('package/second.js', '2.0.0'),
+        ]);
+
+        $this->assertSame(['/LICENSE' => 'First version license'], $result['first']['extraFiles']);
+        $this->assertSame(['/LICENSE' => 'Second version license'], $result['second']['extraFiles']);
+        $this->assertSame(6, $httpClient->getRequestsCount());
+    }
+
+    public function testDownloadPackageWithoutLicenseFiles()
+    {
+        $httpClient = new MockHttpClient(static fn ($method, $url) => new MockResponse(str_starts_with($url, 'https://data.jsdelivr.com/') ? '{"files":[]}' : 'package contents'));
+        $resolver = new JsDelivrEsmResolver($httpClient, true);
+
+        $result = $resolver->downloadPackages(['package' => self::createRemoteEntry('package', '1.0.0')]);
+
+        $this->assertSame(['content' => 'package contents', 'dependencies' => [], 'extraFiles' => []], $result['package']);
+    }
+
+    public function testDownloadPackageLicenseListingError()
+    {
+        $httpClient = new MockHttpClient(static fn ($method, $url) => new MockResponse('response', ['http_code' => str_starts_with($url, 'https://data.jsdelivr.com/') ? 503 : 200]));
+        $resolver = new JsDelivrEsmResolver($httpClient, true);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Error 503 checking for license files from jsDelivr for "package@1.0.0".');
+
+        $resolver->downloadPackages(['package' => self::createRemoteEntry('package', '1.0.0')]);
+    }
+
+    public function testDownloadPackageLicenseFileError()
+    {
+        $httpClient = new MockHttpClient(static fn ($method, $url) => match ($url) {
+            'https://data.jsdelivr.com/v1/packages/npm/package@1.0.0' => new MockResponse('{"files":[{"type":"file","name":"LICENSE"}]}'),
+            'https://cdn.jsdelivr.net/npm/package@1.0.0/LICENSE' => new MockResponse('missing', ['http_code' => 404]),
+            default => new MockResponse('package contents'),
+        });
+        $resolver = new JsDelivrEsmResolver($httpClient, true);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Error 404 downloading license files from jsDelivr for "package@1.0.0".');
+
+        $resolver->downloadPackages(['package' => self::createRemoteEntry('package', '1.0.0')]);
+    }
+
     public static function provideDownloadPackagesTests()
     {
         yield 'single package' => [
@@ -408,6 +542,77 @@ class JsDelivrEsmResolverTest extends TestCase
             ],
             [
                 'lodash' => ['content' => 'bootstrap.css contents', 'dependencies' => [], 'extraFiles' => []],
+            ],
+        ];
+
+        yield 'files referenced by every extra css file are downloaded' => [
+            ['jquery-ui/themes/base/all.css' => self::createRemoteEntry('jquery-ui/themes/base/all.css', '1.14.1', ImportMapType::CSS)],
+            [
+                [
+                    'url' => '/jquery-ui@1.14.1/themes/base/all.css',
+                    'body' => '@import "base.css"; @import "theme.css";',
+                ],
+                [
+                    'url' => '/jquery-ui@1.14.1/themes/base/base.css',
+                    'body' => '@import url("core.css");',
+                ],
+                [
+                    'url' => '/jquery-ui@1.14.1/themes/base/theme.css',
+                    'body' => '.ui-icon{background-image:url("images/ui-icons.png")}',
+                ],
+                [
+                    'url' => '/jquery-ui@1.14.1/themes/base/core.css',
+                    'body' => '.ui-helper-hidden{display:none}',
+                ],
+                [
+                    'url' => '/jquery-ui@1.14.1/themes/base/images/ui-icons.png',
+                    'body' => 'png contents',
+                ],
+            ],
+            [
+                'jquery-ui/themes/base/all.css' => [
+                    'content' => '@import "base.css"; @import "theme.css";',
+                    'dependencies' => [],
+                    'extraFiles' => [
+                        '/themes/base/base.css' => '@import url("core.css");',
+                        '/themes/base/theme.css' => '.ui-icon{background-image:url("images/ui-icons.png")}',
+                        '/themes/base/core.css' => '.ui-helper-hidden{display:none}',
+                        '/themes/base/images/ui-icons.png' => 'png contents',
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'css files referenced several times are downloaded once' => [
+            ['some-css-package/dist/main.css' => self::createRemoteEntry('some-css-package/dist/main.css', '1.0.0', ImportMapType::CSS)],
+            [
+                [
+                    'url' => '/some-css-package@1.0.0/dist/main.css',
+                    'body' => '@import "a.css"; @import "b.css"; .x{background:url("icon.svg")} .y{background:url("icon.svg")}',
+                ],
+                [
+                    'url' => '/some-css-package@1.0.0/dist/a.css',
+                    'body' => '@import "b.css"; @import "main.css";',
+                ],
+                [
+                    'url' => '/some-css-package@1.0.0/dist/b.css',
+                    'body' => '@import "a.css";',
+                ],
+                [
+                    'url' => '/some-css-package@1.0.0/dist/icon.svg',
+                    'body' => '<svg></svg>',
+                ],
+            ],
+            [
+                'some-css-package/dist/main.css' => [
+                    'content' => '@import "a.css"; @import "b.css"; .x{background:url("icon.svg")} .y{background:url("icon.svg")}',
+                    'dependencies' => [],
+                    'extraFiles' => [
+                        '/dist/a.css' => '@import "b.css"; @import "main.css";',
+                        '/dist/b.css' => '@import "a.css";',
+                        '/dist/icon.svg' => '<svg></svg>',
+                    ],
+                ],
             ],
         ];
 
@@ -475,6 +680,72 @@ class JsDelivrEsmResolverTest extends TestCase
                     'dependencies' => [],
                     'extraFiles' => [
                         '/chunk/calendar.js' => 'export class Calendar {}',
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'relative imports of every extra file are downloaded' => [
+            ['fullcalendar' => self::createRemoteEntry('fullcalendar', '7.0.0', ImportMapType::JS, 'fullcalendar/index.js', false)],
+            [
+                [
+                    'url' => '/fullcalendar@7.0.0/index.js',
+                    'body' => 'import { A } from "./chunks/a.js"; import { B } from "./chunks/b.js";',
+                ],
+                [
+                    'url' => '/fullcalendar@7.0.0/chunks/a.js',
+                    'body' => 'import { C } from "./c.js"; export const A = C;',
+                ],
+                [
+                    'url' => '/fullcalendar@7.0.0/chunks/b.js',
+                    'body' => 'import { D } from "./d.js"; export const B = D;',
+                ],
+                [
+                    'url' => '/fullcalendar@7.0.0/chunks/c.js',
+                    'body' => 'export const C = 1;',
+                ],
+                [
+                    'url' => '/fullcalendar@7.0.0/chunks/d.js',
+                    'body' => 'export const D = 2;',
+                ],
+            ],
+            [
+                'fullcalendar' => [
+                    'content' => 'import { A } from "./chunks/a.js"; import { B } from "./chunks/b.js";',
+                    'dependencies' => [],
+                    'extraFiles' => [
+                        '/chunks/a.js' => 'import { C } from "./c.js"; export const A = C;',
+                        '/chunks/b.js' => 'import { D } from "./d.js"; export const B = D;',
+                        '/chunks/c.js' => 'export const C = 1;',
+                        '/chunks/d.js' => 'export const D = 2;',
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'extra files that import each other are downloaded once' => [
+            ['fullcalendar' => self::createRemoteEntry('fullcalendar', '7.0.0', ImportMapType::JS, 'fullcalendar/index.js', false)],
+            [
+                [
+                    'url' => '/fullcalendar@7.0.0/index.js',
+                    'body' => 'import { A } from "./chunks/a.js"; import { B } from "./chunks/b.js";',
+                ],
+                [
+                    'url' => '/fullcalendar@7.0.0/chunks/a.js',
+                    'body' => 'import { B } from "./b.js"; import { Calendar } from "../index.js"; export const A = 1;',
+                ],
+                [
+                    'url' => '/fullcalendar@7.0.0/chunks/b.js',
+                    'body' => 'import { A } from "./a.js"; export const B = 2;',
+                ],
+            ],
+            [
+                'fullcalendar' => [
+                    'content' => 'import { A } from "./chunks/a.js"; import { B } from "./chunks/b.js";',
+                    'dependencies' => [],
+                    'extraFiles' => [
+                        '/chunks/a.js' => 'import { B } from "./b.js"; import { Calendar } from "../index.js"; export const A = 1;',
+                        '/chunks/b.js' => 'import { A } from "./a.js"; export const B = 2;',
                     ],
                 ],
             ],
@@ -645,6 +916,78 @@ class JsDelivrEsmResolverTest extends TestCase
             '/font/fonts/bootstrap-icons.woff' => 'woff font contents',
             '/font/fonts/bootstrap-icons.woff-fake-dot-slash' => 'woff font fake dot slash contents',
             '/fonts/bootstrap-icons.woff-fake-dot-dot-slash' => 'woff font fake dot dot slash contents',
+        ]);
+    }
+
+    public function testDownloadCssFileAtPackageRootWithUrlReferences()
+    {
+        $expectedRequests = [
+            [
+                'url' => '/npm/some-css-package@1.0.0',
+                'body' => '@font-face{src:url("fonts/a.woff2") format("woff2"),url("../b.woff2") format("woff2")}',
+            ],
+            [
+                'url' => '/npm/some-css-package@1.0.0/fonts/a.woff2',
+                'body' => 'a font contents',
+            ],
+            [
+                'url' => '/npm/some-css-package@1.0.0/b.woff2',
+                'body' => 'b font contents',
+            ],
+        ];
+        $responses = [];
+        foreach ($expectedRequests as $expectedRequest) {
+            $responses[] = function ($method, $url) use ($expectedRequest) {
+                $this->assertSame('GET', $method);
+                $this->assertStringEndsWith($expectedRequest['url'], $url);
+
+                return new MockResponse($expectedRequest['body']);
+            };
+        }
+
+        $httpClient = new MockHttpClient($responses);
+
+        $provider = new JsDelivrEsmResolver($httpClient);
+        $actualReturn = $provider->downloadPackages([
+            'some-css-package' => self::createRemoteEntry('some-css-package', version: '1.0.0', type: ImportMapType::CSS),
+        ]);
+        $this->assertSame(\count($responses), $httpClient->getRequestsCount());
+
+        $this->assertSame([
+            '/fonts/a.woff2' => 'a font contents',
+            '/b.woff2' => 'b font contents',
+        ], $actualReturn['some-css-package']['extraFiles']);
+    }
+
+    public function testResolvePackagesRejectsDotSegmentsInImports()
+    {
+        $httpClient = new MockHttpClient(static fn ($method, $url) => match (true) {
+            str_contains($url, '/resolved') => new MockResponse(json_encode(['version' => '1.0.0'])),
+            str_contains($url, '/entrypoints') => new MockResponse(json_encode(['entrypoints' => []])),
+            default => new MockResponse('import "/npm/foo@1.0.0/../../bar@1.0.0/bar.js/+esm";'),
+        });
+
+        $provider = new JsDelivrEsmResolver($httpClient);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Invalid import "foo/../../bar@1.0.0/bar.js": "." and ".." path segments are not allowed.');
+
+        $provider->resolvePackages([new PackageRequireOptions('foo')]);
+    }
+
+    public function testDownloadPackagesRejectsDotSegmentsInImports()
+    {
+        $httpClient = new MockHttpClient([
+            new MockResponse('import "/npm/foo@1.0.0/../../bar@1.0.0/bar.js/+esm";'),
+        ]);
+
+        $provider = new JsDelivrEsmResolver($httpClient);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Invalid import "foo/../../bar@1.0.0/bar.js": "." and ".." path segments are not allowed.');
+
+        $provider->downloadPackages([
+            'foo' => self::createRemoteEntry('foo', version: '1.0.0'),
         ]);
     }
 

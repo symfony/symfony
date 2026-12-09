@@ -115,14 +115,19 @@ class RedirectController
             $statusCode = $permanent ? 301 : 302;
         }
 
-        $scheme ??= $request->getScheme();
+        if (!\in_array($scheme = strtolower($scheme ?? ''), ['http', 'https'], true)) {
+            $scheme = $request->getScheme();
+        }
 
         if (str_starts_with($path, '//')) {
             $path = $scheme.':'.$path;
         }
 
+        $urlParts = parse_url($path);
+
         // redirect if the path is a full URL
-        if (parse_url($path, \PHP_URL_SCHEME)) {
+        // a host is required for http(s) URLs, since browsers resolve "https:\\example.com" to another host
+        if (isset($urlParts['scheme']) && (isset($urlParts['host']) || !\in_array(strtolower($urlParts['scheme']), ['http', 'https'], true))) {
             return new RedirectResponse($path, $statusCode);
         }
 
@@ -161,6 +166,11 @@ class RedirectController
             }
         }
 
+        // a path that doesn't start with "/" would change the host
+        if (!str_starts_with($path, '/')) {
+            $path = '/'.$path;
+        }
+
         $url = $scheme.'://'.$request->getHost().$port.$request->getBaseUrl().$path.$qs;
 
         return new RedirectResponse($url, $statusCode);
@@ -184,4 +194,8 @@ class RedirectController
 
         throw new \RuntimeException(\sprintf('The parameter "path" or "route" is required to configure the redirect action in "%s" routing configuration.', $request->attributes->get('_route')));
     }
+}
+
+if (!class_exists('Symfony\Bundle\FrameworkBundle\Controller\RedirectController', false)) {
+    class_alias(RedirectController::class, 'Symfony\Bundle\FrameworkBundle\Controller\RedirectController');
 }

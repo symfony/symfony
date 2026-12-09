@@ -142,6 +142,34 @@ class LinkTemplateHeaderParserTest extends TestCase
         self::assertSame(['title' => 'Hello'], $links[0]->getAttributes());
     }
 
+    #[DataProvider('provideHeadersOfGrowingSize')]
+    public function testParseTimeGrowsLinearly(string $input, string $sixteenTimesLongerInput, int $linkCount)
+    {
+        $time = function (string $input): int {
+            $best = \PHP_INT_MAX;
+            for ($i = 0; $i < 3; ++$i) {
+                $start = hrtime(true);
+                $this->parser->parse($input);
+                $best = min($best, hrtime(true) - $start);
+            }
+
+            return $best;
+        };
+
+        self::assertCount($linkCount, $this->parser->parse($sixteenTimesLongerInput)->getLinks());
+
+        // 16 times more input: linear parsing takes about 16 times longer, quadratic parsing 256 times longer
+        self::assertLessThan(64 * $time($input), $time($sixteenTimesLongerInput));
+    }
+
+    public static function provideHeadersOfGrowingSize(): iterable
+    {
+        yield 'links' => [implode(', ', array_fill(0, 1250, '"/a"')), implode(', ', array_fill(0, 20000, '"/a"')), 20000];
+
+        $parameters = static fn (int $count) => '"/a"'.implode('', array_map(static fn ($i) => ';p'.$i, range(1, $count)));
+        yield 'parameters' => [$parameters(250), $parameters(4000), 1];
+    }
+
     public function testRoundTrip()
     {
         $links = [

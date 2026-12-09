@@ -96,6 +96,37 @@ class BinaryFileResponseTest extends ResponseTestCase
         $this->assertSame('attachment; filename=f__.html; filename*=utf-8\'\'f%F6%F6.html', $response->headers->get('Content-Disposition'));
     }
 
+    #[DataProvider('provideFilenamesAndFallbacks')]
+    public function testSetContentDispositionGeneratesOneFallbackCharacterPerCharacter(string $filename, string $expectedFallback)
+    {
+        $response = new BinaryFileResponse(__FILE__);
+        $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, $filename);
+
+        $this->assertSame('attachment; filename='.$expectedFallback.'; filename*=utf-8\'\''.rawurlencode($filename), $response->headers->get('Content-Disposition'));
+    }
+
+    public static function provideFilenamesAndFallbacks(): iterable
+    {
+        yield 'percent sign' => ['100%.txt', '100_.txt'];
+        yield 'control characters' => ["a\0b\tc\x7Fd.txt", 'a_b_c_d.txt'];
+        yield '2, 3 and 4-byte characters' => ['é€😀.txt', '___.txt'];
+        yield 'combining character' => ["e\u{301}.txt", 'e_.txt'];
+        yield 'invalid UTF-8' => ["\xE2\x82é%.txt", '_____.txt'];
+    }
+
+    public function testSetContentDispositionGeneratesFallbackOfLongFilenameInLinearTime()
+    {
+        $response = new BinaryFileResponse(__FILE__);
+        $filename = 'é'.str_repeat('a', 128 * 1024);
+
+        $start = microtime(true);
+        $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, $filename);
+        $duration = microtime(true) - $start;
+
+        $this->assertStringStartsWith('attachment; filename=_aaa', $response->headers->get('Content-Disposition'));
+        $this->assertLessThan(1, $duration);
+    }
+
     #[DataProvider('provideRanges')]
     public function testRequests($requestRange, $offset, $length, $responseRange)
     {
@@ -317,6 +348,36 @@ class BinaryFileResponseTest extends ResponseTestCase
         ];
     }
 
+    #[DataProvider('provideUrlDecodingXSendfileTypes')]
+    public function testXSendfileUrlEncodesThePath(string $type)
+    {
+        $dir = sys_get_temp_dir().'/sf_xsendfile_'.bin2hex(random_bytes(4));
+        mkdir($dir);
+        $path = $dir.'/percent%2Fspace name.txt';
+        touch($path);
+
+        try {
+            $request = Request::create('/');
+            $request->headers->set('X-Sendfile-Type', $type);
+
+            BinaryFileResponse::trustXSendfileTypeHeader();
+            $response = new BinaryFileResponse($path, 200, ['Content-Type' => 'application/octet-stream']);
+            $response->prepare($request);
+
+            $this->assertStringEndsWith('percent%252Fspace%20name.txt', $response->headers->get($type));
+            $this->assertSame(realpath($path), rawurldecode($response->headers->get($type)));
+        } finally {
+            unlink($path);
+            rmdir($dir);
+        }
+    }
+
+    public static function provideUrlDecodingXSendfileTypes(): iterable
+    {
+        yield ['X-Sendfile'];
+        yield ['X-LIGHTTPD-send-file'];
+    }
+
     #[DataProvider('provideSupportedXSendfileTypes')]
     public function testSupportedXSendfileTypes(string $type, string $header)
     {
@@ -398,7 +459,7 @@ class BinaryFileResponseTest extends ResponseTestCase
     {
         $request = Request::create('/');
 
-        $path = __DIR__.'/File/Fixtures/to_delete';
+        $path = sys_get_temp_dir().'/sf_http-foundation_'.hash('xxh32', __FILE__);
         touch($path);
         $realPath = realpath($path);
         $this->assertFileExists($realPath);
@@ -538,7 +599,7 @@ class BinaryFileResponseTest extends ResponseTestCase
 
     public static function tearDownAfterClass(): void
     {
-        $path = __DIR__.'/../Fixtures/to_delete';
+        $path = sys_get_temp_dir().'/sf_http-foundation_'.hash('xxh32', __FILE__);
         if (file_exists($path)) {
             @unlink($path);
         }

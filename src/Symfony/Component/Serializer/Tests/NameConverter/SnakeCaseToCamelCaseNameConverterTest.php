@@ -43,6 +43,12 @@ class SnakeCaseToCamelCaseNameConverterTest extends TestCase
         $this->assertEquals($underscored, $nameConverter->denormalize($camelCased));
     }
 
+    #[DataProviderExternal(CamelCaseToSnakeCaseNameConverterTest::class, 'provideNamesEndingWithSeparators')]
+    public function testNormalizeNamesEndingWithSeparators(string $expected, string $propertyName)
+    {
+        $this->assertSame($expected, (new SnakeCaseToCamelCaseNameConverter())->normalize($propertyName));
+    }
+
     public function testDenormalizeWithContext()
     {
         $nameConverter = new SnakeCaseToCamelCaseNameConverter(null, true);

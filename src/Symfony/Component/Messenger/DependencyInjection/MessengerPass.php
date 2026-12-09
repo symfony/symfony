@@ -219,25 +219,36 @@ class MessengerPass implements CompilerPassInterface
         }
 
         foreach ($handlersByBusAndMessage as $bus => $handlersByMessage) {
+            $messagesByName = $namesByMessage = $aliasedServiceIds = [];
+
             foreach ($handlersByMessage as $message => $handlersByPriority) {
                 krsort($handlersByPriority);
-                $handlers = $this->sortHandlersByConstraints($container, $bus, $message, array_merge(...$handlersByPriority), $handlerToOriginalServiceIdMapping);
-                $serviceIdsByName = [];
+                $handlersByMessage[$message] = $this->sortHandlersByConstraints($container, $bus, $message, array_merge(...$handlersByPriority), $handlerToOriginalServiceIdMapping);
 
-                foreach ($handlers as $key => [$definitionId, $options]) {
-                    $handlers[$key] = [$definitionId, $options];
+                foreach ($handlersByMessage[$message] as $key => [$definitionId, $options]) {
+                    $handlersByMessage[$message][$key] = [$definitionId, $options];
                     $serviceId = $handlerToOriginalServiceIdMapping[$definitionId];
-                    $name = $this->getServiceClass($container, $serviceId).'::'.($options['method'] ?? '__invoke');
-                    $serviceIdsByName[$name][$key] = $serviceId;
+                    $name = $namesByMessage[$message][$key] = $this->getServiceClass($container, $serviceId).'::'.($options['method'] ?? '__invoke');
+                    $messagesByName[$name][$serviceId][] = $message;
                 }
+            }
 
-                // several services sharing a name cannot be told apart at runtime, name them after their service id
-                foreach ($serviceIdsByName as $serviceIds) {
-                    if (1 === \count(array_unique($serviceIds))) {
-                        continue;
+            // a message also gets the handlers of its parents, interfaces and wildcards, deduped by name
+            foreach ($messagesByName as $name => $messagesByServiceId) {
+                foreach ($messagesByServiceId as $serviceId => $messages) {
+                    foreach ($messagesByServiceId as $otherServiceId => $otherMessages) {
+                        if ($serviceId !== $otherServiceId && $this->canHandleTheSameMessage($messages, $otherMessages)) {
+                            $aliasedServiceIds[$name][$serviceId] = true;
+                        }
                     }
+                }
+            }
 
-                    foreach ($serviceIds as $key => $serviceId) {
+            foreach ($handlersByMessage as $message => $handlers) {
+                foreach ($handlers as $key => [$definitionId]) {
+                    $serviceId = $handlerToOriginalServiceIdMapping[$definitionId];
+
+                    if (isset($aliasedServiceIds[$namesByMessage[$message][$key]][$serviceId])) {
                         $handlers[$key][1]['alias'] ??= $serviceId;
                     }
                 }
@@ -348,7 +359,7 @@ class MessengerPass implements CompilerPassInterface
             return $handlers;
         }
 
-        $indexes = $priorities = $constraints = $keysById = $aliases = [];
+        $indexes = $priorities = $constraints = $keysById = $aliases = $serviceIds = [];
 
         foreach ($handlers as $i => [$definitionId, $options, $declaredPriority, $handlerConstraints]) {
             $serviceId = $handlerToOriginalServiceIdMapping[$definitionId];
@@ -366,6 +377,7 @@ class MessengerPass implements CompilerPassInterface
 
             if ($handlerConstraints) {
                 $constraints[$key] = $handlerConstraints;
+                $serviceIds[$key] = $serviceId;
             }
 
             $class = $container->getParameterBag()->resolveValue($this->getServiceClass($container, $serviceId));
@@ -375,6 +387,9 @@ class MessengerPass implements CompilerPassInterface
 
         // a service id always designates its own handlers, whatever class it shares a name with
         $aliases = $keysById + $aliases;
+
+        // a container alias designates the handlers of the service it points to
+        $aliases = $this->resolveAliasedTargets($container, $constraints, $keysById, $serviceIds) + $aliases;
 
         $this->checkTargetMethods($constraints, $aliases, $bus, $message);
 
@@ -427,11 +442,15 @@ class MessengerPass implements CompilerPassInterface
 
         $parameters = $method->getParameters();
 
-        /** @var \ReflectionNamedType|\ReflectionUnionType|null */
+        /** @var \ReflectionNamedType|\ReflectionUnionType|\ReflectionIntersectionType|null */
         $type = $parameters[0]->getType();
 
         if (!$type) {
             throw new RuntimeException(\sprintf('Invalid handler service "%s": argument "$%s" of method "%s::%s()" must have a type-hint corresponding to the message class it handles.', $serviceId, $parameters[0]->getName(), $handlerClass->getName(), $methodName));
+        }
+
+        if ($type instanceof \ReflectionIntersectionType || ($type instanceof \ReflectionUnionType && array_filter($type->getTypes(), static fn (\ReflectionType $t): bool => $t instanceof \ReflectionIntersectionType))) {
+            throw new RuntimeException(\sprintf('Invalid handler service "%s": type-hint of argument "$%s" in method "%s::%s()" cannot be or contain an intersection type, "%s" given. Use the "handles" tag attribute to define the handled message class instead.', $serviceId, $parameters[0]->getName(), $handlerClass->getName(), $methodName, $type));
         }
 
         if ($type instanceof \ReflectionUnionType) {
@@ -449,7 +468,7 @@ class MessengerPass implements CompilerPassInterface
                 return ('__invoke' === $methodName) ? $types : array_fill_keys($types, $methodName);
             }
 
-            throw new RuntimeException(\sprintf('Invalid handler service "%s": type-hint of argument "$%s" in method "%s::__invoke()" must be a class , "%s" given.', $serviceId, $parameters[0]->getName(), $handlerClass->getName(), implode('|', $invalidTypes)));
+            throw new RuntimeException(\sprintf('Invalid handler service "%s": type-hint of argument "$%s" in method "%s::%s()" must be a class , "%s" given.', $serviceId, $parameters[0]->getName(), $handlerClass->getName(), $methodName, implode('|', $invalidTypes)));
         }
 
         if ($type->isBuiltin()) {
@@ -616,15 +635,15 @@ class MessengerPass implements CompilerPassInterface
      */
     private function addTaggedMiddleware(ContainerBuilder $container, string $busId, array $middleware, array $tagged, array $taggedForAllBuses): array
     {
-        $items = $names = $constraints = $byId = $byClass = [];
+        $items = $names = $constraints = $serviceIds = $byId = $byClass = [];
         $insertAt = null;
 
         foreach ($middleware as $item) {
             $serviceId = $container->has('messenger.middleware.'.$item['id']) ? 'messenger.middleware.'.$item['id'] : $item['id'];
 
             // tags are on definitions, so a middleware configured through an alias is compared by the definition it points to
-            for ($definitionId = $serviceId, $seen = []; $container->hasAlias($definitionId) && !isset($seen[$definitionId]); $seen[$definitionId] = true) {
-                $definitionId = (string) $container->getAlias($definitionId);
+            for ($definitionId = $serviceId, $seen = []; $container->hasAlias($definitionId) && !isset($seen[$definitionId]); $definitionId = (string) $container->getAlias($definitionId)) {
+                $seen[$definitionId] = true;
             }
 
             if (isset($tagged[$definitionId])) {
@@ -660,6 +679,7 @@ class MessengerPass implements CompilerPassInterface
 
             if ($serviceConstraints) {
                 $constraints[$key] = $serviceConstraints;
+                $serviceIds[$key] = $serviceId;
             }
 
             $names[$key] = [$serviceId];
@@ -678,12 +698,62 @@ class MessengerPass implements CompilerPassInterface
         }
 
         try {
-            $sorted = BeforeAfterSorter::sort($seed, $constraints, $byId + $byClass);
+            $sorted = BeforeAfterSorter::sort($seed, $constraints, $byId + $this->resolveAliasedTargets($container, $constraints, $byId, $serviceIds) + $byClass);
         } catch (InvalidArgumentException $e) {
             throw new RuntimeException(\sprintf('Cannot order the middleware of bus "%s": ', $busId).lcfirst($e->getMessage()), 0, $e);
         }
 
         return array_map(static fn ($key) => $items[$key], $sorted);
+    }
+
+    /**
+     * Makes each target that is a container alias designate what the service it points to designates.
+     *
+     * @param array<string, array{before?: list<string>, after?: list<string>}> $constraints
+     * @param array<string, list<string>>                                       $keysById
+     * @param array<string, string>                                             $serviceIds  The service id of each constrained key
+     *
+     * @return array<string, list<string>>
+     */
+    private function resolveAliasedTargets(ContainerBuilder $container, array $constraints, array $keysById, array $serviceIds): array
+    {
+        $aliases = [];
+
+        foreach ($constraints as $key => $constraint) {
+            foreach ($constraint as $direction => $targets) {
+                foreach ($targets as $target) {
+                    $service = false === ($i = strrpos($target, '::')) ? $target : substr($target, 0, $i);
+
+                    if (!$container->hasAlias($service)) {
+                        continue;
+                    }
+
+                    if (($alias = $container->getAlias($service))->isDeprecated() && !$container->getDefinition($serviceIds[$key])->isDeprecated()) {
+                        $deprecation = $alias->getDeprecation($service);
+                        trigger_deprecation($deprecation['package'], $deprecation['version'], rtrim($deprecation['message'], '. ').'. It is being referenced by the "%s" constraint of the "%s" service.', $direction, $serviceIds[$key]);
+                    }
+
+                    $id = $service;
+                    $seen = [];
+                    while ($container->hasAlias($id) && !isset($seen[$id])) {
+                        $seen[$id] = true;
+                        $id = (string) $container->getAlias($id);
+                    }
+
+                    if (!isset($keysById[$id])) {
+                        continue;
+                    }
+
+                    $aliases[$service] = $keysById[$id];
+
+                    if (false !== $i && isset($keysById[$id.substr($target, $i)])) {
+                        $aliases[$target] = $keysById[$id.substr($target, $i)];
+                    }
+                }
+            }
+        }
+
+        return $aliases;
     }
 
     private function registerBusMiddleware(ContainerBuilder $container, string $busId, array $middlewareCollection): void
@@ -904,5 +974,19 @@ class MessengerPass implements CompilerPassInterface
         }
 
         $container->getDefinition('console.command.messenger_debug')->setArgument('$middleware', $middlewareByBus);
+    }
+
+    private function canHandleTheSameMessage(array $messages, array $otherMessages): bool
+    {
+        foreach ($messages as $message) {
+            foreach ($otherMessages as $otherMessage) {
+                // an object is an instance of two classes only when one extends the other, while interfaces and wildcards can always meet
+                if (!class_exists($message) || !class_exists($otherMessage) || is_a($message, $otherMessage, true) || is_a($otherMessage, $message, true)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

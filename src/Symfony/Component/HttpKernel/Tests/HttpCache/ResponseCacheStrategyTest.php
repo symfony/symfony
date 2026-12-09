@@ -319,6 +319,82 @@ class ResponseCacheStrategyTest extends TestCase
         $this->assertFalse($mainResponse->headers->hasCacheControlDirective('public'));
     }
 
+    public function testVaryOfEmbeddedResponsesIsAddedToMainResponse()
+    {
+        $cacheStrategy = new ResponseCacheStrategy();
+
+        $embeddedResponse = new Response();
+        $embeddedResponse->setSharedMaxAge(60);
+        $embeddedResponse->setVary('Cookie');
+        $cacheStrategy->add($embeddedResponse);
+
+        $embeddedResponse = new Response();
+        $embeddedResponse->setSharedMaxAge(60);
+        $embeddedResponse->setVary(['accept-language', 'X-Foo']);
+        $cacheStrategy->add($embeddedResponse);
+
+        $mainResponse = new Response();
+        $mainResponse->setSharedMaxAge(60);
+        $mainResponse->setVary('Accept-Language');
+        $cacheStrategy->update($mainResponse);
+
+        $this->assertSame(['Accept-Language', 'Cookie', 'X-Foo'], $mainResponse->getVary());
+    }
+
+    public function testVaryOfMainResponseIsUnchangedWhenEmbeddedResponsesAddNone()
+    {
+        $cacheStrategy = new ResponseCacheStrategy();
+
+        $embeddedResponse = new Response();
+        $embeddedResponse->setSharedMaxAge(60);
+        $embeddedResponse->setVary('accept');
+        $cacheStrategy->add($embeddedResponse);
+
+        $embeddedResponse = new Response();
+        $embeddedResponse->setSharedMaxAge(60);
+        $cacheStrategy->add($embeddedResponse);
+
+        $mainResponse = new Response();
+        $mainResponse->setSharedMaxAge(60);
+        $mainResponse->headers->set('Vary', 'Accept User-Agent');
+        $cacheStrategy->update($mainResponse);
+
+        $this->assertSame(['Accept User-Agent'], $mainResponse->headers->all('Vary'));
+    }
+
+    public function testVaryWildcardOfEmbeddedResponseIsAddedToMainResponse()
+    {
+        $cacheStrategy = new ResponseCacheStrategy();
+
+        $embeddedResponse = new Response();
+        $embeddedResponse->setSharedMaxAge(60);
+        $embeddedResponse->setVary('*');
+        $cacheStrategy->add($embeddedResponse);
+
+        $mainResponse = new Response();
+        $mainResponse->setSharedMaxAge(60);
+        $mainResponse->setVary('Accept-Language');
+        $cacheStrategy->update($mainResponse);
+
+        $this->assertSame(['*'], $mainResponse->getVary());
+    }
+
+    public function testVaryOfNotCacheableEmbeddedResponseIsAddedToMainResponse()
+    {
+        $cacheStrategy = new ResponseCacheStrategy();
+
+        $embeddedResponse = new Response();
+        $embeddedResponse->headers->set('Cache-Control', 'no-cache');
+        $embeddedResponse->setVary('Cookie');
+        $cacheStrategy->add($embeddedResponse);
+
+        $mainResponse = new Response();
+        $mainResponse->setSharedMaxAge(60);
+        $cacheStrategy->update($mainResponse);
+
+        $this->assertSame(['Cookie'], $mainResponse->getVary());
+    }
+
     public function testResponseIsExiprableWhenEmbeddedResponseCombinesExpiryAndValidation()
     {
         /* When "expiration wins over validation" (https://symfony.com/doc/current/http_cache/validation.html)

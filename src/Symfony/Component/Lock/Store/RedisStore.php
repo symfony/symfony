@@ -11,7 +11,7 @@
 
 namespace Symfony\Component\Lock\Store;
 
-use Predis\Response\Error;
+use Predis\Response\ErrorInterface;
 use Predis\Response\ServerException;
 use Relay\Cluster as RelayCluster;
 use Relay\Relay;
@@ -135,6 +135,10 @@ class RedisStore implements SharedLockStoreInterface
 
     public function putOffExpiration(Key $key, float $ttl): void
     {
+        if (!$key->hasState(__CLASS__)) {
+            throw new LockConflictedException();
+        }
+
         $script = '
             local key = KEYS[1]
             local uniqueToken = ARGV[2]
@@ -175,6 +179,10 @@ class RedisStore implements SharedLockStoreInterface
 
     public function delete(Key $key): void
     {
+        if (!$key->hasState(__CLASS__)) {
+            return;
+        }
+
         $script = '
             local key = KEYS[1]
             local uniqueToken = ARGV[1]
@@ -205,6 +213,10 @@ class RedisStore implements SharedLockStoreInterface
 
     public function exists(Key $key): bool
     {
+        if (!$key->hasState(__CLASS__)) {
+            return false;
+        }
+
         $script = '
             local key = KEYS[1]
             local uniqueToken = ARGV[2]
@@ -382,7 +394,7 @@ class RedisStore implements SharedLockStoreInterface
             throw new LockStorageException($e->getMessage(), $e->getCode(), $e);
         }
 
-        if ($result instanceof Error) {
+        if ($result instanceof ErrorInterface) {
             throw new LockStorageException($result->getMessage());
         }
 

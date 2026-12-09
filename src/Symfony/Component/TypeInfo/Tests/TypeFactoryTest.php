@@ -335,8 +335,88 @@ class TypeFactoryTest extends TestCase
         yield [Type::dict(Type::bool()), ['a' => true, 'b' => false]];
         yield [Type::array(Type::string()), [1 => 'foo', 'bar' => 'baz']];
         yield [Type::array(Type::nullable(Type::bool()), Type::int()), [1 => true, 2 => null, 3 => false]];
+        yield [Type::dict(Type::int()), ['count' => 5]];
         yield [Type::collection(Type::object(\ArrayIterator::class), Type::mixed(), Type::arrayKey()), new \ArrayIterator()];
+        yield [Type::collection(Type::object(\ArrayIterator::class), Type::int(), Type::string()), new \ArrayIterator(['count' => 5])];
         yield [Type::collection(Type::object(\Generator::class), Type::string(), Type::int()), (static fn (): iterable => yield 'string')()];
+        yield [Type::collection(Type::object(\Generator::class), Type::int(), Type::object(\DateTimeImmutable::class)), (static function (): iterable { yield new \DateTimeImmutable() => 1; })()];
         yield [Type::collection(Type::object($arrayAccess::class)), $arrayAccess];
+        yield [Type::collection(Type::object(\Generator::class), Type::int(), Type::bool()), (static function (): iterable {
+            yield true => 1;
+            yield false => 2;
+        })()];
+    }
+
+    public function testCreateFromSharedTraversable()
+    {
+        $value = new \ArrayIterator(['foo' => 1]);
+        $type = Type::collection(Type::object(\ArrayIterator::class), Type::int(), Type::string());
+
+        $this->assertEquals(Type::list($type), Type::fromValue([$value, $value]));
+    }
+
+    public function testCannotCreateFromSelfReferencingArray()
+    {
+        $value = ['foo' => 1];
+        $value['self'] = &$value;
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Cannot create a type from a value nested more than 512 levels deep, it may contain a reference cycle.');
+
+        Type::fromValue($value);
+    }
+
+    public function testCannotCreateFromCrossReferencingArrays()
+    {
+        $build = static function (): array {
+            $a = ['foo' => 1];
+            $b = ['bar' => 2];
+            $a['b'] = &$b;
+            $b['a'] = &$a;
+
+            return $a;
+        };
+
+        $this->expectException(InvalidArgumentException::class);
+
+        Type::fromValue($build());
+    }
+
+    public function testCannotCreateFromSelfReferencingTraversable()
+    {
+        $value = new \ArrayIterator();
+        $value['self'] = $value;
+
+        $this->expectException(InvalidArgumentException::class);
+
+        Type::fromValue($value);
+    }
+
+    public function testCannotCreateFromTraversableYieldingItselfAsKey()
+    {
+        $value = new class implements \IteratorAggregate {
+            public function getIterator(): \Generator
+            {
+                yield $this => 1;
+            }
+        };
+
+        $this->expectException(InvalidArgumentException::class);
+
+        Type::fromValue($value);
+    }
+
+    public function testDepthIsResetAfterException()
+    {
+        $value = ['foo' => 1];
+        $value['self'] = &$value;
+
+        try {
+            Type::fromValue($value);
+            $this->fail('An exception should have been thrown.');
+        } catch (InvalidArgumentException) {
+        }
+
+        $this->assertEquals(Type::list(Type::int()), Type::fromValue([1]));
     }
 }

@@ -51,6 +51,28 @@ final class Decoder
 
     /**
      * @param resource $stream
+     *
+     * @param-out bool $hasDuplicateKeys
+     */
+    public static function decodeStreamWithDuplicateCheck($stream, int $offset, int $length, ?bool &$hasDuplicateKeys): mixed
+    {
+        if (false === $contents = stream_get_contents($stream, $length, $offset)) {
+            throw new RuntimeException('Failed to read JSON stream.');
+        }
+
+        try {
+            $data = json_decode($contents, associative: false, flags: \JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new InvalidStreamException('JSON is not valid: '.$e->getMessage(), 0, $e);
+        }
+
+        $hasDuplicateKeys = self::containsDuplicateKeys($contents, $data);
+
+        return $data;
+    }
+
+    /**
+     * @param resource $stream
      */
     public static function validateStream($stream, int $offset, int $length): void
     {
@@ -76,9 +98,7 @@ final class Decoder
             throw new RuntimeException('Failed to read JSON stream.');
         }
 
-        // as the JSON is valid, every string followed by a colon is a key, and strings that are not are skipped whole
-        // on failure, preg_match_all() returns false, so duplicated keys are assumed
-        return preg_match_all('/"(?:[^"\\\\]++|\\\\.)*+"(?:\s*+:|(*SKIP)(*FAIL))/', $contents) !== self::countKeys($data);
+        return self::containsDuplicateKeys($contents, $data);
     }
 
     private static function countKeys(mixed $data): int
@@ -110,5 +130,12 @@ final class Decoder
     {
         // "n" can only start a JSON null
         return 'n' === stream_get_contents($stream, 1, $offset);
+    }
+
+    private static function containsDuplicateKeys(string $contents, mixed $data): bool
+    {
+        // as the JSON is valid, every string followed by a colon is a key, and strings that are not are skipped whole
+        // on failure, preg_match_all() returns false, so duplicated keys are assumed
+        return preg_match_all('/"(?:[^"\\\\]++|\\\\.)*+"(?:\s*+:|(*SKIP)(*FAIL))/', $contents) !== self::countKeys($data);
     }
 }

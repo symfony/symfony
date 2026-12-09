@@ -34,6 +34,11 @@ class RecurringMessageTest extends TestCase
         RecurringMessage::cron('#midnight', new \stdClass());
     }
 
+    public function testNthWeekdayCronDoesNotRequireAStringableMessage()
+    {
+        $this->assertSame('0 9 * * 1#2', (string) RecurringMessage::cron('0 9 * * 1#2', new \stdClass())->getTrigger());
+    }
+
     public function testHashedCronExpressionIsBuiltFromTheMessageInsideTheEnvelope()
     {
         $message = new DummyStringableMessage();
@@ -60,6 +65,33 @@ class RecurringMessageTest extends TestCase
         $this->assertSame([$envelope], [...$message->getMessages($context)]);
     }
 
+    public function testPeriodicMessageIdUsesConfiguredBounds()
+    {
+        $message = new \stdClass();
+        $this->assertSame('9f927b4f', RecurringMessage::every(86400, $message)->getId());
+        $this->assertSame(RecurringMessage::every(86400, $message, 'now')->getId(), RecurringMessage::every(86400, $message, 'now')->getId());
+
+        $from = new \DateTimeImmutable('2024-08-01 12:00:00.123456 Europe/London');
+        $id = RecurringMessage::every('1 day', $message, $from)->getId();
+        $this->assertNotSame($id, RecurringMessage::every('1 day', $message, $from->modify('+1 microsecond'))->getId());
+        $this->assertNotSame($id, RecurringMessage::every('1 day', $message, $from->setTimezone(new \DateTimeZone('Africa/Lagos')))->getId());
+    }
+
+    public function testPeriodicMessageIdDoesNotDependOnTheDefaultTimezone()
+    {
+        $timezone = date_default_timezone_get();
+
+        try {
+            date_default_timezone_set('UTC');
+            $id = RecurringMessage::every('1 day', new \stdClass(), '09:00 UTC')->getId();
+
+            date_default_timezone_set('Europe/Paris');
+            $this->assertSame($id, RecurringMessage::every('1 day', new \stdClass(), '09:00 UTC')->getId());
+        } finally {
+            date_default_timezone_set($timezone);
+        }
+    }
+
     public function testUniqueId()
     {
         $message1 = RecurringMessage::cron('* * * * *', new \stdClass());
@@ -67,6 +99,19 @@ class RecurringMessageTest extends TestCase
 
         $this->assertSame($message1->getId(), (clone $message1)->getId());
         $this->assertNotSame($message1->getId(), $message2->getId());
+    }
+
+    public function testCronMessageIdDependsOnTheTimezone()
+    {
+        $message = new \stdClass();
+        $paris = RecurringMessage::cron('0 9 * * *', $message, 'Europe/Paris');
+        $tokyo = RecurringMessage::cron('0 9 * * *', $message, 'Asia/Tokyo');
+
+        $this->assertSame('e78bf012', RecurringMessage::cron('0 9 * * *', $message)->getId());
+        $this->assertSame('0 9 * * *', (string) $paris->getTrigger());
+        $this->assertNotSame($paris->getId(), $tokyo->getId());
+        $this->assertNotSame($paris->withJitter()->getId(), $tokyo->withJitter()->getId());
+        $this->assertSame($paris->getId(), RecurringMessage::cron('0 9 * * *', $message, new \DateTimeZone('Europe/Paris'))->getId());
     }
 }
 

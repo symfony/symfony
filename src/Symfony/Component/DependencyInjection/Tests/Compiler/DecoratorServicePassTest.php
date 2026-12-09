@@ -12,6 +12,7 @@
 namespace Symfony\Component\DependencyInjection\Tests\Compiler;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Alias;
 use Symfony\Component\DependencyInjection\Compiler\DecoratorServicePass;
@@ -520,6 +521,49 @@ class DecoratorServicePassTest extends TestCase
         $this->process($container);
 
         $this->assertSame(['generated_logging', 'generated_caching'], $this->getDecorationChain($container, 'foo'));
+    }
+
+    public function testDecoratorsCanBeTargetedByAContainerAlias()
+    {
+        $container = new ContainerBuilder();
+        $container->register('foo');
+        $container->register('a')->setDecoratedService('foo');
+        $container->setAlias('app.a', 'a');
+        $container->setAlias('app.decorator', 'app.a');
+        $container->register('b')->setDecoratedService('foo')->addTag('container.decoration_order', ['within' => ['app.decorator']]);
+
+        $this->process($container);
+
+        $this->assertSame(['a', 'b'], $this->getDecorationChain($container, 'foo'));
+    }
+
+    #[IgnoreDeprecations]
+    public function testTargetingADeprecatedAliasTriggersItsDeprecation()
+    {
+        $container = new ContainerBuilder();
+        $container->register('foo');
+        $container->register('a')->setDecoratedService('foo');
+        $container->setAlias('old', 'a')->setDeprecated('vendor/pkg', '1.0', 'The "%alias_id%" alias is deprecated.');
+        $container->register('b')->setDecoratedService('foo')->addTag('container.decoration_order', ['within' => ['old']]);
+
+        $this->expectUserDeprecationMessage('Since vendor/pkg 1.0: The "old" alias is deprecated. It is being referenced by the "within" constraint of the "b" service.');
+
+        $this->process($container);
+
+        $this->assertSame(['a', 'b'], $this->getDecorationChain($container, 'foo'));
+    }
+
+    public function testADeprecatedDecoratorTargetingADeprecatedAliasTriggersNoDeprecation()
+    {
+        $container = new ContainerBuilder();
+        $container->register('foo');
+        $container->register('a')->setDecoratedService('foo');
+        $container->setAlias('old', 'a')->setDeprecated('vendor/pkg', '1.0', 'The "%alias_id%" alias is deprecated.');
+        $container->register('b')->setDecoratedService('foo')->setDeprecated('vendor/pkg', '1.0', 'The "%service_id%" service is deprecated.')->addTag('container.decoration_order', ['within' => ['old']]);
+
+        $this->process($container);
+
+        $this->assertSame(['a', 'b'], $this->getDecorationChain($container, 'foo'));
     }
 
     public function testADecoratedDecoratorCanBeReordered()

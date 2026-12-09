@@ -46,13 +46,13 @@ abstract class FormField
         $xpath = new \DOMXPath($this->node->ownerDocument);
 
         if ($this->node->hasAttribute('id')) {
-            $labels = $xpath->query(\sprintf('descendant::label[@for=%s]', Crawler::xpathLiteral($this->node->getAttribute('id'))));
+            $labels = $xpath->query(\sprintf('descendant::label[@for=%s]', Crawler::xpathLiteral($this->node->getAttribute('id'))), null, false);
             if ($labels->length > 0) {
                 return $labels->item(0);
             }
         }
 
-        $labels = $xpath->query('ancestor::label[1]', $this->node);
+        $labels = $xpath->query('ancestor::label[1]', $this->node, false);
 
         return $labels->length > 0 ? $labels->item(0) : null;
     }

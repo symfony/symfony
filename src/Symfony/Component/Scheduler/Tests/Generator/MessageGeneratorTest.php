@@ -18,6 +18,9 @@ use Psr\Cache\CacheItemInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\CacheItem;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Lock\Key;
+use Symfony\Component\Lock\Lock;
+use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Component\Scheduler\Exception\LogicException;
 use Symfony\Component\Scheduler\Exception\RuntimeException;
 use Symfony\Component\Scheduler\Generator\Checkpoint;
@@ -178,6 +181,61 @@ class MessageGeneratorTest extends TestCase
         $this->assertSame($message->getTrigger(), $context->trigger);
         $this->assertEquals(self::makeDateTime('22:14:00'), $context->triggeredAt);
         $this->assertEquals(self::makeDateTime('22:16:00'), $context->nextTriggerAt);
+    }
+
+    public function testRunsDueAtTheSameTimeAreLeftToTheWorkerThatTookTheExpiredLock()
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $first = (object) ['id' => 'first'];
+        $second = (object) ['id' => 'second'];
+        $cache = new ArrayAdapter();
+        $store = new InMemoryStore();
+        $createGenerator = static fn (Key $key) => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', $first), RecurringMessage::every('1 minute', $second))->lock(new Lock($key, $store))->stateful($cache), 'dummy', $clock);
+
+        $generator1 = $createGenerator($key1 = new Key('scheduler'));
+        $generator2 = $createGenerator(new Key('scheduler'));
+        $this->assertSame([], iterator_to_array($generator1->getMessages(), false));
+
+        $clock->sleep(60);
+        $messages = $generator1->getMessages();
+        $this->assertSame($first, $messages->current());
+
+        // the lock of the first worker expires while it handles the first message
+        $store->delete($key1);
+        $key1->reduceLifetime(0);
+
+        $this->assertSame([$first, $second], iterator_to_array($generator2->getMessages(), false));
+
+        $messages->next();
+        $this->assertNull($messages->current());
+
+        // the second worker restarts before the next run
+        $generator2 = null;
+        $clock->sleep(30);
+        $this->assertSame([], iterator_to_array($createGenerator(new Key('scheduler'))->getMessages(), false));
+    }
+
+    public function testRunIsSavedWhenNoOtherWorkerTookTheExpiredLock()
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:00'));
+        $first = (object) ['id' => 'first'];
+        $second = (object) ['id' => 'second'];
+        $cache = new ArrayAdapter();
+        $store = new InMemoryStore();
+        $createGenerator = static fn (Key $key) => new MessageGenerator((new Schedule())->add(RecurringMessage::every('1 minute', $first), RecurringMessage::every('1 minute', $second))->lock(new Lock($key, $store))->stateful($cache), 'dummy', $clock);
+
+        $generator = $createGenerator($key = new Key('scheduler'));
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+
+        $clock->sleep(60);
+        $messages = $generator->getMessages();
+        $this->assertSame($first, $messages->current());
+
+        // the lock expires while the worker handles the first message, then the worker stops and restarts
+        $key->reduceLifetime(0);
+        $generator = $messages = null;
+
+        $this->assertSame([$second], iterator_to_array($createGenerator(new Key('scheduler'))->getMessages(), false));
     }
 
     public function testCheckpointSavedInBrokenLoop()
@@ -461,6 +519,93 @@ class MessageGeneratorTest extends TestCase
         $this->assertSame([$message], iterator_to_array($generator->getMessages(), false));
     }
 
+    public function testCronWithoutTimezoneKeepsTheClockTimezoneAfterARestart()
+    {
+        $clock = new MockClock('2026-11-09 00:00:00', 'UTC');
+        $cache = new ArrayAdapter();
+        $nightly = (object) ['id' => 'nightly'];
+        $newYork = (object) ['id' => 'new_york'];
+        $schedule = (new Schedule())->add(RecurringMessage::cron('0 2 * * *', $nightly), RecurringMessage::cron('0 9 * * *', $newYork, 'America/New_York'))->stateful($cache);
+
+        $generator = new MessageGenerator($schedule, 'dummy', $clock);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+        $clock->modify('2026-11-09 02:00:30');
+        $this->assertSame([$nightly], iterator_to_array($generator->getMessages(), false));
+        $clock->modify('2026-11-09 14:00:30');
+        $this->assertSame([$newYork], iterator_to_array($generator->getMessages(), false));
+
+        $generator = new MessageGenerator($schedule, 'dummy', $clock);
+        $clock->modify('2026-11-10 02:00:30');
+        $this->assertSame([$nightly], iterator_to_array($generator->getMessages(), false));
+    }
+
+    public function testMessageAddedAtRuntimeStartsFromNow()
+    {
+        $clock = new MockClock('2026-11-09 08:00:00', 'UTC');
+        $daily = (object) ['id' => 'daily'];
+        $everyFiveMinutes = (object) ['id' => 'every_five_minutes'];
+        $schedule = (new Schedule())->add(RecurringMessage::cron('0 0 * * *', $daily));
+
+        $generator = new MessageGenerator($schedule, 'dummy', $clock);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+
+        $clock->modify('2026-11-09 12:00:30');
+        $schedule->add(RecurringMessage::cron('*/5 * * * *', $everyFiveMinutes));
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+
+        $clock->modify('2026-11-09 12:05:30');
+        $this->assertSame([$everyFiveMinutes], iterator_to_array($generator->getMessages(), false));
+    }
+
+    public function testMessageAddedAtRuntimeStillStartsFromWhenItWasAddedAfterTheScheduleChangesAgain()
+    {
+        $clock = new MockClock('2026-11-09 08:00:00', 'UTC');
+        $daily = (object) ['id' => 'daily'];
+        $everyFiveMinutes = (object) ['id' => 'every_five_minutes'];
+        $hourly = (object) ['id' => 'hourly'];
+        $schedule = (new Schedule())->add(RecurringMessage::cron('0 0 * * *', $daily));
+
+        $generator = new MessageGenerator($schedule, 'dummy', $clock);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+
+        $clock->modify('2026-11-09 12:00:30');
+        $schedule->add(RecurringMessage::cron('*/5 * * * *', $everyFiveMinutes));
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+
+        $clock->modify('2026-11-09 12:02:30');
+        $schedule->add(RecurringMessage::cron('0 * * * *', $hourly));
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+
+        $clock->modify('2026-11-09 12:05:30');
+        $this->assertSame([$everyFiveMinutes], iterator_to_array($generator->getMessages(), false));
+    }
+
+    public function testMessageAddedAtRuntimeDoesNotRunAgainWhenTheScheduleIsRebuiltInAnotherOrder()
+    {
+        $clock = new MockClock('2026-11-09 08:00:00', 'UTC');
+        $daily = RecurringMessage::cron('0 0 * * *', (object) ['id' => 'daily']);
+        $hourly = RecurringMessage::cron('0 * * * *', (object) ['id' => 'hourly']);
+        $everyFiveMinutes = RecurringMessage::cron('*/5 * * * *', $message = (object) ['id' => 'every_five_minutes']);
+        $schedule = (new Schedule())->add($daily);
+
+        $generator = new MessageGenerator($schedule, 'dummy', $clock);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+
+        $clock->modify('2026-11-09 12:00:30');
+        $schedule->add($everyFiveMinutes);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+
+        $clock->modify('2026-11-09 12:05:30');
+        $this->assertSame([$message], iterator_to_array($generator->getMessages(), false));
+
+        $clock->modify('2026-11-09 12:06:30');
+        $schedule->clear()->add($hourly, $daily, $everyFiveMinutes);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+
+        $clock->modify('2026-11-09 12:10:30');
+        $this->assertSame([$message], iterator_to_array($generator->getMessages(), false));
+    }
+
     public function testThrowsWhenTriggerDoesNotMoveTheRunDateForward()
     {
         $clock = new MockClock(self::makeDateTime('22:12:00'));
@@ -483,6 +628,23 @@ class MessageGeneratorTest extends TestCase
         $this->expectExceptionMessage('The "frozen" trigger does not move the run date forward.');
 
         iterator_to_array($scheduler->getMessages(), false);
+    }
+
+    public function testRestartAfterARunWhenTheClocksGoForward()
+    {
+        $clock = new MockClock('2027-03-28 01:50:00', 'Europe/Paris');
+        $nightly = (object) ['id' => 'nightly'];
+        $later = (object) ['id' => 'later'];
+        $schedule = (new Schedule())->add(RecurringMessage::cron('0 3 * * *', $nightly), RecurringMessage::cron('30 3 * * *', $later))->stateful(new ArrayAdapter());
+
+        $generator = new MessageGenerator($schedule, 'dummy', $clock);
+        $this->assertSame([], iterator_to_array($generator->getMessages(), false));
+        $clock->sleep(630); // 03:00:30 CEST, 02:00 does not exist on that day
+        $this->assertSame([$nightly], iterator_to_array($generator->getMessages(), false));
+
+        $generator = new MessageGenerator($schedule, 'dummy', $clock);
+        $clock->sleep(1800);
+        $this->assertSame([$later], iterator_to_array($generator->getMessages(), false));
     }
 
     public static function messagesProvider(): \Generator

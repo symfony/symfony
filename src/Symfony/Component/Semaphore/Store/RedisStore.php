@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Semaphore\Store;
 
+use Predis\Response\ErrorInterface;
 use Relay\Cluster as RelayCluster;
 use Relay\Relay;
 use Symfony\Component\Semaphore\Exception\InvalidArgumentException;
@@ -57,9 +58,7 @@ class RedisStore implements PersistingStoreInterface
             redis.call("ZINTERSTORE", weightKey, 2, weightKey, timeKey, "WEIGHTS", 1, 0)
 
             -- Semaphore already acquired?
-            if redis.call("ZSCORE", timeKey, identifier) then
-                return true
-            end
+            local acquired = redis.call("ZSCORE", timeKey, identifier)
 
             -- Try to get a semaphore
             local semaphores = redis.call("ZRANGE", weightKey, 0, -1, "WITHSCORES")
@@ -70,7 +69,7 @@ class RedisStore implements PersistingStoreInterface
             end
 
             -- Could we get the semaphore ?
-            if count + weight > limit then
+            if not acquired and count + weight > limit then
                 return false
             end
 
@@ -80,15 +79,15 @@ class RedisStore implements PersistingStoreInterface
 
             -- Extend the TTL
             local maxExpiration = redis.call("ZREVRANGE", timeKey, 0, 0, "WITHSCORES")[2]
-            redis.call("EXPIREAT", weightKey, maxExpiration + 10)
-            redis.call("EXPIREAT", timeKey, maxExpiration + 10)
+            redis.call("EXPIREAT", weightKey, math.ceil(maxExpiration) + 10)
+            redis.call("EXPIREAT", timeKey, math.ceil(maxExpiration) + 10)
 
             return true
         ';
 
         $args = [
             $this->getUniqueToken($key),
-            time(),
+            microtime(true),
             $ttlInSecond,
             $key->getLimit(),
             $key->getWeight(),
@@ -122,13 +121,13 @@ class RedisStore implements PersistingStoreInterface
                 return 1
             end
 
-            redis.call("EXPIREAT", weightKey, maxExpiration + 10)
-            redis.call("EXPIREAT", timeKey, maxExpiration + 10)
+            redis.call("EXPIREAT", weightKey, math.ceil(maxExpiration) + 10)
+            redis.call("EXPIREAT", timeKey, math.ceil(maxExpiration) + 10)
 
             return added
         ';
 
-        $ret = $this->evaluate($script, \sprintf('{%s}', $key), [time() + $ttlInSecond, $this->getUniqueToken($key)]);
+        $ret = $this->evaluate($script, \sprintf('{%s}', $key), [microtime(true) + $ttlInSecond, $this->getUniqueToken($key)]);
 
         // Occurs when redis has been reset
         if (false === $ret) {
@@ -158,7 +157,13 @@ class RedisStore implements PersistingStoreInterface
 
     public function exists(Key $key): bool
     {
-        return (bool) $this->redis->zScore(\sprintf('{%s}:weight', $key), $this->getUniqueToken($key));
+        $score = $this->redis->zScore(\sprintf('{%s}:weight', $key), $this->getUniqueToken($key));
+
+        if ($score instanceof ErrorInterface) {
+            throw new SemaphoreStorageException($score->getMessage());
+        }
+
+        return (bool) $score;
     }
 
     /**
@@ -278,7 +283,7 @@ class RedisStore implements PersistingStoreInterface
             throw new SemaphoreStorageException($e->getMessage(), $e->getCode(), $e);
         }
 
-        if ($result instanceof \Predis\Response\Error) {
+        if ($result instanceof ErrorInterface) {
             throw new SemaphoreStorageException($result->getMessage());
         }
 

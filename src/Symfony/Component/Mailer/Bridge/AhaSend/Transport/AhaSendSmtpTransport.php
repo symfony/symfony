@@ -30,6 +30,7 @@ class AhaSendSmtpTransport extends EsmtpTransport
     {
         parent::__construct('send.ahasend.com', 587, false, $dispatcher, $logger);
 
+        $this->setRequireTls(true);
         $this->setUsername($username);
         $this->setPassword($password);
     }
@@ -42,6 +43,12 @@ class AhaSendSmtpTransport extends EsmtpTransport
         }
 
         return parent::send($message, $envelope);
+    }
+
+    protected function parseMessageId(string $mtaResult): string
+    {
+        // keep the Message-ID header as the message id, since AhaSend reports that header in its webhooks
+        return '';
     }
 
     private function addAhaSendHeaders(Message $message): void

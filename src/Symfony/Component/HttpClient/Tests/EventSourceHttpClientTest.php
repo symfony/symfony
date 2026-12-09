@@ -255,6 +255,91 @@ class EventSourceHttpClientTest extends TestCase
         $this->assertSame([['1', 'hello'], ['2', 'world']], $events);
     }
 
+    public function testPostIsNotSentAgainWhenTheConnectionDrops()
+    {
+        $client = new MockHttpClient([
+            new MockResponse((static function (): \Generator {
+                yield "data: hello\n\n";
+
+                throw new TransportException('Connection dropped');
+            })(), [
+                'response_headers' => ['content-type: text/event-stream'],
+            ]),
+            new MockResponse("data: hello again\n\n", [
+                'response_headers' => ['content-type: text/event-stream'],
+            ]),
+        ]);
+        $es = new EventSourceHttpClient($client, 0.0);
+
+        $res = $es->connect('http://localhost:8080/events', ['body' => 'mybody'], 'POST');
+
+        $events = [];
+        try {
+            foreach ($es->stream($res) as $chunk) {
+                if ($chunk->isTimeout()) {
+                    continue;
+                }
+
+                if ($chunk instanceof ServerSentEvent) {
+                    $events[] = $chunk->getData();
+                }
+            }
+            $this->fail('A TransportException should have been thrown.');
+        } catch (TransportException $e) {
+            $this->assertSame('Connection dropped', $e->getMessage());
+        }
+
+        $this->assertSame(['hello'], $events);
+        $this->assertSame(1, $client->getRequestsCount());
+    }
+
+    public function testPostIsNotSentAgainAfterAnIdleTimeout()
+    {
+        $client = new MockHttpClient([
+            new MockResponse((static function (): \Generator {
+                yield "data: hello\n\n";
+                yield '';
+                yield "data: world\n\n";
+            })(), [
+                'response_headers' => ['content-type: text/event-stream'],
+            ]),
+            new MockResponse("data: hello again\n\n", [
+                'response_headers' => ['content-type: text/event-stream'],
+            ]),
+        ]);
+        $es = new EventSourceHttpClient($client, 0.0);
+
+        $res = $es->connect('http://localhost:8080/events', ['body' => 'mybody'], 'POST');
+
+        $events = [];
+        // the idle timeout ends the first iteration
+        for ($i = 0; $i < 2; ++$i) {
+            foreach ($es->stream($res) as $chunk) {
+                if (!$chunk->isTimeout() && $chunk instanceof ServerSentEvent) {
+                    $events[] = $chunk->getData();
+                }
+            }
+        }
+
+        $this->assertSame(['hello', 'world'], $events);
+        $this->assertSame(1, $client->getRequestsCount());
+    }
+
+    public function testConnectDoesNotLetTheDecoratedClientAddBackRemovedHeaders()
+    {
+        $requestHeaders = null;
+        $httpClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestHeaders) {
+            $requestHeaders = $options['headers'];
+
+            return new MockResponse('', ['response_headers' => ['content-type' => 'text/event-stream']]);
+        });
+
+        $es = new EventSourceHttpClient($httpClient->withOptions(['headers' => ['Authorization' => 'Bearer foo', 'Cookie' => 'a=b']]));
+        $es->connect('http://localhost:8080/events', ['headers' => ['Authorization' => [], 'Cookie' => []]])->getHeaders();
+
+        $this->assertSame(['Accept: text/event-stream', 'Cache-Control: no-cache'], $requestHeaders);
+    }
+
     public static function contentTypeProvider()
     {
         return [

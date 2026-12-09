@@ -9,13 +9,14 @@ return static function (mixed $data, \Psr\Container\ContainerInterface $transfor
             throw new \Symfony\Component\JsonStreamer\Exception\NotEncodableValueException('Maximum stack depth exceeded');
         }
         $buffer .= "{";
+        $property1 = $data->self;
         $prefix1 = '';
-        if (null === $data->self && ($options['include_null_properties'] ?? false)) {
+        if (null === $property1 && ($options['include_null_properties'] ?? false)) {
             $buffer .= "{$prefix1}\"@self\":null";
         }
-        if (null !== $data->self) {
+        if (null !== $property1) {
             $buffer .= "{$prefix1}\"@self\":";
-            yield from $generators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummy']($data->self, $depth + 1, $buffer);
+            yield from $generators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummy']($property1, $depth + 1, $buffer);
         }
         $buffer .= "}";
         if (\strlen($buffer) >= 8192) {

@@ -64,7 +64,8 @@ final class CronExpressionTrigger implements TriggerInterface
             throw new LogicException(\sprintf('You cannot use "%s" as the "cron expression" package is not installed. Try running "composer require dragonmantank/cron-expression".', __CLASS__));
         }
 
-        if (!str_contains($expression, '#')) {
+        // a hashed part starts a field ("#", "#(0-2)", "#daily"...); "1#2" is the standard "nth weekday" syntax
+        if (!preg_match('/(?:^|\s)#/', $expression)) {
             return new self(new CronExpression($expression), $timezone);
         }
 
@@ -80,10 +81,19 @@ final class CronExpressionTrigger implements TriggerInterface
         return \DateTimeImmutable::createFromInterface($this->expression->getNextRunDate($run, timeZone: $this->timezone));
     }
 
+    /**
+     * @internal
+     */
+    public function getTimezone(): ?string
+    {
+        return $this->timezone;
+    }
+
     private static function parseHashed(string $expression, string $context): string
     {
+        $expression = trim($expression);
         $expression = self::HASH_ALIAS_MAP[$expression] ?? $expression;
-        $parts = explode(' ', $expression);
+        $parts = preg_split('/\s+/', $expression);
 
         if (5 !== \count($parts)) {
             return $expression;

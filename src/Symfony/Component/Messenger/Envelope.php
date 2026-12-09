@@ -17,6 +17,8 @@ use Symfony\Component\Messenger\Stamp\StampInterface;
  * A message wrapped in an envelope with stamps (configurations, markers, ...).
  *
  * @author Maxime Steinhausser <maxime.steinhausser@gmail.com>
+ *
+ * @template-covariant TMessage of object = object
  */
 final class Envelope
 {
@@ -26,7 +28,7 @@ final class Envelope
     private array $stamps = [];
 
     /**
-     * @param object|Envelope  $message
+     * @param TMessage         $message
      * @param StampInterface[] $stamps
      */
     public function __construct(
@@ -41,10 +43,16 @@ final class Envelope
     /**
      * Makes sure the message is in an Envelope and adds the given stamps.
      *
-     * @param StampInterface[] $stamps
+     * @template TNewMessage of object
+     *
+     * @param TNewMessage|Envelope<TNewMessage> $message
+     * @param StampInterface[]                  $stamps
+     *
+     * @return Envelope<TNewMessage>
      */
     public static function wrap(object $message, array $stamps = []): self
     {
+        /** @var Envelope<TNewMessage> $envelope */
         $envelope = $message instanceof self ? $message : new self($message);
 
         return $envelope->with(...$stamps);
@@ -79,7 +87,7 @@ final class Envelope
     /**
      * Removes all stamps that implement the given type.
      */
-    public function withoutStampsOfType(string $type): self
+    public function withoutStampsOfType(string $type): static
     {
         $cloned = clone $this;
 
@@ -120,6 +128,9 @@ final class Envelope
         return $this->stamps;
     }
 
+    /**
+     * @return TMessage
+     */
     public function getMessage(): object
     {
         return $this->message;
@@ -131,12 +142,21 @@ final class Envelope
             throw new \BadMethodCallException('Cannot unserialize '.__CLASS__);
         }
 
+        // serialize() binds nothing of an envelope by reference, and a reference would let the clones of another envelope change this one
+        $properties = get_mangled_object_vars($this);
+
+        foreach (array_keys($properties) as $name) {
+            if (\ReflectionReference::fromArrayElement($properties, $name)) {
+                throw new \BadMethodCallException('Cannot unserialize '.__CLASS__);
+            }
+        }
+
         foreach ($this->stamps as $class => $stamps) {
-            if (!\is_array($stamps) || !$stamps) {
+            if (!\is_array($stamps) || !$stamps || \ReflectionReference::fromArrayElement($this->stamps, $class)) {
                 throw new \BadMethodCallException('Cannot unserialize '.__CLASS__);
             }
 
-            foreach ($stamps as $stamp) {
+            foreach ($stamps as $i => $stamp) {
                 if ($stamp instanceof \__PHP_Incomplete_Class) {
                     // the class of the stamp is missing, or unserialize() was not allowed to load it
                     $stampClass = ((array) $stamp)['__PHP_Incomplete_Class_Name'] ?? null;
@@ -144,7 +164,7 @@ final class Envelope
                     $stampClass = $stamp instanceof StampInterface ? $stamp::class : null;
                 }
 
-                if ($class !== $stampClass) {
+                if ($class !== $stampClass || \ReflectionReference::fromArrayElement($stamps, $i)) {
                     throw new \BadMethodCallException('Cannot unserialize '.__CLASS__);
                 }
             }

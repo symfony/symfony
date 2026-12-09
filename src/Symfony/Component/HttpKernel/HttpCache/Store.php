@@ -80,7 +80,7 @@ class Store implements StoreInterface
         $key = $this->getCacheKey($request);
 
         if (!isset($this->locks[$key])) {
-            $path = $this->getPath($key);
+            $path = $this->getPath($key).'.lck';
             if (!is_dir(\dirname($path)) && !@mkdir(\dirname($path), 0o777, true) && !is_dir(\dirname($path))) {
                 return $path;
             }
@@ -129,7 +129,7 @@ class Store implements StoreInterface
             return true; // shortcut if lock held by this process
         }
 
-        if (!is_file($path = $this->getPath($key))) {
+        if (!is_file($path = $this->getPath($key).'.lck')) {
             return false;
         }
 
@@ -188,6 +188,12 @@ class Store implements StoreInterface
     public function write(Request $request, Response $response): string
     {
         $key = $this->getCacheKey($request);
+
+        // A response that varies on "*" never matches another request, so no entry is written
+        if (\in_array('*', $response->getVary(), true)) {
+            return $key;
+        }
+
         $storedEnv = $this->persistRequest($request);
 
         if ($response->headers->has('X-Body-File')) {
@@ -295,6 +301,11 @@ class Store implements StoreInterface
         }
 
         foreach (preg_split('/[\s,]+/', $vary) as $header) {
+            // "Vary: *" always fails to match, see RFC 9111, section 4.1
+            if ('*' === $header) {
+                return false;
+            }
+
             $key = str_replace('_', '-', strtolower($header));
             $v1 = $env1[$key] ?? null;
             $v2 = $env2[$key] ?? null;
@@ -399,49 +410,35 @@ class Store implements StoreInterface
      */
     private function save(string $key, string $data, bool $overwrite = true): bool
     {
-        $this->resetLocksAfterFork();
-
         $path = $this->getPath($key);
 
         if (!$overwrite && file_exists($path)) {
             return true;
         }
 
-        if (isset($this->locks[$key])) {
-            $fp = $this->locks[$key];
-            @ftruncate($fp, 0);
-            @fseek($fp, 0);
-            $len = @fwrite($fp, $data);
-            if (\strlen($data) !== $len) {
-                @ftruncate($fp, 0);
+        if (!is_dir(\dirname($path)) && !@mkdir(\dirname($path), 0o777, true) && !is_dir(\dirname($path))) {
+            return false;
+        }
 
-                return false;
-            }
-        } else {
-            if (!is_dir(\dirname($path)) && !@mkdir(\dirname($path), 0o777, true) && !is_dir(\dirname($path))) {
-                return false;
-            }
+        $tmpFile = tempnam(\dirname($path), basename($path));
+        if (false === $fp = @fopen($tmpFile, 'w')) {
+            @unlink($tmpFile);
 
-            $tmpFile = tempnam(\dirname($path), basename($path));
-            if (false === $fp = @fopen($tmpFile, 'w')) {
-                @unlink($tmpFile);
+            return false;
+        }
+        @fwrite($fp, $data);
+        @fclose($fp);
 
-                return false;
-            }
-            @fwrite($fp, $data);
-            @fclose($fp);
+        if ($data != file_get_contents($tmpFile)) {
+            @unlink($tmpFile);
 
-            if ($data != file_get_contents($tmpFile)) {
-                @unlink($tmpFile);
+            return false;
+        }
 
-                return false;
-            }
+        if (!@rename($tmpFile, $path)) {
+            @unlink($tmpFile);
 
-            if (!@rename($tmpFile, $path)) {
-                @unlink($tmpFile);
-
-                return false;
-            }
+            return false;
         }
 
         @chmod($path, 0o666 & ~umask());
@@ -471,7 +468,8 @@ class Store implements StoreInterface
         if ('QUERY' === $request->getMethod()) {
             // add null byte to separate the URI from the body and avoid boundary collisions
             // which could lead to cache poisoning
-            $key .= "\0".$request->getContent();
+            // the content type is added as it tells how the body is read
+            $key .= "\0".$request->headers->get('Content-Type', '')."\0".$request->getContent();
         }
 
         return 'md'.hash('sha256', $key);

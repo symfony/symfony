@@ -20,6 +20,7 @@ use Symfony\Component\Config\FileLocator;
 use Symfony\Component\Config\FileLocatorInterface;
 use Symfony\Component\Config\Loader\LoaderResolver;
 use Symfony\Component\Config\Resource\FileResource;
+use Symfony\Component\Config\Resource\GlobResource;
 use Symfony\Component\Routing\Controller\RedirectController;
 use Symfony\Component\Routing\Loader\AttributeClassLoader;
 use Symfony\Component\Routing\Loader\DirectoryLoader;
@@ -30,6 +31,7 @@ use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
 use Symfony\Component\Routing\Tests\Fixtures\Psr4Controllers\MyController;
 use Symfony\Component\Routing\Tests\Fixtures\TraceableAttributeClassLoader;
+use Symfony\Component\Yaml\Parser;
 use Symfony\Component\Yaml\Tag\TaggedValue;
 use Symfony\Component\Yaml\Yaml;
 
@@ -219,7 +221,9 @@ class YamlFileLoaderTest extends TestCase
         yield ['redirect_to_route_with_route_default.yml', 'must not specify both the "redirect_to_route" key and the defaults key "route" for "doc".'];
         yield ['redirect_to_with_path_default.yml', 'must not specify both the "redirect_to" key and the defaults key "path" for "doc".'];
         yield ['redirect_to_route_with_route_placeholder.yml', 'must not specify both the "redirect_to_route" key and a "{route}" placeholder for "doc".'];
+        yield ['redirect_to_route_with_mapped_route_placeholder.yml', 'must not specify both the "redirect_to_route" key and a "{route}" placeholder for "doc".'];
         yield ['redirect_to_with_path_placeholder.yml', 'must not specify both the "redirect_to" key and a "{path}" placeholder for "go".'];
+        yield ['redirect_to_with_mapped_path_placeholder.yml', 'must not specify both the "redirect_to" key and a "{path}" placeholder for "go".'];
         yield ['redirect_to_with_path_host_placeholder.yml', 'must not specify both the "redirect_to" key and a "{path}" placeholder for "go".'];
     }
 
@@ -274,6 +278,8 @@ class YamlFileLoaderTest extends TestCase
 
         $route = $routeCollection->get('baz_route');
         $this->assertSame('AppBundle:Baz:view', $route->getDefault('_controller'));
+
+        $this->assertContainsEquals(new GlobResource(__DIR__.'/../Fixtures/glob', '/ba?.yml', false), $routeCollection->getResources());
     }
 
     public function testImportRouteWithNamePrefix()
@@ -285,6 +291,14 @@ class YamlFileLoaderTest extends TestCase
         $this->assertEquals('/blog', $routeCollection->get('app_blog')->getPath());
         $this->assertNotNull($routeCollection->get('api_app_blog'));
         $this->assertEquals('/api/blog', $routeCollection->get('api_app_blog')->getPath());
+    }
+
+    public function testRedirectToRouteKeepsItsTargetInAnImportWithANamePrefix()
+    {
+        $loader = new YamlFileLoader(new FileLocator([__DIR__.'/../Fixtures/redirect_to_route_with_name_prefix']));
+        $routes = $loader->load('routing.yml');
+
+        $this->assertSame('home', $routes->get('legacy_old_home')->getDefault('route'));
     }
 
     public function testRemoteSourcesAreNotAccepted()
@@ -679,6 +693,31 @@ class YamlFileLoaderTest extends TestCase
         $data = (object) ['blog_show' => (object) ['path' => '/blog/{slug}', 'deprecated' => (object) ['package' => 'acme/blog', 'version' => '1.2']]];
 
         $this->assertFalse((new Validator())->validate($data, $schema)->isValid());
+    }
+
+    public function testFileIsTrackedBeforeItIsRead()
+    {
+        $path = tempnam(sys_get_temp_dir(), 'sf_routes_');
+        file_put_contents($path, 'test: { path: /v1 }');
+        $loader = new YamlFileLoader(new FileLocator());
+        (new \ReflectionProperty($loader, 'yamlParser'))->setValue($loader, new class extends Parser {
+            public function parseFile(string $filename, int $flags = 0): mixed
+            {
+                $result = parent::parseFile($filename, $flags);
+                file_put_contents($filename, 'test: { path: /v2 }');
+
+                return $result;
+            }
+        });
+
+        try {
+            $collection = $loader->load($path);
+
+            $this->assertSame('/v1', $collection->get('test')->getPath());
+            $this->assertFalse($collection->getResources()[0]->isFresh(filemtime($path)));
+        } finally {
+            unlink($path);
+        }
     }
 
     private static function toJsonData(mixed $value): mixed

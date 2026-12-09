@@ -18,6 +18,7 @@ use Amp\Parallel\Worker\Worker;
 use Amp\Serialization\SerializationException;
 use Amp\Sync\Channel;
 use Amp\TimeoutCancellation;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\LogicException;
 use Symfony\Component\Messenger\Execution\Message\DeferredEnvelopeMessage;
@@ -64,16 +65,27 @@ final class ParallelExecutionStrategy implements MessageExecutionStrategyInterfa
     /** @var array<int, true> */
     private array $busyChannels = [];
 
+    /** @var array<int, int> The number of flushes that each worker did not answer yet */
+    private array $unansweredFlushes = [];
+
     /** @var array<int, Worker> */
     private array $workers = [];
 
     /** @var array<int, Future<array{int, mixed, ?\Throwable}>> */
     private array $receiveFutures = [];
 
-    // whether a key batches is only known once a handler defers, so the first message of an
-    // unknown key runs alone: spreading its siblings across channels first would strand a
-    // batch on a worker that can never complete it
-    private ?int $pendingProbeRequestId = null;
+    /** @var array<int, \Throwable> */
+    private array $taskFailures = [];
+
+    // whether a key batches is only known once a handler defers, so the first message of an unknown key runs alone while the next messages of its key are held back: spreading its siblings across channels first would strand a batch on a worker that can never complete it
+    // a probe holds only the messages of its own key, so the messages of other keys keep being consumed meanwhile
+    /** @var array<string, int> The request id of the probe in flight, by affinity key */
+    private array $pendingProbeRequests = [];
+
+    /** @var array<string, list<array{Envelope, string, callable}>> Messages held until the probe of their key completes */
+    private array $heldRequests = [];
+
+    private bool $releasingHeldRequests = false;
     private ?\WeakMap $completionCallbacks = null;
 
     public function __construct(
@@ -81,17 +93,39 @@ final class ParallelExecutionStrategy implements MessageExecutionStrategyInterfa
         private readonly int $concurrencyLimit = 1,
         private readonly int $resetInterval = 1,
         private readonly ?int $memoryLimit = null,
+        private readonly ?LoggerInterface $logger = null,
     ) {
     }
 
     public function execute(Envelope $envelope, string $transportName, callable $onHandled): void
     {
+        $this->removeFailedChannels($onHandled);
+
+        $affinityKey = $this->getAffinityKey($envelope);
+        $pinnedChannelId = $this->batchingKeyAffinities[$affinityKey] ?? null;
+
+        if (!$this->releasingHeldRequests && null !== $pinnedChannelId && isset($this->busyChannels[$pinnedChannelId])) {
+            // a busy worker doesn't read its channel, so the messages of its batching keys wait here until the worker is free
+            // sending them anyway would block this process once the socket buffer is full
+            $this->heldRequests[$affinityKey][] = [$envelope, $transportName, $onHandled];
+            $this->drainReadyResponses($onHandled);
+
+            return;
+        }
+
         $settlementFailure = null;
 
         try {
-            $affinityKey = $this->getAffinityKey($envelope);
             $keyMode = $this->keyModes[$affinityKey] ?? null;
-            $isProbe = null === $keyMode;
+
+            if (!$this->releasingHeldRequests && null === $keyMode && isset($this->pendingProbeRequests[$affinityKey])) {
+                // a probe is learning whether this key batches: the message joins its siblings and is dispatched when the probe completes
+                $this->heldRequests[$affinityKey][] = [$envelope, $transportName, $onHandled];
+
+                return;
+            }
+
+            $isProbe = null === $keyMode && !isset($this->pendingProbeRequests[$affinityKey]);
             $channel = $this->getChannel($affinityKey, $keyMode);
             $channelId = spl_object_id($channel);
             $requestId = ++$this->nextRequestId;
@@ -119,7 +153,7 @@ final class ParallelExecutionStrategy implements MessageExecutionStrategyInterfa
             $this->busyChannels[$channelId] = true;
 
             if ($isProbe) {
-                $this->pendingProbeRequestId = $requestId;
+                $this->pendingProbeRequests[$affinityKey] = $requestId;
             }
 
             $this->armChannel($channelId);
@@ -143,7 +177,8 @@ final class ParallelExecutionStrategy implements MessageExecutionStrategyInterfa
 
     public function shouldPauseConsumption(): bool
     {
-        return null !== $this->pendingProbeRequestId || \count($this->busyChannels) >= $this->concurrencyLimit;
+        // held messages occupy the slot of the worker they wait for, like busy ones do
+        return \count($this->busyChannels) + $this->countHeldRequests() >= $this->concurrencyLimit;
     }
 
     /**
@@ -189,6 +224,11 @@ final class ParallelExecutionStrategy implements MessageExecutionStrategyInterfa
     {
         $handled = $this->drainReadyResponses($onHandled);
 
+        if (true === $force) {
+            // a worker that stops must not strand the held messages
+            $handled = $this->releaseAllHeldRequests() || $handled;
+        }
+
         if (!$this->pendingRequests) {
             return $handled;
         }
@@ -198,17 +238,26 @@ final class ParallelExecutionStrategy implements MessageExecutionStrategyInterfa
                 continue;
             }
 
-            try {
-                $channel->send(new FlushBatchHandlersMessage($force));
-            } catch (\Throwable $e) {
-                $handled = $this->removeChannel($channelId, $onHandled, $e) || $handled;
+            // a worker inside a handler, or inside the previous flush, does not read its channel: a flush sent to it waits in the socket buffer, and once that buffer is full the send blocks this process until the worker reads again
+            // the worker gets the next flush once it is free, which is the earliest it could act on one anyway
+            if (true !== $force && (isset($this->busyChannels[$channelId]) || isset($this->unansweredFlushes[$channelId]))) {
+                continue;
             }
+
+            $handled = $this->sendFlush($channelId, $channel, $force, $onHandled) || $handled;
         }
 
         $handled = $this->drainReadyResponses($onHandled) || $handled;
 
         if (true === $force) {
             while ($this->pendingRequests) {
+                // a message that reached a worker after its forced flush needs another flush, for example a message that a stopped worker did not read
+                foreach ($this->pendingRequests as $channelId => $requests) {
+                    if (!isset($this->unansweredFlushes[$channelId]) && isset($this->channels[$channelId])) {
+                        $handled = $this->sendFlush($channelId, $this->channels[$channelId], true, $onHandled) || $handled;
+                    }
+                }
+
                 $handled = $this->wait($onHandled) || $handled;
             }
         }
@@ -240,14 +289,15 @@ final class ParallelExecutionStrategy implements MessageExecutionStrategyInterfa
         $this->workers = [];
         $this->channels = [];
         $this->receiveFutures = [];
+        $this->taskFailures = [];
+        $this->unansweredFlushes = [];
     }
 
     private function getChannel(string $affinityKey, ?int $keyMode): Channel
     {
         $channelId = $this->batchingKeyAffinities[$affinityKey] ?? null;
 
-        // a pinned key goes back to its channel even when that channel is busy, which is what
-        // serializes batching keys; the pin is dropped only when the channel dies
+        // a pinned key goes back to its channel, which is what serializes batching keys; the pin is dropped only when the channel dies
         if (isset($channelId, $this->channels[$channelId])) {
             return $this->channels[$channelId];
         }
@@ -262,15 +312,24 @@ final class ParallelExecutionStrategy implements MessageExecutionStrategyInterfa
             return $channel;
         }
 
-        /** @var int $channelId At least one channel exists at this point */
-        $channelId = array_key_first($this->channels);
+        $freeChannelId = null;
 
         foreach ($this->channels as $id => $channel) {
-            if (!isset($this->busyChannels[$id])) {
-                $channelId = $id;
+            if (isset($this->busyChannels[$id])) {
+                continue;
+            }
+
+            // a worker that didn't answer its last flush may still run a batch, so the other free workers come first
+            if (!isset($this->unansweredFlushes[$id])) {
+                $freeChannelId = $id;
                 break;
             }
+
+            $freeChannelId ??= $id;
         }
+
+        /** @var int $channelId At least one channel exists at this point */
+        $channelId = $freeChannelId ?? array_key_first($this->channels);
 
         if (self::KEY_MODE_BATCHING === $keyMode) {
             $this->batchingKeyAffinities[$affinityKey] = $channelId;
@@ -289,6 +348,15 @@ final class ParallelExecutionStrategy implements MessageExecutionStrategyInterfa
         $channelId = spl_object_id($channel);
         $this->workers[$channelId] = $worker;
         $this->channels[$channelId] = $channel;
+
+        // when nothing handles the failure of a task, like a reset of services that throws, the event loop throws it and this process stops
+        $execution->getFuture()->catch(function (\Throwable $e) use ($channelId, $channel): void {
+            if ($channel === ($this->channels[$channelId] ?? null)) {
+                $this->taskFailures[$channelId] = $e;
+            }
+
+            $this->logger?->error('A parallel worker failed: {error}', ['error' => $e->getMessage(), 'exception' => $e]);
+        })->ignore();
 
         return $channel;
     }
@@ -346,6 +414,20 @@ final class ParallelExecutionStrategy implements MessageExecutionStrategyInterfa
 
     private function handleResponse(int $channelId, mixed $response, callable $onHandled): bool
     {
+        if (null === $response) {
+            $this->replaceChannel($channelId, $onHandled);
+
+            return false;
+        }
+
+        if ($response instanceof FlushBatchHandlersMessage) {
+            if (isset($this->unansweredFlushes[$channelId]) && 0 >= --$this->unansweredFlushes[$channelId]) {
+                unset($this->unansweredFlushes[$channelId]);
+            }
+
+            return false;
+        }
+
         if (!$response instanceof DeferredEnvelopeMessage && !$response instanceof HandledEnvelopeMessage) {
             return false;
         }
@@ -368,11 +450,14 @@ final class ParallelExecutionStrategy implements MessageExecutionStrategyInterfa
             $this->keyModes[$pendingRequest->affinityKey] = self::KEY_MODE_BATCHING;
             $this->batchingKeyAffinities[$pendingRequest->affinityKey] = $channelId;
 
-            if ($pendingRequest->isProbe && $requestId === $this->pendingProbeRequestId) {
-                $this->pendingProbeRequestId = null;
+            $this->recomputeBusyChannel($channelId);
+
+            if ($pendingRequest->isProbe && ($this->pendingProbeRequests[$pendingRequest->affinityKey] ?? null) === $requestId) {
+                unset($this->pendingProbeRequests[$pendingRequest->affinityKey]);
+                $this->releaseHeldRequests($pendingRequest->affinityKey);
             }
 
-            $this->recomputeBusyChannel($channelId);
+            $this->releaseWaitingRequests($channelId);
 
             return true;
         }
@@ -385,8 +470,11 @@ final class ParallelExecutionStrategy implements MessageExecutionStrategyInterfa
             $this->recomputeBusyChannel($channelId);
         }
 
-        if ($pendingRequest->isProbe && $requestId === $this->pendingProbeRequestId) {
-            $this->pendingProbeRequestId = null;
+        $probeCompleted = false;
+
+        if ($pendingRequest->isProbe && ($this->pendingProbeRequests[$pendingRequest->affinityKey] ?? null) === $requestId) {
+            unset($this->pendingProbeRequests[$pendingRequest->affinityKey]);
+            $probeCompleted = true;
         }
 
         $this->keyModes[$pendingRequest->affinityKey] ??= self::KEY_MODE_NON_BATCHING;
@@ -408,6 +496,12 @@ final class ParallelExecutionStrategy implements MessageExecutionStrategyInterfa
         }
 
         $this->completeRequest($pendingRequest, $onHandled, $handledEnvelope, $error);
+
+        if ($probeCompleted) {
+            $this->releaseHeldRequests($pendingRequest->affinityKey);
+        }
+
+        $this->releaseWaitingRequests($channelId);
 
         return true;
     }
@@ -433,27 +527,188 @@ final class ParallelExecutionStrategy implements MessageExecutionStrategyInterfa
     private function removeChannel(int $channelId, callable $onHandled, ?\Throwable $previous = null): bool
     {
         $handled = false;
+        $previous = $this->taskFailures[$channelId] ?? $previous;
+        $releasedKeys = [];
 
-        unset($this->workers[$channelId], $this->channels[$channelId], $this->busyChannels[$channelId], $this->receiveFutures[$channelId]);
+        unset($this->workers[$channelId], $this->channels[$channelId], $this->busyChannels[$channelId], $this->unansweredFlushes[$channelId], $this->receiveFutures[$channelId], $this->taskFailures[$channelId]);
         $channelPendingRequests = $this->pendingRequests[$channelId] ?? [];
         unset($this->pendingRequests[$channelId]);
 
         foreach ($this->batchingKeyAffinities as $key => $affinityChannelId) {
             if ($channelId === $affinityChannelId) {
                 unset($this->batchingKeyAffinities[$key]);
+                $releasedKeys[] = $key;
             }
         }
 
         foreach ($channelPendingRequests as $requestId => $pendingRequest) {
-            if ($pendingRequest->isProbe && $requestId === $this->pendingProbeRequestId) {
-                $this->pendingProbeRequestId = null;
+            if ($pendingRequest->isProbe && ($this->pendingProbeRequests[$pendingRequest->affinityKey] ?? null) === $requestId) {
+                unset($this->pendingProbeRequests[$pendingRequest->affinityKey]);
+                $releasedKeys[] = $pendingRequest->affinityKey;
             }
 
             $this->completeRequest($pendingRequest, $onHandled, $pendingRequest->envelope, new \RuntimeException('The parallel worker stopped before returning a result.', 0, $previous));
             $handled = true;
         }
 
+        // the messages held by a settled probe get another chance: the next message of their key probes again
+        // the messages that waited for this worker go to another one
+        foreach ($releasedKeys as $affinityKey) {
+            $this->releaseHeldRequests($affinityKey);
+        }
+
         return $handled;
+    }
+
+    /**
+     * Sends the messages that a worker did not read to another worker, once that worker stopped on its memory limit.
+     */
+    private function replaceChannel(int $channelId, callable $onHandled): void
+    {
+        $channelPendingRequests = $this->pendingRequests[$channelId] ?? [];
+        unset($this->pendingRequests[$channelId]);
+        $waitingRequests = [];
+
+        // the messages that wait for this worker go after the ones that it did not read
+        foreach ($this->batchingKeyAffinities as $affinityKey => $affinityChannelId) {
+            if ($channelId === $affinityChannelId && isset($this->heldRequests[$affinityKey])) {
+                array_push($waitingRequests, ...$this->heldRequests[$affinityKey]);
+                unset($this->heldRequests[$affinityKey]);
+            }
+        }
+
+        $this->removeChannel($channelId, $onHandled);
+
+        foreach ($channelPendingRequests as $requestId => $pendingRequest) {
+            if ($pendingRequest->isProbe && ($this->pendingProbeRequests[$pendingRequest->affinityKey] ?? null) === $requestId) {
+                // the re-executed probe of this key will register itself again
+                unset($this->pendingProbeRequests[$pendingRequest->affinityKey]);
+            }
+
+            $this->execute($pendingRequest->envelope, $pendingRequest->transportName, $this->completionCallbacks[$pendingRequest] ?? $onHandled);
+        }
+
+        foreach ($waitingRequests as [$envelope, $transportName, $callback]) {
+            $this->execute($envelope, $transportName, $callback);
+        }
+    }
+
+    private function countHeldRequests(): int
+    {
+        $count = 0;
+
+        foreach ($this->heldRequests as $requests) {
+            $count += \count($requests);
+        }
+
+        return $count;
+    }
+
+    private function releaseHeldRequests(string $affinityKey): void
+    {
+        if (!isset($this->heldRequests[$affinityKey])) {
+            return;
+        }
+
+        $heldRequests = $this->heldRequests[$affinityKey];
+        unset($this->heldRequests[$affinityKey]);
+
+        foreach ($heldRequests as [$envelope, $transportName, $callback]) {
+            $this->execute($envelope, $transportName, $callback);
+        }
+    }
+
+    /**
+     * Sends the messages of the batching keys of a worker once that worker is free.
+     */
+    private function releaseWaitingRequests(int $channelId): void
+    {
+        foreach ($this->heldRequests as $affinityKey => $requests) {
+            if (isset($this->busyChannels[$channelId])) {
+                return;
+            }
+
+            if ($channelId === ($this->batchingKeyAffinities[$affinityKey] ?? null)) {
+                $this->releaseHeldRequests($affinityKey);
+            }
+        }
+    }
+
+    /**
+     * @phpstan-impure
+     */
+    private function releaseAllHeldRequests(): bool
+    {
+        if (!$this->heldRequests) {
+            return false;
+        }
+
+        $handled = false;
+        $heldRequests = $this->heldRequests;
+        $this->heldRequests = [];
+        $this->releasingHeldRequests = true;
+
+        try {
+            foreach ($heldRequests as $requests) {
+                foreach ($requests as [$envelope, $transportName, $callback]) {
+                    $this->execute($envelope, $transportName, $callback);
+                    $handled = true;
+                }
+            }
+        } finally {
+            $this->releasingHeldRequests = false;
+        }
+
+        return $handled;
+    }
+
+    /**
+     * Sends a flush to a worker, and removes that worker when the send fails.
+     *
+     * @phpstan-impure
+     */
+    private function sendFlush(int $channelId, Channel $channel, bool|float $force, callable $onHandled): bool
+    {
+        try {
+            $channel->send(new FlushBatchHandlersMessage($force));
+            $this->unansweredFlushes[$channelId] = 1 + ($this->unansweredFlushes[$channelId] ?? 0);
+        } catch (\Throwable $e) {
+            return $this->removeChannel($channelId, $onHandled, $e);
+        }
+
+        return false;
+    }
+
+    /**
+     * Settles the requests of the workers whose task failed, then removes these workers so that new ones get the next messages.
+     */
+    private function removeFailedChannels(callable $onHandled): void
+    {
+        // replacing a worker settles the other failed ones, so the next failure is read after each worker
+        while (null !== $channelId = array_key_first($this->taskFailures)) {
+            $this->armChannel($channelId);
+
+            // the outcomes that the worker sent before its task failed come first
+            while ($future = $this->receiveFutures[$channelId] ?? null) {
+                unset($this->receiveFutures[$channelId]);
+                [, $response, $error] = $future->await();
+
+                if (null !== $error) {
+                    break;
+                }
+
+                $this->handleResponse($channelId, $response, $onHandled);
+
+                if (null === $response) {
+                    // the worker was replaced, and a new one may already reuse its id
+                    continue 2;
+                }
+
+                $this->armChannel($channelId);
+            }
+
+            $this->removeChannel($channelId, $onHandled);
+        }
     }
 
     private function getAffinityKey(Envelope $envelope): string

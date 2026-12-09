@@ -132,6 +132,7 @@ return static function (ContainerConfigurator $container) {
                 service('logger')->ignoreOnInvalid(),
                 service('config_cache_factory')->ignoreOnInvalid(),
                 abstract_arg('value transformers'),
+                param('.json_streamer.default_options'),
             ])
             ->tag('kernel.cache_warmer')
     ;

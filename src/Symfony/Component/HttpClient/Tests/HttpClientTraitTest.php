@@ -20,11 +20,14 @@ use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\HttpClient\HttpClientTrait;
 use Symfony\Component\HttpClient\Tests\Fixtures\QueryValueEnum;
+use Symfony\Component\Process\PhpExecutableFinder;
+use Symfony\Component\Process\Process;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 class HttpClientTraitTest extends TestCase
 {
     use HttpClientTrait;
+    use TestServerPortTrait;
 
     private const RFC3986_BASE = 'http://a/b/c/d;p?q';
 
@@ -328,6 +331,28 @@ b'])]
         self::parseUrl($url);
     }
 
+    public static function provideInvalidUrlsWithUserInfo()
+    {
+        yield ["https://user:secret\n@example.com/", [], 'Malformed URL: CR/LF/TAB characters are not allowed.'];
+        yield ['https://user:sec\ret@example.com/', [], 'Malformed URL: backslashes are not allowed.'];
+        yield ['https://user:secret@example.com/ ', [], 'Malformed URL: leading/trailing ASCII control characters or spaces are not allowed.'];
+        yield ['https://user:secret@/', [], 'Malformed URL.'];
+        yield ['ftp://user:secret@example.com/', [], 'Unsupported scheme: "http" or "https" expected.'];
+        yield ['//user:secret@example.com/', [], 'Invalid URL: scheme is missing. Did you forget to add "http(s)://"?'];
+        yield ['/foo', ['base_uri' => "https://user:secret\n@example.com/"], 'Malformed URL: CR/LF/TAB characters are not allowed.'];
+        yield ['/foo', ['base_uri' => '//user:secret@example.com/'], 'Invalid URL: scheme is missing. Did you forget to add "http(s)://"?'];
+        yield ['https:user:secret@example.com/', [], 'Invalid URL: host is missing.'];
+        yield ['/foo', ['base_uri' => 'user@example.com/'], 'Invalid "base_uri" option: host or scheme is missing.'];
+    }
+
+    #[DataProvider('provideInvalidUrlsWithUserInfo')]
+    public function testInvalidUrlWithUserInfo(string $url, array $options, string $expectedMessage)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($expectedMessage);
+        self::prepareRequest('GET', $url, $options, HttpClientInterface::OPTIONS_DEFAULTS);
+    }
+
     #[DataProvider('provideParseUrl')]
     public function testParseUrl(array $expected, string $url, array $query = [])
     {
@@ -437,8 +462,30 @@ b'])]
     public function testInvalidAuthBearerValue()
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid character found in option "auth_bearer": "a\nb".');
+        $this->expectExceptionMessage('Invalid character found in option "auth_bearer".');
         self::prepareRequest('POST', 'http://example.com', ['auth_bearer' => "a\nb"], HttpClientInterface::OPTIONS_DEFAULTS);
+    }
+
+    public static function provideInvalidHeaderValues()
+    {
+        yield [['Authorization' => "Bearer secret\n"]];
+        yield [['Authorization' => ["Bearer secret\r"]]];
+        yield [["Authorization: Bearer secret\0"]];
+    }
+
+    #[DataProvider('provideInvalidHeaderValues')]
+    public function testInvalidHeaderValue(array $headers)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid value for header "Authorization": CR/LF/NUL found.');
+        self::prepareRequest('GET', 'http://example.com', ['headers' => $headers], HttpClientInterface::OPTIONS_DEFAULTS);
+    }
+
+    public function testInvalidHeaderName()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid header name: CR/LF/NUL found.');
+        self::prepareRequest('GET', 'http://example.com', ['headers' => ["X-Foo\nsecret" => 'bar']], HttpClientInterface::OPTIONS_DEFAULTS);
     }
 
     public function testSetAuthBasicAndBearerOptions()
@@ -446,6 +493,16 @@ b'])]
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Define either the "auth_basic" or the "auth_bearer" option, setting both is not supported.');
         self::prepareRequest('POST', 'http://example.com', ['auth_bearer' => 'foo', 'auth_basic' => 'foo:bar'], HttpClientInterface::OPTIONS_DEFAULTS);
+    }
+
+    public function testNullAuthNtlmOptionWithoutNtlmSupport()
+    {
+        [, $options] = self::prepareRequest('GET', 'http://example.com', ['auth_ntlm' => null], HttpClientInterface::OPTIONS_DEFAULTS);
+        $this->assertNull($options['auth_ntlm']);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Option "auth_ntlm" is not supported by');
+        self::prepareRequest('GET', 'http://example.com', ['auth_ntlm' => 'foo:bar'], HttpClientInterface::OPTIONS_DEFAULTS);
     }
 
     public function testSetJSONAndBodyOptions()
@@ -468,6 +525,40 @@ b'])]
     {
         [, $options] = $this->prepareRequest('POST', 'http://example.com', ['auth_basic' => $arg], HttpClientInterface::OPTIONS_DEFAULTS);
         $this->assertSame('Authorization: Basic '.$result, $options['normalized_headers']['authorization'][0]);
+    }
+
+    public function testPrepareRequestMovesUserinfoToAuthBasic()
+    {
+        [$url, $options] = self::prepareRequest('GET', 'http://foo:bar%3Dbar@example.com/', ['proxy' => 'http://user:pass@proxy.example:3128'], HttpClientInterface::OPTIONS_DEFAULTS);
+        $this->assertSame('http://example.com/', implode('', $url));
+        $this->assertSame(['Authorization: Basic '.base64_encode('foo:bar=bar')], $options['normalized_headers']['authorization']);
+        $this->assertContains('Authorization: Basic '.base64_encode('foo:bar=bar'), $options['headers']);
+        $this->assertSame('http://user:pass@proxy.example:3128', $options['proxy']);
+
+        [$url, $options] = self::prepareRequest('GET', 'http://foo@example.com/', [], HttpClientInterface::OPTIONS_DEFAULTS);
+        $this->assertSame('http://example.com/', implode('', $url));
+        $this->assertSame(['Authorization: Basic '.base64_encode('foo:')], $options['normalized_headers']['authorization']);
+
+        [, $defaults] = self::prepareRequest(null, null, ['base_uri' => 'http://foo:bar@example.com/api/'], HttpClientInterface::OPTIONS_DEFAULTS);
+        [$url, $options] = self::prepareRequest('GET', 'users', [], $defaults);
+        $this->assertSame('http://example.com/api/users', implode('', $url));
+        $this->assertSame(['Authorization: Basic '.base64_encode('foo:bar')], $options['normalized_headers']['authorization']);
+
+        [$url, $options] = self::prepareRequest('GET', 'http://foo:bar@example.com/', ['auth_basic' => 'baz:qux'], HttpClientInterface::OPTIONS_DEFAULTS);
+        $this->assertSame('http://example.com/', implode('', $url));
+        $this->assertSame(['Authorization: Basic '.base64_encode('baz:qux')], $options['normalized_headers']['authorization']);
+
+        [$url, $options] = self::prepareRequest('GET', 'http://foo:bar@example.com/', ['auth_bearer' => 'baz'], HttpClientInterface::OPTIONS_DEFAULTS);
+        $this->assertSame('http://example.com/', implode('', $url));
+        $this->assertSame(['Authorization: Bearer baz'], $options['normalized_headers']['authorization']);
+
+        [$url, $options] = self::prepareRequest('GET', 'http://foo:bar@example.com/', ['headers' => ['Authorization' => 'Custom baz']], HttpClientInterface::OPTIONS_DEFAULTS);
+        $this->assertSame('http://example.com/', implode('', $url));
+        $this->assertSame(['Authorization: Custom baz'], $options['normalized_headers']['authorization']);
+
+        [$url, $options] = self::prepareRequest('GET', 'http://foo:bar@example.com/', ['auth_ntlm' => 'baz:qux'], HttpClientInterface::OPTIONS_DEFAULTS, true);
+        $this->assertSame('http://example.com/', implode('', $url));
+        $this->assertArrayNotHasKey('authorization', $options['normalized_headers']);
     }
 
     public static function provideFingerprints()
@@ -500,5 +591,82 @@ b'])]
         $fingerprint = new \stdClass();
 
         $this->normalizePeerFingerprint($fingerprint);
+    }
+
+    #[DataProvider('provideProxyUrlFromEnvironment')]
+    public function testProxyUrlFromEnvironment(?string $expected, string $scheme, array $server, array $env, array $getenv = [])
+    {
+        $backup = [];
+
+        foreach (['http_proxy', 'HTTP_PROXY', 'https_proxy', 'HTTPS_PROXY', 'all_proxy', 'ALL_PROXY'] as $name) {
+            $backup[$name] = [$_SERVER[$name] ?? null, $_ENV[$name] ?? null, getenv($name, true)];
+            unset($_SERVER[$name], $_ENV[$name]);
+            putenv($name);
+        }
+
+        try {
+            foreach ($server as $name => $value) {
+                $_SERVER[$name] = $value;
+            }
+            foreach ($env as $name => $value) {
+                $_ENV[$name] = $value;
+            }
+            foreach ($getenv as $name => $value) {
+                putenv($name.'='.$value);
+            }
+
+            $this->assertSame($expected, self::getProxyUrl(null, ['scheme' => $scheme]));
+        } finally {
+            foreach ($backup as $name => [$serverValue, $envValue, $getenvValue]) {
+                unset($_SERVER[$name], $_ENV[$name]);
+
+                if (null !== $serverValue) {
+                    $_SERVER[$name] = $serverValue;
+                }
+                if (null !== $envValue) {
+                    $_ENV[$name] = $envValue;
+                }
+
+                false === $getenvValue ? putenv($name) : putenv($name.'='.$getenvValue);
+            }
+        }
+    }
+
+    public static function provideProxyUrlFromEnvironment(): iterable
+    {
+        yield 'HTTP_PROXY only in $_SERVER' => [null, 'http:', ['HTTP_PROXY' => 'http://header.example:3128'], []];
+        yield 'HTTP_PROXY only in $_SERVER, https' => [null, 'https:', ['HTTP_PROXY' => 'http://header.example:3128'], []];
+        yield 'HTTP_PROXY from getenv()' => ['http://env.example:3128', 'http:', [], [], ['HTTP_PROXY' => 'http://env.example:3128']];
+        yield 'HTTP_PROXY from getenv(), https' => ['http://env.example:3128', 'https:', [], [], ['HTTP_PROXY' => 'http://env.example:3128']];
+        yield 'HTTP_PROXY from $_ENV' => ['http://env.example:3128', 'http:', [], ['HTTP_PROXY' => 'http://env.example:3128']];
+        yield 'HTTP_PROXY from getenv() over $_SERVER' => ['http://env.example:3128', 'http:', ['HTTP_PROXY' => 'http://header.example:3128'], [], ['HTTP_PROXY' => 'http://env.example:3128']];
+        yield 'http_proxy' => ['http://lower.example:3128', 'http:', ['http_proxy' => 'http://lower.example:3128'], []];
+        yield 'http_proxy over HTTP_PROXY' => ['http://lower.example:3128', 'http:', ['http_proxy' => 'http://lower.example:3128'], [], ['HTTP_PROXY' => 'http://env.example:3128']];
+        yield 'https_proxy' => ['http://secure.example:3128', 'https:', ['https_proxy' => 'http://secure.example:3128'], []];
+        yield 'HTTPS_PROXY' => ['http://secure.example:3128', 'https:', ['HTTPS_PROXY' => 'http://secure.example:3128'], []];
+        yield 'https_proxy is not used for http' => [null, 'http:', ['https_proxy' => 'http://secure.example:3128'], []];
+        yield 'all_proxy' => ['http://all.example:3128', 'http:', ['all_proxy' => 'http://all.example:3128'], []];
+        yield 'ALL_PROXY' => ['http://all.example:3128', 'https:', ['ALL_PROXY' => 'http://all.example:3128'], []];
+        yield 'all_proxy when HTTP_PROXY is only in $_SERVER' => ['http://all.example:3128', 'http:', ['all_proxy' => 'http://all.example:3128', 'HTTP_PROXY' => 'http://header.example:3128'], []];
+    }
+
+    public function testHttpProxyIsIgnoredOnOtherSapis()
+    {
+        $finder = new PhpExecutableFinder();
+        $env = ['HTTP_PROXY' => 'http://env.example:3128', 'http_proxy' => false, 'https_proxy' => false, 'HTTPS_PROXY' => false, 'all_proxy' => false, 'ALL_PROXY' => false];
+        $process = new Process(array_merge([$finder->find(false)], $finder->findArguments(), ['-dopcache.enable=0', '-dvariables_order=EGPCS', '-S', '127.0.0.1:'.self::port(8098)]), __DIR__.'/Fixtures/proxy-url', $env);
+        $process->start();
+
+        try {
+            do {
+                usleep(50000);
+            } while ($process->isRunning() && !@fopen('http://127.0.0.1:'.self::port(8098), 'r'));
+
+            $context = stream_context_create(['http' => ['header' => 'Proxy: http://header.example:3128']]);
+
+            $this->assertSame('{"sapi":"cli-server","http":null,"https":null}', file_get_contents('http://127.0.0.1:'.self::port(8098).'/', false, $context));
+        } finally {
+            $process->stop();
+        }
     }
 }

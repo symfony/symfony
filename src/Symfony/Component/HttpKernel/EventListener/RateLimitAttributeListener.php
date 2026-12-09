@@ -16,6 +16,7 @@ use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\ExpressionLanguage\Parser;
 use Symfony\Component\ExpressionLanguage\SyntaxError;
+use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Attribute\RateLimit;
 use Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent;
@@ -82,7 +83,7 @@ final class RateLimitAttributeListener implements EventSubscriberInterface
         }
 
         if (!\is_bool($if = $event->evaluate($attribute->if))) {
-            throw new \TypeError(\sprintf('The value of the "$if" option of the "%s" attribute must evaluate to a boolean, "%s" given.', RateLimit::class, get_debug_type($if)));
+            throw new \TypeError(\sprintf('The value of the "$if" option of the "%s" attribute must evaluate to a boolean, "%s" given.', $attribute::class, get_debug_type($if)));
         }
 
         if (!$if) {
@@ -94,11 +95,18 @@ final class RateLimitAttributeListener implements EventSubscriberInterface
         }
 
         if (null === $attribute->key) {
-            $key = ($request->getClientIp() ?? 'unknown').'~'.$request->getPathInfo();
+            // Normalize the path's percent-encoding
+            $path = strtr(rawurlencode(rawurldecode($request->getPathInfo())), ['%2F' => '/']);
+            $ip = $request->getClientIp() ?? 'unknown';
+            // An IPv6 client commonly gets a whole /64 network, so limit it by that network
+            if (filter_var($ip, \FILTER_VALIDATE_IP, \FILTER_FLAG_IPV6)) {
+                $ip = IpUtils::anonymize($ip, 0, 8);
+            }
+            $key = $ip.'~'.$path;
         } elseif (\is_string($key = $attribute->key) && str_contains($key, '{')) {
             $key = KeyPlaceholderResolver::resolve($key, $event);
         } elseif (!\is_string($key = $event->evaluate($key))) {
-            throw new \TypeError(\sprintf('The value of the "$key" option of the "%s" attribute must evaluate to a string, "%s" given.', RateLimit::class, get_debug_type($key)));
+            throw new \TypeError(\sprintf('The value of the "$key" option of the "%s" attribute must evaluate to a string, "%s" given.', $attribute::class, get_debug_type($key)));
         }
 
         $rateLimit = $this->limiters->get($attribute->limiter)->create($key)->consume($attribute->tokens);

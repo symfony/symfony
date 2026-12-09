@@ -146,6 +146,21 @@ class LogoutTest extends AbstractWebTestCase
         $this->assertResponseStatusCodeSame(Response::HTTP_METHOD_NOT_ALLOWED);
     }
 
+    public function testTheProfilerCollectsALogoutFormTheListenerAcceptsWhenTheRouteIsPostOnly()
+    {
+        $client = $this->createAuthenticatedClient();
+
+        $client->request('GET', '/profile');
+        $form = $client->getProfile()->getCollector('security')->getLogoutForm();
+
+        $this->assertSame('/logout', $form['action'] ?? null);
+        $this->assertSame(['data-controller' => 'csrf-protection'], $form['csrf_field_attr']);
+
+        $client->request('POST', $form['action'], $form['fields']);
+
+        $this->assertRedirect($client->getResponse(), '/');
+    }
+
     private function createAuthenticatedClient(): KernelBrowser
     {
         $client = $this->createClient(['test_case' => 'StandardFormLogin', 'root_config' => 'logout_csrf.yml']);

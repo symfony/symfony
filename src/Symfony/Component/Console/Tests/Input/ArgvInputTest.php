@@ -62,6 +62,12 @@ class ArgvInputTest extends TestCase
     {
         return [
             [
+                ['cli.php', '-0'],
+                [new InputOption('zero', '0')],
+                ['zero' => true],
+                '->parse() parses a zero shortcut',
+            ],
+            [
                 ['cli.php', '--foo'],
                 [new InputOption('foo')],
                 ['foo' => true],
@@ -528,6 +534,7 @@ class ArgvInputTest extends TestCase
             [['app/console', 'foo:bar', '--env=dev', '', '--en=1'], ['--en'], 'default', false, '1'],
             [['app/console', 'foo:bar', '--env', 'val'], '--env', 'default', false, 'val'],
             [['app/console', 'foo:bar', '--env', 'val', '--dummy'], '--env', 'default', false, 'val'],
+            [['app/console', 'foo:bar', '--env'], '--env', 'default', false, null],
             [['app/console', 'foo:bar', '--', '--env=dev'], '--env', 'default', false, 'dev'],
             [['app/console', 'foo:bar', '--', '--env=dev'], '--env', 'default', true, 'default'],
         ];

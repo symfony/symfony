@@ -54,7 +54,7 @@ class NotifierBundle extends AbstractBundle
         $definition->rootNode()
             ->canBeDisabled()
             ->children()
-                ->scalarNode('message_bus')->defaultNull()->info('The message bus to use. Defaults to the default bus if the Messenger component is installed.')->end()
+                ->scalarNode('message_bus')->resolvesAtCompileTime()->defaultNull()->info('The message bus to use. Defaults to the default bus if the Messenger component is installed.')->end()
                 ->arrayNode('chatter_transports', 'chatter_transport')
                     ->useAttributeAsKey('name')
                     ->prototype('scalar')->end()
@@ -63,7 +63,7 @@ class NotifierBundle extends AbstractBundle
                     ->useAttributeAsKey('name')
                     ->prototype('scalar')->end()
                 ->end()
-                ->booleanNode('notification_on_failed_messages')->defaultFalse()->end()
+                ->booleanNode('notification_on_failed_messages')->resolvesAtCompileTime()->defaultFalse()->end()
                 ->arrayNode('channel_policy')
                     ->useAttributeAsKey('name')
                     ->prototype('array')
@@ -91,10 +91,7 @@ class NotifierBundle extends AbstractBundle
 
         $configurator->import('Resources/config/notifier.php');
         $configurator->import('Resources/config/notifier_transports.php');
-
-        if ($container->getParameter('kernel.debug')) {
-            $configurator->import('Resources/config/notifier_debug.php');
-        }
+        $configurator->import('Resources/config/notifier_debug.php');
 
         if ($config['chatter_transports']) {
             $container->getDefinition('chatter.transports')->setArgument(0, $config['chatter_transports']);

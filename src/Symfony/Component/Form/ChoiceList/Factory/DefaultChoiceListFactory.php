@@ -74,6 +74,12 @@ class DefaultChoiceListFactory implements ChoiceListFactoryInterface
             }
         }
 
+        if (null === $preferredChoices && null === $label && null === $index && null === $groupBy && !$attr && !$labelTranslationParameters && !$help) {
+            $index = 0;
+
+            return new ChoiceListView(self::createDefaultChoiceViews($list->getStructuredValues(), $choices, $keys, $index));
+        }
+
         // The names are generated from an incrementing integer by default
         $index ??= 0;
 
@@ -145,6 +151,27 @@ class DefaultChoiceListFactory implements ChoiceListFactoryInterface
         uksort($preferredViews, static fn ($a, $b) => isset($preferredViewsOrder[$a], $preferredViewsOrder[$b]) ? $preferredViewsOrder[$a] <=> $preferredViewsOrder[$b] : 0);
 
         return new ChoiceListView($otherViews, $preferredViews);
+    }
+
+    private static function createDefaultChoiceViews(array $structure, array $choices, array $keys, int &$index): array
+    {
+        $views = [];
+
+        foreach ($structure as $key => $value) {
+            if (null === $value) {
+                continue;
+            }
+
+            if (\is_array($value)) {
+                if ($group = self::createDefaultChoiceViews($value, $choices, $keys, $index)) {
+                    $views[$key] = new ChoiceGroupView($key, $group);
+                }
+            } else {
+                $views[$index++] = new ChoiceView($choices[$value], (string) $value, (string) $keys[$value]);
+            }
+        }
+
+        return $views;
     }
 
     /**

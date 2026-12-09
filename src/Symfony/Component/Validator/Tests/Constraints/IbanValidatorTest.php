@@ -153,6 +153,8 @@ class IbanValidatorTest extends ConstraintValidatorTestCase
             ['BJ11B00610100400271101192591'], // Benin
             ['BR9700360305000010009795493P1'], // Brazil
             ['BR1800000000141455123924100C2'], // Brazil
+            ['BR6699999A03000010009795493C1'], // Brazil (alphanumeric bank code)
+            ['BR8799999A0300001000979549301'], // Brazil (numeric account type)
             ['VG96VPVG0000012345678901'], // British Virgin Islands
             ['BF42BF0840101300463574000390'], // Burkina Faso
             ['BI4210000100010000332045181'], // Burundi
@@ -165,7 +167,7 @@ class IbanValidatorTest extends ConstraintValidatorTestCase
             ['GT82TRAJ01020000001210029690'], // Guatemala
             ['IR580540105180021273113007'], // Iran
             ['IL620108000000099999999'], // Israel
-            ['CI05A00060174100178530011852'], // Ivory Coast
+            ['CI93CI0590101012167967100188'], // Ivory Coast
             ['JO94CBJO0010000000000131000302'], // Jordan
             ['KZ176010251000042993'], // Kazakhstan
             ['KW74NBOK0000000000001000372151'], // Kuwait
@@ -282,7 +284,8 @@ class IbanValidatorTest extends ConstraintValidatorTestCase
             ['GT82TRAJ010200000012100296901'], // Guatemala
             ['IR5805401051800212731130071'], // Iran
             ['IL6201080000000999999991'], // Israel
-            ['CI05A000601741001785300118521'], // Ivory Coast
+            ['CI93CI05901010121679671001881'], // Ivory Coast
+            ['CI05A00060174100178530011852'], // Ivory Coast (pre-2010 format)
             ['JO94CBJO00100000000001310003021'], // Jordan
             ['KZ1760102510000429931'], // Kazakhstan
             ['KW74NBOK00000000000010003721511'], // Kuwait
@@ -380,6 +383,7 @@ class IbanValidatorTest extends ConstraintValidatorTestCase
             ['BJ11B00610100400271101192592'], // Benin
             ['BR9700360305000010009795493P2'], // Brazil
             ['BR1800000000141455123924100C3'], // Brazil
+            ['BR6599999A03000010009795493C1'], // Brazil (alphanumeric bank code)
             ['VG96VPVG0000012345678902'], // British Virgin Islands
             ['BF41BF0840101300463574000390'], // Burkina Faso
             ['BI3210000100010000332045181'], // Burundi
@@ -392,7 +396,7 @@ class IbanValidatorTest extends ConstraintValidatorTestCase
             ['GT82TRAJ01020000001210029691'], // Guatemala
             ['IR580540105180021273113008'], // Iran
             ['IL620108000000099999998'], // Israel
-            ['CI05A00060174100178530011853'], // Ivory Coast
+            ['CI92CI0590101012167967100188'], // Ivory Coast
             ['JO94CBJO0010000000000131000303'], // Jordan
             ['KZ176010251000042994'], // Kazakhstan
             ['KW74NBOK0000000000001000372152'], // Kuwait

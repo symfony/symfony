@@ -52,7 +52,8 @@ trait CompiledUrlMatcherTrait
             $this->context->setScheme(key($allowSchemes));
             try {
                 if ($ret = $this->doMatch($pathinfo)) {
-                    return ['_scheme_redirect' => true] + $this->redirect($pathinfo, $ret['_route'], $this->context->getScheme()) + $ret;
+                    // a leading "//" or "/\", even with tabs or newlines in between, would make the redirection point to another host
+                    return ['_scheme_redirect' => true] + $this->redirect(preg_replace(['#^/[\t\n\r]*+\K/#', '#^/[\t\n\r]*+\K\\\\#'], ['%2F', '%5C'], $pathinfo), $ret['_route'], $this->context->getScheme()) + $ret;
                 }
             } finally {
                 $this->context->setScheme($scheme);
@@ -62,7 +63,7 @@ trait CompiledUrlMatcherTrait
             $fallbackPathinfo = $pathinfo;
             $pathinfo = $trimmedPathinfo === $pathinfo ? $pathinfo.'/' : $trimmedPathinfo;
             if ($ret = $this->doMatch($pathinfo, $allow, $allowSchemes, $trailingSlashSchemes)) {
-                return $this->redirect($pathinfo, $ret['_route']) + $ret;
+                return $this->redirect(preg_replace(['#^/[\t\n\r]*+\K/#', '#^/[\t\n\r]*+\K\\\\#'], ['%2F', '%5C'], $pathinfo), $ret['_route']) + $ret;
             }
             if ($allowSchemes = $allowSchemes ?: $trailingSlashSchemes) {
                 goto redirect_scheme;
@@ -79,8 +80,22 @@ trait CompiledUrlMatcherTrait
     private function doMatch(string $pathinfo, array &$allow = [], array &$allowSchemes = [], array &$trailingSlashSchemes = []): array
     {
         $allow = $allowSchemes = $trailingSlashSchemes = [];
-        $pathinfo = '' === ($pathinfo = rawurldecode($pathinfo)) ? '/' : $pathinfo;
-        $trimmedPathinfo = '' === ($trimmedPathinfo = rtrim($pathinfo, '/')) ? '/' : $trimmedPathinfo;
+        if (str_contains($pathinfo, '%')) {
+            $pathinfo = rawurldecode($pathinfo);
+        }
+
+        $pathinfo = '' === $pathinfo ? '/' : $pathinfo;
+
+        // browsers resolve "." and ".." segments before sending a request, and URLs that contain them cannot be generated
+        if (str_contains($pathinfo, '/.') && preg_match('#/\.\.?(?:/|$)#D', $pathinfo)) {
+            return [];
+        }
+
+        $trimmedPathinfo = $pathinfo;
+        if ('/' === $pathinfo[-1] && '' === ($trimmedPathinfo = rtrim($pathinfo, '/'))) {
+            $trimmedPathinfo = '/';
+        }
+
         $context = $this->context;
         $requestMethod = $canonicalMethod = $context->getMethod();
 
@@ -94,6 +109,10 @@ trait CompiledUrlMatcherTrait
         $supportsRedirections = 'GET' === $canonicalMethod && $this instanceof RedirectableUrlMatcherInterface;
 
         foreach ($this->staticRoutes[$trimmedPathinfo] ?? [] as [$ret, $requiredHost, $requiredMethods, $requiredSchemes, $hasTrailingSlash, , $condition]) {
+            if ($trimmedPathinfo !== $pathinfo && str_ends_with($pathinfo, '//')) {
+                break;
+            }
+
             if ($requiredHost) {
                 if ('{' !== $requiredHost[0] ? $requiredHost !== $host : !preg_match($requiredHost, $host, $hostMatches)) {
                     continue;
@@ -142,7 +161,8 @@ trait CompiledUrlMatcherTrait
 
                     $hasTrailingVar = $trimmedPathinfo !== $pathinfo && $hasTrailingVar;
 
-                    if ($hasTrailingVar && ($hasTrailingSlash || (null === $n = $matches[\count($vars)] ?? null) || '/' !== ($n[-1] ?? '/')) && preg_match($regex, $this->matchHost ? $host.'.'.$trimmedPathinfo : $trimmedPathinfo, $n) && $m === (int) $n['MARK']) {
+                    // the trailing slash of the route stands for one slash only: with more, the variable keeps them all
+                    if ($hasTrailingVar && !str_ends_with($pathinfo, '//') && ($hasTrailingSlash || (null === $n = $matches[\count($vars)] ?? null) || '/' !== ($n[-1] ?? '/')) && preg_match($regex, $this->matchHost ? $host.'.'.$trimmedPathinfo : $trimmedPathinfo, $n) && $m === (int) $n['MARK']) {
                         if ($hasTrailingSlash) {
                             $matches = $n;
                         } else {
@@ -150,18 +170,20 @@ trait CompiledUrlMatcherTrait
                         }
                     }
 
-                    foreach ($vars as $i => $v) {
-                        if (isset($matches[1 + $i])) {
-                            $ret[$v] = $matches[1 + $i];
+                    if ($condition) {
+                        foreach ($vars as $i => $v) {
+                            if (isset($matches[1 + $i]) && '_route' !== $v) {
+                                $ret[$v] = $matches[1 + $i];
+                            }
+                        }
+
+                        if (!($this->checkCondition)($condition, $context, 0 < $condition ? $request ??= $this->request ?: $this->createRequest($pathinfo) : null, $ret)) {
+                            continue;
                         }
                     }
 
-                    if ($condition && !($this->checkCondition)($condition, $context, 0 < $condition ? $request ??= $this->request ?: $this->createRequest($pathinfo) : null, $ret)) {
-                        continue;
-                    }
-
                     if ('/' !== $pathinfo && !$hasTrailingVar && $hasTrailingSlash === ($trimmedPathinfo === $pathinfo)) {
-                        if ($supportsRedirections && (!$requiredMethods || isset($requiredMethods['GET']))) {
+                        if ($supportsRedirections && '/' !== $trimmedPathinfo && (!$requiredMethods || isset($requiredMethods['GET']))) {
                             $trailingSlashSchemes = $allowSchemes;
 
                             return $allow = $allowSchemes = [];
@@ -177,6 +199,14 @@ trait CompiledUrlMatcherTrait
                     if ($requiredMethods && !isset($requiredMethods[$canonicalMethod]) && !isset($requiredMethods[$requestMethod])) {
                         $allow += $requiredMethods;
                         continue;
+                    }
+
+                    if (!$condition) {
+                        foreach ($vars as $i => $v) {
+                            if (isset($matches[1 + $i]) && '_route' !== $v) {
+                                $ret[$v] = $matches[1 + $i];
+                            }
+                        }
                     }
 
                     return $ret;

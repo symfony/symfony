@@ -21,6 +21,7 @@ use Symfony\Component\JsonStreamer\DataModel\Read\ObjectNode;
 use Symfony\Component\JsonStreamer\DataModel\Read\ScalarNode;
 use Symfony\Component\JsonStreamer\Exception\InvalidArgumentException;
 use Symfony\Component\JsonStreamer\Exception\RuntimeException;
+use Symfony\Component\JsonStreamer\Exception\UnexpectedValueException;
 use Symfony\Component\JsonStreamer\Exception\UnsupportedException;
 use Symfony\Component\JsonStreamer\Mapping\PropertyMetadataLoaderInterface;
 use Symfony\Component\JsonStreamer\StreamerDumper;
@@ -43,6 +44,9 @@ use Symfony\Component\TypeInfo\Type\UnionType;
  */
 final class StreamReaderGenerator
 {
+    private const MAX_GENERIC_DEPTH = 512;
+    private const MAX_GENERIC_TYPE_LENGTH = 65536;
+
     private StreamerDumper $dumper;
     private ?PhpGenerator $phpGenerator = null;
 
@@ -83,7 +87,7 @@ final class StreamReaderGenerator
 
         // the value ends up in the cache file name, before the ".stream" marker,
         // so it must neither reach the filesystem unchecked nor shadow that marker
-        if (!\is_string($variant) || !preg_match('/^[a-zA-Z0-9_-]++$/', $variant)) {
+        if (!\is_string($variant) || !preg_match('/^[a-zA-Z0-9_-]++$/D', $variant)) {
             throw new InvalidArgumentException(\sprintf('The "cache_variant" option must match "[a-zA-Z0-9_-]+", "%s" given.', \is_string($variant) ? $variant : get_debug_type($variant)));
         }
 
@@ -119,33 +123,49 @@ final class StreamReaderGenerator
             return new BackedEnumNode($type);
         }
 
+        $genericType = null;
+
         if ($type instanceof GenericType) {
+            $genericType = $type;
             $type = $type->getWrappedType();
         }
 
         if ($type instanceof ObjectType && !$type instanceof EnumType) {
-            $typeString = (string) $type;
+            $typeString = (string) ($genericType ?? $type);
             $className = $type->getClassName();
 
             if ($context['generated_classes'][$typeString] ??= false) {
-                return ObjectNode::createMock($type);
+                return ObjectNode::createMock($genericType ?? $type);
             }
 
             $propertiesNodes = [];
             $context['generated_classes'][$typeString] = true;
 
-            $propertiesMetadata = $this->propertyMetadataLoader->load($className, $options, $context);
+            $propertiesMetadata = $this->propertyMetadataLoader->load($className, $options, $genericType ? ['original_type' => $genericType] + $context : $context);
+
+            if ($genericType) {
+                $context['generic_depths'][$className] ??= 0;
+
+                // a class that contains itself with growing generic types would be expanded forever
+                if (++$context['generic_depths'][$className] > self::MAX_GENERIC_DEPTH || \strlen($typeString) > self::MAX_GENERIC_TYPE_LENGTH) {
+                    throw new UnsupportedException(\sprintf('"%s" contains itself with generic types that keep growing, which is not supported.', $className));
+                }
+            }
 
             foreach ($propertiesMetadata as $streamedName => $propertyMetadata) {
-                if (!$propertyMetadata->getName()) {
+                if (!$name = $propertyMetadata->getName()) {
+                    continue;
+                }
+
+                if (property_exists($className, $name) && ($propertyReflection = new \ReflectionProperty($className, $name))->isVirtual() && !$propertyReflection->hasHook(\PropertyHookType::Set)) {
                     continue;
                 }
 
                 $propertiesNodes[$streamedName] = [
                     'name' => $propertyMetadata->getName(),
                     'value' => $this->createDataModel($propertyMetadata->getType(), $options, $context),
-                    'accessor' => static function (string $accessor) use ($propertyMetadata): string {
-                        foreach ($propertyMetadata->getValueTransformers() as $valueTransformer) {
+                    'accessor' => static function (string $accessor) use ($propertyMetadata, $className, $name): string {
+                        foreach ($propertyMetadata->getValueTransformers() as $i => $valueTransformer) {
                             if (\is_string($valueTransformer)) {
                                 $accessor = '$transformers->get('.var_export($valueTransformer, true).")->transform($accessor, \$options)";
 
@@ -165,6 +185,14 @@ final class StreamReaderGenerator
                             $functionName = !$functionReflection->getClosureCalledClass()
                                 ? $functionReflection->getName()
                                 : \sprintf('%s::%s', $functionReflection->getClosureCalledClass()->getName(), $functionReflection->getName());
+                            // only the first value transformer gets the decoded JSON value, which is not checked yet
+                            $parameterReflection = $functionReflection->getParameters()[0] ?? null;
+                            if (0 === $i && !$parameterReflection?->isPassedByReference() && null !== $typeCheck = self::generateTypeCheck($parameterReflection?->getType(), '$input')) {
+                                // the first check assigns the value, so that the accessor is evaluated once
+                                $typeCheck = substr_replace($typeCheck, "(\$input = $accessor)", strpos($typeCheck, '$input'), \strlen('$input'));
+                                $accessor = "($typeCheck ? \$input : throw new \\".UnexpectedValueException::class."(\\sprintf('Unexpected \"%s\" value for \"%s\".', \\get_debug_type(\$input), ".var_export($className.'::$'.$name, true).')))';
+                            }
+
                             $arguments = $functionReflection->isUserDefined() ? "$accessor, \$options" : $accessor;
 
                             $accessor = "$functionName($arguments)";
@@ -175,7 +203,11 @@ final class StreamReaderGenerator
                 ];
             }
 
-            return new ObjectNode($type, $propertiesNodes);
+            if ($genericType) {
+                --$context['generic_depths'][$className];
+            }
+
+            return new ObjectNode($genericType ?? $type, $propertiesNodes);
         }
 
         if ($type instanceof CollectionType) {
@@ -183,5 +215,35 @@ final class StreamReaderGenerator
         }
 
         throw new UnsupportedException(\sprintf('"%s" type is not supported.', (string) $type));
+    }
+
+    private static function generateTypeCheck(?\ReflectionType $type, string $value): ?string
+    {
+        if ($type instanceof \ReflectionUnionType) {
+            $checks = [];
+            foreach ($type->getTypes() as $t) {
+                if (null === $check = self::generateTypeCheck($t, $value)) {
+                    return null;
+                }
+
+                $checks[] = $check;
+            }
+
+            return '('.implode(' || ', $checks).')';
+        }
+
+        if (!$type instanceof \ReflectionNamedType) {
+            return null;
+        }
+
+        $check = match ($name = $type->getName()) {
+            'string', 'int', 'bool', 'array', 'object', 'iterable', 'callable' => "\\is_$name($value)",
+            // ints are accepted for floats, even with strict types
+            'float' => "(\\is_float($value) || \\is_int($value))",
+            'true', 'false', 'null' => "$name === $value",
+            default => null,
+        };
+
+        return null !== $check && 'null' !== $name && $type->allowsNull() ? "(null === $value || $check)" : $check;
     }
 }

@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Translation\Tests\Loader;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Resource\FileResource;
 use Symfony\Component\Translation\Exception\InvalidResourceException;
@@ -62,6 +63,35 @@ class PoFileLoaderTest extends TestCase
         (new PoFileLoader())->load(__DIR__.'/../Fixtures/non-existing.po', 'en', 'domain1');
     }
 
+    public function testLoadZeroMessages()
+    {
+        $resource = tempnam(sys_get_temp_dir(), 'translation');
+
+        try {
+            file_put_contents($resource, <<<'PO'
+                msgid ""
+                msgstr "header"
+
+                msgid "0"
+                msgstr "zero"
+
+                msgid "count"
+                msgstr "0"
+
+                msgid "empty"
+                msgstr ""
+
+                msgid "normal"
+                msgstr "text"
+                PO
+            );
+
+            $this->assertSame([0 => 'zero', 'count' => '0', 'empty' => '', 'normal' => 'text'], (new PoFileLoader())->load($resource, 'en')->all('messages'));
+        } finally {
+            unlink($resource);
+        }
+    }
+
     public function testLoadEmptyTranslation()
     {
         $loader = new PoFileLoader();
@@ -71,6 +101,14 @@ class PoFileLoaderTest extends TestCase
         $this->assertEquals(['foo' => ''], $catalogue->all('domain1'));
         $this->assertEquals('en', $catalogue->getLocale());
         $this->assertEquals([new FileResource($resource)], $catalogue->getResources());
+    }
+
+    public function testLoadMessagesWithoutMsgstr()
+    {
+        $loader = new PoFileLoader();
+        $catalogue = $loader->load(__DIR__.'/../Fixtures/missing-msgstr.po', 'en', 'domain1');
+
+        $this->assertSame(['foo' => '-', 'bar|bars' => '-', 'baz' => 'qux'], $catalogue->all('domain1'));
     }
 
     public function testEscapedId()
@@ -147,10 +185,21 @@ class PoFileLoaderTest extends TestCase
         $loader->load($resource, 'en', 'domain1');
     }
 
-    public function testLoadThrowsWhenTheSameMessageIsDefinedWithAndWithoutContext()
+    public function testLoadKeepsTheSameMessageDefinedTwiceWithTheSameContext()
     {
         $loader = new PoFileLoader();
-        $resource = __DIR__.'/../Fixtures/contexts-with-and-without.po';
+        $catalogue = $loader->load(__DIR__.'/../Fixtures/contexts-repeated.po', 'en', 'domain1');
+
+        $this->assertSame(['foo' => 'bar2'], $catalogue->all('domain1'));
+        $this->assertSame(['context' => 'menu'], $catalogue->getMetadata('foo', 'domain1'));
+    }
+
+    #[TestWith(['contexts-with-and-without.po'])]
+    #[TestWith(['contexts-with-then-without.po'])]
+    public function testLoadThrowsWhenTheSameMessageIsDefinedWithAndWithoutContext(string $fixture)
+    {
+        $loader = new PoFileLoader();
+        $resource = __DIR__.'/../Fixtures/'.$fixture;
 
         $this->expectException(InvalidResourceException::class);
         $this->expectExceptionMessage('The "foo" message is defined both with and without a context, which is not supported because contexts are ignored in message keys.');

@@ -61,7 +61,7 @@ class MailerBundle extends AbstractBundle
                 ->thenInvalid('"dsn" and "transports" cannot be used together.')
             ->end()
             ->children()
-                ->scalarNode('message_bus')->defaultNull()->info('The message bus to use. Defaults to the default bus if the Messenger component is installed.')->end()
+                ->scalarNode('message_bus')->resolvesAtCompileTime()->defaultNull()->info('The message bus to use. Defaults to the default bus if the Messenger component is installed.')->end()
                 ->scalarNode('dsn')->defaultNull()->end()
                 ->arrayNode('transports', 'transport')
                     ->useAttributeAsKey('name')
@@ -73,6 +73,7 @@ class MailerBundle extends AbstractBundle
                         ->children()
                             ->scalarNode('dsn')->end()
                             ->scalarNode('rate_limiter')
+                                ->resolvesAtCompileTime()
                                 ->defaultNull()
                                 ->info('Rate limiter name used to limit the number of messages sent through this transport; when the limit is exceeded, sending fails with a RateLimitExceededException.')
                             ->end()
@@ -189,11 +190,13 @@ class MailerBundle extends AbstractBundle
                     ->end()
                     ->children()
                         ->scalarNode('repository')
+                            ->resolvesAtCompileTime()
                             ->info('S/MIME certificate repository service. This service shall implement the `Symfony\Component\Mailer\EventListener\SmimeCertificateRepositoryInterface`.')
                             ->defaultValue('')
                         ->end()
                         ->arrayNode('certificates')
                             ->info('Recipient S/MIME certificates, as a map of email address to certificate file path. Cannot be used together with "repository".')
+                            ->normalizeKeys(false)
                             ->useAttributeAsKey('email')
                             ->scalarPrototype()->end()
                         ->end()
@@ -274,11 +277,13 @@ class MailerBundle extends AbstractBundle
                     ->end()
                     ->children()
                         ->scalarNode('repository')
+                            ->resolvesAtCompileTime()
                             ->info('Service or class implementing `Symfony\Component\Mailer\EventListener\PgpPublicKeyRepositoryInterface` to provide recipient PGP public keys.')
                             ->defaultValue('')
                         ->end()
                         ->arrayNode('keys')
-                            ->info('Recipient PGP public keys, as a map of email address to public key file path. Cannot be used together with "repository".')
+                            ->info('Recipient PGP public keys, as a map of email address to the path of a file holding exactly one key with a user ID for that address. Cannot be used together with "repository".')
+                            ->normalizeKeys(false)
                             ->useAttributeAsKey('email')
                             ->scalarPrototype()->end()
                         ->end()
@@ -296,7 +301,7 @@ class MailerBundle extends AbstractBundle
                             ->defaultValue(60.0)
                         ->end()
                         ->booleanNode('hide_recipients')
-                            ->info('Hide every recipient\'s key ID in the encrypted message (gpg --hidden-recipient). Recipients listed in the Bcc header are always hidden regardless of this option; set it to true to also hide To and Cc recipients.')
+                            ->info('Hide every recipient\'s key ID in the encrypted message (gpg --hidden-recipient-file). Recipients listed in the Bcc header are always hidden regardless of this option; set it to true to also hide To and Cc recipients.')
                             ->defaultFalse()
                         ->end()
                         ->enumNode('on_missing_key')
@@ -322,10 +327,7 @@ class MailerBundle extends AbstractBundle
 
         $configurator->import('Resources/config/mailer.php');
         $configurator->import('Resources/config/mailer_transports.php');
-
-        if ($container->getParameter('kernel.debug')) {
-            $configurator->import('Resources/config/mailer_debug.php');
-        }
+        $configurator->import('Resources/config/mailer_debug.php');
 
         if (!class_exists(Application::class)) {
             $container->removeDefinition('console.command.mailer_test');

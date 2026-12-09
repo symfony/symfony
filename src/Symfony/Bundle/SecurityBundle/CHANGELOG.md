@@ -4,6 +4,8 @@ CHANGELOG
 8.2
 ---
 
+ * Resolve env vars at compile time in bundle options used to build the container
+ * Default the `audience` of the `oidc` and `oauth2` token handlers to the `resource` of `resource_metadata` when it is a URL; with `oauth2`, `aud` then becomes a mandatory claim of the introspection response
  * Add the `entry_point_path` firewall option, redirecting anonymous users to a path or a route when they need to authenticate
  * Retain the referer after failed authentication when `use_referer` is enabled
  * Default the `cost`, `time_cost` and `memory_cost` options of password hashers to the lowest values bcrypt and argon2 accept when `framework.test` is enabled
@@ -50,6 +52,9 @@ CHANGELOG
  * Make login links and signed remember-me cookies expire according to the `clock` service
  * Add the `security.route_loader` service to load the routes of all firewalls with a single import
  * Deprecate the `security.route_loader.logout` service, use `security.route_loader` instead
+ * Make logins with an unknown username cost one password hash, like logins with a wrong password, unless `expose_security_errors` is `all`
+ * Make logins rejected by the user checker cost one password hash when `expose_security_errors` is `none`
+ * Make LDAP logins cost one password hash on firewalls that use `ldap_users_only`, like the logins checked by the password hasher
 
 8.1
 ---

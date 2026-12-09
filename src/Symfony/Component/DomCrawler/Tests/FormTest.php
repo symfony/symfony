@@ -114,6 +114,16 @@ class FormTest extends TestCase
         $this->assertCount(5, $form->all());
     }
 
+    public function testConstructorLoadsFieldsOfAFormWithAnIdAtTheRootOfTheDocument()
+    {
+        $dom = new \DOMDocument();
+        $dom->loadXML('<form id="foo"><input type="text" name="bar" value="baz"/><select name="qux"><option value="1" selected="selected"/></select><input type="submit"/></form>');
+
+        $form = new Form($dom->documentElement, 'http://example.com');
+
+        $this->assertSame(['bar' => 'baz', 'qux' => '1'], $form->getValues());
+    }
+
     public function testConstructorHandlesFormAttribute()
     {
         $dom = $this->createTestHtml5Form();
@@ -158,6 +168,21 @@ class FormTest extends TestCase
 
         $this->assertEquals($values1, $form1->getPhpValues(), 'HTML5-compliant form attribute handled incorrectly');
         $this->assertEquals($values2, $form2->getPhpValues(), 'HTML5-compliant form attribute handled incorrectly');
+    }
+
+    public function testConstructorLoadsFieldsOfADetachedForm()
+    {
+        $dom = new \DOMDocument();
+        @$dom->loadHTML('<html><body><div id="tree"><input form="foo" name="a" value="1"><form id="foo"><input name="b" value="2"><input form="foo" name="c" value="3"><input form="bar" name="d" value="4"><template><input name="e" value="5"></template><textarea name="f">6</textarea></form><input form="foo" name="g" value="7"></div><input form="foo" name="h" value="8"></body></html>');
+
+        $formNode = $dom->getElementById('foo');
+        $tree = $dom->getElementById('tree');
+        $tree->parentNode->removeChild($tree);
+
+        $this->assertSame(['b' => '2', 'c' => '3', 'd' => '4', 'f' => '6'], (new Form($formNode, 'http://example.com'))->getValues());
+
+        $formNode->removeAttribute('id');
+        $this->assertSame(['b' => '2', 'c' => '3', 'd' => '4', 'f' => '6'], (new Form($formNode, 'http://example.com'))->getValues());
     }
 
     public function testMultiValuedFields()
@@ -806,6 +831,18 @@ class FormTest extends TestCase
                 '/foo?bar=bar&foo=foo',
             ],
             [
+                'inserts the form values before the fragment',
+                '<form action="/foo#section?details"><input type="text" name="foo" value="foo" /><input type="submit" /></form>',
+                [],
+                '/foo?foo=foo#section?details',
+            ],
+            [
+                'preserves the fragment when merging the form values with an existing query',
+                '<form action="/foo?bar=bar#section"><input type="text" name="foo" value="foo" /><input type="submit" /></form>',
+                [],
+                '/foo?bar=bar&foo=foo#section',
+            ],
+            [
                 'replaces query values with the form values',
                 '<form action="/foo?bar=bar"><input type="text" name="bar" value="foo" /><input type="submit" /></form>',
                 [],
@@ -1163,6 +1200,41 @@ class FormTest extends TestCase
         $nodes = $dom->getElementsByTagName('form');
         $form = new Form($nodes->item(0), 'http://example.com');
         $this->assertEquals(['example' => ''], $form->getPhpValues());
+    }
+
+    public function testFormWithManyNamespacesInScopeInLinearTime()
+    {
+        $xml = '<html';
+        for ($i = 0; $i < 4000; ++$i) {
+            $xml .= ' xmlns:n'.$i.'="urn:n'.$i.'"';
+        }
+        $xml .= '><form>';
+        for ($i = 0; $i < 50; ++$i) {
+            $xml .= '<label>Text '.$i.'<input name="text'.$i.'"/></label><select name="choice'.$i.'"><option>a</option><option>b</option></select>';
+        }
+        $xml .= '</form></html>';
+
+        $start = microtime(true);
+        $dom = new \DOMDocument();
+        $dom->loadXML($xml);
+        $parsingTime = microtime(true) - $start;
+
+        $start = microtime(true);
+        $form = new Form($dom->getElementsByTagName('form')->item(0), 'http://example.com');
+        $labels = $options = [];
+        foreach ($form->all() as $name => $field) {
+            $labels[$name] = $field->getLabel()?->textContent;
+            if ($field instanceof ChoiceFormField) {
+                $options[$name] = $field->availableOptionValues();
+            }
+        }
+        $filteringTime = microtime(true) - $start;
+
+        $this->assertCount(100, $labels);
+        $this->assertSame('Text 49', $labels['text49']);
+        $this->assertNull($labels['choice49']);
+        $this->assertSame(['a', 'b'], $options['choice49']);
+        $this->assertLessThan(10 * $parsingTime + 1, $filteringTime);
     }
 
     public function testGetReturnTypes()

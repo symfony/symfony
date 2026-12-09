@@ -127,6 +127,18 @@ final class ObjectNormalizer extends AbstractObjectNormalizer
 
     protected function setAttributeValue(object $object, string $attribute, mixed $value, ?string $format = null, array $context = []): void
     {
+        if ($writeInfo = $this->getWriteInfoInsteadOfGetterSetter($object, $attribute, $value, $context)) {
+            if (PropertyWriteInfo::TYPE_PROPERTY === $writeInfo->getType()) {
+                $object->{$writeInfo->getName()} = $value;
+            }
+
+            return;
+        }
+
+        if (is_iterable($value) && $this->isAdderOfExcludedCollection(($this->objectClassResolver)($object), $attribute, $format, $context)) {
+            return;
+        }
+
         try {
             $this->propertyAccessor->setValue($object, $attribute, $value);
         } catch (NoSuchPropertyException) {
@@ -172,6 +184,11 @@ final class ObjectNormalizer extends AbstractObjectNormalizer
             }
         }
 
+        if ($this->isPropertyPath($attribute)) {
+            // a property path is writable only when the class metadata declares it as an attribute
+            return $this->classMetadataFactory && isset($this->classMetadataFactory->getMetadataFor($class)->getAttributesMetadata()[$attribute]);
+        }
+
         $context = array_intersect_key($context, ['enable_getter_setter_extraction' => true, 'enable_magic_methods_extraction' => true, 'enable_constructor_extraction' => true, 'enable_adder_remover_extraction' => true]);
         $cacheKey = $class.'::'.$attribute.hash('xxh128', serialize($context));
 
@@ -179,10 +196,16 @@ final class ObjectNormalizer extends AbstractObjectNormalizer
             return self::$isWritableCache[$cacheKey];
         }
 
+        if (1000 < \count(self::$isWritableCache)) {
+            // stop memory leak if there are many keys
+            self::$isWritableCache = \array_slice(self::$isWritableCache, 500, null, true);
+        }
+
         // constructor parameters can be set when instantiating, even when property info reports them as not writable
-        if ($this->isPropertyPath($attribute)
-            || (($context['enable_constructor_extraction'] ?? true) && $this->isConstructorParameter($class, $attribute))
-            || $this->propertyInfoExtractor->isWritable($class, $attribute, $context)
+        // asking PropertyInfo about attributes that the class doesn't have would fill its cache with each unknown key
+        if (
+            (($context['enable_constructor_extraction'] ?? true) && $this->isConstructorParameter($class, $attribute))
+            || (null !== ($name = $this->getWritableAttributeName($class, $attribute)) && $this->propertyInfoExtractor->isWritable($class, $name, $context))
         ) {
             return self::$isWritableCache[$cacheKey] = true;
         }
@@ -191,6 +214,71 @@ final class ObjectNormalizer extends AbstractObjectNormalizer
 
         return self::$isWritableCache[$cacheKey] = !\in_array($writeType, [null, PropertyWriteInfo::TYPE_NONE], true)
             && (PropertyWriteInfo::TYPE_PROPERTY !== $writeType || !property_exists($class, $attribute));
+    }
+
+    /**
+     * Returns the name of the property or of the setter that the attribute refers to, as PropertyInfo lists it.
+     */
+    private function getWritableAttributeName(string $class, string $attribute): ?string
+    {
+        if (property_exists($class, $attribute)) {
+            return $attribute;
+        }
+
+        if (!method_exists($class, 'set'.$attribute)) {
+            return null;
+        }
+
+        // method names are case-insensitive, so the name is read from the method, the way ReflectionExtractor::getProperties() does
+        $name = substr((new \ReflectionMethod($class, 'set'.$attribute))->name, 3);
+
+        return property_exists($class, lcfirst($name)) || (!property_exists($class, $name) && !preg_match('/^[A-Z]{2,}/', $name)) ? lcfirst($name) : $name;
+    }
+
+    /**
+     * An adder is shared by the names of its collection, like addRole() for "roles" and "role":
+     * it must not write to a collection that is excluded under another of these names.
+     */
+    private function isAdderOfExcludedCollection(string $class, string $attribute, ?string $format, array $context): bool
+    {
+        $writeInfo = $this->writeInfoExtractor->getWriteInfo($class, $attribute, ['enable_constructor_extraction' => false]);
+
+        if (!$writeInfo || PropertyWriteInfo::TYPE_ADDER_AND_REMOVER !== $writeInfo->getType()) {
+            return false;
+        }
+
+        $adder = $writeInfo->getAdderInfo()->getName();
+        $isCollectionProperty = strcasecmp($attribute, substr($adder, 3)) && property_exists($class, $attribute);
+        $allowedAttributes = $this->getAllowedAttributes($class, $context, true);
+        $names = array_merge($this->propertyInfoExtractor->getProperties($class) ?? [], $context[self::IGNORED_ATTRIBUTES] ?? $this->defaultContext[self::IGNORED_ATTRIBUTES]);
+
+        if ($this->classMetadataFactory) {
+            $names = array_merge($names, array_keys($this->classMetadataFactory->getMetadataFor($class)->getAttributesMetadata()));
+        }
+
+        foreach (array_unique($names) as $name) {
+            // the name the adder is made of, like "role" for addRole(), doesn't own the collection
+            if ($name === $attribute || !strcasecmp($name, substr($adder, 3))) {
+                continue;
+            }
+
+            // a name that isn't a property, like "persons" for getPersons(), doesn't own the collection of a property like "people"
+            if ($isCollectionProperty && !property_exists($class, $name)) {
+                continue;
+            }
+
+            if (parent::isAllowedAttribute($class, $name, $format, $context) && (false === $allowedAttributes || \in_array($name, $allowedAttributes, true))) {
+                continue;
+            }
+
+            $nameWriteInfo = $this->writeInfoExtractor->getWriteInfo($class, $name, ['enable_constructor_extraction' => false]);
+
+            if ($nameWriteInfo && PropertyWriteInfo::TYPE_ADDER_AND_REMOVER === $nameWriteInfo->getType() && !strcasecmp($adder, $nameWriteInfo->getAdderInfo()->getName())) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function hasAttributeAccessorMethod(string $class, string $attribute): bool
@@ -260,5 +348,32 @@ final class ObjectNormalizer extends AbstractObjectNormalizer
     private function isPropertyPath(string $attribute): bool
     {
         return str_contains($attribute, '.') || str_contains($attribute, '[');
+    }
+
+    /**
+     * Returns how to write the attribute when PropertyAccessor would call a method named after it, like name($value), that isAllowedAttribute() doesn't account for.
+     */
+    private function getWriteInfoInsteadOfGetterSetter(object $object, string $attribute, mixed $value, array $context): ?PropertyWriteInfo
+    {
+        $method = str_replace(['_', ' '], '', $attribute);
+
+        if (!method_exists($object, $method) || !(new \ReflectionMethod($object, $method))->getNumberOfParameters()) {
+            return null;
+        }
+
+        $context = ['enable_constructor_extraction' => false, 'enable_adder_remover_extraction' => is_iterable($value)] + array_intersect_key($context, ['enable_getter_setter_extraction' => true, 'enable_magic_methods_extraction' => true]);
+        $writeInfo = $this->writeInfoExtractor->getWriteInfo($object::class, $attribute, ['enable_getter_setter_extraction' => true] + $context);
+
+        if (PropertyWriteInfo::TYPE_METHOD !== $writeInfo->getType()) {
+            return null;
+        }
+
+        $writeInfoWithoutGetterSetter = $this->writeInfoExtractor->getWriteInfo($object::class, $attribute, $context);
+
+        if (PropertyWriteInfo::TYPE_METHOD === $writeInfoWithoutGetterSetter->getType() && $writeInfo->getName() === $writeInfoWithoutGetterSetter->getName()) {
+            return null;
+        }
+
+        return $writeInfoWithoutGetterSetter;
     }
 }

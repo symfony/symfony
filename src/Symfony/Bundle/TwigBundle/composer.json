@@ -18,9 +18,9 @@
     "require": {
         "php": ">=8.4.1",
         "composer-runtime-api": ">=2.1",
-        "symfony/config": "^7.4|^8.0",
+        "symfony/config": "^8.2",
         "symfony/dependency-injection": "^8.2",
-        "symfony/twig-bridge": "^7.4|^8.0",
+        "symfony/twig-bridge": "^7.4.26|~8.1.14|^8.2.1",
         "symfony/http-foundation": "^7.4|^8.0",
         "symfony/http-kernel": "^7.4|^8.0"
     },
@@ -29,7 +29,7 @@
         "symfony/console": "^8.2",
         "symfony/stopwatch": "^7.4|^8.0",
         "symfony/expression-language": "^7.4|^8.0",
-        "symfony/framework-bundle": "^7.4|^8.0",
+        "symfony/framework-bundle": "^8.2",
         "symfony/finder": "^7.4|^8.0",
         "symfony/form": "^7.4|^8.0",
         "symfony/property-info": "^7.4|^8.0",
@@ -40,7 +40,8 @@
         "symfony/web-link": "^7.4|^8.0"
     },
     "conflict": {
-        "symfony/console": "<8.2"
+        "symfony/console": "<8.2",
+        "symfony/framework-bundle": "<8.2"
     },
     "autoload": {
         "psr-4": { "Symfony\\Bundle\\TwigBundle\\": "" },

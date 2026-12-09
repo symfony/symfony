@@ -119,7 +119,7 @@ class DoctrineDbalStore implements PersistingStoreInterface
 
     private function doSave(Key $key): void
     {
-        $sql = "INSERT INTO $this->table ($this->idCol, $this->tokenCol, $this->expirationCol) VALUES (?, ?, {$this->getCurrentTimestampStatement()} + $this->initialTtl)";
+        $sql = "INSERT INTO $this->table ($this->idCol, $this->tokenCol, $this->expirationCol) VALUES (?, ?, {$this->getExpirationStatement($this->initialTtl)})";
 
         try {
             $this->conn->executeStatement($sql, [
@@ -162,7 +162,7 @@ class DoctrineDbalStore implements PersistingStoreInterface
     private function doSavePostgres(Key $key): void
     {
         $now = $this->getCurrentTimestampStatement();
-        $sql = "INSERT INTO $this->table ($this->idCol, $this->tokenCol, $this->expirationCol) VALUES (?, ?, $now + $this->initialTtl)"
+        $sql = "INSERT INTO $this->table ($this->idCol, $this->tokenCol, $this->expirationCol) VALUES (?, ?, {$this->getExpirationStatement($this->initialTtl)})"
             ." ON CONFLICT ($this->idCol) DO UPDATE SET $this->tokenCol = EXCLUDED.$this->tokenCol, $this->expirationCol = EXCLUDED.$this->expirationCol"
             ." WHERE $this->table.$this->tokenCol = EXCLUDED.$this->tokenCol OR $this->table.$this->expirationCol <= $now";
 
@@ -194,18 +194,21 @@ class DoctrineDbalStore implements PersistingStoreInterface
             throw new InvalidTtlException(\sprintf('"%s()" expects a TTL greater or equals to 1 second. Got "%s".', __METHOD__, $ttl));
         }
 
+        if (!$key->hasState(__CLASS__)) {
+            throw new LockConflictedException();
+        }
+
         $key->reduceLifetime($ttl);
 
-        $sql = "UPDATE $this->table SET $this->expirationCol = {$this->getCurrentTimestampStatement()} + ?, $this->tokenCol = ? WHERE $this->idCol = ? AND ($this->tokenCol = ? OR $this->expirationCol <= {$this->getCurrentTimestampStatement()})";
+        $ttl = (float) $ttl;
+        $sql = "UPDATE $this->table SET $this->expirationCol = {$this->getExpirationStatement($ttl)}, $this->tokenCol = ? WHERE $this->idCol = ? AND ($this->tokenCol = ? OR $this->expirationCol <= {$this->getCurrentTimestampStatement()})";
         $uniqueToken = $this->getUniqueToken($key);
 
         $result = $this->conn->executeQuery($sql, [
-            $ttl,
             $uniqueToken,
             $this->getKeyName($key),
             $uniqueToken,
         ], [
-            ParameterType::INTEGER,
             ParameterType::STRING,
             ParameterType::STRING,
             ParameterType::STRING,
@@ -221,6 +224,10 @@ class DoctrineDbalStore implements PersistingStoreInterface
 
     public function delete(Key $key): void
     {
+        if (!$key->hasState(__CLASS__)) {
+            return;
+        }
+
         $this->conn->delete($this->table, [
             $this->idCol => $this->getKeyName($key),
             $this->tokenCol => $this->getUniqueToken($key),
@@ -229,6 +236,10 @@ class DoctrineDbalStore implements PersistingStoreInterface
 
     public function exists(Key $key): bool
     {
+        if (!$key->hasState(__CLASS__)) {
+            return false;
+        }
+
         $sql = "SELECT 1 FROM $this->table WHERE $this->idCol = ? AND $this->tokenCol = ? AND $this->expirationCol > {$this->getCurrentTimestampStatement()}";
         $result = $this->conn->fetchOne($sql, [
             $this->getKeyName($key),
@@ -295,7 +306,7 @@ class DoctrineDbalStore implements PersistingStoreInterface
             ->setUnquotedName($this->table)
             ->addColumn(Column::editor()->setUnquotedName($this->idCol)->setTypeName('string')->setLength(64)->create())
             ->addColumn(Column::editor()->setUnquotedName($this->tokenCol)->setTypeName('string')->setLength(44)->create())
-            ->addColumn(Column::editor()->setUnquotedName($this->expirationCol)->setTypeName('integer')->setUnsigned(true)->create())
+            ->addColumn(Column::editor()->setUnquotedName($this->expirationCol)->setTypeName('bigint')->setUnsigned(true)->create())
             ->addPrimaryKeyConstraint(new PrimaryKeyConstraint(null, [new UnqualifiedName(Identifier::unquoted($this->idCol))], true))
             ->create();
     }
@@ -307,7 +318,7 @@ class DoctrineDbalStore implements PersistingStoreInterface
     {
         $table->addColumn($this->idCol, 'string', ['length' => 64]);
         $table->addColumn($this->tokenCol, 'string', ['length' => 44]);
-        $table->addColumn($this->expirationCol, 'integer', ['unsigned' => true]);
+        $table->addColumn($this->expirationCol, 'bigint', ['unsigned' => true]);
 
         $table->addPrimaryKeyConstraint(new PrimaryKeyConstraint(null, [new UnqualifiedName(Identifier::unquoted($this->idCol))], true));
     }
@@ -323,6 +334,25 @@ class DoctrineDbalStore implements PersistingStoreInterface
     }
 
     /**
+     * Provides an SQL expression to compute the expiration time of a lock.
+     *
+     * The value is rounded up where the database stores it as an integer, so that the lock doesn't expire before its key.
+     */
+    private function getExpirationStatement(int|float|string $ttl): string
+    {
+        $expiration = "{$this->getCurrentTimestampStatement()} + $ttl";
+        $platform = $this->conn->getDatabasePlatform();
+
+        return match (true) {
+            $platform instanceof AbstractMySQLPlatform,
+            $platform instanceof PostgreSQLPlatform,
+            $platform instanceof OraclePlatform => "CEIL($expiration)",
+            $platform instanceof SQLServerPlatform => "CEILING($expiration)",
+            default => $expiration,
+        };
+    }
+
+    /**
      * Provides an SQL function to get the current timestamp regarding the current connection's driver.
      */
     private function getCurrentTimestampStatement(): string
@@ -330,10 +360,12 @@ class DoctrineDbalStore implements PersistingStoreInterface
         $platform = $this->conn->getDatabasePlatform();
 
         return match (true) {
-            $platform instanceof AbstractMySQLPlatform => 'UNIX_TIMESTAMP(NOW(6))',
+            // NOW() is in the session time zone, so UNIX_TIMESTAMP(NOW(6)) jumps by an hour when DST ends
+            $platform instanceof AbstractMySQLPlatform => 'UNIX_TIMESTAMP() + MICROSECOND(NOW(6)) / 1e6',
             $platform instanceof SQLitePlatform => "(julianday('now') - 2440587.5) * 86400.0",
-            $platform instanceof PostgreSQLPlatform => 'CAST(EXTRACT(epoch FROM NOW()) AS DOUBLE PRECISION)',
-            $platform instanceof OraclePlatform => "(CAST(systimestamp AT TIME ZONE 'UTC' AS DATE) - DATE '1970-01-01') * 86400 + TO_NUMBER(TO_CHAR(systimestamp AT TIME ZONE 'UTC', 'SSSSS.FF'))",
+            // NOW() is the time the transaction started, not the time of the statement
+            $platform instanceof PostgreSQLPlatform => 'CAST(EXTRACT(epoch FROM statement_timestamp()) AS DOUBLE PRECISION)',
+            $platform instanceof OraclePlatform => "(TRUNC(systimestamp AT TIME ZONE 'UTC', 'MI') - DATE '1970-01-01') * 86400 + EXTRACT(SECOND FROM systimestamp)",
             $platform instanceof SQLServerPlatform => "CAST(DATEDIFF_BIG(ms, '1970-01-01', SYSUTCDATETIME()) AS FLOAT) / 1000.0",
             default => (new \DateTimeImmutable())->format('U.u'),
         };

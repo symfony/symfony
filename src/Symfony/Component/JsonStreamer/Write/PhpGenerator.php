@@ -23,6 +23,7 @@ use Symfony\Component\JsonStreamer\Exception\NotEncodableValueException;
 use Symfony\Component\JsonStreamer\Exception\RuntimeException;
 use Symfony\Component\JsonStreamer\Exception\UnexpectedValueException;
 use Symfony\Component\JsonStreamer\PhpGeneratorTrait;
+use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\Type\BuiltinType;
 use Symfony\Component\TypeInfo\Type\NullableType;
 use Symfony\Component\TypeInfo\Type\ObjectType;
@@ -151,9 +152,6 @@ final class PhpGenerator
 
             $generators = [
                 $node->getIdentifier() => $this->line('$generators['.var_export($node->getIdentifier(), true).'] = static function ($data, $depth, &$buffer) use ($transformers, $options, &$generators) {', $context)
-                    .$this->line('    if ($depth >= '.self::MAX_DEPTH.') {', $context)
-                    .$this->line('        throw new \\'.NotEncodableValueException::class.'(\'Maximum stack depth exceeded\');', $context)
-                    .$this->line('    }', $context)
                     .$yields
                     .$this->line('};', $context),
             ];
@@ -182,8 +180,13 @@ final class PhpGenerator
     {
         $accessor = $dataModelNode->getAccessor();
 
+        // collections in a union cannot be told apart at runtime, so they are encoded as is
+        $castToObject = !($context['union_of_collections'] ?? false) && $this->shouldCastToObject($dataModelNode);
+        $isCheckedList = $context['is_checked_list'] ?? false;
+        unset($context['union_of_collections'], $context['is_checked_list']);
+
         if ($this->canBeEncodedWithJsonEncode($dataModelNode)) {
-            return $this->append($this->encode($accessor, $context), $context);
+            return $this->appendEncoded($castToObject ? "\\array_is_list(\$dict = $accessor) ? (object) \$dict : \$dict" : $accessor, $context, $this->shouldForceObject($dataModelNode), !$this->isPlainScalar($dataModelNode));
         }
 
         if ($context['depth'] >= self::MAX_DEPTH) {
@@ -203,12 +206,26 @@ final class PhpGenerator
         }
 
         if ($dataModelNode instanceof CompositeNode) {
+            $isUnionOfCollections = $this->isUnionOfCollections($dataModelNode);
+            $nodes = $dataModelNode->getNodes();
+
+            // int-keyed arrays are told apart from the other collections by being lists, so they are checked first
+            $checkLists = $isUnionOfCollections && array_filter($nodes, fn (DataModelNodeInterface $n): bool => $n instanceof CollectionNode && !$this->isList($n));
+            if ($checkLists) {
+                usort($nodes, fn (DataModelNodeInterface $a, DataModelNodeInterface $b): int => $this->isIntKeyedArray($b) <=> $this->isIntKeyedArray($a));
+            }
+
             $php = $this->flushBuffer($context);
-            foreach ($dataModelNode->getNodes() as $i => $node) {
-                $php .= $this->line((0 === $i ? 'if' : '} elseif').' ('.$this->generateCompositeNodeItemCondition($node).') {', $context);
+            foreach ($nodes as $i => $node) {
+                $condition = $this->generateCompositeNodeItemCondition($node);
+                if ($checkList = $checkLists && $this->isIntKeyedArray($node)) {
+                    $condition .= " && \\array_is_list({$node->getAccessor()})";
+                }
+
+                $php .= $this->line((0 === $i ? 'if' : '} elseif').' ('.$condition.') {', $context);
 
                 ++$context['indentation_level'];
-                $php .= $this->generateYields($node, $options, $context)
+                $php .= $this->generateYields($node, $options, ['union_of_collections' => $isUnionOfCollections, 'is_checked_list' => $checkList] + $context)
                     .$this->flushBuffer($context);
                 --$context['indentation_level'];
             }
@@ -220,54 +237,56 @@ final class PhpGenerator
         }
 
         if ($dataModelNode instanceof CollectionNode) {
-            ++$context['depth'];
-
-            $collectionKeyType = $dataModelNode->getType()->getCollectionKeyType();
-
-            if ($collectionKeyType instanceof BuiltinType && TypeIdentifier::INT === $collectionKeyType->getTypeIdentifier()) {
-                $php = $this->appendString('[', $context)
-                    .$this->flushBuffer($context)
-                    .$this->line('$prefix'.$context['depth'].' = \'\';', $context)
-                    .$this->line("foreach ($accessor as ".$dataModelNode->getItemNode()->getAccessor().') {', $context);
+            if ($dataModelNode->getType()->isIdentifiedBy(TypeIdentifier::ITERABLE) && $this->canItemsBeEncodedWithJsonEncode($dataModelNode)) {
+                $php = $this->flushBuffer($context)
+                    .$this->line("if (\is_array($accessor)) {", $context);
 
                 ++$context['indentation_level'];
-                $php .= $this->appendString('{$prefix'.$context['depth'].'}', $context, false)
-                    .$this->generateYields($dataModelNode->getItemNode(), $options, $context)
-                    .$this->flushBuffer($context)
-                    .$this->line('$prefix'.$context['depth'].' = \',\';', $context)
-                    .$this->yieldBuffer($context, true);
+                $php .= $this->appendEncoded($castToObject ? "\\array_is_list(\$dict = $accessor) ? (object) \$dict : \$dict" : $accessor, $context, $this->shouldForceObject($dataModelNode), true)
+                    .$this->flushBuffer($context);
+                --$context['indentation_level'];
 
+                $php .= $this->line('} else {', $context);
+
+                ++$context['indentation_level'];
+                $php .= $this->generateCollectionLoop($dataModelNode, $options, $context)
+                    .$this->flushBuffer($context);
                 --$context['indentation_level'];
 
                 return $php
-                    .$this->line('}', $context)
-                    .$this->appendString(']', $context);
+                    .$this->line('}', $context);
             }
 
-            $keyAccessor = $dataModelNode->getKeyNode()->getAccessor();
+            if (!$this->isList($dataModelNode) && !$this->isDict($dataModelNode) && $this->canItemsBeEncodedWithJsonEncode($dataModelNode, 0, false)) {
+                // write lists as JSON arrays, like json_encode() does for "int|string" keys
+                $collection = '$collection'.($context['depth'] + 1);
+                $php = $this->flushBuffer($context)
+                    .$this->line("if (\\is_array($collection = $accessor) && \\array_is_list($collection)) {", $context);
 
-            $escapedKey = $dataModelNode->getType()->getCollectionKeyType()->isIdentifiedBy(TypeIdentifier::INT)
-                ? "$keyAccessor = is_int($keyAccessor) ? $keyAccessor : \substr(\json_encode($keyAccessor, ".self::THROWING_JSON_ENCODE_FLAGS_EXPRESSION.'), 1, -1);'
-                : "$keyAccessor = \substr(\json_encode($keyAccessor, ".self::THROWING_JSON_ENCODE_FLAGS_EXPRESSION.'), 1, -1);';
+                ++$context['indentation_level'];
+                $php .= $this->generateCollectionLoop(new CollectionNode($collection, Type::list($dataModelNode->getType()->getCollectionValueType()), $dataModelNode->getItemNode(), $dataModelNode->getKeyNode()), $options, $context)
+                    .$this->flushBuffer($context);
+                --$context['indentation_level'];
 
-            $php = $this->appendString('{', $context)
-                .$this->flushBuffer($context)
-                .$this->line('$prefix'.$context['depth'].' = \'\';', $context)
-                .$this->line("foreach ($accessor as $keyAccessor => ".$dataModelNode->getItemNode()->getAccessor().') {', $context);
+                $php .= $this->line('} else {', $context);
 
-            ++$context['indentation_level'];
-            $php .= $this->line($escapedKey, $context)
-                .$this->appendString('{$prefix'.$context['depth'].'}"{'.$keyAccessor.'}":', $context, false)
-                .$this->generateYields($dataModelNode->getItemNode(), $options, $context)
-                .$this->flushBuffer($context)
-                .$this->line('$prefix'.$context['depth'].' = \',\';', $context)
-                .$this->yieldBuffer($context, true);
+                ++$context['indentation_level'];
+                $php .= $this->generateCollectionLoop($dataModelNode->withAccessor($collection), $options, $context)
+                    .$this->flushBuffer($context);
+                --$context['indentation_level'];
 
-            --$context['indentation_level'];
+                return $php
+                    .$this->line('}', $context);
+            }
 
-            return $php
-                .$this->line('}', $context)
-                .$this->appendString('}', $context);
+            if ($this->isList($dataModelNode) && !$dataModelNode->getType()->isList() && !$isCheckedList) {
+                // keep int keys that are not a list, like json_encode() does
+                $collection = '$collection'.($context['depth'] + 1);
+
+                return $this->generateCollectionLoop($dataModelNode->withAccessor($collection), $options, $context, "!\\is_array($collection = $accessor) || \\array_is_list($collection)");
+            }
+
+            return $this->generateCollectionLoop($dataModelNode, $options, $context);
         }
 
         if ($dataModelNode instanceof ObjectNode) {
@@ -278,11 +297,11 @@ final class PhpGenerator
             }
 
             if (isset($context['generated_generators'][$dataModelNode->getIdentifier()]) || $dataModelNode->isMock()) {
-                $depthArgument = ($context['generating_generator'] ?? false) ? '$depth + 1' : (string) $context['depth'];
-
                 return $this->flushBuffer($context)
-                    .$this->line('yield from $generators['.var_export($dataModelNode->getIdentifier(), true).']('.$accessor.', '.$depthArgument.', $buffer);', $context);
+                    .$this->line('yield from $generators['.var_export($dataModelNode->getIdentifier(), true).']('.$accessor.', '.$this->depthExpression($context).', $buffer);', $context);
             }
+
+            $php = $this->generateRuntimeDepthCheck($context);
 
             ++$context['depth'];
 
@@ -291,7 +310,7 @@ final class PhpGenerator
             // the separator is only resolved at runtime while every written property may be null
             $staticPrefix = '';
 
-            $php = $this->appendString('{', $context);
+            $php .= $this->appendString('{', $context);
 
             foreach ($dataModelNode->getProperties() as $name => $propertyNode) {
                 // numeric streamed names are int array keys
@@ -301,6 +320,14 @@ final class PhpGenerator
                 }
 
                 $encodedName = substr($encodedName, 1, -1);
+
+                // the accessor can be a hook or a value transformer call, so it must be evaluated once
+                if ($this->readsAccessorSeveralTimes($propertyNode, $context)) {
+                    $property = '$property'.$context['depth'];
+                    $php .= $this->flushBuffer($context)
+                        .$this->line("$property = {$propertyNode->getAccessor()};", $context);
+                    $propertyNode = $propertyNode->withAccessor($property);
+                }
 
                 if ($propertyNode instanceof CompositeNode && $propertyNode->getType() instanceof NullableType) {
                     $nonNullableCompositeParts = array_values(array_filter(
@@ -367,9 +394,65 @@ final class PhpGenerator
     /**
      * @param array<string, mixed> $context
      */
-    private function encode(string $value, array $context): string
+    private function encode(string $value, array $context, bool $forceObject = false, ?string $maxDepth = null): string
     {
-        return "\json_encode($value, ".self::THROWING_JSON_ENCODE_FLAGS_EXPRESSION.', '.(self::MAX_DEPTH - $context['depth']).')';
+        $maxDepth ??= (string) (self::MAX_DEPTH - $context['depth']);
+
+        return "\json_encode($value, ".self::THROWING_JSON_ENCODE_FLAGS_EXPRESSION.($forceObject ? ' | \\JSON_FORCE_OBJECT' : '').", $maxDepth)";
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    private function appendEncoded(string $value, array $context, bool $forceObject, bool $mayBeContainer): string
+    {
+        if (!$mayBeContainer || !($context['generating_generator'] ?? false)) {
+            return $this->append($this->encode($value, $context, $forceObject), $context);
+        }
+
+        $maxDepth = self::MAX_DEPTH - $context['depth'];
+
+        return $this->line('$encoded = '.$this->encode($value, $context, $forceObject, "\\max(1, $maxDepth - \$depth)").';', $context)
+            .$this->generateMaxDepthCheck("\$depth >= $maxDepth && ('[' === \$encoded[0] || '{' === \$encoded[0])", $context)
+            .$this->append('$encoded', $context)
+            .$this->flushBuffer($context)
+            .$this->line('unset($encoded);', $context);
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    private function generateRuntimeDepthCheck(array $context): string
+    {
+        if (!($context['generating_generator'] ?? false)) {
+            return '';
+        }
+
+        return $this->generateMaxDepthCheck($this->depthExpression($context).' >= '.self::MAX_DEPTH, $context);
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    private function generateMaxDepthCheck(string $condition, array $context): string
+    {
+        return $this->line("if ($condition) {", $context)
+            .$this->line('    throw new \\'.NotEncodableValueException::class.'(\'Maximum stack depth exceeded\');', $context)
+            .$this->line('}', $context);
+    }
+
+    /**
+     * Object generators receive the depth at which they are called, the context depth being relative to it.
+     *
+     * @param array<string, mixed> $context
+     */
+    private function depthExpression(array $context): string
+    {
+        if (!($context['generating_generator'] ?? false)) {
+            return (string) $context['depth'];
+        }
+
+        return 0 === $context['depth'] ? '$depth' : '$depth + '.$context['depth'];
     }
 
     /**
@@ -488,13 +571,125 @@ final class PhpGenerator
     }
 
     /**
-     * Determines if the $node can be encoded using a simple "json_encode".
+     * @param array<string, mixed> $options
+     * @param array<string, mixed> $context
      */
-    private function canBeEncodedWithJsonEncode(DataModelNodeInterface $node, int $depth = 0): bool
+    private function generateCollectionLoop(CollectionNode $dataModelNode, array $options, array $context, ?string $isListCondition = null): string
+    {
+        $accessor = $dataModelNode->getAccessor();
+        $php = $this->generateRuntimeDepthCheck($context);
+        ++$context['depth'];
+
+        if (null !== $isListCondition) {
+            $isList = '$isList'.$context['depth'];
+            $keyAccessor = $dataModelNode->getKeyNode()->getAccessor();
+
+            $php .= $this->flushBuffer($context)
+                .$this->line("$isList = $isListCondition;", $context)
+                .$this->append("($isList ? '[' : '{')", $context)
+                .$this->flushBuffer($context)
+                .$this->line('$prefix'.$context['depth'].' = \'\';', $context)
+                .$this->line("foreach ($accessor as $keyAccessor => ".$dataModelNode->getItemNode()->getAccessor().') {', $context);
+
+            ++$context['indentation_level'];
+            $php .= $this->line("$keyAccessor = $isList ? '' : '\"'.(is_int($keyAccessor) ? $keyAccessor : \\substr(\\json_encode($keyAccessor, ".self::THROWING_JSON_ENCODE_FLAGS_EXPRESSION.'), 1, -1)).\'":\';', $context)
+                .$this->appendString('{$prefix'.$context['depth'].'}{'.$keyAccessor.'}', $context, false)
+                .$this->generateYields($dataModelNode->getItemNode(), $options, $context)
+                .$this->flushBuffer($context)
+                .$this->line('$prefix'.$context['depth'].' = \',\';', $context)
+                .$this->yieldBuffer($context, true);
+            --$context['indentation_level'];
+
+            return $php
+                .$this->line('}', $context)
+                .$this->append("($isList ? ']' : '}')", $context);
+        }
+
+        if ($this->isList($dataModelNode)) {
+            $php .= $this->appendString('[', $context)
+                .$this->flushBuffer($context)
+                .$this->line('$prefix'.$context['depth'].' = \'\';', $context)
+                .$this->line("foreach ($accessor as ".$dataModelNode->getItemNode()->getAccessor().') {', $context);
+
+            ++$context['indentation_level'];
+            $php .= $this->appendString('{$prefix'.$context['depth'].'}', $context, false)
+                .$this->generateYields($dataModelNode->getItemNode(), $options, $context)
+                .$this->flushBuffer($context)
+                .$this->line('$prefix'.$context['depth'].' = \',\';', $context)
+                .$this->yieldBuffer($context, true);
+
+            --$context['indentation_level'];
+
+            return $php
+                .$this->line('}', $context)
+                .$this->appendString(']', $context);
+        }
+
+        $keyAccessor = $dataModelNode->getKeyNode()->getAccessor();
+
+        $escapedKey = "$keyAccessor = is_int($keyAccessor) ? $keyAccessor : \substr(\json_encode($keyAccessor, ".self::THROWING_JSON_ENCODE_FLAGS_EXPRESSION.'), 1, -1);';
+
+        $php .= $this->appendString('{', $context)
+            .$this->flushBuffer($context)
+            .$this->line('$prefix'.$context['depth'].' = \'\';', $context)
+            .$this->line("foreach ($accessor as $keyAccessor => ".$dataModelNode->getItemNode()->getAccessor().') {', $context);
+
+        ++$context['indentation_level'];
+        $php .= $this->line($escapedKey, $context)
+            .$this->appendString('{$prefix'.$context['depth'].'}"{'.$keyAccessor.'}":', $context, false)
+            .$this->generateYields($dataModelNode->getItemNode(), $options, $context)
+            .$this->flushBuffer($context)
+            .$this->line('$prefix'.$context['depth'].' = \',\';', $context)
+            .$this->yieldBuffer($context, true);
+
+        --$context['indentation_level'];
+
+        return $php
+            .$this->line('}', $context)
+            .$this->appendString('}', $context);
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    private function readsAccessorSeveralTimes(DataModelNodeInterface $node, array $context): bool
+    {
+        if ($node instanceof CompositeNode) {
+            return true;
+        }
+
+        if ($node instanceof CollectionNode) {
+            return $node->getType()->isIdentifiedBy(TypeIdentifier::ITERABLE) && $this->canItemsBeEncodedWithJsonEncode($node);
+        }
+
+        return $node instanceof ObjectNode && !$node->isMock() && !isset($context['generated_generators'][$node->getIdentifier()]);
+    }
+
+    private function isPlainScalar(DataModelNodeInterface $node): bool
     {
         if ($node instanceof CompositeNode) {
             foreach ($node->getNodes() as $n) {
-                if (!$this->canBeEncodedWithJsonEncode($n, $depth)) {
+                if (!$this->isPlainScalar($n)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        return $node instanceof ScalarNode && $node->getType()->isIdentifiedBy(TypeIdentifier::INT, TypeIdentifier::FLOAT, TypeIdentifier::STRING, TypeIdentifier::BOOL, TypeIdentifier::TRUE, TypeIdentifier::FALSE, TypeIdentifier::NULL);
+    }
+
+    /**
+     * Determines if the $node can be encoded using a simple "json_encode".
+     */
+    private function canBeEncodedWithJsonEncode(DataModelNodeInterface $node, int $depth = 0, bool $splitDictLists = true): bool
+    {
+        if ($node instanceof CompositeNode) {
+            $isUnionOfCollections = $this->isUnionOfCollections($node);
+
+            foreach ($node->getNodes() as $n) {
+                if ((!$isUnionOfCollections && $this->shouldCastToObject($n)) || !$this->canBeEncodedWithJsonEncode($n, $depth, $splitDictLists && !$isUnionOfCollections)) {
                     return false;
                 }
             }
@@ -503,7 +698,7 @@ final class PhpGenerator
         }
 
         if ($node instanceof CollectionNode) {
-            return $this->canBeEncodedWithJsonEncode($node->getItemNode(), $depth + 1);
+            return $node->getType()->isIdentifiedBy(TypeIdentifier::ARRAY) && $this->canItemsBeEncodedWithJsonEncode($node, $depth, $splitDictLists);
         }
 
         if (!$node instanceof ScalarNode) {
@@ -520,5 +715,91 @@ final class PhpGenerator
         }
 
         return true;
+    }
+
+    private function canItemsBeEncodedWithJsonEncode(CollectionNode $node, int $depth = 0, bool $splitDictLists = true): bool
+    {
+        if (!$this->isDict($node)) {
+            // dicts in a list or in an "int|string" keyed array are encoded one by one, so that "\JSON_FORCE_OBJECT" can be used for each of them
+            if ($splitDictLists && ($this->shouldForceObject($node->getItemNode()) || $this->shouldCastToObject($node->getItemNode()))) {
+                return false;
+            }
+        } elseif ($depth > 0 && $splitDictLists && $this->shouldCastToObject($node)) {
+            // only a dict encoded on its own can be cast to an object
+            return false;
+        }
+
+        return $this->canBeEncodedWithJsonEncode($node->getItemNode(), $depth + 1, $splitDictLists);
+    }
+
+    private function shouldCastToObject(DataModelNodeInterface $node): bool
+    {
+        return $node instanceof CollectionNode && $this->isDict($node) && !$this->canBeEncodedAsObject($node);
+    }
+
+    private function isIntKeyedArray(DataModelNodeInterface $node): bool
+    {
+        return $node instanceof CollectionNode && $node->getType()->isIdentifiedBy(TypeIdentifier::ARRAY) && $this->isList($node);
+    }
+
+    private function isUnionOfCollections(CompositeNode $node): bool
+    {
+        return 1 < \count(array_filter($node->getNodes(), static fn (DataModelNodeInterface $n): bool => $n instanceof CollectionNode));
+    }
+
+    /**
+     * Determines if the node contains dicts and if "\JSON_FORCE_OBJECT" can be used to encode it.
+     */
+    private function shouldForceObject(DataModelNodeInterface $node): bool
+    {
+        return $this->containsDict($node) && $this->canBeEncodedAsObject($node);
+    }
+
+    private function containsDict(DataModelNodeInterface $node): bool
+    {
+        if ($node instanceof CompositeNode) {
+            foreach ($node->getNodes() as $n) {
+                if ($this->containsDict($n)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        return $node instanceof CollectionNode && $this->isDict($node);
+    }
+
+    private function canBeEncodedAsObject(DataModelNodeInterface $node): bool
+    {
+        if ($node instanceof CompositeNode) {
+            foreach ($node->getNodes() as $n) {
+                if (!$this->canBeEncodedAsObject($n)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        if ($node instanceof CollectionNode) {
+            return $this->isDict($node) && $this->canBeEncodedAsObject($node->getItemNode());
+        }
+
+        return $node instanceof ScalarNode && $node->getType()->isIdentifiedBy(TypeIdentifier::INT, TypeIdentifier::FLOAT, TypeIdentifier::STRING, TypeIdentifier::BOOL, TypeIdentifier::TRUE, TypeIdentifier::FALSE, TypeIdentifier::NULL);
+    }
+
+    private function isList(CollectionNode $node): bool
+    {
+        $keyType = $node->getType()->getCollectionKeyType();
+
+        return $keyType instanceof BuiltinType && TypeIdentifier::INT === $keyType->getTypeIdentifier();
+    }
+
+    private function isDict(CollectionNode $node): bool
+    {
+        $keyType = $node->getType()->getCollectionKeyType();
+
+        return $keyType instanceof BuiltinType && TypeIdentifier::STRING === $keyType->getTypeIdentifier();
     }
 }

@@ -20,6 +20,7 @@ use Symfony\Component\Console\Completion\CompletionSuggestions;
 use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Exception\LogicException;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -29,6 +30,7 @@ use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Exception\RuntimeException as YamlRuntimeException;
 use Symfony\Component\Yaml\Parser;
 use Symfony\Component\Yaml\Schema\FileHeaderSchemaResolver;
+use Symfony\Component\Yaml\Schema\FileUri;
 use Symfony\Component\Yaml\Schema\SchemaResolverInterface;
 use Symfony\Component\Yaml\Schema\SchemaValidator;
 use Symfony\Component\Yaml\Schema\SchemaValidatorInterface;
@@ -121,7 +123,9 @@ class LintCommand extends Command
                 {$schemaHelp}
 
                   <info># yaml-language-server: \$schema=schema.json</info>
-                  <info># \$schema=schema.json</info>
+                  <info># \$schema: schema.json</info>
+
+                Use <info>none</info> as the location to skip this validation for the file.
 
                 The <info>--check-schema</info> option makes this validation mandatory: it fails
                 when a schema cannot be loaded.
@@ -217,13 +221,23 @@ class LintCommand extends Command
 
         $schema = $this->schema ?? $this->schemaResolver->resolve($content, $file);
         // A document without content, such as a file with only comments, has nothing to validate.
-        if (!$schema || null === $data) {
+        // A document can opt out with "$schema: none", unless the --schema option forces a schema for all files.
+        if (!$schema || null === $data || (null === $this->schema && SchemaResolverInterface::NONE === $schema)) {
             return ['file' => $file, 'valid' => true, 'schema' => null];
         }
 
         // Unless the validation is required, a schema that is not a local file is skipped, for example a generated one that does not exist yet.
-        if (!$this->requireSchema && !is_file($schema)) {
+        if (!$this->requireSchema && !self::isLocalFile($schema)) {
             return ['file' => $file, 'valid' => true, 'schema' => null, 'unavailableSchema' => $schema];
+        }
+
+        // Unquoted dates are validated as strings, as JSON Schema tools such as yaml-language-server read them.
+        // The parse above still reports an invalid date, such as 2024-50-50, as a syntax error.
+        try {
+            $data = $this->getParser()->parse($content, Yaml::PARSE_CONSTANT | $flags | Yaml::PARSE_OBJECT_FOR_MAP | Yaml::PARSE_DATETIME_AS_STRING);
+        } catch (ParseException $e) {
+            // Keys that only differ as a date and a string, such as 2026-06-15 and "2026-06-15", become duplicates.
+            return ['file' => $file, 'line' => $e->getParsedLine(), 'valid' => false, 'message' => $e->getMessage()];
         }
 
         try {
@@ -246,6 +260,23 @@ class LintCommand extends Command
         return ['file' => $file, 'valid' => true, 'schema' => $schema];
     }
 
+    /**
+     * Tells whether the schema location, a path or a URI as described by SchemaResolverInterface::resolve(), is a local file.
+     */
+    private static function isLocalFile(string $schema): bool
+    {
+        if (str_starts_with($schema, 'http://') || str_starts_with($schema, 'https://')) {
+            return false;
+        }
+
+        if (str_starts_with($schema, 'file:') && null === $schema = FileUri::toPath($schema)) {
+            return false;
+        }
+
+        // Unlike is_file(), realpath() does not go through stream wrappers, which warn on an unknown scheme and connect on ftp://.
+        return !str_contains($schema, "\0") && false !== ($path = realpath($schema)) && is_file($path);
+    }
+
     private function schemaComment(array $info): string
     {
         if (!$this->displayCorrectFiles || !\array_key_exists('schema', $info)) {
@@ -253,8 +284,8 @@ class LintCommand extends Command
         }
 
         return match (true) {
-            null !== $info['schema'] => \sprintf(' (validated against %s)', $this->relativizeSchema($info['schema'])),
-            isset($info['unavailableSchema']) => \sprintf(' (schema %s not available)', $this->relativizeSchema($info['unavailableSchema'])),
+            null !== $info['schema'] => \sprintf(' (validated against %s)', OutputFormatter::escape($this->relativizeSchema($info['schema']))),
+            isset($info['unavailableSchema']) => \sprintf(' (schema %s not available)', OutputFormatter::escape($this->relativizeSchema($info['unavailableSchema']))),
             default => ' (no schema)',
         };
     }
@@ -314,11 +345,11 @@ class LintCommand extends Command
 
         foreach ($filesInfo as $info) {
             if ($info['valid'] && $this->displayCorrectFiles) {
-                $io->comment('<info>OK</info>'.($info['file'] ? \sprintf(' in %s', $info['file']) : '').$this->schemaComment($info));
+                $io->comment('<info>OK</info>'.($info['file'] ? \sprintf(' in %s', OutputFormatter::escape($info['file'])) : '').$this->schemaComment($info));
             } elseif (!$info['valid']) {
                 ++$erroredFiles;
-                $io->text('<error> ERROR </error>'.($info['file'] ? \sprintf(' in %s', $info['file']) : '').$this->schemaComment($info));
-                $io->text(\sprintf('<error> >> %s</error>', $info['message']));
+                $io->text('<error> ERROR </error>'.($info['file'] ? \sprintf(' in %s', OutputFormatter::escape($info['file'])) : '').$this->schemaComment($info));
+                $io->text(\sprintf('<error> >> %s</error>', OutputFormatter::escape($info['message'])));
 
                 if (str_contains($info['message'], 'PARSE_CUSTOM_TAGS')) {
                     $suggestTagOption = true;
@@ -355,7 +386,7 @@ class LintCommand extends Command
             }
         });
 
-        $io->writeln(json_encode($filesInfo, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES));
+        $io->writeln(json_encode($filesInfo, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_INVALID_UTF8_SUBSTITUTE), OutputInterface::OUTPUT_RAW);
 
         return min($errors, 1);
     }

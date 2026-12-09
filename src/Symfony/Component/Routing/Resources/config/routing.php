@@ -123,6 +123,7 @@ return static function (ContainerConfigurator $container) {
                 service('routing.resolver'),
                 [], // Default options
                 [], // Default requirements
+                [], // Processors
             ])
 
         ->set('router.default', Router::class)
@@ -202,6 +203,7 @@ return static function (ContainerConfigurator $container) {
 
         ->set(RedirectController::class)
             ->public()
+            ->share(false)
             ->args([
                 service('router'),
                 inline_service('int')

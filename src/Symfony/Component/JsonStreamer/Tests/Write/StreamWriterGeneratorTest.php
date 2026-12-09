@@ -28,6 +28,8 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\ClassicDummy;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithArray;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDateTimes;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDollarNamedProperties;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDoublingGenerics;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithGrowingGenerics;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithList;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithMixedNullableProperties;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithNameAttributes;
@@ -43,6 +45,7 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithValueTransforme
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummy;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyDict;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyList;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyWithCollections;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Transformer\BooleanToStringValueTransformer;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Transformer\DoubleIntAndCastToStringValueTransformer;
 use Symfony\Component\JsonStreamer\Tests\ServiceContainer;
@@ -61,7 +64,7 @@ class StreamWriterGeneratorTest extends TestCase
     {
         parent::setUp();
 
-        $this->streamWritersDir = \sprintf('%s/symfony_json_streamer_test/stream_writer', sys_get_temp_dir());
+        $this->streamWritersDir = sys_get_temp_dir().'/sf_json-streamer_'.hash('xxh32', __FILE__).'/stream_writer';
 
         if (is_dir($this->streamWritersDir)) {
             array_map('unlink', glob($this->streamWritersDir.'/*'));
@@ -128,11 +131,16 @@ class StreamWriterGeneratorTest extends TestCase
         yield ['double_nested_array', Type::list(Type::object(DummyWithNestedArray::class))];
 
         yield ['dict', Type::dict()];
+        yield ['scalar_dict', Type::dict(Type::int())];
+        yield ['scalar_dict_list', Type::list(Type::dict(Type::int()))];
+        yield ['scalar_dict_array', Type::array(Type::dict(Type::int()))];
         yield ['object_dict', Type::dict(Type::object(DummyWithNameAttributes::class))];
         yield ['nullable_object_dict', Type::nullable(Type::dict(Type::object(DummyWithNameAttributes::class)))];
 
         yield ['iterable', Type::iterable()];
         yield ['object_iterable', Type::iterable(Type::object(ClassicDummy::class))];
+        yield ['object_int_keyed_array', Type::array(Type::object(ClassicDummy::class), Type::int())];
+        yield ['object_int_keyed_array_or_dict', Type::union(Type::array(Type::object(ClassicDummy::class), Type::int()), Type::dict(Type::object(ClassicDummy::class)))];
 
         yield ['object', Type::object(DummyWithNameAttributes::class)];
         yield ['nullable_object', Type::nullable(Type::object(DummyWithNameAttributes::class))];
@@ -143,6 +151,7 @@ class StreamWriterGeneratorTest extends TestCase
         yield ['self_referencing_object', Type::object(SelfReferencingDummy::class)];
         yield ['self_referencing_object_list', Type::object(SelfReferencingDummyList::class)];
         yield ['self_referencing_object_dict', Type::object(SelfReferencingDummyDict::class)];
+        yield ['self_referencing_object_with_collections', Type::object(SelfReferencingDummyWithCollections::class)];
         yield ['object_with_dollar_named_properties', Type::object(DummyWithDollarNamedProperties::class)];
         yield ['object_with_synthetic_properties', Type::object(DummyWithSyntheticProperties::class), new SyntheticPropertyMetadataLoader()];
 
@@ -169,6 +178,26 @@ class StreamWriterGeneratorTest extends TestCase
         $this->expectExceptionMessage(\sprintf('"%s" type is not supported.', DummyEnum::class));
 
         $generator->generate(Type::enum(DummyEnum::class));
+    }
+
+    public function testDoNotSupportGrowingGenericTypes()
+    {
+        $generator = new StreamWriterGenerator(new GenericTypePropertyMetadataLoader(new PropertyMetadataLoader(TypeResolver::create()), new TypeContextFactory(new StringTypeResolver())), new ServiceContainer(), $this->streamWritersDir);
+
+        $this->expectException(UnsupportedException::class);
+        $this->expectExceptionMessage(\sprintf('"%s" contains itself with generic types that keep growing, which is not supported.', DummyWithGrowingGenerics::class));
+
+        $generator->generate(Type::generic(Type::object(DummyWithGrowingGenerics::class), Type::int()));
+    }
+
+    public function testDoNotSupportDoublingGenericTypes()
+    {
+        $generator = new StreamWriterGenerator(new GenericTypePropertyMetadataLoader(new PropertyMetadataLoader(TypeResolver::create()), new TypeContextFactory(new StringTypeResolver())), new ServiceContainer(), $this->streamWritersDir);
+
+        $this->expectException(UnsupportedException::class);
+        $this->expectExceptionMessage(\sprintf('"%s" contains itself with generic types that keep growing, which is not supported.', DummyWithDoublingGenerics::class));
+
+        $generator->generate(Type::generic(Type::object(DummyWithDoublingGenerics::class), Type::int()));
     }
 
     public function testThrowWhenStreamedNameCannotBeEncoded()
@@ -308,6 +337,7 @@ class StreamWriterGeneratorTest extends TestCase
         yield 'dot' => ['json.stream'];
         yield 'null byte' => ["json\0evil"];
         yield 'newline' => ["json\nld"];
+        yield 'trailing newline' => ["jsonld\n"];
         yield 'non-ascii' => ['jsonld✓'];
         yield 'array' => [['a']];
         yield 'true' => [true];

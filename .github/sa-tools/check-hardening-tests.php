@@ -161,10 +161,10 @@ function nextString(array $tokens, int $from): ?string
     return null;
 }
 
-// A property (incl. constructor-promoted) typed exactly "string" or "?string".
+// A property (incl. constructor-promoted) typed "string", "?string" or a union type that includes "string".
 function hasStringProperty(string $source): bool
 {
-    return 1 === preg_match('/(?:private|protected|public)(?:\s+readonly)?\s+\?\s*string\s+\$/', $source);
+    return preg_match('/(?:private|protected|public)(?:\s+readonly)?\s+(?:\?\s*)?(?:[\w\\\\]+\|)*string(?:\|[\w\\\\]+)*\s+\$/', $source);
 }
 
 function nearestComposerDir(string $path): ?string

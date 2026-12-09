@@ -65,6 +65,13 @@ abstract class AbstractPreAuthenticatedAuthenticator implements InteractiveAuthe
             $this->logger?->debug('Skipping pre-authenticated authenticator as a BadCredentialsException is thrown.', ['exception' => $e, 'authenticator' => static::class]);
             $reasons?->add($e->getMessage());
 
+            // lazy firewalls call this method before loading the token from the session, so ask to be called again after that
+            if ($request->hasPreviousSession() && !$request->attributes->has('_pre_authenticated_username') && !$request->attributes->has('_pre_authenticated_deferred')) {
+                $request->attributes->set('_pre_authenticated_deferred', true);
+
+                return null;
+            }
+
             return false;
         }
 

@@ -34,6 +34,41 @@ class LexerTest extends TestCase
         $this->assertEquals(new TokenStream($tokens, $expression), $this->lexer->tokenize($expression));
     }
 
+    #[DataProvider('getQuotedWhitespaceData')]
+    public function testTokenizeQuotedWhitespace(string $expression, string $value)
+    {
+        $stream = $this->lexer->tokenize($expression);
+
+        $this->assertEquals(new Token(Token::STRING_TYPE, $value, 1), $stream->current);
+        $stream->next();
+        $this->assertTrue($stream->isEOF());
+    }
+
+    public static function getQuotedWhitespaceData(): iterable
+    {
+        yield ["\"a\tb\"", "a\tb"];
+        yield ["'a\nb'", "a\nb"];
+        yield ["\"a\r\nb\"", "a\r\nb"];
+        yield ["'a\vb'", "a\vb"];
+        yield ["\"a\fb\"", "a\fb"];
+        yield ['"a\nb"', "a\nb"];
+        yield ["\"a\\\"\tb\"", "a\"\tb"];
+    }
+
+    public function testTokenizeMultipleStringsWithWhitespace()
+    {
+        $expression = "'a\nb' ~\t\"c\td\"";
+
+        $tokens = [
+            new Token(Token::STRING_TYPE, "a\nb", 1),
+            new Token(Token::OPERATOR_TYPE, '~', 7),
+            new Token(Token::STRING_TYPE, "c\td", 9),
+            new Token(Token::EOF_TYPE, null, \strlen($expression) + 1),
+        ];
+
+        $this->assertEquals(new TokenStream($tokens, str_replace(["\n", "\t"], ' ', $expression)), $this->lexer->tokenize($expression));
+    }
+
     public function testTokenizeMultilineComment()
     {
         $expression = <<<EXPRESSION
@@ -74,6 +109,22 @@ class LexerTest extends TestCase
         $this->expectExceptionMessage('Unclosed "(" around position 7 for expression `service(unclosed.expression.dummyMethod()`.');
         $expression = 'service(unclosed.expression.dummyMethod()';
         $this->lexer->tokenize($expression);
+    }
+
+    #[DataProvider('getUnclosedComments')]
+    public function testTokenizeThrowsErrorOnUnclosedComment($expression, $position)
+    {
+        $this->expectException(SyntaxError::class);
+        $this->expectExceptionMessage(\sprintf('Unclosed comment around position %d for expression `', $position));
+
+        $this->lexer->tokenize($expression);
+    }
+
+    public static function getUnclosedComments()
+    {
+        yield ['1 /* 2 * 3', 2];
+        yield ['1 /* 2 */ + 3 /* 4', 14];
+        yield [str_repeat('/* ', 10000), 0];
     }
 
     public function testTokenizeOnNotOpenedBracket()

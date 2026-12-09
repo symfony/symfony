@@ -67,7 +67,7 @@ class ValidationBundle extends AbstractBundle
         $definition->rootNode()
             ->canBeDisabled()
             ->children()
-                ->booleanNode('enable_attributes')->defaultTrue()->end()
+                ->booleanNode('enable_attributes')->resolvesAtCompileTime()->defaultTrue()->end()
                 ->arrayNode('static_method')
                     ->acceptAndWrap(['string'])
                     ->defaultValue(['loadValidatorMetadata'])
@@ -80,6 +80,7 @@ class ValidationBundle extends AbstractBundle
                     ->addDefaultsIfNotSet()
                     ->children()
                         ->arrayNode('paths', 'path')
+                            ->resolvesAtCompileTime()
                             ->prototype('scalar')->end()
                         ->end()
                     ->end()
@@ -102,13 +103,16 @@ class ValidationBundle extends AbstractBundle
                     ->end()
                 ->end()
                 ->booleanNode('disable_translation')
+                    ->resolvesAtCompileTime()
                     ->defaultFalse()
                 ->end()
                 ->booleanNode('property_metadata_existence_check')
+                    ->resolvesAtCompileTime()
                     ->info('When enabled, validateProperty() and validatePropertyValue() throw an exception if no metadata is found for the given property.')
                     ->defaultFalse()
                 ->end()
                 ->arrayNode('auto_mapping')
+                    ->resolvesAtCompileTime()
                     ->info('A collection of namespaces for which auto-mapping will be enabled by default, or null to opt-in with the EnableAutoMapping constraint.')
                     ->example([
                         'App\\Entity\\' => [],
@@ -120,7 +124,7 @@ class ValidationBundle extends AbstractBundle
                         ->ifArray()
                         ->then(static function ($values) {
                             foreach ($values as $k => $v) {
-                                if (isset($v['service'])) {
+                                if (isset($v['service']) || isset($v['services'])) {
                                     continue;
                                 }
 
@@ -144,6 +148,7 @@ class ValidationBundle extends AbstractBundle
                         })
                     ->end()
                     ->arrayPrototype()
+                        ->acceptAndWrap(['array'], 'services')
                         ->children()
                             ->arrayNode('services', 'service')
                                 ->prototype('scalar')->end()
@@ -192,10 +197,7 @@ class ValidationBundle extends AbstractBundle
         }
 
         $configurator->import('Resources/config/validator.php');
-
-        if ($container->getParameter('kernel.debug')) {
-            $configurator->import('Resources/config/validator_debug.php');
-        }
+        $configurator->import('Resources/config/validator_debug.php');
 
         $validatorBuilder = $container->getDefinition('validator.builder');
 

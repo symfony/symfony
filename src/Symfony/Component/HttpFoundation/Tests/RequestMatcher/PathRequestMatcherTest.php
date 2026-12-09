@@ -13,6 +13,7 @@ namespace Symfony\Component\HttpFoundation\Tests\RequestMatcher;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestMatcher\PathRequestMatcher;
 
@@ -58,5 +59,40 @@ class PathRequestMatcherTest extends TestCase
         $this->assertTrue((new PathRequestMatcher('^.*$'))->matches($request));
         $this->assertTrue((new PathRequestMatcher('^/.*$'))->matches($request));
         $this->assertTrue((new PathRequestMatcher('^/admin/.*$'))->matches($request));
+    }
+
+    public function testDoesNotMatchBeforeATrailingNewLine()
+    {
+        $matcher = new PathRequestMatcher('^/admin$');
+        $this->assertTrue($matcher->matches(Request::create('/admin')));
+        $this->assertFalse($matcher->matches(Request::create('/admin%0A')));
+
+        $matcher = new PathRequestMatcher('^/(?!admin$)');
+        $this->assertFalse($matcher->matches(Request::create('/admin')));
+        $this->assertTrue($matcher->matches(Request::create('/admin%0A')));
+    }
+
+    public function testPcreErrorIsNotReadAsNoMatch()
+    {
+        $matcher = new PathRequestMatcher('^/reports/\d+/\w+(-\w+)*$');
+        $request = Request::create('/reports/42/q3'.str_repeat('-a', 200));
+
+        $this->assertTrue($matcher->matches($request));
+
+        $backtrackLimit = ini_set('pcre.backtrack_limit', '100');
+
+        try {
+            $this->expectException(BadRequestException::class);
+            $this->expectExceptionMessage('Cannot match the path of the request against "^/reports/\d+/\w+(-\w+)*$": ');
+
+            $matcher->matches($request);
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+        }
+    }
+
+    public function testInvalidPatternDoesNotMatch()
+    {
+        $this->assertFalse(@(new PathRequestMatcher('^/admin('))->matches(Request::create('/admin')));
     }
 }

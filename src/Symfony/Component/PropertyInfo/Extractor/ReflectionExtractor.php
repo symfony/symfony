@@ -304,7 +304,8 @@ class ReflectionExtractor implements PropertyListExtractorInterface, PropertyNam
             return true;
         }
 
-        return null !== $this->getReadInfo($class, $property, $context);
+        return null !== ($readInfo = $this->getReadInfo($class, $property, $context))
+            && (PropertyReadInfo::TYPE_PROPERTY !== $readInfo->getType() || PropertyReadInfo::VISIBILITY_PUBLIC === $readInfo->getVisibility());
     }
 
     public function isWritable(string $class, string $property, array $context = []): ?bool
@@ -439,7 +440,7 @@ class ReflectionExtractor implements PropertyListExtractorInterface, PropertyNam
             $adderAccessName = $adderMethod?->name;
             $removerAccessName = $removerMethod?->name;
 
-            if (null !== $adderMethod && null !== $removerMethod) {
+            if (null !== $adderMethod && null !== $removerMethod && !$this->isSingularWithExactMutator($reflClass, $camelized)) {
                 $mutator = new PropertyWriteInfo(PropertyWriteInfo::TYPE_ADDER_AND_REMOVER);
                 $mutator->setAdderInfo(new PropertyWriteInfo(PropertyWriteInfo::TYPE_METHOD, $adderAccessName, $this->getWriteVisibilityForMethod($adderMethod), $adderMethod->isStatic()));
                 $mutator->setRemoverInfo(new PropertyWriteInfo(PropertyWriteInfo::TYPE_METHOD, $removerAccessName, $this->getWriteVisibilityForMethod($removerMethod), $removerMethod->isStatic()));
@@ -513,12 +514,13 @@ class ReflectionExtractor implements PropertyListExtractorInterface, PropertyNam
 
         if ($reflClass->hasProperty($property) && ($reflClass->getProperty($property)->getModifiers() & $this->propertyReflectionFlags)) {
             $reflProperty = $reflClass->getProperty($property);
-            if (!$reflProperty->isReadOnly()) {
+            if ($reflProperty->isReadOnly()) {
+                $errors[] = [\sprintf('The property "%s" in class "%s" is a promoted readonly property.', $property, $reflClass->getName())];
+                $allowMagicSet = $allowMagicCall = false;
+            } elseif ($reflProperty->isPublic() || !$allowMagicSet || null === $this->getAccessibleMethod($reflClass, '__set', 2)[0]) {
+                // PHP calls __set() for non-public properties, but never for public properties, even with private(set) or protected(set)
                 return new PropertyWriteInfo(PropertyWriteInfo::TYPE_PROPERTY, $property, $this->getWriteVisibilityForProperty($reflProperty), $reflProperty->isStatic(), $this->propertyHasHook($reflProperty, 'set'));
             }
-
-            $errors[] = [\sprintf('The property "%s" in class "%s" is a promoted readonly property.', $property, $reflClass->getName())];
-            $allowMagicSet = $allowMagicCall = false;
         }
 
         if ($allowMagicSet) {
@@ -662,6 +664,8 @@ class ReflectionExtractor implements PropertyListExtractorInterface, PropertyNam
                 if ($reflectionProperty->isVirtual() && !$reflectionProperty->hasHook(\PropertyHookType::Set)) {
                     return false;
                 }
+            } elseif ($reflectionProperty->isVirtual() && !$reflectionProperty->hasHook(\PropertyHookType::Get)) {
+                return false;
             }
 
             return (bool) ($reflectionProperty->getModifiers() & $this->propertyReflectionFlags);
@@ -917,6 +921,10 @@ class ReflectionExtractor implements PropertyListExtractorInterface, PropertyNam
 
     private function getReadVisibilityForProperty(\ReflectionProperty $reflectionProperty): string
     {
+        if ($reflectionProperty->isVirtual() && !$reflectionProperty->hasHook(\PropertyHookType::Get)) {
+            return PropertyReadInfo::VISIBILITY_PRIVATE;
+        }
+
         if ($reflectionProperty->isPrivate()) {
             return PropertyReadInfo::VISIBILITY_PRIVATE;
         }
@@ -1145,12 +1153,15 @@ class ReflectionExtractor implements PropertyListExtractorInterface, PropertyNam
             }
         }
 
-        if ($hasProperty && (($r = $reflClass->getProperty($property))->getModifiers() & $this->propertyReflectionFlags)) {
+        $magicGet = $allowMagicGet && $reflClass->hasMethod('__get') && ($reflClass->getMethod('__get')->getModifiers() & $this->methodReflectionFlags) ? $reflClass->getMethod('__get') : null;
+
+        // PHP calls __get() for non-public properties
+        if ($hasProperty && (($r = $reflClass->getProperty($property))->getModifiers() & $this->propertyReflectionFlags) && (null === $magicGet || $r->isPublic())) {
             return new PropertyReadInfo(PropertyReadInfo::TYPE_PROPERTY, $property, $this->getReadVisibilityForProperty($r), $r->isStatic(), true, $this->propertyHasHook($r, 'get'), $this->propertyIsVirtual($r));
         }
 
-        if ($allowMagicGet && $reflClass->hasMethod('__get') && (($r = $reflClass->getMethod('__get'))->getModifiers() & $this->methodReflectionFlags)) {
-            return new PropertyReadInfo(PropertyReadInfo::TYPE_PROPERTY, $property, PropertyReadInfo::VISIBILITY_PUBLIC, false, $r->returnsReference(), false, false);
+        if (null !== $magicGet) {
+            return new PropertyReadInfo(PropertyReadInfo::TYPE_PROPERTY, $property, PropertyReadInfo::VISIBILITY_PUBLIC, false, $magicGet->returnsReference(), false, false);
         }
 
         if ($allowMagicCall && $reflClass->hasMethod('__call') && ($reflClass->getMethod('__call')->getModifiers() & $this->methodReflectionFlags)) {
@@ -1162,5 +1173,35 @@ class ReflectionExtractor implements PropertyListExtractorInterface, PropertyNam
         }
 
         return null;
+    }
+
+    private function isSingularWithExactMutator(\ReflectionClass $reflClass, string $camelized): bool
+    {
+        foreach ($this->mutatorPrefixes as $mutatorPrefix) {
+            if (\in_array($mutatorPrefix, $this->arrayMutatorPrefixes, true)) {
+                continue;
+            }
+
+            [$method] = $this->getAccessibleMethod($reflClass, $mutatorPrefix.$camelized, 1);
+            if (null === $method) {
+                continue;
+            }
+
+            return $this->hasDistinctPluralProperty($reflClass, $camelized);
+        }
+
+        return false;
+    }
+
+    private function hasDistinctPluralProperty(\ReflectionClass $reflClass, string $camelized): bool
+    {
+        foreach ($reflClass->getProperties() as $reflectionProperty) {
+            $name = $this->camelize($reflectionProperty->name);
+            if ($name !== $camelized && \in_array($camelized, $this->inflector->singularize($name), true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

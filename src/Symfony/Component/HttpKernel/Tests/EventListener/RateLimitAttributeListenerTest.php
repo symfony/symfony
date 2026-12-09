@@ -446,6 +446,16 @@ class RateLimitAttributeListenerTest extends TestCase
         }
     }
 
+    public function testAttributeExtendingRateLimitIsAppliedThroughARealKernel()
+    {
+        $kernel = $this->makeRealKernel(['policy' => 'fixed_window', 'limit' => 5, 'interval' => '1 minute']);
+
+        $response = $this->handleThrough($kernel, new ExtendedRateLimitController());
+
+        $this->assertSame('5', $response->headers->get('X-RateLimit-Limit'));
+        $this->assertSame('4', $response->headers->get('X-RateLimit-Remaining'));
+    }
+
     #[DataProvider('policyProvider')]
     public function testSharedCacheDoesNotServeOneClientsQuotaToAnother(array $config)
     {
@@ -685,6 +695,50 @@ class RateLimitAttributeListenerTest extends TestCase
         $this->assertSame(['1.2.3.4~/login'], array_unique($keys));
     }
 
+    #[DataProvider('provideDefaultKeyPathCases')]
+    public function testDefaultKeyNormalizesThePercentEncoding(string $path, string $expectedKey)
+    {
+        $listener = $this->makeListenerCapturingKey($usedKey);
+        $listener->onKernelControllerAttribute($this->makeEvent(new RateLimit('api'), Request::create($path, 'POST', [], [], [], ['REMOTE_ADDR' => '1.2.3.4'])));
+
+        $this->assertSame($expectedKey, $usedKey);
+    }
+
+    public static function provideDefaultKeyPathCases(): iterable
+    {
+        yield 'plain' => ['/login', '1.2.3.4~/login'];
+        yield 'encoded letter' => ['/l%6Fgin', '1.2.3.4~/login'];
+        yield 'lowercase hex' => ['/l%6fgin', '1.2.3.4~/login'];
+        yield 'fully encoded' => ['/%6C%6F%67%69%6E', '1.2.3.4~/login'];
+        yield 'encoded slash' => ['/users/a%2fb', '1.2.3.4~/users/a/b'];
+        yield 'space and control characters' => ['/users/a%20b%0A%00', '1.2.3.4~/users/a%20b%0A%00'];
+        yield 'invalid UTF-8' => ['/users/%ff', '1.2.3.4~/users/%FF'];
+        yield 'raw invalid UTF-8' => ["/users/\xff", '1.2.3.4~/users/%FF'];
+        yield 'UTF-8' => ['/caf%c3%a9', '1.2.3.4~/caf%C3%A9'];
+        yield 'raw UTF-8' => ["/caf\xc3\xa9", '1.2.3.4~/caf%C3%A9'];
+        yield 'plus is not a space' => ['/users/a+b', '1.2.3.4~/users/a%2Bb'];
+        yield 'decoded only once' => ['/l%256Fgin', '1.2.3.4~/l%256Fgin'];
+    }
+
+    #[DataProvider('provideDefaultKeyClientIpCases')]
+    public function testDefaultKeyLimitsIpv6ClientsByTheirNetwork(string $ip, string $expectedKey)
+    {
+        $listener = $this->makeListenerCapturingKey($usedKey);
+        $listener->onKernelControllerAttribute($this->makeEvent(new RateLimit('api'), Request::create('/login', 'GET', [], [], [], ['REMOTE_ADDR' => $ip])));
+
+        $this->assertSame($expectedKey, $usedKey);
+    }
+
+    public static function provideDefaultKeyClientIpCases(): iterable
+    {
+        yield 'IPv4' => ['192.0.2.1', '192.0.2.1~/login'];
+        yield 'IPv6' => ['2001:db8:1:2::1', '2001:db8:1:2::~/login'];
+        yield 'IPv6 in the same /64' => ['2001:db8:1:2:ffff:ffff:ffff:ffff', '2001:db8:1:2::~/login'];
+        yield 'IPv6 in another /64' => ['2001:db8:1:3::1', '2001:db8:1:3::~/login'];
+        yield 'IPv4-mapped IPv6' => ['::ffff:192.0.2.1', '::ffff:192.0.2.1~/login'];
+        yield 'not an IP' => ['unix:', 'unix:~/login'];
+    }
+
     public function testExpressionKey()
     {
         $listener = $this->makeListenerCapturingKey($usedKey);
@@ -722,6 +776,17 @@ class RateLimitAttributeListenerTest extends TestCase
         ));
     }
 
+    public function testNonStringKeyErrorNamesTheExtendingAttribute()
+    {
+        $this->expectException(\TypeError::class);
+        $this->expectExceptionMessageIs('The value of the "$key" option of the "Symfony\\Component\\HttpKernel\\Tests\\EventListener\\RateLimitExposingHeaders" attribute must evaluate to a string, "int" given.');
+
+        $this->makeListener()->onKernelControllerAttribute($this->makeEvent(
+            new RateLimitExposingHeaders('api', static fn () => 42),
+            Request::create('/'),
+        ));
+    }
+
     #[DataProvider('provideKeysWithPlaceholders')]
     public function testKeyPlaceholdersAreReplacedByRequestAttributes(string $key, string $expectedKey)
     {
@@ -750,6 +815,18 @@ class RateLimitAttributeListenerTest extends TestCase
         yield 'stringable attribute' => ['ticket-sale-{city}', 'ticket-sale-amsterdam'];
         yield 'several placeholders' => ['{conference}-{year}', 'symfonycon-2026'];
         yield 'braces around no name' => ['ticket-sale-{}-{ conference }-{conference', 'ticket-sale-{}-{ conference }-{conference'];
+    }
+
+    public function testKeyPlaceholdersAreCastLikeTheControllerArgument()
+    {
+        $listener = $this->makeListenerCapturingKey($usedKey);
+        $request = Request::create('/');
+        $request->attributes->set('id', '07');
+        $event = new ControllerAttributeEvent(new RateLimit('api', key: 'user-{id}'), new ControllerEvent($this->createStub(HttpKernelInterface::class), static fn (int $id) => null, $request, null));
+
+        $listener->onKernelControllerAttribute($event);
+
+        $this->assertSame('user-7', $usedKey);
     }
 
     public function testMissingRequestAttributeThrows()
@@ -1009,6 +1086,17 @@ class RateLimitAttributeListenerTest extends TestCase
         ));
     }
 
+    public function testNonBooleanIfErrorNamesTheExtendingAttribute()
+    {
+        $this->expectException(\TypeError::class);
+        $this->expectExceptionMessageIs('The value of the "$if" option of the "Symfony\\Component\\HttpKernel\\Tests\\EventListener\\RateLimitExposingHeaders" attribute must evaluate to a boolean, "int" given.');
+
+        $this->makeListener()->onKernelControllerAttribute($this->makeEvent(
+            new RateLimitExposingHeaders('api', null, static fn () => 42),
+            Request::create('/'),
+        ));
+    }
+
     #[DataProvider('provideConditionsReadingArguments')]
     public function testConditionReadingArgumentsIsConsumedOnceTheArgumentsAreResolved(Expression|\Closure $if)
     {
@@ -1080,6 +1168,24 @@ class RateLimitAttributeListenerTest extends TestCase
 class RateLimitedController
 {
     #[RateLimit('api', exposeHeaders: true)]
+    public function __invoke(): Response
+    {
+        return new Response('ok');
+    }
+}
+
+#[\Attribute(\Attribute::TARGET_METHOD)]
+class RateLimitExposingHeaders extends RateLimit
+{
+    public function __construct(string $limiter, string|Expression|\Closure|null $key = null, bool|Expression|\Closure $if = true)
+    {
+        parent::__construct($limiter, $key, 1, [], true, $if);
+    }
+}
+
+class ExtendedRateLimitController
+{
+    #[RateLimitExposingHeaders('api')]
     public function __invoke(): Response
     {
         return new Response('ok');

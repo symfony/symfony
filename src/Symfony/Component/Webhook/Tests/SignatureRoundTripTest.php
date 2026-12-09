@@ -48,6 +48,19 @@ class SignatureRoundTripTest extends TestCase
         $this->assertSame(42, $parsed->getPayload()['amount']);
     }
 
+    #[TestWith(['legacy'])]
+    #[TestWith(['standard'])]
+    #[TestWith(['transitional'])]
+    public function testARequestKeepsTheEventNameWhenThePayloadHasATypeKey(string $format)
+    {
+        $format = SignatureFormat::from($format);
+        $event = new RemoteEvent('customer.updated', 'event-id', ['name' => 'Alice', 'type' => 'invoice.paid']);
+
+        $parsed = $this->parse($this->send($event, $format, self::SENT_AT), $format, self::SENT_AT);
+
+        $this->assertSame('customer.updated', $parsed->getName());
+    }
+
     #[TestWith(['standard'])]
     #[TestWith(['transitional'])]
     public function testAReplayIsRejected(string $format)

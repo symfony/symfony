@@ -13,9 +13,12 @@ namespace Symfony\Component\Serializer\Tests\CacheWarmer;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\NullAdapter;
 use Symfony\Component\Cache\Adapter\PhpArrayAdapter;
+use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Serializer\CacheWarmer\SerializerCacheWarmer;
+use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Serializer\Mapping\Loader\LoaderChain;
 use Symfony\Component\Serializer\Mapping\Loader\XmlFileLoader;
 use Symfony\Component\Serializer\Mapping\Loader\YamlFileLoader;
@@ -42,7 +45,7 @@ class SerializerCacheWarmerTest extends TestCase
     #[DataProvider('loaderProvider')]
     public function testWarmUp(array $loaders)
     {
-        $file = sys_get_temp_dir().'/cache-serializer.php';
+        $file = sys_get_temp_dir().'/sf_serializer_'.hash('xxh32', __FILE__).'/cache-serializer.php';
         @unlink($file);
 
         $warmer = new SerializerCacheWarmer($loaders, $file);
@@ -59,10 +62,11 @@ class SerializerCacheWarmerTest extends TestCase
     #[DataProvider('loaderProvider')]
     public function testWarmUpAbsoluteFilePath(array $loaders)
     {
-        $file = sys_get_temp_dir().'/0/cache-serializer.php';
+        $tmpDir = sys_get_temp_dir().'/sf_serializer_'.hash('xxh32', __FILE__);
+        $file = $tmpDir.'/0/cache-serializer.php';
         @unlink($file);
 
-        $cacheDir = sys_get_temp_dir().'/1';
+        $cacheDir = $tmpDir.'/1';
 
         $warmer = new SerializerCacheWarmer($loaders, $file);
         $warmer->warmUp($cacheDir, $cacheDir);
@@ -79,7 +83,7 @@ class SerializerCacheWarmerTest extends TestCase
     #[DataProvider('loaderProvider')]
     public function testWarmUpWithoutBuildDir(array $loaders)
     {
-        $file = sys_get_temp_dir().'/cache-serializer.php';
+        $file = sys_get_temp_dir().'/sf_serializer_'.hash('xxh32', __FILE__).'/cache-serializer.php';
         @unlink($file);
 
         $warmer = new SerializerCacheWarmer($loaders, $file);
@@ -115,13 +119,44 @@ class SerializerCacheWarmerTest extends TestCase
 
     public function testWarmUpWithoutLoader()
     {
-        $file = sys_get_temp_dir().'/cache-serializer-without-loader.php';
+        $file = sys_get_temp_dir().'/sf_serializer_'.hash('xxh32', __FILE__).'/cache-serializer-without-loader.php';
         @unlink($file);
 
         $warmer = new SerializerCacheWarmer([], $file);
         $warmer->warmUp(\dirname($file), \dirname($file));
 
         $this->assertFileExists($file);
+    }
+
+    public function testWarmUpFromClassProvider()
+    {
+        $file = tempnam(sys_get_temp_dir(), __FUNCTION__);
+        @unlink($file);
+
+        $warmer = new SerializerCacheWarmer([new AttributeLoader()], $file, [new \ArrayIterator([SerializerWarmupSubject::class])]);
+        $warmer->warmUp(\dirname($file), \dirname($file));
+
+        $item = $this->getArrayPool($file)->getItem(strtr(SerializerWarmupSubject::class, '\\', '_'));
+        $this->assertTrue($item->isHit());
+        $this->assertSame(['api'], $item->get()->getAttributesMetadata()['name']->getGroups());
+    }
+
+    public function testWarmUpRemovesFallbackCopies()
+    {
+        $file = tempnam(sys_get_temp_dir(), __FUNCTION__);
+        @unlink($file);
+
+        $fallback = new ArrayAdapter();
+        $key = strtr(SerializerWarmupSubject::class, '\\', '_');
+        $fallback->save($fallback->getItem($key)->set('stale'));
+        $fallback->save($fallback->getItem('other')->set('keep'));
+
+        $warmer = new SerializerCacheWarmer([new AttributeLoader()], $file, [new \ArrayIterator([SerializerWarmupSubject::class])], $fallback);
+        $warmer->warmUp(\dirname($file), \dirname($file));
+
+        $this->assertFalse($fallback->hasItem($key));
+        $this->assertSame('keep', $fallback->getItem('other')->get());
+        $this->assertTrue($this->getArrayPool($file)->getItem($key)->isHit());
     }
 
     /**
@@ -182,4 +217,10 @@ class SerializerCacheWarmerTest extends TestCase
             spl_autoload_unregister($classLoader);
         }
     }
+}
+
+class SerializerWarmupSubject
+{
+    #[Groups(['api'])]
+    public string $name;
 }

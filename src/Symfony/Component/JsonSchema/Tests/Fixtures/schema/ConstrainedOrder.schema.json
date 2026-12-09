@@ -18,6 +18,36 @@
                     "default": [],
                     "minItems": 1
                 },
+                "notesByLine": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "default": {},
+                    "minProperties": 1
+                },
+                "quantitiesBySize": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    },
+                    "default": {},
+                    "minProperties": 1,
+                    "maxProperties": 3
+                },
+                "sizesByLine": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string",
+                        "enum": [
+                            "small",
+                            "large"
+                        ]
+                    },
+                    "default": {},
+                    "minProperties": 1,
+                    "maxProperties": 2
+                },
                 "quantity": {
                     "type": "integer",
                     "default": 5,
@@ -41,11 +71,70 @@
                         "null"
                     ],
                     "format": "ipv6"
+                },
+                "couponCode": {
+                    "type": "string",
+                    "default": ""
+                },
+                "countryCode": {
+                    "type": "string",
+                    "default": ""
+                },
+                "email": {
+                    "type": "string",
+                    "default": ""
+                },
+                "noTldEmail": {
+                    "type": "string",
+                    "default": "",
+                    "format": "email"
+                },
+                "website": {
+                    "type": "string",
+                    "default": ""
+                },
+                "relativeWebsite": {
+                    "type": "string",
+                    "default": "",
+                    "format": "uri-reference"
+                },
+                "ip": {
+                    "type": "string",
+                    "default": ""
+                },
+                "uuid": {
+                    "type": "string",
+                    "default": ""
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "default": [],
+                    "uniqueItems": true
+                },
+                "termsAccepted": {
+                    "type": "boolean",
+                    "not": {
+                        "const": false
+                    }
+                },
+                "giftWrapped": {
+                    "type": [
+                        "boolean",
+                        "null"
+                    ],
+                    "not": {
+                        "const": false
+                    }
                 }
             },
             "required": [
                 "reference",
-                "lines"
+                "lines",
+                "notesByLine",
+                "termsAccepted"
             ]
         }
     }

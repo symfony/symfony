@@ -19,6 +19,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\DependencyInjection\ServicesResetter;
 
 class TestStatePassTest extends TestCase
 {
@@ -40,6 +41,33 @@ class TestStatePassTest extends TestCase
             'kept_and_cleared' => new Reference('kept_and_cleared', ContainerInterface::IGNORE_ON_UNINITIALIZED_REFERENCE),
         ]), $definition->getArgument(4));
         $this->assertSame(['cleared' => ['clear', 'prune'], 'kept_and_cleared' => ['clear']], $definition->getArgument(5));
+    }
+
+    public function testTheTestContainerKeepsTheStateBeforeTheOtherServicesAreReset()
+    {
+        $container = $this->createContainer();
+        $container->register('kept')->addTag('kernel.test_state', ['keep' => true]);
+        $container->register('services_resetter', ServicesResetter::class)
+            ->setArguments([new IteratorArgument(['kept' => new Reference('kept', ContainerInterface::IGNORE_ON_UNINITIALIZED_REFERENCE)]), ['kept' => [['reset', false, null]]]]);
+
+        (new TestStatePass())->process($container);
+
+        $resetter = $container->getDefinition('services_resetter');
+        $this->assertEquals(['test.service_container' => new Reference('test.service_container'), 'kept' => new Reference('kept', ContainerInterface::IGNORE_ON_UNINITIALIZED_REFERENCE)], $resetter->getArgument(0)->getValues());
+        $this->assertSame(['test.service_container', 'kept'], array_keys($resetter->getArgument(0)->getValues()));
+        $this->assertSame(['test.service_container' => [['keepStateBeforeReset', false, 'flag']], 'kept' => [['reset', false, null]]], $resetter->getArgument(1));
+    }
+
+    public function testTheResetterIsLeftAsIsWithoutServicesToKeep()
+    {
+        $container = $this->createContainer();
+        $container->register('cleared')->addTag('kernel.test_state', ['method' => 'clear']);
+        $container->register('services_resetter', ServicesResetter::class)
+            ->setArguments([new IteratorArgument([]), []]);
+
+        (new TestStatePass())->process($container);
+
+        $this->assertEquals([new IteratorArgument([]), []], $container->getDefinition('services_resetter')->getArguments());
     }
 
     public function testTagRequiresKeepOrMethod()

@@ -15,9 +15,11 @@ use Opis\JsonSchema\Errors\ErrorFormatter;
 use Opis\JsonSchema\Parsers\SchemaParser;
 use Opis\JsonSchema\Resolvers\SchemaResolver;
 use Opis\JsonSchema\SchemaLoader;
+use Opis\JsonSchema\Uri;
 use Opis\JsonSchema\Validator;
 use Symfony\Component\Yaml\Exception\LogicException;
 use Symfony\Component\Yaml\Exception\RuntimeException;
+use Symfony\Component\Yaml\Tag\TaggedValue;
 
 /**
  * Validates data, typically parsed from a YAML document, against a JSON Schema.
@@ -29,11 +31,6 @@ use Symfony\Component\Yaml\Exception\RuntimeException;
 final class SchemaValidator implements SchemaValidatorInterface
 {
     private ?Validator $validator = null;
-
-    /**
-     * @var array<string, string> Filesystem paths already registered on the validator, keyed by schema id
-     */
-    private array $registeredFiles = [];
 
     public function isSupported(): bool
     {
@@ -49,12 +46,14 @@ final class SchemaValidator implements SchemaValidatorInterface
             throw new LogicException('Validating against a JSON Schema requires the "opis/json-schema" package. Try running "composer require opis/json-schema".');
         }
 
-        if (str_contains($schema, '://') && !str_starts_with($schema, 'file://')) {
+        if (str_starts_with($schema, 'http://') || str_starts_with($schema, 'https://')) {
             throw new RuntimeException(\sprintf('Cannot validate against remote schema "%s": only local schema files are supported.', $schema));
         }
 
+        $data = self::normalizeValue($data);
+
         try {
-            $data = json_decode(json_encode($data, \JSON_THROW_ON_ERROR), flags: \JSON_THROW_ON_ERROR);
+            $data = json_decode(json_encode(self::toJsonData($data), \JSON_THROW_ON_ERROR), flags: \JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
             // A silent failure would validate null instead, and report the file as valid.
             throw new RuntimeException(\sprintf('Unable to convert the content to JSON before validating it against schema "%s": ', $schema).$e->getMessage(), 0, $e);
@@ -63,19 +62,12 @@ final class SchemaValidator implements SchemaValidatorInterface
         // Disable default value application: a linter validates the actual content and must
         // not inject (then check) schema defaults, which may be null on non-nullable nodes.
         // Keep validating after the first violation, so one run reports them all.
-        $validator = $this->validator ??= new Validator(new SchemaLoader(new SchemaParser([], ['allowDefaults' => false]), new SchemaResolver(), true), 100, false);
+        $validator = $this->validator ??= new Validator(new SchemaLoader(new SchemaParser([], ['allowDefaults' => false]), (new SchemaResolver())->registerProtocol('file', self::loadFile(...)), true), 100, false);
 
-        if (is_file($schema)) {
-            // Register the file so relative and internal "$ref" resolve against its location.
-            $path = realpath($schema) ?: $schema;
-            $id = self::toFileUri($path);
-
-            if (!isset($this->registeredFiles[$id])) {
-                $validator->resolver()->registerFile($id, $path);
-                $this->registeredFiles[$id] = $path;
-            }
-
-            $schema = $id;
+        // Unlike is_file(), realpath() does not go through stream wrappers.
+        if (!str_starts_with($schema, 'file:') && !str_contains($schema, "\0") && false !== $path = realpath($schema)) {
+            // A "file://" id makes relative "$ref" resolve against the location of the file.
+            $schema = FileUri::fromPath($path);
         }
 
         try {
@@ -107,14 +99,28 @@ final class SchemaValidator implements SchemaValidatorInterface
     }
 
     /**
-     * Builds a "file://" URI from a filesystem path, using forward slashes so Windows paths stay valid URIs.
+     * Replaces each tagged value with the value under its tag, as editors validate it.
      */
-    private static function toFileUri(string $path): string
+    private static function toJsonData(mixed $value): mixed
     {
-        $path = str_replace('\\', '/', $path);
+        return match (true) {
+            $value instanceof TaggedValue => self::toJsonData($value->getValue()),
+            $value instanceof \stdClass => (object) array_map(self::toJsonData(...), (array) $value),
+            \is_array($value) => array_map(self::toJsonData(...), $value),
+            default => $value,
+        };
+    }
 
-        // Windows paths ("C:/...") need an extra leading slash to form "file:///C:/...".
-        return 'file://'.(str_starts_with($path, '/') ? '' : '/').$path;
+    /**
+     * Returns the content of a local "file://" URI, the only kind of reference that is followed.
+     */
+    private static function loadFile(Uri $uri): ?string
+    {
+        if (null === $path = FileUri::toPath((string) $uri)) {
+            return null;
+        }
+
+        return is_file($path) && false !== ($content = file_get_contents($path)) ? $content : null;
     }
 
     /**
@@ -276,5 +282,20 @@ final class SchemaValidator implements SchemaValidatorInterface
     private static function isSequenceItem(string $line): bool
     {
         return (bool) preg_match('/^\s*-(?:\s|$)/', $line);
+    }
+
+    /**
+     * Replaces the values JSON cannot encode. An enum case without a value becomes "!php/enum Class::CASE", as in the schemas dumped by the Config component, and binary data becomes its base64 text.
+     */
+    private static function normalizeValue(mixed $value): mixed
+    {
+        return match (true) {
+            \is_array($value) => array_map(self::normalizeValue(...), $value),
+            $value instanceof \stdClass => (object) array_map(self::normalizeValue(...), (array) $value),
+            $value instanceof TaggedValue => new TaggedValue($value->getTag(), self::normalizeValue($value->getValue())),
+            $value instanceof \UnitEnum && !$value instanceof \BackedEnum => '!php/enum '.$value::class.'::'.$value->name,
+            \is_string($value) && !preg_match('//u', $value) => base64_encode($value),
+            default => $value,
+        };
     }
 }

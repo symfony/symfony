@@ -1,0 +1,7 @@
+msgid "foo"
+
+msgid "bar"
+msgid_plural "bars"
+
+msgid "baz"
+msgstr "qux"

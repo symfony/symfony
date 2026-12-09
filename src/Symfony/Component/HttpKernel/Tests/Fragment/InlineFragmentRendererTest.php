@@ -18,14 +18,20 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Controller\ArgumentResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolverInterface;
 use Symfony\Component\HttpKernel\Controller\ControllerReference;
+use Symfony\Component\HttpKernel\Controller\ControllerResolver;
 use Symfony\Component\HttpKernel\Controller\ControllerResolverInterface;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpKernel\EventListener\RouterListener;
 use Symfony\Component\HttpKernel\Fragment\InlineFragmentRenderer;
 use Symfony\Component\HttpKernel\HttpKernel;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\Routing\Matcher\UrlMatcherInterface;
+use Symfony\Component\Routing\RequestContext;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[Group('time-sensitive')]
@@ -69,7 +75,7 @@ class InlineFragmentRendererTest extends TestCase
         $expectedSubRequest->headers->set('x-forwarded-for', ['127.0.0.1']);
         $expectedSubRequest->server->set('HTTP_X_FORWARDED_FOR', '127.0.0.1');
 
-        $strategy = new InlineFragmentRenderer($this->getKernelExpectingRequest($expectedSubRequest));
+        $strategy = new InlineFragmentRenderer($this->getKernelExpectingRequest($expectedSubRequest, Request::HEADER_X_FORWARDED_FOR));
         $this->assertSame('foo', $strategy->render('/', Request::create('/'))->getContent());
 
         Request::setTrustedProxies([], -1);
@@ -77,7 +83,6 @@ class InlineFragmentRendererTest extends TestCase
 
     public function testRenderExceptionNoIgnoreErrors()
     {
-        $this->expectException(\RuntimeException::class);
         $dispatcher = $this->createMock(EventDispatcherInterface::class);
         $dispatcher->expects($this->never())->method('dispatch');
         $logger = $this->createMock(LoggerInterface::class);
@@ -85,7 +90,8 @@ class InlineFragmentRendererTest extends TestCase
 
         $strategy = new InlineFragmentRenderer($this->getKernel(new \RuntimeException('foo')), $dispatcher, $logger);
 
-        $this->assertEquals('foo', $strategy->render('/', Request::create('/'))->getContent());
+        $this->expectException(\RuntimeException::class);
+        $strategy->render('/', Request::create('/'));
     }
 
     public function testRenderExceptionIgnoreErrors()
@@ -223,7 +229,7 @@ class InlineFragmentRendererTest extends TestCase
         $expectedSubRequest->headers->set('forwarded', ['for="127.0.0.1";host="localhost";proto=http']);
         $expectedSubRequest->server->set('HTTP_FORWARDED', 'for="127.0.0.1";host="localhost";proto=http');
 
-        $strategy = new InlineFragmentRenderer($this->getKernelExpectingRequest($expectedSubRequest));
+        $strategy = new InlineFragmentRenderer($this->getKernelExpectingRequest($expectedSubRequest, Request::getTrustedHeaderSet()));
 
         $request = Request::create('/');
         $request->attributes->set('_format', 'foo');
@@ -244,7 +250,7 @@ class InlineFragmentRendererTest extends TestCase
         $expectedSubRequest->headers->set('forwarded', ['for="127.0.0.1";host="localhost";proto=http']);
         $expectedSubRequest->server->set('HTTP_FORWARDED', 'for="127.0.0.1";host="localhost";proto=http');
 
-        $strategy = new InlineFragmentRenderer($this->getKernelExpectingRequest($expectedSubRequest));
+        $strategy = new InlineFragmentRenderer($this->getKernelExpectingRequest($expectedSubRequest, Request::getTrustedHeaderSet()));
 
         $request = Request::create('/');
         $request->headers->set('Surrogate-Capability', 'abc="ESI/1.0"');
@@ -313,6 +319,77 @@ class InlineFragmentRendererTest extends TestCase
         $strategy = new InlineFragmentRenderer($this->getKernelExpectingRequest($expectedSubRequest));
         $request = Request::create('/', 'GET', [], [], [], ['HTTP_IF_MODIFIED_SINCE' => 'Fri, 01 Jan 2016 00:00:00 GMT', 'HTTP_IF_NONE_MATCH' => '*']);
         $strategy->render('/', $request);
+    }
+
+    public function testSubRequestDoesNotReadTheBodyOfTheMainRequest()
+    {
+        $kernel = $this->createMock(HttpKernelInterface::class);
+        $kernel->expects($this->once())
+            ->method('handle')
+            ->willReturnCallback(static function (Request $request) use (&$subRequest) {
+                $subRequest = $request;
+
+                return new Response('foo');
+            });
+
+        $strategy = new InlineFragmentRenderer($kernel);
+        $request = Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{"foo":"bar"}');
+
+        $this->assertSame('foo', $strategy->render('/', $request)->getContent());
+
+        // a null content would be read from php://input, which holds the body of the main request
+        $content = new \ReflectionProperty(Request::class, 'content');
+        $this->assertSame('', $content->getValue($subRequest));
+    }
+
+    public function testRoutingContextOfTheParentIgnoresUntrustedHeadersAfterSubRequest()
+    {
+        $context = new RequestContext();
+        $matcher = $this->createStub(UrlMatcherInterface::class);
+        $matcher->method('getContext')->willReturn($context);
+        $matcher->method('match')->willReturn(['_controller' => static fn () => new Response('fragment')]);
+
+        $requestStack = new RequestStack();
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new RouterListener($matcher, $requestStack, $context));
+        $kernel = new HttpKernel($dispatcher, new ControllerResolver(), $requestStack, new ArgumentResolver());
+        $renderer = new InlineFragmentRenderer($kernel);
+
+        $request = Request::create('http://example.com/', 'GET', [], [], [], ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_HOST' => 'evil.example', 'HTTP_X_FORWARDED_PROTO' => 'https']);
+        $request->attributes->set('_controller', static function () use ($renderer, $request, $context) {
+            $renderer->render('/fragment', $request);
+
+            return new Response($context->getScheme().'://'.$context->getHost());
+        });
+
+        $this->assertSame('http://example.com', $kernel->handle($request)->getContent());
+    }
+
+    public function testRoutingContextOfTheParentIgnoresUntrustedHeadersAfterSubRequestAnsweredBeforeRouting()
+    {
+        $context = new RequestContext();
+        $matcher = $this->createStub(UrlMatcherInterface::class);
+        $matcher->method('getContext')->willReturn($context);
+
+        $requestStack = new RequestStack();
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new RouterListener($matcher, $requestStack, $context));
+        $dispatcher->addListener(KernelEvents::REQUEST, static function (RequestEvent $event) {
+            if (!$event->isMainRequest()) {
+                $event->setResponse(new Response('fragment'));
+            }
+        }, 64);
+        $kernel = new HttpKernel($dispatcher, new ControllerResolver(), $requestStack, new ArgumentResolver());
+        $renderer = new InlineFragmentRenderer($kernel);
+
+        $request = Request::create('http://example.com/', 'GET', [], [], [], ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_HOST' => 'evil.example', 'HTTP_X_FORWARDED_PROTO' => 'https']);
+        $request->attributes->set('_controller', static function () use ($renderer, $request, $context) {
+            $renderer->render('/fragment', $request);
+
+            return new Response($context->getScheme().'://'.$context->getHost());
+        });
+
+        $this->assertSame('http://example.com', $kernel->handle($request)->getContent());
     }
 
     public function testFirstTrustedProxyIsSetAsRemote()
@@ -392,8 +469,10 @@ class InlineFragmentRendererTest extends TestCase
     /**
      * Creates a Kernel expecting a request equals to $request.
      */
-    private function getKernelExpectingRequest(Request $expectedRequest)
+    private function getKernelExpectingRequest(Request $expectedRequest, int $trustedHeaderSet = -1)
     {
+        $expectedRequest->server->set(Request::SUB_REQUEST_TRUSTED_HEADER_SET, $trustedHeaderSet);
+
         $kernel = $this->createMock(HttpKernelInterface::class);
         $kernel
             ->expects($this->once())
@@ -401,6 +480,8 @@ class InlineFragmentRendererTest extends TestCase
             ->with($this->callback(static function (Request $request) use ($expectedRequest) {
                 $expectedRequest->server->remove('REQUEST_TIME_FLOAT');
                 $request->server->remove('REQUEST_TIME_FLOAT');
+                $expectedRequest->server->remove('REQUEST_TIME');
+                $request->server->remove('REQUEST_TIME');
 
                 return $expectedRequest == $request;
             }))

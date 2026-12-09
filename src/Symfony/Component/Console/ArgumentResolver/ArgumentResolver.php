@@ -105,7 +105,7 @@ final class ArgumentResolver implements ArgumentResolverInterface
 
             $valueResolverExceptions = [];
             foreach ($argumentValueResolvers as $name => $resolver) {
-                if (isset($disabledResolvers[\is_int($name) ? $resolver::class : $name])) {
+                if (isset($disabledResolvers[\is_int($name) ? ($resolver instanceof Resolver\TraceableValueResolver ? $resolver->getDecoratedResolver() : $resolver)::class : $name])) {
                     continue;
                 }
 
@@ -154,13 +154,14 @@ final class ArgumentResolver implements ArgumentResolverInterface
         $backedEnumResolver = new Resolver\BackedEnumValueResolver();
         $dateTimeResolver = new Resolver\DateTimeValueResolver();
         $inputFileResolver = new Resolver\InputFileValueResolver();
+        $uidResolver = new Resolver\UidValueResolver();
 
         return [
             $backedEnumResolver,
-            new Resolver\UidValueResolver(),
+            $uidResolver,
             $inputFileResolver,
             $builtinTypeResolver,
-            new Resolver\MapInputValueResolver($builtinTypeResolver, $backedEnumResolver, $dateTimeResolver, null, $inputFileResolver),
+            new Resolver\MapInputValueResolver($builtinTypeResolver, $backedEnumResolver, $dateTimeResolver, null, $inputFileResolver, $uidResolver),
             $dateTimeResolver,
             new Resolver\DefaultValueResolver(),
             new Resolver\VariadicValueResolver(),

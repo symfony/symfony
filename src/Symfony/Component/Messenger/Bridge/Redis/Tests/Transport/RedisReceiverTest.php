@@ -21,10 +21,12 @@ use Symfony\Component\Messenger\Bridge\Redis\Transport\RedisReceivedStamp;
 use Symfony\Component\Messenger\Bridge\Redis\Transport\RedisReceiver;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
+use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\Serializer;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
+use Symfony\Component\Messenger\Transport\Serialization\SigningSerializer;
 use Symfony\Component\Serializer as SerializerComponent;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
 use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
@@ -76,6 +78,33 @@ class RedisReceiverTest extends TestCase
         $actualEnvelopes = $receiver->get(7);
 
         $this->assertCount(1, $actualEnvelopes);
+    }
+
+    public function testAStreamEntryThatIsNotAMessengerEnvelopeIsNotSentAgainAsAMessage()
+    {
+        // the serializer of the Redis extension can turn the fields of an entry into arrays
+        $entries = [
+            ['message' => '12345', 'body' => '{"message":"Hi"}', 'headers' => ['type' => DummyMessage::class]],
+            ['message' => 'foo', 'body' => "\xFF\xFE", 'headers' => ['type' => DummyMessage::class]],
+            ['body' => '{"message":"Hi"}', 'headers' => '{"type":', 'note' => ['type' => DummyMessage::class]],
+            ['body' => '{"message":"Hi"}', 'headers' => ['type' => DummyMessage::class]],
+            ['message' => ['type' => DummyMessage::class], 'body' => '{"message":"Hi"}'],
+        ];
+        $connection = $this->createStub(Connection::class);
+        $connection->method('get')->willReturn(array_map(static fn ($i) => ['id' => (string) ($i + 1), 'data' => $entries[$i]], array_keys($entries)));
+
+        $receiver = new RedisReceiver($connection, new SigningSerializer(new Serializer(), 'secret'));
+        $failureTransportSerializer = new SigningSerializer(new Serializer(), 'secret', acceptUnverified: true);
+        $envelopes = $receiver->get(\count($entries));
+
+        $this->assertCount(\count($entries), $envelopes);
+
+        foreach ($envelopes as $i => $envelope) {
+            $this->assertInstanceOf(MessageDecodingFailedException::class, $envelope->getMessage());
+            // no serializer checked the entry: a failure transport that signs it again must not turn its fields into a message
+            $this->assertInstanceOf(MessageDecodingFailedException::class, $failureTransportSerializer->decode($failureTransportSerializer->encode($envelope))->getMessage());
+            $this->assertSame(array_filter($entries[$i], 'is_string'), $envelope->getMessage()->encodedEnvelope);
+        }
     }
 
     public function testItReturnsMultipleDecodedMessagesWhenAvailable()
@@ -138,6 +167,52 @@ class RedisReceiverTest extends TestCase
         $this->assertSame([], $receiver->get());
     }
 
+    public function testGetReturnsTheRestOfTheBatchWhenRejectingAnEntryWithoutDataFails()
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('get')->willReturn([
+            ['id' => '1', 'data' => null],
+            [
+                'id' => '2',
+                'data' => [
+                    'message' => json_encode([
+                        'body' => '{"message": "Hi"}',
+                        'headers' => [
+                            'type' => DummyMessage::class,
+                        ],
+                    ]),
+                ],
+            ],
+        ]);
+        $connection->expects($this->once())->method('reject')->with('1')
+            ->willThrowException(new TransportException('Connection lost', 0, new \RuntimeException('Connection lost')));
+
+        $receiver = new RedisReceiver($connection, new Serializer(
+            new SerializerComponent\Serializer([new ObjectNormalizer()], ['json' => new JsonEncoder()])
+        ));
+
+        $envelopes = $receiver->get(2);
+
+        $this->assertCount(1, $envelopes);
+        $this->assertEquals(new DummyMessage('Hi'), $envelopes[0]->getMessage());
+        $this->assertSame('2', $envelopes[0]->last(RedisReceivedStamp::class)->getId());
+    }
+
+    public function testGetThrowsWhenRejectingTheOnlyEntryWithoutDataFails()
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('get')->willReturn([['id' => '1', 'data' => null]]);
+        $connection->expects($this->once())->method('reject')->with('1')
+            ->willThrowException($exception = new TransportException('Connection lost', 0, new \RuntimeException('Connection lost')));
+
+        $receiver = new RedisReceiver($connection, new Serializer(
+            new SerializerComponent\Serializer([new ObjectNormalizer()], ['json' => new JsonEncoder()])
+        ));
+
+        $this->expectExceptionObject($exception);
+        $receiver->get();
+    }
+
     #[DataProvider('rejectedRedisEnvelopeProvider')]
     public function testItRejectTheMessageIfThereIsAMessageDecodingFailedException(array $redisEnvelope)
     {
@@ -164,12 +239,16 @@ class RedisReceiverTest extends TestCase
             ['id' => '4', 'data' => ['message' => 'foo']],
             ['id' => '5', 'data' => ['foo' => 'bar']],
             ['id' => '6', 'data' => ['message' => '{"body":["foo"],"headers":{"type":"bar"}}']],
+            ['id' => '7', 'data' => ['message' => 's:3:"foo";']],
+            ['id' => '8', 'data' => ['message' => 's:99:"{}";']],
+            ['id' => '9', 'data' => ['message' => 'O:8:"stdClass":0:{}']],
+            ['id' => '10', 'data' => ['message' => 'a:2:{s:4:"body";s:3:"foo";s:7:"headers";a:0:{}}']],
         ]);
 
         $receiver = new RedisReceiver($connection, new PhpSerializer());
-        $envelopes = $receiver->get(6);
+        $envelopes = $receiver->get(10);
 
-        $this->assertCount(6, $envelopes);
+        $this->assertCount(10, $envelopes);
 
         foreach ($envelopes as $i => $envelope) {
             $this->assertInstanceOf(MessageDecodingFailedException::class, $envelope->getMessage());
@@ -189,6 +268,24 @@ class RedisReceiverTest extends TestCase
                             'type' => DummyMessage::class,
                         ],
                     ]),
+                ],
+            ],
+            new DummyMessage('Hi'),
+            new Serializer(
+                new SerializerComponent\Serializer([new ObjectNormalizer()], ['json' => new JsonEncoder()])
+            ),
+        ];
+
+        yield 'entry added with the PHP serializer of the Redis extension' => [
+            [
+                'id' => 3,
+                'data' => [
+                    'message' => serialize(json_encode([
+                        'body' => '{"message": "Hi"}',
+                        'headers' => [
+                            'type' => DummyMessage::class,
+                        ],
+                    ])),
                 ],
             ],
             new DummyMessage('Hi'),

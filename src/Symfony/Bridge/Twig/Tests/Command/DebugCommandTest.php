@@ -12,6 +12,7 @@
 namespace Symfony\Bridge\Twig\Tests\Command;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Twig\Command\DebugCommand;
 use Symfony\Component\Console\Application;
@@ -21,6 +22,9 @@ use Symfony\Component\Console\Tester\CommandTester;
 use Twig\Environment;
 use Twig\Loader\ChainLoader;
 use Twig\Loader\FilesystemLoader;
+use Twig\Loader\LoaderInterface;
+use Twig\TwigFilter;
+use Twig\TwigFunction;
 
 class DebugCommandTest extends TestCase
 {
@@ -256,11 +260,41 @@ class DebugCommandTest extends TestCase
         $this->assertStringContainsString('[OK]', $tester->getDisplay());
     }
 
-    public function testWithGlobals()
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testDebugTemplateNameWithExplicitLoaders(bool $useChainLoader)
+    {
+        $projectDir = \dirname(__DIR__).\DIRECTORY_SEPARATOR.'Fixtures';
+        $filesystemLoader = new FilesystemLoader(['templates', 'vendors/twig-bundle/Resources/views'], $projectDir);
+        if ($useChainLoader) {
+            $filesystemLoader = new ChainLoader([$filesystemLoader]);
+        }
+        $loader = $this->createStub(LoaderInterface::class);
+        $loaders = (static function () use ($loader, $filesystemLoader) {
+            yield $loader;
+            yield $filesystemLoader;
+        })();
+        $tester = new CommandTester(new DebugCommand(new Environment($loader), $projectDir, [], null, null, $loaders));
+
+        $this->assertSame(0, $tester->execute(['name' => 'base.html.twig'], ['decorated' => false]));
+        $display = str_replace('\\', '/', $tester->getDisplay());
+        $this->assertStringContainsString('[OK] templates/base.html.twig', $display);
+        $this->assertStringContainsString('* vendors/twig-bundle/Resources/views/base.html.twig', $display);
+
+        $this->assertSame(0, $tester->execute(['name' => 'base.html.twig', '--format' => 'json']));
+        $this->assertSame([
+            'templates',
+            'vendors/twig-bundle/Resources/views',
+        ], json_decode($tester->getDisplay(), true)['loader_paths']['(None)']);
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testWithGlobals(bool $decorated)
     {
         $message = '<error>foo</error>';
         $tester = $this->createCommandTester([], [], null, false, ['message' => $message]);
-        $tester->execute([], ['decorated' => true]);
+        $tester->execute([], ['decorated' => $decorated]);
         $display = $tester->getDisplay();
         $this->assertStringContainsString(json_encode($message), $display);
     }
@@ -273,6 +307,85 @@ class DebugCommandTest extends TestCase
         $display = $tester->getDisplay();
         $display = json_decode($display, true);
         $this->assertSame($globals, $display['globals']);
+    }
+
+    public function testWithMarkupInDefaultValues()
+    {
+        $environment = new Environment(new FilesystemLoader());
+        $environment->addFunction(new TwigFunction('markup', [self::class, 'markup']));
+        $environment->addFilter(new TwigFilter('markup', [self::class, 'markup']));
+
+        $tester = new CommandTester(new DebugCommand($environment));
+        $tester->execute(['--filter' => 'markup'], ['decorated' => false]);
+
+        $this->assertStringContainsString(' * markup(value, tag = "<info>")', $tester->getDisplay());
+        $this->assertStringContainsString(' * markup(tag = "<info>")', $tester->getDisplay());
+    }
+
+    public function testPathsJsonWithDecoratedOutput()
+    {
+        $tester = $this->createCommandTester(['templates' => 'custom<info>']);
+        $tester->execute(['name' => '@custom<info>/test.html.twig', '--format' => 'json'], ['decorated' => true]);
+        $display = $tester->getDisplay();
+        $data = json_decode($display, true);
+        $this->assertIsArray($data);
+        $this->assertSame(['@custom<info>' => ['templates']], $data['loader_paths']);
+    }
+
+    public function testPathsTextWithMarkup()
+    {
+        $tester = $this->createCommandTester(['templates' => 'custom<info>']);
+        $tester->execute(['name' => '@custom<info>/test.html.twig'], ['decorated' => false]);
+        $display = $tester->getDisplay();
+        $this->assertStringContainsString('Template name "@custom<info>/test.html.twig" not found', $display);
+        $this->assertStringContainsString('@custom<info>   templates'.\DIRECTORY_SEPARATOR, $display);
+    }
+
+    public function testPathsTextWithMarkupInAnUnknownNamespace()
+    {
+        $tester = $this->createCommandTester(['templates' => 'custom']);
+        $tester->execute(['name' => '@unknown<info>/test.html.twig'], ['decorated' => false]);
+
+        $this->assertStringContainsString('No template paths configured for "@unknown<info>" namespace', $tester->getDisplay());
+    }
+
+    public function testPathsTextWithMarkupInTheMatchedAndOverriddenFiles()
+    {
+        $dir = sys_get_temp_dir().'/sf-twig-debug-command-test';
+        @mkdir($dir);
+        $dir = realpath($dir);
+
+        try {
+            @mkdir($dir.'/a<info>');
+            @mkdir($dir.'/b<info>');
+
+            if (!is_dir($dir.'/a<info>') || !is_dir($dir.'/b<info>')) {
+                $this->markTestSkipped('The filesystem does not support "<" and ">" in file names.');
+            }
+            touch($dir.'/a<info>/page.html.twig');
+            touch($dir.'/b<info>/page.html.twig');
+
+            $tester = new CommandTester(new DebugCommand(new Environment(new FilesystemLoader(['a<info>', 'b<info>'], $dir)), $dir));
+            $tester->execute(['name' => 'page.html.twig'], ['decorated' => false]);
+            $display = $tester->getDisplay();
+
+            $this->assertStringContainsString('[OK] a<info>/page.html.twig', $display);
+            $this->assertStringContainsString('* b<info>/page.html.twig', $display);
+        } finally {
+            @unlink($dir.'/a<info>/page.html.twig');
+            @unlink($dir.'/b<info>/page.html.twig');
+            @rmdir($dir.'/a<info>');
+            @rmdir($dir.'/b<info>');
+            @rmdir($dir);
+        }
+    }
+
+    public function testPathsJsonWithInvalidUtf8()
+    {
+        $tester = $this->createCommandTester(['templates' => "custom\xFF"]);
+        $tester->execute(['name' => "@custom\xFF/test.html.twig", '--format' => 'json'], ['decorated' => false]);
+
+        $this->assertSame(["@custom\u{FFFD}" => ['templates']], json_decode($tester->getDisplay(), true, 512, \JSON_THROW_ON_ERROR)['loader_paths']);
     }
 
     public function testWithFilter()
@@ -306,6 +419,11 @@ class DebugCommandTest extends TestCase
     {
         yield 'name' => [['email'], []];
         yield 'option --format' => [['--format', ''], ['txt', 'json']];
+    }
+
+    public static function markup(string $value, string $tag = '<info>'): string
+    {
+        return $value.$tag;
     }
 
     private function createCommandTester(array $paths = [], array $bundleMetadata = [], ?string $defaultPath = null, bool $useChainLoader = false, array $globals = []): CommandTester

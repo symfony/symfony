@@ -32,9 +32,17 @@ use Symfony\Component\HttpKernel\KernelEvents;
  */
 class CacheAttributeListener implements EventSubscriberInterface
 {
+    /**
+     * Whether the public or private directive of a response was set by the controller or by a more specific attribute.
+     *
+     * @var \WeakMap<Response, bool>
+     */
+    private \WeakMap $hasPublicOrPrivateCacheControlDirective;
+
     public function __construct(
         private ?ExpressionLanguage $expressionLanguage = null,
     ) {
+        $this->hasPublicOrPrivateCacheControlDirective = new \WeakMap();
     }
 
     public function onKernelControllerAttribute(ControllerAttributeEvent $event): void
@@ -196,6 +204,8 @@ class CacheAttributeListener implements EventSubscriberInterface
                 return \array_key_exists($key, $this->headerBag->cacheControl);
             }
         };
+        // Checked before the attributes are applied, since setSharedMaxAge() makes the response public
+        $this->hasPublicOrPrivateCacheControlDirective[$response] ??= $hasCacheControlDirective('public') || $hasCacheControlDirective('private');
 
         if (null !== $cache->lastModified && !$response->headers->has('Last-Modified')) {
             $response->setLastModified($cache->lastModified);
@@ -206,7 +216,12 @@ class CacheAttributeListener implements EventSubscriberInterface
         }
 
         if (null !== $cache->smaxage && !$hasCacheControlDirective('s-maxage')) {
-            $response->setSharedMaxAge($this->toSeconds($cache->smaxage));
+            // setSharedMaxAge() would make public a response that the controller or a more specific attribute made private
+            if ($hasCacheControlDirective('private')) {
+                $response->headers->addCacheControlDirective('s-maxage', (string) $this->toSeconds($cache->smaxage));
+            } else {
+                $response->setSharedMaxAge($this->toSeconds($cache->smaxage));
+            }
         }
 
         if ($cache->mustRevalidate) {
@@ -230,21 +245,17 @@ class CacheAttributeListener implements EventSubscriberInterface
         }
 
         if (null !== $cache->expires && !$response->headers->has('Expires')) {
-            $response->setExpires(new \DateTimeImmutable('@'.strtotime($cache->expires, time())));
+            $response->setExpires($this->toDate($cache->expires));
         }
 
         if (!$hasVary && $cache->vary) {
             $response->setVary($cache->vary, false);
         }
 
-        $hasPublicOrPrivateCacheControlDirective = \is_bool($cache->public) && ($hasCacheControlDirective('public') || $hasCacheControlDirective('private'));
-
-        if (true === $cache->public && !$hasPublicOrPrivateCacheControlDirective) {
-            $response->setPublic();
-        }
-
-        if (false === $cache->public && !$hasPublicOrPrivateCacheControlDirective) {
-            $response->setPrivate();
+        if (\is_bool($cache->public) && !$this->hasPublicOrPrivateCacheControlDirective[$response]) {
+            $cache->public ? $response->setPublic() : $response->setPrivate();
+            // The attributes are applied from the most specific one, which wins
+            $this->hasPublicOrPrivateCacheControlDirective[$response] = true;
         }
 
         if (true === $cache->noStore) {
@@ -332,5 +343,17 @@ class CacheAttributeListener implements EventSubscriberInterface
         }
 
         return $time;
+    }
+
+    private function toDate(string $date): \DateTimeImmutable
+    {
+        $parsed = date_parse($date);
+
+        if (!$parsed['error_count'] && !isset($parsed['zone_type']) && false === $parsed['year'] && false === $parsed['month'] && false === $parsed['day']) {
+            // unlike strtotime(), modify() keeps the DST offset of the current time during the repeated hour of a DST change
+            return (new \DateTimeImmutable('@'.time()))->setTimezone(new \DateTimeZone(date_default_timezone_get()))->modify($date);
+        }
+
+        return new \DateTimeImmutable('@'.strtotime($date, time()));
     }
 }

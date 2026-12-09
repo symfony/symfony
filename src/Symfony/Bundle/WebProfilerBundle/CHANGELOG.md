@@ -1,9 +1,15 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Show the type extensions applied to each form in the Form panel
+
 8.2
 ---
 
+ * Resolve env vars at compile time in bundle options used to build the container
  * Capture AJAX requests started before the web debug toolbar loads
  * Add dump indicator to profiler list view for profiles with dumped content
  * Log the profiler URL of each request at debug level on the `profiler` channel

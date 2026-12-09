@@ -242,7 +242,7 @@ class ExceptionListener
     protected function setTargetPath(Request $request): void
     {
         // session isn't required when using HTTP basic authentication mechanism for example
-        if ($request->hasSession() && $request->isMethodSafe() && !$request->isXmlHttpRequest()) {
+        if ($request->hasSession() && $request->isMethodSafe() && !$request->isXmlHttpRequest() && 'no-cors' !== $request->headers->get('Sec-Fetch-Mode')) {
             $this->saveTargetPath($request->getSession(), $this->firewallName, $request->getUri());
         }
     }

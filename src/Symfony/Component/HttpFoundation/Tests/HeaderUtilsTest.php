@@ -174,6 +174,22 @@ class HeaderUtilsTest extends TestCase
         $this->assertSame($query, http_build_query(HeaderUtils::parseQuery($query, false, ';'), '', '; '));
     }
 
+    #[DataProvider('provideParseQueryWithCustomSeparator')]
+    public function testParseQueryWithCustomSeparator(string $query, string $separator, array $expected)
+    {
+        $this->assertSame($expected, HeaderUtils::parseQuery($query, false, $separator));
+    }
+
+    public static function provideParseQueryWithCustomSeparator(): iterable
+    {
+        yield ['a=one&two; b=three', ';', ['a' => 'one&two', 'b' => 'three']];
+        yield ['a[b]=one&two; a[c]=three', ';', ['a' => ['b' => 'one&two', 'c' => 'three']]];
+        yield ['a=one%26two; b=three', ';', ['a' => 'one&two', 'b' => 'three']];
+        yield ['a=one%2526two; b=three', ';', ['a' => 'one%26two', 'b' => 'three']];
+        yield ['a=one&two|b=three', '|', ['a' => 'one&two', 'b' => 'three']];
+        yield ['a+b=one+two; b=three', ';', ['a b' => 'one two', 'b' => 'three']];
+    }
+
     public function testParseQueryIgnoreBrackets()
     {
         $this->assertSame(['a.b' => ['A', 'B']], HeaderUtils::parseQuery('a.b=A&a.b=B', true));

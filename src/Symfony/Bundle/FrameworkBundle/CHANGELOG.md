@@ -1,9 +1,15 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `framework.secrets.algorithm` option and the `$algorithm` argument of `SodiumVault` to create post-quantum X-Wing keys
+
 8.2
 ---
 
+ * Resolve env vars at compile time in bundle options used to build the container
  * Make `KernelTestCase` read the `KERNEL_CLASS`, `APP_ENV` and `APP_DEBUG` env vars from `$_SERVER` before `$_ENV`
  * Set the default locale of the intl extension to `framework.default_locale` when a console command starts, like HTTP requests do
  * Resolve the env vars of the `framework.disallow_search_engine_index` and `framework.test` options while the container is compiled
@@ -48,7 +54,6 @@ CHANGELOG
  * Resolve `debug:config` paths whose keys contain dots, e.g. `debug:config framework options.option.main`
  * Deprecate the `framework.fragments.hinclude_default_template` config option and the `fragment.renderer.hinclude.global_template` parameter; use ESI or inline rendering, or Symfony UX Turbo, instead
  * Add the `session:clear` command to remove all sessions from the configured handler
- * Generate JSON schema for YAML configuration of bundles
  * Add `framework.profiler.excluded_paths` and `framework.profiler.excluded_http_codes` to skip profiling requests matching a path or answered with a given HTTP status code
  * Instantiate on the console only the bundles that override the deprecated `Bundle::registerCommands()` method
  * Add `MessengerAssertionsTrait` to `KernelTestCase` to assert on and consume the messages of in-memory Messenger transports

@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpClient\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -20,6 +21,8 @@ use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\Internal\CurlClientState;
 use Symfony\Component\Process\Process;
+use Symfony\Contracts\HttpClient\ResponseInterface;
+use Symfony\Contracts\HttpClient\Test\TestHttpServer;
 
 #[RequiresPhpExtension('curl')]
 #[Group('dns-sensitive')]
@@ -41,6 +44,40 @@ class CurlHttpClientTest extends HttpClientTestCase
         return new CurlHttpClient(['verify_peer' => false, 'verify_host' => false, 'extra' => ['use_persistent_connections' => $usePersistentConnections]], 6, 50);
     }
 
+    public function testPostRewoundResourceAgain()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+
+        $h = fopen('php://temp', 'w+');
+        fwrite($h, 'foo=0123456789');
+
+        foreach ([1, 2] as $attempt) {
+            rewind($h);
+            $response = $client->request('POST', 'http://localhost:'.self::port().'/post', ['body' => $h]);
+
+            $this->assertSame(['foo' => '0123456789', 'REQUEST_METHOD' => 'POST'], $response->toArray(), "Request #{$attempt}");
+        }
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['skipped '])]
+    public function testRedirect307SendsTheResourceBodyAgain(string $skipped)
+    {
+        if (!\defined('CURLOPT_SEEKFUNCTION')) {
+            $this->markTestSkipped('CURLOPT_SEEKFUNCTION is not available.');
+        }
+
+        $client = $this->getHttpClient(__FUNCTION__);
+
+        $h = fopen('php://temp', 'w+');
+        fwrite($h, $skipped.'foo=0123456789');
+        fseek($h, \strlen($skipped));
+
+        $response = $client->request('POST', 'http://localhost:'.self::port().'/307', ['body' => $h]);
+
+        $this->assertSame(['foo' => '0123456789', 'REQUEST_METHOD' => 'POST'], $response->toArray());
+    }
+
     public function testTimeoutIsNotAFatalError()
     {
         if ('\\' === \DIRECTORY_SEPARATOR) {
@@ -52,7 +89,7 @@ class CurlHttpClientTest extends HttpClientTestCase
 
     public function testCancelFromOnProgressInStreamWritesNothingToStdout()
     {
-        $process = new Process([\PHP_BINARY, __DIR__.'/Fixtures/cancel_from_on_progress_in_stream.php']);
+        $process = new Process([\PHP_BINARY, __DIR__.'/Fixtures/cancel_from_on_progress_in_stream.php', self::port()]);
         $process->mustRun();
 
         self::assertSame('Response has been canceled.', $process->getOutput());
@@ -73,7 +110,7 @@ class CurlHttpClientTest extends HttpClientTestCase
     {
         $client = $this->getHttpClient(__FUNCTION__);
         $state = (new \ReflectionProperty($client, 'multi'))->getValue($client);
-        $client->request('GET', 'http://127.0.0.1:8057/json')->getContent();
+        $client->request('GET', 'http://127.0.0.1:'.self::port().'/json')->getContent();
         $handle = \WeakReference::create($state->handle);
 
         $client->reset();
@@ -82,14 +119,14 @@ class CurlHttpClientTest extends HttpClientTestCase
         $client->reset(true);
         $this->assertNull($handle->get());
 
-        $this->assertSame(200, $client->request('GET', 'http://127.0.0.1:8057/json')->getStatusCode());
+        $this->assertSame(200, $client->request('GET', 'http://127.0.0.1:'.self::port().'/json')->getStatusCode());
     }
 
     public function testShutdownResetKeepsTheMultiHandleOfOpenResponses()
     {
         $client = $this->getHttpClient(__FUNCTION__);
         $state = (new \ReflectionProperty($client, 'multi'))->getValue($client);
-        $response = $client->request('GET', 'http://127.0.0.1:8057/json');
+        $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/json');
         $handle = \WeakReference::create($state->handle);
 
         $client->reset(true);
@@ -122,7 +159,7 @@ class CurlHttpClientTest extends HttpClientTestCase
         self::assertFalse(isset($state->share));
         self::assertFalse(isset($state->persistentShare));
 
-        $client->request('GET', 'http://127.0.0.1:8057/json')->getStatusCode();
+        $client->request('GET', 'http://127.0.0.1:'.self::port().'/json')->getStatusCode();
 
         self::assertInstanceOf(\CurlMultiHandle::class, $state->handle);
         self::assertInstanceOf(\CurlShareHandle::class, $state->share);
@@ -140,7 +177,7 @@ class CurlHttpClientTest extends HttpClientTestCase
         self::assertFalse(isset($state->share));
         self::assertFalse(isset($state->persistentShare));
 
-        $client->request('GET', 'http://127.0.0.1:8057/json')->getStatusCode();
+        $client->request('GET', 'http://127.0.0.1:'.self::port().'/json')->getStatusCode();
 
         self::assertInstanceOf(\CurlMultiHandle::class, $state->handle);
 
@@ -157,7 +194,7 @@ class CurlHttpClientTest extends HttpClientTestCase
     {
         $client = $this->getHttpClient(__FUNCTION__);
 
-        $response = $client->request('GET', 'http://127.0.0.1:8057/json');
+        $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/json');
 
         $client->reset();
 
@@ -170,10 +207,40 @@ class CurlHttpClientTest extends HttpClientTestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Cannot set "CURLOPT_REFERER" with "extra.curl", use option "headers" instead.');
 
-        $httpClient->request('GET', 'http://localhost:8057/', [
+        $httpClient->request('GET', 'http://localhost:'.self::port().'/', [
             'extra' => [
                 'curl' => [
                     \CURLOPT_REFERER => 'Banana',
+                ],
+            ],
+        ]);
+    }
+
+    public function testOverridingCookieUsingCurlOptions()
+    {
+        $httpClient = $this->getHttpClient(__FUNCTION__);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Cannot set "CURLOPT_COOKIE" with "extra.curl", use option "headers" instead.');
+
+        $httpClient->request('GET', 'http://localhost:'.self::port().'/', [
+            'extra' => [
+                'curl' => [
+                    \CURLOPT_COOKIE => 'foo=bar',
+                ],
+            ],
+        ]);
+    }
+
+    public function testSendingCredentialsToOtherHostsUsingCurlOptions()
+    {
+        $httpClient = $this->getHttpClient(__FUNCTION__);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Cannot set "CURLOPT_UNRESTRICTED_AUTH" with "extra.curl".');
+
+        $httpClient->request('GET', 'http://localhost:'.self::port().'/', [
+            'extra' => [
+                'curl' => [
+                    \CURLOPT_UNRESTRICTED_AUTH => true,
                 ],
             ],
         ]);
@@ -185,7 +252,7 @@ class CurlHttpClientTest extends HttpClientTestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The HTTP method cannot be overridden using "extra.curl".');
 
-        $httpClient->request('POST', 'http://localhost:8057/', [
+        $httpClient->request('POST', 'http://localhost:'.self::port().'/', [
             'extra' => [
                 'curl' => [
                     \CURLOPT_HTTPGET => true,
@@ -200,7 +267,7 @@ class CurlHttpClientTest extends HttpClientTestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Cannot set "CURLOPT_PRIVATE" with "extra.curl".');
 
-        $httpClient->request('POST', 'http://localhost:8057/', [
+        $httpClient->request('POST', 'http://localhost:'.self::port().'/', [
             'extra' => [
                 'curl' => [
                     \CURLOPT_PRIVATE => 'overridden private',
@@ -215,7 +282,7 @@ class CurlHttpClientTest extends HttpClientTestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Cannot set "CURLOPT_CONNECTTIMEOUT_MS" with "extra.curl", use option "max_connect_duration" instead.');
 
-        $httpClient->request('GET', 'http://localhost:8057/', [
+        $httpClient->request('GET', 'http://localhost:'.self::port().'/', [
             'extra' => [
                 'curl' => [
                     \CURLOPT_CONNECTTIMEOUT_MS => 5000,
@@ -232,7 +299,7 @@ class CurlHttpClientTest extends HttpClientTestCase
             $this->expectException(TransportException::class);
             $this->expectExceptionMessage(self::HTTPS_PROXY_ERROR);
 
-            $client->request('GET', 'http://127.0.0.1:8057/', ['proxy' => 'https://127.0.0.1:8057']);
+            $client->request('GET', 'http://127.0.0.1:'.self::port().'/', ['proxy' => 'https://127.0.0.1:'.self::port()]);
         });
     }
 
@@ -240,21 +307,25 @@ class CurlHttpClientTest extends HttpClientTestCase
     {
         $client = $this->getHttpClient(__FUNCTION__);
 
-        $this->withProxyEnvironment(['https_proxy' => 'https://127.0.0.1:8057'], [], false, function () use ($client) {
+        $this->withProxyEnvironment(['https_proxy' => 'https://127.0.0.1:'.self::port()], [], false, function () use ($client) {
             $this->expectException(TransportException::class);
             $this->expectExceptionMessage(self::HTTPS_PROXY_ERROR);
 
-            $client->request('GET', 'https://127.0.0.1:8057/');
+            $client->request('GET', 'https://127.0.0.1:'.self::port().'/');
         });
     }
 
     public function testProxyFromProcessEnvIsNotUsed()
     {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('http_proxy and HTTP_PROXY are the same environment variable on Windows.');
+        }
+
         $client = $this->getHttpClient(__FUNCTION__);
 
         // Only curl reads the process environment, and it must not do so behind our back
         $this->withProxyEnvironment([], ['http_proxy' => 'http://127.0.0.1:9'], true, function () use ($client) {
-            $response = $client->request('GET', 'http://127.0.0.1:8057/');
+            $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/');
 
             $this->assertSame(200, $response->getStatusCode());
         });
@@ -264,8 +335,8 @@ class CurlHttpClientTest extends HttpClientTestCase
     {
         $client = $this->getHttpClient(__FUNCTION__);
 
-        $this->withProxyEnvironment(['https_proxy' => 'https://127.0.0.1:8057'], [], false, function () use ($client) {
-            $response = $client->request('GET', 'http://127.0.0.1:8057/302?location=https://127.0.0.1:8057/');
+        $this->withProxyEnvironment(['https_proxy' => 'https://127.0.0.1:'.self::port()], [], false, function () use ($client) {
+            $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/302?location=https://127.0.0.1:'.self::port().'/');
 
             $this->expectException(TransportException::class);
             $this->expectExceptionMessage(self::HTTPS_PROXY_ERROR);
@@ -279,8 +350,8 @@ class CurlHttpClientTest extends HttpClientTestCase
         $client = $this->getHttpClient(__FUNCTION__);
 
         $this->withProxyEnvironment([], [], false, function () use ($client) {
-            $response = $client->request('GET', 'http://127.0.0.1:8057/', [
-                'proxy' => 'https://127.0.0.1:8057',
+            $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/', [
+                'proxy' => 'https://127.0.0.1:'.self::port(),
                 'no_proxy' => '127.0.0.1',
             ]);
 
@@ -293,21 +364,14 @@ class CurlHttpClientTest extends HttpClientTestCase
         $client = $this->getHttpClient(__FUNCTION__);
 
         $this->withProxyEnvironment([], [], true, function () use ($client) {
-            $response = $client->request('GET', 'http://127.0.0.1:8057/', ['proxy' => 'https://127.0.0.1:8057']);
+            $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/', ['proxy' => 'https://127.0.0.1:'.self::port()]);
             $response->cancel();
 
             $this->addToAssertionCount(1);
         });
     }
 
-    #[TestWith([null, 'https://127.0.0.1:8057/', [], false])]
-    #[TestWith(['3.0', 'https://127.0.0.1:8057/', [], true])]
-    #[TestWith([null, 'http://127.0.0.1:8057/', [], false])]
-    #[TestWith(['3.0', 'http://127.0.0.1:8057/', [], false])]
-    #[TestWith(['2.0', 'https://127.0.0.1:8057/', [], false])]
-    #[TestWith(['1.1', 'https://127.0.0.1:8057/', [], false])]
-    #[TestWith([null, 'https://127.0.0.1:8057/', ['proxy' => 'http://127.0.0.1:8057'], false])]
-    #[TestWith(['3.0', 'https://127.0.0.1:8057/', ['proxy' => 'http://127.0.0.1:8057'], false])]
+    #[DataProvider('provideHttp3Requests')]
     public function testHttp3IsRequestedWhenItCanBeUsed(?string $httpVersion, string $url, array $options, bool $http3)
     {
         if (!\defined('CURL_HTTP_VERSION_3ONLY') || \CURL_VERSION_HTTP3 & curl_version()['features']) {
@@ -331,10 +395,22 @@ class CurlHttpClientTest extends HttpClientTestCase
         });
     }
 
+    public static function provideHttp3Requests(): iterable
+    {
+        yield [null, 'https://127.0.0.1:'.self::port().'/', [], false];
+        yield ['3.0', 'https://127.0.0.1:'.self::port().'/', [], true];
+        yield [null, 'http://127.0.0.1:'.self::port().'/', [], false];
+        yield ['3.0', 'http://127.0.0.1:'.self::port().'/', [], false];
+        yield ['2.0', 'https://127.0.0.1:'.self::port().'/', [], false];
+        yield ['1.1', 'https://127.0.0.1:'.self::port().'/', [], false];
+        yield [null, 'https://127.0.0.1:'.self::port().'/', ['proxy' => 'http://127.0.0.1:'.self::port()], false];
+        yield ['3.0', 'https://127.0.0.1:'.self::port().'/', ['proxy' => 'http://127.0.0.1:'.self::port()], false];
+    }
+
     public function testKeepAuthorizationHeaderOnRedirectToSameHostWithConfiguredHostToIpAddressMapping()
     {
         $httpClient = $this->getHttpClient(__FUNCTION__);
-        $response = $httpClient->request('POST', 'http://127.0.0.1:8057/301', [
+        $response = $httpClient->request('POST', 'http://127.0.0.1:'.self::port().'/301', [
             'headers' => [
                 'Authorization' => 'Basic Zm9vOmJhcg==',
             ],
@@ -345,6 +421,37 @@ class CurlHttpClientTest extends HttpClientTestCase
 
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame('/302', $response->toArray()['REQUEST_URI'] ?? null);
+    }
+
+    public function testRedirect307DoesNotWaitFor100Continue()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+
+        $response = $client->request('POST', 'http://localhost:'.self::port().'/307', ['body' => ['foo' => str_repeat('a', 2 << 20)]]);
+
+        $this->assertSame(2 << 20, \strlen($response->toArray()['foo']));
+        $this->assertStringNotContainsStringIgnoringCase('Expect: 100-continue', $response->getInfo('debug'));
+    }
+
+    public function testRedirect307DoesNotSendAChunkedBodyWithAContentLength()
+    {
+        if (!\defined('CURLOPT_SEEKFUNCTION')) {
+            $this->markTestSkipped('CURLOPT_SEEKFUNCTION is not available.');
+        }
+
+        $client = $this->getHttpClient(__FUNCTION__);
+
+        $h = fopen('php://temp', 'w+');
+        fwrite($h, 'foo=0123456789');
+        rewind($h);
+
+        $response = $client->request('POST', 'http://localhost:'.self::port().'/307', [
+            'body' => $h,
+            'headers' => ['Content-Length' => 14],
+        ]);
+
+        $this->assertSame(['foo' => '0123456789', 'REQUEST_METHOD' => 'POST'], $response->toArray());
+        $this->assertStringNotContainsStringIgnoringCase('Transfer-Encoding: chunked', $response->getInfo('debug'));
     }
 
     public function testNtlmRequiresFreshConnectionStateIsEmptyByDefault()
@@ -361,18 +468,27 @@ class CurlHttpClientTest extends HttpClientTestCase
     {
         $client = $this->getHttpClient(__FUNCTION__);
 
-        $client->request('GET', 'http://127.0.0.1:8057/')->getContent();
+        $client->request('GET', 'http://127.0.0.1:'.self::port().'/')->getContent();
 
         $r = new \ReflectionProperty($client, 'multi');
         $state = $r->getValue($client);
-        $state->ntlmRequiresFreshConnection['http://127.0.0.1:8057'] = true;
+        $state->ntlmRequiresFreshConnection['http://127.0.0.1:'.self::port()] = true;
 
-        $response = $client->request('GET', 'http://127.0.0.1:8057/', [
+        $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/', [
             'auth_ntlm' => 'user:pass',
         ]);
         $response->getStatusCode();
 
         self::assertStringNotContainsString('Re-using existing connection', $response->getInfo('debug'));
+    }
+
+    public function testAuthNtlmWinsOverUserinfo()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        $response = $client->request('GET', 'http://foo:bar@127.0.0.1:'.self::port().'/', ['auth_ntlm' => 'user:pass']);
+
+        $this->assertMatchesRegularExpression('/^NTLM [^ ,]++$/', $response->toArray()['HTTP_AUTHORIZATION']);
+        $this->assertSame('http://127.0.0.1:'.self::port().'/', $response->getInfo('url'));
     }
 
     public function testNtlmStateNotMutatedByNonNtlmRequest()
@@ -382,7 +498,7 @@ class CurlHttpClientTest extends HttpClientTestCase
         // inverted condition guard) — which would silently mark every origin as needing a
         // fresh NTLM connection.
         $client = $this->getHttpClient(__FUNCTION__);
-        $client->request('GET', 'http://127.0.0.1:8057/json')->getContent();
+        $client->request('GET', 'http://127.0.0.1:'.self::port().'/json')->getContent();
 
         $r = new \ReflectionProperty($client, 'multi');
         $state = $r->getValue($client);
@@ -396,7 +512,7 @@ class CurlHttpClientTest extends HttpClientTestCase
         // the legitimate first leg of libcurl's in-request handshake — not the cross-request
         // de-auth case. Detection must NOT fire, and the origin must NOT be marked.
         $client = $this->getHttpClient(__FUNCTION__);
-        $client->request('GET', 'http://127.0.0.1:8057/custom?'.http_build_query([
+        $client->request('GET', 'http://127.0.0.1:'.self::port().'/custom?'.http_build_query([
             'status' => 401,
             'headers' => ['WWW-Authenticate: NTLM TlRMTVNTUAACAAAAAwADADgAAAAGgokCB7m5ksVjjAsAAAAAAAAAAHYAdgA7AAAACgB8TwAAAA9QUkQ=', 'Content-Length: 0'],
         ]), [
@@ -418,7 +534,7 @@ class CurlHttpClientTest extends HttpClientTestCase
         $logger = new TestLogger();
         $client->setLogger($logger);
 
-        $client->request('GET', 'http://127.0.0.1:8057/json')->getContent();
+        $client->request('GET', 'http://127.0.0.1:'.self::port().'/json')->getContent();
 
         $ntlmLogs = array_filter($logger->logs, static fn ($msg) => str_contains($msg, 'NTLM'));
         self::assertSame([], $ntlmLogs);
@@ -429,9 +545,9 @@ class CurlHttpClientTest extends HttpClientTestCase
         $client = $this->getHttpClient(__FUNCTION__);
         $r = new \ReflectionProperty($client, 'multi');
         $state = $r->getValue($client);
-        $state->ntlmRequiresFreshConnection['http://127.0.0.1:8057'] = true;
+        $state->ntlmRequiresFreshConnection['http://127.0.0.1:'.self::port()] = true;
 
-        $response = $client->request('GET', 'http://127.0.0.1:8057/custom?'.http_build_query([
+        $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/custom?'.http_build_query([
             'status' => 401,
             'headers' => ['WWW-Authenticate: NTLM TlRMTVNTUAACAAAAAwADADgAAAAGgokCB7m5ksVjjAsAAAAAAAAAAHYAdgA7AAAACgB8TwAAAA9QUkQ=', 'Content-Length: 0'],
         ]), [
@@ -444,7 +560,7 @@ class CurlHttpClientTest extends HttpClientTestCase
     public function testHandleIsReleasedAfterGettingTheContentOfAHeadResponse()
     {
         $client = $this->getHttpClient(__FUNCTION__);
-        $response = $client->request('HEAD', 'http://127.0.0.1:8057/head');
+        $response = $client->request('HEAD', 'http://127.0.0.1:'.self::port().'/head');
         $handle = \WeakReference::create((new \ReflectionProperty($response, 'handle'))->getValue($response));
 
         self::assertSame(200, $response->getStatusCode());
@@ -457,12 +573,12 @@ class CurlHttpClientTest extends HttpClientTestCase
     public function testHandleIsReleasedWhenTheResponseIsDestructedByACallback()
     {
         $client = $this->getHttpClient(__FUNCTION__);
-        $response = $client->request('GET', 'http://127.0.0.1:8057/');
+        $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/');
         $handle = \WeakReference::create((new \ReflectionProperty($response, 'handle'))->getValue($response));
 
         self::assertSame(200, $response->getStatusCode());
 
-        $client->request('GET', 'http://127.0.0.1:8057/', ['on_progress' => static function () use (&$response) {
+        $client->request('GET', 'http://127.0.0.1:'.self::port().'/', ['on_progress' => static function () use (&$response) {
             $response = null;
         }])->getContent();
 
@@ -473,7 +589,7 @@ class CurlHttpClientTest extends HttpClientTestCase
     public function testResponseDebugBufferClosesOnDestruct()
     {
         $client = $this->getHttpClient(__FUNCTION__);
-        $response = $client->request('HEAD', 'http://127.0.0.1:8057/head');
+        $response = $client->request('HEAD', 'http://127.0.0.1:'.self::port().'/head');
 
         $r = new \ReflectionProperty($response, 'debugBuffer');
         $debugBuffer = (int) $r->getValue($response);
@@ -490,7 +606,7 @@ class CurlHttpClientTest extends HttpClientTestCase
         $client = $this->getHttpClient(__FUNCTION__);
 
         $traceInfo = [];
-        $client->request('GET', 'http://localhost:8057/timeout-body', ['on_progress' => static function (int $dlNow, int $dlSize, array $info) use (&$traceInfo) {
+        $client->request('GET', 'http://localhost:'.self::port().'/timeout-body', ['on_progress' => static function (int $dlNow, int $dlSize, array $info) use (&$traceInfo) {
             $traceInfo = $info;
         }]);
 
@@ -502,7 +618,7 @@ class CurlHttpClientTest extends HttpClientTestCase
         $client = $this->getHttpClient(__FUNCTION__);
 
         try {
-            $client->request('GET', 'http://localhost:8057/404');
+            $client->request('GET', 'http://localhost:'.self::port().'/404');
             $this->fail(ClientException::class.' expected');
         } catch (ClientException $e) {
             self::assertNotEmpty($e->getResponse()->getInfo('debug'));
@@ -511,11 +627,85 @@ class CurlHttpClientTest extends HttpClientTestCase
 
     public function testCancelFromOnProgressWritesNothingToStderr()
     {
-        $process = new Process([\PHP_BINARY, __DIR__.'/Fixtures/cancel_from_on_progress.php']);
+        $process = new Process([\PHP_BINARY, __DIR__.'/Fixtures/cancel_from_on_progress.php', self::port()]);
         $process->mustRun();
 
         self::assertSame('Response has been canceled.', $process->getOutput());
         self::assertSame('', $process->getErrorOutput());
+    }
+
+    #[DataProvider('provideRelativeRedirectsToGet')]
+    public function testRelativeRedirectToGetDropsCredentialsOnOtherOrigins(string $url, string $expectedUrl, bool $expectCredentials)
+    {
+        if (!str_contains(file_get_contents(\dirname((new \ReflectionClass(TestHttpServer::class))->getFileName()).'/Fixtures/web/index.php'), "case '/custom':")) {
+            $this->markTestSkipped('The installed symfony/http-client-contracts has no "/custom" route.');
+        }
+
+        $p = TestHttpServer::start(self::port(8067));
+
+        try {
+            $client = $this->getHttpClient(__FUNCTION__);
+            $response = $client->request('GET', $url, [
+                'auth_bearer' => 'foo',
+                'headers' => ['Cookie' => 'foo=bar'],
+            ]);
+            $body = $response->toArray();
+        } finally {
+            $p->stop();
+        }
+
+        $this->assertSame($expectedUrl, $response->getInfo('url'));
+        $this->assertSame($expectCredentials ? ['Bearer foo', 'foo=bar'] : [null, null], [$body['HTTP_AUTHORIZATION'] ?? null, $body['HTTP_COOKIE'] ?? null]);
+    }
+
+    public static function provideRelativeRedirectsToGet(): iterable
+    {
+        $seeOther = 'custom?'.http_build_query(['status' => 303, 'headers' => ['Location: /']]);
+
+        yield 'same origin' => ['http://localhost:'.self::port().'/'.$seeOther, 'http://localhost:'.self::port().'/', true];
+        yield 'same origin with user info' => ['http://foo:bar@localhost:'.self::port().'/'.$seeOther, 'http://localhost:'.self::port().'/', true];
+        yield 'other origin' => ['http://localhost:'.self::port().'/custom?'.http_build_query(['status' => 302, 'headers' => ['Location: http://localhost:'.self::port(8067).'/'.$seeOther]]), 'http://localhost:'.self::port(8067).'/', false];
+    }
+
+    #[TestWith(['GET', "HTTP/1.1 200 OK\r\n"])]
+    #[TestWith(['POST', "HTTP/1.1 200 OK\r\nContent-Ty"])]
+    #[TestWith(['POST', "HTTP/1.1 201 Created\r\nContent-Length: 0\r\n"])]
+    #[TestWith(['GET', "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\n"])]
+    #[TestWith(['POST', "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\n"])]
+    public function testConnectionClosedBeforeTheEndOfTheHeadersIsATransportError(string $method, string $reply)
+    {
+        $response = $this->respondAndClose($method, $reply);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Connection closed before the end of the response headers');
+
+        $response->getStatusCode();
+    }
+
+    #[TestWith(['POST', "HTTP/1.1 204 No Content\r\n\r\n", 204])]
+    #[TestWith(['GET', "HTTP/1.1 302 Found\r\nLocation: \r\nContent-Length: 0\r\n\r\n", 302])]
+    public function testConnectionClosedAfterTheEndOfTheHeadersIsNotAnError(string $method, string $reply, int $statusCode)
+    {
+        $response = $this->respondAndClose($method, $reply);
+
+        $this->assertSame($statusCode, $response->getStatusCode());
+        $this->assertSame('', $response->getContent(false));
+    }
+
+    public function testNtlmChallengeThatCompletesWhileAnotherResponseIsAwaitedIsNotATransportError()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        $response = $this->respondAndClose('GET', "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: NTLM TlRMTVNTUAACAAAAAwADADgAAAAGgokCB7m5ksVjjAsAAAAAAAAAAHYAdgA7AAAACgB8TwAAAA9QUkQ=\r\nConnection: close\r\nContent-Length: 0\r\n\r\n", ['auth_ntlm' => 'user:pass'], $client);
+
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        $awaited = $client->request('GET', 'http://'.stream_socket_get_name($server, false).'/');
+
+        foreach ($client->stream($awaited, 0.1) as $chunk) {
+            $this->assertTrue($chunk->isTimeout());
+        }
+        $awaited->cancel();
+
+        $this->assertSame(401, $response->getStatusCode());
     }
 
     #[Group('integration')]
@@ -586,5 +776,45 @@ class CurlHttpClientTest extends HttpClientTestCase
                 false === $envValue ? putenv($name) : putenv($name.'='.$envValue);
             }
         }
+    }
+
+    private function respondAndClose(string $method, string $reply, array $options = [], ?CurlHttpClient $client = null): ResponseInterface
+    {
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        $client ??= $this->getHttpClient(__FUNCTION__);
+        $response = $client->request($method, 'http://'.stream_socket_get_name($server, false).'/', $options + ['body' => 'POST' === $method ? 'foo=bar' : '']);
+
+        stream_set_blocking($server, false);
+        $connection = false;
+        $request = '';
+
+        for ($i = 0; $i < 500; ++$i) {
+            foreach ($client->stream($response, 0.01) as $chunk) {
+                $this->assertTrue($chunk->isTimeout());
+            }
+
+            if (false === $connection) {
+                $connection = @stream_socket_accept($server, 0);
+
+                continue;
+            }
+
+            $request .= fread($connection, 8192);
+
+            // read the whole request first, so that closing does not reset the connection
+            if (false !== $end = strpos($request, "\r\n\r\n")) {
+                $length = preg_match('/^Content-Length: (\d+)\r$/mi', $request, $m) ? (int) $m[1] : 0;
+
+                if (\strlen($request) >= $end + 4 + $length) {
+                    fwrite($connection, $reply);
+                    fclose($connection);
+                    fclose($server);
+
+                    return $response;
+                }
+            }
+        }
+
+        $this->fail('The request was not received.');
     }
 }

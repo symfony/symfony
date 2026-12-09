@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Console\Tests\Input\File;
 
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Exception\InvalidFileException;
@@ -200,6 +201,73 @@ class InputFileTest extends TestCase
         $this->assertSame(realpath($path), $file->getRealPath());
     }
 
+    public function testFromPathWithFileUriPreservesPlusSigns()
+    {
+        $path = $this->tempDir.'/a+b.txt';
+        file_put_contents($path, 'test content');
+
+        $file = InputFile::fromPath('file://'.str_replace('\\', '/', $path));
+
+        $this->assertTrue($file->isValid());
+        $this->assertSame(realpath($path), $file->getRealPath());
+    }
+
+    public function testFromPathWithLocalhostFileUri()
+    {
+        $path = $this->tempDir.'/localhost file.txt';
+        file_put_contents($path, 'test content');
+
+        $uri = 'file://LOCALHOST/'.ltrim(str_replace('\\', '/', $path), '/');
+        $file = InputFile::fromPath($uri);
+
+        $this->assertTrue($file->isValid());
+        $this->assertSame(realpath($path), $file->getRealPath());
+    }
+
+    public function testFromPathWithUppercaseFileUriScheme()
+    {
+        $path = $this->tempDir.'/uppercase.txt';
+        file_put_contents($path, 'test content');
+
+        $file = InputFile::fromPath('FILE://'.str_replace('\\', '/', $path));
+
+        $this->assertTrue($file->isValid());
+        $this->assertSame(realpath($path), $file->getRealPath());
+    }
+
+    public function testFromPathWithFileUriKeepsEncodedBackslashes()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('Backslashes cannot be part of a file name on Windows.');
+        }
+
+        $path = $this->tempDir.'/a\\b.txt';
+        file_put_contents($path, 'right');
+        file_put_contents($this->tempDir.'/ab.txt', 'wrong');
+
+        $file = InputFile::fromPath('file://'.str_replace('\\', '%5C', $path));
+
+        $this->assertSame(realpath($path), $file->getRealPath());
+        $this->assertSame('right', $file->getContents());
+    }
+
+    public function testFromPathRejectsFileUriWithRemoteHost()
+    {
+        mkdir($this->tempDir.'/otherhost');
+        touch($this->tempDir.'/otherhost/f.txt');
+        $cwd = getcwd();
+        chdir($this->tempDir);
+
+        try {
+            $this->expectException(InvalidFileException::class);
+            $this->expectExceptionMessage('Remote file URI "file://otherhost/f.txt" is not supported.');
+
+            InputFile::fromPath('file://otherhost/f.txt');
+        } finally {
+            chdir($cwd);
+        }
+    }
+
     #[RequiresPhpExtension('fileinfo')]
     public function testGetMimeType()
     {
@@ -273,6 +341,7 @@ class InputFileTest extends TestCase
         $this->assertFileExists($destination.'/file.txt');
     }
 
+    #[Group('not-root')]
     public function testMoveToNonWritableDirectory()
     {
         if ('\\' === \DIRECTORY_SEPARATOR) {

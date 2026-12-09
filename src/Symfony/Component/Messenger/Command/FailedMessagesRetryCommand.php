@@ -16,6 +16,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\SignalableCommandInterface;
 use Symfony\Component\Console\Exception\RuntimeException;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Helper\CommandInvocation;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -29,6 +30,7 @@ use Symfony\Component\Messenger\EventListener\StopWorkerOnMessageLimitListener;
 use Symfony\Component\Messenger\Failure\FailedMessageRepository;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
+use Symfony\Component\Messenger\Stamp\TrustStamp;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\SingleMessageReceiver;
@@ -151,7 +153,7 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
 
         $this->printPendingMessagesMessage($failureTransportName, $io);
 
-        $io->writeln(\sprintf('To retry all the messages, run <comment>%s %s</comment>', CommandInvocation::formatEscaped('messenger:consume'), $failureTransportName));
+        $io->writeln(\sprintf('To retry all the messages, run <comment>%s %s</comment>', CommandInvocation::formatEscaped('messenger:consume'), OutputFormatter::escape((string) $failureTransportName)));
 
         $shouldForce = $input->getOption('force');
         $shouldRedispatch = $input->getOption('redispatch');
@@ -198,6 +200,10 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
     public function handleSignal(int $signal, int|false $previousExitCode = 0): int|false
     {
         if (!$this->worker) {
+            if (\SIGALRM !== $signal) {
+                $this->shouldStop = true;
+            }
+
             return false;
         }
 
@@ -299,7 +305,9 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
             }
 
             if ('skip' === $choice) {
-                $this->scopedDispatcher->dispatch(new WorkerMessageSkipEvent($envelope, $envelope->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName() ?? $failureTransportName));
+                // the worker adds the ReceivedStamp after this listener: without a TrustStamp, the message would look dispatched in this process
+                $skipped = $envelope->last(TrustStamp::class) ? $envelope : $envelope->with(TrustStamp::untrusted());
+                $this->scopedDispatcher->dispatch(new WorkerMessageSkipEvent($skipped, $envelope->last(SentToFailureTransportStamp::class)?->getOriginalReceiverName() ?? $failureTransportName));
             }
 
             $messageReceivedEvent->shouldHandle(false);
@@ -313,6 +321,9 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
             $this->scopedDispatcher,
             $this->logger
         );
+        if ($this->shouldStop) {
+            $this->worker->stop();
+        }
 
         try {
             $this->worker->run();

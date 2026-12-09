@@ -45,16 +45,17 @@ abstract class Kernel extends AbstractKernel implements KernelInterface, Reboota
     private int $requestStackSize = 0;
     private bool $resetServices = false;
     private bool $handlingHttpCache = false;
+    private ?string $remoteAddrTrustedProxy = null;
 
-    public const VERSION = '8.2.0-DEV';
-    public const VERSION_ID = 80200;
+    public const VERSION = '8.3.0-DEV';
+    public const VERSION_ID = 80300;
     public const MAJOR_VERSION = 8;
-    public const MINOR_VERSION = 2;
+    public const MINOR_VERSION = 3;
     public const RELEASE_VERSION = 0;
     public const EXTRA_VERSION = 'DEV';
 
-    public const END_OF_MAINTENANCE = '07/2027';
-    public const END_OF_LIFE = '07/2027';
+    public const END_OF_MAINTENANCE = '01/2028';
+    public const END_OF_LIFE = '01/2028';
 
     public function __clone()
     {
@@ -133,6 +134,21 @@ abstract class Kernel extends AbstractKernel implements KernelInterface, Reboota
     {
         if (!$this->container) {
             $this->preBoot();
+        }
+
+        // Resolve REMOTE_ADDR again for each main request, except for the ones forwarded by HttpCache, which come from 127.0.0.1
+        if (null !== $this->remoteAddrTrustedProxy && !$this->requestStackSize && !$this->handlingHttpCache && HttpKernelInterface::MAIN_REQUEST === $type && !$request->server->has(Request::SUB_REQUEST_TRUSTED_HEADER_SET)) {
+            $trustedProxies = Request::getTrustedProxies();
+
+            if (false !== $i = array_search($this->remoteAddrTrustedProxy, $trustedProxies, true)) {
+                $trustedProxies[$i] = $this->remoteAddrTrustedProxy = (string) $request->server->get('REMOTE_ADDR');
+                Request::setTrustedProxies($trustedProxies, Request::getTrustedHeaderSet());
+            }
+        }
+
+        if (!$this->requestStackSize && !$this->handlingHttpCache && HttpKernelInterface::MAIN_REQUEST === $type && $this->debug && $this->booted && !$this->resetServices) {
+            // The kernel was booted ahead of this request, by a worker runtime for instance
+            $this->startTime = microtime(true);
         }
 
         if (HttpKernelInterface::MAIN_REQUEST === $type && !$this->handlingHttpCache && $this->container->has('http_cache')) {
@@ -282,6 +298,8 @@ abstract class Kernel extends AbstractKernel implements KernelInterface, Reboota
             Request::setTrustedHosts(\is_array($trustedHosts) ? $trustedHosts : preg_split('/\s*+,\s*+(?![^{]*})/', $trustedHosts));
         }
 
+        $this->remoteAddrTrustedProxy = null;
+
         if ($container->hasParameter('kernel.trusted_proxies') && $container->hasParameter('kernel.trusted_headers') && $trustedProxies = $container->getParameter('kernel.trusted_proxies')) {
             $trustedHeaders = $container->getParameter('kernel.trusted_headers');
 
@@ -302,7 +320,13 @@ abstract class Kernel extends AbstractKernel implements KernelInterface, Reboota
                 $trustedHeaderSet = $trustedHeaders ?? (Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO);
             }
 
-            Request::setTrustedProxies(\is_array($trustedProxies) ? $trustedProxies : array_map('trim', explode(',', $trustedProxies)), $trustedHeaderSet);
+            $trustedProxies = \is_array($trustedProxies) ? $trustedProxies : array_map('trim', explode(',', $trustedProxies));
+
+            if (false !== $i = array_search('REMOTE_ADDR', $trustedProxies, true)) {
+                $trustedProxies[$i] = $this->remoteAddrTrustedProxy = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+            }
+
+            Request::setTrustedProxies($trustedProxies, $trustedHeaderSet);
         }
     }
 

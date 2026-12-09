@@ -130,6 +130,40 @@ class ChoiceQuestionTest extends TestCase
         ];
     }
 
+    public function testSelectFalseChoice()
+    {
+        $question = new ChoiceQuestion('A question', ['enabled', false]);
+
+        $this->assertFalse($question->getValidator()('1'));
+
+        $question->setTrimmable(false);
+        $this->assertFalse($question->getValidator()(false));
+    }
+
+    public function testMultiselectWithFalseChoice()
+    {
+        $question = new ChoiceQuestion('A question', ['enabled', false]);
+        $question->setMultiselect(true);
+
+        $this->assertSame(['enabled', false], $question->getValidator()('enabled,1'));
+        $this->assertSame([false], $question->getValidator()('1'));
+    }
+
+    public function testSelectAssociativeFalseChoice()
+    {
+        $question = new ChoiceQuestion('A question', ['enabled' => 'yes', 'disabled' => false]);
+
+        $this->assertSame('disabled', $question->getValidator()('disabled'));
+    }
+
+    public function testInvalidChoiceWithFalseValue()
+    {
+        $question = new ChoiceQuestion('A question', ['enabled', false]);
+
+        $this->expectException(\Symfony\Component\Console\Exception\InvalidArgumentException::class);
+        $question->getValidator()('invalid');
+    }
+
     public function testSelectWithNonStringChoices()
     {
         $question = new ChoiceQuestion('A question', [

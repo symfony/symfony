@@ -322,6 +322,41 @@ class RegisterListenersPass implements CompilerPassInterface
         // a service id always designates its own registrations, whatever class it shares a name with
         $aliases = $keysById + $aliases;
 
+        // a container alias designates the registrations of the service it points to
+        foreach ($constraints as $key => $constraint) {
+            foreach ($constraint as $direction => $targets) {
+                foreach ($targets as $target) {
+                    $service = false === ($i = strrpos($target, '::')) ? $target : substr($target, 0, $i);
+
+                    if (!$container->hasAlias($service)) {
+                        continue;
+                    }
+
+                    if (($alias = $container->getAlias($service))->isDeprecated() && !$container->getDefinition($listenerId = $calls[$indexes[$key]][1])->isDeprecated()) {
+                        $deprecation = $alias->getDeprecation($service);
+                        trigger_deprecation($deprecation['package'], $deprecation['version'], rtrim($deprecation['message'], '. ').'. It is being referenced by the "%s" constraint of the "%s" service.', $direction, $listenerId);
+                    }
+
+                    $id = $service;
+                    $seen = [];
+                    while ($container->hasAlias($id) && !isset($seen[$id])) {
+                        $seen[$id] = true;
+                        $id = (string) $container->getAlias($id);
+                    }
+
+                    if ($id === $service || !isset($keysById[$id])) {
+                        continue;
+                    }
+
+                    $aliases[$service] = $keysById[$id];
+
+                    if (false !== $i && isset($keysById[$id.substr($target, $i)])) {
+                        $aliases[$target] = $keysById[$id.substr($target, $i)];
+                    }
+                }
+            }
+        }
+
         $this->checkTargetMethods($constraints, $aliases, $event);
 
         try {

@@ -20,6 +20,7 @@ use Symfony\Component\Cache\DependencyInjection\CacheCollectorPass;
 use Symfony\Component\Cache\DependencyInjection\CachePoolClearerPass;
 use Symfony\Component\Cache\DependencyInjection\CachePoolPass;
 use Symfony\Component\Cache\DependencyInjection\CachePoolPrunerPass;
+use Symfony\Component\Cache\Messenger\EarlyExpirationDispatcher;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Console\Application;
@@ -84,15 +85,18 @@ class CacheBundle extends AbstractBundle
             ->end()
             ->children()
                 ->scalarNode('prefix_seed')
+                    ->resolvesAtCompileTime()
                     ->info('Used to namespace cache keys when using several apps with the same shared backend.')
                     ->defaultValue('_%kernel.project_dir%.%kernel.container_class%')
                     ->example('my-application-name/%kernel.environment%')
                 ->end()
                 ->scalarNode('app')
+                    ->resolvesAtCompileTime()
                     ->info('App related cache pools configuration. Cannot be combined with "default_provider".')
                     ->defaultValue('cache.adapter.filesystem')
                 ->end()
                 ->scalarNode('system')
+                    ->resolvesAtCompileTime()
                     ->info('System related cache pools configuration.')
                     ->defaultValue('cache.adapter.system')
                 ->end()
@@ -143,10 +147,10 @@ class CacheBundle extends AbstractBundle
                                         return $adapters;
                                     })
                                 ->end()
-                                ->prototype('scalar')->end()
+                                ->prototype('scalar')->resolvesAtCompileTime()->end()
                             ->end()
-                            ->scalarNode('tags')->defaultNull()->end()
-                            ->booleanNode('public')->defaultFalse()->end()
+                            ->scalarNode('tags')->resolvesAtCompileTime()->defaultNull()->end()
+                            ->booleanNode('public')->resolvesAtCompileTime()->defaultFalse()->end()
                             ->scalarNode('default_lifetime')
                                 ->info('Default lifetime of the pool.')
                                 ->example('"300" for 5 minutes expressed in seconds, "PT5M" for five minutes expressed as ISO 8601 time interval, or "5 minutes" as a date expression')
@@ -155,10 +159,12 @@ class CacheBundle extends AbstractBundle
                                 ->info('Overwrite the setting from the default provider for this adapter.')
                             ->end()
                             ->scalarNode('early_expiration_message_bus')
+                                ->resolvesAtCompileTime()
                                 ->example('"messenger.default_bus" to send early expiration events to the default Messenger bus.')
                             ->end()
-                            ->scalarNode('clearer')->end()
+                            ->scalarNode('clearer')->resolvesAtCompileTime()->end()
                             ->scalarNode('marshaller')
+                                ->resolvesAtCompileTime()
                                 ->info('The marshaller service to use for this pool.')
                             ->end()
                         ->end()
@@ -197,6 +203,7 @@ class CacheBundle extends AbstractBundle
                 $container->setAlias('cache.'.$name, new Alias(CachePoolPass::getServiceProvider($container, $config[$name]), false));
             }
         }
+        $configuredPools = array_keys($config['pools']);
         foreach (['app', 'system'] as $name) {
             $config['pools']['cache.'.$name] = [
                 // an explicit DSN decides which adapter "cache.app" uses, so none is named here
@@ -243,11 +250,11 @@ class CacheBundle extends AbstractBundle
                 $pool['reset'] = 'reset';
             }
 
+            $tagAwareId = $name;
             if ($isNativeTagAware && 'cache.app' === $name) {
                 $container->setAlias('cache.app.taggable', $name);
                 $definition->addTag('cache.taggable', ['pool' => $name]);
             } elseif ($isNativeTagAware) {
-                $tagAwareId = $name;
                 $container->setAlias('.'.$name.'.inner', $name);
                 $definition->addTag('cache.taggable', ['pool' => $name]);
             } elseif ($pool['tags']) {
@@ -274,6 +281,19 @@ class CacheBundle extends AbstractBundle
             }
 
             if (!\in_array($name, ['cache.app', 'cache.system'], true)) {
+                if ($tagAwareId !== $name && isset($pool['early_expiration_message_bus'])) {
+                    $container->getDefinition($tagAwareId)
+                        ->addTag('container.reversible')
+                        ->addMethodCall('setCallbackWrapper', [(new Definition(EarlyExpirationDispatcher::class))
+                            ->addArgument(new Reference($pool['early_expiration_message_bus']))
+                            ->addArgument(new Reference('reverse_container'))
+                            ->addArgument((new Definition('callable'))
+                                ->setFactory([new Reference($tagAwareId), 'setCallbackWrapper'])
+                                ->addArgument(null)
+                            ),
+                        ]);
+                }
+
                 $container->registerAliasForArgument($tagAwareId, TagAwareCacheInterface::class, $pool['name'] ?? $name);
                 $container->registerAliasForArgument($name, CacheInterface::class, $pool['name'] ?? $name);
                 $container->registerAliasForArgument($name, CacheItemPoolInterface::class, $pool['name'] ?? $name);
@@ -285,6 +305,13 @@ class CacheBundle extends AbstractBundle
 
             $definition->addTag('cache.pool', $pool);
             $container->setDefinition($name, $definition);
+        }
+
+        if ($configuredPools) {
+            // bundles merged after this one can replace these pools with their default ones: CachePoolPass puts them back
+            $container->register('.cache.configured_pools')
+                ->setAbstract(true)
+                ->addArgument(array_combine($configuredPools, array_map($container->getDefinition(...), $configuredPools)));
         }
     }
 }

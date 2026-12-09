@@ -18,6 +18,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 use Symfony\Component\DependencyInjection\ChildDefinition;
+use Symfony\Component\DependencyInjection\Compiler\DecoratorServicePass;
 use Symfony\Component\DependencyInjection\Compiler\PriorityTaggedServiceTrait;
 use Symfony\Component\DependencyInjection\Compiler\ResolveInstanceofConditionalsPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -644,6 +645,53 @@ class PriorityTaggedServiceTraitTest extends TestCase
         $container = new ContainerBuilder();
         $container->register('a', HelloNamedService2::class)->addTag('my_tag');
         $container->register('b')->addTag('my_tag', ['before' => HelloNamedService2::class]);
+
+        $this->assertSame(['b', 'a'], $this->getTaggedIds($container));
+    }
+
+    public function testAConstraintCanTargetAnAlias()
+    {
+        $container = new ContainerBuilder();
+        $container->register('debug.a')->addTag('my_tag', ['priority' => 8]);
+        $container->setAlias('a', 'debug.a');
+        $container->setAlias('app.a', 'a');
+        $container->register('b')->addTag('my_tag', ['before' => 'a']);
+        $container->register('c')->addTag('my_tag', ['before' => 'app.a']);
+
+        $this->assertSame(['b', 'c', 'debug.a'], $this->getTaggedIds($container));
+    }
+
+    public function testAConstraintCanTargetADecoratedService()
+    {
+        $container = new ContainerBuilder();
+        $container->register('a')->addTag('my_tag', ['priority' => 8]);
+        $container->register('a.decorator')->setDecoratedService('a');
+        $container->register('b')->addTag('my_tag', ['before' => 'a']);
+
+        (new DecoratorServicePass())->process($container);
+
+        $this->assertSame(['b', 'a.decorator'], $this->getTaggedIds($container));
+    }
+
+    #[IgnoreDeprecations]
+    public function testAConstraintTargetingADeprecatedAliasTriggersItsDeprecation()
+    {
+        $container = new ContainerBuilder();
+        $container->register('a')->addTag('my_tag', ['priority' => 8]);
+        $container->setAlias('old', 'a')->setDeprecated('vendor/pkg', '1.0', 'The "%alias_id%" alias is deprecated.');
+        $container->register('b')->addTag('my_tag', ['before' => 'old']);
+
+        $this->expectUserDeprecationMessage('Since vendor/pkg 1.0: The "old" alias is deprecated. It is being referenced by the "before" constraint of the "b" service.');
+
+        $this->assertSame(['b', 'a'], $this->getTaggedIds($container));
+    }
+
+    public function testAConstraintOfADeprecatedServiceTargetingADeprecatedAliasTriggersNoDeprecation()
+    {
+        $container = new ContainerBuilder();
+        $container->register('a')->addTag('my_tag');
+        $container->setAlias('old', 'a')->setDeprecated('vendor/pkg', '1.0', 'The "%alias_id%" alias is deprecated.');
+        $container->register('b')->setDeprecated('vendor/pkg', '1.0', 'The "%service_id%" service is deprecated.')->addTag('my_tag', ['before' => 'old']);
 
         $this->assertSame(['b', 'a'], $this->getTaggedIds($container));
     }

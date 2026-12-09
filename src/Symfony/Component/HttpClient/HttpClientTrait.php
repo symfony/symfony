@@ -17,6 +17,7 @@ use Symfony\Component\HttpClient\Internal\ArrayBodyCaster;
 use Symfony\Component\HttpClient\Internal\Dechunker;
 use Symfony\Component\HttpClient\Response\StreamWrapper;
 use Symfony\Component\Mime\MimeTypes;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * Provides the common logic from writing HttpClientInterface implementations.
@@ -238,6 +239,11 @@ trait HttpClientTrait
         // Option "query" is never inherited from defaults
         $options['query'] ??= [];
 
+        if (isset($options['extra']['on_default_max_redirects'], $defaultOptions['max_redirects']) && HttpClientInterface::OPTIONS_DEFAULTS['max_redirects'] !== $defaultOptions['max_redirects']) {
+            // Set by NoPrivateNetworkHttpClient, which follows redirects itself, to apply the limit that the client it decorates sets by default
+            $options['extra']['on_default_max_redirects']((int) $defaultOptions['max_redirects']);
+        }
+
         $options += $defaultOptions;
 
         if (isset(self::$emptyDefaults)) {
@@ -360,12 +366,9 @@ trait HttpClientTrait
     private static function normalizeBody($body, array &$normalizedHeaders = [])
     {
         if (\is_array($body)) {
-            static $cookie;
-
             $streams = [];
-            $body = ArrayBodyCaster::cast($body, static function ($stream) use (&$streams, &$cookie) {
-                $cookie = hash('xxh128', $cookie ??= random_bytes(8), true);
-                $k = substr(strtr(base64_encode($cookie), '+/', '-_'), 0, -2);
+            $body = ArrayBodyCaster::cast($body, static function ($stream) use (&$streams) {
+                $k = substr(strtr(base64_encode(random_bytes(16)), '+/', '-_'), 0, -2);
                 $streams[$k] = $stream;
 
                 return $k;
@@ -386,7 +389,7 @@ trait HttpClientTrait
             if (preg_match('{multipart/form-data; boundary=(?|"([^"\r\n]++)"|([-!#$%&\'*+.^_`|~_A-Za-z0-9]++))}', $normalizedHeaders['content-type'][0] ?? '', $boundary)) {
                 $boundary = $boundary[1];
             } else {
-                $boundary = substr(strtr(base64_encode($cookie ??= random_bytes(8)), '+/', '-_'), 0, -2);
+                $boundary = substr(strtr(base64_encode(random_bytes(16)), '+/', '-_'), 0, -2);
                 $normalizedHeaders['content-type'] = ['Content-Type: multipart/form-data; boundary='.$boundary];
             }
 
@@ -735,25 +738,30 @@ trait HttpClientTrait
      */
     private static function removeDotSegments(string $path): string
     {
-        $result = '';
+        if (str_ends_with($path, '/.') || str_ends_with($path, '/..')) {
+            $path .= '/';
+        }
 
-        while (!\in_array($path, ['', '.', '..'], true)) {
-            if ('.' === $path[0] && (str_starts_with($path, $p = '../') || str_starts_with($path, $p = './'))) {
-                $path = substr($path, \strlen($p));
-            } elseif ('/.' === $path || str_starts_with($path, '/./')) {
-                $path = substr_replace($path, '/', 0, 3);
-            } elseif ('/..' === $path || str_starts_with($path, '/../')) {
-                $i = strrpos($result, '/');
-                $result = $i ? substr($result, 0, $i) : '';
-                $path = substr_replace($path, '/', 0, 4);
+        // Read the path at an offset and collect the result as a list of segments, to keep the cost linear
+        $segments = [];
+        $i = 0;
+
+        while (!\in_array($p = substr($path, $i, 4), ['', '.', '..'], true)) {
+            if ('.' === $p[0] && (str_starts_with($p, $s = '../') || str_starts_with($p, $s = './'))) {
+                $i += \strlen($s);
+            } elseif (str_starts_with($p, '/./')) {
+                $i += 2;
+            } elseif ('/../' === $p) {
+                array_pop($segments);
+                $i += 3;
             } else {
-                $i = strpos($path, '/', 1) ?: \strlen($path);
-                $result .= substr($path, 0, $i);
-                $path = substr($path, $i);
+                $j = strpos($path, '/', 1 + $i) ?: \strlen($path);
+                $segments[] = substr($path, $i, $j - $i);
+                $i = $j;
             }
         }
 
-        return $result;
+        return implode('', $segments);
     }
 
     /**

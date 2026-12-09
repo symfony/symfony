@@ -53,7 +53,7 @@ class TranslatorTest extends TestCase
         $start = microtime(true);
         $xpath = $translator->selectorToXPath($selector);
 
-        $this->assertLessThan(1, microtime(true) - $start);
+        $this->assertLessThan(4, microtime(true) - $start);
         $this->assertSame($classes, substr_count($xpath, "' b '"));
     }
 

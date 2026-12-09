@@ -42,6 +42,7 @@ final class Dotenv
     private bool $usePutenv = false;
     private bool $deferPutenv = false;
     private array $pendingPutenv = [];
+    private static array $checkedVars = [];
 
     public function __construct(
         private string $envKey = 'APP_ENV',
@@ -212,7 +213,7 @@ final class Dotenv
     public function populate(array $values, bool $overrideExistingVars = false): void
     {
         $updateLoadedVars = false;
-        $loadedVars = array_flip(explode(',', $_SERVER['SYMFONY_DOTENV_VARS'] ?? $_ENV['SYMFONY_DOTENV_VARS'] ?? ''));
+        $loadedVars = self::getLoadedVars();
 
         foreach ($values as $name => $value) {
             $notHttpName = !str_starts_with($name, 'HTTP_');
@@ -236,6 +237,8 @@ final class Dotenv
             $_ENV[$name] = $value;
             if ($notHttpName) {
                 $_SERVER[$name] = $value;
+            } else {
+                self::$checkedVars[$name] = true;
             }
 
             if (!isset($loadedVars[$name])) {
@@ -252,6 +255,16 @@ final class Dotenv
                 putenv('SYMFONY_DOTENV_VARS='.$loadedVars);
             }
         }
+    }
+
+    /**
+     * Returns the names of the vars whose value in $_ENV doesn't come from a request header.
+     *
+     * @return list<string>
+     */
+    public static function getCheckedVars(): array
+    {
+        return array_keys(self::$checkedVars);
     }
 
     /**
@@ -273,8 +286,7 @@ final class Dotenv
         $this->values = [];
         $name = '';
 
-        $loadedVars = array_flip(explode(',', $_SERVER['SYMFONY_DOTENV_VARS'] ?? $_ENV['SYMFONY_DOTENV_VARS'] ?? ''));
-        unset($loadedVars['']);
+        $loadedVars = self::getLoadedVars();
 
         $this->skipEmptyLines();
 
@@ -676,6 +688,32 @@ final class Dotenv
         return false !== ($value = getenv($name, true)) ? $value : null;
     }
 
+    /**
+     * Returns the names listed in SYMFONY_DOTENV_VARS.
+     *
+     * This list can come from the env of the process, and $_ENV can contain request headers.
+     * Until Dotenv defines them, the HTTP_* vars of the list get their value from the env of the process.
+     */
+    private static function getLoadedVars(): array
+    {
+        $loadedVars = array_flip(explode(',', $_SERVER['SYMFONY_DOTENV_VARS'] ?? $_ENV['SYMFONY_DOTENV_VARS'] ?? ''));
+        unset($loadedVars['']);
+
+        foreach (array_diff_key($loadedVars, self::$checkedVars) as $name => $_) {
+            self::$checkedVars[$name] = true;
+
+            if (str_starts_with($name, 'HTTP_')) {
+                if (false !== $value = getenv($name, true)) {
+                    $_ENV[$name] = $value;
+                } else {
+                    unset($_ENV[$name]);
+                }
+            }
+        }
+
+        return $loadedVars;
+    }
+
     private function doLoad(bool $overrideExistingVars, array $paths): void
     {
         foreach ($paths as $path) {
@@ -695,8 +733,7 @@ final class Dotenv
 
             $values = $this->parseRaw($data, $path);
 
-            $loadedVars = array_flip(explode(',', $_SERVER['SYMFONY_DOTENV_VARS'] ?? $_ENV['SYMFONY_DOTENV_VARS'] ?? ''));
-            unset($loadedVars['']);
+            $loadedVars = self::getLoadedVars();
 
             foreach ($values as $name => $value) {
                 $alreadyExternal = null !== $externalValue = $this->getExternalValue($name, $loadedVars);
@@ -733,8 +770,7 @@ final class Dotenv
      */
     private function resolveEnvKey(string $value, string $name): string
     {
-        $loadedVars = array_flip(explode(',', $_SERVER['SYMFONY_DOTENV_VARS'] ?? $_ENV['SYMFONY_DOTENV_VARS'] ?? ''));
-        unset($loadedVars['']);
+        $loadedVars = self::getLoadedVars();
 
         // Save and clear own value so self-referencing defaults work
         $envBackup = $_ENV[$name] ?? null;
@@ -773,8 +809,7 @@ final class Dotenv
 
     private function resolveLoadedVars(): void
     {
-        $loadedVars = array_flip(explode(',', $_SERVER['SYMFONY_DOTENV_VARS'] ?? $_ENV['SYMFONY_DOTENV_VARS'] ?? ''));
-        unset($loadedVars['']);
+        $loadedVars = self::getLoadedVars();
 
         $rawVars = $this->loadedRawVars;
         $this->loadedRawVars = [];

@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\ObjectMapper\Metadata;
 
+use Doctrine\Persistence\Proxy;
 use Symfony\Component\ObjectMapper\Attribute\Map;
 use Symfony\Component\ObjectMapper\ClassHierarchyTrait;
 
@@ -47,7 +48,8 @@ final class ReverseClassObjectMapperMetadataFactory implements ObjectMapperMetad
         }
 
         $mappings = $this->objectMapperMetadataFactory->create($object, $property, $context);
-        $targetClasses = (array) ($this->classMap[$class] ?? []);
+        $mappedClass = $object instanceof Proxy && !isset($this->classMap[$class]) ? get_parent_class($object) : $class;
+        $targetClasses = (array) ($this->classMap[$mappedClass] ?? []);
 
         if (!$targetClasses) {
             return $mappings;

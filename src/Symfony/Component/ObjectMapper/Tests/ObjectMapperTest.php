@@ -236,6 +236,9 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\Opt
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\RequiredArgumentsTarget as RenamedConstructorArgumentRequiredArgumentsTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\Source as RenamedConstructorArgumentSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\SourceWithoutMetadata as RenamedConstructorArgumentSourceWithoutMetadata;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ReverseProxiedSource\Country as ReverseProxiedSourceCountry;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ReverseProxiedSource\CountryDoctrineProxy as ReverseProxiedSourceCountryDoctrineProxy;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ReverseProxiedSource\CountryDto as ReverseProxiedSourceCountryDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfReferencing\Category;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfReferencing\CategoryDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfTypedProperty\ChildSource as SelfTypedPropertyChildSource;
@@ -875,6 +878,19 @@ final class ObjectMapperTest extends TestCase
         $this->assertInstanceOf(ProxiedSourceAddressDto::class, $address);
         $this->assertInstanceOf(CountryDto::class, $address->country);
         $this->assertSame('France', $address->country->name);
+    }
+
+    public function testReverseClassMapAppliesToDoctrineProxies()
+    {
+        if (!interface_exists(Proxy::class)) {
+            $this->markTestSkipped('"doctrine/persistence" is not installed.');
+        }
+
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [ReverseProxiedSourceCountry::class => ReverseProxiedSourceCountryDto::class]));
+        $country = $mapper->map(new ReverseProxiedSourceCountryDoctrineProxy());
+
+        $this->assertInstanceOf(ReverseProxiedSourceCountryDto::class, $country);
+        $this->assertSame('France', $country->label);
     }
 
     public function testMapVirtualProxyToAnExplicitTarget()

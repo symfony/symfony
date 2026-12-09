@@ -1,0 +1,40 @@
+---------------------------------------------------------------------------
+
+by stof at 2026-12-07T15:31:53Z
+
+Note that the global event dispatcher in Symfony uses a CompiledEventDispatcher rather than the base EventDispatcher. Which kind of actual world usages are meant to be optimized by this PR ?
+
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-12-07T15:34:46Z
+
+@stof thanks for review.
+
+The intended use is a local dispatcher created directly by a component or library. For example, Tui uses a base dispatcher for input events, and a TUI app can register a single InputEvent handler. Schedule also creates a local dispatcher for its run hooks. The 23.6% figure comes from the dispatcher microbenchmark. I haven’t measured an end-to-end gain in either component yet, and the change does not affect the normal compiled path of Symfony’s global dispatcher.
+
+---------------------------------------------------------------------------
+
+by stof at 2026-12-07T15:53:03Z
+
+This PR seems to bundle 2 unrelated changes:
+1. changing the dispatching of events with a single listener
+2. changing the way the check for stoppable events is done
+
+It would be great to split those 2 so that we can get benchmark results for each of them to evaluate them.
+The change for the second optimization requires duplicating the loop. While the loop is simple today, it means maintaining the logic twice (and ensuring that all relevant tests run in both modes to ensure both implementations are covered), which is only worth it if the performance gain is significant.
+
+Please also provide the deviation between runs for your benchmark. A 1% reduction is not significant if runs can different by 3% with the same code. the current numbers don't allow to know which lines are only noise in the benchmark results.
+
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-12-07T16:58:53Z
+
+Thanks, Stof. I removed the loop change from this PR and benchmarked the two changes separately. The description now includes the median, sample standard deviation, and min–max range from 15 runs per variant.
+
+The single-listener change reduced the median by 26.5% for one listener. The median for a stoppable event with two listeners was 3.9% higher, so I've included that result as well. The separate loop change reduced the median by at most 4.8% in these runs. I don't think that justifies maintaining two loops, so I've left it out.
+
+---------------------------------------------------------------------------
+
+by stof at 2026-12-07T17:19:53Z
+
+Once https://github.com/symfony/symfony/pull/68928 gets merged, this PR will need to be updated to reflect the fact that it also changes the type of `$this->optimized`

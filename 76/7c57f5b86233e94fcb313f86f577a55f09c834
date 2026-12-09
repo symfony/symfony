@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-09T08:18:22Z
+
+I pushed a simpler version. `$parsed` now contains the remaining tokens in reverse order, so `array_pop()` and `[] =` replace `array_shift()` and `array_unshift()`. Same speedup on long command lines (1.1 s to 29 ms for 30k tokens), without the extra state.
+
+I also removed the new test, because the empty argument it expects after `--unknown=` is a bug. Completing `bin/console --unknown= cach` sees `""` instead of `cach`.

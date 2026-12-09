@@ -267,7 +267,7 @@ class AmpHttpClientTest extends HttpClientTestCase
             try {
                 $handlePush->invoke($state, new Request($url), $response(), $options, 'https://example.com:8443');
                 $this->fail(\sprintf('The push of "%s" should be rejected.', $url));
-            } catch (\Amp\CancelledException $e) {
+            } catch (CancelledException $e) {
             }
 
             $this->assertSame([], $state->pushedResponses);

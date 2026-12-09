@@ -17,16 +17,28 @@ namespace Symfony\Component\Validator\Constraints;
 trait ComparableValuesTrait
 {
     /**
-     * PHP compares a number and a non-numeric string as strings, and a date with something that isn't a date in arbitrary ways.
+     * PHP compares values of different types in arbitrary ways, for example an array is greater than any number.
      */
     private static function canBeCompared($value1, $value2): bool
     {
-        if ((\is_int($value1) || \is_float($value1)) && \is_string($value2) && !is_numeric($value2)
-            || (\is_int($value2) || \is_float($value2)) && \is_string($value1) && !is_numeric($value1)
-        ) {
-            return false;
+        if ($value1 instanceof \DateTimeInterface || $value2 instanceof \DateTimeInterface) {
+            return $value1 instanceof \DateTimeInterface && $value2 instanceof \DateTimeInterface;
         }
 
-        return ($value1 instanceof \DateTimeInterface) === ($value2 instanceof \DateTimeInterface);
+        if (self::isNumber($value1) || self::isNumber($value2)) {
+            return (self::isNumber($value1) || is_numeric($value1)) && (self::isNumber($value2) || is_numeric($value2));
+        }
+
+        if (\is_string($value1) || \is_string($value2)) {
+            return (\is_string($value1) || \is_object($value1) && method_exists($value1, '__toString'))
+                && (\is_string($value2) || \is_object($value2) && method_exists($value2, '__toString'));
+        }
+
+        return \gettype($value1) === \gettype($value2);
+    }
+
+    private static function isNumber($value): bool
+    {
+        return \is_int($value) || \is_float($value) || $value instanceof \GMP || $value instanceof \BcMath\Number;
     }
 }

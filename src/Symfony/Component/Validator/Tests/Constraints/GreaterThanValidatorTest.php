@@ -51,6 +51,9 @@ class GreaterThanValidatorTest extends AbstractComparisonValidatorTestCase
             [new ComparisonTest_Class(5), new ComparisonTest_Class(4)],
             ['333', '22'],
             ['15', 10],
+            [[1, 2], [1]],
+            [true, false],
+            [new ComparisonTest_Class(5), '4'],
             [null, 1],
         ];
     }
@@ -86,7 +89,44 @@ class GreaterThanValidatorTest extends AbstractComparisonValidatorTestCase
             ['abc', '"abc"', 10, '10', 'int'],
             [new \DateTime('2000/01/01'), self::normalizeIcuSpaces("Jan 1, 2000, 12:00\u{202F}AM"), 0, '0', 'int'],
             [5, '5', new \DateTime('2000/01/01'), self::normalizeIcuSpaces("Jan 1, 2000, 12:00\u{202F}AM"), 'DateTime'],
+            [[1], 'array', 0, '0', 'int'],
+            [[1], 'array', '0', '"0"', 'string'],
+            [true, 'true', 0, '0', 'int'],
+            [true, 'true', '0', '"0"', 'string'],
+            [new \stdClass(), 'object', 0, '0', 'int'],
+            [new \stdClass(), 'object', '0', '"0"', 'string'],
         ];
+    }
+
+    /**
+     * @requires PHP 8.4
+     * @requires extension bcmath
+     */
+    public function testBcMathNumberAndNonNumericString()
+    {
+        $this->validator->validate(new \BcMath\Number('15'), new GreaterThan(['value' => '', 'message' => 'Constraint Message']));
+
+        $this->buildViolation('Constraint Message')
+            ->setParameter('{{ value }}', '15')
+            ->setParameter('{{ compared_value }}', '""')
+            ->setParameter('{{ compared_value_type }}', 'string')
+            ->setCode(GreaterThan::TOO_LOW_ERROR)
+            ->assertRaised();
+    }
+
+    /**
+     * @requires extension gmp
+     */
+    public function testGmpAndNonNumericString()
+    {
+        $this->validator->validate(gmp_init(15), new GreaterThan(['value' => '', 'message' => 'Constraint Message']));
+
+        $this->buildViolation('Constraint Message')
+            ->setParameter('{{ value }}', 'object')
+            ->setParameter('{{ compared_value }}', '""')
+            ->setParameter('{{ compared_value_type }}', 'string')
+            ->setCode(GreaterThan::TOO_LOW_ERROR)
+            ->assertRaised();
     }
 
     public static function provideComparisonsToNullValueAtPropertyPath(): array

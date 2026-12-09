@@ -956,22 +956,17 @@ class Form implements \IteratorAggregate, FormInterface, ClearableErrorsInterfac
      */
     private function sort(array &$children): void
     {
-        $c = [];
-        $i = 0;
         $needsSorting = false;
-        foreach ($children as $name => $child) {
-            $c[$name] = ['p' => $child->vars['priority'] ?? 0, 'i' => $i++];
-
-            if (0 !== $c[$name]['p']) {
+        foreach ($children as $child) {
+            if (0 !== ($child->vars['priority'] ?? 0)) {
                 $needsSorting = true;
+                break;
             }
         }
 
-        if (!$needsSorting) {
-            return;
+        if ($needsSorting) {
+            uasort($children, static fn (FormView $a, FormView $b): int => ($b->vars['priority'] ?? 0) <=> ($a->vars['priority'] ?? 0));
         }
-
-        uksort($children, static fn ($a, $b): int => [$c[$b]['p'], $c[$a]['i']] <=> [$c[$a]['p'], $c[$b]['i']]);
     }
 
     /**

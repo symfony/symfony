@@ -334,6 +334,30 @@ class UniqueValidatorTest extends ConstraintValidatorTestCase
         $this->assertNoViolation();
     }
 
+    public function testCollectionObjectFieldsSeeChangesMadeByGetters()
+    {
+        $object = new class {
+            public string $status = 'new';
+            private int $id = 1;
+
+            public function getId(): int
+            {
+                $this->status = 'read';
+
+                return $this->id;
+            }
+        };
+        $other = clone $object;
+        $other->status = 'other';
+
+        $this->validate([$object, $other], new Unique(fields: ['id', 'status']));
+
+        $this->buildViolation('This collection should contain only unique elements.')
+            ->setParameter('{{ value }}', 'array')
+            ->setCode(Unique::IS_NOT_UNIQUE)
+            ->assertRaised();
+    }
+
     #[DataProvider('getInvalidFieldNames')]
     public function testCollectionFieldNamesMustBeString(string $type, mixed $field)
     {

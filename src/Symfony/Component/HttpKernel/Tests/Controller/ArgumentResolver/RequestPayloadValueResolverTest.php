@@ -1497,6 +1497,36 @@ class RequestPayloadValueResolverTest extends TestCase
         $this->assertSame(['image' => $file], $payload->shape);
     }
 
+    public function testMapRequestPayloadShowsTheClientNameOfUploadsInViolations()
+    {
+        $file = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-small.txt', 'file-small.txt');
+
+        $validator = (new ValidatorBuilder())->enableAttributeMapping()->getValidator();
+        $resolver = new RequestPayloadValueResolver(new Serializer([new ObjectNormalizer()]), $validator);
+
+        $argument = new ArgumentMetadata('data', RequestPayloadWithLengthConstraint::class, false, false, null, false, [
+            MapRequestPayload::class => new MapRequestPayload(),
+        ]);
+        $request = Request::create('/', 'POST', ['title' => 'x'], [], ['nickname' => $file]);
+
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $event = new ControllerArgumentsEvent($kernel, static function () {}, $resolver->resolve($request, $argument), $request, HttpKernelInterface::MAIN_REQUEST);
+
+        try {
+            $resolver->onKernelControllerArguments($event);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', HttpException::class));
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->getStatusCode());
+            $this->assertSame('"file-small.txt" is too long.', $e->getMessage());
+
+            $violations = $e->getPrevious()->getViolations();
+            $this->assertCount(1, $violations);
+            $this->assertSame('"file-small.txt" is too long.', $violations[0]->getMessage());
+            $this->assertSame('"file-small.txt"', $violations[0]->getParameters()['{{ value }}']);
+            $this->assertSame($file, $violations[0]->getInvalidValue());
+        }
+    }
+
     public function testMapRequestPayloadRefusesUploadedFilesNotTypedForFilesWithoutValidator()
     {
         $file = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-small.txt', 'file-small.txt');
@@ -1838,6 +1868,14 @@ class RequestPayloadWithFileAndScalars
     public ?UploadedFile $image = null;
     public int $skuNumber = 0;
     public bool $published = false;
+}
+
+class RequestPayloadWithLengthConstraint
+{
+    public string $title = '';
+
+    #[Assert\Length(max: 3, maxMessage: '{{ value }} is too long.')]
+    public mixed $nickname = null;
 }
 
 class RequestPayloadWithFileAndOtherTypes

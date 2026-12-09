@@ -47,6 +47,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Constraints\GroupSequence;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
 use Symfony\Component\Validator\Exception\ValidationFailedException;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -194,6 +195,7 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
                 }
 
                 if (\count($violations)) {
+                    $violations = self::hideUploadPaths($request, $violations);
                     throw HttpException::fromStatusCode($validationFailedCode, implode("\n", array_map(static fn ($e) => $e->getMessage(), iterator_to_array($violations))), new ValidationFailedException($payload, $violations));
                 }
             } else {
@@ -393,6 +395,53 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
                 }
             }
         }
+    }
+
+    /**
+     * Replaces the temporary paths of uploads with their client names, as constraints that cast an upload to a string put its path in their violations.
+     */
+    private static function hideUploadPaths(Request $request, ConstraintViolationListInterface $violations): ConstraintViolationListInterface
+    {
+        $names = [];
+        $files = $request->files->all();
+        array_walk_recursive($files, static function ($file) use (&$names) {
+            if ($file instanceof UploadedFile && '' !== $file->getPathname()) {
+                $names[$file->getPathname()] = $file->getClientOriginalName();
+            }
+        });
+
+        if (!$names) {
+            return $violations;
+        }
+
+        $list = new ConstraintViolationList();
+        foreach ($violations as $violation) {
+            $message = strtr((string) $violation->getMessage(), $names);
+            $parameters = $violation->getParameters();
+            array_walk_recursive($parameters, static function (&$v) use ($names) {
+                if (\is_string($v)) {
+                    $v = strtr($v, $names);
+                }
+            });
+
+            if ($message !== (string) $violation->getMessage() || $parameters !== $violation->getParameters()) {
+                $violation = new ConstraintViolation(
+                    $message,
+                    $violation->getMessageTemplate(),
+                    $parameters,
+                    $violation->getRoot(),
+                    $violation->getPropertyPath(),
+                    $violation->getInvalidValue(),
+                    $violation->getPlural(),
+                    $violation->getCode(),
+                    $violation instanceof ConstraintViolation ? $violation->getConstraint() : null,
+                    $violation instanceof ConstraintViolation ? $violation->getCause() : null,
+                );
+            }
+            $list->add($violation);
+        }
+
+        return $list;
     }
 
     private static function holdsOnlyUploads(mixed $value): bool

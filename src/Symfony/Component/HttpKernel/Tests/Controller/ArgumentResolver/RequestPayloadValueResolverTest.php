@@ -35,7 +35,11 @@ use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\HttpKernel\Tests\Fixtures\Attribute\Buz;
 use Symfony\Component\HttpKernel\Tests\Fixtures\Controller\BasicTypesController;
 use Symfony\Component\HttpKernel\Tests\Fixtures\Controller\ControllerAttributesController;
+use Symfony\Component\PropertyInfo\Extractor\PhpStanExtractor;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
+use Symfony\Component\PropertyInfo\PropertyInfoExtractor;
+use Symfony\Component\Serializer\Attribute\SerializedName;
+use Symfony\Component\Serializer\Attribute\SerializedPath;
 use Symfony\Component\Serializer\Encoder\CsvEncoder;
 use Symfony\Component\Serializer\Encoder\DecoderInterface;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
@@ -43,8 +47,13 @@ use Symfony\Component\Serializer\Encoder\XmlEncoder;
 use Symfony\Component\Serializer\Exception\ExtraAttributesException;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
 use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
+use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
+use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
+use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
+use Symfony\Component\Serializer\NameConverter\MetadataAwareNameConverter;
 use Symfony\Component\Serializer\Normalizer\ArrayDenormalizer;
 use Symfony\Component\Serializer\Normalizer\BackedEnumNormalizer;
+use Symfony\Component\Serializer\Normalizer\DataUriNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
 use Symfony\Component\Serializer\Serializer;
@@ -1416,6 +1425,142 @@ class RequestPayloadValueResolverTest extends TestCase
         $this->assertTrue($payload->published);
     }
 
+    #[DataProvider('provideUploadedFilesNotTypedForFiles')]
+    public function testMapRequestPayloadRefusesUploadedFilesNotTypedForFiles(bool $withPropertyInfo, array $files, string $propertyPath)
+    {
+        $propertyInfo = $withPropertyInfo ? new PropertyInfoExtractor([], [new PhpStanExtractor(), new ReflectionExtractor()]) : null;
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(null, null, null, $propertyInfo)]);
+
+        $validator = $this->createMock(ValidatorInterface::class);
+        $validator->expects($this->never())->method('validate');
+
+        $resolver = new RequestPayloadValueResolver($serializer, $validator);
+
+        $argument = new ArgumentMetadata('data', RequestPayloadWithFileAndOtherTypes::class, false, false, null, false, [
+            MapRequestPayload::class => new MapRequestPayload(),
+        ]);
+        $request = Request::create('/', 'POST', ['city' => 'Lyon'], [], $files);
+
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $arguments = $resolver->resolve($request, $argument);
+        $event = new ControllerArgumentsEvent($kernel, static function () {}, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+
+        try {
+            $resolver->onKernelControllerArguments($event);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', HttpException::class));
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->getStatusCode());
+            $this->assertStringNotContainsString(self::FIXTURES_BASE_PATH, $e->getMessage());
+            $this->assertInstanceOf(ValidationFailedException::class, $e->getPrevious());
+
+            $violations = $e->getPrevious()->getViolations();
+            $this->assertCount(1, $violations);
+            $this->assertSame($propertyPath, $violations[0]->getPropertyPath());
+            $this->assertSame('This value was of an unexpected type.', $violations[0]->getMessage());
+            $this->assertNull($violations[0]->getInvalidValue());
+        }
+    }
+
+    public static function provideUploadedFilesNotTypedForFiles(): iterable
+    {
+        $file = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-small.txt', 'file-small.txt');
+
+        yield 'string' => [false, ['city' => $file], 'city'];
+        yield 'mixed' => [false, ['nickname' => $file], 'nickname'];
+        yield 'untyped' => [false, ['untyped' => $file], 'untyped'];
+        yield 'array' => [false, ['tags' => [$file]], 'tags[0]'];
+        yield 'array shape' => [false, ['shape' => ['name' => $file]], 'shape[name]'];
+        yield 'nested object' => [true, ['profile' => ['nickname' => $file]], 'profile.nickname'];
+        yield 'collection of objects' => [true, ['profiles' => [['nickname' => $file]]], 'profiles[0].nickname'];
+    }
+
+    public function testMapRequestPayloadRefusesUploadedFilesNotTypedForFilesWithoutValidator()
+    {
+        $file = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-small.txt', 'file-small.txt');
+
+        $resolver = new RequestPayloadValueResolver(new Serializer([new ObjectNormalizer()]));
+
+        $argument = new ArgumentMetadata('data', RequestPayloadWithFileAndOtherTypes::class, false, false, null, false, [
+            MapRequestPayload::class => new MapRequestPayload(),
+        ]);
+        $request = Request::create('/', 'POST', ['city' => 'Lyon'], [], ['city' => $file]);
+
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $arguments = $resolver->resolve($request, $argument);
+        $event = new ControllerArgumentsEvent($kernel, static function () {}, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+
+        try {
+            $resolver->onKernelControllerArguments($event);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', HttpException::class));
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->getStatusCode());
+            $this->assertStringNotContainsString(self::FIXTURES_BASE_PATH, $e->getMessage());
+        }
+    }
+
+    public function testMapRequestPayloadMapsUploadedFilesToCollectionsAndNestedObjects()
+    {
+        $file = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-small.txt', 'file-small.txt');
+
+        $propertyInfo = new PropertyInfoExtractor([], [new PhpStanExtractor(), new ReflectionExtractor()]);
+        $serializer = new Serializer([new ArrayDenormalizer(), new DataUriNormalizer(), new ObjectNormalizer(null, null, null, $propertyInfo)]);
+        $validator = $this->createStub(ValidatorInterface::class);
+        $validator->method('validate')->willReturn(new ConstraintViolationList());
+        $resolver = new RequestPayloadValueResolver($serializer, $validator);
+
+        $argument = new ArgumentMetadata('data', 'array', false, false, null, false, [
+            MapRequestPayload::class => new MapRequestPayload(type: RequestPayloadWithFileCollections::class),
+        ]);
+        $files = [['document' => $file, 'images' => [$file, $file], 'shape' => ['image' => $file], 'avatar' => ['image' => $file], 'avatars' => [['image' => $file]], 'attachments' => [$file]]];
+        $request = Request::create('/', 'POST', [['title' => 'Lyon', 'shape' => ['name' => 'cover']]], [], $files);
+
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $arguments = $resolver->resolve($request, $argument);
+        $event = new ControllerArgumentsEvent($kernel, static function () {}, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+
+        $resolver->onKernelControllerArguments($event);
+
+        $payload = $event->getArguments()[0][0];
+        $this->assertSame('Lyon', $payload->title);
+        $this->assertSame($file, $payload->document);
+        $this->assertSame([$file, $file], $payload->images);
+        $this->assertSame(['name' => 'cover', 'image' => $file], $payload->shape);
+        $this->assertSame($file, $payload->avatar->image);
+        $this->assertSame($file, $payload->avatars[0]->image);
+        $this->assertSame([$file], iterator_to_array($payload->getAttachments()));
+    }
+
+    public function testMapRequestPayloadChecksUploadedFilesSentUnderRenamedKeys()
+    {
+        $file = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-small.txt', 'file-small.txt');
+
+        $classMetadataFactory = new ClassMetadataFactory(new AttributeLoader());
+        $nameConverter = new MetadataAwareNameConverter($classMetadataFactory, new CamelCaseToSnakeCaseNameConverter());
+        $serializer = new Serializer([new ObjectNormalizer($classMetadataFactory, $nameConverter)]);
+        $resolver = new RequestPayloadValueResolver($serializer);
+
+        $argument = new ArgumentMetadata('data', RequestPayloadWithRenamedFiles::class, false, false, null, false, [
+            MapRequestPayload::class => new MapRequestPayload(),
+        ]);
+        $kernel = $this->createStub(HttpKernelInterface::class);
+
+        $request = Request::create('/', 'POST', ['nick' => 'Lyon'], [], ['avatar' => $file, 'cover' => ['file' => $file], 'profile_picture' => $file]);
+        $event = new ControllerArgumentsEvent($kernel, static function () {}, $resolver->resolve($request, $argument), $request, HttpKernelInterface::MAIN_REQUEST);
+        $resolver->onKernelControllerArguments($event);
+
+        $payload = $event->getArguments()[0];
+        $this->assertSame('Lyon', $payload->nickname);
+        $this->assertSame($file, $payload->image);
+        $this->assertSame($file, $payload->cover);
+        $this->assertSame($file, $payload->profilePicture);
+
+        $request = Request::create('/', 'POST', ['nick' => 'Lyon'], [], ['nick' => $file]);
+        $event = new ControllerArgumentsEvent($kernel, static function () {}, $resolver->resolve($request, $argument), $request, HttpKernelInterface::MAIN_REQUEST);
+
+        $this->expectException(HttpException::class);
+        $resolver->onKernelControllerArguments($event);
+    }
+
     public function testExpressionAsValidationGroup()
     {
         $content = '{"price": 24}';
@@ -1670,6 +1815,99 @@ class RequestPayloadWithFileAndScalars
     public ?UploadedFile $image = null;
     public int $skuNumber = 0;
     public bool $published = false;
+}
+
+class RequestPayloadWithFileAndOtherTypes
+{
+    public ?UploadedFile $image = null;
+    public mixed $nickname = null;
+    public array $tags = [];
+    public $untyped;
+    /** @var array{name: string, image: UploadedFile} */
+    public array $shape = [];
+    public ?RequestPayloadNickname $profile = null;
+    /** @var list<RequestPayloadNickname> */
+    public array $profiles = [];
+
+    public function __construct(
+        public string $city = '',
+    ) {
+    }
+}
+
+class RequestPayloadNickname
+{
+    public mixed $nickname = null;
+}
+
+class RequestPayloadWithFileCollections
+{
+    public string $title = '';
+    public ?\SplFileInfo $document = null;
+    /** @var list<UploadedFile> */
+    public array $images = [];
+    /** @var array{name: string, image: UploadedFile} */
+    public array $shape = [];
+    public ?RequestPayloadImage $avatar = null;
+    /** @var list<RequestPayloadImage> */
+    public array $avatars = [];
+    /** @var RequestPayloadFiles<int, UploadedFile> */
+    private RequestPayloadFiles $attachments;
+    public object $lazy;
+
+    public function __construct()
+    {
+        $this->attachments = new RequestPayloadFiles();
+        $this->lazy = (new \ReflectionClass(RequestPayloadImage::class))->newLazyGhost(static fn () => throw new \LogicException('The lazy object should not be initialized.'));
+    }
+
+    public function getAttachments(): RequestPayloadFiles
+    {
+        return $this->attachments;
+    }
+
+    public function addAttachment(UploadedFile $file): void
+    {
+        $this->attachments->add($file);
+    }
+
+    public function removeAttachment(UploadedFile $file): void
+    {
+    }
+}
+
+/**
+ * @implements \IteratorAggregate<int, UploadedFile>
+ */
+class RequestPayloadFiles implements \IteratorAggregate
+{
+    private array $files = [];
+
+    public function add(UploadedFile $file): void
+    {
+        $this->files[] = $file;
+    }
+
+    public function getIterator(): \ArrayIterator
+    {
+        return new \ArrayIterator($this->files);
+    }
+}
+
+class RequestPayloadImage
+{
+    public ?UploadedFile $image = null;
+}
+
+class RequestPayloadWithRenamedFiles
+{
+    #[SerializedName('avatar')]
+    public ?UploadedFile $image = null;
+    #[SerializedPath('[cover][file]')]
+    public ?UploadedFile $cover = null;
+    public ?UploadedFile $profilePicture = null;
+    #[SerializedName('nick')]
+    public mixed $nickname = null;
 }
 
 interface SerializerDenormalizer extends SerializerInterface, DenormalizerInterface

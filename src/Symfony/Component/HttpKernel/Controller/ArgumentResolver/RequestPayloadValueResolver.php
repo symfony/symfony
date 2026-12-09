@@ -35,6 +35,14 @@ use Symfony\Component\Serializer\Exception\UnexpectedPropertyException;
 use Symfony\Component\Serializer\Exception\UnsupportedFormatException;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Serializer\SerializerInterface;
+use Symfony\Component\TypeInfo\Exception\ExceptionInterface as TypeInfoExceptionInterface;
+use Symfony\Component\TypeInfo\Type;
+use Symfony\Component\TypeInfo\Type\ArrayShapeType;
+use Symfony\Component\TypeInfo\Type\CollectionType;
+use Symfony\Component\TypeInfo\Type\CompositeTypeInterface;
+use Symfony\Component\TypeInfo\Type\ObjectType;
+use Symfony\Component\TypeInfo\TypeResolver\TypeResolver;
+use Symfony\Component\TypeInfo\TypeResolver\TypeResolverInterface;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Constraints\GroupSequence;
 use Symfony\Component\Validator\ConstraintViolation;
@@ -65,6 +73,9 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
     private const CONTEXT_DESERIALIZE = [
         'collect_denormalization_errors' => true,
     ];
+
+    private TypeResolverInterface $typeResolver;
+    private array $propertyTypes = [];
 
     public function __construct(
         private readonly SerializerInterface&DenormalizerInterface $serializer,
@@ -161,6 +172,13 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
                     $payload = null;
                 }
 
+                if ($argument instanceof MapRequestPayload && !\count($violations)) {
+                    $template = 'This value was of an unexpected type.';
+                    foreach ($this->findMisplacedUploads($request, $payload) as $path) {
+                        $violations->add(new ConstraintViolation($this->translator?->trans($template, [], $this->translationDomain) ?? $template, $template, [], null, $path, null));
+                    }
+                }
+
                 if (null !== $payload && !\count($violations)) {
                     $constraints = $argument->constraints ?? null;
                     if (\is_array($payload) && !empty($constraints) && !$constraints instanceof Assert\All) {
@@ -186,6 +204,10 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
                     throw HttpException::fromStatusCode($validationFailedCode, implode("\n", array_map(static fn ($e) => $e->getMessage(), $errors)), $e);
                 } catch (SerializerInvalidArgumentException $e) {
                     throw HttpException::fromStatusCode($validationFailedCode, $e->getMessage(), $e);
+                }
+
+                if ($argument instanceof MapRequestPayload && $this->findMisplacedUploads($request, $payload)) {
+                    throw HttpException::fromStatusCode($validationFailedCode, 'This value was of an unexpected type.');
                 }
             }
 
@@ -298,6 +320,139 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
         }
 
         return 'array' === $argument->getType() ? [] : null;
+    }
+
+    /**
+     * Returns the property paths where uploaded files ended up in members that are not typed for files.
+     *
+     * @return list<string>
+     */
+    private function findMisplacedUploads(Request $request, mixed $payload): array
+    {
+        $tmpPaths = [];
+        $files = $request->files->all();
+        array_walk_recursive($files, static function ($file) use (&$tmpPaths) {
+            if ($file instanceof UploadedFile) {
+                $tmpPaths[$file->getPathname()] = true;
+            }
+        });
+
+        if (!$tmpPaths) {
+            return [];
+        }
+
+        // a file cast to a string gives the path of its temporary file, which is empty for failed uploads
+        unset($tmpPaths['']);
+        $misplaced = [];
+        $this->checkUploads($payload, '', null, $tmpPaths, new \WeakMap(), $misplaced);
+
+        return $misplaced;
+    }
+
+    private function checkUploads(mixed $value, string $path, \ReflectionProperty|Type|null $type, array $tmpPaths, \WeakMap $visited, array &$misplaced): void
+    {
+        if ($value instanceof UploadedFile) {
+            if (!$this->acceptsFiles($type)) {
+                $misplaced[] = $path;
+            }
+        } elseif (\is_string($value)) {
+            if (isset($tmpPaths[$value])) {
+                $misplaced[] = $path;
+            }
+        } elseif (\is_array($value)) {
+            $elementTypes = null;
+            foreach ($value as $key => $v) {
+                if (\is_array($v) || $v instanceof UploadedFile || $v instanceof \IteratorAggregate) {
+                    // only uploads and nested collections need the type of the elements
+                    $elementTypes ??= $this->getElementTypes($type);
+                    $elementType = $elementTypes[0][$key]['type'] ?? $elementTypes[1];
+                } else {
+                    $elementType = null;
+                }
+
+                $this->checkUploads($v, $path.'['.$key.']', $elementType, $tmpPaths, $visited, $misplaced);
+            }
+        } elseif (\is_object($value) && !$value instanceof \SplFileInfo && !$value instanceof \UnitEnum && !isset($visited[$value])) {
+            $visited[$value] = true;
+            $class = new \ReflectionObject($value);
+
+            if ($class->isUninitializedLazyObject($value)) {
+                return;
+            }
+
+            // collection objects, e.g. filled through adders, are checked against the type of their elements
+            if ($value instanceof \IteratorAggregate && null !== $elementType = $this->getElementTypes($type)[1]) {
+                foreach ($value as $key => $v) {
+                    $this->checkUploads($v, $path.'['.(\is_scalar($key) ? $key : '').']', $elementType, $tmpPaths, $visited, $misplaced);
+                }
+
+                return;
+            }
+
+            for (; $class; $class = $class->getParentClass()) {
+                foreach ($class->getProperties() as $property) {
+                    if ($property->class === $class->name && !$property->isStatic() && !$property->isVirtual() && $property->isInitialized($value)) {
+                        $this->checkUploads($property->getRawValue($value), ('' === $path ? '' : $path.'.').$property->name, $property->isDefault() ? $property : null, $tmpPaths, $visited, $misplaced);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Returns the shape of an array type, and the type of its other elements.
+     *
+     * @return array{0: array<array{type: Type, optional: bool}>|null, 1: Type|null}
+     */
+    private function getElementTypes(\ReflectionProperty|Type|null $type): array
+    {
+        $type = $type instanceof \ReflectionProperty ? $this->resolveType($type) : $type;
+
+        foreach ($type instanceof CompositeTypeInterface ? $type->getTypes() : [$type] as $t) {
+            if ($t instanceof ArrayShapeType) {
+                return [$t->getShape(), $t->getExtraValueType()];
+            }
+
+            if ($t instanceof CollectionType) {
+                return [null, $t->getCollectionValueType()];
+            }
+        }
+
+        return [null, null];
+    }
+
+    private function acceptsFiles(\ReflectionProperty|Type|null $type): bool
+    {
+        if ($type instanceof \ReflectionProperty) {
+            $nativeType = $type->getType();
+            foreach ($nativeType instanceof \ReflectionUnionType ? $nativeType->getTypes() : [$nativeType] as $t) {
+                if ($t instanceof \ReflectionNamedType && !$t->isBuiltin() && is_a($t->getName(), \SplFileInfo::class, true)) {
+                    return true;
+                }
+            }
+
+            $type = $this->resolveType($type);
+        }
+
+        return $type?->isSatisfiedBy(static fn (Type $t) => $t instanceof ObjectType && is_a($t->getClassName(), \SplFileInfo::class, true)) ?? false;
+    }
+
+    /**
+     * Reads the phpdoc of the property, e.g. "@var list<UploadedFile>".
+     */
+    private function resolveType(\ReflectionProperty $property): ?Type
+    {
+        if (\array_key_exists($property->name, $this->propertyTypes[$property->class] ?? [])) {
+            return $this->propertyTypes[$property->class][$property->name];
+        }
+
+        try {
+            $type = class_exists(TypeResolver::class) ? ($this->typeResolver ??= TypeResolver::create())->resolve($property) : null;
+        } catch (TypeInfoExceptionInterface) {
+            $type = null;
+        }
+
+        return $this->propertyTypes[$property->class][$property->name] = $type;
     }
 
     private function mergeParamsAndFiles(array $params, array $files): array

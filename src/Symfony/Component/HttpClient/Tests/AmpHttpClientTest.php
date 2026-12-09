@@ -249,6 +249,22 @@ class AmpHttpClientTest extends HttpClientTestCase
         $response->getStatusCode();
     }
 
+    public function testRedirectFailureDoesNotReportSensitiveQueryParameters()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        $chunks = ['foo=0123456789'];
+        $body = static function () use (&$chunks) {
+            return array_shift($chunks) ?? '';
+        };
+
+        $response = $client->request('PUT', 'http://localhost:'.self::port().'/302', ['query' => ['location' => 'http://localhost:'.self::port().'/post?token=secret'], 'body' => $body]);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Cannot follow the redirect to "http://localhost:'.self::port().'/post?token=REDACTED": the request body cannot be read again.');
+
+        $response->getStatusCode();
+    }
+
     protected function getHttpClient(string $testCase): HttpClientInterface
     {
         return new AmpHttpClient(['verify_peer' => false, 'verify_host' => false, 'timeout' => 30]);

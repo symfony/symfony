@@ -14,6 +14,7 @@ namespace Symfony\Component\HttpClient\Response;
 use Symfony\Component\HttpClient\Chunk\DataChunk;
 use Symfony\Component\HttpClient\Chunk\LastChunk;
 use Symfony\Component\HttpClient\Exception\TransportException;
+use Symfony\Component\HttpClient\Internal\UrlRedactor;
 use Symfony\Contracts\HttpClient\ChunkInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
@@ -106,7 +107,7 @@ final class AsyncContext
             time_nanosleep((int) $duration, (int) (1E9 * ($duration - (int) $duration)));
 
             if ($maxDurationReached) {
-                throw new TransportException(\sprintf('Max duration was reached for "%s".', $this->getInfo('url')));
+                throw new TransportException(\sprintf('Max duration was reached for "%s".', UrlRedactor::redact($this->getInfo('url'))));
             }
         }
     }
@@ -179,7 +180,7 @@ final class AsyncContext
             $this->maxDurationExpiry = hrtime(true) / 1E9 + $info['max_duration'] - ($info['total_time'] ?? 0);
         }
         if ($this->maxDurationExpiry && 0 >= $options['max_duration'] = $this->maxDurationExpiry - hrtime(true) / 1E9) {
-            throw new TransportException(\sprintf('Max duration was reached for "%s".', $info['url']));
+            throw new TransportException(\sprintf('Max duration was reached for "%s".', UrlRedactor::redact($info['url'])));
         }
 
         return $this->response = $this->client->request($method, $url, ['buffer' => false] + $options);

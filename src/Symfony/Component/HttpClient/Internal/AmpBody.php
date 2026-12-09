@@ -150,7 +150,7 @@ class AmpBody implements HttpContent, ReadableStream, \IteratorAggregate
         }
 
         if (!\is_resource($body->resource) || !stream_get_meta_data($body->resource)['seekable'] || 0 !== fseek($body->resource, $body->offset)) {
-            throw new TransportException(\sprintf('Cannot follow the redirect to "%s": the request body cannot be read again.', $body->info['url']));
+            throw new TransportException(\sprintf('Cannot follow the redirect to "%s": the request body cannot be read again.', UrlRedactor::redact($body->info['url'])));
         }
 
         if ($body->body->isClosed()) {

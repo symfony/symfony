@@ -119,7 +119,7 @@ trait FollowRedirectsTrait
             } elseif (false !== $bodyOffset && isset($options['body'])) {
                 fseek($options['body'], $bodyOffset);
             } elseif (!\is_string($options['body'] ?? '')) {
-                throw new TransportException(\sprintf('Cannot follow the redirect to "%s": the request body cannot be read again.', $url));
+                throw new TransportException(\sprintf('Cannot follow the redirect to "%s": the request body cannot be read again.', UrlRedactor::redact($url)));
             }
 
             // Authorization and Cookie headers MUST NOT follow except for the initial scheme, host and port

@@ -120,6 +120,36 @@ class HttpExceptionTraitTest extends TestCase
 
         $this->fail(ClientException::class.' expected');
     }
+
+    public function testSensitiveQueryParametersAreMaskedInTheMessage()
+    {
+        $client = new MockHttpClient(new MockResponse('', ['http_code' => 403]));
+        $response = $client->request('GET', 'https://maps.example.com/geocode?address=Berlin&key=AIzaSyD-very-secret');
+
+        try {
+            $response->getContent();
+            $this->fail('A ClientException was expected.');
+        } catch (ClientException $e) {
+            $this->assertStringContainsString('returned for "https://maps.example.com/geocode?address=Berlin&key=REDACTED".', $e->getMessage());
+            $this->assertStringNotContainsString('AIzaSyD-very-secret', $e->getMessage());
+        }
+
+        $this->assertSame('https://maps.example.com/geocode?address=Berlin&key=AIzaSyD-very-secret', $response->getInfo('url'));
+    }
+
+    public function testResponseWithoutUrl()
+    {
+        $response = $this->createStub(ResponseInterface::class);
+        $response
+            ->method('getInfo')
+            ->willReturnMap([
+                ['http_code', 404],
+                ['url', null],
+                ['response_headers', ['HTTP/1.1 404 Not Found']],
+            ]);
+
+        $this->assertSame('HTTP/1.1 404 Not Found returned for "".', (new TestException($response))->getMessage());
+    }
 }
 
 class TestException extends \Exception

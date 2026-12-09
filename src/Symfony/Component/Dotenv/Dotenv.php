@@ -192,12 +192,12 @@ final class Dotenv
 
         foreach ($values as $name => $value) {
             $notHttpName = 0 !== strpos($name, 'HTTP_');
-            if (isset($_SERVER[$name]) && $notHttpName && !isset($_ENV[$name])) {
-                $_ENV[$name] = $_SERVER[$name];
+            if (null !== $externalValue = $this->getExternalValue($name, $loadedVars)) {
+                $_ENV[$name] = $externalValue;
             }
 
             // don't check existence with getenv() because of thread safety issues
-            if (!isset($loadedVars[$name]) && !$overrideExistingVars && isset($_ENV[$name])) {
+            if (!isset($loadedVars[$name]) && !$overrideExistingVars && null !== $externalValue) {
                 continue;
             }
 
@@ -466,7 +466,7 @@ final class Dotenv
 
             $env = [];
             foreach ($this->values as $name => $value) {
-                if (isset($loadedVars[$name]) || (!isset($_ENV[$name]) && !(isset($_SERVER[$name]) && 0 !== strpos($name, 'HTTP_')))) {
+                if (isset($loadedVars[$name]) || null === $this->getExternalValue($name, $loadedVars)) {
                     $env[$name] = $value;
                 }
             }
@@ -517,14 +517,12 @@ final class Dotenv
             $name = $matches['name'];
             if (isset($loadedVars[$name]) && isset($this->values[$name])) {
                 $value = $this->values[$name];
-            } elseif (isset($_ENV[$name])) {
-                $value = $_ENV[$name];
-            } elseif (isset($_SERVER[$name]) && 0 !== strpos($name, 'HTTP_')) {
-                $value = $_SERVER[$name];
+            } elseif (null !== $externalValue = $this->getExternalValue($name, $loadedVars)) {
+                $value = $externalValue;
             } elseif (isset($this->values[$name])) {
                 $value = $this->values[$name];
             } else {
-                $value = (string) getenv($name);
+                $value = (string) getenv($name, 0 === strpos($name, 'HTTP_'));
             }
 
             if ('' === $value && isset($matches['default_value']) && '' !== $matches['default_value']) {
@@ -559,6 +557,25 @@ final class Dotenv
     private function createFormatException(string $message): FormatException
     {
         return new FormatException($message, new FormatExceptionContext($this->data, $this->path, $this->lineno, $this->cursor));
+    }
+
+    /**
+     * Returns the value that a var already has in the environment, or null when it has none.
+     *
+     * Web servers pass request headers as HTTP_* vars, which some SAPIs also expose in $_ENV and getenv():
+     * for these names, only the env of the process and the values loaded by Dotenv are read.
+     */
+    private function getExternalValue(string $name, array $loadedVars)
+    {
+        if (0 !== strpos($name, 'HTTP_')) {
+            return $_ENV[$name] ?? $_SERVER[$name] ?? null;
+        }
+
+        if (isset($loadedVars[$name])) {
+            return $_ENV[$name] ?? null;
+        }
+
+        return false !== ($value = getenv($name, true)) ? $value : null;
     }
 
     private function doLoad(bool $overrideExistingVars, array $paths): void

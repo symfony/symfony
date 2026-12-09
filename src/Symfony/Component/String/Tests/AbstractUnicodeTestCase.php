@@ -943,6 +943,8 @@ END'],
         return array_merge(
             parent::provideReverse(),
             [
+                [str_repeat(' cba', 40), str_repeat('abc ', 40)],
+                ["b\r\na", "a\r\nb"],
                 ['äuß⭐erst', 'tsre⭐ßuä'],
                 ['漢字ーユニコードéèΣσς', 'ςσΣèéドーコニユー字漢'],
                 // ['नमस्ते', 'तेस्मन'], this case requires a version of intl that supports Unicode 15.1

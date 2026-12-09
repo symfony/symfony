@@ -13,6 +13,7 @@ namespace Symfony\Bundle\FrameworkBundle\Kernel;
 
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Component\Config\Loader\LoaderInterface;
+use Symfony\Component\Config\Resource\FileExistenceResource;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\AbstractConfigurator;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -185,6 +186,7 @@ trait MicroKernelTrait
 
             $container->addObjectResource($this);
             $container->fileExists($this->getBundlesPath());
+            $container->fileExists($this->getConfigDir().'/services.yaml');
 
             $configureContainer = new \ReflectionMethod($this, 'configureContainer');
             $configuratorClass = $configureContainer->getNumberOfParameters() > 0 && ($type = $configureContainer->getParameters()[0]->getType()) instanceof \ReflectionNamedType && !$type->isBuiltin() ? $type->getName() : null;
@@ -226,6 +228,7 @@ trait MicroKernelTrait
         $kernelLoader = $loader->getResolver()->resolve($file, 'php');
         $kernelLoader->setCurrentDir(\dirname($file));
         $collection = new RouteCollection();
+        $collection->addResource(new FileExistenceResource($this->getConfigDir().'/routes.yaml'));
 
         $configureRoutes = new \ReflectionMethod($this, 'configureRoutes');
         $configureRoutes->getClosure($this)(new RoutingConfigurator($collection, $kernelLoader, $file, $file, $this->getEnvironment()));

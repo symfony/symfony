@@ -324,8 +324,8 @@ class EnvVarProcessor implements EnvVarProcessorInterface
     private static function isLoadedByDotenv(string $name): bool
     {
         // SYMFONY_DOTENV_VARS can come from the env of the process, so trust it only for the vars that Dotenv checked in this process
-        // older versions of Dotenv don't have $checkedVars
-        return class_exists(Dotenv::class, false) && (isset(Dotenv::$checkedVars[$name]) || !property_exists(Dotenv::class, 'checkedVars'))
+        // older versions of Dotenv don't have getCheckedVars()
+        return class_exists(Dotenv::class, false) && (!method_exists(Dotenv::class, 'getCheckedVars') || \in_array($name, Dotenv::getCheckedVars(), true))
             && \in_array($name, explode(',', $_SERVER['SYMFONY_DOTENV_VARS'] ?? $_ENV['SYMFONY_DOTENV_VARS'] ?? ''), true);
     }
 }

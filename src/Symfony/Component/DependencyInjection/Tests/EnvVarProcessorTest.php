@@ -823,7 +823,7 @@ CSV;
      */
     public function testGetEnvReadsListedHttpVarsWithOlderDotenv()
     {
-        // older versions of Dotenv don't have the $checkedVars property
+        // older versions of Dotenv don't have getCheckedVars()
         eval('namespace Symfony\\Component\\Dotenv; final class Dotenv {}');
 
         $_SERVER['SYMFONY_DOTENV_VARS'] = $_ENV['SYMFONY_DOTENV_VARS'] = 'APP_ENV,HTTP_SF_TEST_OLD';

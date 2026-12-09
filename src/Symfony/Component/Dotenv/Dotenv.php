@@ -39,13 +39,7 @@ final class Dotenv
     private $debugKey;
     private $prodEnvs = ['prod'];
     private $usePutenv = false;
-
-    /**
-     * Lists the vars whose value in $_ENV doesn't come from a request header.
-     *
-     * @internal
-     */
-    public static $checkedVars = [];
+    private static $checkedVars = [];
 
     /**
      * @param string $envKey
@@ -234,6 +228,16 @@ final class Dotenv
                 putenv('SYMFONY_DOTENV_VARS='.$loadedVars);
             }
         }
+    }
+
+    /**
+     * Returns the names of the vars whose value in $_ENV doesn't come from a request header.
+     *
+     * @return list<string>
+     */
+    public static function getCheckedVars(): array
+    {
+        return array_keys(self::$checkedVars);
     }
 
     /**

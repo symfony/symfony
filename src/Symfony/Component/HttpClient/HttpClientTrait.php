@@ -13,6 +13,7 @@ namespace Symfony\Component\HttpClient;
 
 use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\Exception\TransportException;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * Provides the common logic from writing HttpClientInterface implementations.
@@ -226,6 +227,11 @@ trait HttpClientTrait
 
         // Option "query" is never inherited from defaults
         $options['query'] = $options['query'] ?? [];
+
+        if (isset($options['extra']['on_default_max_redirects'], $defaultOptions['max_redirects']) && HttpClientInterface::OPTIONS_DEFAULTS['max_redirects'] !== $defaultOptions['max_redirects']) {
+            // Set by NoPrivateNetworkHttpClient, which follows redirects itself, to apply the limit that the client it decorates sets by default
+            $options['extra']['on_default_max_redirects']((int) $defaultOptions['max_redirects']);
+        }
 
         $options += $defaultOptions;
 

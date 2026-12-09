@@ -281,6 +281,40 @@ class UnicodeStringTest extends AbstractUnicodeTestCase
         );
     }
 
+    public static function provideEnsureStart(): array
+    {
+        return array_merge(
+            parent::provideEnsureStart(),
+            [
+                ["qq\u{0303}x", "qqq\u{0303}x", 'q'],
+                ["\r\r\nx", "\r\r\r\nx", "\r"],
+                ["aba\x01b-é", "aba\x01b-é", 'ab'],
+            ]
+        );
+    }
+
+    public static function provideEnsureStartIgnoreCase(): array
+    {
+        // mb_stripos() matches U+0345 with an iota since PHP 7.3 only
+        if (\PHP_VERSION_ID < 70300) {
+            return parent::provideEnsureStartIgnoreCase();
+        }
+
+        return array_merge(
+            parent::provideEnsureStartIgnoreCase(),
+            [
+                ["x\u{0345}é".str_repeat("\u{0303}", 10)."x\u{03B9}\u{0303}z", "x\u{0345}é".str_repeat("\u{0303}", 10)."x\u{03B9}\u{0303}z", "x\u{03B9}"],
+            ]
+        );
+    }
+
+    public function testEnsureStartOnNfdString()
+    {
+        $string = (new UnicodeString(str_repeat('가', 3).'x'))->normalize(UnicodeString::NFD);
+
+        $this->assertSame('가x', $string->ensureStart('가')->toString());
+    }
+
     public static function provideStartsWith()
     {
         return array_merge(

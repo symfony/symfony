@@ -576,6 +576,28 @@ END'],
         );
     }
 
+    public static function provideEnsureStart(): array
+    {
+        return array_merge(
+            parent::provideEnsureStart(),
+            [
+                ['éx', 'éééx', 'é'],
+                ['가x', '가가가x', '가'],
+            ]
+        );
+    }
+
+    public static function provideEnsureStartIgnoreCase(): array
+    {
+        return array_merge(
+            parent::provideEnsureStartIgnoreCase(),
+            [
+                ['Éx', 'ÉéÉx', 'é'],
+                ['éx', 'éÉéx', 'É'],
+            ]
+        );
+    }
+
     public static function providePadBoth(): array
     {
         return array_merge(

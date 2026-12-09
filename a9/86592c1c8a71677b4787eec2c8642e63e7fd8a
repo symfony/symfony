@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-09T18:31:59Z
+
+I moved this to 7.4. The missing tag also breaks native sessions there, when a test reads the session between two requests. I added a test for that case. Thanks for the clear report!

@@ -26,6 +26,9 @@ interface UserAuthenticatorInterface
      * Convenience method to programmatically login a user and return a
      * Response *if any* for success.
      *
+     * UserCheckerInterface::checkPreAuth() is not called: call it yourself
+     * before logging in a user who should pass its checks.
+     *
      * @param BadgeInterface[] $badges Optionally, pass some Passport badges to use for the manual login
      */
     public function authenticateUser(UserInterface $user, AuthenticatorInterface $authenticator, Request $request, array $badges = []): ?Response;

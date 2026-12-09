@@ -101,19 +101,31 @@ class LessThanOrEqualValidatorWithNegativeOrZeroConstraintTest extends LessThanO
         $this->markTestSkipped('PropertyPath option is not used in NegativeOrZero constraint');
     }
 
-    public function testNonNumericString()
+    /**
+     * @dataProvider provideNonNumericValues
+     */
+    public function testNonNumericValue($value, string $valueAsString)
     {
         $constraint = $this->createConstraint();
         $constraint->message = 'Constraint Message';
 
-        $this->validator->validate('-abc', $constraint);
+        $this->validator->validate($value, $constraint);
 
         $this->buildViolation('Constraint Message')
-            ->setParameter('{{ value }}', '"-abc"')
+            ->setParameter('{{ value }}', $valueAsString)
             ->setParameter('{{ compared_value }}', '0')
             ->setParameter('{{ compared_value_type }}', 'int')
             ->setCode(NegativeOrZero::TOO_HIGH_ERROR)
             ->assertRaised();
+    }
+
+    public static function provideNonNumericValues(): iterable
+    {
+        yield ['-abc', '"-abc"'];
+        yield [[1], 'array'];
+        yield [true, 'true'];
+        yield [false, 'false'];
+        yield [new \stdClass(), 'object'];
     }
 
     public function testInvalidStringDateAtPropertyPath()

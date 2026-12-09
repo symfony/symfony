@@ -617,25 +617,30 @@ trait HttpClientTrait
      */
     private static function removeDotSegments(string $path)
     {
-        $result = '';
+        if (str_ends_with($path, '/.') || str_ends_with($path, '/..')) {
+            $path .= '/';
+        }
 
-        while (!\in_array($path, ['', '.', '..'], true)) {
-            if ('.' === $path[0] && (str_starts_with($path, $p = '../') || str_starts_with($path, $p = './'))) {
-                $path = substr($path, \strlen($p));
-            } elseif ('/.' === $path || str_starts_with($path, '/./')) {
-                $path = substr_replace($path, '/', 0, 3);
-            } elseif ('/..' === $path || str_starts_with($path, '/../')) {
-                $i = strrpos($result, '/');
-                $result = $i ? substr($result, 0, $i) : '';
-                $path = substr_replace($path, '/', 0, 4);
+        // Read the path at an offset and collect the result as a list of segments, to keep the cost linear
+        $segments = [];
+        $i = 0;
+
+        while (!\in_array($p = substr($path, $i, 4), ['', '.', '..'], true)) {
+            if ('.' === $p[0] && (str_starts_with($p, $s = '../') || str_starts_with($p, $s = './'))) {
+                $i += \strlen($s);
+            } elseif (str_starts_with($p, '/./')) {
+                $i += 2;
+            } elseif ('/../' === $p) {
+                array_pop($segments);
+                $i += 3;
             } else {
-                $i = strpos($path, '/', 1) ?: \strlen($path);
-                $result .= substr($path, 0, $i);
-                $path = substr($path, $i);
+                $j = strpos($path, '/', 1 + $i) ?: \strlen($path);
+                $segments[] = substr($path, $i, $j - $i);
+                $i = $j;
             }
         }
 
-        return $result;
+        return implode('', $segments);
     }
 
     /**

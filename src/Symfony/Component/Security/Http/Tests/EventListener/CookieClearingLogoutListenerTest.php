@@ -16,6 +16,8 @@ use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\Security\Http\Event\LogoutEvent;
 use Symfony\Component\Security\Http\EventListener\CookieClearingLogoutListener;
 
@@ -58,6 +60,31 @@ class CookieClearingLogoutListenerTest extends TestCase
             $this->assertFalse($cookie->isPartitioned());
         }
         $this->assertTrue($cookie->isCleared());
+    }
+
+    public function testLogoutWithoutResponse()
+    {
+        $request = new Request();
+        $listener = new CookieClearingLogoutListener(['foo' => ['path' => '/foo', 'domain' => 'foo.foo']]);
+        $kernel = $this->createStub(HttpKernelInterface::class);
+
+        $listener->onLogout(new LogoutEvent($request, null));
+
+        $otherResponse = new Response();
+        $listener->onKernelResponse(new ResponseEvent($kernel, new Request(), HttpKernelInterface::MAIN_REQUEST, $otherResponse));
+        $this->assertCount(0, $otherResponse->headers->getCookies());
+
+        $response = new Response();
+        $listener->onKernelResponse(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, $response));
+
+        $cookies = $response->headers->getCookies();
+        $this->assertCount(1, $cookies);
+        $this->assertSame('foo', $cookies[0]->getName());
+        $this->assertTrue($cookies[0]->isCleared());
+
+        $response = new Response();
+        $listener->onKernelResponse(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, $response));
+        $this->assertCount(0, $response->headers->getCookies());
     }
 
     /**

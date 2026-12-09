@@ -675,6 +675,25 @@ class AbstractKernelTest extends TestCase
         $this->assertTrue($kernel->getContainer()->getParameter('from_yaml'));
     }
 
+    public function testAddingServicesYamlNextToServicesPhpInvalidatesTheContainer()
+    {
+        // a project of its own, as the freshness of a container is remembered for the whole process
+        $dir = $this->varDir.'/services_yaml';
+        @mkdir($dir.'/config', 0o777, true);
+        file_put_contents($dir.'/config/services.php', '<?php return static function ('.ContainerConfigurator::class.' $c) { $c->parameters()->set(\'from_php\', true); };');
+
+        $kernel = new TestKernel('test', true, $dir);
+        $kernel->boot();
+        $kernel->shutdown();
+
+        file_put_contents($dir.'/config/services.yaml', "parameters:\n    added_yaml: true\n");
+
+        $kernel = new TestKernel('test', true, $dir);
+        $kernel->boot();
+
+        $this->assertTrue($kernel->getContainer()->getParameter('added_yaml'));
+    }
+
     public function testBundleExtensionIsRegistered()
     {
         $kernel = $this->createKernelWithBundles([new ExtensionBundle()]);

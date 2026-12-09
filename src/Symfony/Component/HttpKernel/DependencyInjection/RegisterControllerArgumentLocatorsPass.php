@@ -136,8 +136,8 @@ class RegisterControllerArgumentLocatorsPass implements CompilerPassInterface
                             }
 
                             foreach ($payloadAttributes as $attribute) {
-                                $arguments = $attribute->getArguments();
-                                if (($mappedClass = $arguments['type'] ?? $arguments[5] ?? null) && \is_string($mappedClass) && class_exists($mappedClass)) {
+                                $attributeArguments = $attribute->getArguments();
+                                if (($mappedClass = $attributeArguments['type'] ?? $attributeArguments[5] ?? null) && \is_string($mappedClass) && class_exists($mappedClass)) {
                                     $propertyInfoClasses[$mappedClass] = true;
                                 }
                             }

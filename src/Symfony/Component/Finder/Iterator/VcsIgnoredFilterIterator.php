@@ -79,7 +79,7 @@ final class VcsIgnoredFilterIterator extends \FilterIterator
             return $this->ignoredPathsCache[$path];
         }
 
-        $parent = \dirname($path);
+        $parent = $this->normalizePath(\dirname($path));
 
         // Paths inside an ignored directory cannot be re-included.
         if ($parent !== $path && $parent !== $this->baseDir && str_starts_with($parent, $this->baseDir) && $this->isIgnored($parent)) {
@@ -87,7 +87,7 @@ final class VcsIgnoredFilterIterator extends \FilterIterator
         }
 
         $isDir = null;
-        for ($directory = $parent, $previous = $path; $directory !== $previous && str_starts_with($directory, $this->baseDir); $previous = $directory, $directory = \dirname($directory)) {
+        for ($directory = $parent, $previous = $path; $directory !== $previous && str_starts_with($directory, $this->baseDir); $previous = $directory, $directory = $this->normalizePath(\dirname($directory))) {
             $rules = $this->readGitignoreFile($directory.'/.gitignore');
             if (null !== $rules && null !== $ignored = $this->matchRules($rules, $path, $directory, $isDir)) {
                 return $this->ignoredPathsCache[$path] = $ignored;
@@ -110,7 +110,7 @@ final class VcsIgnoredFilterIterator extends \FilterIterator
      */
     private function matchRules(array $rules, string $path, string $directory, ?bool &$isDir): ?bool
     {
-        $relativePath = substr($path, \strlen($directory) + 1);
+        $relativePath = substr($path, \strlen(rtrim($directory, '/')) + 1);
 
         foreach ($rules as [$regex, $isNegated, $isDirOnly]) {
             if ((!$isDirOnly || ($isDir ??= !is_link($path) && is_dir($path))) && preg_match($regex, $relativePath, $matches) && $matches[0] === $relativePath) {
@@ -131,7 +131,7 @@ final class VcsIgnoredFilterIterator extends \FilterIterator
         $parentDirectory = $from;
 
         while (true) {
-            $newParentDirectory = \dirname($parentDirectory);
+            $newParentDirectory = $this->normalizePath(\dirname($parentDirectory));
 
             // dirname('/') = '/'
             if ($newParentDirectory === $parentDirectory) {

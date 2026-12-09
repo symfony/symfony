@@ -490,6 +490,44 @@ class VcsIgnoredFilterIteratorTest extends IteratorTestCase
         $this->assertIterator([__FILE__], $iterator);
     }
 
+    public function testRepositoryAtTheRootOfADrive()
+    {
+        if ('\\' !== \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('subst is only available on Windows');
+        }
+
+        foreach (range('Z', 'D') as $drive) {
+            if (!is_dir("{$drive}:\\")) {
+                break;
+            }
+        }
+
+        exec("subst {$drive}: ".escapeshellarg($this->tmpDir), $output, $status);
+
+        if (0 !== $status) {
+            $this->markTestSkipped('no drive letter is available');
+        }
+
+        try {
+            mkdir($this->tmpDir.'/.git');
+            mkdir($this->tmpDir.'/dir');
+            file_put_contents($this->tmpDir.'/.gitignore', "/top.txt\n/dir/root.txt\n");
+            file_put_contents($this->tmpDir.'/dir/.gitignore', "nested.txt\n");
+            touch($this->tmpDir.'/top.txt');
+            touch($this->tmpDir.'/dir/root.txt');
+            touch($this->tmpDir.'/dir/nested.txt');
+            touch($this->tmpDir.'/dir/kept.txt');
+
+            $inner = new InnerNameIterator(["{$drive}:\\top.txt", "{$drive}:\\dir\\root.txt", "{$drive}:\\dir\\nested.txt", "{$drive}:\\dir\\kept.txt"]);
+            $this->assertIterator(["{$drive}:\\dir\\kept.txt"], new VcsIgnoredFilterIterator($inner, "{$drive}:\\"));
+
+            $inner = new InnerNameIterator(["{$drive}:\\dir\\root.txt", "{$drive}:\\dir\\nested.txt", "{$drive}:\\dir\\kept.txt"]);
+            $this->assertIterator(["{$drive}:\\dir\\kept.txt"], new VcsIgnoredFilterIterator($inner, "{$drive}:\\dir"));
+        } finally {
+            exec("subst {$drive}: /D");
+        }
+    }
+
     public function testAcceptWithSymlinkedBaseDirectory()
     {
         if ('\\' === \DIRECTORY_SEPARATOR) {

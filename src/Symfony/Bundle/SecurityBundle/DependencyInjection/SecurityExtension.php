@@ -527,16 +527,24 @@ class SecurityExtension extends Extension implements PrependExtensionInterface
 
             // add cookie logout listener
             if ($firewall['logout']['delete_cookies']) {
-                $container->setDefinition('security.logout.listener.cookie_clearing.'.$id, new ChildDefinition('security.logout.listener.cookie_clearing'))
+                $cookieClearingListener = $container->setDefinition('security.logout.listener.cookie_clearing.'.$id, new ChildDefinition('security.logout.listener.cookie_clearing'))
                     ->addArgument($firewall['logout']['delete_cookies'])
                     ->addTag('kernel.event_subscriber', ['dispatcher' => $firewallEventDispatcherId]);
+
+                if (null === $firewall['logout']['target']) {
+                    $cookieClearingListener->addTag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse']);
+                }
             }
 
             // add clear site data listener
             if ($firewall['logout']['clear_site_data'] ?? false) {
-                $container->setDefinition('security.logout.listener.clear_site_data.'.$id, new ChildDefinition('security.logout.listener.clear_site_data'))
+                $clearSiteDataListener = $container->setDefinition('security.logout.listener.clear_site_data.'.$id, new ChildDefinition('security.logout.listener.clear_site_data'))
                     ->addArgument($firewall['logout']['clear_site_data'])
                     ->addTag('kernel.event_subscriber', ['dispatcher' => $firewallEventDispatcherId]);
+
+                if (null === $firewall['logout']['target']) {
+                    $clearSiteDataListener->addTag('kernel.event_listener', ['event' => 'kernel.response', 'method' => 'onKernelResponse']);
+                }
             }
 
             // register with LogoutUrlGenerator

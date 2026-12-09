@@ -359,6 +359,22 @@ class MicroKernelTraitTest extends TestCase
         $kernel->getKernelParameters();
     }
 
+    public function testPercentSignInProjectDir()
+    {
+        $fs = new Filesystem();
+        $fs->remove($projectDir = sys_get_temp_dir().'/sf_micro_kernel_%2Fpercent%2F');
+        $fs->mkdir($projectDir.'/config');
+
+        try {
+            $kernel = $this->kernel = new EnvDirKernel($projectDir, true);
+            $kernel->boot();
+
+            $this->assertFileExists($projectDir.'/config/reference.php');
+        } finally {
+            $fs->remove($projectDir);
+        }
+    }
+
     #[BackupGlobals(true)]
     public function testRelativeEnvDirsAreResolvedFromProjectDir()
     {
@@ -389,6 +405,30 @@ class MicroKernelTraitTest extends TestCase
             $kernel->boot();
 
             $this->assertSame('$ecret', $kernel->getContainer()->getParameter('kernel.secret'));
+        } finally {
+            $fs->remove($projectDir);
+        }
+    }
+
+    public function testAddingYamlConfigNextToPhpConfigInvalidatesTheCaches()
+    {
+        $fs = new Filesystem();
+        $fs->remove($projectDir = sys_get_temp_dir().'/sf_micro_kernel_yaml_config');
+        $fs->dumpFile($projectDir.'/config/services.php', "<?php\n\nreturn static function () {};\n");
+        $fs->dumpFile($projectDir.'/config/routes.php', "<?php\n\nreturn static function () {};\n");
+
+        try {
+            $kernel = $this->kernel = new EnvDirKernel($projectDir, true);
+            $kernel->boot();
+            $kernel->getContainer()->get('router')->getMatcher();
+            $kernel->shutdown();
+
+            $fs->dumpFile($projectDir.'/config/routes.yaml', "foo:\n    path: /foo\n");
+
+            $kernel = $this->kernel = new EnvDirKernel($projectDir, true);
+            $kernel->boot();
+
+            $this->assertSame('foo', $kernel->getContainer()->get('router')->match('/foo')['_route']);
         } finally {
             $fs->remove($projectDir);
         }
@@ -429,9 +469,9 @@ class EnvDirKernel extends Kernel
 {
     use MicroKernelTrait;
 
-    public function __construct(private readonly string $projectDir)
+    public function __construct(private readonly string $projectDir, bool $debug = false)
     {
-        parent::__construct('test', false);
+        parent::__construct('test', $debug);
     }
 
     public function getProjectDir(): string
@@ -444,9 +484,9 @@ class CustomConfigDirKernel extends Kernel
 {
     use MicroKernelTrait;
 
-    public function __construct(private readonly string $projectDir)
+    public function __construct(private readonly string $projectDir, bool $debug = false)
     {
-        parent::__construct('test', false);
+        parent::__construct('test', $debug);
     }
 
     public function getProjectDir(): string

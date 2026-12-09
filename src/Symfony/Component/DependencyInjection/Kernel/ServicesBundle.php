@@ -75,9 +75,10 @@ class ServicesBundle extends AbstractBundle
         $container->addCompilerPass(new ResettableServicePass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, -32);
 
         if ($container->hasParameter('kernel.debug') && $container->getParameter('kernel.debug') && $container->hasParameter('.kernel.config_dir') && $container->hasParameter('.kernel.bundles_definition')) {
+            $configDir = $container->getParameterBag()->unescapeValue($container->getParameter('.kernel.config_dir'));
             $configTrees = new ExtensionConfigTrees($container->getParameter('.kernel.bundles_definition'));
-            $container->addCompilerPass(new PhpConfigReferenceDumpPass($container->getParameter('.kernel.config_dir').'/reference.php', $configTrees));
-            $container->addCompilerPass(new JsonSchemaConfigDumpPass($container->getParameter('.kernel.config_dir').'/schema.json', $configTrees));
+            $container->addCompilerPass(new PhpConfigReferenceDumpPass($configDir.'/reference.php', $configTrees));
+            $container->addCompilerPass(new JsonSchemaConfigDumpPass($configDir.'/schema.json', $configTrees));
             // releases the trees once both passes used them
             $container->addCompilerPass($configTrees);
         }

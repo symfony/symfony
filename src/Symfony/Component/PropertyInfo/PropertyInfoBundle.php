@@ -16,10 +16,12 @@ use phpDocumentor\Reflection\Types\ContextFactory;
 use PHPStan\PhpDocParser\Parser\PhpDocParser;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Kernel\AbstractBundle;
 use Symfony\Component\DependencyInjection\Kernel\RequiredBundle;
 use Symfony\Component\DependencyInjection\Kernel\ServicesBundle;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\PropertyInfo\DependencyInjection\PropertyInfoConstructorPass;
 use Symfony\Component\PropertyInfo\DependencyInjection\PropertyInfoPass;
 use Symfony\Component\PropertyInfo\DependencyInjection\RemovePropertyInfoCachePass;
@@ -90,6 +92,8 @@ class PropertyInfoBundle extends AbstractBundle
             && ContainerBuilder::willBeAvailable('phpdocumentor/type-resolver', ContextFactory::class, ['symfony/framework-bundle', 'symfony/property-info'])
         ) {
             $container->register('property_info.phpstan_extractor', PhpStanExtractor::class)
+                ->setArgument('$stringTypeResolver', new Reference('type_info.resolver.string', ContainerInterface::NULL_ON_INVALID_REFERENCE))
+                ->setArgument('$typeContextFactory', new Reference('type_info.type_context_factory', ContainerInterface::NULL_ON_INVALID_REFERENCE))
                 ->addTag('property_info.type_extractor', ['priority' => -1000])
                 ->addTag('property_info.constructor_extractor', ['priority' => -1000]);
         }

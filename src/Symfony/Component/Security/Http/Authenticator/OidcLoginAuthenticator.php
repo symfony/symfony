@@ -143,7 +143,10 @@ final class OidcLoginAuthenticator extends AbstractAuthenticator implements Auth
     {
         $forcedParams = ['prompt' => 'login'];
 
-        if (\is_string($idToken = $token->hasAttribute('oidc_id_token') ? $token->getAttribute('oidc_id_token') : null)) {
+        // a token created by another firewall of the context holds the ID token of another provider
+        if (\is_string($idToken = $token->hasAttribute('oidc_id_token') ? $token->getAttribute('oidc_id_token') : null)
+            && method_exists($token, 'getFirewallName') && $this->options['firewall_name'] === $token->getFirewallName()
+        ) {
             $forcedParams['id_token_hint'] = $idToken;
         }
 

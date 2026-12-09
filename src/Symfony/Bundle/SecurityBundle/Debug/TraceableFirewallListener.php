@@ -45,6 +45,8 @@ final class TraceableFirewallListener extends FirewallListener implements ResetI
     {
         $this->wrappedListeners = [];
         $this->authenticatorManagerListener = null;
+
+        parent::reset();
     }
 
     protected function callListeners(RequestEvent $event, iterable $listeners): void

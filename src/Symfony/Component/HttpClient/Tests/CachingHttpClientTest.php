@@ -279,7 +279,7 @@ class CachingHttpClientTest extends TestCase
 
         $this->assertSame('first second', $client->request('GET', $url)->getContent());
 
-        self::deleteCachedChunk($items, 'second');
+        self::deleteCachedChunk($items, 'first second');
 
         $response = $client->request('GET', $url, $options);
         $this->assertSame($status, $response->getStatusCode());
@@ -313,7 +313,7 @@ class CachingHttpClientTest extends TestCase
         $url = 'https://example.com/resource';
 
         $this->assertSame('first second', $client->request('GET', $url)->getContent());
-        self::deleteCachedChunk($items, 'second');
+        self::deleteCachedChunk($items, 'first second');
 
         $response = $client->request('GET', $url);
         $this->assertSame(200, $response->getStatusCode());
@@ -337,7 +337,7 @@ class CachingHttpClientTest extends TestCase
         $url = 'https://example.com/resource';
 
         $this->assertSame('first second', $client->request('GET', $url)->getContent());
-        self::deleteCachedChunk($items, 'second');
+        self::deleteCachedChunk($items, 'first second');
 
         $this->assertSame(304, $client->request('GET', $url)->getStatusCode());
         $this->assertSame(3, $mockClient->getRequestsCount());
@@ -354,7 +354,7 @@ class CachingHttpClientTest extends TestCase
         $url = 'https://example.com/resource';
 
         $this->assertSame('first second', $client->request('GET', $url)->getContent());
-        self::deleteCachedChunk($items, 'second');
+        self::deleteCachedChunk($items, 'first second');
 
         $response = $client->request('GET', $url);
         $this->assertSame(500, $response->getStatusCode());
@@ -372,7 +372,7 @@ class CachingHttpClientTest extends TestCase
         $url = 'https://example.com/resource';
 
         $this->assertSame('first second', $client->request('GET', $url)->getContent());
-        self::deleteCachedChunk($items, 'second');
+        self::deleteCachedChunk($items, 'first second');
 
         $this->expectException(TransportException::class);
         $this->expectExceptionMessage('Connection refused');
@@ -1729,6 +1729,56 @@ class CachingHttpClientTest extends TestCase
             $content .= $chunk->getContent();
         }
         $this->assertSame('chunk1chunk2chunk3', $content);
+    }
+
+    public function testNumberOfCacheItemsDoesNotDependOnHowTheBodyIsChunked()
+    {
+        $items = new ArrayAdapter(0, false);
+        $body = str_repeat('-', 20000);
+        $mockClient = new MockHttpClient([
+            new MockResponse($body, ['response_headers' => ['Cache-Control' => 'max-age=300']]),
+            new MockResponse(str_split($body), ['response_headers' => ['Cache-Control' => 'max-age=300']]),
+        ]);
+        $client = new CachingHttpClient($mockClient, new TagAwareAdapter($items));
+
+        $this->assertSame($body, $client->request('GET', 'http://example.com/one-chunk')->getContent());
+        $itemsCount = \count($items->getValues());
+
+        $this->assertSame($body, $client->request('GET', 'http://example.com/one-byte-chunks')->getContent());
+        $this->assertCount(2 * $itemsCount, $items->getValues());
+
+        $this->assertSame($body, $client->request('GET', 'http://example.com/one-byte-chunks')->getContent());
+        $this->assertSame(2, $mockClient->getRequestsCount());
+    }
+
+    public function testCachedBodyStoredInManySmallItemsIsReadInLargerPieces()
+    {
+        $items = new ArrayAdapter(0, false);
+        $cache = new TagAwareAdapter($items);
+        $mockClient = new MockHttpClient(new MockResponse('-', ['response_headers' => ['Cache-Control' => 'max-age=300']]));
+        $client = new CachingHttpClient($mockClient, $cache);
+
+        $this->assertSame('-', $client->request('GET', 'http://example.com/')->getContent());
+
+        // store the body with one item per byte, like before chunks were merged
+        $metadataKey = array_key_first(array_filter($items->getValues(), static fn ($value) => isset(($value['value'] ?? $value)['status_code'])));
+        $metadata = $cache->getItem($metadataKey);
+        $cache->saveDeferred($metadata->set(['next_chunk' => 'chunk0'] + $metadata->get()));
+        $body = str_repeat('-', 20000);
+        foreach (str_split($body) as $i => $byte) {
+            $cache->saveDeferred($cache->getItem('chunk'.$i)->set(['content' => $byte, 'next_chunk' => 19999 > $i ? 'chunk'.($i + 1) : null]));
+        }
+        $cache->commit();
+
+        $response = $client->request('GET', 'http://example.com/');
+        $pieces = 0;
+        foreach ($client->stream($response) as $chunk) {
+            $pieces += '' !== $chunk->getContent();
+        }
+
+        $this->assertSame($body, $response->getContent());
+        $this->assertSame(2, $pieces);
+        $this->assertSame(1, $mockClient->getRequestsCount());
     }
 
     public function testItCachesHeuristicallyCacheableStatuses()
@@ -3308,6 +3358,19 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame($body, $response->getContent());
     }
 
+    public function testResponseWithManyHeadersAndChunks()
+    {
+        ClockMock::withClockMock(false);
+
+        $client = new CachingHttpClient(new MockHttpClient(new MockResponse(array_fill(0, 1000, 'x'), [
+            'response_headers' => array_fill(0, 10000, 'X-Foo: bar'),
+        ])), $this->cacheAdapter);
+
+        $start = microtime(true);
+        $this->assertSame(str_repeat('x', 1000), $client->request('GET', 'http://example.com/')->getContent());
+        $this->assertLessThan(1, microtime(true) - $start);
+    }
+
     #[IgnoreDeprecations]
     #[Group('legacy')]
     public function testNullMaxTtlTriggersDeprecation()
@@ -3363,6 +3426,30 @@ class CachingHttpClientTest extends TestCase
         $this->cacheAdapter->invalidateTags(['item-9']);
 
         $this->assertSame('miss', $client->request('GET', 'http://example.com/p', $options)->getContent());
+    }
+
+    public function testNumberOfCacheItemsDoesNotDependOnHowTheBodyIsChunkedWhenTaggingFromTheBody()
+    {
+        $items = new ArrayAdapter(0, false);
+        $body = str_repeat('-', 20000);
+        $mockClient = new MockHttpClient([
+            new MockResponse($body, ['response_headers' => ['Cache-Control' => 'max-age=300']]),
+            new MockResponse(str_split($body), ['response_headers' => ['Cache-Control' => 'max-age=300']]),
+            new MockResponse('miss'),
+        ]);
+        $client = new CachingHttpClient($mockClient, $adapter = new TagAwareAdapter($items, new ArrayAdapter()));
+        $options = ['extra' => ['cache_policy' => static fn (CachePolicy $cache) => $cache->tagFromBody(static fn (string $body): array => ['length-'.\strlen($body)])]];
+
+        $this->assertSame($body, $client->request('GET', 'http://example.com/one-chunk', $options)->getContent());
+        $itemsCount = \count($items->getValues());
+
+        $this->assertSame($body, $client->request('GET', 'http://example.com/one-byte-chunks', $options)->getContent());
+        $this->assertCount(2 * $itemsCount, $items->getValues());
+        $this->assertSame($body, $client->request('GET', 'http://example.com/one-byte-chunks', $options)->getContent());
+
+        $adapter->invalidateTags(['length-20000']);
+
+        $this->assertSame('miss', $client->request('GET', 'http://example.com/one-byte-chunks', $options)->getContent());
     }
 
     public function testTagsFromTheBodyAreDroppedAndLoggedWhenBufferingIsOff()

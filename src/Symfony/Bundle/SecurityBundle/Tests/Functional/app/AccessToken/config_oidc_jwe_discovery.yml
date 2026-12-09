@@ -1,0 +1,45 @@
+imports:
+    - { resource: ./../config/framework.yml }
+
+framework:
+    serializer: ~
+    http_client:
+        mock_response_factory: Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\AccessTokenBundle\Security\Http\OidcDiscoveryResponseFactory
+
+security:
+    password_hashers:
+        Symfony\Component\Security\Core\User\InMemoryUser: plaintext
+
+    providers:
+        in_memory:
+            memory:
+                users:
+                    dunglas: { password: foo, roles: [ROLE_USER] }
+
+    firewalls:
+        main:
+            pattern: ^/
+            access_token:
+                token_handler:
+                    oidc:
+                        claim: 'username'
+                        audience: 'Symfony OIDC'
+                        issuers: [ 'https://www.example.com' ]
+                        algorithms: ['ES256']
+                        enforce_at_jwt_type: true
+                        discovery:
+                            base_uri: 'https://www.example.com/'
+                            cache: { id: cache.app }
+                        encryption:
+                            enabled: true
+                            enforce: true
+                            algorithms: ['ECDH-ES', 'A128GCM']
+                            keyset: '{"keys": [{"kty": "EC","d": "YG0HnRsaYv2cUj7TpgHcRX1poL9l4cskIuOi1gXv0Dg","use": "enc","crv": "P-256","kid": "enc-1720876375","x": "4P27-OB2s5ZP3Zt5ExxQ9uFrgnGaMK6wT1oqd5bJozQ","y": "CNh-ZbKJBvz6hJ8JOulXclACP2OuoO2PtqT6WC8tLcU","alg": "ECDH-ES"}]}'
+                token_extractors: 'header'
+                realm: 'My API'
+
+    access_control:
+        - { path: ^/foo, roles: ROLE_USER }
+
+services:
+    Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\AccessTokenBundle\Security\Http\OidcDiscoveryResponseFactory: ~

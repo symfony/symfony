@@ -903,6 +903,14 @@ class OidcLoginAuthenticatorTest extends TestCase
         $this->assertArrayNotHasKey('id_token_hint', $params);
     }
 
+    public function testStartReAuthenticationOmitsTheIdTokenOfAnotherFirewall()
+    {
+        $params = $this->startReAuthentication($this->createAuthenticator(['firewall_name' => 'admin']), 'previous.id.token');
+
+        $this->assertSame('login', $params['prompt']);
+        $this->assertArrayNotHasKey('id_token_hint', $params);
+    }
+
     private function startReAuthentication(OidcLoginAuthenticator $authenticator, string $idToken): array
     {
         $token = new UsernamePasswordToken(new InMemoryUser('wouter', 'password', ['ROLE_USER']), 'main', ['ROLE_USER']);

@@ -340,6 +340,24 @@ class EventSourceHttpClientTest extends TestCase
         $this->assertSame(['Accept: text/event-stream', 'Cache-Control: no-cache'], $requestHeaders);
     }
 
+    public function testEventReceivedInManyChunks()
+    {
+        $es = new EventSourceHttpClient(new MockHttpClient(new MockResponse(array_merge(array_fill(0, 4000, ': '.str_repeat('x', 1997)."\n"), ["data: foo\n\n"]), [
+            'response_headers' => ['content-type: text/event-stream'],
+        ])));
+
+        $start = microtime(true);
+        $events = [];
+        foreach ($es->stream($es->connect('http://localhost:8080/events')) as $chunk) {
+            if ($chunk instanceof ServerSentEvent) {
+                $events[] = $chunk->getData();
+            }
+        }
+
+        $this->assertSame(['foo'], $events);
+        $this->assertLessThan(4, microtime(true) - $start);
+    }
+
     public static function contentTypeProvider()
     {
         return [

@@ -1404,6 +1404,7 @@ class Request
     public function getFormat(?string $mimeType, bool $subtypeFallback = false): ?string
     {
         $canonicalMimeType = null;
+        $mimeType = null !== $mimeType ? self::lowercaseMediaType($mimeType) : null;
         if ($mimeType && false !== $pos = strpos($mimeType, ';')) {
             $canonicalMimeType = trim(substr($mimeType, 0, $pos));
         }
@@ -1416,6 +1417,7 @@ class Request
         $canonicalFormat = null;
 
         foreach (static::$formats as $format => $mimeTypes) {
+            $mimeTypes = array_map(self::lowercaseMediaType(...), $mimeTypes);
             if (\in_array($mimeType, $mimeTypes, true)) {
                 $exactFormat = $format;
             }
@@ -1774,7 +1776,7 @@ class Request
             return $preferredLanguages[0] ?? null;
         }
 
-        $locales = array_map($this->formatLocale(...), $locales);
+        $locales = array_map($this->formatLocale(...), array_values($locales));
         if (!$preferredLanguages) {
             return $locales[0];
         }
@@ -1812,7 +1814,7 @@ class Request
             $lang = $acceptHeaderItem->getValue();
             $this->languages[] = self::formatLocale($lang);
         }
-        $this->languages = array_unique($this->languages);
+        $this->languages = array_values(array_unique($this->languages));
 
         return $this->languages;
     }
@@ -2400,5 +2402,17 @@ class Request
             self::compileHostPatterns(\array_slice($hostPatterns, 0, $half)),
             self::compileHostPatterns(\array_slice($hostPatterns, $half))
         );
+    }
+
+    /**
+     * Lowercases the type and subtype of a MIME type, but not its parameters.
+     *
+     * @see https://www.rfc-editor.org/rfc/rfc9110#section-8.3.1
+     */
+    private static function lowercaseMediaType(string $mimeType): string
+    {
+        $pos = strcspn($mimeType, ';');
+
+        return strtolower(substr($mimeType, 0, $pos)).substr($mimeType, $pos);
     }
 }

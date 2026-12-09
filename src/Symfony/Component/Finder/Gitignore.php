@@ -19,6 +19,25 @@ namespace Symfony\Component\Finder;
  */
 class Gitignore
 {
+    // git's character classes only match ASCII characters, and its "space" class matches neither vertical tabs nor form feeds
+    private const CHARACTER_CLASSES = [
+        'alnum' => '0-9A-Za-z',
+        'alpha' => 'A-Za-z',
+        'blank' => '\t\x20',
+        'cntrl' => '\x00-\x1F\x7F',
+        'digit' => '0-9',
+        'graph' => '\x21-\x7E',
+        'lower' => 'a-z',
+        'print' => '\x20-\x7E',
+        'punct' => '\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E',
+        'space' => '\t\n\r\x20',
+        'upper' => 'A-Z',
+        'xdigit' => '0-9A-Fa-f',
+    ];
+
+    // an item of a bracket expression: a [:class:], or a character optionally followed by "-" and the end of a range
+    private const BRACKET_ITEM = '(?>\[:[^\]]*:\]|(?:\\\\.|[^\\\\])(?:-(?:\\\\.|[^\\\\\]]))?)';
+
     /**
      * Returns a regexp which is the equivalent of the gitignore pattern.
      *
@@ -101,18 +120,23 @@ class Gitignore
             $isAbsolute = false;
         }
 
-        $parts = preg_split('~\\\\(.)~s', $gitignoreLine, -1, \PREG_SPLIT_DELIM_CAPTURE);
-
-        if (str_ends_with(end($parts), '\\')) {
-            return '$f'; // a trailing backslash never matches
-        }
-
         $regex = '';
-        foreach ($parts as $i => $part) {
-            // escaped characters are written in hex so that the replacements below leave them alone
-            $regex .= $i % 2 ? \sprintf('\x%02X', \ord($part)) : preg_quote($part, '~');
+        // bracket expressions are read as git's wildmatch.c does: a "]" right after "[", "[!" or "[^" is a character, not the end
+        foreach (preg_split('~(\\\\.|\[[!^]?+'.self::BRACKET_ITEM.'(?:(?!\])'.self::BRACKET_ITEM.')*+\])~s', $gitignoreLine, -1, \PREG_SPLIT_DELIM_CAPTURE) as $i => $part) {
+            if (!($i % 2)) {
+                if (str_contains($part, '[') || str_ends_with($part, '\\')) {
+                    return '$f'; // an unterminated bracket expression or a trailing backslash never matches
+                }
+                $regex .= preg_quote($part, '~');
+            } elseif ('\\' === $part[0]) {
+                // escaped characters are written in hex so that the replacements below leave them alone
+                $regex .= \sprintf('\x%02X', \ord($part[1]));
+            } elseif (null === $part = self::bracketToRegex($part)) {
+                return '$f'; // an unknown character class never matches
+            } else {
+                $regex .= $part;
+            }
         }
-        $regex = preg_replace_callback('~\\\\\[((?:\\\\[!^])?+)((?:\\\\\])?+[^\]]*)\\\\\]~', static fn (array $matches): string => ('' !== $matches[1] ? '(?!/)[^' : '[').self::rangesToRegex($matches[2]).']', $regex);
         // consecutive asterisks only match slashes when they form a whole path segment
         $regex = preg_replace('~(?<=^|/|\\\\x2F)(?:(?:\\\\\*){2,}(/|$|(?=\\\\x2F)))+~', '(?:(?:(?!//).(?<!//))+$1)?', $regex);
         $regex = preg_replace('~(?:\\\\\*)+~', '[^/]*', $regex);
@@ -124,14 +148,28 @@ class Gitignore
     }
 
     /**
-     * Unescapes the "-" of each range. A range that ends before its start only matches its start, as in git.
+     * Reads a bracket expression as git's wildmatch.c does, or returns null when it uses an unknown character class.
+     *
+     * A range that ends before its start only matches its start, and no bracket expression matches a slash.
      */
-    private static function rangesToRegex(string $class): string
+    private static function bracketToRegex(string $bracket): ?string
     {
-        return preg_replace_callback('~(\\\\x[0-9A-F]{2}|\\\\?.)\\\\-(\\\\x[0-9A-F]{2}|\\\\?.)~', static function (array $m): string {
-            [$from, $to] = array_map(static fn (string $c): int => 4 === \strlen($c) ? hexdec(substr($c, 2)) : \ord($c[-1]), [$m[1], $m[2]]);
+        $isNegated = '!' === $bracket[1] || '^' === $bracket[1];
+        $isKnown = true;
 
-            return $from <= $to ? $m[1].'-'.$m[2] : $m[1];
-        }, $class) ?? $class;
+        $class = preg_replace_callback('~\[:([^\]]*):\]|(\\\\?+.)(?:-(\\\\?+.))?~s', static function (array $m) use (&$isKnown): string {
+            if (!isset($m[2])) {
+                $isKnown = $isKnown && isset(self::CHARACTER_CLASSES[$m[1]]);
+
+                return self::CHARACTER_CLASSES[$m[1]] ?? '';
+            }
+
+            $from = \ord($m[2][-1]);
+            $to = isset($m[3]) ? \ord($m[3][-1]) : $from;
+
+            return $from < $to ? \sprintf('\x%02X-\x%02X', $from, $to) : \sprintf('\x%02X', $from);
+        }, substr($bracket, $isNegated ? 2 : 1, -1));
+
+        return $isKnown ? '(?!/)['.($isNegated ? '^' : '').$class.']' : null;
     }
 }

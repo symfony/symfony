@@ -52,7 +52,7 @@ class AttributeMatchingExtension extends AbstractExtension
 
     public function translateIncludes(XPathExpr $xpath, string $attribute, ?string $value): XPathExpr
     {
-        return $xpath->addCondition($value ? \sprintf(
+        return $xpath->addCondition('' !== $value && !preg_match('/[ \t\n\r\f]/', $value) ? \sprintf(
             '%1$s and contains(concat(\' \', normalize-space(%1$s), \' \'), %2$s)',
             $attribute,
             Translator::getXpathLiteral(' '.$value.' ')
@@ -71,7 +71,7 @@ class AttributeMatchingExtension extends AbstractExtension
 
     public function translatePrefixMatch(XPathExpr $xpath, string $attribute, ?string $value): XPathExpr
     {
-        return $xpath->addCondition($value ? \sprintf(
+        return $xpath->addCondition('' !== $value ? \sprintf(
             '%1$s and starts-with(%1$s, %2$s)',
             $attribute,
             Translator::getXpathLiteral($value)
@@ -80,7 +80,7 @@ class AttributeMatchingExtension extends AbstractExtension
 
     public function translateSuffixMatch(XPathExpr $xpath, string $attribute, ?string $value): XPathExpr
     {
-        return $xpath->addCondition($value ? \sprintf(
+        return $xpath->addCondition('' !== $value ? \sprintf(
             '%1$s and substring(%1$s, string-length(%1$s) - string-length(%2$s) + 1) = %2$s',
             $attribute,
             Translator::getXpathLiteral($value)
@@ -89,7 +89,7 @@ class AttributeMatchingExtension extends AbstractExtension
 
     public function translateSubstringMatch(XPathExpr $xpath, string $attribute, ?string $value): XPathExpr
     {
-        return $xpath->addCondition($value ? \sprintf(
+        return $xpath->addCondition('' !== $value ? \sprintf(
             '%1$s and contains(%1$s, %2$s)',
             $attribute,
             Translator::getXpathLiteral($value)
@@ -99,7 +99,7 @@ class AttributeMatchingExtension extends AbstractExtension
     public function translateDifferent(XPathExpr $xpath, string $attribute, ?string $value): XPathExpr
     {
         return $xpath->addCondition(\sprintf(
-            $value ? 'not(%1$s) or %1$s != %2$s' : '%s != %s',
+            '' !== $value ? 'not(%1$s) or %1$s != %2$s' : '%s != %s',
             $attribute,
             Translator::getXpathLiteral($value)
         ));

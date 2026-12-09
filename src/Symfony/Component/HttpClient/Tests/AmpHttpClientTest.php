@@ -11,8 +11,13 @@
 
 namespace Symfony\Component\HttpClient\Tests;
 
+use Amp\Cancellation;
+use Amp\CancelledException;
 use Amp\DeferredFuture;
 use Amp\Dns;
+use Amp\Future;
+use Amp\Http\Client\Request;
+use Amp\Http\Client\Response;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -380,7 +385,7 @@ class AmpHttpClientTest extends HttpClientTestCase
         $handlePush = new \ReflectionMethod($state, 'handlePush');
         $options = HttpClientInterface::OPTIONS_DEFAULTS;
         $response = static fn () => class_exists(DeferredFuture::class) ? (new DeferredFuture())->getFuture() : (new \Amp\Deferred())->promise();
-        $request = new \Amp\Http\Client\Request('https://example.com:8443/pushed');
+        $request = new Request('https://example.com:8443/pushed');
 
         if (class_exists(DeferredFuture::class)) {
             // with amphp/http-client 5, the push handler waits until the pushed response is used
@@ -397,13 +402,30 @@ class AmpHttpClientTest extends HttpClientTestCase
 
         foreach (['https://example.com/pushed', 'http://example.com:8443/pushed', 'https://example.com:8444/pushed'] as $url) {
             try {
-                $handlePush->invoke($state, new \Amp\Http\Client\Request($url), $response(), $options, 'https://example.com:8443');
+                $handlePush->invoke($state, new Request($url), $response(), $options, 'https://example.com:8443');
                 $this->fail(\sprintf('The push of "%s" should be rejected.', $url));
-            } catch (\Amp\CancelledException $e) {
+            } catch (CancelledException $e) {
             }
 
             $this->assertSame([], $state->pushedResponses);
         }
+    }
+
+    public function testPushedResponsesRequireTheCredentialsOfThePromisedRequest()
+    {
+        if (!class_exists(DeferredFuture::class)) {
+            $this->markTestSkipped('This test is for amphp/http-client 5.');
+        }
+
+        $auth = ['auth_bearer' => 'secret'];
+
+        $client = $this->createClientReceivingPushes('https://example.com/private', ['authorization' => 'Bearer secret']);
+        $client->request('GET', 'https://example.com/', $auth)->getContent();
+        $this->assertSame('not pushed', $client->request('GET', 'https://example.com/private')->getContent());
+
+        $client = $this->createClientReceivingPushes('https://example.com/private', ['authorization' => 'Bearer secret']);
+        $client->request('GET', 'https://example.com/', $auth)->getContent();
+        $this->assertSame('pushed', $client->request('GET', 'https://example.com/private', $auth)->getContent());
     }
 
     #[TestWith([0, false])]
@@ -420,7 +442,7 @@ class AmpHttpClientTest extends HttpClientTestCase
                     $this->pushHandlers = &$pushHandlers;
                 }
 
-                public function request(\Amp\Http\Client\Request $request)
+                public function request(Request $request)
                 {
                     $this->pushHandlers[] = $request->getPushHandler();
 
@@ -440,6 +462,84 @@ class AmpHttpClientTest extends HttpClientTestCase
         $this->assertCount(1, $pushHandlers);
         // amphp refuses pushes when the request has no push handler
         $this->assertSame($acceptsPushes, null !== $pushHandlers[0]);
+    }
+
+    public function testFailedPushesDoNotBreakLaterRequests()
+    {
+        if (!class_exists(DeferredFuture::class)) {
+            $this->markTestSkipped('This test is for amphp/http-client 5.');
+        }
+
+        $client = new AmpHttpClient([], static fn () => new class {
+            public function request(Request $request, Cancellation $cancellation): Response
+            {
+                if ('/' === $request->getUri()->getPath()) {
+                    // amphp fails the pushed responses that are still pending when their parent stream is closed
+                    async($request->getPushHandler(), new Request('https://example.com/pushed/1'), Future::error(new CancelledException()))->ignore();
+                    async($request->getPushHandler(), new Request('https://example.com/pushed/2'), Future::error(new CancelledException()))->ignore();
+                }
+
+                return new Response('2', 200, null, [], 'body', $request);
+            }
+        }, 6, 1);
+
+        $this->assertSame('body', $client->request('GET', 'https://example.com/')->getContent());
+
+        $client->reset();
+        gc_collect_cycles();
+
+        $this->assertSame('body', $client->request('GET', 'https://example.com/other')->getContent());
+    }
+
+    public function testFailedPushesAreNotUsed()
+    {
+        if (!class_exists(DeferredFuture::class)) {
+            $this->markTestSkipped('This test is for amphp/http-client 5.');
+        }
+
+        $client = new AmpHttpClient([], static fn () => new class {
+            public function request(Request $request, Cancellation $cancellation): Response
+            {
+                if ('/' === $request->getUri()->getPath()) {
+                    async($request->getPushHandler(), new Request('https://example.com/pushed'), Future::error(new CancelledException()))->ignore();
+                }
+
+                return new Response('2', 200, null, [], 'body of '.$request->getUri()->getPath(), $request);
+            }
+        });
+
+        $this->assertSame('body of /', $client->request('GET', 'https://example.com/')->getContent());
+        $this->assertSame('body of /pushed', $client->request('GET', 'https://example.com/pushed')->getContent());
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testResetAfterCancelingARequestThatWaitsForAPush(bool $resetFirst)
+    {
+        if (!class_exists(DeferredFuture::class)) {
+            $this->markTestSkipped('This test is for amphp/http-client 5.');
+        }
+
+        $client = new AmpHttpClient([], static fn () => new class {
+            public function request(Request $request, Cancellation $cancellation): Response
+            {
+                if ('/' === $request->getUri()->getPath()) {
+                    async($request->getPushHandler(), new Request('https://example.com/pushed'), (new DeferredFuture())->getFuture())->ignore();
+                }
+
+                return new Response('2', 200, null, [], 'body', $request);
+            }
+        });
+
+        $this->assertSame('body', $client->request('GET', 'https://example.com/')->getContent());
+
+        $response = $client->request('GET', 'https://example.com/pushed');
+        delay(0);
+        $response->cancel();
+        $resetFirst || delay(0);
+        $client->reset();
+
+        $this->assertSame('body', $client->request('GET', 'https://example.com/pushed')->getContent());
     }
 
     public function testProxyDoesNotReceiveTheFragment()
@@ -467,5 +567,27 @@ class AmpHttpClientTest extends HttpClientTestCase
         }
 
         return hash_final($hash);
+    }
+
+    private function createClientReceivingPushes(string $pushedUrl, array $pushedHeaders): AmpHttpClient
+    {
+        return new AmpHttpClient([], static fn () => new class($pushedUrl, $pushedHeaders) {
+            public function __construct(
+                private string $pushedUrl,
+                private array $pushedHeaders,
+            ) {
+            }
+
+            public function request(Request $request, Cancellation $cancellation): Response
+            {
+                if ('/' === $request->getUri()->getPath()) {
+                    $pushedRequest = new Request($this->pushedUrl);
+                    $pushedRequest->setHeaders($this->pushedHeaders);
+                    async($request->getPushHandler(), $pushedRequest, Future::complete(new Response('2', 200, null, [], 'pushed', $pushedRequest)))->ignore();
+                }
+
+                return new Response('2', 200, null, [], 'not pushed', $request);
+            }
+        });
     }
 }

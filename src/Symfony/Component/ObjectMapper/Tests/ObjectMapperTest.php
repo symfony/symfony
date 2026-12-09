@@ -297,6 +297,9 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\Source as Repeated
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\Target as RepeatedMapTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\ThreeSourcesTarget as RepeatedMapThreeSourcesTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\TransformTarget as RepeatedMapTransformTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ReverseProxiedSource\Country as ReverseProxiedSourceCountry;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ReverseProxiedSource\CountryDoctrineProxy as ReverseProxiedSourceCountryDoctrineProxy;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ReverseProxiedSource\CountryDto as ReverseProxiedSourceCountryDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfReferencing\Category;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfReferencing\CategoryDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfTypedProperty\ChildSource as SelfTypedPropertyChildSource;
@@ -362,6 +365,8 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\Unreadable\Order;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Unreadable\OrderView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\UnwritableTargetProperty\AsymmetricVisibilityTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\UnwritableTargetProperty\ReadonlyPropertyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\VirtualProxySource\CountryDto as VirtualProxySourceCountryDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\VirtualProxySource\CountryProxy as VirtualProxySourceCountryProxy;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\WriteBySetter\Activity as WriteBySetterActivity;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\WriteBySetter\ActivityInput as WriteBySetterActivityInput;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\WriteBySetter\PrivateSetActivity as WriteBySetterPrivateSetActivity;
@@ -953,11 +958,34 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame('France', $address->country->name);
     }
 
+    public function testReverseClassMapAppliesToDoctrineProxies()
+    {
+        if (!interface_exists(Proxy::class)) {
+            $this->markTestSkipped('"doctrine/persistence" is not installed.');
+        }
+
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [ReverseProxiedSourceCountry::class => ReverseProxiedSourceCountryDto::class]));
+        $country = $mapper->map(new ReverseProxiedSourceCountryDoctrineProxy());
+
+        $this->assertInstanceOf(ReverseProxiedSourceCountryDto::class, $country);
+        $this->assertSame('France', $country->label);
+    }
+
     public function testMapVirtualProxyToAnExplicitTarget()
     {
         $country = (new ObjectMapper())->map(new CountryVirtualProxy(), CountryDto::class);
 
         $this->assertSame('France', $country->name);
+    }
+
+    #[DataProvider('objectMapperProvider')]
+    public function testMapVirtualProxyCopiesSameNameProperties(ObjectMapperInterface $mapper)
+    {
+        $country = $mapper->map(new VirtualProxySourceCountryProxy(), VirtualProxySourceCountryDto::class);
+
+        $this->assertSame('France', $country->label);
+        $this->assertSame('FR', $country->code);
+        $this->assertSame('Europe', $country->region);
     }
 
     public function testMapDoesNotReadClassMetadataOfTheParentClass()

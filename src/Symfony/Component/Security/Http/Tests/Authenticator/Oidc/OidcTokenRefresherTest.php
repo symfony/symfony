@@ -32,6 +32,7 @@ use Symfony\Component\Security\Http\Authenticator\Oidc\OidcIdToken;
 use Symfony\Component\Security\Http\Authenticator\Oidc\OidcSignatureVerifier;
 use Symfony\Component\Security\Http\Authenticator\Oidc\OidcTokenRefresher;
 use Symfony\Component\Security\Http\Authenticator\Token\PostAuthenticationToken;
+use Symfony\Component\Security\Http\Exception\OidcInvalidGrantException;
 use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretPost;
 use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
 
@@ -301,6 +302,63 @@ class OidcTokenRefresherTest extends TestCase
         $this->expectExceptionMessage('does not contain a valid "access_token"');
 
         $refresher->refresh($token);
+    }
+
+    public function testRefreshIfNeededIgnoresTheTokenOfAnotherFirewall()
+    {
+        $httpClient = new MockHttpClient(static fn () => throw new \LogicException('The token endpoint must not be called.'));
+        $refresher = new OidcTokenRefresher(
+            new OidcClient($httpClient, $this->discovery, 'test-client-id', new ClientSecretPost('test-client-secret')),
+            $this->discovery,
+            new OidcIdToken($this->clock),
+            'test-client-id',
+            clock: $this->clock,
+            firewallName: 'admin',
+        );
+        $token = $this->createToken();
+
+        $this->assertFalse($refresher->refreshIfNeeded($token));
+        $this->assertSame(0, $httpClient->getRequestsCount());
+        $this->assertSame('access-123', $token->getAttribute('oauth2_access_token'));
+    }
+
+    public function testRefreshRejectsTheTokenOfAnotherFirewall()
+    {
+        $httpClient = new MockHttpClient(static fn () => throw new \LogicException('The token endpoint must not be called.'));
+        $refresher = new OidcTokenRefresher(
+            new OidcClient($httpClient, $this->discovery, 'test-client-id', new ClientSecretPost('test-client-secret')),
+            $this->discovery,
+            new OidcIdToken($this->clock),
+            'test-client-id',
+            clock: $this->clock,
+            firewallName: 'admin',
+        );
+
+        try {
+            $refresher->refresh($this->createToken());
+            $this->fail('An AuthenticationException should have been thrown.');
+        } catch (AuthenticationException $e) {
+            $this->assertNotInstanceOf(OidcInvalidGrantException::class, $e);
+            $this->assertStringContainsString('"main" firewall', $e->getMessage());
+        }
+
+        $this->assertSame(0, $httpClient->getRequestsCount());
+    }
+
+    public function testRefreshIfNeededRenewsTheTokenOfItsFirewall()
+    {
+        $refresher = new OidcTokenRefresher(
+            new OidcClient(new MockHttpClient(new JsonMockResponse(['access_token' => 'access-456', 'expires_in' => 300])), $this->discovery, 'test-client-id', new ClientSecretPost('test-client-secret')),
+            $this->discovery,
+            new OidcIdToken($this->clock),
+            'test-client-id',
+            clock: $this->clock,
+            firewallName: 'main',
+        );
+        $token = $this->createToken();
+
+        $this->assertTrue($refresher->refreshIfNeeded($token));
+        $this->assertSame('access-456', $token->getAttribute('oauth2_access_token'));
     }
 
     private function createRefresher(MockResponse $tokenEndpointResponse, ?OidcSignatureVerifier $signatureVerifier = null, int $leeway = 30, bool $withClock = true): OidcTokenRefresher

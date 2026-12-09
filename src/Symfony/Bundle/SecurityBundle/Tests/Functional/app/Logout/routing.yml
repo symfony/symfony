@@ -3,3 +3,7 @@ login:
 
 logout:
     path: /logout
+
+logout_without_target:
+    path: /logout-without-target
+    redirect_to: /logged-out

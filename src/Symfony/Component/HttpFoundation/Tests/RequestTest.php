@@ -3177,6 +3177,13 @@ b'])]
                 ],
                 true,
             ],
+            [
+                [
+                    'HTTPS' => 'on',
+                    'HTTP_PREFER' => 'Safe',
+                ],
+                true,
+            ],
         ];
     }
 

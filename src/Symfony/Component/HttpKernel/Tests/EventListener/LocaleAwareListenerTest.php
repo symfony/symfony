@@ -357,6 +357,45 @@ class LocaleAwareListenerTest extends TestCase
         $this->assertSame('en', $service->getLocale());
     }
 
+    public function testStoredLocalesOfAnUnfinishedSubRequestAreNotRestoredForAnotherRequest()
+    {
+        $this->localeAwareService->expects($this->never())->method('setLocale');
+
+        $service = $this->createLocaleAwareService();
+        $listener = new LocaleAwareListener(new \ArrayIterator([$service]), $this->requestStack);
+        $kernel = $this->createStub(HttpKernelInterface::class);
+
+        $request = $this->createRequest('fr');
+        $this->requestStack->push($request);
+        $listener->onKernelRequest(new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST));
+
+        // the sub-request ends without kernel.finish_request
+        $subRequest = $this->createRequest('fr');
+        $this->requestStack->push($subRequest);
+        $listener->onKernelRequest(new RequestEvent($kernel, $subRequest, HttpKernelInterface::SUB_REQUEST));
+        $this->requestStack->pop();
+        $this->requestStack->pop();
+
+        $mainRequest = $this->createRequest('de');
+        $subRequestId = spl_object_id($subRequest);
+        unset($request, $subRequest);
+
+        $this->requestStack->push($mainRequest);
+        $listener->onKernelRequest(new RequestEvent($kernel, $mainRequest, HttpKernelInterface::MAIN_REQUEST));
+
+        // a sub-request that ends before the listener runs, for example on a routing 404
+        $requests = [];
+        do {
+            $requests[] = $request = $this->createRequest('de');
+        } while ($subRequestId !== spl_object_id($request) && \count($requests) < 100);
+        $this->assertSame($subRequestId, spl_object_id($request));
+
+        $this->requestStack->push($request);
+        $listener->onKernelFinishRequest(new FinishRequestEvent($kernel, $request, HttpKernelInterface::SUB_REQUEST));
+
+        $this->assertSame('de', $service->getLocale());
+    }
+
     private function createRequest(string $locale): Request
     {
         $request = new Request();

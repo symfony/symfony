@@ -1740,6 +1740,8 @@ b'])]
         yield '"fil" is selected as "fil_PH" is a similar dialect' => ['fil', 'fi, fil-ph;q=0.5', ['en', 'fil']];
         yield 'No language is selected as "fr" is not acceptable' => [null, 'fr;q=0', []];
         yield '"en" selected as first choice as "fr" is not acceptable' => ['en', 'de, fr;q=0', ['en', 'fr']];
+        yield '"en" selected as first choice when no header is present and locales are not a list' => ['en', null, [1 => 'en', 2 => 'fr']];
+        yield '"en" selected as first choice when no locale matches and locales are not a list' => ['en', 'de', [1 => 'en', 2 => 'fr']];
     }
 
     public function testIsXmlHttpRequest()
@@ -1845,6 +1847,7 @@ b'])]
         yield 'Test with variants, unicode extensions and private information' => [['pt_BR', 'hy_Latn_IT', 'zh_Hans_TW'], 'pt-BR-u-ca-gregory-nu-latn, hy-Latn-IT-arevela, zh-Hans-TW-fonapi-u-islamcal-x-AZE-derbend; q=0.6'];
         yield 'Test multiple regions' => [['en_US', 'en_CA', 'en_GB', 'en'], 'en-us, en-ca, en-gb, en'];
         yield 'Test quality zero is not acceptable' => [['en'], 'fr;q=0, en'];
+        yield 'Test duplicates are removed' => [['en', 'fr'], 'EN, en, fr'];
     }
 
     public function testGetAcceptHeadersReturnString()

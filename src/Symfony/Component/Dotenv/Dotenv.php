@@ -39,7 +39,13 @@ final class Dotenv
     private $debugKey;
     private $prodEnvs = ['prod'];
     private $usePutenv = false;
-    private static $checkedVars = [];
+
+    /**
+     * Lists the vars whose value in $_ENV doesn't come from a request header.
+     *
+     * @internal
+     */
+    public static $checkedVars = [];
 
     /**
      * @param string $envKey

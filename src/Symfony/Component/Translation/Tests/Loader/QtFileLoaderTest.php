@@ -71,6 +71,43 @@ class QtFileLoaderTest extends TestCase
         }
     }
 
+    public function testSkipObsoleteAndVanishedTranslations()
+    {
+        $resource = tempnam(sys_get_temp_dir(), 'translation');
+
+        try {
+            file_put_contents($resource, <<<'TS'
+                <?xml version="1.0" encoding="utf-8"?>
+                <TS version="2.1">
+                  <context>
+                    <name>messages</name>
+                    <message>
+                      <source>old</source>
+                      <translation type="obsolete">ancien</translation>
+                    </message>
+                    <message>
+                      <source>gone</source>
+                      <translation type="vanished">parti</translation>
+                    </message>
+                    <message>
+                      <source>wip</source>
+                      <translation type="unfinished">brouillon</translation>
+                    </message>
+                    <message>
+                      <source>done</source>
+                      <translation>fini</translation>
+                    </message>
+                  </context>
+                </TS>
+                TS
+            );
+
+            $this->assertSame(['wip' => 'brouillon', 'done' => 'fini'], (new QtFileLoader())->load($resource, 'en')->all('messages'));
+        } finally {
+            unlink($resource);
+        }
+    }
+
     public function testLoadNonExistingResource()
     {
         $this->expectException(NotFoundResourceException::class);

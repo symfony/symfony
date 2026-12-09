@@ -58,7 +58,7 @@ class QtFileLoader implements LoaderInterface
 
         $catalogue = new MessageCatalogue($locale);
         if (1 === \count($contexts)) {
-            $translations = $xpath->query('message', $contexts[0]);
+            $translations = $xpath->query('message[not(translation[@type="obsolete" or @type="vanished"])]', $contexts[0]);
             foreach ($translations as $translation) {
                 $translationValue = (string) $translation->getElementsByTagName('translation')->item(0)->nodeValue;
 

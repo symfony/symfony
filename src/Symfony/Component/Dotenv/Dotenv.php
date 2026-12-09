@@ -384,7 +384,7 @@ final class Dotenv
 
     private function lexValue(): string
     {
-        if (preg_match('/[ \t]*+(?:#.*)?$/Am', $this->data, $matches, 0, $this->cursor)) {
+        if (str_contains(" \t#\n", $this->data[$this->cursor]) && preg_match('/[ \t]*+(?:#.*)?$/Am', $this->data, $matches, 0, $this->cursor)) {
             $this->moveCursor($matches[0]);
             $this->skipEmptyLines();
 

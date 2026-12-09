@@ -22,6 +22,7 @@ use GuzzleHttp\Psr7\Utils as Psr7Utils;
 use GuzzleHttp\TransferStats;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface as SymfonyResponseInterface;
@@ -660,13 +661,22 @@ final class GuzzleHttpHandler
             \CURLINFO_REDIRECT_COUNT,
             \defined('CURLOPT_HTTP09_ALLOWED') ? \CURLOPT_HTTP09_ALLOWED : null,
             \defined('CURLOPT_HEADEROPT') ? \CURLOPT_HEADEROPT : null,
-            // Pinned public key: curl uses "sha256//base64" which is
-            // incompatible with Symfony's peer_fingerprint array format.
-            \defined('CURLOPT_PINNEDPUBLICKEY') ? \CURLOPT_PINNEDPUBLICKEY : null,
         ]));
 
         foreach ($curlOptions as $opt => $value) {
             if (isset($blocked[$opt])) {
+                continue;
+            }
+
+            if (\CURLOPT_PINNEDPUBLICKEY === $opt) {
+                if (null === $value) {
+                    continue;
+                }
+                // curl also accepts the path to a public key file, which peer_fingerprint cannot express
+                if (!str_starts_with($value, 'sha256//')) {
+                    throw new InvalidArgumentException(__CLASS__.' supports only "sha256//" hashes for CURLOPT_PINNEDPUBLICKEY.');
+                }
+                $options['peer_fingerprint'] = ['pin-sha256' => explode(';sha256//', substr($value, 8))];
                 continue;
             }
 

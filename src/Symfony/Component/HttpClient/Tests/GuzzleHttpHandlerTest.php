@@ -16,10 +16,12 @@ use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Promise\RejectionException;
 use GuzzleHttp\Psr7\Request;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Symfony\Component\HttpClient\DecoratorTrait;
+use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\GuzzleHttpHandler;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -768,6 +770,35 @@ class GuzzleHttpHandlerTest extends TestCase
         $handler(new Request('GET', 'https://example.com/'), ['curl' => [\CURLOPT_CERTINFO => 1]])->wait();
 
         $this->assertTrue($spy->options['capture_peer_cert_chain']);
+    }
+
+    #[RequiresPhpExtension('curl')]
+    #[DataProvider('providePinnedPublicKeys')]
+    public function testCurlOptPinnedPublicKeyIsMappedToPeerFingerprint(string $pinnedPublicKey, array $expectedPins)
+    {
+        [$handler, $spy] = $this->makeHandler();
+
+        $handler(new Request('GET', 'https://example.com/'), ['curl' => [\CURLOPT_PINNEDPUBLICKEY => $pinnedPublicKey]])->wait();
+
+        $this->assertSame(['pin-sha256' => $expectedPins], $spy->options['peer_fingerprint']);
+        $this->assertArrayNotHasKey(\CURLOPT_PINNEDPUBLICKEY, $spy->options['extra']['curl'] ?? []);
+    }
+
+    public static function providePinnedPublicKeys(): iterable
+    {
+        yield 'one key' => ['sha256//YhKJKSzoTt2b5FP18fvpHo7fJYqQCjAa3HWY3tvRMwE=', ['YhKJKSzoTt2b5FP18fvpHo7fJYqQCjAa3HWY3tvRMwE=']];
+        yield 'several keys' => ['sha256//YhKJKSzoTt2b5FP18fvpHo7fJYqQCjAa3HWY3tvRMwE=;sha256//t62CeU2tQiqkexU74Gxa2eg7fRbEgoChTociMee9wno=', ['YhKJKSzoTt2b5FP18fvpHo7fJYqQCjAa3HWY3tvRMwE=', 't62CeU2tQiqkexU74Gxa2eg7fRbEgoChTociMee9wno=']];
+    }
+
+    #[RequiresPhpExtension('curl')]
+    public function testCurlOptPinnedPublicKeyFileIsRejected()
+    {
+        [$handler] = $this->makeHandler();
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('supports only "sha256//" hashes for CURLOPT_PINNEDPUBLICKEY');
+
+        $handler(new Request('GET', 'https://example.com/'), ['curl' => [\CURLOPT_PINNEDPUBLICKEY => '/path/to/public-key.pem']]);
     }
 
     // --- sink ---

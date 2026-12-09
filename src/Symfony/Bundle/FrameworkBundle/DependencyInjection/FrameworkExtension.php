@@ -2337,6 +2337,13 @@ class FrameworkExtension extends Extension
             $definition = $container->register('property_info.phpstan_extractor', PhpStanExtractor::class);
             $definition->addTag('property_info.type_extractor', ['priority' => -1000]);
             $definition->addTag('property_info.constructor_extractor', ['priority' => -1000]);
+
+            if ($container->hasDefinition('type_info.resolver.string') && 6 <= (new \ReflectionMethod(PhpStanExtractor::class, '__construct'))->getNumberOfParameters()) {
+                $definition->setArguments([
+                    '$stringTypeResolver' => new Reference('type_info.resolver.string'),
+                    '$typeContextFactory' => new Reference('type_info.type_context_factory'),
+                ]);
+            }
         }
 
         if (ContainerBuilder::willBeAvailable('phpdocumentor/reflection-docblock', DocBlockFactoryInterface::class, ['symfony/framework-bundle', 'symfony/property-info'])) {

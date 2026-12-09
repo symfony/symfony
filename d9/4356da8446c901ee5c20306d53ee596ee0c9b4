@@ -1,0 +1,22 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-09T18:29:32Z
+
+I pushed a skip for the new test. In a standalone install of property-info, phpstan/phpdoc-parser is a dev dependency of the root package. So TypeInfoBundle registers no `type_info.resolver.string` and ignores the aliases. That's the high-deps failure.
+
+The same case shows a regression: `type_info.type_context_factory` is still registered, but without a string resolver. The extractor then loses `@phpstan-type` and `@template`. For example, `@var Ids` with `@phpstan-type Ids = list<int>` gives the `Ids` class instead of `list<int>`. 7.4 doesn't have this issue because it passes both services or none.
+
+What about passing only the resolver? The aliases still work, and the extractor builds its own context factory around it:
+
+```diff
+                 ->setArgument('$stringTypeResolver', new Reference('type_info.resolver.string', ContainerInterface::NULL_ON_INVALID_REFERENCE))
+-                ->setArgument('$typeContextFactory', new Reference('type_info.type_context_factory', ContainerInterface::NULL_ON_INVALID_REFERENCE))
+```
+
+WDYT?
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-09T20:25:22Z
+
+Scratch my suggestion. An app that redefines `type_info.type_context_factory` should see the effect in this extractor too, like everywhere else. And the case I described happens only when symfony/property-info is the root package, as in its own test suite. In an app, both bundles see phpstan/phpdoc-parser the same way, since type-info is a dependency of property-info. So the PR is good as is for me.

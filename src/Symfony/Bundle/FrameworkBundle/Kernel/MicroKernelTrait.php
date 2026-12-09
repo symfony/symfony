@@ -262,7 +262,7 @@ trait MicroKernelTrait
         }
         unset($knownEnvs['all']);
         $parameters['.container.known_envs'] = array_keys($knownEnvs);
-        $parameters['.kernel.config_dir'] = $this->getConfigDir();
+        $parameters['.kernel.config_dir'] = str_replace('%', '%%', $this->getConfigDir());
         $parameters['.kernel.bundles_definition'] = $bundlesDefinition;
 
         return $parameters;

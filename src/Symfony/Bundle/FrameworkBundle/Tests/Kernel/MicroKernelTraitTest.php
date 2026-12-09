@@ -247,6 +247,24 @@ class MicroKernelTraitTest extends TestCase
         ], $parameters['.kernel.bundles_definition']);
     }
 
+    public function testPercentSignInProjectDir()
+    {
+        $fs = new Filesystem();
+        $fs->remove($projectDir = sys_get_temp_dir().'/sf_micro_kernel_100%');
+        $fs->mkdir($projectDir.'/config');
+
+        try {
+            $kernel = $this->kernel = new EnvDirKernel($projectDir, true);
+            $this->assertSame($projectDir.'%/config', (new \ReflectionMethod($kernel, 'getKernelParameters'))->invoke($kernel)['.kernel.config_dir']);
+
+            $kernel->boot();
+
+            $this->assertFileExists($projectDir.'/config/reference.php');
+        } finally {
+            $fs->remove($projectDir);
+        }
+    }
+
     #[BackupGlobals(true)]
     public function testRelativeEnvDirsAreResolvedFromProjectDir()
     {
@@ -267,9 +285,9 @@ class EnvDirKernel extends Kernel
 {
     use MicroKernelTrait;
 
-    public function __construct(private readonly string $projectDir)
+    public function __construct(private readonly string $projectDir, bool $debug = false)
     {
-        parent::__construct('test', false);
+        parent::__construct('test', $debug);
     }
 
     public function getProjectDir(): string

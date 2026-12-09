@@ -92,6 +92,8 @@ class DateIntervalType extends AbstractType
         }
         if ('single_text' === $options['widget']) {
             $builder->addViewTransformer(new DateIntervalToStringTransformer($format));
+            // \DateInterval rejects components longer than 12 digits
+            $builder->setAttribute('dateinterval_pattern', preg_replace('/%[ymwdhis]/', '[0-9]{1,12}', $format));
         } else {
             $emptyData = $builder->getEmptyData() ?: [];
 
@@ -165,6 +167,10 @@ class DateIntervalType extends AbstractType
             $vars['with_'.$part] = $options['with_'.$part];
         }
         $view->vars = array_replace($view->vars, $vars);
+
+        if ('single_text' === $options['widget']) {
+            $view->vars['attr']['pattern'] ??= $form->getConfig()->getAttribute('dateinterval_pattern');
+        }
     }
 
     public function configureOptions(OptionsResolver $resolver): void

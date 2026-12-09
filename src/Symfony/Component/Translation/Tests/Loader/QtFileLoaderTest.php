@@ -42,6 +42,35 @@ class QtFileLoaderTest extends TestCase
         $this->assertSame(['title' => 'Welcome'], $catalogue->all($domain));
     }
 
+    public function testLoadZeroTranslation()
+    {
+        $resource = tempnam(sys_get_temp_dir(), 'translation');
+
+        try {
+            file_put_contents($resource, <<<'TS'
+                <?xml version="1.0" encoding="utf-8"?>
+                <TS version="2.1">
+                  <context>
+                    <name>messages</name>
+                    <message>
+                      <source>count</source>
+                      <translation>0</translation>
+                    </message>
+                    <message>
+                      <source>todo</source>
+                      <translation type="unfinished"></translation>
+                    </message>
+                  </context>
+                </TS>
+                TS
+            );
+
+            $this->assertSame(['count' => '0'], (new QtFileLoader())->load($resource, 'en')->all('messages'));
+        } finally {
+            unlink($resource);
+        }
+    }
+
     public function testLoadNonExistingResource()
     {
         $this->expectException(NotFoundResourceException::class);

@@ -665,7 +665,7 @@ final class Dotenv
      * Web servers pass request headers as HTTP_* vars, which some SAPIs also expose in $_ENV and getenv():
      * for these names, only the env of the process and the values loaded by Dotenv are read.
      */
-    private function getExternalValue(string $name, array $loadedVars)
+    private function getExternalValue(string $name, array $loadedVars): mixed
     {
         if (!str_starts_with($name, 'HTTP_')) {
             return $_ENV[$name] ?? $_SERVER[$name] ?? null;

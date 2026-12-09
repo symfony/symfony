@@ -52,7 +52,7 @@ class AttributeMatchingExtension extends AbstractExtension
 
     public function translateIncludes(XPathExpr $xpath, string $attribute, ?string $value): XPathExpr
     {
-        return $xpath->addCondition('' !== $value ? \sprintf(
+        return $xpath->addCondition('' !== $value && !preg_match('/[ \t\n\r\f]/', $value) ? \sprintf(
             '%1$s and contains(concat(\' \', normalize-space(%1$s), \' \'), %2$s)',
             $attribute,
             Translator::getXpathLiteral(' '.$value.' ')

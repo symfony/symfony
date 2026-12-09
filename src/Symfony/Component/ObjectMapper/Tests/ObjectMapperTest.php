@@ -172,6 +172,10 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\TypeDto 
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SubclassTargetWithTransform\ChildTarget as SubclassTargetWithTransformChildTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SubclassTargetWithTransform\ParentTarget as SubclassTargetWithTransformParentTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SubclassTargetWithTransform\Source as SubclassTargetWithTransformSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetClassConstructorArgument\AllowedTarget as TargetClassConstructorArgumentAllowedTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetClassConstructorArgument\GuardedTarget as TargetClassConstructorArgumentGuardedTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetClassConstructorArgument\PerTargetSource as TargetClassConstructorArgumentPerTargetSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetClassConstructorArgument\Source as TargetClassConstructorArgumentSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetTransform\SourceEntity;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetTransform\TargetDto as TargetTransformTargetDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TransformCollection\TransformCollectionA;
@@ -1215,6 +1219,20 @@ final class ObjectMapperTest extends TestCase
         $sourceWithValue->name = 'test';
         $targetWithValue = $mapper->map($sourceWithValue);
         $this->assertSame('test', $targetWithValue->name);
+    }
+
+    #[DataProvider('objectMapperProvider')]
+    public function testTargetClassConditionAppliedToConstructorArguments(ObjectMapperInterface $mapper)
+    {
+        $this->assertSame('default', $mapper->map(new TargetClassConstructorArgumentSource(), TargetClassConstructorArgumentGuardedTarget::class)->value);
+        $this->assertSame('source', $mapper->map(new TargetClassConstructorArgumentSource(), TargetClassConstructorArgumentAllowedTarget::class)->value);
+    }
+
+    #[DataProvider('objectMapperProvider')]
+    public function testTargetClassConditionKeepsTheConstructorArgumentOfAnotherMapping(ObjectMapperInterface $mapper)
+    {
+        $this->assertSame('source', $mapper->map(new TargetClassConstructorArgumentPerTargetSource(), TargetClassConstructorArgumentAllowedTarget::class)->value);
+        $this->assertSame('SOURCE', $mapper->map(new TargetClassConstructorArgumentPerTargetSource(), TargetClassConstructorArgumentGuardedTarget::class)->value);
     }
 
     public function testNestedMappingWithClassTransform()

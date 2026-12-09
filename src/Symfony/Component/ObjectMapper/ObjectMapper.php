@@ -147,6 +147,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         $mapToProperties = [];
         $explicitTargets = [];
         $implicitValues = [];
+        $rejectedTargets = [];
         foreach ($this->getAllProperties($refl) as $property) {
             if ($property->isStatic()) {
                 continue;
@@ -174,6 +175,8 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                     && $fn instanceof TargetClass
                     && !$this->call($fn, null, $source, $mappedTarget)
                 ) {
+                    $rejectedTargets[$targetPropertyName] = true;
+
                     continue;
                 }
 
@@ -212,6 +215,13 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 $sameNameMapping = $readMetadataFromTarget ? null : $this->getSameNameTargetMapping($mappedTarget, $propertyName);
 
                 $implicitValues[$propertyName] = $this->getSourceValue($source, $mappedTarget, $this->getRawValue($source, $propertyName), $objectMap, $sameNameMapping, $propertyName);
+            }
+        }
+
+        // another mapping can provide the constructor argument of a rejected target, so it's removed only now
+        foreach ($rejectedTargets as $propertyName => $_) {
+            if (!isset($explicitTargets[$propertyName]) && !\array_key_exists($propertyName, $implicitValues)) {
+                unset($ctorArguments[$propertyName]);
             }
         }
 

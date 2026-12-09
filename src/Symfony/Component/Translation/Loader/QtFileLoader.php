@@ -39,8 +39,15 @@ class QtFileLoader implements LoaderInterface
             throw new NotFoundResourceException(\sprintf('File "%s" not found.', $resource));
         }
 
+        if ('' === trim($content = (string) @file_get_contents($resource))) {
+            throw new InvalidResourceException(\sprintf('Unable to load "%s".', $resource));
+        }
+
+        // Qt tools always write <!DOCTYPE TS>, which declares nothing and can be removed safely
+        $content = preg_replace('/^(<\?xml[^>]*+>)?(\s*+)<!DOCTYPE\s++TS\s*+>/', '$1$2', $content, 1);
+
         try {
-            $dom = XmlUtils::loadFile($resource);
+            $dom = XmlUtils::parse($content);
         } catch (\InvalidArgumentException $e) {
             throw new InvalidResourceException(\sprintf('Unable to load "%s".', $resource), $e->getCode(), $e);
         }

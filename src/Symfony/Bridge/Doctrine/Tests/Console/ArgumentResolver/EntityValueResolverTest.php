@@ -52,6 +52,51 @@ class EntityValueResolverTest extends TestCase
         $this->assertSame([], iterator_to_array($resolver->resolve('entity', $input, $member)));
     }
 
+    public function testResolveDisabledArgument()
+    {
+        $registry = $this->createMock(ManagerRegistry::class);
+        $registry->expects($this->never())->method('getManagerForClass');
+        $resolver = new EntityValueResolver($registry);
+
+        $input = new ArrayInput(['entity' => 1], new InputDefinition([
+            new InputArgument('entity'),
+        ]));
+
+        $member = $this->createMember('entity', \stdClass::class, new MapEntity(disabled: true));
+
+        $this->assertSame([], iterator_to_array($resolver->resolve('entity', $input, $member)));
+    }
+
+    public function testResolveDisabledOption()
+    {
+        $registry = $this->createMock(ManagerRegistry::class);
+        $registry->expects($this->never())->method('getManagerForClass');
+        $resolver = new EntityValueResolver($registry);
+
+        $input = new ArrayInput(['--entity' => 1], new InputDefinition([
+            new InputOption('entity', null, InputOption::VALUE_REQUIRED),
+        ]));
+
+        $member = $this->createMember('entity', \stdClass::class, new MapEntity(disabled: true), asOption: true);
+
+        $this->assertSame([], iterator_to_array($resolver->resolve('entity', $input, $member)));
+    }
+
+    public function testResolveDisabledByDefault()
+    {
+        $registry = $this->createMock(ManagerRegistry::class);
+        $registry->expects($this->never())->method('getManagerForClass');
+        $resolver = new EntityValueResolver($registry, null, new MapEntity(disabled: true));
+
+        $input = new ArrayInput(['entity' => 1], new InputDefinition([
+            new InputArgument('entity'),
+        ]));
+
+        $member = $this->createMember('entity', \stdClass::class);
+
+        $this->assertSame([], iterator_to_array($resolver->resolve('entity', $input, $member)));
+    }
+
     public function testResolveWithoutManager()
     {
         $registry = $this->createRegistry(null);
@@ -413,6 +458,10 @@ class EntityValueResolverTest extends TestCase
     private function mapEntityToString(MapEntity $entity): string
     {
         $parts = [];
+
+        if ($entity->disabled) {
+            $parts[] = 'disabled: true';
+        }
 
         if (null !== $entity->id) {
             $parts[] = \sprintf('id: %s', var_export($entity->id, true));

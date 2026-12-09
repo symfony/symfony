@@ -75,7 +75,7 @@ final class EntityValueResolver implements ValueResolverInterface
 
         $options = $attribute->withDefaults($this->defaults, $type->getName());
 
-        if (!$options->class) {
+        if (!$options->class || $options->disabled) {
             return [];
         }
 

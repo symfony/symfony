@@ -71,6 +71,7 @@ final class TeneoHttpTransport extends AbstractHttpTransport
                 'message' => [
                     'mailclass' => $this->mailClass,
                     'envelope_recipients' => array_map(static fn ($address) => $address->getEncodedAddress(), $message->getEnvelope()->getRecipients()),
+                    'return_path' => $message->getEnvelope()->getSender()->getEncodedAddress(),
                     'mime' => $message->toString(),
                 ],
             ],

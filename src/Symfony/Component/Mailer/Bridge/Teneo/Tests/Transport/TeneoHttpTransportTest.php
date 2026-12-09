@@ -81,9 +81,10 @@ class TeneoHttpTransportTest extends TestCase
         $this->assertSame(['username', 'password', 'message'], array_keys($sentBody));
         $this->assertSame(self::LOGIN, $sentBody['username']);
         $this->assertSame('PASSWORD', $sentBody['password']);
-        $this->assertSame(['mailclass', 'envelope_recipients', 'mime'], array_keys($sentBody['message']));
+        $this->assertSame(['mailclass', 'envelope_recipients', 'return_path', 'mime'], array_keys($sentBody['message']));
         $this->assertSame('orders', $sentBody['message']['mailclass']);
         $this->assertSame(['anna@example.net', 'bob@example.net'], $sentBody['message']['envelope_recipients']);
+        $this->assertSame('billing@example.com', $sentBody['message']['return_path']);
         $this->assertSame($sentMessage->toString(), $sentBody['message']['mime']);
 
         foreach (['From: Billing <billing@example.com>', 'To: anna@example.net', 'Cc: bob@example.net', 'Reply-To: support@example.com', 'Subject: Your order', 'X-Order-Id: 4821', 'MIME-Version: 1.0', 'multipart/alternative'] as $part) {
@@ -104,6 +105,7 @@ class TeneoHttpTransportTest extends TestCase
         $transport->send($email, new Envelope(new Address('bounces@example.com'), [new Address('redirect@example.org'), new Address('copy@example.org')]));
 
         $this->assertSame(['redirect@example.org', 'copy@example.org'], $sentBody['message']['envelope_recipients']);
+        $this->assertSame('bounces@example.com', $sentBody['message']['return_path']);
         $this->assertStringContainsString('To: anna@example.net', $sentBody['message']['mime']);
     }
 

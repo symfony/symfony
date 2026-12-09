@@ -17,6 +17,16 @@ use Symfony\Component\Translation\MessageCatalogue;
 
 class QtFileDumperTest extends TestCase
 {
+    public function testFormatCatalogueWithControlCharacters()
+    {
+        $catalogue = new MessageCatalogue('en', ['messages' => ["a\x01b" => "c\x1fd\re\tf"]]);
+
+        $xml = (new QtFileDumper())->formatCatalogue($catalogue, 'messages');
+
+        $this->assertStringContainsString('<source>a<byte value="x1"/>b</source>', $xml);
+        $this->assertStringContainsString("<translation>c<byte value=\"x1f\"/>d&#13;e\tf</translation>", $xml);
+    }
+
     public function testFormatCatalogue()
     {
         $catalogue = new MessageCatalogue('en');
@@ -48,12 +58,14 @@ class QtFileDumperTest extends TestCase
 
     public function testFormatCatalogueWithAmpersands()
     {
-        $catalogue = new MessageCatalogue('en', ['sales & support' => ['save&close' => 'Save & Close']]);
+        $catalogue = new MessageCatalogue('en', ['sales & support' => ['save&close' => 'Save & Close', '&lt;b&gt;' => '&#169; &nbsp;']]);
 
         $xml = (new QtFileDumper())->formatCatalogue($catalogue, 'sales & support');
 
         $this->assertStringContainsString('<name>sales &amp; support</name>', $xml);
         $this->assertStringContainsString('<source>save&amp;close</source>', $xml);
         $this->assertStringContainsString('<translation>Save &amp; Close</translation>', $xml);
+        $this->assertStringContainsString('<source>&amp;lt;b&amp;gt;</source>', $xml);
+        $this->assertStringContainsString('<translation>&amp;#169; &amp;nbsp;</translation>', $xml);
     }
 }

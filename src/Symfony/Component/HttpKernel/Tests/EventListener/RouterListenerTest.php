@@ -21,6 +21,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver;
 use Symfony\Component\HttpKernel\Controller\ControllerResolver;
+use Symfony\Component\HttpKernel\Event\FinishRequestEvent;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\EventListener\ErrorListener;
 use Symfony\Component\HttpKernel\EventListener\RouterListener;
@@ -217,6 +218,42 @@ class RouterListenerTest extends TestCase
         });
 
         $this->assertSame('http://example.com', $kernel->handle($request)->getContent());
+    }
+
+    public function testParentContextOfAnUnfinishedSubRequestIsNotRestoredForAnotherRequest()
+    {
+        $context = new RequestContext();
+        $requestStack = new RequestStack();
+        $listener = new RouterListener($this->createStub(UrlMatcherInterface::class), $requestStack, $context);
+        $kernel = $this->createStub(HttpKernelInterface::class);
+
+        $request = Request::create('http://example.com/');
+        $request->attributes->set('_controller', 'foo');
+        $requestStack->push($request);
+        $listener->onKernelRequest(new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST));
+
+        // the sub-request ends without kernel.finish_request
+        $subRequest = Request::create('http://example.com/_fragment');
+        $subRequest->attributes->set('_controller', 'foo');
+        $requestStack->push($subRequest);
+        $listener->onKernelRequest(new RequestEvent($kernel, $subRequest, HttpKernelInterface::SUB_REQUEST));
+        $requestStack->pop();
+        $requestStack->pop();
+        $subRequestId = spl_object_id($subRequest);
+        unset($request, $subRequest);
+
+        $requests = [];
+        do {
+            $requests[] = $request = Request::create('http://example.org/');
+        } while ($subRequestId !== spl_object_id($request) && \count($requests) < 100);
+        $this->assertSame($subRequestId, spl_object_id($request));
+
+        $request->attributes->set('_controller', 'foo');
+        $requestStack->push($request);
+        $listener->onKernelRequest(new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST));
+        $listener->onKernelFinishRequest(new FinishRequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST));
+
+        $this->assertSame('example.org', $context->getHost());
     }
 
     public function testRequestWithBadHost()

@@ -198,7 +198,13 @@ trait TransportResponseTrait
                         $hasActivity = true;
                         $elapsedTimeout = 0;
 
-                        if (\is_string($chunk = array_shift($multi->handlesActivity[$j]))) {
+                        // Keys are consecutive: compute the first one, as array_shift() would reindex the queue at each chunk
+                        end($multi->handlesActivity[$j]);
+                        $k = key($multi->handlesActivity[$j]) + 1 - \count($multi->handlesActivity[$j]);
+                        $chunk = $multi->handlesActivity[$j][$k];
+                        unset($multi->handlesActivity[$j][$k]);
+
+                        if (\is_string($chunk)) {
                             if (null !== $response->inflate && false === $chunk = @inflate_add($response->inflate, $chunk)) {
                                 $multi->handlesActivity[$j] = [null, new TransportException(sprintf('Error while processing content unencoding for "%s".', $response->getInfo('url')))];
                                 continue;
@@ -213,7 +219,7 @@ trait TransportResponseTrait
                             $chunk = new DataChunk($response->offset, $chunk);
                             $response->offset += $chunkLen;
                         } elseif (null === $chunk) {
-                            $e = $multi->handlesActivity[$j][0];
+                            $e = $multi->handlesActivity[$j][1 + $k];
                             unset($responses[$j], $multi->handlesActivity[$j]);
                             $response->close();
 

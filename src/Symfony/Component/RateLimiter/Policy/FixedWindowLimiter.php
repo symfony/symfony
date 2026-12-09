@@ -69,6 +69,14 @@ final class FixedWindowLimiter implements LimiterInterface
 
     public function reserve(int $tokens = 1, ?float $maxTime = null): Reservation
     {
+        return $this->reserveTokens($tokens, $maxTime, false);
+    }
+
+    /**
+     * @return ($consume is true ? RateLimit : Reservation)
+     */
+    private function reserveTokens(int $tokens, ?float $maxTime, bool $consume): Reservation|RateLimit
+    {
         if ($tokens > $this->limit) {
             throw new \InvalidArgumentException(\sprintf('Cannot reserve more tokens (%d) than the size of the rate limiter (%d).', $tokens, $this->limit));
         }
@@ -96,9 +104,10 @@ final class FixedWindowLimiter implements LimiterInterface
             // the window rounds waits up to the second, so measuring them from the start of the current second gives the instant rounded up
             $second = floor($now);
 
+            $waitDuration = 0;
             if (0 === $tokens) {
-                $waitDuration = $window->calculateTimeForTokens(1, $now);
-                $reservation = new Reservation($now + $waitDuration, new RateLimit($window->getAvailableTokens($now), \DateTimeImmutable::createFromTimestamp($availableTokens > 0 ? $second : $second + $window->calculateTimeForTokens(1, $second)), true, $this->limit, $this->resetAt($window, $now)));
+                $waitDuration = $consume ? 0 : $window->calculateTimeForTokens(1, $now);
+                $rateLimit = new RateLimit($availableTokens, \DateTimeImmutable::createFromTimestamp($availableTokens > 0 ? $second : $second + $window->calculateTimeForTokens(1, $second)), true, $this->limit, $this->resetAt($window, $now, $availableTokens));
             } elseif ($availableTokens >= $tokens) {
                 $window->add($tokens, $now);
 
@@ -107,20 +116,27 @@ final class FixedWindowLimiter implements LimiterInterface
                     $retryAfter += $window->calculateTimeForTokens(1, $second);
                 }
 
-                $reservation = new Reservation($now, new RateLimit($window->getAvailableTokens($now), \DateTimeImmutable::createFromTimestamp($retryAfter), true, $this->limit, $this->resetAt($window, $now)));
+                $availableTokens = $window->getAvailableTokens($now);
+                $rateLimit = new RateLimit($availableTokens, \DateTimeImmutable::createFromTimestamp($retryAfter), true, $this->limit, $this->resetAt($window, $now, $availableTokens));
             } else {
-                $waitDuration = $window->calculateTimeForTokens($tokens, $now);
+                $waitDuration = $consume ? 0 : $window->calculateTimeForTokens($tokens, $now);
                 $retryAfter = \DateTimeImmutable::createFromTimestamp($second + $window->calculateTimeForTokens($tokens, $second));
 
                 // the tokens are not available yet, even when the computed wait is 0 at the end of a window
                 if (null !== $maxTime && (0.0 === $maxTime || $waitDuration > $maxTime)) {
                     // process needs to wait longer than set interval
-                    throw new MaxWaitDurationExceededException(\sprintf('The rate limiter wait time ("%d" seconds) is longer than the provided maximum time ("%d" seconds).', $waitDuration, $maxTime), new RateLimit($window->getAvailableTokens($now), $retryAfter, false, $this->limit, $this->resetAt($window, $now)));
+                    $rateLimit = new RateLimit($availableTokens, $retryAfter, false, $this->limit, $this->resetAt($window, $now, $availableTokens));
+                    if ($consume) {
+                        return $rateLimit;
+                    }
+
+                    throw new MaxWaitDurationExceededException(\sprintf('The rate limiter wait time ("%d" seconds) is longer than the provided maximum time ("%d" seconds).', $waitDuration, $maxTime), $rateLimit);
                 }
 
                 $window->add($tokens, $now);
 
-                $reservation = new Reservation($now + $waitDuration, new RateLimit($window->getAvailableTokens($now), $retryAfter, false, $this->limit, $this->resetAt($window, $now)));
+                $availableTokens = $window->getAvailableTokens($now);
+                $rateLimit = new RateLimit($availableTokens, $retryAfter, false, $this->limit, $this->resetAt($window, $now, $availableTokens));
             }
 
             if (0 !== $tokens) {
@@ -130,13 +146,13 @@ final class FixedWindowLimiter implements LimiterInterface
             $this->lock?->release();
         }
 
-        return $reservation;
+        return $consume ? $rateLimit : new Reservation($now + $waitDuration, $rateLimit);
     }
 
     public function consume(int $tokens = 1): RateLimit
     {
         try {
-            return $this->reserve($tokens, 0)->getRateLimit();
+            return $this->reserveTokens($tokens, 0, true);
         } catch (MaxWaitDurationExceededException $e) {
             return $e->getRateLimit();
         }
@@ -147,9 +163,9 @@ final class FixedWindowLimiter implements LimiterInterface
         return $this->limit - $hitCount;
     }
 
-    private function resetAt(Window|CalendarAlignedWindow $window, float $now): \DateTimeImmutable
+    private function resetAt(Window|CalendarAlignedWindow $window, float $now, int $availableTokens): \DateTimeImmutable
     {
-        if ($window->getAvailableTokens($now) >= $this->limit) {
+        if ($availableTokens >= $this->limit) {
             return \DateTimeImmutable::createFromTimestamp((int) $now);
         }
 

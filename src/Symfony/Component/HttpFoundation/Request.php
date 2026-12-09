@@ -1468,6 +1468,7 @@ class Request
         if (false !== $pos = strpos($mimeType, ';')) {
             $mimeType = trim(substr($mimeType, 0, $pos));
         }
+        $mimeType = strtolower($mimeType);
 
         if (!str_starts_with($mimeType, 'application/') || false === $suffix = strrchr($mimeType, '+')) {
             return null;

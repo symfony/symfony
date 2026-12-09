@@ -26,6 +26,16 @@ class StringHandlerTest extends AbstractHandlerTestCase
             ['" "', new Token(Token::TYPE_STRING, ' ', 1), ''],
             ['""', new Token(Token::TYPE_STRING, '', 1), ''],
             ["'hello'", new Token(Token::TYPE_STRING, 'hello', 1), ''],
+            ['"\1F600"', new Token(Token::TYPE_STRING, "\u{1F600}", 1), ''],
+            ['"\10FFFF"', new Token(Token::TYPE_STRING, "\u{10FFFF}", 1), ''],
+            ['"\0"', new Token(Token::TYPE_STRING, "\u{FFFD}", 1), ''],
+            ['"\D800"', new Token(Token::TYPE_STRING, "\u{FFFD}", 1), ''],
+            ['"\DFFF"', new Token(Token::TYPE_STRING, "\u{FFFD}", 1), ''],
+            ['"\110000"', new Token(Token::TYPE_STRING, "\u{FFFD}", 1), ''],
+            ['"\200041"', new Token(Token::TYPE_STRING, "\u{FFFD}", 1), ''],
+            ['"\\\\31"', new Token(Token::TYPE_STRING, '\31', 1), ''],
+            ['"\5C 31"', new Token(Token::TYPE_STRING, '\31', 1), ''],
+            ["'\\5C\\\n31'", new Token(Token::TYPE_STRING, '\31', 1), ''],
 
             ["'foo'bar", new Token(Token::TYPE_STRING, 'foo', 1), 'bar'],
         ];

@@ -442,23 +442,25 @@ final class GuzzleHttpHandler
      *   ['user', 'pass', 'basic'] -> auth_basic
      *   ['token', '', 'bearer']   -> auth_bearer
      *   ['token', '', 'token']    -> auth_bearer (alias)
+     *   ['user', 'pass', 'ntlm']  -> auth_ntlm
+     *
+     * Other types, like digest, are ignored.
      */
     private function applyAuth(array $guzzleOptions, array &$options): void
     {
-        if (!isset($guzzleOptions['auth'])) {
+        if (!\is_array($auth = $guzzleOptions['auth'] ?? null) || !$auth) {
             return;
         }
 
-        $auth = $guzzleOptions['auth'];
         $type = strtolower($auth[2] ?? 'basic');
 
-        if ('bearer' === $type || 'token' === $type) {
+        if ('basic' === $type) {
+            $options['auth_basic'] = [$auth[0], $auth[1] ?? ''];
+        } elseif ('bearer' === $type || 'token' === $type) {
             $options['auth_bearer'] = $auth[0];
         } elseif ('ntlm' === $type) {
             array_pop($auth);
             $options['auth_ntlm'] = $auth;
-        } else {
-            $options['auth_basic'] = [$auth[0], $auth[1] ?? ''];
         }
     }
 

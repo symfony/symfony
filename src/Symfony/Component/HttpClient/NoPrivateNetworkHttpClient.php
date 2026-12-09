@@ -129,6 +129,13 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
         // Pass only the options given to this decorator and the ones it needs, so that the decorated client applies its default options to the others
         $options = array_intersect_key($options, $givenOptions + $this->configuredOptions + ['headers' => true, 'normalized_headers' => true, 'body' => true, 'resolve' => true, 'max_redirects' => true]);
 
+        // Credentials removed by the request must not be added back by the decorated client
+        foreach (['auth_basic', 'auth_bearer'] as $name) {
+            if (\array_key_exists($name, $givenOptions) && !$givenOptions[$name]) {
+                $options[$name] = null;
+            }
+        }
+
         if (!isset(self::normalizeHeaders($givenOptions['headers'] ?? [])['accept'])) {
             unset($options['normalized_headers']['accept']);
             $options['headers'] = array_merge([], ...array_values($options['normalized_headers']));

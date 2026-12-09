@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-09T17:55:29Z
+
+Thanks for the fix. I added one more case to it. A NUL byte before the env (`"\0%env(FOO)%"`) still dumped invalid PHP. `var_export()` starts that string with `'' . "\0" .`, so removing 3 bytes left a stray dot. The check is now `str_starts_with($export, "''.")`, with a test case.

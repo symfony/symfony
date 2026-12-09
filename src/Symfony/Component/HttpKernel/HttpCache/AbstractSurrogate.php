@@ -151,9 +151,7 @@ abstract class AbstractSurrogate implements SurrogateInterface
 
     protected static function generateBodyEvalBoundary(): string
     {
-        static $cookie;
-        $cookie = hash('md5', $cookie ?? $cookie = random_bytes(16), true);
-        $boundary = base64_encode($cookie);
+        $boundary = base64_encode(random_bytes(16));
 
         \assert(HttpCache::BODY_EVAL_BOUNDARY_LENGTH === \strlen($boundary));
 

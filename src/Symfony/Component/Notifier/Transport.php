@@ -52,6 +52,7 @@ final class Transport
         Bridge\Instagram\InstagramTransportFactory::class,
         Bridge\Iqsms\IqsmsTransportFactory::class,
         Bridge\Isendpro\IsendproTransportFactory::class,
+        Bridge\Jira\JiraTransportFactory::class,
         Bridge\JoliNotif\JoliNotifTransportFactory::class,
         Bridge\KazInfoTeh\KazInfoTehTransportFactory::class,
         Bridge\LightSms\LightSmsTransportFactory::class,

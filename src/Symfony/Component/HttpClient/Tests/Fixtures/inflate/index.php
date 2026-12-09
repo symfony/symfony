@@ -9,6 +9,11 @@ switch (parse_url($_SERVER['REQUEST_URI'], \PHP_URL_PATH)) {
     default:
         exit;
 
+    case '/tiny-chunks':
+        header('Transfer-Encoding: chunked');
+        echo str_repeat("1\r\nx\r\n", 100000)."0\r\n\r\n";
+        exit;
+
     case '/matrix-error':
         http_response_code(500);
         // no break

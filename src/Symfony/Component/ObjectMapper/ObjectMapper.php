@@ -164,6 +164,11 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 $sourcePropertyName = $readMetadataFromTarget || $mapping->targetClass ? $mapping->source ?? $propertyName : $propertyName;
 
                 $targetPropertyName = $mapping->target ?? $propertyName;
+                if ($mapping->targetClass) {
+                    // like when metadata is read from the target, a target property that has mappings isn't copied by name
+                    $mappedProperties[$targetPropertyName] = true;
+                }
+
                 if (false === $if = $mapping->if) {
                     $rejectedTargets[$targetPropertyName] = true;
 
@@ -200,17 +205,15 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 $this->storeValue($targetPropertyName, $mapToProperties, $ctorArguments, $value);
             }
 
-            if ($mappings) {
-                // a mapping that a target class declares doesn't rename this property
-                if (array_any($mappings, static fn (Mapping $m): bool => !$m->targetClass)) {
-                    $mappedProperties[$propertyName] = true;
-                }
+            // a mapping that a target class declares doesn't rename this property
+            if (array_any($mappings, static fn (Mapping $m): bool => !$m->targetClass)) {
+                $mappedProperties[$propertyName] = true;
 
                 continue;
             }
 
             if ($targetRefl->hasProperty($propertyName)) {
-                if (!$this->isReadable($source, $propertyName)) {
+                if (isset($mappedProperties[$propertyName]) || !$this->isReadable($source, $propertyName)) {
                     continue;
                 }
 
@@ -228,7 +231,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 continue;
             }
 
-            if (!$this->mayHoldNestedSource($source, $property, $targetName)) {
+            if ($mappings || !$this->mayHoldNestedSource($source, $property, $targetName)) {
                 continue;
             }
 
@@ -248,6 +251,9 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 ($this->objectMapper ?? $this)->map($rawValue, $mappedTarget);
             }
         }
+
+        // a target property can be mapped from a source property that comes after the one of the same name
+        $implicitValues = array_diff_key($implicitValues, $mappedProperties);
 
         // another mapping can provide the constructor argument of a rejected target, so it's removed only now
         foreach ($rejectedTargets as $propertyName => $_) {

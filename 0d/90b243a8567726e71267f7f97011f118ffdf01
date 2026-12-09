@@ -1,0 +1,41 @@
+---------------------------------------------------------------------------
+
+by whoalin1 at 2026-12-09T08:21:10Z
+
+The `Unit Tests (8.4)` failure is unrelated to this PR: `patch-types.php lint` reports `Symfony\Component\Dotenv\Dotenv::getExternalValue` missing a return type, which comes from #69047 merged on the 8.2 branch today — the 8.2 branch head itself fails the same check. Nothing in this PR touches Dotenv; the failure should clear once upstream adds the return type, and I'm happy to rebase or retrigger then.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-09T10:37:44Z
+
+Thanks for the update. My main concern is still open though. Each array node is still wrapped in `anyOf`, so `lint:yaml` adds "The data must match the const value" once per enclosing node. A typo in `security.firewalls.main.form_login` gives 5 lines with this PR, and 1 without.
+
+Could you try the `object_or_true` approach from my review? It keeps the errors as they are today. It also rejects `true` on lists that require at least one element, which this version still accepts.
+
+WDYT?
+
+---------------------------------------------------------------------------
+
+by whoalin1 at 2026-12-09T11:19:07Z
+
+Tried it — the `object_or_true` approach works really well, thanks for the suggestion. Pushed a reworked version.
+
+What changed:
+
+- Array shapes reference the type variant in place of the base type (`object_or_true` and the `_null`/`array` variants), so `properties` stay where they are and the node schema is otherwise byte-identical to before. I verified this mechanically on the regenerated `ExampleConfiguration.schema.json`: stripping the `_or_true` suffixes makes the body identical to the pre-patch fixture, only `$defs` grew.
+- Your `canBeEnabled()` observation was exactly right and went further than I first read it: those nodes declare `bool` as a normalized type, so the type form of the anyOf already accepts booleans — they need no variant at all now, and their output is unchanged from before this PR. The `_or_boolean` variants only apply to nodes that rewrite both `true` and `false` without declaring the normalized type.
+- Lists and maps requiring at least one element keep the plain type, so `true` is correctly rejected there since it rewrites to an empty array.
+
+Measured the noise end-to-end through opis/json-schema (the `lint:yaml` path) with a `security.firewalls.main.form_login`-style tree: a typo one or two levels deep produces the exact same error count as before this patch (6/6 and 7/7 lines in my repro), a bare `true` validates where it was rejected before, a real map still validates, and a bare `false` or a garbage scalar is still rejected.
+
+One deliberate scope note: equivalent values on non-array nodes (say `treatTrueLike()` on a string node) are not represented — the previous iteration covered them with consts, but they're rare enough that I don't think they justify the machinery, and the schema never accepted them before this PR anyway. Happy to revisit if you see it differently.
+
+The FrameworkBundle test changes are reverted as you predicted, `getEquivalentValues()` is `@internal`, and the changelog entry is gone.
+
+Assisted by Devin AI
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-09T18:30:14Z
+
+Thanks, that's the approach I had in mind. I pushed a few changes. The items of a list that require a child now reject `true` too, since `true` becomes an empty item. Before that, `lint:yaml` accepted `transitions: [true]` in a workflow, while the container rejects it.

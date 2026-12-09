@@ -94,6 +94,7 @@ class GreaterThanOrEqualValidatorTest extends AbstractComparisonValidatorTestCas
             [true, 'true', '10', '"10"', 'string'],
             [new \stdClass(), 'object', 0, '0', 'int'],
             [new \stdClass(), 'object', '10', '"10"', 'string'],
+            ['abc', '"abc"', '5', '"5"', 'string'],
         ];
     }
 

@@ -17,7 +17,7 @@ namespace Symfony\Component\Validator\Constraints;
 trait ComparableValuesTrait
 {
     /**
-     * PHP compares values of different types in arbitrary ways, for example an array is greater than any number.
+     * PHP compares values of different kinds in arbitrary ways, for example an array is greater than any number and "abc" is greater than "5".
      */
     private static function canBeCompared($value1, $value2): bool
     {
@@ -27,6 +27,10 @@ trait ComparableValuesTrait
 
         if (self::isNumber($value1) || self::isNumber($value2)) {
             return (self::isNumber($value1) || is_numeric($value1)) && (self::isNumber($value2) || is_numeric($value2));
+        }
+
+        if (\is_string($value1) && \is_string($value2)) {
+            return is_numeric($value1) === is_numeric($value2);
         }
 
         if (\is_string($value1) || \is_string($value2)) {

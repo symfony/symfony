@@ -71,7 +71,9 @@ class RangeValidator extends ConstraintValidator
                 try {
                     $min = $this->clock ? $value::createFromInterface(new DatePoint($min, null, $this->clock->now())) : new $value($min);
                 } catch (\Exception) {
-                    throw new ConstraintDefinitionException(\sprintf('The min value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $min, get_debug_type($value), get_debug_type($constraint)));
+                    if (null === $constraint->minPropertyPath) {
+                        throw new ConstraintDefinitionException(\sprintf('The min value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $min, get_debug_type($value), get_debug_type($constraint)));
+                    }
                 }
             }
 
@@ -79,7 +81,9 @@ class RangeValidator extends ConstraintValidator
                 try {
                     $max = $this->clock ? $value::createFromInterface(new DatePoint($max, null, $this->clock->now())) : new $value($max);
                 } catch (\Exception) {
-                    throw new ConstraintDefinitionException(\sprintf('The max value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $max, get_debug_type($value), get_debug_type($constraint)));
+                    if (null === $constraint->maxPropertyPath) {
+                        throw new ConstraintDefinitionException(\sprintf('The max value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $max, get_debug_type($value), get_debug_type($constraint)));
+                    }
                 }
             }
         }

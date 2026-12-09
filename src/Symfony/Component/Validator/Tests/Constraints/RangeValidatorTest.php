@@ -527,6 +527,32 @@ class RangeValidatorTest extends ConstraintValidatorTestCase
         ];
     }
 
+    #[DataProvider('provideInvalidStringDatesAtPropertyPath')]
+    public function testInvalidStringDatesAtPropertyPath(Range $constraint, string $message, array $parameters, string $code)
+    {
+        IntlTestHelper::requireIntl($this, '57.1');
+
+        $this->setObject(new MinMax('foo', 'foo'));
+
+        $this->validator->validate(new \DateTimeImmutable('March 15, 2014'), $constraint);
+
+        $this->buildViolation($message)
+            ->setParameters($parameters)
+            ->setCode($code)
+            ->assertRaised();
+    }
+
+    public static function provideInvalidStringDatesAtPropertyPath(): iterable
+    {
+        $value = self::normalizeIcuSpaces("Mar 15, 2014, 12:00\u{202F}AM");
+
+        $constraint = new Range(minPropertyPath: 'min');
+        yield [$constraint, $constraint->minMessage, ['{{ value }}' => $value, '{{ limit }}' => '"foo"', '{{ min_limit_path }}' => 'min'], Range::TOO_LOW_ERROR];
+
+        $constraint = new Range(maxPropertyPath: 'max');
+        yield [$constraint, $constraint->maxMessage, ['{{ value }}' => $value, '{{ limit }}' => '"foo"', '{{ max_limit_path }}' => 'max'], Range::TOO_HIGH_ERROR];
+    }
+
     public function testNoViolationOnNullObjectWithPropertyPaths()
     {
         $this->setObject(null);

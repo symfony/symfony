@@ -176,6 +176,36 @@ class DnsResolvingHttpClientTest extends TestCase
         ], $requests);
     }
 
+    public function testDecoratedClientAppliesItsDefaultMaxRedirects()
+    {
+        $requests = 0;
+        $mockClient = new MockHttpClient(function () use (&$requests) {
+            ++$requests;
+
+            return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']);
+        });
+        $resolver = static fn (string $host): ?string => null;
+
+        $client = new DnsResolvingHttpClient($mockClient->withOptions(['max_redirects' => 0]), $resolver);
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
+        $this->assertSame(1, $requests);
+
+        $requests = 0;
+        $client = new DnsResolvingHttpClient(ScopingHttpClient::forBaseUri($mockClient->withOptions(['max_redirects' => 0]), 'https://104.26.14.6/', ['max_redirects' => 2]), $resolver);
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
+        $this->assertSame(3, $requests);
+
+        $requests = 0;
+        $client = (new DnsResolvingHttpClient($mockClient->withOptions(['max_redirects' => 0]), $resolver))->withOptions(['max_redirects' => 1]);
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
+        $this->assertSame(2, $requests);
+
+        $requests = 0;
+        $client = new DnsResolvingHttpClient($mockClient->withOptions(['max_redirects' => 3]), $resolver);
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/', ['max_redirects' => 1])->getStatusCode());
+        $this->assertSame(2, $requests);
+    }
+
     public function testRedirectToAnotherOriginDropsDefaultCredentialsBehindOtherDecorators()
     {
         $requests = [];

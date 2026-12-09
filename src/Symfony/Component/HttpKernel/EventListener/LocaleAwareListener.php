@@ -28,7 +28,10 @@ use Symfony\Contracts\Translation\LocaleAwareInterface;
  */
 class LocaleAwareListener implements EventSubscriberInterface
 {
-    private array $storedLocales = [];
+    /**
+     * @var \WeakMap<Request, array>
+     */
+    private \WeakMap $storedLocales;
     private array $initializedServices = [];
 
     /**
@@ -38,12 +41,13 @@ class LocaleAwareListener implements EventSubscriberInterface
         private iterable $localeAwareServices,
         private RequestStack $requestStack,
     ) {
+        $this->storedLocales = new \WeakMap();
     }
 
     public function onKernelRequest(RequestEvent $event): void
     {
         if (!$event->isMainRequest()) {
-            $this->storedLocales[spl_object_id($event->getRequest())] = $this->getCurrentLocales();
+            $this->storedLocales[$event->getRequest()] = $this->getCurrentLocales();
         }
 
         $this->setLocale($event->getRequest()->getLocale(), $event->getRequest()->getDefaultLocale());
@@ -73,10 +77,11 @@ class LocaleAwareListener implements EventSubscriberInterface
 
     public function onKernelFinishRequest(FinishRequestEvent $event): void
     {
-        $storedLocales = $this->storedLocales[$id = spl_object_id($event->getRequest())] ?? [];
-        unset($this->storedLocales[$id]);
+        $request = $event->getRequest();
+        $storedLocales = $this->storedLocales[$request] ?? [];
+        unset($this->storedLocales[$request]);
 
-        $this->restoreLocale($event->getRequest(), $storedLocales);
+        $this->restoreLocale($request, $storedLocales);
     }
 
     public static function getSubscribedEvents(): array

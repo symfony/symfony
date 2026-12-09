@@ -336,6 +336,49 @@ class AccessTokenFactoryTest extends TestCase
         $this->assertEquals($expectedCalls, $container->getDefinition('security.access_token_handler.firewall1')->getMethodCalls());
     }
 
+    public function testOidcTokenHandlerConfigurationWithDiscoveryAndEncryption()
+    {
+        $container = new ContainerBuilder();
+        $jwkset = '{"keys":[{"kty":"EC","crv":"P-256","x":"FtgMtrsKDboRO-Zo0XC7tDJTATHVmwuf9GK409kkars","y":"rWDE0ERU2SfwGYCo1DWWdgFEbZ0MiAXLRBBOzBgs_jY","d":"4G7bRIiKih0qrFxc0dtvkHUll19tTyctoCR3eIbOrO0"}]}';
+        $config = [
+            'token_handler' => [
+                'oidc' => [
+                    'discovery' => [
+                        'base_uri' => 'https://www.example.com/realms/demo/',
+                        'cache' => [
+                            'id' => 'oidc_cache',
+                        ],
+                    ],
+                    'algorithms' => ['RS256', 'ES256'],
+                    'issuers' => ['https://www.example.com'],
+                    'audience' => 'audience',
+                    'encryption' => [
+                        'enabled' => true,
+                        'enforce' => true,
+                        'keyset' => $jwkset,
+                        'algorithms' => ['ECDH-ES', 'A128GCM'],
+                    ],
+                ],
+            ],
+        ];
+
+        $factory = new AccessTokenFactory($this->createTokenHandlerFactories());
+        $finalizedConfig = $this->processConfig($config, $factory);
+
+        $factory->createAuthenticator($container, 'firewall1', $finalizedConfig, 'userprovider');
+
+        $calls = array_column($container->getDefinition('security.access_token_handler.firewall1')->getMethodCalls(), 1, 0);
+
+        $this->assertArrayHasKey('enableDiscovery', $calls);
+        $this->assertEquals([
+            (new ChildDefinition('security.access_token_handler.oidc.jwkset'))
+                ->replaceArgument(0, $jwkset),
+            (new ChildDefinition('security.access_token_handler.oidc.encryption'))
+                ->replaceArgument(0, ['ECDH-ES', 'A128GCM']),
+            true,
+        ], $calls['enableJweSupport'] ?? null);
+    }
+
     public function testOidcTokenHandlerConfigurationWithMultipleDiscoveryBaseUri()
     {
         $container = new ContainerBuilder();

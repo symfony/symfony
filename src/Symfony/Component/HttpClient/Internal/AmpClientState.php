@@ -187,6 +187,9 @@ final class AmpClientState extends ClientState
 
     private function handlePush(Request $request, Future $response, array $options, string $origin): void
     {
+        // A pushed response that is never used fails when its parent stream is closed
+        $response->ignore();
+
         $url = $request->getUri()->getScheme().'://'.$request->getUri()->getAuthority();
 
         // amphp validates only the host of the pushed ":authority" header, not its port nor the ":scheme" one;

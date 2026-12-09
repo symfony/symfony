@@ -2992,6 +2992,53 @@ class PhpDumperTest extends TestCase
         $container->compile();
     }
 
+    #[DataProvider('provideMultilineAndConcatenatedEnvParameters')]
+    public function testExportMultilineAndConcatenatedEnvParameters(string $parameter, mixed $expected, array $env, ?string $expectedExceptionMessage = null)
+    {
+        $container = new ContainerBuilder();
+        $container->setParameter('param', $parameter);
+        $container->compile();
+
+        $class = 'Symfony_DI_PhpDumper_Test_Env_Export_'.md5($parameter);
+        eval('?>'.(new PhpDumper($container))->dump(['class' => $class]));
+
+        $previous = [];
+        foreach ($env as $name => $value) {
+            $previous[$name] = $_ENV[$name] ?? null;
+            $_ENV[$name] = $value;
+        }
+
+        try {
+            $dumped = new $class();
+            if (null !== $expectedExceptionMessage) {
+                $this->expectException(RuntimeException::class);
+                $this->expectExceptionMessage($expectedExceptionMessage);
+            }
+            $this->assertSame($expected, $dumped->getParameter('param'));
+        } finally {
+            foreach ($previous as $name => $value) {
+                if (null === $value) {
+                    unset($_ENV[$name]);
+                } else {
+                    $_ENV[$name] = $value;
+                }
+            }
+        }
+    }
+
+    public static function provideMultilineAndConcatenatedEnvParameters(): iterable
+    {
+        yield 'leading newline and env' => ["\n%env(FOO)%", "\nbar", ['FOO' => 'bar']];
+        yield 'surrounding newlines and env' => ["\n%env(FOO)%\n", "\nbar\n", ['FOO' => 'bar']];
+        yield 'leading newline, text, and env' => ["\nhello world foo bar baz qux\n%env(FOO)%", "\nhello world foo bar baz qux\nbar", ['FOO' => 'bar']];
+        yield 'env and trailing newline' => ["%env(FOO)%\n", "bar\n", ['FOO' => 'bar']];
+        yield 'leading NUL byte and env' => ["\0%env(FOO)%", "\0bar", ['FOO' => 'bar']];
+        yield 'adjacent envs' => ['%env(FOO)%%env(BAR)%', 'foobar', ['FOO' => 'foo', 'BAR' => 'bar']];
+        yield 'pure non-scalar env' => ['%env(json:JSON_ENV)%', ['a'], ['JSON_ENV' => '["a"]']];
+        yield 'non-scalar env with trailing newline' => ["%env(json:JSON_ENV)%\n", null, ['JSON_ENV' => '["a"]'], 'Non-scalar env var "json:JSON_ENV" cannot be cast to "string".'];
+        yield 'non-scalar env concatenated with another env' => ['%env(json:JSON_ENV)%-%env(FOO)%', null, ['JSON_ENV' => '["a"]', 'FOO' => 'bar'], 'Non-scalar env var "json:JSON_ENV" cannot be cast to "string".'];
+    }
+
     private static function assertStringEqualsGeneratedFile(string $expectedFile, string $dumpedCode): void
     {
         $expectedFile = self::$fixturesPath.'/php/'.$expectedFile;

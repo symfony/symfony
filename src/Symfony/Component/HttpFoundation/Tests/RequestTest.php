@@ -595,6 +595,22 @@ b'])]
         $this->assertEquals('custom', $request->getFormat('application/vnd.foo.api;myversion=2.3'));
     }
 
+    public function testGetFormatIgnoresTheCaseOfTheMediaType()
+    {
+        $request = new Request();
+        $this->assertSame('html', $request->getFormat('TEXT/HTML'));
+        $this->assertSame('json', $request->getFormat('Application/JSON; charset=utf-8'));
+        $this->assertSame('json', $request->getFormat('Application/Vnd.Foo+JSON'));
+        $this->assertSame('csv', $request->getFormat('Text/CSV', true));
+
+        $request->setFormat('xlsm', 'application/vnd.ms-excel.sheet.macroEnabled.12');
+        $this->assertSame('xlsm', $request->getFormat('Application/Vnd.MS-Excel.Sheet.MacroEnabled.12'));
+
+        $request->setFormat('custom', 'application/vnd.foo.api;version=A');
+        $this->assertSame('custom', $request->getFormat('Application/Vnd.Foo.Api;version=A'));
+        $this->assertNull($request->getFormat('application/vnd.foo.api;version=a'));
+    }
+
     public static function getFormatToMimeTypeMapProvider()
     {
         return [
@@ -1669,6 +1685,8 @@ b'])]
         yield '"fil" is selected as "fil_PH" is a similar dialect' => ['fil', 'fi, fil-ph;q=0.5', ['en', 'fil']];
         yield 'No language is selected as "fr" is not acceptable' => [null, 'fr;q=0', []];
         yield '"en" selected as first choice as "fr" is not acceptable' => ['en', 'de, fr;q=0', ['en', 'fr']];
+        yield '"en" selected as first choice when no header is present and locales are not a list' => ['en', null, [1 => 'en', 2 => 'fr']];
+        yield '"en" selected as first choice when no locale matches and locales are not a list' => ['en', 'de', [1 => 'en', 2 => 'fr']];
     }
 
     public function testIsXmlHttpRequest()
@@ -1774,6 +1792,7 @@ b'])]
         yield 'Test with variants, unicode extensions and private information' => [['pt_BR', 'hy_Latn_IT', 'zh_Hans_TW'], 'pt-BR-u-ca-gregory-nu-latn, hy-Latn-IT-arevela, zh-Hans-TW-fonapi-u-islamcal-x-AZE-derbend; q=0.6'];
         yield 'Test multiple regions' => [['en_US', 'en_CA', 'en_GB', 'en'], 'en-us, en-ca, en-gb, en'];
         yield 'Test quality zero is not acceptable' => [['en'], 'fr;q=0, en'];
+        yield 'Test duplicates are removed' => [['en', 'fr'], 'EN, en, fr'];
     }
 
     public function testGetAcceptHeadersReturnString()
@@ -3090,6 +3109,13 @@ b'])]
                 ],
                 true,
             ],
+            [
+                [
+                    'HTTPS' => 'on',
+                    'HTTP_PREFER' => 'Safe',
+                ],
+                true,
+            ],
         ];
     }
 
@@ -3364,7 +3390,13 @@ b'])]
             'html',
         ];
 
-        // Case sensitivity - media type case is preserved, must use lowercase for proper format matching
+        // Media types are case-insensitive
+        yield 'mixed case content type for format matching' => [
+            'TEXT/HTML, application/json;q=0.9',
+            'html',
+            null,
+        ];
+
         yield 'lowercase content type for format matching' => [
             'application/json',
             'json',

@@ -145,6 +145,10 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             $readMetadataFrom = $mappedTarget;
         }
 
+        // the properties of a virtual proxy are unset, their values are in the proxied instance
+        $realSource = $source instanceof LazyObjectInterface ? $source->initializeLazyObject() : $source;
+        $realRefl = $realSource === $source ? $refl : new \ReflectionClass($realSource);
+
         $mapToProperties = [];
         $targetName = $targetRefl->getName();
         $explicitTargets = [];
@@ -217,8 +221,8 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                     continue;
                 }
 
-                $sourceProperty = $this->getPropertyFromHierarchy($refl, $propertyName);
-                if ($sourceProperty && $refl->isInstance($source) && !$sourceProperty->isInitialized($source)) {
+                $sourceProperty = $this->getPropertyFromHierarchy($realRefl, $propertyName);
+                if ($sourceProperty && $refl->isInstance($source) && !$sourceProperty->isInitialized($realSource)) {
                     continue;
                 }
 

@@ -546,6 +546,7 @@ trait KernelTrait
     {
         $loader->load(function (ContainerBuilder $container) use ($loader) {
             $container->fileExists($this->getBundlesPath());
+            $container->fileExists($this->getConfigDir().'/services.yaml');
 
             $kernelClass = str_contains(static::class, "@anonymous\0") ? get_parent_class(static::class) : static::class;
 

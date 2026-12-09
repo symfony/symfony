@@ -923,6 +923,37 @@ class CrawlerTest extends TestCase
         $this->assertEquals(2, $crawler->filter('url')->count());
     }
 
+    #[DataProvider('provideQueriesWithAnUndefinedPrefix')]
+    public function testQueryWithAnUndefinedPrefix(string $method, string $expression)
+    {
+        $crawler = $this->createTestCrawler()->filterXPath('//ul');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Could not find a namespace for the prefix: "z".');
+
+        $crawler->$method($expression);
+    }
+
+    public static function provideQueriesWithAnUndefinedPrefix(): iterable
+    {
+        yield ['filter', 'z|li'];
+        yield ['filterXPath', '//z:li'];
+        yield ['evaluate', 'count(//z:li)'];
+        yield ['matches', 'z|ul'];
+        yield ['closest', 'z|body'];
+        yield ['children', 'z|li'];
+    }
+
+    public function testQueryWithAnUndefinedPrefixAfterDeclaredOnes()
+    {
+        $crawler = $this->createTestXmlCrawler();
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Could not find a namespace for the prefix: "z".');
+
+        $crawler->filterXPath('//media:group[@title="a:b"]/z:aspectRatio');
+    }
+
     public function testSelectLink()
     {
         $crawler = $this->createTestCrawler();

@@ -24,6 +24,23 @@ class AcceptHeaderTest extends TestCase
         $this->assertSame('text/html', $header->first()->getValue());
     }
 
+    #[DataProvider('provideHasData')]
+    public function testHas(string $string, string $value, bool $expected)
+    {
+        $this->assertSame($expected, AcceptHeader::fromString($string)->has($value));
+    }
+
+    public static function provideHasData(): iterable
+    {
+        yield ['gzip, deflate', 'deflate', true];
+        yield ['gzip, deflate', 'br', false];
+        yield ['text/plain;Format=flowed', 'text/plain;format=flowed', true];
+        yield ['text/plain;format=flowed', 'text/plain', false];
+        yield ['*/*', 'text/plain', false];
+        yield ['Safe', 'safe', true];
+        yield ['text/html', 'TEXT/HTML', true];
+    }
+
     #[DataProvider('provideFromStringData')]
     public function testFromString($string, array $items)
     {

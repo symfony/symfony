@@ -27,11 +27,12 @@ trait FollowRedirectsTrait
     private array $noAuthOptions;
 
     /**
-     * @param string                                                     $url        An already prepared, absolute URL
-     * @param string                                                     $host       The host name found in $url
-     * @param \Closure(string $host, string $url, array &$options): void $onRedirect Called before each followed redirect
+     * @param string                                                     $url                      An already prepared, absolute URL
+     * @param string                                                     $host                     The host name found in $url
+     * @param \Closure(string $host, string $url, array &$options): void $onRedirect               Called before each followed redirect
+     * @param bool                                                       $useDecoratedMaxRedirects Whether the default "max_redirects" option of the decorated client sets the limit
      */
-    private function followRedirects(string $method, string $url, string $host, array $options, \Closure $onRedirect): AsyncResponse
+    private function followRedirects(string $method, string $url, string $host, array $options, \Closure $onRedirect, bool $useDecoratedMaxRedirects): AsyncResponse
     {
         if (0 >= $maxRedirects = $options['max_redirects']) {
             return new AsyncResponse($this->client, $method, $url, $options);
@@ -65,8 +66,16 @@ trait FollowRedirectsTrait
         }
 
         $noAuthOptions = $this->noAuthOptions;
+        $defaultMaxRedirects = null;
 
-        return new AsyncResponse($this->client, $method, $url, $options, static function (ChunkInterface $chunk, AsyncContext $context) use (&$method, &$options, $maxRedirects, &$redirectHeaders, $noAuthOptions, $onRedirect, $bodyOffset): \Generator {
+        if ($useDecoratedMaxRedirects) {
+            // The decorated client tells which limit it sets by default, since it must not follow redirects itself
+            $options['extra']['on_default_max_redirects'] = static function (int $maxRedirects) use (&$defaultMaxRedirects): void {
+                $defaultMaxRedirects ??= $maxRedirects;
+            };
+        }
+
+        return new AsyncResponse($this->client, $method, $url, $options, static function (ChunkInterface $chunk, AsyncContext $context) use (&$method, &$options, $maxRedirects, &$defaultMaxRedirects, &$redirectHeaders, $noAuthOptions, $onRedirect, $bodyOffset): \Generator {
             if (null !== $chunk->getError() || $chunk->isTimeout() || !$chunk->isFirst()) {
                 yield $chunk;
 
@@ -74,8 +83,9 @@ trait FollowRedirectsTrait
             }
 
             $statusCode = $context->getStatusCode();
+            $maxRedirects = $defaultMaxRedirects ?? $maxRedirects;
 
-            if ($statusCode < 300 || 400 <= $statusCode || null === $url = $context->getInfo('redirect_url')) {
+            if ($statusCode < 300 || 400 <= $statusCode || 0 >= $maxRedirects || null === $url = $context->getInfo('redirect_url')) {
                 $context->passthru();
 
                 yield $chunk;

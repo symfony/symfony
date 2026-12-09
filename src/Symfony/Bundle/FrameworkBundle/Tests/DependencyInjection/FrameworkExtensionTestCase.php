@@ -2445,6 +2445,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
         $expected = ['session_factory', 'logger', 'session_collector', 'request_stack'];
         $this->assertEquals($expected, array_keys($container->findDefinition('session_listener')->getArgument(0)->getValues()));
+        $this->assertSame([['method' => 'reset']], $container->findDefinition('session_listener')->getTag('kernel.reset'));
     }
 
     public function testRobotsTagListenerIsRegisteredInDebugMode()

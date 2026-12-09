@@ -392,6 +392,31 @@ class GitignoreTest extends TestCase
                 ['j[k[]l', 'jk[]l', 'j]l', 'jxl'],
             ],
             [
+                ['a[[:alpha:]]', 'b[[:digit:][:upper:]]', 'c[![:alnum:]]', 'd[^[:lower:]]', 'e[[:space:]]'],
+                ['ax', 'aZ', 'b0', 'bQ', 'c-', 'c.', 'dA', 'd0', 'e '],
+                ['a0', 'aa]', 'a:]', 'bq', 'c0', 'cz', 'dz', "e\v", 'ex'],
+            ],
+            [
+                ['f[[:digit:]-z]', 'g[a-[:digit:]]'],
+                ['f0', 'f-', 'fz', 'ga]', 'g:]', 'gd]'],
+                ['fa', 'f9z', 'ga', 'g0', 'g0]'],
+            ],
+            [
+                ['h[[:foo:]]', 'i[[:alpha:]', 'j[a', 'k[', 'l[[:ALPHA:]]'],
+                [],
+                ['h[]', 'h:]', 'i[', 'ia', 'j[a', 'k[', 'l[]', 'lA]'],
+            ],
+            [
+                ['m[*]', 'n[?]', 'o[!*]'],
+                ['m*', 'n?', 'ox'],
+                ['mx', 'm]', 'm[]', 'nx', 'n[]', 'o*', 'ox]'],
+            ],
+            [
+                ['p[/]q', 'r[%-0]s', 't/u[--0]v', 'w[[:punct:]]x'],
+                ['r.s', 'r0s', 't/u.v', 'w.x', 'w-x'],
+                ['p/q', 'r/s', 't/u/v', 'w/x'],
+            ],
+            [
                 ['debug[a-z].log'],
                 ['debuga.log', 'debugb.log'],
                 ['debug1.log'],
@@ -884,6 +909,12 @@ class GitignoreTest extends TestCase
             ['!debug[a-z].log'],
             ['debuga.log', 'debugb.log'],
             ['debug1.log'],
+        ];
+
+        yield [
+            ['!debug[[:digit:]].log'],
+            ['debug0.log', 'debug9.log'],
+            ['debuga.log', 'debug:].log'],
         ];
 
         yield [

@@ -544,6 +544,35 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         ], $requests);
     }
 
+    public function testDecoratedClientAppliesItsDefaultMaxRedirects()
+    {
+        $requests = 0;
+        $mockClient = new MockHttpClient(function () use (&$requests) {
+            ++$requests;
+
+            return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']);
+        });
+
+        $client = new NoPrivateNetworkHttpClient($mockClient->withOptions(['max_redirects' => 0]));
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
+        $this->assertSame(1, $requests);
+
+        $requests = 0;
+        $client = new NoPrivateNetworkHttpClient(ScopingHttpClient::forBaseUri($mockClient->withOptions(['max_redirects' => 0]), 'https://104.26.14.6/', ['max_redirects' => 2]));
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
+        $this->assertSame(3, $requests);
+
+        $requests = 0;
+        $client = (new NoPrivateNetworkHttpClient($mockClient->withOptions(['max_redirects' => 0])))->withOptions(['max_redirects' => 1]);
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
+        $this->assertSame(2, $requests);
+
+        $requests = 0;
+        $client = new NoPrivateNetworkHttpClient($mockClient->withOptions(['max_redirects' => 3]));
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/', ['max_redirects' => 1])->getStatusCode());
+        $this->assertSame(2, $requests);
+    }
+
     public function testHeadersArePassedOnRedirect()
     {
         $ipAddr = '104.26.14.6';

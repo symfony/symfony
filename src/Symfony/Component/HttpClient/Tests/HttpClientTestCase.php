@@ -738,6 +738,7 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         $client->request('GET', 'http://symfony.com', ['resolve' => ['symfony.com' => '127.0.0.1']]);
     }
 
+    #[Group('dns-sensitive')]
     public function testNoPrivateNetworkWithResolveAndRedirect()
     {
         DnsMock::withMockedHosts([

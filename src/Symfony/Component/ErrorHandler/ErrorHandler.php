@@ -673,8 +673,10 @@ class ErrorHandler
         if (!headers_sent() && !$exception instanceof OutOfMemoryError && !$exception instanceof MaxExecutionTimeError) {
             http_response_code($flattenedException->getStatusCode());
 
-            foreach ($flattenedException->getHeaders() as $name => $value) {
-                header($name.': '.$value, false);
+            foreach ($flattenedException->getHeaders() as $name => $values) {
+                foreach ((array) $values as $value) {
+                    header($name.': '.$value, false);
+                }
             }
         }
 

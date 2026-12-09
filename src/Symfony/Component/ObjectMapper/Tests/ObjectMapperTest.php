@@ -304,6 +304,8 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\Unreadable\Order;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Unreadable\OrderView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\UnwritableTargetProperty\AsymmetricVisibilityTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\UnwritableTargetProperty\ReadonlyPropertyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\VirtualProxySource\CountryDto as VirtualProxySourceCountryDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\VirtualProxySource\CountryProxy as VirtualProxySourceCountryProxy;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\WriteOnlyVirtualProperty\ConstructorTarget as WriteOnlyVirtualPropertyConstructorTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\WriteOnlyVirtualProperty\Source as WriteOnlyVirtualPropertySource;
 use Symfony\Component\PropertyAccess\PropertyAccess;
@@ -898,6 +900,16 @@ final class ObjectMapperTest extends TestCase
         $country = (new ObjectMapper())->map(new CountryVirtualProxy(), CountryDto::class);
 
         $this->assertSame('France', $country->name);
+    }
+
+    #[DataProvider('objectMapperProvider')]
+    public function testMapVirtualProxyCopiesSameNameProperties(ObjectMapperInterface $mapper)
+    {
+        $country = $mapper->map(new VirtualProxySourceCountryProxy(), VirtualProxySourceCountryDto::class);
+
+        $this->assertSame('France', $country->label);
+        $this->assertSame('FR', $country->code);
+        $this->assertSame('Europe', $country->region);
     }
 
     public function testMapDoesNotReadClassMetadataOfTheParentClass()

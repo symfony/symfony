@@ -89,7 +89,7 @@ final class DnsResolvingHttpClient implements HttpClientInterface, ResetInterfac
 
         $resolve($host, $url, $options);
 
-        return $this->followRedirects($method, $url, $host, $options, $resolve);
+        return $this->followRedirects($method, $url, $host, $options, $resolve, !isset($givenOptions['max_redirects']) && !isset($this->configuredOptions['max_redirects']));
     }
 
     public function withOptions(array $options): static

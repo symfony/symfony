@@ -1367,6 +1367,7 @@ class Request
     {
         $subtypeFallback = 2 <= \func_num_args() ? func_get_arg(1) : false;
         $canonicalMimeType = null;
+        $mimeType = null !== $mimeType ? self::lowercaseMediaType($mimeType) : null;
         if ($mimeType && false !== $pos = strpos($mimeType, ';')) {
             $canonicalMimeType = trim(substr($mimeType, 0, $pos));
         }
@@ -1379,6 +1380,7 @@ class Request
         $canonicalFormat = null;
 
         foreach (static::$formats as $format => $mimeTypes) {
+            $mimeTypes = array_map(self::lowercaseMediaType(...), $mimeTypes);
             if (\in_array($mimeType, $mimeTypes, true)) {
                 $exactFormat = $format;
             }
@@ -2344,5 +2346,17 @@ class Request
             self::compileHostPatterns(\array_slice($hostPatterns, 0, $half)),
             self::compileHostPatterns(\array_slice($hostPatterns, $half))
         );
+    }
+
+    /**
+     * Lowercases the type and subtype of a MIME type, but not its parameters.
+     *
+     * @see https://www.rfc-editor.org/rfc/rfc9110#section-8.3.1
+     */
+    private static function lowercaseMediaType(string $mimeType): string
+    {
+        $pos = strcspn($mimeType, ';');
+
+        return strtolower(substr($mimeType, 0, $pos)).substr($mimeType, $pos);
     }
 }

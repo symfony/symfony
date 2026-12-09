@@ -72,7 +72,17 @@ class AcceptHeader
     {
         $canonicalKey = $this->getCanonicalKey(AcceptHeaderItem::fromString($value));
 
-        return isset($this->items[$canonicalKey]);
+        if (isset($this->items[$canonicalKey])) {
+            return true;
+        }
+
+        foreach (array_keys($this->items) as $key) {
+            if (0 === strcasecmp($key, $canonicalKey)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

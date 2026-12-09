@@ -162,9 +162,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
                 $targetPropertyName = $mapping->target ?? $propertyName;
                 if (false === $if = $mapping->if) {
-                    if (!isset($explicitTargets[$targetPropertyName])) {
-                        unset($ctorArguments[$targetPropertyName]);
-                    }
+                    $rejectedTargets[$targetPropertyName] = true;
 
                     continue;
                 }
@@ -188,9 +186,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
                 $value = $this->getRawValue($source, $sourcePropertyName);
                 if ($if && $fn && !$this->call($fn, $value, $source, $mappedTarget)) {
-                    if (!isset($explicitTargets[$targetPropertyName])) {
-                        unset($ctorArguments[$targetPropertyName]);
-                    }
+                    $rejectedTargets[$targetPropertyName] = true;
 
                     continue;
                 }

@@ -164,7 +164,11 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ServiceLocator\ConditionCallab
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ServiceLocator\TransformCallable;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\MappedThenRejectedTarget as SkippedPromotedMapMappedThenRejectedTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\MappedThenSkippedTarget as SkippedPromotedMapMappedThenSkippedTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\ReadonlyTarget as SkippedPromotedMapReadonlyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\RejectedThenMappedReadonlyTarget as SkippedPromotedMapRejectedThenMappedReadonlyTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\SkippedTarget as SkippedPromotedMapSkippedTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\SkippedThenMappedReadonlyTarget as SkippedPromotedMapSkippedThenMappedReadonlyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\SkippedThenSameNameSource as SkippedPromotedMapSkippedThenSameNameSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\Source as SkippedPromotedMapSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\Lead as SourceCarriesMetadataLead;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\LeadDto as SourceCarriesMetadataLeadDto;
@@ -1205,6 +1209,22 @@ final class ObjectMapperTest extends TestCase
 
         $target = $mapper->map(new SkippedPromotedMapSource(), SkippedPromotedMapSkippedTarget::class);
         $this->assertSame('default', $target->one);
+    }
+
+    #[DataProvider('provideSkippedMapsFollowedByAnotherMapOfAReadonlyPromotedProperty')]
+    public function testSkippedMapKeepsTheValueOfALaterMapOfAReadonlyPromotedProperty(object $source, string $targetClass)
+    {
+        $mapper = new ObjectMapper();
+
+        $target = $mapper->map($source, $targetClass);
+        $this->assertSame('one', $target->value);
+    }
+
+    public static function provideSkippedMapsFollowedByAnotherMapOfAReadonlyPromotedProperty(): iterable
+    {
+        yield 'if false' => [new SkippedPromotedMapSource(), SkippedPromotedMapSkippedThenMappedReadonlyTarget::class];
+        yield 'failing condition' => [new SkippedPromotedMapSource(), SkippedPromotedMapRejectedThenMappedReadonlyTarget::class];
+        yield 'same-name property' => [new SkippedPromotedMapSkippedThenSameNameSource(), SkippedPromotedMapReadonlyTarget::class];
     }
 
     public function testConditionalMappingAppliedToConstructorArguments()

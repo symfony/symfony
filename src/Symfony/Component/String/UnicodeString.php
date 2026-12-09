@@ -246,15 +246,16 @@ class UnicodeString extends AbstractUnicodeString
         normalizer_is_normalized($from) ?: $from = normalizer_normalize($from);
 
         if ('' !== $from && false !== $from) {
-            $tail = $str->string;
+            $string = $str->string;
             $result = '';
+            $offset = 0;
 
-            while ('' !== $tail && false !== $i = $this->search($tail, $from, $length)) {
-                $result .= substr($tail, 0, $i).$to;
-                $tail = substr($tail, $i + $length);
+            while (isset($string[$offset]) && false !== $i = $this->searchFrom($string, $from, $offset, $length)) {
+                $result .= substr($string, $offset, $i - $offset).$to;
+                $offset = $i + $length;
             }
 
-            $str->string = $result.$tail;
+            $str->string = $result.substr($string, $offset);
 
             if (normalizer_is_normalized($str->string)) {
                 return $str;
@@ -332,17 +333,17 @@ class UnicodeString extends AbstractUnicodeString
         }
 
         $str = clone $this;
-        $tail = $this->string;
+        $offset = 0;
         $chunks = [];
 
-        while (1 < $limit && false !== $i = $this->search($tail, $delimiter, $length)) {
-            $str->string = substr($tail, 0, $i);
+        while (1 < $limit && false !== $i = $this->searchFrom($this->string, $delimiter, $offset, $length)) {
+            $str->string = substr($this->string, $offset, $i - $offset);
             $chunks[] = clone $str;
-            $tail = substr($tail, $i + $length);
+            $offset = $i + $length;
             --$limit;
         }
 
-        $str->string = $tail;
+        $str->string = substr($this->string, $offset);
         $chunks[] = clone $str;
 
         return $chunks;
@@ -472,5 +473,28 @@ class UnicodeString extends AbstractUnicodeString
         $length = \strlen(mb_substr($haystack, $i, mb_strlen($needle, 'UTF-8'), 'UTF-8'));
 
         return \strlen(mb_substr($haystack, 0, $i, 'UTF-8'));
+    }
+
+    /**
+     * Returns the byte offset of the first occurrence of $needle in $haystack, starting at byte $offset, and sets $length to its length in bytes.
+     */
+    private function searchFrom(string $haystack, string $needle, int $offset, ?int &$length = null): int|false
+    {
+        // Searching in all that's left of $haystack costs a pass over it for each match.
+        // Search in a window instead, and double it until the match ends in its first half,
+        // since grapheme_strpos() looks at the chars that follow a match before accepting it.
+        for ($size = 256 + 2 * \strlen($needle); $offset + $size < \strlen($haystack); $size *= 2) {
+            for ($end = $offset + $size; 0x80 === (0xC0 & \ord($haystack[$end])); --$end) {
+                // Don't cut a UTF-8 char
+            }
+
+            $window = substr($haystack, $offset, $end - $offset);
+
+            if (false !== ($i = $this->search($window, $needle, $length)) && 2 * ($i + $length) <= \strlen($window)) {
+                return $offset + $i;
+            }
+        }
+
+        return false === ($i = $this->search(substr($haystack, $offset), $needle, $length)) ? false : $offset + $i;
     }
 }

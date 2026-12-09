@@ -376,7 +376,7 @@ class SecurityExtension extends Extension implements PrependExtensionInterface
         $matcher = null;
         if (isset($firewall['request_matcher'])) {
             $matcher = new Reference($firewall['request_matcher']);
-        } elseif (isset($firewall['pattern']) || isset($firewall['host'])) {
+        } elseif (isset($firewall['pattern']) || isset($firewall['host']) || !empty($firewall['methods'])) {
             $pattern = $firewall['pattern'] ?? null;
             $host = $firewall['host'] ?? null;
             $methods = $firewall['methods'] ?? [];

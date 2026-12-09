@@ -1141,6 +1141,54 @@ class DotenvTest extends TestCase
         $this->assertSame('http_value', $_SERVER['HTTP_TEST_ENV_VAR']);
     }
 
+    public function testHttpVarsIgnoreRequestHeaders()
+    {
+        unset($_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['SYMFONY_DOTENV_VARS'], $_ENV['DOTENV_HTTP_REF'], $_SERVER['DOTENV_HTTP_REF']);
+        putenv('SYMFONY_DOTENV_VARS');
+
+        // FastCGI SAPIs expose request headers as HTTP_* vars in $_ENV too
+        $_SERVER['HTTP_DOTENV_A'] = $_ENV['HTTP_DOTENV_A'] = 'request header';
+        $_SERVER['HTTP_DOTENV_B'] = $_ENV['HTTP_DOTENV_B'] = 'request header';
+        putenv('HTTP_DOTENV_B=process');
+
+        try {
+            $dotenv = new Dotenv();
+            $dotenv->populate($dotenv->parse("HTTP_DOTENV_A=a\nHTTP_DOTENV_B=b\nDOTENV_HTTP_REF=\${HTTP_DOTENV_A}-\${HTTP_DOTENV_B}"));
+
+            $this->assertSame('a', $_ENV['HTTP_DOTENV_A']);
+            $this->assertSame('process', $_ENV['HTTP_DOTENV_B']);
+            $this->assertSame('a-process', $_ENV['DOTENV_HTTP_REF']);
+            $this->assertSame('request header', $_SERVER['HTTP_DOTENV_A']);
+            $this->assertSame('HTTP_DOTENV_A,DOTENV_HTTP_REF', $_ENV['SYMFONY_DOTENV_VARS']);
+        } finally {
+            putenv('HTTP_DOTENV_B');
+            unset($_ENV['HTTP_DOTENV_A'], $_SERVER['HTTP_DOTENV_A'], $_ENV['HTTP_DOTENV_B'], $_SERVER['HTTP_DOTENV_B']);
+            unset($_ENV['DOTENV_HTTP_REF'], $_SERVER['DOTENV_HTTP_REF'], $_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['SYMFONY_DOTENV_VARS']);
+        }
+    }
+
+    public function testHttpVarsIgnoreRequestHeadersWhenLoadingFiles()
+    {
+        unset($_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['SYMFONY_DOTENV_VARS']);
+        putenv('SYMFONY_DOTENV_VARS');
+
+        $_SERVER['HTTP_DOTENV_C'] = $_ENV['HTTP_DOTENV_C'] = 'request header';
+
+        @mkdir($tmpdir = sys_get_temp_dir().'/dotenv');
+        $path = tempnam($tmpdir, 'sf-');
+        file_put_contents($path, 'HTTP_DOTENV_C=${HTTP_DOTENV_C:-default}');
+
+        try {
+            (new Dotenv())->load($path);
+
+            $this->assertSame('default', $_ENV['HTTP_DOTENV_C']);
+            $this->assertSame('request header', $_SERVER['HTTP_DOTENV_C']);
+        } finally {
+            unlink($path);
+            unset($_ENV['HTTP_DOTENV_C'], $_SERVER['HTTP_DOTENV_C'], $_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['SYMFONY_DOTENV_VARS']);
+        }
+    }
+
     public function testEnvVarIsOverridden()
     {
         putenv('TEST_ENV_VAR_OVERRIDDEN=original_value');

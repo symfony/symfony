@@ -83,7 +83,8 @@ class LdapUserProvider implements UserProviderInterface, PasswordUpgraderInterfa
             trigger_deprecation('symfony/ldap', '6.2', 'Using "{username}" parameter in LDAP configuration is deprecated, consider using "{user_identifier}" instead.');
         }
         $query = str_replace('{user_identifier}', $identifier, $query);
-        $search = $this->ldap->query($this->baseDn, $query, ['filter' => 0 == \count($this->extraFields) ? '*' : $this->extraFields]);
+        $attributes = 0 == \count($this->extraFields) ? '*' : array_values(array_unique(array_merge(array_filter([$this->uidKey, $this->passwordAttribute]), $this->extraFields)));
+        $search = $this->ldap->query($this->baseDn, $query, ['filter' => $attributes]);
 
         $entries = $search->execute();
         $count = \count($entries);

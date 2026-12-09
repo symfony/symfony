@@ -62,6 +62,21 @@ class LogoutTest extends AbstractWebTestCase
         $this->assertNull($cookieJar->get('flavor'));
     }
 
+    public function testCookieClearingOnLogoutWithoutTarget()
+    {
+        $client = $this->createClient(['test_case' => 'Logout', 'root_config' => 'config_without_target.yml']);
+
+        $cookieJar = $client->getCookieJar();
+        $cookieJar->set(new Cookie('flavor', 'chocolate', strtotime('+1 day'), null, 'localhost'));
+
+        $client->request('POST', '/login', ['_username' => 'johannes', '_password' => 'test']);
+        $client->request('GET', '/logout-without-target');
+
+        $this->assertRedirect($client->getResponse(), '/logged-out');
+        $this->assertSame('"cookies"', $client->getResponse()->headers->get('Clear-Site-Data'));
+        $this->assertNull($cookieJar->get('flavor'));
+    }
+
     public function testEnabledCsrf()
     {
         $client = $this->createClient(['test_case' => 'Logout', 'root_config' => 'config_csrf_enabled.yml']);

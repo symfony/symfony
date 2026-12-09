@@ -20,6 +20,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Security\Http\Firewall\AbstractListener;
 use Symfony\Component\Security\Http\Firewall\ExceptionListener;
 use Symfony\Component\Security\Http\Firewall\FirewallListenerInterface;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * Firewall uses a FirewallMap to register security listeners for the given
@@ -31,7 +32,7 @@ use Symfony\Component\Security\Http\Firewall\FirewallListenerInterface;
  *
  * @author Fabien Potencier <fabien@symfony.com>
  */
-class Firewall implements EventSubscriberInterface
+class Firewall implements EventSubscriberInterface, ResetInterface
 {
     /**
      * @var \SplObjectStorage<Request, ExceptionListener>
@@ -104,6 +105,15 @@ class Firewall implements EventSubscriberInterface
             $this->exceptionListeners[$request]->unregister($this->dispatcher);
             unset($this->exceptionListeners[$request]);
         }
+    }
+
+    public function reset(): void
+    {
+        foreach ($this->exceptionListeners as $request) {
+            $this->exceptionListeners[$request]->unregister($this->dispatcher);
+        }
+
+        $this->exceptionListeners = new \SplObjectStorage();
     }
 
     /**

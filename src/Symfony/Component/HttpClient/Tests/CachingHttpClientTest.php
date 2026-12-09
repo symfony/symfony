@@ -3003,6 +3003,31 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame('', $response->getContent(false));
     }
 
+    #[DataProvider('provideClearedCredentials')]
+    public function testClearedCredentialsAreNotAddedBackByTheDecoratedClient(array $defaultOptions, array $options)
+    {
+        $requests = [];
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null];
+
+            return new MockResponse();
+        });
+
+        $client = new CachingHttpClient($mockClient->withOptions($defaultOptions), $this->cacheAdapter);
+        $client->request('GET', 'http://example.com/foo-bar', $options)->getContent();
+        $client->request('GET', 'http://example.com/foo-bar', $options + ['extra' => ['no_cache' => true]])->getContent();
+
+        $this->assertSame([[null, null], [null, null]], $requests);
+    }
+
+    public static function provideClearedCredentials(): iterable
+    {
+        yield 'auth_basic' => [['auth_basic' => 'foo:bar'], ['auth_basic' => null]];
+        yield 'auth_bearer' => [['auth_bearer' => 'foo'], ['auth_bearer' => null]];
+        yield 'Authorization header' => [['headers' => ['Authorization' => 'Bearer foo']], ['headers' => ['Authorization' => []]]];
+        yield 'Cookie header' => [['headers' => ['Cookie' => 'a=b']], ['headers' => ['Cookie' => []]]];
+    }
+
     public function testConditional304FromUserHeadersIsPassedThroughAndFreshensCacheWhenValidatorsMatch()
     {
         $requestCount = 0;

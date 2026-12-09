@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpClient\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
@@ -19,6 +20,7 @@ use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\HttpCache\Store;
+use Symfony\Component\HttpKernel\HttpCache\StoreInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 #[IgnoreDeprecations]
@@ -220,6 +222,33 @@ class LegacyCachingHttpClientTest extends TestCase
         self::assertSame('alice:secret', $alice);
         self::assertSame('bob:secret', $bob);
         self::assertSame('anonymous', $anonymous);
+    }
+
+    #[DataProvider('provideClearedCredentials')]
+    public function testClearedCredentialsAreNotAddedBackByTheDecoratedClient(array $defaultOptions, array $options)
+    {
+        $this->expectUserDeprecationMessage('Since symfony/http-client 7.4: Passing a "Symfony\Component\HttpKernel\HttpCache\StoreInterface" as constructor\'s 2nd argument of "Symfony\Component\HttpClient\CachingHttpClient" is deprecated, "Symfony\Contracts\Cache\TagAwareCacheInterface" expected.');
+
+        $requests = [];
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null];
+
+            return new MockResponse();
+        });
+
+        $client = new CachingHttpClient($mockClient->withOptions($defaultOptions), $this->createStub(StoreInterface::class));
+        $client->request('GET', 'http://example.com/foo-bar', $options)->getContent();
+        $client->request('GET', 'http://example.com/foo-bar', $options + ['extra' => ['no_cache' => true]])->getContent();
+
+        $this->assertSame([[null, null], [null, null]], $requests);
+    }
+
+    public static function provideClearedCredentials(): iterable
+    {
+        yield 'auth_basic' => [['auth_basic' => 'foo:bar'], ['auth_basic' => null]];
+        yield 'auth_bearer' => [['auth_bearer' => 'foo'], ['auth_bearer' => null]];
+        yield 'Authorization header' => [['headers' => ['Authorization' => 'Bearer foo']], ['headers' => ['Authorization' => []]]];
+        yield 'Cookie header' => [['headers' => ['Cookie' => 'a=b']], ['headers' => ['Cookie' => []]]];
     }
 
     private function runRequest(MockResponse $mockResponse): ResponseInterface

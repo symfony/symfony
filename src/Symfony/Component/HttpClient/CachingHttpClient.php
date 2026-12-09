@@ -169,7 +169,15 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
             return $this->legacyRequest($method, $url, $options);
         }
 
+        $givenOptions = $options;
         [$url, $options] = self::prepareRequest($method, $url, $options, $this->defaultOptions);
+
+        // Credentials removed by the request must not be added back by the decorated client
+        foreach (['auth_basic', 'auth_bearer'] as $name) {
+            if (\array_key_exists($name, $givenOptions) && !$givenOptions[$name]) {
+                $options[$name] = null;
+            }
+        }
 
         $url = implode('', $url);
         $fullUrlTag = self::hash($url);
@@ -578,8 +586,16 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
 
     private function legacyRequest(string $method, string $url, array $options = []): ResponseInterface
     {
+        $givenOptions = $options;
         [$url, $options] = self::prepareRequest($method, $url, $options, $this->defaultOptions, true);
         $url = implode('', $url);
+
+        // Credentials removed by the request must not be added back by the decorated client
+        foreach (['auth_basic', 'auth_bearer'] as $name) {
+            if (\array_key_exists($name, $givenOptions) && !$givenOptions[$name]) {
+                $options[$name] = null;
+            }
+        }
 
         if (!empty($options['body']) || !empty($options['extra']['no_cache']) || isset($options['auth_ntlm']) || !\in_array($method, ['GET', 'HEAD', 'OPTIONS'], true)) {
             return new AsyncResponse($this->client, $method, $url, $options);

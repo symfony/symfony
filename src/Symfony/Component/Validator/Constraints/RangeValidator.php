@@ -67,7 +67,9 @@ class RangeValidator extends ConstraintValidator
                 try {
                     $min = new $value($min);
                 } catch (\Exception) {
-                    throw new ConstraintDefinitionException(\sprintf('The min value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $min, get_debug_type($value), get_debug_type($constraint)));
+                    if (null === $constraint->minPropertyPath) {
+                        throw new ConstraintDefinitionException(\sprintf('The min value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $min, get_debug_type($value), get_debug_type($constraint)));
+                    }
                 }
             }
 
@@ -75,7 +77,9 @@ class RangeValidator extends ConstraintValidator
                 try {
                     $max = new $value($max);
                 } catch (\Exception) {
-                    throw new ConstraintDefinitionException(\sprintf('The max value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $max, get_debug_type($value), get_debug_type($constraint)));
+                    if (null === $constraint->maxPropertyPath) {
+                        throw new ConstraintDefinitionException(\sprintf('The max value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $max, get_debug_type($value), get_debug_type($constraint)));
+                    }
                 }
             }
         }

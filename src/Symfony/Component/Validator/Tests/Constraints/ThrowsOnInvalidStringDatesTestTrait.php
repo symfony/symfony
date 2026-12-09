@@ -12,6 +12,7 @@
 namespace Symfony\Component\Validator\Tests\Constraints;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Intl\Util\IntlTestHelper;
 use Symfony\Component\Validator\Constraints\AbstractComparison;
 use Symfony\Component\Validator\Exception\ConstraintDefinitionException;
 
@@ -36,5 +37,25 @@ trait ThrowsOnInvalidStringDatesTestTrait
             [$constraint, \sprintf('The compared value "foo" could not be converted to a "DateTimeImmutable" instance in the "%s" constraint.', $constraint::class), new \DateTimeImmutable()],
             [$constraint, \sprintf('The compared value "foo" could not be converted to a "DateTime" instance in the "%s" constraint.', $constraint::class), new \DateTime()],
         ];
+    }
+
+    public function testInvalidStringDateAtPropertyPath()
+    {
+        IntlTestHelper::requireIntl($this, '57.1');
+
+        $constraint = $this->createConstraint(['propertyPath' => 'value']);
+        $constraint->message = 'Constraint Message';
+
+        $this->setObject(new ComparisonTest_Class('foo'));
+
+        $this->validator->validate(new \DateTimeImmutable('2000-01-01 UTC'), $constraint);
+
+        $this->buildViolation('Constraint Message')
+            ->setParameter('{{ value }}', self::normalizeIcuSpaces("Jan 1, 2000, 12:00\u{202F}AM"))
+            ->setParameter('{{ compared_value }}', '"foo"')
+            ->setParameter('{{ compared_value_path }}', 'value')
+            ->setParameter('{{ compared_value_type }}', 'string')
+            ->setCode($this->getErrorCode())
+            ->assertRaised();
     }
 }

@@ -175,7 +175,8 @@ final class Dotenv
             $this->loadEnv($path, $k, $defaultEnv, $testEnvs, $overrideExistingVars);
         }
 
-        $_SERVER += $_ENV;
+        // HTTP_* vars in $_SERVER are request headers
+        $_SERVER += array_filter($_ENV, static function ($name) { return 0 !== strpos($name, 'HTTP_'); }, \ARRAY_FILTER_USE_KEY);
 
         $k = $this->debugKey;
         $debug = $_SERVER[$k] ?? !\in_array($_SERVER[$this->envKey], $this->prodEnvs, true);
@@ -664,7 +665,7 @@ final class Dotenv
      * Web servers pass request headers as HTTP_* vars, which some SAPIs also expose in $_ENV and getenv():
      * for these names, only the env of the process and the values loaded by Dotenv are read.
      */
-    private function getExternalValue(string $name, array $loadedVars)
+    private function getExternalValue(string $name, array $loadedVars): mixed
     {
         if (!str_starts_with($name, 'HTTP_')) {
             return $_ENV[$name] ?? $_SERVER[$name] ?? null;
@@ -834,6 +835,8 @@ final class Dotenv
                         }
                         if (null !== $serverBackup) {
                             $_SERVER[$name] = $serverBackup;
+                        } else {
+                            unset($_SERVER[$name]);
                         }
                         if ($this->usePutenv) {
                             putenv("$name=$getenvBackup");

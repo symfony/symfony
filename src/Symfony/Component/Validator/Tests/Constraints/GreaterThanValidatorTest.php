@@ -55,6 +55,7 @@ class GreaterThanValidatorTest extends AbstractComparisonValidatorTestCase
             [new \DateTime('2005/01/01 UTC'), '2001/01/01 UTC'],
             [new ComparisonTest_Class(5), new ComparisonTest_Class(4)],
             ['333', '22'],
+            ['15', 10],
             [null, 1],
         ];
     }
@@ -81,6 +82,9 @@ class GreaterThanValidatorTest extends AbstractComparisonValidatorTestCase
             [new ComparisonTest_Class(5), '5', new ComparisonTest_Class(5), '5', __NAMESPACE__.'\ComparisonTest_Class'],
             ['22', '"22"', '333', '"333"', 'string'],
             ['22', '"22"', '22', '"22"', 'string'],
+            ['abc', '"abc"', 10, '10', 'int'],
+            [new \DateTime('2000/01/01'), self::normalizeIcuSpaces("Jan 1, 2000, 12:00\u{202F}AM"), 0, '0', 'int'],
+            [5, '5', new \DateTime('2000/01/01'), self::normalizeIcuSpaces("Jan 1, 2000, 12:00\u{202F}AM"), 'DateTime'],
         ];
     }
 }

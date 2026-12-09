@@ -531,14 +531,19 @@ class DoctrineDbalStoreTest extends AbstractStoreTestCase
 
     public function testPutOffExpirationKeepsTheFractionalPartOfTheTtl()
     {
+        $config = new Configuration();
+        $config->setSchemaManagerFactory(new DefaultSchemaManagerFactory());
+        $conn = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => self::$dbFile], $config);
+
         $key = new Key(__METHOD__);
-        $store = $this->getStore();
+        $store = new DoctrineDbalStore($conn);
 
         $store->save($key);
+        $now = microtime(true);
         $store->putOffExpiration($key, 1.9);
 
-        usleep(1200000);
+        $expiration = $conn->fetchOne('SELECT key_expiration FROM lock_keys WHERE key_token = ?', [$key->getState(DoctrineDbalStore::class)]);
 
-        $this->assertTrue($store->exists($key));
+        $this->assertGreaterThan($now + 1.5, $expiration);
     }
 }

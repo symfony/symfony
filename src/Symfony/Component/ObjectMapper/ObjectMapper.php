@@ -183,7 +183,9 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         $targetName = $targetRefl->getName();
         $explicitTargets = [];
         $mergeTargets = [];
+        $mappedProperties = [];
         $implicitValues = [];
+        $rejectedTargets = [];
         foreach ($this->propertyNameCollectionFactory->create($classMetadata['readMetadataFromTarget'] ? $declaredTarget : $source) as $propertyName) {
             $propertyMetadata = $pairMetadata[$propertyName] ??= $this->propertyMetadataFactory->create($source, $declaredTarget, $propertyName);
             foreach ($propertyMetadata['mappings'] as $propertyMapping) {
@@ -191,9 +193,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 $sourcePropertyName = $propertyMapping['sourceProperty'];
                 $targetPropertyName = $propertyMapping['targetProperty'];
                 if (false === $if = $mapping->if) {
-                    if (!isset($explicitTargets[$targetPropertyName])) {
-                        unset($ctorArguments[$targetPropertyName]);
-                    }
+                    $rejectedTargets[$targetPropertyName] = true;
 
                     continue;
                 }
@@ -204,6 +204,8 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                     $fn = $this->getCallable($if, $this->conditionCallableLocator, ConditionCallableInterface::class);
                     $isClassRule = $fn instanceof ClassRuleConditionCallableInterface;
                     if ($isClassRule && !$this->call($fn, null, $source, $mappedTarget)) {
+                        $rejectedTargets[$targetPropertyName] = true;
+
                         continue;
                     }
                 }
@@ -214,9 +216,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
                 $value = $this->getRawValue($source, $sourcePropertyName, $propertyMapping['sourceDeclared'], $propertyMapping['sourceReadability']);
                 if ($fn && !$isClassRule && !$this->call($fn, $value, $source, $mappedTarget)) {
-                    if (!isset($explicitTargets[$targetPropertyName])) {
-                        unset($ctorArguments[$targetPropertyName]);
-                    }
+                    $rejectedTargets[$targetPropertyName] = true;
 
                     continue;
                 }
@@ -231,6 +231,11 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             }
 
             if ($propertyMetadata['mappings']) {
+                // a mapping that a target class declares doesn't rename this property
+                if (array_any($propertyMetadata['mappings'], static fn (array $m): bool => !$m['mapping']->targetClass)) {
+                    $mappedProperties[$propertyName] = true;
+                }
+
                 continue;
             }
 
@@ -270,9 +275,25 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             }
         }
 
+        // another mapping can provide the constructor argument of a rejected target, so it's removed only now
+        foreach ($rejectedTargets as $propertyName => $_) {
+            if (!isset($explicitTargets[$propertyName]) && !\array_key_exists($propertyName, $implicitValues)) {
+                unset($ctorArguments[$propertyName]);
+            }
+        }
+
         foreach ($implicitValues as $propertyName => [$value, $writable, $setter]) {
             if (!isset($explicitTargets[$propertyName])) {
                 $this->storeValue($propertyName, $mapToProperties, $ctorArguments, $value, $writable, $setter, $targetName);
+            }
+        }
+
+        if ($mappedProperties && $ctorArguments) {
+            // like for properties, a property that has mappings isn't copied by name, unless the constructor requires it
+            foreach ($classMetadata['constructorParameters'] as $parameterName => $parameter) {
+                if (($parameter['hasDefault'] || ($parameter['variadic'] ?? false)) && isset($mappedProperties[$parameterName]) && !isset($explicitTargets[$parameterName])) {
+                    unset($ctorArguments[$parameterName]);
+                }
             }
         }
 

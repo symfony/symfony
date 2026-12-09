@@ -32,9 +32,12 @@ class NodeExtension extends AbstractExtension
     public const ATTRIBUTE_NAME_IN_LOWER_CASE = 2;
     public const ATTRIBUTE_VALUE_IN_LOWER_CASE = 4;
 
+    private \WeakMap $elementNodes;
+
     public function __construct(
         private int $flags = 0,
     ) {
+        $this->elementNodes = new \WeakMap();
     }
 
     /**
@@ -90,10 +93,10 @@ class NodeExtension extends AbstractExtension
     {
         $xpath = $translator->nodeToXPath($node->getSelector());
         $subSelector = $node->getSubSelector();
-        $element = $this->getElementNode($node->getSelector());
+        $element = $this->hasUntypedOfType($subSelector) ? $this->getElementNode($node->getSelector()) : null;
 
         // without a type, *-of-type pseudo-classes refer to the siblings that have the type of the element
-        if ($ofType = null !== $element?->getElement() && $this->hasUntypedOfType($subSelector)) {
+        if ($ofType = null !== $element?->getElement()) {
             $subSelector = $this->withElement($subSelector, $element);
         }
 
@@ -262,7 +265,7 @@ class NodeExtension extends AbstractExtension
     {
         $ofType = false;
 
-        while ($node instanceof Node\FunctionNode || $node instanceof Node\PseudoNode || $node instanceof Node\ClassNode || $node instanceof Node\HashNode || $node instanceof Node\AttributeNode || $node instanceof Node\NegationNode || $node instanceof Node\MatchingNode || $node instanceof Node\SpecificityAdjustmentNode) {
+        while ($node instanceof Node\FunctionNode || $node instanceof Node\PseudoNode || $node instanceof Node\ClassNode || $node instanceof Node\HashNode || $node instanceof Node\AttributeNode || $node instanceof Node\NegationNode || $node instanceof Node\MatchingNode || $node instanceof Node\SpecificityAdjustmentNode || $node instanceof Node\RelationNode) {
             if ($node instanceof Node\FunctionNode && str_ends_with($node->getName(), '-of-type') || $node instanceof Node\PseudoNode && str_ends_with($node->getIdentifier(), '-of-type')) {
                 $ofType = true;
             } elseif ($node instanceof Node\NegationNode) {
@@ -292,8 +295,21 @@ class NodeExtension extends AbstractExtension
 
     private function getElementNode(Node\NodeInterface $node): ?Node\ElementNode
     {
-        while ($node instanceof Node\NegationNode || $node instanceof Node\FunctionNode || $node instanceof Node\PseudoNode || $node instanceof Node\ClassNode || $node instanceof Node\HashNode || $node instanceof Node\AttributeNode || $node instanceof Node\MatchingNode || $node instanceof Node\SpecificityAdjustmentNode) {
+        $nodes = [];
+
+        while ($node instanceof Node\NegationNode || $node instanceof Node\FunctionNode || $node instanceof Node\PseudoNode || $node instanceof Node\ClassNode || $node instanceof Node\HashNode || $node instanceof Node\AttributeNode || $node instanceof Node\MatchingNode || $node instanceof Node\SpecificityAdjustmentNode || $node instanceof Node\RelationNode) {
+            if (isset($this->elementNodes[$node])) {
+                $node = $this->elementNodes[$node];
+                break;
+            }
+
+            $nodes[] = $node;
             $node = $node instanceof Node\MatchingNode || $node instanceof Node\SpecificityAdjustmentNode ? $node->selector : $node->getSelector();
+        }
+
+        // remember where each node leads, so that long chains are walked only once
+        foreach ($nodes as $n) {
+            $this->elementNodes[$n] = $node;
         }
 
         return $node instanceof Node\ElementNode ? $node : null;
@@ -310,6 +326,7 @@ class NodeExtension extends AbstractExtension
             $node instanceof Node\NegationNode => new Node\NegationNode($this->withElement($node->getSelector(), $element), $node->getSubSelector()),
             $node instanceof Node\MatchingNode => new Node\MatchingNode($this->withElement($node->selector, $element), $node->arguments),
             $node instanceof Node\SpecificityAdjustmentNode => new Node\SpecificityAdjustmentNode($this->withElement($node->selector, $element), $node->arguments),
+            $node instanceof Node\RelationNode => new Node\RelationNode($this->withElement($node->getSelector(), $element), $node->getArguments()),
             default => $element,
         };
     }
@@ -329,24 +346,7 @@ class NodeExtension extends AbstractExtension
         }
 
         if ($node instanceof Node\CombinedSelectorNode) {
-            if ('' !== $condition = $this->selectorCondition($node->getSelector(), $translator)) {
-                $condition = '['.$condition.']';
-            }
-
-            // a predicate on a sibling axis is evaluated on every sibling unless [1] is the last one
-            $axis = match ($node->getCombinator()) {
-                '>' => 'parent::*'.$condition,
-                ' ' => 'ancestor::*'.$condition,
-                '+' => 'preceding-sibling::*[1]'.('' !== $condition ? '/self::*'.$condition : ''),
-                '~' => 'preceding-sibling::*'.$condition.'[1]',
-                default => throw new ExpressionErrorException(\sprintf('Combiner "%s" not supported.', $node->getCombinator())),
-            };
-
-            if ('' === $condition = $this->selectorCondition($node->getSubSelector(), $translator, $element)) {
-                return $axis;
-            }
-
-            return \sprintf('(%s) and (%s)', $condition, $axis);
+            return $this->combinedSelectorCondition($node, $translator, $element);
         }
 
         // without a type, *-of-type pseudo-classes refer to the siblings that have the type of the element
@@ -366,5 +366,47 @@ class NodeExtension extends AbstractExtension
         }
 
         return $xpath->addNameTest()->getCondition();
+    }
+
+    /**
+     * Builds the nested conditions of the steps from the outside in, so that long chains of combinators take linear time.
+     */
+    private function combinedSelectorCondition(Node\CombinedSelectorNode $node, Translator $translator, ?Node\ElementNode $element): string
+    {
+        for ($steps = []; $node instanceof Node\CombinedSelectorNode; $node = $node->getSelector()) {
+            $steps[] = $node;
+        }
+
+        $condition = $this->selectorCondition($node, $translator);
+        $conditions = [];
+
+        for ($i = \count($steps) - 1; 0 <= $i; --$i) {
+            $conditions[$i] = $this->selectorCondition($steps[$i]->getSubSelector(), $translator, $i ? null : $element);
+        }
+
+        $opening = $closing = [];
+
+        foreach ($steps as $i => $step) {
+            $predicate = isset($steps[$i + 1]) || '' !== $condition;
+
+            // a predicate on a sibling axis is evaluated on every sibling unless [1] is the last one
+            [$open, $close] = match ($step->getCombinator()) {
+                '>' => $predicate ? ['parent::*[', ']'] : ['parent::*', ''],
+                ' ' => $predicate ? ['ancestor::*[', ']'] : ['ancestor::*', ''],
+                '+' => $predicate ? ['preceding-sibling::*[1]/self::*[', ']'] : ['preceding-sibling::*[1]', ''],
+                '~' => $predicate ? ['preceding-sibling::*[', '][1]'] : ['preceding-sibling::*[1]', ''],
+                default => throw new ExpressionErrorException(\sprintf('Combiner "%s" not supported.', $step->getCombinator())),
+            };
+
+            if ('' !== $conditions[$i]) {
+                $open = '('.$conditions[$i].') and ('.$open;
+                $close .= ')';
+            }
+
+            $opening[] = $open;
+            $closing[] = $close;
+        }
+
+        return implode('', $opening).$condition.implode('', array_reverse($closing));
     }
 }

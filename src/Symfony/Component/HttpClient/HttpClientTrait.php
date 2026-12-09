@@ -15,6 +15,7 @@ use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\Internal\ArrayBodyCaster;
 use Symfony\Component\HttpClient\Internal\Dechunker;
+use Symfony\Component\HttpClient\Internal\UrlRedactor;
 use Symfony\Component\HttpClient\Response\StreamableInterface;
 use Symfony\Component\HttpClient\Response\StreamWrapper;
 use Symfony\Component\Mime\MimeTypes;
@@ -1065,7 +1066,7 @@ trait HttpClientTrait
      */
     private static function quoteUrlForMessage(string $url, string $prefix = ' '): string
     {
-        return str_contains($url, '@') ? '' : $prefix.'"'.$url.'"';
+        return str_contains($url, '@') ? '' : $prefix.'"'.UrlRedactor::redact($url).'"';
     }
 
     /**

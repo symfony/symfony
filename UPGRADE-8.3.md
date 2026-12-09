@@ -148,6 +148,10 @@ HttpClient
 
  * Deprecate setting the `Authorization` and `Cookie` headers in the `http_client.default_options` configuration, define a scoped client with a `base_uri` or a `scope` option instead
 
+ * `DefaultRedactor` now also masks the `X-Amz-Signature`, `X-Amz-Credential`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `Signature`, `sig` and `X-Goog-Signature` parameters.
+   HAR files recorded by `RecorderHttpClient` with these parameters in the URL or in a form body don't match on replay anymore.
+   Record them again, or list these parameters in the `http_client.recorder.redact_except` option.
+
 HttpFoundation
 --------------
 

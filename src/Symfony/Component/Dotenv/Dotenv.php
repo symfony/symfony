@@ -176,7 +176,7 @@ final class Dotenv
         }
 
         // HTTP_* vars in $_SERVER are request headers
-        $_SERVER += array_filter($_ENV, static function ($name) { return 0 !== strpos($name, 'HTTP_'); }, \ARRAY_FILTER_USE_KEY);
+        $_SERVER += array_filter($_ENV, static fn ($name) => !str_starts_with($name, 'HTTP_'), \ARRAY_FILTER_USE_KEY);
 
         $k = $this->debugKey;
         $debug = $_SERVER[$k] ?? !\in_array($_SERVER[$this->envKey], $this->prodEnvs, true);
@@ -496,7 +496,7 @@ final class Dotenv
         ++$this->cursor;
         $value = '';
 
-        while ("\n" !== $this->data[$this->cursor] && ')' !== $this->data[$this->cursor]) {
+        while ($this->cursor < $this->end && "\n" !== $this->data[$this->cursor] && ')' !== $this->data[$this->cursor]) {
             $value .= $this->data[$this->cursor];
 
             if ('(' === $this->data[$this->cursor]) {
@@ -504,13 +504,9 @@ final class Dotenv
             }
 
             ++$this->cursor;
-
-            if ($this->cursor === $this->end) {
-                throw $this->createFormatException('Missing closing parenthesis.');
-            }
         }
 
-        if ("\n" === $this->data[$this->cursor]) {
+        if ($this->cursor === $this->end || "\n" === $this->data[$this->cursor]) {
             throw $this->createFormatException('Missing closing parenthesis.');
         }
 

@@ -348,6 +348,10 @@ final class Dotenv
      */
     private function resolveValue(string $value, array $loadedVars): string
     {
+        if (\strlen($value) === strcspn($value, "\$\\\x00")) {
+            return $value;
+        }
+
         $resolved = $this->resolveCommands($value, $loadedVars);
         $resolved = $this->resolveVariables($resolved, $loadedVars);
         $resolved = str_replace('\\\\', '\\', $resolved);
@@ -400,15 +404,13 @@ final class Dotenv
 
         do {
             if ("'" === $this->data[$this->cursor]) {
-                $len = 0;
+                if (false === $quote = strpos($this->data, "'", $this->cursor + 1)) {
+                    $this->cursor = $this->end;
 
-                do {
-                    if ($this->cursor + ++$len === $this->end) {
-                        $this->cursor += $len;
+                    throw $this->createFormatException('Missing quote to end the value');
+                }
 
-                        throw $this->createFormatException('Missing quote to end the value');
-                    }
-                } while ("'" !== $this->data[$this->cursor + $len]);
+                $len = $quote - $this->cursor;
 
                 // In single-quoted strings, $ is literal and \ has no special meaning.
                 // Double backslashes so they survive the unescape in resolveValue(),
@@ -416,26 +418,32 @@ final class Dotenv
                 $v .= str_replace(['\\', '$'], ['\\\\', "\x00"], substr($this->data, 1 + $this->cursor, $len - 1));
                 $this->cursor += 1 + $len;
             } elseif ('"' === $this->data[$this->cursor]) {
-                $value = '';
+                $start = ++$this->cursor;
+                $quote = $start;
 
-                if (++$this->cursor === $this->end) {
+                while (false !== $quote = strpos($this->data, '"', $quote)) {
+                    if ('\\' !== $this->data[$quote - 1] || '\\' === $this->data[$quote - 2]) {
+                        break;
+                    }
+
+                    ++$quote;
+                }
+
+                if (false === $quote) {
+                    $this->cursor = $this->end;
+
                     throw $this->createFormatException('Missing quote to end the value');
                 }
 
-                while ('"' !== $this->data[$this->cursor] || ('\\' === $this->data[$this->cursor - 1] && '\\' !== $this->data[$this->cursor - 2])) {
-                    $value .= $this->data[$this->cursor];
-                    ++$this->cursor;
-
-                    if ($this->cursor === $this->end) {
-                        throw $this->createFormatException('Missing quote to end the value');
-                    }
-                }
-                ++$this->cursor;
+                $value = substr($this->data, $start, $quote - $start);
+                $this->cursor = $quote + 1;
                 $value = str_replace(['\\"', '\r', '\n'], ['"', "\r", "\n"], $value);
                 // Mark escaped $ (\$) as \x00 so it's treated as literal
                 $v .= $this->protectEscapedDollars($value);
             } else {
-                $value = '';
+                $length = strcspn($this->data, "\n\"'\\\$ \t#", $this->cursor);
+                $value = $length ? substr($this->data, $this->cursor, $length) : '';
+                $this->cursor += $length;
                 $prevChr = $this->data[$this->cursor - 1];
                 while ($this->cursor < $this->end && !\in_array($this->data[$this->cursor], ["\n", '"', "'"], true) && !((' ' === $prevChr || "\t" === $prevChr) && '#' === $this->data[$this->cursor])) {
                     if ('\\' === $this->data[$this->cursor] && isset($this->data[$this->cursor + 1]) && ('"' === $this->data[$this->cursor + 1] || "'" === $this->data[$this->cursor + 1])) {
@@ -526,7 +534,7 @@ final class Dotenv
 
     private function resolveCommands(string $value, array $loadedVars): string
     {
-        if (!str_contains($value, '$')) {
+        if (!str_contains($value, '$(')) {
             return $value;
         }
 

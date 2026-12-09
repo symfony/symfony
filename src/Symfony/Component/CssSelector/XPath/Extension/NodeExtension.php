@@ -262,7 +262,7 @@ class NodeExtension extends AbstractExtension
     {
         $ofType = false;
 
-        while ($node instanceof Node\FunctionNode || $node instanceof Node\PseudoNode || $node instanceof Node\ClassNode || $node instanceof Node\HashNode || $node instanceof Node\AttributeNode || $node instanceof Node\NegationNode || $node instanceof Node\MatchingNode || $node instanceof Node\SpecificityAdjustmentNode) {
+        while ($node instanceof Node\FunctionNode || $node instanceof Node\PseudoNode || $node instanceof Node\ClassNode || $node instanceof Node\HashNode || $node instanceof Node\AttributeNode || $node instanceof Node\NegationNode || $node instanceof Node\MatchingNode || $node instanceof Node\SpecificityAdjustmentNode || $node instanceof Node\RelationNode) {
             if ($node instanceof Node\FunctionNode && str_ends_with($node->getName(), '-of-type') || $node instanceof Node\PseudoNode && str_ends_with($node->getIdentifier(), '-of-type')) {
                 $ofType = true;
             } elseif ($node instanceof Node\NegationNode) {
@@ -292,7 +292,7 @@ class NodeExtension extends AbstractExtension
 
     private function getElementNode(Node\NodeInterface $node): ?Node\ElementNode
     {
-        while ($node instanceof Node\NegationNode || $node instanceof Node\FunctionNode || $node instanceof Node\PseudoNode || $node instanceof Node\ClassNode || $node instanceof Node\HashNode || $node instanceof Node\AttributeNode || $node instanceof Node\MatchingNode || $node instanceof Node\SpecificityAdjustmentNode) {
+        while ($node instanceof Node\NegationNode || $node instanceof Node\FunctionNode || $node instanceof Node\PseudoNode || $node instanceof Node\ClassNode || $node instanceof Node\HashNode || $node instanceof Node\AttributeNode || $node instanceof Node\MatchingNode || $node instanceof Node\SpecificityAdjustmentNode || $node instanceof Node\RelationNode) {
             $node = $node instanceof Node\MatchingNode || $node instanceof Node\SpecificityAdjustmentNode ? $node->selector : $node->getSelector();
         }
 
@@ -310,6 +310,7 @@ class NodeExtension extends AbstractExtension
             $node instanceof Node\NegationNode => new Node\NegationNode($this->withElement($node->getSelector(), $element), $node->getSubSelector()),
             $node instanceof Node\MatchingNode => new Node\MatchingNode($this->withElement($node->selector, $element), $node->arguments),
             $node instanceof Node\SpecificityAdjustmentNode => new Node\SpecificityAdjustmentNode($this->withElement($node->selector, $element), $node->arguments),
+            $node instanceof Node\RelationNode => new Node\RelationNode($this->withElement($node->getSelector(), $element), $node->getArguments()),
             default => $element,
         };
     }

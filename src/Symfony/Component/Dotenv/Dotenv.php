@@ -158,7 +158,8 @@ final class Dotenv
             $this->loadEnv($path, $k, $defaultEnv, $testEnvs, $overrideExistingVars);
         }
 
-        $_SERVER += $_ENV;
+        // HTTP_* vars in $_SERVER are request headers
+        $_SERVER += array_filter($_ENV, static function ($name) { return 0 !== strpos($name, 'HTTP_'); }, \ARRAY_FILTER_USE_KEY);
 
         $k = $this->debugKey;
         $debug = $_SERVER[$k] ?? !\in_array($_SERVER[$this->envKey], $this->prodEnvs, true);

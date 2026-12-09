@@ -27,6 +27,10 @@ class NullCoalesceNode extends Node
 
     public function compile(Compiler $compiler): void
     {
+        if ($this->nodes['expr1'] instanceof GetAttrNode) {
+            $this->addNullCoalesceAttributeToGetAttrNodes($this->nodes['expr1']);
+        }
+
         $compiler
             ->raw('((')
             ->compile($this->nodes['expr1'])
@@ -58,8 +62,6 @@ class NullCoalesceNode extends Node
 
         $node->attributes['is_null_coalesce'] = true;
 
-        foreach ($node->nodes as $node) {
-            $this->addNullCoalesceAttributeToGetAttrNodes($node);
-        }
+        $this->addNullCoalesceAttributeToGetAttrNodes($node->nodes['node']);
     }
 }

@@ -17,6 +17,7 @@ use Symfony\Component\Validator\Constraints\AbstractComparison;
 use Symfony\Component\Validator\Exception\ConstraintDefinitionException;
 use Symfony\Component\Validator\Test\ConstraintValidatorTestCase;
 use Symfony\Component\Validator\Tests\Constraints\Fixtures\TypedDummy;
+use Symfony\Component\Validator\Tests\IcuCompatibilityTrait;
 
 class ComparisonTest_Class
 {
@@ -43,6 +44,8 @@ class ComparisonTest_Class
  */
 abstract class AbstractComparisonValidatorTestCase extends ConstraintValidatorTestCase
 {
+    use IcuCompatibilityTrait;
+
     protected static function addPhp5Dot5Comparisons(array $comparisons)
     {
         $result = $comparisons;
@@ -185,7 +188,7 @@ abstract class AbstractComparisonValidatorTestCase extends ConstraintValidatorTe
     {
         // Conversion of dates to string differs between ICU versions
         // Make sure we have the correct version loaded
-        if ($dirtyValue instanceof \DateTime || $dirtyValue instanceof \DateTimeInterface) {
+        if ($dirtyValue instanceof \DateTime || $dirtyValue instanceof \DateTimeInterface || $comparedValue instanceof \DateTimeInterface) {
             IntlTestHelper::requireIntl($this, '57.1');
         }
 
@@ -247,6 +250,26 @@ abstract class AbstractComparisonValidatorTestCase extends ConstraintValidatorTe
             [$constraint, sprintf('The compared value "foo" could not be converted to a "DateTimeImmutable" instance in the "%s" constraint.', $constraintClass), new \DateTimeImmutable()],
             [$constraint, sprintf('The compared value "foo" could not be converted to a "DateTime" instance in the "%s" constraint.', $constraintClass), new \DateTime()],
         ];
+    }
+
+    public function testInvalidStringDateAtPropertyPath()
+    {
+        IntlTestHelper::requireIntl($this, '57.1');
+
+        $constraint = $this->createConstraint(['propertyPath' => 'value']);
+        $constraint->message = 'Constraint Message';
+
+        $this->setObject(new ComparisonTest_Class('foo'));
+
+        $this->validator->validate(new \DateTimeImmutable('2000-01-01 UTC'), $constraint);
+
+        $this->buildViolation('Constraint Message')
+            ->setParameter('{{ value }}', self::normalizeIcuSpaces("Jan 1, 2000, 12:00\u{202F}AM"))
+            ->setParameter('{{ compared_value }}', '"foo"')
+            ->setParameter('{{ compared_value_path }}', 'value')
+            ->setParameter('{{ compared_value_type }}', 'string')
+            ->setCode($this->getErrorCode())
+            ->assertRaised();
     }
 
     /**

@@ -323,7 +323,7 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
     }
 
     /**
-     * Returns the property paths where uploaded files ended up in members that are not typed for files.
+     * Returns the property paths where uploaded files ended up mixed with other data in members that are not typed for files.
      *
      * @return list<string>
      */
@@ -362,8 +362,8 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
         } elseif (\is_array($value)) {
             $elementTypes = null;
             foreach ($value as $key => $v) {
-                if (\is_array($v) || $v instanceof UploadedFile || $v instanceof \IteratorAggregate) {
-                    // only uploads and nested collections need the type of the elements
+                if (\is_array($v) || $v instanceof UploadedFile) {
+                    // only uploads and nested arrays need the type of the elements
                     $elementTypes ??= $this->getElementTypes($type);
                     $elementType = $elementTypes[0][$key]['type'] ?? $elementTypes[1];
                 } else {
@@ -380,23 +380,39 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
                 return;
             }
 
-            // collection objects, e.g. filled through adders, are checked against the type of their elements
-            if ($value instanceof \IteratorAggregate && null !== $elementType = $this->getElementTypes($type)[1]) {
-                foreach ($value as $key => $v) {
-                    $this->checkUploads($v, $path.'['.(\is_scalar($key) ? $key : '').']', $elementType, $tmpPaths, $visited, $misplaced);
-                }
-
-                return;
-            }
-
             for (; $class; $class = $class->getParentClass()) {
                 foreach ($class->getProperties() as $property) {
-                    if ($property->class === $class->name && !$property->isStatic() && !$property->isVirtual() && $property->isInitialized($value)) {
-                        $this->checkUploads($property->getRawValue($value), ('' === $path ? '' : $path.'.').$property->name, $property->isDefault() ? $property : null, $tmpPaths, $visited, $misplaced);
+                    if ($property->class !== $class->name || $property->isStatic() || $property->isVirtual() || !$property->isInitialized($value)) {
+                        continue;
+                    }
+
+                    // a property that holds nothing but uploads accepts them, whatever its type
+                    if (!self::holdsOnlyUploads($v = $property->getRawValue($value))) {
+                        $this->checkUploads($v, ('' === $path ? '' : $path.'.').$property->name, $property->isDefault() ? $property : null, $tmpPaths, $visited, $misplaced);
                     }
                 }
             }
         }
+    }
+
+    private static function holdsOnlyUploads(mixed $value): bool
+    {
+        if (!\is_array($value)) {
+            return $value instanceof UploadedFile;
+        }
+
+        $hasUploads = false;
+        foreach ($value as $v) {
+            if (null === $v) {
+                continue;
+            }
+            if (!self::holdsOnlyUploads($v)) {
+                return false;
+            }
+            $hasUploads = true;
+        }
+
+        return $hasUploads;
     }
 
     /**

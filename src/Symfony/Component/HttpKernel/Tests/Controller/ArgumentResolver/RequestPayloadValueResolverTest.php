@@ -1425,8 +1425,8 @@ class RequestPayloadValueResolverTest extends TestCase
         $this->assertTrue($payload->published);
     }
 
-    #[DataProvider('provideUploadedFilesNotTypedForFiles')]
-    public function testMapRequestPayloadRefusesUploadedFilesNotTypedForFiles(bool $withPropertyInfo, array $files, string $propertyPath)
+    #[DataProvider('provideUploadedFilesMixedIntoOtherData')]
+    public function testMapRequestPayloadRefusesUploadedFilesMixedIntoOtherData(bool $withPropertyInfo, array $params, array $files, string $propertyPath)
     {
         $propertyInfo = $withPropertyInfo ? new PropertyInfoExtractor([], [new PhpStanExtractor(), new ReflectionExtractor()]) : null;
         $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(null, null, null, $propertyInfo)]);
@@ -1439,7 +1439,7 @@ class RequestPayloadValueResolverTest extends TestCase
         $argument = new ArgumentMetadata('data', RequestPayloadWithFileAndOtherTypes::class, false, false, null, false, [
             MapRequestPayload::class => new MapRequestPayload(),
         ]);
-        $request = Request::create('/', 'POST', ['city' => 'Lyon'], [], $files);
+        $request = Request::create('/', 'POST', $params + ['city' => 'Lyon'], [], $files);
 
         $kernel = $this->createStub(HttpKernelInterface::class);
         $arguments = $resolver->resolve($request, $argument);
@@ -1461,17 +1461,40 @@ class RequestPayloadValueResolverTest extends TestCase
         }
     }
 
-    public static function provideUploadedFilesNotTypedForFiles(): iterable
+    public static function provideUploadedFilesMixedIntoOtherData(): iterable
     {
         $file = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-small.txt', 'file-small.txt');
 
-        yield 'string' => [false, ['city' => $file], 'city'];
-        yield 'mixed' => [false, ['nickname' => $file], 'nickname'];
-        yield 'untyped' => [false, ['untyped' => $file], 'untyped'];
-        yield 'array' => [false, ['tags' => [$file]], 'tags[0]'];
-        yield 'array shape' => [false, ['shape' => ['name' => $file]], 'shape[name]'];
-        yield 'nested object' => [true, ['profile' => ['nickname' => $file]], 'profile.nickname'];
-        yield 'collection of objects' => [true, ['profiles' => [['nickname' => $file]]], 'profiles[0].nickname'];
+        yield 'string' => [false, [], ['city' => $file], 'city'];
+        yield 'mixed' => [false, ['nickname' => ['Lyon']], ['nickname' => [1 => $file]], 'nickname[1]'];
+        yield 'untyped' => [false, ['untyped' => ['a' => ['b' => 'Lyon']]], ['untyped' => ['a' => ['c' => $file]]], 'untyped[a][c]'];
+        yield 'array' => [false, ['tags' => ['Lyon']], ['tags' => [$file]], 'tags[1]'];
+        yield 'array shape' => [false, ['shape' => ['image' => 'Lyon']], ['shape' => ['name' => $file]], 'shape[name]'];
+        yield 'nested object' => [true, ['profile' => ['nickname' => ['Lyon']]], ['profile' => ['nickname' => [1 => $file]]], 'profile.nickname[1]'];
+        yield 'collection of objects' => [true, ['profiles' => [['nickname' => ['Lyon']]]], ['profiles' => [['nickname' => [1 => $file]]]], 'profiles[0].nickname[1]'];
+    }
+
+    public function testMapRequestPayloadAcceptsUploadedFilesAloneInAnyProperty()
+    {
+        $file = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-small.txt', 'file-small.txt');
+
+        $resolver = new RequestPayloadValueResolver(new Serializer([new ObjectNormalizer()]), $this->createStub(ValidatorInterface::class));
+
+        $argument = new ArgumentMetadata('data', RequestPayloadWithFileAndOtherTypes::class, false, false, null, false, [
+            MapRequestPayload::class => new MapRequestPayload(),
+        ]);
+        $request = Request::create('/', 'POST', ['city' => 'Lyon'], [], ['nickname' => $file, 'untyped' => $file, 'tags' => [$file, $file], 'shape' => ['image' => $file]]);
+
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $event = new ControllerArgumentsEvent($kernel, static function () {}, $resolver->resolve($request, $argument), $request, HttpKernelInterface::MAIN_REQUEST);
+        $resolver->onKernelControllerArguments($event);
+
+        $payload = $event->getArguments()[0];
+        $this->assertSame('Lyon', $payload->city);
+        $this->assertSame($file, $payload->nickname);
+        $this->assertSame($file, $payload->untyped);
+        $this->assertSame([$file, $file], $payload->tags);
+        $this->assertSame(['image' => $file], $payload->shape);
     }
 
     public function testMapRequestPayloadRefusesUploadedFilesNotTypedForFilesWithoutValidator()
@@ -1554,7 +1577,7 @@ class RequestPayloadValueResolverTest extends TestCase
         $this->assertSame($file, $payload->cover);
         $this->assertSame($file, $payload->profilePicture);
 
-        $request = Request::create('/', 'POST', ['nick' => 'Lyon'], [], ['nick' => $file]);
+        $request = Request::create('/', 'POST', ['nick' => ['Lyon']], [], ['nick' => [1 => $file]]);
         $event = new ControllerArgumentsEvent($kernel, static function () {}, $resolver->resolve($request, $argument), $request, HttpKernelInterface::MAIN_REQUEST);
 
         $this->expectException(HttpException::class);

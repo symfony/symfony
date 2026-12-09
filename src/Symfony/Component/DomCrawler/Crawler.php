@@ -682,7 +682,7 @@ class Crawler implements \Countable, \IteratorAggregate
         $data = [];
 
         foreach ($this->createDOMXPaths($xpath) as $node => $domxpath) {
-            $data[] = $domxpath->evaluate($xpath, $node, false);
+            $data[] = $this->evaluateXPath($domxpath, $xpath, $node);
         }
 
         if (isset($data[0]) && $data[0] instanceof \DOMNodeList) {
@@ -963,7 +963,7 @@ class Crawler implements \Countable, \IteratorAggregate
         }
 
         foreach ($this->createDOMXPaths($xpath) as $node => $domxpath) {
-            $crawler->add($domxpath->query($xpath, $node, false));
+            $crawler->add($this->queryXPath($domxpath, $xpath, $node));
         }
 
         return $crawler;
@@ -1310,11 +1310,52 @@ class Crawler implements \Countable, \IteratorAggregate
 
     private function findNamespacePrefixes(string $xpath): array
     {
+        $xpath = preg_replace('/"[^"]*+"|\'[^\']*+\'/', '""', $xpath);
+
         if (preg_match_all('/(?P<prefix>[a-z_\x80-\xFF][a-z_0-9\-\.\x80-\xFF]*+):[^"\/:]/i', $xpath, $matches)) {
             return array_unique($matches['prefix']);
         }
 
         return [];
+    }
+
+    private function evaluateXPath(\DOMXPath $domxpath, string $xpath, \DOMNode $node): mixed
+    {
+        $result = @$domxpath->evaluate($xpath, $node, false);
+
+        // evaluate() also returns false for a boolean result, while query() returns false only on errors
+        if (false !== $result || false !== @$domxpath->query($xpath, $node, false)) {
+            return $result;
+        }
+
+        $this->checkNamespacePrefixes($domxpath, $xpath, $node);
+
+        // run again without silencing to report other errors
+        return $domxpath->evaluate($xpath, $node, false);
+    }
+
+    private function queryXPath(\DOMXPath $domxpath, string $xpath, \DOMNode $node): \DOMNodeList|false
+    {
+        if (false !== $result = @$domxpath->query($xpath, $node, false)) {
+            return $result;
+        }
+
+        $this->checkNamespacePrefixes($domxpath, $xpath, $node);
+
+        // run again without silencing to report other errors
+        return $domxpath->query($xpath, $node, false);
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the expression uses a prefix that has no namespace
+     */
+    private function checkNamespacePrefixes(\DOMXPath $domxpath, string $xpath, \DOMNode $node): void
+    {
+        foreach ($this->findNamespacePrefixes($xpath) as $prefix) {
+            if (false === @$domxpath->query($prefix.':*', $node, false)) {
+                throw new \InvalidArgumentException(\sprintf('Could not find a namespace for the prefix: "%s".', $prefix));
+            }
+        }
     }
 
     /**
@@ -1377,7 +1418,7 @@ class Crawler implements \Countable, \IteratorAggregate
 
         $domxpath = $this->createDOMXPath($this->document, $prefixes, $namespaces);
 
-        return iterator_to_array($domxpath->query($xpath, $root, false), false);
+        return iterator_to_array($this->queryXPath($domxpath, $xpath, $root), false);
     }
 
     /**

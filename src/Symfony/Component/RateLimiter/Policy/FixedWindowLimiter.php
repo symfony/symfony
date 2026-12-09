@@ -163,6 +163,32 @@ final class FixedWindowLimiter implements LimiterInterface
     private function computePeriod(\DateTimeImmutable $now): array
     {
         $periodStart = $this->anchorAt;
+        // In UTC, dates through the 28th keep the same day and time across monthly additions.
+        if (\DateTimeImmutable::class === $periodStart::class
+            && $now->getTimestamp() - $periodStart->getTimestamp() >= 180 * 86400
+            && 'UTC' === $periodStart->getTimezone()->getName()
+            && (int) $periodStart->format('j') <= 28
+            && \DateInterval::class === $this->interval::class
+        ) {
+            $parts = $this->interval->__serialize();
+            $oneMonth = !($parts['from_string'] ?? false)
+                && 0 === $parts['y'] && 1 === $parts['m'] && 0 === $parts['d']
+                && 0 === $parts['h'] && 0 === $parts['i'] && 0 === $parts['s']
+                && 0.0 === $parts['f'] && 0 === $parts['invert'];
+            unset($parts);
+
+            if ($oneMonth) {
+                $months = ((int) $now->format('Y') - (int) $periodStart->format('Y')) * 12
+                    + (int) $now->format('n') - (int) $periodStart->format('n');
+                $periodStart = $periodStart->modify('+'.$months.' months');
+                if ($periodStart > $now) {
+                    $periodStart = $periodStart->sub($this->interval);
+                }
+
+                return [$periodStart, $periodStart->add($this->interval)];
+            }
+        }
+
         $periodEnd = $periodStart->add($this->interval);
 
         if ($periodEnd <= $now) {

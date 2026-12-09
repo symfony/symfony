@@ -95,4 +95,13 @@ class NotIdenticalToValidatorTest extends AbstractComparisonValidatorTestCase
             [$object, '2', $object, '2', __NAMESPACE__.'\ComparisonTest_Class'],
         ];
     }
+
+    public function testInvalidStringDateAtPropertyPath()
+    {
+        $this->setObject(new ComparisonTest_Class('foo'));
+
+        $this->validator->validate(new \DateTimeImmutable('2000-01-01 UTC'), $this->createConstraint(['propertyPath' => 'value']));
+
+        $this->assertNoViolation();
+    }
 }

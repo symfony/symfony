@@ -149,7 +149,15 @@ class CachingHttpClient implements HttpClientInterface, LoggerAwareInterface, Re
             return $this->client->request($method, $url, $options);
         }
 
+        $givenOptions = $options;
         [$url, $options] = self::prepareRequest($method, $url, $options, $this->defaultOptions);
+
+        // Credentials removed by the request must not be added back by the decorated client
+        foreach (['auth_basic', 'auth_bearer'] as $name) {
+            if (\array_key_exists($name, $givenOptions) && !$givenOptions[$name]) {
+                $options[$name] = null;
+            }
+        }
 
         $url = implode('', $url);
         $fullUrlTag = self::hash($url);

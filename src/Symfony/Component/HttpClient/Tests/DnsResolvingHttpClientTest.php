@@ -206,6 +206,32 @@ class DnsResolvingHttpClientTest extends TestCase
         ])), $requests);
     }
 
+    #[TestWith([['auth_basic' => 'foo:bar'], ['auth_basic' => null]])]
+    #[TestWith([['auth_bearer' => 'foo'], ['auth_bearer' => null]])]
+    #[TestWith([['headers' => ['Authorization' => 'Bearer foo']], ['headers' => ['Authorization' => []]]])]
+    #[TestWith([['headers' => ['Cookie' => 'a=b']], ['headers' => ['Cookie' => null]]])]
+    public function testClearedCredentialsAreNotAddedBackByTheDecoratedClient(array $defaultOptions, array $options)
+    {
+        $requests = [];
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null];
+
+            return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://example.com/same-origin']) : new MockResponse('OK');
+        });
+        $resolver = static fn (string $host): ?string => null;
+
+        $client = new DnsResolvingHttpClient($mockClient->withOptions($defaultOptions), $resolver);
+        $client->request('GET', 'https://example.com/', $options)->getContent();
+
+        $client = (new DnsResolvingHttpClient($mockClient, $resolver))->withOptions($defaultOptions);
+        $client->request('GET', 'https://example.com/', $options)->getContent();
+
+        $this->assertSame(array_merge(...array_fill(0, 2, [
+            ['https://example.com/', null, null],
+            ['https://example.com/same-origin', null, null],
+        ])), $requests);
+    }
+
     #[TestWith(['http://93.184.216.34/'])]
     #[TestWith(['http://[2606:2800:220:1:248:1893:25c8:1946]/'])]
     public function testIpHostsAreNotResolved(string $url)

@@ -1719,7 +1719,7 @@ class Request
             return $preferredLanguages[0] ?? null;
         }
 
-        $locales = array_map($this->formatLocale(...), $locales);
+        $locales = array_map($this->formatLocale(...), array_values($locales));
         if (!$preferredLanguages) {
             return $locales[0];
         }

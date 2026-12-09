@@ -1740,6 +1740,8 @@ b'])]
         yield '"fil" is selected as "fil_PH" is a similar dialect' => ['fil', 'fi, fil-ph;q=0.5', ['en', 'fil']];
         yield 'No language is selected as "fr" is not acceptable' => [null, 'fr;q=0', []];
         yield '"en" selected as first choice as "fr" is not acceptable' => ['en', 'de, fr;q=0', ['en', 'fr']];
+        yield '"en" selected as first choice when no header is present and locales are not a list' => ['en', null, [1 => 'en', 2 => 'fr']];
+        yield '"en" selected as first choice when no locale matches and locales are not a list' => ['en', 'de', [1 => 'en', 2 => 'fr']];
     }
 
     public function testIsXmlHttpRequest()

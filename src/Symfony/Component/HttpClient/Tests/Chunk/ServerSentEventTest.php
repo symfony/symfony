@@ -103,6 +103,15 @@ class ServerSentEventTest extends TestCase
         $this->assertSame("\ntest", $sse->getData());
     }
 
+    public function testParseManyDataLines()
+    {
+        $start = microtime(true);
+        $sse = new ServerSentEvent(str_repeat("data: 123456789\n", 200000));
+
+        $this->assertSame(substr(str_repeat("123456789\n", 200000), 0, -1), $sse->getData());
+        $this->assertLessThan(4, microtime(true) - $start);
+    }
+
     public function testGetArrayData()
     {
         $this->assertSame(['foo' => 'bar'], (new ServerSentEvent(<<<STR

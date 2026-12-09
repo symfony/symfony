@@ -47,7 +47,10 @@ class TokenizerEscaping
         return preg_replace_callback($this->patterns->getUnicodeEscapePattern(), static function ($match) {
             $c = hexdec($match[1]);
 
-            if (0x80 > $c %= 0x200000) {
+            if (!$c || 0x10FFFF < $c || 0xD800 <= $c && 0xDFFF >= $c) {
+                return "\u{FFFD}";
+            }
+            if (0x80 > $c) {
                 return \chr($c);
             }
             if (0x800 > $c) {
@@ -57,7 +60,7 @@ class TokenizerEscaping
                 return \chr(0xE0 | $c >> 12).\chr(0x80 | $c >> 6 & 0x3F).\chr(0x80 | $c & 0x3F);
             }
 
-            return '';
+            return \chr(0xF0 | $c >> 18).\chr(0x80 | $c >> 12 & 0x3F).\chr(0x80 | $c >> 6 & 0x3F).\chr(0x80 | $c & 0x3F);
         }, $value);
     }
 }

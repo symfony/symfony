@@ -26,6 +26,7 @@ class IdentifierHandlerTest extends AbstractHandlerTestCase
             ['foo.class', new Token(Token::TYPE_IDENTIFIER, 'foo', 0), '.class'],
             ['foo[attr]', new Token(Token::TYPE_IDENTIFIER, 'foo', 0), '[attr]'],
             ['foo bar', new Token(Token::TYPE_IDENTIFIER, 'foo', 0), ' bar'],
+            ['\1F600 foo', new Token(Token::TYPE_IDENTIFIER, "\u{1F600}foo", 0), ''],
         ];
     }
 

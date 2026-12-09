@@ -146,6 +146,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
         $mapToProperties = [];
         $explicitTargets = [];
+        $mappedProperties = [];
         $implicitValues = [];
         $rejectedTargets = [];
         foreach ($this->getAllProperties($refl) as $property) {
@@ -196,6 +197,10 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 $this->storeValue($targetPropertyName, $mapToProperties, $ctorArguments, $value);
             }
 
+            if ($mappings) {
+                $mappedProperties[$propertyName] = true;
+            }
+
             if (!$mappings && $targetRefl->hasProperty($propertyName)) {
                 if (!$this->isReadable($source, $propertyName)) {
                     continue;
@@ -224,6 +229,15 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         foreach ($implicitValues as $propertyName => $value) {
             if (!isset($explicitTargets[$propertyName])) {
                 $this->storeValue($propertyName, $mapToProperties, $ctorArguments, $value);
+            }
+        }
+
+        if ($mappedProperties && $ctorArguments) {
+            // like for properties, a property that has mappings isn't copied by name, unless the constructor requires it
+            foreach ($targetConstructor->getParameters() as $parameter) {
+                if ($parameter->isOptional() && isset($mappedProperties[$parameter->name]) && !isset($explicitTargets[$parameter->name])) {
+                    unset($ctorArguments[$parameter->name]);
+                }
             }
         }
 

@@ -45,4 +45,15 @@ class QtFileDumperTest extends TestCase
 
         $this->assertStringEqualsFile(__DIR__.'/../Fixtures/resources.ts', $dumper->formatCatalogue($catalogue, 'resources'));
     }
+
+    public function testFormatCatalogueWithAmpersands()
+    {
+        $catalogue = new MessageCatalogue('en', ['sales & support' => ['save&close' => 'Save & Close']]);
+
+        $xml = (new QtFileDumper())->formatCatalogue($catalogue, 'sales & support');
+
+        $this->assertStringContainsString('<name>sales &amp; support</name>', $xml);
+        $this->assertStringContainsString('<source>save&amp;close</source>', $xml);
+        $this->assertStringContainsString('<translation>Save &amp; Close</translation>', $xml);
+    }
 }

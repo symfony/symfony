@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-09T18:48:43Z
+
+I moved the commits of #69111, #69112, #69113 and #69120 here and updated the description. Next time, please send changes like these as one PR with one commit per change. They all edit `lexValue()`, and their benchmarks build on each other. One PR is easier to review, and its benchmark can show the combined gain.

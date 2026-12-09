@@ -120,9 +120,6 @@ class CacheAttributeListener implements EventSubscriberInterface
 
         unset($this->lastModified[$request]);
         unset($this->etags[$request]);
-        // Check if the response has a Vary header that should be considered, ignoring cases where
-        // it's only 'Accept-Language' and the request has the '_vary_by_language' attribute
-        $hasVary = ['Accept-Language'] === $response->getVary() ? !$request->attributes->get('_vary_by_language') : $response->hasVary();
         // Check if cache-control directive was set manually in cacheControl (not auto computed)
         $hasCacheControlDirective = new class($response->headers) extends HeaderBag {
             public function __construct(private parent $headerBag)
@@ -171,8 +168,12 @@ class CacheAttributeListener implements EventSubscriberInterface
                 $response->setExpires($this->toDate($cache->expires));
             }
 
-            if (!$hasVary && $cache->vary) {
-                $response->setVary($cache->vary, false);
+            if ($cache->vary && !\in_array('*', $vary = $response->getVary(), true)) {
+                if (\in_array('*', $cache->vary, true)) {
+                    $response->setVary('*');
+                } elseif ($vary = array_udiff($cache->vary, $vary, 'strcasecmp')) {
+                    $response->setVary($vary, false);
+                }
             }
         }
 

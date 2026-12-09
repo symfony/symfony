@@ -96,6 +96,11 @@ final class SlidingWindow implements LimiterStateInterface
      */
     public function getHitCount(): int
     {
+        if (0 === $this->hitCountForLastWindow) {
+            // Preserve the float rounding of the weighted count for large hit counts.
+            return (int) (float) $this->hitCount;
+        }
+
         $startOfWindow = $this->windowEndAt - $this->intervalInSeconds;
         $percentOfCurrentTimeFrame = min((microtime(true) - $startOfWindow) / $this->intervalInSeconds, 1);
 

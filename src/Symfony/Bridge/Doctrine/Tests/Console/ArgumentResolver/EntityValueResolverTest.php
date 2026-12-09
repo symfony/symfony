@@ -19,6 +19,8 @@ use Symfony\Bridge\Doctrine\ArgumentResolver\Console\EntityValueResolver;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Component\Console\ArgumentResolver\Exception\NearMissValueResolverException;
 use Symfony\Component\Console\ArgumentResolver\ValueResolver\ValueResolverInterface;
+use Symfony\Component\Console\Attribute\Argument;
+use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Attribute\Reflection\ReflectionMember;
 use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -427,6 +429,191 @@ class EntityValueResolverTest extends TestCase
         $member = $this->createMember('entity', \stdClass::class, new MapEntity(), asOption: true);
 
         $this->assertSame([], iterator_to_array($resolver->resolve('entity', $input, $member)));
+    }
+
+    public function testResolveByIdFromArgumentWithCustomInputName()
+    {
+        $manager = $this->createMock(ObjectManager::class);
+        $registry = $this->createRegistry($manager);
+        $resolver = new EntityValueResolver($registry);
+
+        $input = new ArrayInput(['id' => 1, 'post-id' => 7], new InputDefinition([
+            new InputArgument('id'),
+            new InputArgument('post-id'),
+        ]));
+
+        $repository = $this->createMock(ObjectRepository::class);
+        $repository->expects($this->once())
+            ->method('find')
+            ->with(7)
+            ->willReturn($object = new \stdClass());
+
+        $manager->expects($this->once())
+            ->method('getRepository')
+            ->with(\stdClass::class)
+            ->willReturn($repository);
+
+        $command = new class {
+            public function __invoke(#[Argument] string $id, #[Argument(name: 'post-id')] \stdClass $post)
+            {
+            }
+        };
+        $member = new ReflectionMember((new \ReflectionMethod($command, '__invoke'))->getParameters()[1]);
+
+        $this->assertSame([$object], iterator_to_array($resolver->resolve('post', $input, $member)));
+    }
+
+    public function testResolveByIdFromOptionWithCustomInputName()
+    {
+        $manager = $this->createMock(ObjectManager::class);
+        $registry = $this->createRegistry($manager);
+        $resolver = new EntityValueResolver($registry);
+
+        $input = new ArrayInput(['--post-id' => 7], new InputDefinition([
+            new InputOption('post-id', null, InputOption::VALUE_REQUIRED),
+        ]));
+
+        $repository = $this->createMock(ObjectRepository::class);
+        $repository->expects($this->once())
+            ->method('find')
+            ->with(7)
+            ->willReturn($object = new \stdClass());
+
+        $manager->expects($this->once())
+            ->method('getRepository')
+            ->with(\stdClass::class)
+            ->willReturn($repository);
+
+        $command = new class {
+            public function __invoke(#[Option(name: 'post-id')] ?\stdClass $post = null)
+            {
+            }
+        };
+        $member = new ReflectionMember((new \ReflectionMethod($command, '__invoke'))->getParameters()[0]);
+
+        $this->assertSame([$object], iterator_to_array($resolver->resolve('post', $input, $member)));
+    }
+
+    public function testResolveArgumentByIdFromOption()
+    {
+        $manager = $this->createMock(ObjectManager::class);
+        $registry = $this->createRegistry($manager);
+        $resolver = new EntityValueResolver($registry);
+
+        $input = new ArrayInput(['--post-id' => 7], new InputDefinition([
+            new InputOption('post-id', null, InputOption::VALUE_REQUIRED),
+            new InputArgument('post'),
+        ]));
+
+        $repository = $this->createMock(ObjectRepository::class);
+        $repository->expects($this->once())
+            ->method('find')
+            ->with(7)
+            ->willReturn($object = new \stdClass());
+
+        $manager->expects($this->once())
+            ->method('getRepository')
+            ->with(\stdClass::class)
+            ->willReturn($repository);
+
+        $command = new class {
+            public function __invoke(#[Option] ?string $postId = null, #[Argument] #[MapEntity(id: 'postId')] ?\stdClass $post = null)
+            {
+            }
+        };
+        $member = new ReflectionMember((new \ReflectionMethod($command, '__invoke'))->getParameters()[1]);
+
+        $this->assertSame([$object], iterator_to_array($resolver->resolve('post', $input, $member)));
+    }
+
+    public function testResolveArgumentByMappingFromArgumentAndOption()
+    {
+        $manager = $this->createMock(ObjectManager::class);
+        $registry = $this->createRegistry($manager);
+        $resolver = new EntityValueResolver($registry);
+
+        $input = new ArrayInput(['post' => 'foo', '--id' => 8], new InputDefinition([
+            new InputOption('id', null, InputOption::VALUE_REQUIRED),
+            new InputArgument('post'),
+        ]));
+
+        $repository = $this->createMock(ObjectRepository::class);
+        $repository->expects($this->once())
+            ->method('findOneBy')
+            ->with(['name' => 'foo', 'id' => 8])
+            ->willReturn($object = new \stdClass());
+
+        $manager->expects($this->once())
+            ->method('getRepository')
+            ->with(\stdClass::class)
+            ->willReturn($repository);
+
+        $command = new class {
+            public function __invoke(#[Option] ?string $id = null, #[Argument] #[MapEntity(mapping: ['post' => 'name', 'id' => 'id'])] ?\stdClass $post = null)
+            {
+            }
+        };
+        $member = new ReflectionMember((new \ReflectionMethod($command, '__invoke'))->getParameters()[1]);
+
+        $this->assertSame([$object], iterator_to_array($resolver->resolve('post', $input, $member)));
+    }
+
+    public function testResolveOptionByMappingFromArgument()
+    {
+        $manager = $this->createMock(ObjectManager::class);
+        $registry = $this->createRegistry($manager);
+        $resolver = new EntityValueResolver($registry);
+
+        $input = new ArrayInput(['name' => 'foo'], new InputDefinition([
+            new InputArgument('name'),
+            new InputOption('post', null, InputOption::VALUE_REQUIRED),
+        ]));
+
+        $repository = $this->createMock(ObjectRepository::class);
+        $repository->expects($this->once())
+            ->method('findOneBy')
+            ->with(['name' => 'foo'])
+            ->willReturn($object = new \stdClass());
+
+        $manager->expects($this->once())
+            ->method('getRepository')
+            ->with(\stdClass::class)
+            ->willReturn($repository);
+
+        $command = new class {
+            public function __invoke(#[Argument] string $name, #[Option] #[MapEntity(mapping: ['name'])] ?\stdClass $post = null)
+            {
+            }
+        };
+        $member = new ReflectionMember((new \ReflectionMethod($command, '__invoke'))->getParameters()[1]);
+
+        $this->assertSame([$object], iterator_to_array($resolver->resolve('post', $input, $member)));
+    }
+
+    public function testResolveByMappingPrefersInputsOfTheSameKind()
+    {
+        $repository = $this->createStub(ObjectRepository::class);
+        $repository->method('findOneBy')->willReturnCallback(static fn (array $criteria) => (object) $criteria);
+        $manager = $this->createStub(ObjectManager::class);
+        $manager->method('getRepository')->willReturn($repository);
+        $resolver = new EntityValueResolver($this->createRegistry($manager));
+
+        $input = new ArrayInput(['name' => 'argument', '--name' => 'option'], new InputDefinition([
+            new InputArgument('name'),
+            new InputArgument('from-argument'),
+            new InputOption('name', null, InputOption::VALUE_REQUIRED),
+            new InputOption('from-option', null, InputOption::VALUE_REQUIRED),
+        ]));
+
+        $command = new class {
+            public function __invoke(#[Argument] #[MapEntity(mapping: ['name'])] \stdClass $fromArgument, #[Option] #[MapEntity(mapping: ['name'])] ?\stdClass $fromOption = null)
+            {
+            }
+        };
+        [$fromArgument, $fromOption] = (new \ReflectionMethod($command, '__invoke'))->getParameters();
+
+        $this->assertEquals([(object) ['name' => 'argument']], iterator_to_array($resolver->resolve('fromArgument', $input, new ReflectionMember($fromArgument))));
+        $this->assertEquals([(object) ['name' => 'option']], iterator_to_array($resolver->resolve('fromOption', $input, new ReflectionMember($fromOption))));
     }
 
     private function createMember(string $name, string $type, ?MapEntity $entity = null, bool $nullable = false, bool $withArgument = true, bool $asOption = false): ReflectionMember

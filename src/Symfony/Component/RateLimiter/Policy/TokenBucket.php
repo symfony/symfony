@@ -75,11 +75,25 @@ final class TokenBucket implements LimiterStateInterface
     public function getAvailableTokens(float $now): int
     {
         $elapsed = max(0, $now - $this->timer);
-        $newTokens = $this->rate->calculateNewTokensDuringInterval($elapsed);
-
-        if ($newTokens > 0) {
-            $this->timer += $this->rate->calculateRefillInterval($elapsed);
+        $cycleTime = $this->rate->getRefillIntervalInSeconds();
+        $cycles = floor($elapsed / $cycleTime);
+        if (0.0 === $cycles) {
+            return min($this->burstSize, $this->tokens);
         }
+
+        $newTokens = $cycles * $this->rate->getRefillAmount();
+        $duration = $cycles * $cycleTime;
+        // Preserve the integer return checks when either product approaches the integer range.
+        if (abs($newTokens) >= \PHP_INT_MAX || abs($duration) >= \PHP_INT_MAX || is_nan($newTokens)) {
+            $newTokens = $this->rate->calculateNewTokensDuringInterval($elapsed);
+            if ($newTokens > 0) {
+                $this->timer += $this->rate->calculateRefillInterval($elapsed);
+            }
+        } elseif ($newTokens > 0) {
+            $this->timer += (int) $duration;
+        }
+
+        $newTokens = (int) $newTokens;
 
         return min($this->burstSize, $this->tokens + $newTokens);
     }

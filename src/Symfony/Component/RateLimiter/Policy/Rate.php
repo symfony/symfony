@@ -124,6 +124,22 @@ final class Rate
         return floor($duration / $cycleTime) * $cycleTime;
     }
 
+    /**
+     * @internal
+     */
+    public function getRefillIntervalInSeconds(): int
+    {
+        return TimeUtil::dateIntervalToSeconds($this->refillTime);
+    }
+
+    /**
+     * @internal
+     */
+    public function getRefillAmount(): int
+    {
+        return $this->refillAmount;
+    }
+
     public function __toString(): string
     {
         return $this->refillTime->format('P%yY%mM%dDT%HH%iM%sS').'-'.$this->refillAmount;

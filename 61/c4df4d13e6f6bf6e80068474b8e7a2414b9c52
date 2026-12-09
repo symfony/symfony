@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-09T10:49:28Z
+
+I added a test for the global case. DoctrineBundle turns `doctrine.orm.controller_resolver.enabled: false` into a default `MapEntity(disabled: true)` for the console resolver too. With this fix, apps that set it no longer resolve entities in commands, like in controllers. An explicit `#[MapEntity]` still works there.

@@ -591,6 +591,22 @@ b'])]
         $this->assertEquals('custom', $request->getFormat('application/vnd.foo.api;myversion=2.3'));
     }
 
+    public function testGetFormatIgnoresTheCaseOfTheMediaType()
+    {
+        $request = new Request();
+        $this->assertSame('html', $request->getFormat('TEXT/HTML'));
+        $this->assertSame('json', $request->getFormat('Application/JSON; charset=utf-8'));
+        $this->assertSame('json', $request->getFormat('Application/Vnd.Foo+JSON'));
+        $this->assertSame('csv', $request->getFormat('Text/CSV', true));
+
+        $request->setFormat('xlsm', 'application/vnd.ms-excel.sheet.macroEnabled.12');
+        $this->assertSame('xlsm', $request->getFormat('Application/Vnd.MS-Excel.Sheet.MacroEnabled.12'));
+
+        $request->setFormat('custom', 'application/vnd.foo.api;version=A');
+        $this->assertSame('custom', $request->getFormat('Application/Vnd.Foo.Api;version=A'));
+        $this->assertNull($request->getFormat('application/vnd.foo.api;version=a'));
+    }
+
     public static function getFormatToMimeTypeMapProvider()
     {
         return [
@@ -3435,7 +3451,13 @@ b'])]
             'html',
         ];
 
-        // Case sensitivity - media type case is preserved, must use lowercase for proper format matching
+        // Media types are case-insensitive
+        yield 'mixed case content type for format matching' => [
+            'TEXT/HTML, application/json;q=0.9',
+            'html',
+            null,
+        ];
+
         yield 'lowercase content type for format matching' => [
             'application/json',
             'json',

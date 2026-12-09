@@ -444,7 +444,7 @@ final class AmpResponseV5 implements ResponseInterface, StreamableInterface
             }
 
             /** @var DeferredFuture $pushDeferred */
-            $id = $cancellation->subscribe(static fn ($e) => $pushDeferred->error($e));
+            $id = $cancellation->subscribe(static fn ($e) => $pushDeferred->isComplete() || $pushDeferred->error($e));
 
             try {
                 /** @var Future $pushedResponse */

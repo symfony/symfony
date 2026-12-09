@@ -12,6 +12,7 @@
 namespace Symfony\Component\HttpClient\Tests;
 
 use Amp\Cancellation;
+use Amp\CancelledException;
 use Amp\DeferredFuture;
 use Amp\Future;
 use Amp\Http\Client\Request;
@@ -324,6 +325,63 @@ class AmpHttpClientTest extends HttpClientTestCase
         $this->assertCount(1, $pushHandlers);
         // amphp refuses pushes when the request has no push handler
         $this->assertSame($acceptsPushes, null !== $pushHandlers[0]);
+    }
+
+    public function testFailedPushesDoNotBreakLaterRequests()
+    {
+        if (!class_exists(DeferredFuture::class)) {
+            $this->markTestSkipped('This test is for amphp/http-client 5.');
+        }
+
+        $client = new AmpHttpClient([], static fn () => new class {
+            public function request(Request $request, Cancellation $cancellation): Response
+            {
+                if ('/' === $request->getUri()->getPath()) {
+                    // amphp fails the pushed responses that are still pending when their parent stream is closed
+                    async($request->getPushHandler(), new Request('https://example.com/pushed/1'), Future::error(new CancelledException()))->ignore();
+                    async($request->getPushHandler(), new Request('https://example.com/pushed/2'), Future::error(new CancelledException()))->ignore();
+                }
+
+                return new Response('2', 200, null, [], 'body', $request);
+            }
+        }, 6, 1);
+
+        $this->assertSame('body', $client->request('GET', 'https://example.com/')->getContent());
+
+        $client->reset();
+        gc_collect_cycles();
+
+        $this->assertSame('body', $client->request('GET', 'https://example.com/other')->getContent());
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testResetAfterCancelingARequestThatWaitsForAPush(bool $resetFirst)
+    {
+        if (!class_exists(DeferredFuture::class)) {
+            $this->markTestSkipped('This test is for amphp/http-client 5.');
+        }
+
+        $client = new AmpHttpClient([], static fn () => new class {
+            public function request(Request $request, Cancellation $cancellation): Response
+            {
+                if ('/' === $request->getUri()->getPath()) {
+                    async($request->getPushHandler(), new Request('https://example.com/pushed'), (new DeferredFuture())->getFuture())->ignore();
+                }
+
+                return new Response('2', 200, null, [], 'body', $request);
+            }
+        });
+
+        $this->assertSame('body', $client->request('GET', 'https://example.com/')->getContent());
+
+        $response = $client->request('GET', 'https://example.com/pushed');
+        delay(0);
+        $response->cancel();
+        $resetFirst || delay(0);
+        $client->reset();
+
+        $this->assertSame('body', $client->request('GET', 'https://example.com/pushed')->getContent());
     }
 
     public function testProxyDoesNotReceiveTheFragment()

@@ -79,49 +79,46 @@ final class VcsIgnoredFilterIterator extends \FilterIterator
             return $this->ignoredPathsCache[$path];
         }
 
-        $ignored = false;
-        $parentDirectories = $this->parentDirectoriesDownwards($path);
+        $parent = \dirname($path);
 
-        if ($parentDirectories && $this->baseDir !== $parentDirectory = $parentDirectories[\count($parentDirectories) - 1]) {
-            // paths inside an ignored directory are ignored and cannot be re-included
-            $ignored = $this->isIgnored($parentDirectory);
+        // Paths inside an ignored directory cannot be re-included.
+        if ($parent !== $path && $parent !== $this->baseDir && str_starts_with($parent, $this->baseDir) && $this->isIgnored($parent)) {
+            return $this->ignoredPathsCache[$path] = true;
         }
 
-        if (!$ignored) {
-            $isDir = !is_link($path) && is_dir($path);
-            $gitignoreFiles = [];
-
-            foreach (array_reverse($parentDirectories) as $parentDirectory) {
-                $gitignoreFiles["{$parentDirectory}/.gitignore"] = $parentDirectory;
+        $isDir = null;
+        for ($directory = $parent, $previous = $path; $directory !== $previous && str_starts_with($directory, $this->baseDir); $previous = $directory, $directory = \dirname($directory)) {
+            $rules = $this->readGitignoreFile($directory.'/.gitignore');
+            if (null !== $rules && null !== $ignored = $this->matchRules($rules, $path, $directory, $isDir)) {
+                return $this->ignoredPathsCache[$path] = $ignored;
             }
 
-            if (null !== $this->gitInfoExcludeFile && $this->baseDir === ($parentDirectories[0] ?? null)) {
-                $gitignoreFiles[$this->gitInfoExcludeFile] = $this->baseDir;
-            }
-
-            // the last matching rule of the deepest .gitignore file decides, and the exclude file of the repository comes after the root one
-            foreach ($gitignoreFiles as $gitignoreFile => $parentDirectory) {
-                if (null === $rules = $this->readGitignoreFile($gitignoreFile)) {
-                    continue;
-                }
-
-                $fileRelativePath = substr($path, \strlen($parentDirectory) + 1);
-
-                foreach ($rules as [$regex, $isNegated, $isDirOnly]) {
-                    if ($isDirOnly && !$isDir) {
-                        continue;
-                    }
-
-                    if (preg_match($regex, $fileRelativePath, $matches) && $matches[0] === $fileRelativePath) {
-                        $ignored = !$isNegated;
-
-                        break 2;
-                    }
+            // The root .gitignore takes precedence over the repository exclude file.
+            if ($directory === $this->baseDir && null !== $this->gitInfoExcludeFile) {
+                $rules = $this->readGitignoreFile($this->gitInfoExcludeFile);
+                if (null !== $rules && null !== $ignored = $this->matchRules($rules, $path, $directory, $isDir)) {
+                    return $this->ignoredPathsCache[$path] = $ignored;
                 }
             }
         }
 
-        return $this->ignoredPathsCache[$path] = $ignored;
+        return $this->ignoredPathsCache[$path] = false;
+    }
+
+    /**
+     * @param list<array{0: string, 1: bool, 2: bool}> $rules
+     */
+    private function matchRules(array $rules, string $path, string $directory, ?bool &$isDir): ?bool
+    {
+        $relativePath = substr($path, \strlen($directory) + 1);
+
+        foreach ($rules as [$regex, $isNegated, $isDirOnly]) {
+            if ((!$isDirOnly || ($isDir ??= !is_link($path) && is_dir($path))) && preg_match($regex, $relativePath, $matches) && $matches[0] === $relativePath) {
+                return !$isNegated;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -145,24 +142,6 @@ final class VcsIgnoredFilterIterator extends \FilterIterator
         }
 
         return $parentDirectories;
-    }
-
-    private function parentDirectoriesUpTo(string $from, string $upTo): array
-    {
-        return array_filter(
-            $this->parentDirectoriesUpwards($from),
-            static fn (string $directory): bool => str_starts_with($directory, $upTo)
-        );
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function parentDirectoriesDownwards(string $fileRealPath): array
-    {
-        return array_reverse(
-            $this->parentDirectoriesUpTo($fileRealPath, $this->baseDir)
-        );
     }
 
     private function getGitInfoExcludePath(): ?string

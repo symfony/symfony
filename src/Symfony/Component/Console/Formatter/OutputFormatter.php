@@ -127,13 +127,21 @@ class OutputFormatter implements WrappableOutputFormatterInterface
             return '';
         }
 
+        if (0 === $width && !str_contains($message, '<')) {
+            $currentLineLength = 0;
+            $lineBreak = false;
+
+            return str_replace("\0", '\\', $this->applyCurrentStyle($message, 0, $currentLineLength, $lineBreak));
+        }
+
         $offset = 0;
         $output = '';
         $openTagRegex = '[a-z](?:[^\\\\<>]++ | \\\\.)*+';
         $closeTagRegex = '[a-z][^<>]*+';
         $currentLineLength = 0;
         $lineBreak = false;
-        preg_match_all("#(?<!\\\\)<(($openTagRegex) | /($closeTagRegex)?)>#ix", $message, $matches, \PREG_OFFSET_CAPTURE);
+        // Use the same capture group for opening and closing tag names.
+        preg_match_all("#(?<!\\\\)<(?|($openTagRegex) | /($closeTagRegex)?)>#ix", $message, $matches, \PREG_OFFSET_CAPTURE);
         foreach ($matches[0] as $i => $match) {
             $pos = $match[1];
             $text = $match[0];
@@ -143,12 +151,8 @@ class OutputFormatter implements WrappableOutputFormatterInterface
             $output .= $this->applyCurrentStyle(substr($message, $offset, $pos - $offset), $width, $currentLineLength, $lineBreak);
             $offset = $pos + \strlen($text);
 
-            // opening tag?
-            if ($open = '/' !== $text[1]) {
-                $tag = $matches[1][$i][0];
-            } else {
-                $tag = $matches[3][$i][0] ?? '';
-            }
+            $open = '/' !== $text[1];
+            $tag = $matches[1][$i][0] ?? '';
 
             if (!$open && !$tag) {
                 // </>

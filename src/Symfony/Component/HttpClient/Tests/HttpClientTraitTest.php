@@ -122,6 +122,36 @@ class HttpClientTraitTest extends TestCase
         $this->assertSame($expected, $result);
     }
 
+    public function testNormalizeBodyMultipartBoundaryIsNotDerivedFromThePreviousOne()
+    {
+        $boundaries = [];
+
+        for ($i = 0; $i < 2; ++$i) {
+            $headers = [];
+            self::normalizeBody(['foo' => fopen('php://memory', 'r')], $headers);
+            $this->assertSame(1, preg_match('/; boundary=(.++)$/', $headers['content-type'][0], $m));
+            $boundaries[] = $m[1];
+        }
+
+        $derived = substr(strtr(base64_encode(hash('xxh128', base64_decode(strtr($boundaries[0], '-_', '+/').'=='), true)), '+/', '-_'), 0, -2);
+
+        $this->assertNotSame($derived, $boundaries[1]);
+    }
+
+    public function testNormalizeBodyMultipartBoundaryChangesWithEachBody()
+    {
+        $boundaries = [];
+
+        for ($i = 0; $i < 2; ++$i) {
+            $headers = ['content-type' => ['Content-Type: multipart/form-data']];
+            self::normalizeBody(['foo' => 'bar'], $headers);
+            $this->assertSame(1, preg_match('/; boundary=(.++)$/', $headers['content-type'][0], $m));
+            $boundaries[] = $m[1];
+        }
+
+        $this->assertNotSame($boundaries[0], $boundaries[1]);
+    }
+
     /**
      * @group network
      *

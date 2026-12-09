@@ -23,6 +23,8 @@ namespace Symfony\Component\CssSelector\Parser;
  */
 class Reader
 {
+    private static $anchoredPatterns = [];
+
     private $source;
     private $length;
     private $position = 0;
@@ -65,9 +67,14 @@ class Reader
      */
     public function findPattern(string $pattern)
     {
-        $source = substr($this->source, $this->position);
+        // Match in place instead of copying the remaining source before every probe.
+        // Combined with an offset, "^" still anchors at the start of the whole subject,
+        // so a leading anchor is turned into "\\G", which anchors at the offset instead.
+        if (!isset(self::$anchoredPatterns[$pattern])) {
+            self::$anchoredPatterns[$pattern] = '^' === ($pattern[1] ?? '') ? $pattern[0].'\\G'.substr($pattern, 2) : $pattern;
+        }
 
-        if (preg_match($pattern, $source, $matches)) {
+        if (preg_match(self::$anchoredPatterns[$pattern], $this->source, $matches, 0, $this->position)) {
             return $matches;
         }
 

@@ -414,6 +414,7 @@ final class Dotenv
                 // Double backslashes so they survive the unescape in resolveValue(),
                 // and mark $ as \x00 so it's not treated as a variable reference.
                 $v .= str_replace(['\\', '$'], ['\\\\', "\x00"], substr($this->data, 1 + $this->cursor, $len - 1));
+                $this->lineno += substr_count($this->data, "\n", $this->cursor, $len);
                 $this->cursor += 1 + $len;
             } elseif ('"' === $this->data[$this->cursor]) {
                 $value = '';
@@ -431,6 +432,7 @@ final class Dotenv
                     }
                 }
                 ++$this->cursor;
+                $this->lineno += substr_count($value, "\n");
                 $value = str_replace(['\\"', '\r', '\n'], ['"', "\r", "\n"], $value);
                 // Mark escaped $ (\$) as \x00 so it's treated as literal
                 $v .= $this->protectEscapedDollars($value);

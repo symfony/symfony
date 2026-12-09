@@ -32,7 +32,7 @@ final class ArrayShapeGenerator
             $typeString = match (true) {
                 $node instanceof BooleanNode => $node->hasDefaultValue() && null === $node->getDefaultValue() ? 'bool|null' : 'bool',
                 $node instanceof StringNode => 'string',
-                $node instanceof NumericNode => self::handleNumericNode($node),
+                $node instanceof NumericNode => self::handleNumericNode($node).($node->hasDefaultValue() && null === $node->getDefaultValue() ? '|null' : ''),
                 $node instanceof EnumNode => $node->getPermissibleValues('|', false),
                 $node instanceof ScalarNode => 'scalar|null',
                 default => 'mixed',

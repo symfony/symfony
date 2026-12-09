@@ -34,7 +34,7 @@ class NumericNode extends ScalarNode
     {
         $value = parent::finalizeValue($value);
 
-        if ($this->isHandlingPlaceholder()) {
+        if (null === $value || $this->isHandlingPlaceholder()) {
             return $value;
         }
 

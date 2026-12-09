@@ -64,10 +64,20 @@ class ArrayShapeGeneratorTest extends TestCase
         yield [new IntegerNode('node', max: 10), 'int'];
         yield [new IntegerNode('node', min: 1, max: 10), 'int'];
 
+        $nullableIntegerNode = new IntegerNode('node');
+        $nullableIntegerNode->setDefaultValue(null);
+
+        yield [$nullableIntegerNode, 'int|\Symfony\Component\Config\Loader\ParamConfigurator|null'];
+
         yield [new FloatNode('node'), 'float'];
         yield [new FloatNode('node', min: 1.1), 'float'];
         yield [new FloatNode('node', max: 10.1), 'float'];
         yield [new FloatNode('node', min: 1.1, max: 10.1), 'float'];
+
+        $nullableFloatNode = new FloatNode('node');
+        $nullableFloatNode->setDefaultValue(null);
+
+        yield [$nullableFloatNode, 'float|\Symfony\Component\Config\Loader\ParamConfigurator|null'];
     }
 
     public function testPrototypedArrayNodePhpDoc()

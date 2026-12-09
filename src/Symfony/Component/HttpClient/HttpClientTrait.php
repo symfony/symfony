@@ -361,12 +361,9 @@ trait HttpClientTrait
     private static function normalizeBody($body, array &$normalizedHeaders = [])
     {
         if (\is_array($body)) {
-            static $cookie;
-
             $streams = [];
-            $body = ArrayBodyCaster::cast($body, static function ($stream) use (&$streams, &$cookie) {
-                $cookie = hash('xxh128', $cookie ??= random_bytes(8), true);
-                $k = substr(strtr(base64_encode($cookie), '+/', '-_'), 0, -2);
+            $body = ArrayBodyCaster::cast($body, static function ($stream) use (&$streams) {
+                $k = substr(strtr(base64_encode(random_bytes(16)), '+/', '-_'), 0, -2);
                 $streams[$k] = $stream;
 
                 return $k;
@@ -387,7 +384,7 @@ trait HttpClientTrait
             if (preg_match('{multipart/form-data; boundary=(?|"([^"\r\n]++)"|([-!#$%&\'*+.^_`|~_A-Za-z0-9]++))}', $normalizedHeaders['content-type'][0] ?? '', $boundary)) {
                 $boundary = $boundary[1];
             } else {
-                $boundary = substr(strtr(base64_encode($cookie ??= random_bytes(8)), '+/', '-_'), 0, -2);
+                $boundary = substr(strtr(base64_encode(random_bytes(16)), '+/', '-_'), 0, -2);
                 $normalizedHeaders['content-type'] = ['Content-Type: multipart/form-data; boundary='.$boundary];
             }
 

@@ -272,6 +272,14 @@ class ScopingHttpClientTest extends TestCase
         $this->assertSame(['X-Foo: bar', 'Accept: */*'], $headers);
     }
 
+    public function testHeadersWithSeveralValues()
+    {
+        $client = new ScopingHttpClient(new MockHttpClient(), ['https://example\.com/' => ['headers' => ['X-Scope' => ['a', 'b']]]]);
+
+        $headers = $client->withOptions(['headers' => ['X-Foo' => ['c', 'd']]])->request('GET', 'https://example.com/', ['headers' => ['X-Bar' => ['e', 'f']]])->getRequestOptions()['headers'];
+        $this->assertSame(['X-Bar: e', 'X-Bar: f', 'X-Foo: c', 'X-Foo: d', 'X-Scope: a', 'X-Scope: b', 'Accept: */*'], $headers);
+    }
+
     public function testWithOptionsTakesPrecedenceOverTheScope()
     {
         $client = ScopingHttpClient::forBaseUri(new MockHttpClient(), 'https://safe.example/', [

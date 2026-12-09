@@ -316,13 +316,14 @@ trait HttpClientTrait
     private static function normalizeHeaders(array $headers): array
     {
         $normalizedHeaders = [];
+        $lines = [];
 
         foreach ($headers as $name => $values) {
             if ($values instanceof \Stringable) {
                 $values = (string) $values;
             }
 
-            if (\is_int($name)) {
+            if ($isLine = \is_int($name)) {
                 if (!\is_string($values)) {
                     throw new InvalidArgumentException(\sprintf('Invalid value for header "%s": expected string, "%s" given.', $name, get_debug_type($values)));
                 }
@@ -337,7 +338,12 @@ trait HttpClientTrait
             }
 
             $lcName = strtolower($name);
-            $normalizedHeaders[$lcName] = [];
+
+            // A line adds a value to the previous lines of the same header, anything else replaces the previous values
+            if (!$isLine || !($lines[$lcName] ?? false)) {
+                $normalizedHeaders[$lcName] = [];
+            }
+            $lines[$lcName] = $isLine;
 
             foreach ($values as $value) {
                 $normalizedHeaders[$lcName][] = $value = $name.': '.$value;

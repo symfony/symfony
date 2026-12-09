@@ -414,21 +414,25 @@ final class Dotenv
                 $v .= str_replace(['\\', '$'], ['\\\\', "\x00"], substr($this->data, 1 + $this->cursor, $len - 1));
                 $this->cursor += 1 + $len;
             } elseif ('"' === $this->data[$this->cursor]) {
-                $value = '';
+                $start = ++$this->cursor;
+                $quote = $start;
 
-                if (++$this->cursor === $this->end) {
+                while (false !== $quote = strpos($this->data, '"', $quote)) {
+                    if ('\\' !== $this->data[$quote - 1] || '\\' === $this->data[$quote - 2]) {
+                        break;
+                    }
+
+                    ++$quote;
+                }
+
+                if (false === $quote) {
+                    $this->cursor = $this->end;
+
                     throw $this->createFormatException('Missing quote to end the value');
                 }
 
-                while ('"' !== $this->data[$this->cursor] || ('\\' === $this->data[$this->cursor - 1] && '\\' !== $this->data[$this->cursor - 2])) {
-                    $value .= $this->data[$this->cursor];
-                    ++$this->cursor;
-
-                    if ($this->cursor === $this->end) {
-                        throw $this->createFormatException('Missing quote to end the value');
-                    }
-                }
-                ++$this->cursor;
+                $value = substr($this->data, $start, $quote - $start);
+                $this->cursor = $quote + 1;
                 $value = str_replace(['\\"', '\r', '\n'], ['"', "\r", "\n"], $value);
                 // Mark escaped $ (\$) as \x00 so it's treated as literal
                 $v .= $this->protectEscapedDollars($value);

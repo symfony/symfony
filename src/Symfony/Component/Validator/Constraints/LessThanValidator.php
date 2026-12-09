@@ -19,12 +19,14 @@ namespace Symfony\Component\Validator\Constraints;
  */
 class LessThanValidator extends AbstractComparisonValidator
 {
+    use ComparableValuesTrait;
+
     /**
      * {@inheritdoc}
      */
     protected function compareValues($value1, $value2)
     {
-        return null === $value2 || $value1 < $value2;
+        return null === $value2 || self::canBeCompared($value1, $value2) && $value1 < $value2;
     }
 
     /**

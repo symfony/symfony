@@ -119,6 +119,16 @@ class DivisibleByValidatorTest extends AbstractComparisonValidatorTestCase
         ];
     }
 
+    public function testInvalidStringDateAtPropertyPath()
+    {
+        $this->setObject(new ComparisonTest_Class('foo'));
+
+        $this->expectException(UnexpectedValueException::class);
+        $this->expectExceptionMessage('Expected argument of type "numeric", "DateTimeImmutable" given');
+
+        $this->validator->validate(new \DateTimeImmutable('2000-01-01 UTC'), $this->createConstraint(['propertyPath' => 'value']));
+    }
+
     public static function provideComparisonsToNullValueAtPropertyPath()
     {
         self::markTestSkipped('DivisibleByValidator rejects null values.');

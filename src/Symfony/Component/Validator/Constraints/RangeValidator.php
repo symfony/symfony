@@ -77,7 +77,9 @@ class RangeValidator extends ConstraintValidator
                 try {
                     $min = new $dateTimeClass($min);
                 } catch (\Exception $e) {
-                    throw new ConstraintDefinitionException(sprintf('The min value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $min, $dateTimeClass, get_debug_type($constraint)));
+                    if (null === $constraint->minPropertyPath) {
+                        throw new ConstraintDefinitionException(sprintf('The min value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $min, $dateTimeClass, get_debug_type($constraint)));
+                    }
                 }
             }
 
@@ -87,7 +89,9 @@ class RangeValidator extends ConstraintValidator
                 try {
                     $max = new $dateTimeClass($max);
                 } catch (\Exception $e) {
-                    throw new ConstraintDefinitionException(sprintf('The max value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $max, $dateTimeClass, get_debug_type($constraint)));
+                    if (null === $constraint->maxPropertyPath) {
+                        throw new ConstraintDefinitionException(sprintf('The max value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $max, $dateTimeClass, get_debug_type($constraint)));
+                    }
                 }
             }
         }

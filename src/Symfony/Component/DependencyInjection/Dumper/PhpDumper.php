@@ -2322,11 +2322,11 @@ class PhpDumper extends Dumper
             $export = $resolvedExport;
             if (str_ends_with($export, ".''")) {
                 $export = substr($export, 0, -3);
-                if ("'" === $export[1]) {
+                if (preg_match("/^''\.\\\$container->getEnv\('string:[^']++'\)$/", $export)) {
                     $export = substr_replace($export, '', 23, 7);
                 }
             }
-            if ("'" === $export[1]) {
+            if (str_starts_with($export, "''.")) {
                 $export = substr($export, 3);
             }
         }

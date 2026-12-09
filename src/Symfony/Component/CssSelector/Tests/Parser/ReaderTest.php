@@ -77,6 +77,19 @@ class ReaderTest extends TestCase
         $this->assertEquals(['llo'], $reader->findPattern('/^llo$/'));
     }
 
+    public function testFindPatternInLongSource()
+    {
+        $reader = new Reader(str_repeat('abc, ', 200000));
+        $start = microtime(true);
+
+        while ($match = $reader->findPattern('/^\\w+, /')) {
+            $reader->moveForward(\strlen($match[0]));
+        }
+
+        $this->assertLessThan(1, microtime(true) - $start);
+        $this->assertTrue($reader->isEOF());
+    }
+
     public function testMoveForward()
     {
         $reader = new Reader('hello');

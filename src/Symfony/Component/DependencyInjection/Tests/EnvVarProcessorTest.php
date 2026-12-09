@@ -994,6 +994,60 @@ class EnvVarProcessorTest extends TestCase
         $this->assertSame(2, $index);
     }
 
+    #[DataProvider('provideHttpEnvVars')]
+    public function testGetEnvIgnoresRequestHeaders(string $expected, ?string $processValue, ?string $dotenvValue, bool $withLoader)
+    {
+        $dotenvVars = [$_SERVER['SYMFONY_DOTENV_VARS'] ?? null, $_ENV['SYMFONY_DOTENV_VARS'] ?? null];
+        unset($_SERVER['SYMFONY_DOTENV_VARS'], $_ENV['SYMFONY_DOTENV_VARS']);
+
+        // FastCGI SAPIs expose request headers as HTTP_* vars in $_ENV too
+        $_SERVER['HTTP_SF_TEST_FOO'] = $_ENV['HTTP_SF_TEST_FOO'] = 'request header';
+
+        if (null !== $processValue) {
+            putenv('HTTP_SF_TEST_FOO='.$processValue);
+        }
+        if (null !== $dotenvValue) {
+            $_ENV['HTTP_SF_TEST_FOO'] = $dotenvValue;
+            $_SERVER['SYMFONY_DOTENV_VARS'] = $_ENV['SYMFONY_DOTENV_VARS'] = 'APP_ENV,HTTP_SF_TEST_FOO';
+        }
+
+        $container = new ContainerBuilder();
+        $container->setParameter('env(HTTP_SF_TEST_FOO)', 'parameter');
+        $container->compile();
+
+        $loaders = !$withLoader ? [] : [new class implements EnvVarLoaderInterface {
+            public function loadEnvVars(): array
+            {
+                return ['HTTP_SF_TEST_FOO' => 'loader'];
+            }
+        }];
+
+        try {
+            $result = (new EnvVarProcessor($container, new \ArrayIterator($loaders)))->getEnv('string', 'HTTP_SF_TEST_FOO', function () {
+                $this->fail('Should not be called');
+            });
+        } finally {
+            putenv('HTTP_SF_TEST_FOO');
+            unset($_SERVER['HTTP_SF_TEST_FOO'], $_ENV['HTTP_SF_TEST_FOO'], $_SERVER['SYMFONY_DOTENV_VARS'], $_ENV['SYMFONY_DOTENV_VARS']);
+            if (null !== $dotenvVars[0]) {
+                $_SERVER['SYMFONY_DOTENV_VARS'] = $dotenvVars[0];
+            }
+            if (null !== $dotenvVars[1]) {
+                $_ENV['SYMFONY_DOTENV_VARS'] = $dotenvVars[1];
+            }
+        }
+
+        $this->assertSame($expected, $result);
+    }
+
+    public static function provideHttpEnvVars(): iterable
+    {
+        yield 'env of the process' => ['process', 'process', null, true];
+        yield 'loaded by Dotenv' => ['dotenv', 'process', 'dotenv', true];
+        yield 'env loader' => ['loader', null, null, true];
+        yield 'env() parameter' => ['parameter', null, null, false];
+    }
+
     public function testGetEnvInvalidPrefixWithDefault()
     {
         $processor = new EnvVarProcessor(new Container());

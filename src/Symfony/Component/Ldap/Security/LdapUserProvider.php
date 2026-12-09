@@ -68,7 +68,8 @@ class LdapUserProvider implements UserProviderInterface, PasswordUpgraderInterfa
 
         $identifier = $this->ldap->escape($identifier, '', LdapInterface::ESCAPE_FILTER);
         $query = str_replace('{user_identifier}', $identifier, $this->defaultSearch);
-        $search = $this->ldap->query($this->baseDn, $query, ['filter' => !$this->extraFields ? '*' : $this->extraFields]);
+        $attributes = !$this->extraFields ? '*' : array_values(array_unique(array_merge(array_filter([$this->uidKey, $this->passwordAttribute]), $this->extraFields)));
+        $search = $this->ldap->query($this->baseDn, $query, ['filter' => $attributes]);
 
         $entries = $search->execute();
         $count = \count($entries);

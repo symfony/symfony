@@ -215,12 +215,12 @@ final class Dotenv
 
         foreach ($values as $name => $value) {
             $notHttpName = !str_starts_with($name, 'HTTP_');
-            if (isset($_SERVER[$name]) && $notHttpName && !isset($_ENV[$name])) {
-                $_ENV[$name] = $_SERVER[$name];
+            if (null !== $externalValue = $this->getExternalValue($name, $loadedVars)) {
+                $_ENV[$name] = $externalValue;
             }
 
             // don't check existence with getenv() because of thread safety issues
-            if (!isset($loadedVars[$name]) && !$overrideExistingVars && isset($_ENV[$name])) {
+            if (!isset($loadedVars[$name]) && !$overrideExistingVars && null !== $externalValue) {
                 continue;
             }
 
@@ -556,7 +556,7 @@ final class Dotenv
 
             $env = [];
             foreach ($this->values as $name => $value) {
-                if (isset($loadedVars[$name]) || (!isset($_ENV[$name]) && !(isset($_SERVER[$name]) && !str_starts_with($name, 'HTTP_')))) {
+                if (isset($loadedVars[$name]) || null === $this->getExternalValue($name, $loadedVars)) {
                     $env[$name] = $value;
                 }
             }
@@ -608,16 +608,13 @@ final class Dotenv
             $isExternal = false;
             if (isset($loadedVars[$name]) && isset($this->values[$name])) {
                 $value = $this->values[$name];
-            } elseif (isset($_ENV[$name])) {
-                $value = $_ENV[$name];
-                $isExternal = true;
-            } elseif (isset($_SERVER[$name]) && !str_starts_with($name, 'HTTP_')) {
-                $value = $_SERVER[$name];
+            } elseif (null !== $externalValue = $this->getExternalValue($name, $loadedVars)) {
+                $value = $externalValue;
                 $isExternal = true;
             } elseif (isset($this->values[$name])) {
                 $value = $this->values[$name];
             } else {
-                $value = (string) getenv($name);
+                $value = (string) getenv($name, str_starts_with($name, 'HTTP_'));
                 $isExternal = true;
             }
 
@@ -661,6 +658,25 @@ final class Dotenv
         return new FormatException($message, new FormatExceptionContext($this->data, $this->path, $this->lineno, $this->cursor));
     }
 
+    /**
+     * Returns the value that a var already has in the environment, or null when it has none.
+     *
+     * Web servers pass request headers as HTTP_* vars, which some SAPIs also expose in $_ENV and getenv():
+     * for these names, only the env of the process and the values loaded by Dotenv are read.
+     */
+    private function getExternalValue(string $name, array $loadedVars)
+    {
+        if (!str_starts_with($name, 'HTTP_')) {
+            return $_ENV[$name] ?? $_SERVER[$name] ?? null;
+        }
+
+        if (isset($loadedVars[$name])) {
+            return $_ENV[$name] ?? null;
+        }
+
+        return false !== ($value = getenv($name, true)) ? $value : null;
+    }
+
     private function doLoad(bool $overrideExistingVars, array $paths): void
     {
         foreach ($paths as $path) {
@@ -684,10 +700,10 @@ final class Dotenv
             unset($loadedVars['']);
 
             foreach ($values as $name => $value) {
-                $alreadyExternal = isset($_ENV[$name]) || isset($_SERVER[$name]) && !str_starts_with($name, 'HTTP_');
+                $alreadyExternal = null !== $externalValue = $this->getExternalValue($name, $loadedVars);
                 if (!isset($this->overriddenValues[$name])) {
                     if ($alreadyExternal) {
-                        $this->overriddenValues[$name] = $_ENV[$name] ?? $_SERVER[$name];
+                        $this->overriddenValues[$name] = $externalValue;
                     } elseif ($this->isSelfReferencing($name, $value) && false !== $external = getenv($name, true)) {
                         // the OS provides the value but neither $_ENV nor $_SERVER is populated;
                         // $localOnly skips the request-scoped SAPI env and its HTTP_* vars

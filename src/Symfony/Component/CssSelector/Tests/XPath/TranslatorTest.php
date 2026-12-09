@@ -415,8 +415,11 @@ class TranslatorTest extends TestCase
 
     public static function provideLongChains(): iterable
     {
+        yield ['a:is('.str_repeat('.b ', 20000).'c)', 20000];
         yield ['a'.str_repeat('.b', 30000), 30000];
         yield ['a'.str_repeat(' a.b', 22000), 22000];
+        yield ['a'.str_repeat(':not(.b)', 20000), 20000];
+        yield ['a'.str_repeat('.b:not(:first-of-type)', 20000), 20000];
     }
 
     public static function getXmlLangTestData()
@@ -624,6 +627,10 @@ class TranslatorTest extends TestCase
             ['a:has(+ a:first-child)', []],
             ['a:has(~ a:nth-child(3))', ['name-anchor', 'tag-anchor']],
             ['b:has(~ b:nth-of-type(2))', ['p-b']],
+            ['li:has(div):not(:first-of-type)', ['second-li']],
+            ['b:has(~ b):not(:last-of-type)', ['p-b']],
+            ['li:is(:has(div):nth-of-type(2))', ['second-li']],
+            ['ol:where(:has(> li):first-of-type)', ['first-ol']],
             ['li:is()', []],
             ['li:where()', []],
             ['li:is(::before)', []],

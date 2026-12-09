@@ -180,6 +180,36 @@ class EntityExistsValidatorTest extends ConstraintValidatorTestCase
             ->assertRaised();
     }
 
+    #[DataProvider('provideValuesThatReferenceNoEntity')]
+    public function testRaiseInvalidValueViolationWhenValueReferencesNoEntity(mixed $value, string $formatted, ?string $identifierField = null)
+    {
+        $single = new SingleIntIdEntity(1, 'Foo');
+        $association = new AssociationEntity();
+        $association->single = $single;
+        $this->em->persist($single);
+        $this->em->persist($association);
+        $this->em->flush();
+
+        $entityClass = 'single' === $identifierField ? AssociationEntity::class : SingleIntIdEntity::class;
+        $this->validator->validate($value, new EntityExists(entityClass: $entityClass, identifierField: $identifierField, invalidMessage: 'myInvalidMessage'));
+
+        $this->buildViolation('myInvalidMessage')
+            ->setParameter('{{ value }}', $formatted)
+            ->setInvalidValue($value)
+            ->setCode(EntityExists::INVALID_VALUE_ERROR)
+            ->assertRaised();
+    }
+
+    public function testValidateExistingEntityByNumericString()
+    {
+        $this->em->persist(new SingleIntIdEntity(1, 'Foo'));
+        $this->em->flush();
+
+        $this->validator->validate('1', new EntityExists(entityClass: SingleIntIdEntity::class));
+
+        $this->assertNoViolation();
+    }
+
     public function testValidateUsingRepositoryMethodReturningObject()
     {
         /** @var EntityRepository $repository */
@@ -301,6 +331,20 @@ class EntityExistsValidatorTest extends ConstraintValidatorTestCase
         yield ['abc'];
         yield ['random-string'];
         yield ['123'];
+    }
+
+    public static function provideValuesThatReferenceNoEntity(): iterable
+    {
+        yield 'trailing chars' => ['1abc', '"1abc"'];
+        yield 'leading space' => [' 1', '" 1"'];
+        yield 'decimal string' => ['1.0', '"1.0"'];
+        yield 'exponent' => ['1e0', '"1e0"'];
+        yield 'float' => [1.0, '1'];
+        yield 'bool' => [true, 'true'];
+        yield 'list of ids' => [[999, 1], 'array'];
+        yield 'list of names' => [['no such name', 'Foo'], 'array', 'name'];
+        yield 'association with trailing chars' => ['1abc', '"1abc"', 'single'];
+        yield 'list of associations' => [[999, 1], 'array', 'single'];
     }
 
     public static function provideNegativeIntegerValues(): iterable

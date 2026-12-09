@@ -320,6 +320,22 @@ class ArgvInput extends Input
 
     public function hasParameterOption(string|array $values, bool $onlyParams = false): bool
     {
+        if (\is_string($values)) {
+            $leading = str_starts_with($values, '--') ? $values.'=' : $values;
+
+            foreach ($this->tokens as $token) {
+                if ($onlyParams && '--' === $token) {
+                    return false;
+                }
+
+                if ($token === $values || '' !== $leading && str_starts_with($token, $leading)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         $values = (array) $values;
 
         foreach ($this->tokens as $token) {

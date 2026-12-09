@@ -235,17 +235,17 @@ class UnicodeString extends AbstractUnicodeString
         normalizer_is_normalized($from) ?: $from = normalizer_normalize($from);
 
         if ('' !== $from && false !== $from) {
-            $tail = $str->string;
+            $string = $str->string;
             $result = '';
-            $indexOf = $this->ignoreCase ? 'grapheme_stripos' : 'grapheme_strpos';
+            $offset = 0;
+            $nonAsciiEnd = self::getNonAsciiEnd($string);
 
-            while ('' !== $tail && false !== $i = $indexOf($tail, $from)) {
-                $slice = grapheme_substr($tail, 0, $i);
-                $result .= $slice.$to;
-                $tail = substr($tail, \strlen($slice) + \strlen($from));
+            while (isset($string[$offset]) && false !== $i = $this->searchFrom($string, $from, $offset, $nonAsciiEnd)) {
+                $result .= substr($string, $offset, $i - $offset).$to;
+                $offset = $i + \strlen($from);
             }
 
-            $str->string = $result.$tail;
+            $str->string = $result.substr($string, $offset);
             normalizer_is_normalized($str->string) ?: $str->string = normalizer_normalize($str->string);
 
             if (false === $str->string) {
@@ -316,18 +316,18 @@ class UnicodeString extends AbstractUnicodeString
         }
 
         $str = clone $this;
-        $tail = $this->string;
+        $offset = 0;
         $chunks = [];
-        $indexOf = $this->ignoreCase ? 'grapheme_stripos' : 'grapheme_strpos';
+        $nonAsciiEnd = self::getNonAsciiEnd($this->string);
 
-        while (1 < $limit && false !== $i = $indexOf($tail, $delimiter)) {
-            $str->string = grapheme_substr($tail, 0, $i);
+        while (1 < $limit && false !== $i = $this->searchFrom($this->string, $delimiter, $offset, $nonAsciiEnd)) {
+            $str->string = substr($this->string, $offset, $i - $offset);
             $chunks[] = clone $str;
-            $tail = substr($tail, \strlen($str->string) + \strlen($delimiter));
+            $offset = $i + \strlen($delimiter);
             --$limit;
         }
 
-        $str->string = $tail;
+        $str->string = substr($this->string, $offset);
         $chunks[] = clone $str;
 
         return $chunks;
@@ -373,5 +373,62 @@ class UnicodeString extends AbstractUnicodeString
         }
 
         $this->ignoreCase = false;
+    }
+
+    /**
+     * Returns the byte offset of the first occurrence of $needle in $haystack, starting at byte $offset.
+     *
+     * @return int|false
+     */
+    private function searchFrom(string $haystack, string $needle, int $offset, int $nonAsciiEnd)
+    {
+        $indexOf = $this->ignoreCase ? 'grapheme_stripos' : 'grapheme_strpos';
+
+        // Searching in all that's left of $haystack costs a pass over it for each match.
+        // Search in a window instead, and double it until the match ends in its first half,
+        // since grapheme_strpos() looks at the chars that follow a match before accepting it.
+        for ($size = 256 + 2 * \strlen($needle); $offset + $size < \strlen($haystack); $size *= 2) {
+            for ($end = $offset + $size; 0x80 === (0xC0 & \ord($haystack[$end])); --$end) {
+                // Don't cut a UTF-8 char
+            }
+
+            $window = substr($haystack, $offset, $end - $offset);
+
+            // On an ASCII string, grapheme_strpos() compares bytes and doesn't skip chars like U+0001.
+            // Keep the window non-ASCII when the rest of $haystack is, so that both find the same matches.
+            if ($offset < $nonAsciiEnd) {
+                $window .= "\u{FFFD}";
+            }
+
+            if (false !== $i = $indexOf($window, $needle)) {
+                $i = \strlen(grapheme_substr($window, 0, $i));
+
+                if (2 * ($i + \strlen($needle)) <= $end - $offset) {
+                    return $offset + $i;
+                }
+            }
+        }
+
+        $haystack = substr($haystack, $offset);
+
+        if (false === $i = $indexOf($haystack, $needle)) {
+            return false;
+        }
+
+        return $offset + \strlen(grapheme_substr($haystack, 0, $i));
+    }
+
+    /**
+     * Returns the offset after the last char that makes grapheme_strpos() treat $string as non-ASCII.
+     */
+    private static function getNonAsciiEnd(string $string): int
+    {
+        $end = \strlen(rtrim($string, "\x00..\x7F"));
+
+        if (false !== $i = strrpos($string, "\r\n", $end)) {
+            $end = $i + 1;
+        }
+
+        return $end;
     }
 }

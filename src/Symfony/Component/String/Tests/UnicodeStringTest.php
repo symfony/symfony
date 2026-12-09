@@ -227,8 +227,47 @@ class UnicodeStringTest extends AbstractUnicodeTestCase
             [
                 ['Das Innenministerium', 1, 'Das Außenministerium', 'Auß', 'Inn'],
                 ['दछेच्नुद-दछेच्नु-ददछेच्नु', 2, 'दछेच्नुअ-दछेच्नु-अदछेच्नु', 'अ', 'द'],
+                [str_repeat('-', 255).'X-X', 2, str_repeat('-', 255).'é-é', 'é', 'X'],
+                [str_repeat('-', 254).'X'.str_repeat('-', 300).'X', 2, str_repeat('-', 254).'abc'.str_repeat('-', 300).'abc', 'abc', 'X'],
+                [str_repeat('漢', 100).'X'.str_repeat('字', 100).'X', 2, str_repeat('漢', 100).'é'.str_repeat('字', 100).'é', 'é', 'X'],
             ]
         );
+    }
+
+    public function testReplaceDoesNotSplitGraphemeClustersAfterManyBytes()
+    {
+        if (!\extension_loaded('intl')) {
+            $this->markTestSkipped('Without ext-intl, a match can end inside a grapheme cluster.');
+        }
+
+        $string = new UnicodeString(str_repeat('-', 257)."q\u{0303}-q");
+        $this->assertSame(str_repeat('-', 257)."q\u{0303}-X", $string->replace('q', 'X')->toString());
+
+        $string = new UnicodeString(str_repeat('-', 257)."\r\n-\r");
+        $this->assertSame(str_repeat('-', 257)."\r\n-X", $string->replace("\r", 'X')->toString());
+        $this->assertCount(2, $string->split("\r"));
+    }
+
+    public function testReplaceAndSplitDoNotDependOnTheDistanceToNonAsciiChars()
+    {
+        $short = new UnicodeString("a\x01bab-é");
+        $long = new UnicodeString("a\x01bab".str_repeat('-', 300).'é');
+
+        $this->assertSame($short->replace('ab', 'X')->slice(0, 3)->toString(), $long->replace('ab', 'X')->slice(0, 3)->toString());
+        $this->assertCount(\count($short->split('ab')), $long->split('ab'));
+    }
+
+    public function testReplaceAndSplitWithManyMatches()
+    {
+        $string = new UnicodeString('é'.str_repeat('@', 100000)."\r\n");
+
+        $this->assertSame('é'.str_repeat(' at ', 100000)."\r\n", $string->replace('@', ' at ')->toString());
+        $this->assertCount(100001, $string->split('@'));
+
+        $string = (new UnicodeString(str_repeat('éQ', 50000)))->ignoreCase();
+
+        $this->assertSame(str_repeat('é-', 50000), $string->replace('q', '-')->toString());
+        $this->assertCount(50001, $string->split('q'));
     }
 
     public static function provideReplaceIgnoreCase(): array

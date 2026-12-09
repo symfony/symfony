@@ -351,6 +351,7 @@ class UnicodeStringTest extends AbstractUnicodeTestCase
         $tests = array_merge(
             parent::provideReplace(),
             [
+                [str_repeat('item ', 40), 40, str_repeat('sku ', 40), 'sku', 'item'],
                 ['cafX', 1, 'café', 'é', 'X', UnicodeString::NFD],
                 ['Das Innenministerium', 1, 'Das Außenministerium', 'Auß', 'Inn'],
                 ['दछेच्नुद-दछेच्नु-ददछेच्नु', 2, 'दछेच्नुअ-दछेच्नु-अदछेच्नु', 'अ', 'द'],

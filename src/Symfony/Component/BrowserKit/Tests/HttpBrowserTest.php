@@ -72,6 +72,20 @@ class HttpBrowserTest extends AbstractBrowserTest
         $browser->request('GET', 'https://[0:0:0:0:0:0:0:1]/');
     }
 
+    public function testUrlsAreNotUriTemplates()
+    {
+        $requests = [];
+        $client = new MockHttpClient(function (string $method, string $url) use (&$requests) {
+            $requests[] = $url;
+
+            return 1 === \count($requests) ? new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: https://example.org/{secret}']]) : new MockResponse();
+        });
+        $browser = new HttpBrowser($client);
+        $browser->request('GET', 'https://example.com/?token={secret}');
+
+        $this->assertSame(['https://example.com/?token=%7Bsecret%7D', 'https://example.org/%7Bsecret%7D'], $requests);
+    }
+
     public function getBrowser(array $server = [], ?History $history = null, ?CookieJar $cookieJar = null)
     {
         return new TestHttpClient($server, $history, $cookieJar);

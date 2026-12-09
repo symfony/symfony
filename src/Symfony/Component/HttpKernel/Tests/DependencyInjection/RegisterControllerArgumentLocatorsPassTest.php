@@ -173,6 +173,32 @@ class RegisterControllerArgumentLocatorsPassTest extends TestCase
         $this->assertSame($expected, $container->getDefinition('property_info.cache_warmer')->getArgument(1));
     }
 
+    public function testExplicitArgumentsArePreservedWithMapRequestPayloadAndPropertyInfoCacheWarmer()
+    {
+        $container = new ContainerBuilder();
+        $resolver = $container->register('argument_resolver.service')->addArgument([]);
+        $container->register('property_info.cache_warmer')->setArguments([null, [], null]);
+        $container->register('controller', MappedDtoController::class)
+            ->addTag('controller.service_arguments', ['action' => 'payload', 'argument' => 'service', 'id' => 'explicit_payload_service'])
+            ->addTag('controller.service_arguments', ['action' => 'unrelated', 'argument' => 'service', 'id' => 'explicit_unrelated_service'])
+        ;
+
+        (new RegisterControllerArgumentLocatorsPass())->process($container);
+
+        $locators = $container->getDefinition((string) $resolver->getArgument(0))->getArgument(0);
+        $this->assertSame(['controller::payload', 'controller::unrelated'], array_keys($locators));
+
+        $payloadLocator = $container->getDefinition((string) $locators['controller::payload']->getValues()[0]);
+        $payloadLocator = $container->getDefinition((string) $payloadLocator->getFactory()[0]);
+        $expected = ['service' => new ServiceClosureArgument(new TypedReference('explicit_payload_service', ControllerDummy::class, ContainerInterface::RUNTIME_EXCEPTION_ON_INVALID_REFERENCE))];
+        $this->assertEquals($expected, $payloadLocator->getArgument(0));
+
+        $unrelatedLocator = $container->getDefinition((string) $locators['controller::unrelated']->getValues()[0]);
+        $unrelatedLocator = $container->getDefinition((string) $unrelatedLocator->getFactory()[0]);
+        $expected = ['service' => new ServiceClosureArgument(new TypedReference('explicit_unrelated_service', ControllerDummy::class, ContainerInterface::RUNTIME_EXCEPTION_ON_INVALID_REFERENCE))];
+        $this->assertEquals($expected, $unrelatedLocator->getArgument(0));
+    }
+
     public function testExplicitArgument()
     {
         $container = new ContainerBuilder();
@@ -1144,7 +1170,7 @@ class WithUnionWithBuiltinType
 
 class MappedDtoController
 {
-    public function payload(#[MapRequestPayload] ?PayloadDto $payload)
+    public function payload(#[MapRequestPayload] ?PayloadDto $payload, ?ControllerDummy $service = null)
     {
     }
 

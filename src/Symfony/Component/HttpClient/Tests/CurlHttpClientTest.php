@@ -264,9 +264,9 @@ class CurlHttpClientTest extends HttpClientTestCase
                         ],
                     ],
                 ]);
-                $this->fail(sprintf('"%s" should be rejected.', $option));
+                $this->fail(\sprintf('"%s" should be rejected.', $option));
             } catch (InvalidArgumentException $e) {
-                $this->assertSame(sprintf('Cannot set "%s" with "extra.curl".', $option), $e->getMessage());
+                $this->assertSame(\sprintf('Cannot set "%s" with "extra.curl".', $option), $e->getMessage());
             }
         }
     }
@@ -727,10 +727,10 @@ class CurlHttpClientTest extends HttpClientTestCase
     #[TestWith(['POST', "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\n"])]
     public function testConnectionClosedBeforeTheEndOfTheHeadersIsATransportError(string $method, string $reply)
     {
-        $response = $this->respondAndClose($method, $reply);
+        $response = $this->respondAndClose($method, $reply, ['query' => ['token' => 'secret']]);
 
         $this->expectException(TransportException::class);
-        $this->expectExceptionMessage('Connection closed before the end of the response headers');
+        $this->expectExceptionMessageMatches('{^Connection closed before the end of the response headers for "http://127\.0\.0\.1:\d+/\?token=REDACTED"\.$}');
 
         $response->getStatusCode();
     }

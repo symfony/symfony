@@ -1149,6 +1149,28 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         $this->assertStringNotContainsString('foo:bar', json_encode([$progressInfo, $logger->logs]));
     }
 
+    public function testSensitiveQueryParametersAreNotReported()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        $logger = new TestLogger();
+
+        if ($client instanceof LoggerAwareInterface) {
+            $client->setLogger($logger);
+        }
+
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/404?token=secret');
+
+        try {
+            $response->getContent();
+            $this->fail(ClientException::class.' expected');
+        } catch (ClientException $e) {
+            $this->assertSame('HTTP/1.1 404 Not Found returned for "http://localhost:'.self::port().'/404?token=REDACTED".', $e->getMessage());
+        }
+
+        $this->assertSame('http://localhost:'.self::port().'/404?token=secret', $response->getInfo('url'));
+        $this->assertStringNotContainsString('secret', json_encode($logger->logs));
+    }
+
     public function testNoPrivateNetworkStream()
     {
         $client = $this->getHttpClient(__FUNCTION__);
@@ -1275,13 +1297,13 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         $client = $this->getHttpClient(__FUNCTION__);
 
         $this->expectException(TransportException::class);
-        $this->expectExceptionMessage('Blocked 127.0.0.1:'.self::port(8067).'.');
+        $this->expectExceptionMessage('Blocked "127.0.0.1":'.self::port(8067).'.');
 
         $client->request('GET', 'http://localhost:'.self::port().'/302?location=http://127.0.0.1:'.self::port(8067).'/', [
             'resolve' => ['localhost' => '127.0.0.1'],
             'extra' => ['pre_connect' => static function (string $ip, string $host, int $port) {
                 if (self::port(8067) === $port) {
-                    throw new TransportException(\sprintf('Blocked %s:%d.', $ip, $port));
+                    throw new TransportException(\sprintf('Blocked "%s":%d.', $ip, $port));
                 }
             }],
         ])->getStatusCode();

@@ -26,6 +26,28 @@ class DefaultRedactorTest extends TestCase
         );
     }
 
+    public function testRedactUrlMasksTheSignatureOfPresignedUrls()
+    {
+        $redactor = new DefaultRedactor();
+
+        $this->assertSame(
+            'https://bucket.s3.amazonaws.com/file.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=%5BREDACTED%5D&X-Amz-Expires=300&X-Amz-Signature=%5BREDACTED%5D&X-Amz-Security-Token=%5BREDACTED%5D',
+            $redactor->redactUrl('https://bucket.s3.amazonaws.com/file.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIA%2F20261209&X-Amz-Expires=300&X-Amz-Signature=abc123&X-Amz-Security-Token=xyz')
+        );
+        $this->assertSame(
+            'https://bucket.s3.amazonaws.com/file.pdf?AWSAccessKeyId=%5BREDACTED%5D&Expires=1700000000&Signature=%5BREDACTED%5D',
+            $redactor->redactUrl('https://bucket.s3.amazonaws.com/file.pdf?AWSAccessKeyId=AKIA&Expires=1700000000&Signature=abc%3D')
+        );
+        $this->assertSame(
+            'https://storage.googleapis.com/bucket/file.pdf?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Signature=%5BREDACTED%5D',
+            $redactor->redactUrl('https://storage.googleapis.com/bucket/file.pdf?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Signature=abc123')
+        );
+        $this->assertSame(
+            'https://account.blob.core.windows.net/container/file.pdf?sv=2022-11-02&se=2026-12-31&sp=r&sig=%5BREDACTED%5D',
+            $redactor->redactUrl('https://account.blob.core.windows.net/container/file.pdf?sv=2022-11-02&se=2026-12-31&sp=r&sig=abc%3D')
+        );
+    }
+
     public function testRedactUrlLeavesUrlWithoutQueryUntouched()
     {
         $redactor = new DefaultRedactor();
@@ -158,7 +180,7 @@ class DefaultRedactorTest extends TestCase
 
     public function testConstructorArgumentsAreAddedToTheDefaults()
     {
-        $redactor = new DefaultRedactor(['X-Custom-Secret', 'sig', 'pin']);
+        $redactor = new DefaultRedactor(['X-Custom-Secret', 'session', 'pin']);
 
         $redacted = $redactor->redactHeaders([
             'authorization' => ['Bearer secret'],
@@ -168,8 +190,8 @@ class DefaultRedactorTest extends TestCase
         $this->assertSame(['[REDACTED]'], $redacted['X-Custom-Secret']);
 
         $this->assertSame(
-            'https://example.com/path?foo=bar&token=%5BREDACTED%5D&sig=%5BREDACTED%5D',
-            $redactor->redactUrl('https://example.com/path?foo=bar&token=secret&sig=value')
+            'https://example.com/path?foo=bar&token=%5BREDACTED%5D&session=%5BREDACTED%5D',
+            $redactor->redactUrl('https://example.com/path?foo=bar&token=secret&session=value')
         );
 
         $redactedBody = $redactor->redactBody(json_encode(['username' => 'bob', 'password' => 'hunter2', 'pin' => '1234']));

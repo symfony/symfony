@@ -460,6 +460,21 @@ b'])]
         $this->assertSame('//[fe80::1%25eth0]:8080', self::parseUrl('http://[FE80::1%25eth0]:8080/')['authority']);
     }
 
+    public static function provideInvalidUrlsWithSensitiveQueryParameters()
+    {
+        yield ['ftp://example.com/?token=secret', [], 'Unsupported scheme in "ftp://example.com/?token=REDACTED": "http" or "https" expected.'];
+        yield ['//example.com/?token=secret', [], 'Invalid URL: scheme is missing in "//example.com/?token=REDACTED". Did you forget to add "http(s)://"?'];
+        yield ['/foo', ['base_uri' => 'https://example.com/?token=secret '], 'Malformed URL "https://example.com/?token=REDACTED": leading/trailing ASCII control characters or spaces are not allowed.'];
+    }
+
+    #[DataProvider('provideInvalidUrlsWithSensitiveQueryParameters')]
+    public function testInvalidUrlWithSensitiveQueryParameters(string $url, array $options, string $expectedMessage)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($expectedMessage);
+        self::prepareRequest('GET', $url, $options, HttpClientInterface::OPTIONS_DEFAULTS);
+    }
+
     #[DataProvider('provideParseUrl')]
     public function testParseUrl(array $expected, string $url, array $query = [])
     {

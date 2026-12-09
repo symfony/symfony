@@ -126,6 +126,13 @@ Form
  * The normalized data of `NumberType` and `MoneyType` is now a numeric string instead of a float when the `input` option is `string`, except for a `MoneyType` with a `divisor` other than 1. Listeners of the `SUBMIT` event must set a numeric string too
  * Deprecate not implementing `collectRenderingTrace()` in classes implementing `FormDataCollectorInterface`; the method will be added to the interface in 9.0
 
+HttpClient
+----------
+
+ * `DefaultRedactor` now also masks the `X-Amz-Signature`, `X-Amz-Credential`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `Signature`, `sig` and `X-Goog-Signature` parameters.
+   HAR files recorded by `RecorderHttpClient` with these parameters in the URL or in a form body don't match on replay anymore.
+   Record them again, or list these parameters in the `http_client.recorder.redact_except` option.
+
 HttpFoundation
 --------------
 

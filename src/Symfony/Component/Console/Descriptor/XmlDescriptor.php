@@ -60,13 +60,13 @@ class XmlDescriptor extends Descriptor
 
         if ($short) {
             foreach ($command->getAliases() as $usage) {
-                $usagesXML->appendChild($dom->createElement('usage', $usage));
+                $usagesXML->appendChild($dom->createElement('usage'))->appendChild($dom->createTextNode($usage));
             }
         } else {
             $command->mergeApplicationDefinition(false);
 
             foreach (array_merge([$command->getSynopsis()], $command->getAliases(), $command->getUsages()) as $usage) {
-                $usagesXML->appendChild($dom->createElement('usage', $usage));
+                $usagesXML->appendChild($dom->createElement('usage'))->appendChild($dom->createTextNode($usage));
             }
 
             $commandXML->appendChild($helpXML = $dom->createElement('help'));

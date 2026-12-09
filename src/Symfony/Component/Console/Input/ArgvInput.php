@@ -43,6 +43,7 @@ class ArgvInput extends Input
 {
     /** @var list<string> */
     private array $tokens;
+    /** @var list<string> the tokens left to parse, in reverse order so that array_pop() takes the next one */
     private array $parsed = [];
 
     /** @param list<string>|null $argv */
@@ -73,8 +74,8 @@ class ArgvInput extends Input
     protected function parse(): void
     {
         $parseOptions = true;
-        $this->parsed = $this->tokens;
-        while (null !== $token = array_shift($this->parsed)) {
+        $this->parsed = array_reverse($this->tokens);
+        while (null !== $token = array_pop($this->parsed)) {
             try {
                 $parseOptions = $this->parseToken($token, $parseOptions);
             } catch (UnexpectedArgumentException $e) {
@@ -82,7 +83,7 @@ class ArgvInput extends Input
                     throw $e;
                 }
 
-                array_unshift($this->parsed, $token);
+                $this->parsed[] = $token;
                 break;
             }
         }
@@ -158,7 +159,7 @@ class ArgvInput extends Input
 
         if (false !== $pos = strpos($name, '=')) {
             if ('' === $value = substr($name, $pos + 1)) {
-                array_unshift($this->parsed, $value);
+                $this->parsed[] = $value;
             }
             $this->addLongOption(substr($name, 0, $pos), $value);
         } else {
@@ -254,11 +255,11 @@ class ArgvInput extends Input
         if (\in_array($value, ['', null], true) && $option->acceptValue() && $this->parsed) {
             // if option accepts an optional or mandatory argument
             // let's see if there is one provided
-            $next = array_shift($this->parsed);
+            $next = array_pop($this->parsed);
             if ((isset($next[0]) && '-' !== $next[0]) || \in_array($next, ['', null], true)) {
                 $value = $next;
             } else {
-                array_unshift($this->parsed, $next);
+                $this->parsed[] = $next;
             }
         }
 
@@ -395,7 +396,7 @@ class ArgvInput extends Input
      */
     public function getUnparsedTokens(): array
     {
-        return $this->parsed;
+        return array_reverse($this->parsed);
     }
 
     /**

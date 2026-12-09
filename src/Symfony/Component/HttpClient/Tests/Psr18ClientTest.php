@@ -12,6 +12,7 @@
 namespace Symfony\Component\HttpClient\Tests;
 
 use Nyholm\Psr7\Factory\Psr17Factory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresFunction;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
@@ -118,6 +119,30 @@ class Psr18ClientTest extends TestCase
         $client->sendRequest($factory->createRequest('POST', 'http://localhost')->withBody($body));
 
         $this->assertSame('IMPORTANT-PAYLOAD', $sentBody);
+    }
+
+    #[DataProvider('provideRequestBodyNotMatchingItsSize')]
+    public function testRequestBodyNotMatchingItsSize(int $length, string $expectedMessage)
+    {
+        $factory = new Psr17Factory();
+        $client = new Psr18Client(new MockHttpClient(new MockResponse()), $factory, $factory);
+
+        $file = fopen('php://temp', 'r+');
+        fwrite($file, str_repeat('-', 1 << 21));
+        $body = $factory->createStreamFromResource($file);
+        $this->assertSame(1 << 21, $body->getSize());
+        ftruncate($file, $length);
+
+        $this->expectException(Psr18NetworkException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $client->sendRequest($factory->createRequest('POST', 'http://localhost')->withBody($body));
+    }
+
+    public static function provideRequestBodyNotMatchingItsSize(): iterable
+    {
+        yield [(1 << 21) + 1, 'Uploaded stream is longer than expected.'];
+        yield [(1 << 21) - 1, 'Uploaded stream is shorter than expected.'];
     }
 
     public function testNetworkException()

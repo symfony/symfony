@@ -16,6 +16,8 @@ use Http\Client\Exception\NetworkException;
 use Http\Client\Exception\RequestException;
 use Http\Promise\FulfilledPromise;
 use Http\Promise\Promise;
+use Nyholm\Psr7\Factory\Psr17Factory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresFunction;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
@@ -134,6 +136,30 @@ class HttplugClientTest extends TestCase
         $body->getContents();
 
         $client->sendRequest($client->createRequest('TRACE', 'http://localhost')->withBody($body));
+    }
+
+    #[DataProvider('provideRequestBodyNotMatchingItsSize')]
+    public function testRequestBodyNotMatchingItsSize(int $length, string $expectedMessage)
+    {
+        $factory = new Psr17Factory();
+        $client = new HttplugClient(new MockHttpClient(new MockResponse()), $factory, $factory);
+
+        $file = fopen('php://temp', 'r+');
+        fwrite($file, str_repeat('-', 1 << 21));
+        $body = $factory->createStreamFromResource($file);
+        $this->assertSame(1 << 21, $body->getSize());
+        ftruncate($file, $length);
+
+        $this->expectException(NetworkException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $client->sendRequest($factory->createRequest('POST', 'http://localhost')->withBody($body));
+    }
+
+    public static function provideRequestBodyNotMatchingItsSize(): iterable
+    {
+        yield [(1 << 21) + 1, 'Uploaded stream is longer than expected.'];
+        yield [(1 << 21) - 1, 'Uploaded stream is shorter than expected.'];
     }
 
     public function testNetworkException()

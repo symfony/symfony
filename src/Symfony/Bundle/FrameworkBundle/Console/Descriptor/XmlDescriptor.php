@@ -124,8 +124,8 @@ class XmlDescriptor extends Descriptor
         foreach ($logs as $log) {
             $deprecationsXML->appendChild($deprecationXML = $dom->createElement('deprecation'));
             $deprecationXML->setAttribute('count', $log['count']);
-            $deprecationXML->appendChild($dom->createElement('message', $log['message']));
-            $deprecationXML->appendChild($dom->createElement('file', $log['file']));
+            $deprecationXML->appendChild($dom->createElement('message'))->appendChild($dom->createTextNode($log['message']));
+            $deprecationXML->appendChild($dom->createElement('file'))->appendChild($dom->createTextNode($log['file']));
             $deprecationXML->appendChild($dom->createElement('line', $log['line']));
             $remainingCount += $log['count'];
         }

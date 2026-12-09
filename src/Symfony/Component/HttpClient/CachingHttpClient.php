@@ -321,10 +321,9 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
                 return;
             }
 
-            $headers = $context->getHeaders();
-
             if ($chunk->isFirst()) {
                 $statusCode = $context->getStatusCode();
+                $headers = $context->getHeaders();
 
                 $attemptTag = self::generateChunkKey();
 
@@ -454,6 +453,8 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
             }
 
             if ($chunk->isLast()) {
+                $headers = $context->getHeaders();
+
                 // The last chunk comes before the full body when the response is canceled or destructed, or when the decorated client cancels it, unless there is no body
                 $canceled = $context->getInfo('canceled') || $context->getResponse()->getInfo('canceled');
 

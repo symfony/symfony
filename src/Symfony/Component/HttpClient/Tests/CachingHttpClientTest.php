@@ -3295,6 +3295,19 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame($body, $response->getContent());
     }
 
+    public function testResponseWithManyHeadersAndChunks()
+    {
+        ClockMock::withClockMock(false);
+
+        $client = new CachingHttpClient(new MockHttpClient(new MockResponse(array_fill(0, 1000, 'x'), [
+            'response_headers' => array_fill(0, 10000, 'X-Foo: bar'),
+        ])), $this->cacheAdapter);
+
+        $start = microtime(true);
+        $this->assertSame(str_repeat('x', 1000), $client->request('GET', 'http://example.com/')->getContent());
+        $this->assertLessThan(1, microtime(true) - $start);
+    }
+
     private static function deleteCachedChunk(ArrayAdapter $items, string $content): void
     {
         $keys = self::getCachedChunkKeys($items, $content);

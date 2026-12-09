@@ -35,6 +35,7 @@ final class OidcEndSessionListener implements EventSubscriberInterface
         private readonly HttpUtils $httpUtils,
         private readonly ?string $postLogoutRedirectPath = null,
         private readonly ?LoggerInterface $logger = null,
+        private readonly ?string $firewallName = null,
     ) {
     }
 
@@ -48,6 +49,11 @@ final class OidcEndSessionListener implements EventSubscriberInterface
 
         $token = $event->getToken();
         if (null === $token || !$token->hasAttribute('oidc_id_token')) {
+            return;
+        }
+
+        // a token created by another firewall of the context holds the ID token of another provider
+        if (null !== $this->firewallName && (!method_exists($token, 'getFirewallName') || $this->firewallName !== $token->getFirewallName())) {
             return;
         }
 

@@ -610,6 +610,7 @@ class OidcLoginFactory extends AbstractFactory implements FirewallListenerFactor
             ->replaceArgument(3, $config['client_id'])
             ->replaceArgument(4, $signatureVerifier)
             ->replaceArgument(5, $config['refresh_access_token']['leeway'])
+            ->replaceArgument(7, $firewallName)
         ;
 
         $authenticatorId = 'security.authenticator.oidc_login.'.$firewallName;
@@ -646,6 +647,7 @@ class OidcLoginFactory extends AbstractFactory implements FirewallListenerFactor
                 ->setDefinition($endSessionListenerId, new ChildDefinition('security.authenticator.oidc_login.end_session_listener'))
                 ->replaceArgument(0, new Reference($discoveryId))
                 ->replaceArgument(2, $config['post_logout_redirect_path'])
+                ->replaceArgument(4, $firewallName)
                 ->addTag('kernel.event_subscriber', ['dispatcher' => 'security.event_dispatcher.'.$firewallName])
             ;
         }

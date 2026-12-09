@@ -41,6 +41,8 @@ final class OidcTokenRefresher
      *                                                      so that one handed to a downstream call does not expire in flight
      * @param ClockInterface|null        $clock             The clock the expiry is read and written against, or null to use
      *                                                      the system time
+     * @param string|null                $firewallName      The firewall whose security tokens are renewed, or null to renew
+     *                                                      the tokens of any firewall
      */
     public function __construct(
         private readonly OidcClientInterface $client,
@@ -50,6 +52,7 @@ final class OidcTokenRefresher
         private readonly ?OidcSignatureVerifier $signatureVerifier = null,
         private readonly int $leeway = 30,
         private readonly ?ClockInterface $clock = null,
+        private readonly ?string $firewallName = null,
     ) {
     }
 
@@ -68,7 +71,7 @@ final class OidcTokenRefresher
         $refreshToken = $token->hasAttribute('oauth2_refresh_token') ? $token->getAttribute('oauth2_refresh_token') : null;
         $expiresAt = $token->hasAttribute('oauth2_access_token_expires_at') ? $token->getAttribute('oauth2_access_token_expires_at') : null;
 
-        if (!\is_string($refreshToken) || '' === $refreshToken || !is_numeric($expiresAt)) {
+        if (!\is_string($refreshToken) || '' === $refreshToken || !is_numeric($expiresAt) || !$this->isTokenOfTheFirewall($token)) {
             return false;
         }
 
@@ -92,6 +95,10 @@ final class OidcTokenRefresher
      */
     public function refresh(TokenInterface $token): void
     {
+        if (!$this->isTokenOfTheFirewall($token)) {
+            throw new AuthenticationException(\sprintf('The security token was created by the "%s" firewall: its refresh token belongs to the provider of that firewall.', method_exists($token, 'getFirewallName') ? $token->getFirewallName() : 'unknown'));
+        }
+
         $refreshToken = $token->hasAttribute('oauth2_refresh_token') ? $token->getAttribute('oauth2_refresh_token') : null;
         if (!\is_string($refreshToken) || '' === $refreshToken) {
             throw new AuthenticationException('The security token carries no OIDC refresh token: the access token cannot be renewed.');
@@ -157,5 +164,14 @@ final class OidcTokenRefresher
         }
 
         return $claims;
+    }
+
+    /**
+     * Firewalls sharing a context share the security token, and the refresh token
+     * of one firewall must not be sent to the provider of another one.
+     */
+    private function isTokenOfTheFirewall(TokenInterface $token): bool
+    {
+        return null === $this->firewallName || (method_exists($token, 'getFirewallName') && $this->firewallName === $token->getFirewallName());
     }
 }

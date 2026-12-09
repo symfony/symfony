@@ -191,6 +191,7 @@ class OidcLoginFactoryTest extends TestCase
         $factory->createAuthenticator($container, 'main', $finalizedConfig, 'userprovider');
 
         $this->assertTrue($container->hasDefinition('security.authenticator.oidc_login.end_session_listener.main'));
+        $this->assertSame('main', $container->getDefinition('security.authenticator.oidc_login.end_session_listener.main')->getArgument(4));
     }
 
     public function testEndSessionListenerNotRegisteredByDefault()
@@ -1621,6 +1622,7 @@ class OidcLoginFactoryTest extends TestCase
         $this->assertSame('my-client-id', $refresher->getArgument(3));
         $this->assertEquals(new Reference('security.authenticator.oidc_login.signature_verifier.main'), $refresher->getArgument(4));
         $this->assertSame(30, $refresher->getArgument(5));
+        $this->assertSame('main', $refresher->getArgument(7));
     }
 
     public function testTokenRefresherVerifiesNoSignatureWhenTheAuthenticatorDoesNot()

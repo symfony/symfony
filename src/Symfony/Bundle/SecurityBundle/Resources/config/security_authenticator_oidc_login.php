@@ -230,6 +230,7 @@ return static function (ContainerConfigurator $container) {
                 null,
                 abstract_arg('leeway'),
                 service('clock'),
+                abstract_arg('firewall name'),
             ])
 
         ->set('security.authenticator.oidc_login.token_refresh_listener', OidcTokenRefreshListener::class)
@@ -248,6 +249,7 @@ return static function (ContainerConfigurator $container) {
                 service('security.http_utils'),
                 abstract_arg('post-logout redirect path'),
                 service('logger')->nullOnInvalid(),
+                abstract_arg('firewall name'),
             ])
     ;
 };

@@ -729,14 +729,22 @@ class Application implements ResetInterface
                 continue;
             }
 
-            $namespaces[] = $this->extractAllNamespaces($command->getName());
+            foreach ($this->extractAllNamespaces($command->getName()) as $namespace) {
+                if ($namespace) {
+                    $namespaces[$namespace] = $namespace;
+                }
+            }
 
             foreach ($command->getAliases() as $alias) {
-                $namespaces[] = $this->extractAllNamespaces($alias);
+                foreach ($this->extractAllNamespaces($alias) as $namespace) {
+                    if ($namespace) {
+                        $namespaces[$namespace] = $namespace;
+                    }
+                }
             }
         }
 
-        return array_values(array_unique(array_filter(array_merge([], ...$namespaces))));
+        return array_values($namespaces);
     }
 
     /**

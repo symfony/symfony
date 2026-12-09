@@ -344,17 +344,22 @@ class ArgvInput extends Input
     public function getParameterOption(string|array $values, string|bool|int|float|array|null $default = false, bool $onlyParams = false): mixed
     {
         $values = (array) $values;
-        $tokens = $this->tokens;
+        $readNext = false;
 
-        while ($tokens) {
-            $token = array_shift($tokens);
+        foreach ($this->tokens as $token) {
+            if ($readNext) {
+                return $token;
+            }
+
             if ($onlyParams && '--' === $token) {
                 return $default;
             }
 
             foreach ($values as $value) {
                 if ($token === $value) {
-                    return array_shift($tokens);
+                    $readNext = true;
+
+                    break;
                 }
                 // Options with values:
                 //   For long options, test for '--option=' at beginning
@@ -366,7 +371,7 @@ class ArgvInput extends Input
             }
         }
 
-        return $default;
+        return $readNext ? null : $default;
     }
 
     /**

@@ -354,6 +354,27 @@ class AmpHttpClientTest extends HttpClientTestCase
         $this->assertSame('body', $client->request('GET', 'https://example.com/other')->getContent());
     }
 
+    public function testFailedPushesAreNotUsed()
+    {
+        if (!class_exists(DeferredFuture::class)) {
+            $this->markTestSkipped('This test is for amphp/http-client 5.');
+        }
+
+        $client = new AmpHttpClient([], static fn () => new class {
+            public function request(Request $request, Cancellation $cancellation): Response
+            {
+                if ('/' === $request->getUri()->getPath()) {
+                    async($request->getPushHandler(), new Request('https://example.com/pushed'), Future::error(new CancelledException()))->ignore();
+                }
+
+                return new Response('2', 200, null, [], 'body of '.$request->getUri()->getPath(), $request);
+            }
+        });
+
+        $this->assertSame('body of /', $client->request('GET', 'https://example.com/')->getContent());
+        $this->assertSame('body of /pushed', $client->request('GET', 'https://example.com/pushed')->getContent());
+    }
+
     #[TestWith([true])]
     #[TestWith([false])]
     public function testResetAfterCancelingARequestThatWaitsForAPush(bool $resetFirst)

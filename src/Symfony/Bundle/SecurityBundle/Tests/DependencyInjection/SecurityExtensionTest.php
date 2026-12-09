@@ -421,6 +421,30 @@ class SecurityExtensionTest extends TestCase
         $this->assertTrue($matcher->matches(Request::create('/upload', 'POST')));
     }
 
+    public function testFirewallRestrictedToMethodsOnly()
+    {
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', [
+            'enable_authenticator_manager' => true,
+            'providers' => [
+                'default' => ['id' => 'foo'],
+            ],
+            'firewalls' => [
+                'preflight' => ['methods' => ['OPTIONS'], 'security' => false],
+                'main' => ['http_basic' => []],
+            ],
+        ]);
+        $container->compile();
+
+        $map = $container->getDefinition('security.firewall.map')->getArgument(1)->getValues();
+        $this->assertNull($map['security.firewall.map.context.main']);
+
+        $matcher = $this->createRequestMatcher($container, $map['security.firewall.map.context.preflight']);
+        $this->assertTrue($matcher->matches(Request::create('/api', 'OPTIONS')));
+        $this->assertFalse($matcher->matches(Request::create('/api', 'GET')));
+        $this->assertFalse($matcher->matches(Request::create('/api', 'POST')));
+    }
+
     private function createRequestMatcher(ContainerBuilder $container, $reference): RequestMatcherInterface
     {
         $definition = $container->getDefinition((string) $reference);

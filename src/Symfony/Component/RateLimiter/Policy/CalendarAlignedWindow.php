@@ -57,9 +57,12 @@ final class CalendarAlignedWindow implements LimiterStateInterface
     public function configure(\DateInterval $interval, int $maxSize, \DateTimeImmutable $anchor, float $now): void
     {
         $this->interval = $interval;
-        $this->anchor = $anchor;
-        $this->periodStart = $this->periodStart->setTimezone($anchor->getTimezone());
-        $this->periodEnd = $this->periodEnd->setTimezone($anchor->getTimezone());
+        if ($anchor !== $this->anchor || \DateTimeImmutable::class !== $anchor::class) {
+            $timezone = $anchor->getTimezone();
+            $this->periodStart = $this->periodStart->setTimezone($timezone);
+            $this->periodEnd = $this->periodEnd->setTimezone($timezone);
+            $this->anchor = $anchor;
+        }
 
         if ($maxSize !== $this->maxSize && $this->hitCount > 0) {
             // Like for Window, full periods stay full and the last one is capped at the new size.

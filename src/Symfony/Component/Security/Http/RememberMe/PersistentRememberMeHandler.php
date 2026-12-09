@@ -126,8 +126,8 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
     {
         parent::clearRememberMeCookie();
 
-        $cookie = $this->requestStack->getMainRequest()->cookies->get($this->options['name']);
-        if (null === $cookie) {
+        $cookie = $this->requestStack->getMainRequest()->cookies->all()[$this->options['name']] ?? null;
+        if (!\is_string($cookie)) {
             return;
         }
 

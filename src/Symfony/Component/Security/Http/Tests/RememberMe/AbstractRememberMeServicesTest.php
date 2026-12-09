@@ -46,6 +46,15 @@ class AbstractRememberMeServicesTest extends TestCase
         $this->assertNull($service->autoLogin(new Request()));
     }
 
+    public function testAutoLoginReturnsNullWhenCookieIsAnArray()
+    {
+        $service = $this->getService(null, ['name' => 'foo', 'path' => null, 'domain' => null]);
+        $request = new Request();
+        $request->cookies->set('foo', ['foo']);
+
+        $this->assertNull($service->autoLogin($request));
+    }
+
     public function testAutoLoginReturnsNullAfterLoginFail()
     {
         $service = $this->getService(null, ['name' => 'foo', 'path' => null, 'domain' => null]);

@@ -141,6 +141,15 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
             $options['headers'] = array_merge([], ...array_values($options['normalized_headers']));
         }
 
+        $defaultMaxRedirects = null;
+
+        if (!isset($givenOptions['max_redirects']) && !isset($this->configuredOptions['max_redirects'])) {
+            // The decorated client tells which limit it sets by default, since it must not follow redirects itself
+            $options['extra']['on_default_max_redirects'] = static function (int $maxRedirects) use (&$defaultMaxRedirects): void {
+                $defaultMaxRedirects = $defaultMaxRedirects ?? $maxRedirects;
+            };
+        }
+
         $redirectHeaders = parse_url($url['authority']);
         $redirectHeaders['scheme'] = $url['scheme'];
         $host = $redirectHeaders['host'];
@@ -181,7 +190,7 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
 
         $noAuthOptions = $this->noAuthOptions;
 
-        return new AsyncResponse($this->client, $method, $url, $options, static function (ChunkInterface $chunk, AsyncContext $context) use (&$method, &$options, $maxRedirects, &$redirectHeaders, $noAuthOptions, $subnets, $ipFlags, $dnsCache): \Generator {
+        return new AsyncResponse($this->client, $method, $url, $options, static function (ChunkInterface $chunk, AsyncContext $context) use (&$method, &$options, $maxRedirects, &$defaultMaxRedirects, &$redirectHeaders, $noAuthOptions, $subnets, $ipFlags, $dnsCache): \Generator {
             if (null !== $chunk->getError() || $chunk->isTimeout() || !$chunk->isFirst()) {
                 yield $chunk;
 
@@ -190,7 +199,9 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
 
             $statusCode = $context->getStatusCode();
 
-            if ($statusCode < 300 || 400 <= $statusCode || null === $url = $context->getInfo('redirect_url')) {
+            $maxRedirects = $defaultMaxRedirects ?? $maxRedirects;
+
+            if ($statusCode < 300 || 400 <= $statusCode || 0 >= $maxRedirects || null === $url = $context->getInfo('redirect_url')) {
                 $context->passthru();
 
                 yield $chunk;

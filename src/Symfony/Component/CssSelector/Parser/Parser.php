@@ -27,7 +27,11 @@ use Symfony\Component\CssSelector\Parser\Tokenizer\Tokenizer;
  */
 class Parser implements ParserInterface
 {
+    // PHP frees nested nodes recursively, so a selector with too many parts can overflow the C stack
+    private const MAX_PARTS = 512;
+
     private Tokenizer $tokenizer;
+    private int $parts = 0;
 
     public function __construct(?Tokenizer $tokenizer = null)
     {
@@ -93,6 +97,7 @@ class Parser implements ParserInterface
         $selectors = [];
 
         while (true) {
+            $this->parts = 0;
             $selectors[] = $this->parserSelectorNode($stream);
 
             if ($stream->getPeek()->isDelimiter([','])) {
@@ -129,6 +134,7 @@ class Parser implements ParserInterface
                 $combinator = ' ';
             }
 
+            $this->countPart();
             [$nextSelector, $pseudoElement] = $this->parseSimpleSelector($stream);
             $result = new Node\CombinedSelectorNode($result, $combinator, $nextSelector);
         }
@@ -162,6 +168,8 @@ class Parser implements ParserInterface
             if (null !== $pseudoElement) {
                 throw SyntaxErrorException::pseudoElementFound($pseudoElement, 'not at the end of a selector');
             }
+
+            $this->countPart();
 
             if ($peek->isHash()) {
                 $result = new Node\HashNode($result, $stream->getNext()->getValue());
@@ -271,6 +279,8 @@ class Parser implements ParserInterface
         $peek = $stream->getPeek();
 
         if ($peek->isIdentifier() || $peek->isDelimiter(['*'])) {
+            $this->countPart();
+
             if ($peek->isIdentifier()) {
                 $namespace = $stream->getNext()->getValue();
             } else {
@@ -355,5 +365,12 @@ class Parser implements ParserInterface
         }
 
         return new Node\AttributeNode($selector, $namespace, $attribute, $operator, $value->getValue());
+    }
+
+    private function countPart(): void
+    {
+        if (++$this->parts > self::MAX_PARTS) {
+            throw new SyntaxErrorException(\sprintf('CSS selectors cannot have more than %d simple selectors and combinators.', self::MAX_PARTS));
+        }
     }
 }

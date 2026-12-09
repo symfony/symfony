@@ -47,6 +47,7 @@ class LessThanValidatorTest extends AbstractComparisonValidatorTestCase
             [new \DateTime('2000-01-01 UTC'), '2010-01-01 UTC'],
             [new ComparisonTest_Class(4), new ComparisonTest_Class(5)],
             ['22', '333'],
+            [10, '15'],
             [null, 1],
         ];
     }
@@ -72,6 +73,9 @@ class LessThanValidatorTest extends AbstractComparisonValidatorTestCase
             [new ComparisonTest_Class(5), '5', new ComparisonTest_Class(5), '5', __NAMESPACE__.'\ComparisonTest_Class'],
             [new ComparisonTest_Class(6), '6', new ComparisonTest_Class(5), '5', __NAMESPACE__.'\ComparisonTest_Class'],
             ['333', '"333"', '22', '"22"', 'string'],
+            [99999, '99999', 'abc', '"abc"', 'string'],
+            [new \DateTime('2000-01-01'), self::normalizeIcuSpaces("Jan 1, 2000, 12:00\u{202F}AM"), 5, '5', 'int'],
+            [0, '0', new \DateTime('2000-01-01'), self::normalizeIcuSpaces("Jan 1, 2000, 12:00\u{202F}AM"), 'DateTime'],
         ];
     }
 

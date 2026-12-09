@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add support for the `follow_cross_origin_redirects` option
+
 8.2
 ---
 

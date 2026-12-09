@@ -60,7 +60,7 @@ final class DnsResolvingHttpClient implements HttpClientInterface, ShutdownInter
         [$url, $options] = self::prepareRequest($method, $url, $options, $this->defaultOptions, true);
 
         // Pass only the options given to this decorator and the ones it needs, so that the decorated client applies its default options to the others
-        $options = array_intersect_key($options, $givenOptions + $this->configuredOptions + ['headers' => true, 'normalized_headers' => true, 'body' => true, 'resolve' => true, 'max_redirects' => true]);
+        $options = array_intersect_key($options, $givenOptions + $this->configuredOptions + ['headers' => true, 'normalized_headers' => true, 'body' => true, 'resolve' => true, 'max_redirects' => true, 'follow_cross_origin_redirects' => true]);
 
         // Credentials removed by the request must not be added back by the decorated client
         foreach (['auth_basic', 'auth_bearer'] as $name) {

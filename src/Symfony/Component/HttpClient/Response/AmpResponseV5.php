@@ -437,6 +437,12 @@ final class AmpResponseV5 implements ResponseInterface, StreamableInterface
                 }
             }
 
+            foreach (['authorization', 'cookie', 'range', 'proxy-authorization'] as $k) {
+                if ($pushedRequest->getHeaderArray($k) !== $request->getHeaderArray($k)) {
+                    continue 2;
+                }
+            }
+
             /** @var DeferredFuture $pushDeferred */
             $id = $cancellation->subscribe(static fn ($e) => $pushDeferred->error($e));
 
@@ -445,12 +451,6 @@ final class AmpResponseV5 implements ResponseInterface, StreamableInterface
                 $response = $pushedResponse->await($cancellation);
             } finally {
                 $cancellation->unsubscribe($id);
-            }
-
-            foreach (['authorization', 'cookie', 'range', 'proxy-authorization'] as $k) {
-                if ($response->getHeaderArray($k) !== $request->getHeaderArray($k)) {
-                    continue 2;
-                }
             }
 
             foreach ($response->getHeaderArray('vary') as $vary) {

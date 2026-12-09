@@ -457,6 +457,7 @@ class DotenvTest extends TestCase
             $this->assertSame('a-process', $_ENV['DOTENV_HTTP_REF']);
             $this->assertSame('request header', $_SERVER['HTTP_DOTENV_A']);
             $this->assertSame('HTTP_DOTENV_A,DOTENV_HTTP_REF', $_ENV['SYMFONY_DOTENV_VARS']);
+            $this->assertContains('HTTP_DOTENV_A', Dotenv::getCheckedVars());
         } finally {
             putenv('HTTP_DOTENV_B');
             unset($_ENV['HTTP_DOTENV_A'], $_SERVER['HTTP_DOTENV_A'], $_ENV['HTTP_DOTENV_B'], $_SERVER['HTTP_DOTENV_B']);

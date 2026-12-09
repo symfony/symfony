@@ -20,6 +20,7 @@ use Symfony\Component\DependencyInjection\EnvVarProcessor;
 use Symfony\Component\DependencyInjection\Exception\EnvNotFoundException;
 use Symfony\Component\DependencyInjection\Exception\ParameterCircularReferenceException;
 use Symfony\Component\DependencyInjection\Exception\RuntimeException;
+use Symfony\Component\Dotenv\Dotenv;
 
 class EnvVarProcessorTest extends TestCase
 {
@@ -731,6 +732,10 @@ CSV;
      */
     public function testGetEnvIgnoresRequestHeaders(string $expected, ?string $processValue, ?string $dotenvValue, bool $withLoader)
     {
+        if (null !== $dotenvValue && !class_exists(Dotenv::class)) {
+            $this->markTestSkipped('This test requires symfony/dotenv.');
+        }
+
         $dotenvVars = [$_SERVER['SYMFONY_DOTENV_VARS'] ?? null, $_ENV['SYMFONY_DOTENV_VARS'] ?? null];
         unset($_SERVER['SYMFONY_DOTENV_VARS'], $_ENV['SYMFONY_DOTENV_VARS']);
 
@@ -741,8 +746,8 @@ CSV;
             putenv('HTTP_SF_TEST_FOO='.$processValue);
         }
         if (null !== $dotenvValue) {
-            $_ENV['HTTP_SF_TEST_FOO'] = $dotenvValue;
             $_SERVER['SYMFONY_DOTENV_VARS'] = $_ENV['SYMFONY_DOTENV_VARS'] = 'APP_ENV,HTTP_SF_TEST_FOO';
+            (new Dotenv())->populate(['HTTP_SF_TEST_FOO' => $dotenvValue]);
         }
 
         $container = new ContainerBuilder();
@@ -780,6 +785,55 @@ CSV;
         yield 'loaded by Dotenv' => ['dotenv', 'process', 'dotenv', true];
         yield 'env loader' => ['loader', null, null, true];
         yield 'env() parameter' => ['parameter', null, null, false];
+    }
+
+    public function testGetEnvIgnoresRequestHeadersListedByTheEnvWithoutDotenv()
+    {
+        $dotenvVars = [$_SERVER['SYMFONY_DOTENV_VARS'] ?? null, $_ENV['SYMFONY_DOTENV_VARS'] ?? null];
+
+        // SYMFONY_DOTENV_VARS can come from the env of the process when Dotenv doesn't run
+        $_SERVER['SYMFONY_DOTENV_VARS'] = $_ENV['SYMFONY_DOTENV_VARS'] = 'APP_ENV,HTTP_SF_TEST_LISTED';
+        $_SERVER['HTTP_SF_TEST_LISTED'] = $_ENV['HTTP_SF_TEST_LISTED'] = 'request header';
+
+        $container = new ContainerBuilder();
+        $container->setParameter('env(HTTP_SF_TEST_LISTED)', 'parameter');
+        $container->compile();
+
+        try {
+            $result = (new EnvVarProcessor($container))->getEnv('string', 'HTTP_SF_TEST_LISTED', function () {
+                $this->fail('Should not be called');
+            });
+        } finally {
+            unset($_SERVER['HTTP_SF_TEST_LISTED'], $_ENV['HTTP_SF_TEST_LISTED'], $_SERVER['SYMFONY_DOTENV_VARS'], $_ENV['SYMFONY_DOTENV_VARS']);
+            if (null !== $dotenvVars[0]) {
+                $_SERVER['SYMFONY_DOTENV_VARS'] = $dotenvVars[0];
+            }
+            if (null !== $dotenvVars[1]) {
+                $_ENV['SYMFONY_DOTENV_VARS'] = $dotenvVars[1];
+            }
+        }
+
+        $this->assertSame('parameter', $result);
+    }
+
+    /**
+     * @runInSeparateProcess
+     *
+     * @preserveGlobalState disabled
+     */
+    public function testGetEnvReadsListedHttpVarsWithOlderDotenv()
+    {
+        // older versions of Dotenv don't have getCheckedVars()
+        eval('namespace Symfony\\Component\\Dotenv; final class Dotenv {}');
+
+        $_SERVER['SYMFONY_DOTENV_VARS'] = $_ENV['SYMFONY_DOTENV_VARS'] = 'APP_ENV,HTTP_SF_TEST_OLD';
+        $_ENV['HTTP_SF_TEST_OLD'] = 'dotenv';
+
+        $result = (new EnvVarProcessor(new Container()))->getEnv('string', 'HTTP_SF_TEST_OLD', function () {
+            $this->fail('Should not be called');
+        });
+
+        $this->assertSame('dotenv', $result);
     }
 
     public function testGetEnvInvalidPrefixWithDefault()

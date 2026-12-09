@@ -231,6 +231,16 @@ final class Dotenv
     }
 
     /**
+     * Returns the names of the vars whose value in $_ENV doesn't come from a request header.
+     *
+     * @return list<string>
+     */
+    public static function getCheckedVars(): array
+    {
+        return array_keys(self::$checkedVars);
+    }
+
+    /**
      * Parses the contents of an .env file.
      *
      * @param string $data The data to be parsed

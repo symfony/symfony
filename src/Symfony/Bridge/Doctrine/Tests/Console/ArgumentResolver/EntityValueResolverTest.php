@@ -325,6 +325,34 @@ class EntityValueResolverTest extends TestCase
         $this->assertSame([$expectedResult], iterator_to_array($resolver->resolve('entity', $input, $member)));
     }
 
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testArrayArgumentSkipsTheIdentifierLookup(bool $asOption)
+    {
+        $manager = $this->createMock(ObjectManager::class);
+        $manager->expects($this->never())->method('getRepository');
+        $registry = $this->createRegistry($manager);
+        $resolver = new EntityValueResolver($registry);
+
+        if ($asOption) {
+            $input = new ArrayInput(['--id' => 7], new InputDefinition([
+                new InputOption('id', null, InputOption::VALUE_REQUIRED),
+                new InputOption('posts', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY),
+            ]));
+        } else {
+            $input = new ArrayInput(['id' => 7], new InputDefinition([
+                new InputArgument('id'),
+                new InputArgument('posts', InputArgument::IS_ARRAY),
+            ]));
+        }
+
+        $member = $this->createMember('posts', 'array', new MapEntity(class: \stdClass::class, id: 'id'), asOption: $asOption);
+
+        $this->expectException(NearMissValueResolverException::class);
+
+        iterator_to_array($resolver->resolve('posts', $input, $member));
+    }
+
     public function testResolveWithClosure()
     {
         $manager = $this->createMock(ObjectManager::class);

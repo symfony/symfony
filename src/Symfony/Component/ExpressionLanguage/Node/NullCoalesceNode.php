@@ -58,8 +58,8 @@ class NullCoalesceNode extends Node
 
         $node->attributes['is_null_coalesce'] = true;
 
-        foreach ($node->nodes as $node) {
-            $this->addNullCoalesceAttributeToGetAttrNodes($node);
+        if (GetAttrNode::METHOD_CALL !== $node->attributes['type']) {
+            $this->addNullCoalesceAttributeToGetAttrNodes($node->nodes['node']);
         }
     }
 }

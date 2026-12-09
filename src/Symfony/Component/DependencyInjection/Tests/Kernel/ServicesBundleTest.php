@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\DependencyInjection\Tests\Kernel;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Compiler\JsonSchemaConfigDumpPass;
 use Symfony\Component\DependencyInjection\Compiler\PhpConfigReferenceDumpPass;
@@ -47,8 +48,12 @@ class ServicesBundleTest extends TestCase
         }
     }
 
-    public function testConfigReferenceAndSchemaAreDumpedInDebug()
+    #[TestWith(['config/services.yaml'])]
+    #[TestWith(['config/packages/example.yaml'])]
+    public function testConfigReferenceAndSchemaAreDumpedInDebug(string $yamlFile)
     {
+        new Filesystem()->dumpFile($this->projectDir.'/'.$yamlFile, "services: {}\n");
+
         $kernel = new ServicesBundleTestKernel('test', true, $this->projectDir);
         $kernel->boot();
 
@@ -59,6 +64,7 @@ class ServicesBundleTest extends TestCase
 
     public function testConfigReferenceAndSchemaAreDumpedWhenTheProjectDirContainsPercentSigns()
     {
+        file_put_contents($this->projectDir.'/config/services.yaml', "services: {}\n");
         new Filesystem()->rename($this->projectDir, $projectDir = $this->projectDir.'_%2Fpercent%2F', true);
         $this->projectDir = $projectDir;
 
@@ -69,8 +75,41 @@ class ServicesBundleTest extends TestCase
         $this->assertFileExists($projectDir.'/config/schema.json');
     }
 
+    public function testSchemaIsDumpedForYamlConfigImportedFromOutsideTheConfigDir()
+    {
+        $fs = new Filesystem();
+        $fs->dumpFile($this->projectDir.'/etc/services.yaml', "services: {}\n");
+        $fs->dumpFile($this->projectDir.'/config/services.php', <<<'PHP'
+            <?php
+
+            namespace Symfony\Component\DependencyInjection\Loader\Configurator;
+
+            return static function (ContainerConfigurator $container) {
+                $container->import('../etc/services.yaml');
+            };
+            PHP);
+
+        $kernel = new ServicesBundleTestKernel('test', true, $this->projectDir);
+        $kernel->boot();
+
+        $this->assertFileExists($this->projectDir.'/config/schema.json');
+    }
+
+    public function testOnlyConfigReferenceIsDumpedWithoutYamlConfig()
+    {
+        new Filesystem()->dumpFile($this->projectDir.'/config/routes.yaml', "home:\n    path: /\n");
+
+        $kernel = new ServicesBundleTestKernel('test', true, $this->projectDir);
+        $kernel->boot();
+
+        $this->assertFileExists($this->projectDir.'/config/reference.php');
+        $this->assertFileDoesNotExist($this->projectDir.'/config/schema.json');
+    }
+
     public function testConfigReferenceAndSchemaAreNotDumpedWithoutDebug()
     {
+        file_put_contents($this->projectDir.'/config/services.yaml', "services: {}\n");
+
         $kernel = new ServicesBundleTestKernel('test', false, $this->projectDir);
         $kernel->boot();
 

@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
 use Symfony\Component\Config\Definition\Dumper\JsonSchemaDumper;
+use Symfony\Component\Config\Resource\FileResource;
 use Symfony\Component\DependencyInjection\Compiler\ExtensionConfigTrees;
 use Symfony\Component\DependencyInjection\Compiler\JsonSchemaConfigDumpPass;
 use Symfony\Component\DependencyInjection\Compiler\PhpConfigReferenceDumpPass;
@@ -47,6 +48,7 @@ class ExtensionConfigTreesTest extends TestCase
     public function testDumpPassesBuildEachTreeOnce()
     {
         $container = new ContainerBuilder();
+        $container->addResource($this->createYamlResource());
         $container->setParameter('.container.known_envs', ['dev']);
         $container->registerExtension(new CountingExtension());
         $configTrees = new ExtensionConfigTrees([]);
@@ -64,6 +66,7 @@ class ExtensionConfigTreesTest extends TestCase
     public function testTreesAreReleasedOnceBothDumpPassesRan()
     {
         $container = new ContainerBuilder();
+        $container->addResource($this->createYamlResource());
         $container->setParameter('kernel.debug', true);
         $container->setParameter('.kernel.config_dir', $this->tempDir);
         $container->setParameter('.kernel.bundles_definition', []);
@@ -85,6 +88,13 @@ class ExtensionConfigTreesTest extends TestCase
         $releasePass->process($container);
         gc_collect_cycles();
         $this->assertNull(CountingConfiguration::$tree->get());
+    }
+
+    private function createYamlResource(): FileResource
+    {
+        touch($this->tempDir.'/config.yaml');
+
+        return new FileResource($this->tempDir.'/config.yaml');
     }
 }
 

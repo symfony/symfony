@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Only generate `config/schema.json` when the container loads YAML configuration files
  * Suggest matching services when a service subscriber requests a type without an alias
 
 8.2

@@ -435,7 +435,9 @@ final class Dotenv
                 // Mark escaped $ (\$) as \x00 so it's treated as literal
                 $v .= $this->protectEscapedDollars($value);
             } else {
-                $value = '';
+                $length = strcspn($this->data, "\n\"'\\\$ \t#", $this->cursor);
+                $value = $length ? substr($this->data, $this->cursor, $length) : '';
+                $this->cursor += $length;
                 $prevChr = $this->data[$this->cursor - 1];
                 while ($this->cursor < $this->end && !\in_array($this->data[$this->cursor], ["\n", '"', "'"], true) && !((' ' === $prevChr || "\t" === $prevChr) && '#' === $this->data[$this->cursor])) {
                     if ('\\' === $this->data[$this->cursor] && isset($this->data[$this->cursor + 1]) && ('"' === $this->data[$this->cursor + 1] || "'" === $this->data[$this->cursor + 1])) {

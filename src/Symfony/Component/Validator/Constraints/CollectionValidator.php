@@ -45,6 +45,7 @@ class CollectionValidator extends ConstraintValidator
         // remove the initialize() method and pass the context as last argument
         // to validate() instead.
         $context = $this->context;
+        $validator = null;
 
         foreach ($constraint->fields as $field => $fieldConstraint) {
             $existsInArray = \is_array($value) && \array_key_exists($field, $value);
@@ -52,10 +53,8 @@ class CollectionValidator extends ConstraintValidator
 
             if ($existsInArray || $existsInArrayAccess) {
                 if (\count($fieldConstraint->constraints) > 0) {
-                    $context->getValidator()
-                        ->inContext($context)
-                        ->atPath('['.$field.']')
-                        ->validate($value[$field], $fieldConstraint->constraints);
+                    $validator ??= $context->getValidator()->inContext($context);
+                    $validator->atPath('['.$field.']')->validate($value[$field], $fieldConstraint->constraints);
                 }
             } elseif (!$fieldConstraint instanceof Optional && !$constraint->allowMissingFields) {
                 $context->buildViolation($constraint->missingFieldsMessage)

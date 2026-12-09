@@ -17,6 +17,7 @@ use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Promise\RejectionException;
 use GuzzleHttp\Psr7\Request;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Symfony\Component\HttpClient\DecoratorTrait;
@@ -149,6 +150,20 @@ class GuzzleHttpHandlerTest extends TestCase
         $options = $buildOptions->invoke($handler, new Request('GET', 'https://example.com/'), ['auth' => ['user', 'pass', 'ntlm']]);
 
         $this->assertSame(['user', 'pass'], $options['auth_ntlm']);
+    }
+
+    #[TestWith([['user', 'pass', 'digest']])]
+    #[TestWith([['user', 'pass', 'negotiate']])]
+    #[TestWith([false])]
+    #[TestWith([[]])]
+    #[TestWith(['oauth'])]
+    public function testAuthThatCannotBeMappedSendsNoCredentials(mixed $auth)
+    {
+        [$handler, $spy] = $this->makeHandler();
+
+        $handler(new Request('GET', 'https://example.com/'), ['auth' => $auth])->wait();
+
+        $this->assertArrayNotHasKey('authorization', $spy->options['normalized_headers']);
     }
 
     public function testVerifyFalseMapsToVerifyPeerAndHost()

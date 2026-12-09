@@ -116,7 +116,7 @@ class BinaryNodeTest extends AbstractNodeTestCase
 
             ['range(1, 3)', new BinaryNode('..', new ConstantNode(1), new ConstantNode(3))],
 
-            ['(static function ($regexp, $str) { set_error_handler(function ($t, $m) use ($regexp, $str) { throw new \Symfony\Component\ExpressionLanguage\SyntaxError(sprintf(\'Regexp "%s" passed to "matches" is not valid\', $regexp).substr($m, 12)); }); try { return preg_match($regexp, (string) $str); } finally { restore_error_handler(); } })("/^[a-z]+\$/", "abc")', new BinaryNode('matches', new ConstantNode('abc'), new ConstantNode('/^[a-z]+$/'))],
+            ['(static function ($regexp, $str) { set_error_handler(function ($t, $m) use ($regexp, $str) { throw new \Symfony\Component\ExpressionLanguage\SyntaxError(sprintf(\'Regexp "%s" passed to "matches" is not valid\', $regexp).substr($m, 12)); }); try { if (false === $match = preg_match($regexp, (string) $str)) { throw new \RuntimeException(sprintf(\'Regexp "%s" passed to "matches" failed: %s.\', $regexp, preg_last_error_msg())); } return $match; } finally { restore_error_handler(); } })("/^[a-z]+\$/", "abc")', new BinaryNode('matches', new ConstantNode('abc'), new ConstantNode('/^[a-z]+$/'))],
         ];
     }
 
@@ -206,6 +206,50 @@ class BinaryNodeTest extends AbstractNodeTestCase
         $compiler = new Compiler([]);
         $node->compile($compiler);
         eval('$regexp = "this is not a regexp"; '.$compiler->getSource().';');
+    }
+
+    /**
+     * @dataProvider providePcreErrors
+     */
+    public function testEvaluateMatchesWhenPcreFails(string $regexp, string $str, string $backtrackLimit, string $message)
+    {
+        $node = new BinaryNode('matches', new NameNode('str'), new ConstantNode($regexp));
+        $backtrackLimit = ini_set('pcre.backtrack_limit', $backtrackLimit);
+
+        try {
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessage($message);
+
+            $node->evaluate([], ['str' => $str]);
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+        }
+    }
+
+    /**
+     * @dataProvider providePcreErrors
+     */
+    public function testCompileMatchesWhenPcreFails(string $regexp, string $str, string $backtrackLimit, string $message)
+    {
+        $node = new BinaryNode('matches', new NameNode('str'), new ConstantNode($regexp));
+        $compiler = new Compiler([]);
+        $node->compile($compiler);
+        $backtrackLimit = ini_set('pcre.backtrack_limit', $backtrackLimit);
+
+        try {
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessage($message);
+
+            eval('return '.$compiler->getSource().';');
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+        }
+    }
+
+    public static function providePcreErrors(): iterable
+    {
+        yield 'invalid UTF-8' => ['/[<>]/u', "<script>\xFF", '1000000', 'Regexp "/[<>]/u" passed to "matches" failed: Malformed UTF-8 characters, possibly incorrectly encoded.'];
+        yield 'backtrack limit' => ['/^(\w+ ?)*<script/', str_repeat('a ', 100).'<script>', '100', 'Regexp "/^(\w+ ?)*<script/" passed to "matches" failed: Backtrack limit exhausted.'];
     }
 
     public function testDivisionByZero()

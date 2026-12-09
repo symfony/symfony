@@ -192,6 +192,7 @@ return static function (ContainerConfigurator $container) {
                 service('security.logout_url_generator'),
             ])
             ->tag('kernel.event_subscriber')
+            ->tag('kernel.reset', ['method' => 'reset'])
         ->alias(Firewall::class, 'security.firewall')
 
         ->set('security.firewall.map', FirewallMap::class)

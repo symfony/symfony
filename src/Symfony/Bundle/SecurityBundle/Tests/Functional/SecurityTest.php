@@ -28,6 +28,7 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Authorization\AuthorizationChecker;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Core\User\InMemoryUser;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
@@ -246,6 +247,33 @@ class SecurityTest extends AbstractWebTestCase
 
         $client->request('GET', '/profile');
         $this->assertCount(1, $client->getProfile()->getCollector('security')->getAccessDecisionLog());
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testFirewallOfAnUnfinishedRequestDoesNotHandleTheExceptionsOfLaterRequests(bool $debug)
+    {
+        $client = $this->createClient(['test_case' => 'StandardFormLogin', 'root_config' => 'base_config.yml', 'debug' => $debug]);
+        $client->disableReboot();
+        $eventDispatcher = static::getContainer()->get(EventDispatcherInterface::class);
+
+        // the error page fails too, so the exception leaves the kernel before kernel.finish_request
+        $fail = static fn () => throw new \RuntimeException('Failing request.');
+        $eventDispatcher->addListener(KernelEvents::REQUEST, $fail);
+        try {
+            $client->request('GET', '/secure-but-not-covered-by-access-control');
+            $this->fail('The exception should leave the kernel.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Failing request.', $e->getMessage());
+        } finally {
+            $eventDispatcher->removeListener(KernelEvents::REQUEST, $fail);
+        }
+
+        // /login is behind no firewall
+        $eventDispatcher->addListener(KernelEvents::REQUEST, static fn (RequestEvent $event) => $event->isMainRequest() ? throw new AccessDeniedException() : null);
+        $client->request('GET', '/login');
+
+        $this->assertSame(403, $client->getResponse()->getStatusCode());
     }
 }
 

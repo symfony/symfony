@@ -20,6 +20,66 @@ class DateIntervalTypeTest extends BaseTypeTestCase
 {
     public const TESTED_TYPE = DateIntervalType::class;
 
+    #[DataProvider('provideSingleTextPatterns')]
+    public function testSingleTextPattern(array $options, string $pattern, string $valid, string $invalid)
+    {
+        $form = $this->factory->create(static::TESTED_TYPE, null, ['widget' => 'single_text'] + $options);
+
+        $this->assertSame($pattern, $form->createView()->vars['attr']['pattern']);
+        $this->assertMatchesRegularExpression('/^'.$pattern.'$/D', $valid);
+        $this->assertDoesNotMatchRegularExpression('/^'.$pattern.'$/D', $invalid);
+        $form->submit($valid);
+        $this->assertTrue($form->isSynchronized());
+    }
+
+    public static function provideSingleTextPatterns(): iterable
+    {
+        yield 'default' => [[], 'P[0-9]+Y[0-9]+M[0-9]+D', 'P1Y2M3D', 'P1Y3D'];
+        yield 'weeks' => [
+            ['with_years' => false, 'with_months' => false, 'with_days' => false, 'with_weeks' => true],
+            'P[0-9]+W',
+            'P02W',
+            'P14D',
+        ];
+        yield 'time only' => [
+            ['with_years' => false, 'with_months' => false, 'with_days' => false, 'with_hours' => true, 'with_minutes' => true, 'with_seconds' => true],
+            'PT[0-9]+H[0-9]+M[0-9]+S',
+            'PT2H0M5S',
+            'P2H0M5S',
+        ];
+        yield 'date and time' => [
+            ['with_years' => false, 'with_months' => false, 'with_minutes' => true],
+            'P[0-9]+DT[0-9]+M',
+            'P3DT5M',
+            'P3D5M',
+        ];
+    }
+
+    #[DataProvider('provideCustomPatterns')]
+    public function testSingleTextPreservesCustomPattern(string|bool|null $pattern)
+    {
+        $form = $this->factory->create(static::TESTED_TYPE, null, [
+            'widget' => 'single_text',
+            'attr' => ['pattern' => $pattern],
+        ]);
+
+        $this->assertSame($pattern, $form->createView()->vars['attr']['pattern']);
+    }
+
+    public static function provideCustomPatterns(): iterable
+    {
+        yield ['P.*'];
+        yield [false];
+        yield [null];
+    }
+
+    public function testCompoundWidgetHasNoPattern()
+    {
+        $form = $this->factory->create(static::TESTED_TYPE);
+
+        $this->assertArrayNotHasKey('pattern', $form->createView()->vars['attr']);
+    }
+
     public function testSubmitDateInterval()
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, ['input' => 'dateinterval']);

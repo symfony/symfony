@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add an HTML `pattern` attribute to the `single_text` widget of `DateIntervalType`
  * Allow closures in the options of the `#[AsFormType]` and `#[FormField]` attributes
  * Add `type_extensions` to the data returned by `FormDataExtractor::extractConfiguration()`
 

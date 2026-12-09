@@ -49,6 +49,14 @@ class QtFileLoader implements LoaderInterface
         libxml_clear_errors();
 
         $xpath = new \DOMXPath($dom);
+
+        // Qt writes control characters as <byte value="xN"/> because XML 1.0 does not allow them
+        foreach ($xpath->query('//TS//byte[@value]') as $byte) {
+            $value = $byte->getAttribute('value');
+            $char = mb_chr(str_starts_with($value, 'x') ? \intval(substr($value, 1), 16) : (int) $value, 'UTF-8');
+            $byte->parentNode->replaceChild($dom->createTextNode((string) $char), $byte);
+        }
+
         $contexts = [];
         foreach ($xpath->query('//TS/context/name') as $name) {
             if ($name->textContent === $domain) {

@@ -17,6 +17,16 @@ use Symfony\Component\Translation\MessageCatalogue;
 
 class QtFileDumperTest extends TestCase
 {
+    public function testFormatCatalogueWithControlCharacters()
+    {
+        $catalogue = new MessageCatalogue('en', ['messages' => ["a\x01b" => "c\x1fd\re\tf"]]);
+
+        $xml = (new QtFileDumper())->formatCatalogue($catalogue, 'messages');
+
+        $this->assertStringContainsString('<source>a<byte value="x1"/>b</source>', $xml);
+        $this->assertStringContainsString("<translation>c<byte value=\"x1f\"/>d&#13;e\tf</translation>", $xml);
+    }
+
     public function testFormatCatalogue()
     {
         $catalogue = new MessageCatalogue('en');

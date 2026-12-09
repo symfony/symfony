@@ -108,6 +108,31 @@ class QtFileLoaderTest extends TestCase
         }
     }
 
+    public function testLoadByteElements()
+    {
+        $resource = tempnam(sys_get_temp_dir(), 'translation');
+
+        try {
+            file_put_contents($resource, <<<'TS'
+                <?xml version="1.0" encoding="utf-8"?>
+                <TS version="2.1">
+                  <context>
+                    <name>messages</name>
+                    <message>
+                      <source>a<byte value="xd"/>b</source>
+                      <translation>c<byte value="x1f"/>d<byte value="9"/></translation>
+                    </message>
+                  </context>
+                </TS>
+                TS
+            );
+
+            $this->assertSame(["a\rb" => "c\x1fd\t"], (new QtFileLoader())->load($resource, 'en')->all('messages'));
+        } finally {
+            unlink($resource);
+        }
+    }
+
     public function testLoadNonExistingResource()
     {
         $this->expectException(NotFoundResourceException::class);

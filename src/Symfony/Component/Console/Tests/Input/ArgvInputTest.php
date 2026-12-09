@@ -534,6 +534,7 @@ class ArgvInputTest extends TestCase
             [['app/console', 'foo:bar', '--env=dev', '', '--en=1'], ['--en'], 'default', false, '1'],
             [['app/console', 'foo:bar', '--env', 'val'], '--env', 'default', false, 'val'],
             [['app/console', 'foo:bar', '--env', 'val', '--dummy'], '--env', 'default', false, 'val'],
+            [['app/console', 'foo:bar', '--env'], '--env', 'default', false, null],
             [['app/console', 'foo:bar', '--', '--env=dev'], '--env', 'default', false, 'dev'],
             [['app/console', 'foo:bar', '--', '--env=dev'], '--env', 'default', true, 'default'],
         ];

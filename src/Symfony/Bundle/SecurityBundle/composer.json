@@ -40,7 +40,7 @@
         "symfony/dom-crawler": "^6.4|^7.0|^8.0",
         "symfony/expression-language": "^6.4|^7.0|^8.0",
         "symfony/form": "^6.4|^7.0|^8.0",
-        "symfony/framework-bundle": "^6.4.13|^7.1.6|^8.0",
+        "symfony/framework-bundle": "^6.4.49|^7.4.22|^8.1.10",
         "symfony/http-client": "^6.4|^7.0|^8.0",
         "symfony/ldap": "^6.4|^7.0|^8.0",
         "symfony/lock": "^6.4|^7.0|^8.0",

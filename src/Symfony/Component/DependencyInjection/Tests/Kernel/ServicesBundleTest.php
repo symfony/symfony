@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\DependencyInjection\Tests\Kernel;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Compiler\JsonSchemaConfigDumpPass;
 use Symfony\Component\DependencyInjection\Compiler\PhpConfigReferenceDumpPass;
@@ -47,8 +48,13 @@ class ServicesBundleTest extends TestCase
         }
     }
 
-    public function testConfigReferenceAndSchemaAreDumpedInDebug()
+    #[TestWith(['services.yaml'])]
+    #[TestWith(['packages/prod/example.yml'])]
+    public function testConfigReferenceAndSchemaAreDumpedInDebug(string $yamlFile)
     {
+        $path = $this->projectDir.'/config/'.$yamlFile;
+        (new Filesystem())->dumpFile($path, "services: {}\n");
+
         $kernel = new ServicesBundleTestKernel('test', true, $this->projectDir);
         $kernel->boot();
 
@@ -57,8 +63,19 @@ class ServicesBundleTest extends TestCase
         $this->assertFileExists($this->projectDir.'/config/schema.json');
     }
 
+    public function testOnlyConfigReferenceIsDumpedWithoutYamlConfig()
+    {
+        $kernel = new ServicesBundleTestKernel('test', true, $this->projectDir);
+        $kernel->boot();
+
+        $this->assertFileExists($this->projectDir.'/config/reference.php');
+        $this->assertFileDoesNotExist($this->projectDir.'/config/schema.json');
+    }
+
     public function testConfigReferenceAndSchemaAreNotDumpedWithoutDebug()
     {
+        file_put_contents($this->projectDir.'/config/services.yaml', "services: {}\n");
+
         $kernel = new ServicesBundleTestKernel('test', false, $this->projectDir);
         $kernel->boot();
 

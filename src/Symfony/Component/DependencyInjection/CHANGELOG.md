@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Only generate `config/schema.json` when YAML files are present in the configuration directory
  * Suggest matching services when a service subscriber requests a type without an alias
 
 8.2

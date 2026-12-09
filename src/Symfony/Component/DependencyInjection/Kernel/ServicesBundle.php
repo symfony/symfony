@@ -76,8 +76,18 @@ class ServicesBundle extends AbstractBundle
 
         if ($container->hasParameter('kernel.debug') && $container->getParameter('kernel.debug') && $container->hasParameter('.kernel.config_dir') && $container->hasParameter('.kernel.bundles_definition')) {
             $configTrees = new ExtensionConfigTrees($container->getParameter('.kernel.bundles_definition'));
-            $container->addCompilerPass(new PhpConfigReferenceDumpPass($container->getParameter('.kernel.config_dir').'/reference.php', $configTrees));
-            $container->addCompilerPass(new JsonSchemaConfigDumpPass($container->getParameter('.kernel.config_dir').'/schema.json', $configTrees));
+            $configDir = $container->getParameter('.kernel.config_dir');
+            $container->addCompilerPass(new PhpConfigReferenceDumpPass($configDir.'/reference.php', $configTrees));
+
+            if ($container->fileExists($configDir, '/\.ya?ml$/D') && is_dir($configDir)) {
+                foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($configDir, \FilesystemIterator::SKIP_DOTS)) as $file) {
+                    if ($file->isFile() && \in_array($file->getExtension(), ['yaml', 'yml'], true)) {
+                        $container->addCompilerPass(new JsonSchemaConfigDumpPass($configDir.'/schema.json', $configTrees));
+                        break;
+                    }
+                }
+            }
+
             // releases the trees once both passes used them
             $container->addCompilerPass($configTrees);
         }

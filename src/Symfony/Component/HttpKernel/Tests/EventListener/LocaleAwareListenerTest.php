@@ -359,6 +359,8 @@ class LocaleAwareListenerTest extends TestCase
 
     public function testStoredLocalesOfAnUnfinishedSubRequestAreNotRestoredForAnotherRequest()
     {
+        $this->localeAwareService->expects($this->never())->method('setLocale');
+
         $service = $this->createLocaleAwareService();
         $listener = new LocaleAwareListener(new \ArrayIterator([$service]), $this->requestStack);
         $kernel = $this->createStub(HttpKernelInterface::class);

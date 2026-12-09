@@ -167,8 +167,11 @@ class RangeValidator extends ConstraintValidator
 
     private function isGreaterThan($value, $limit): bool
     {
-        // comparisons with NAN are always false, which would make a NAN limit accept any value
-        if (\is_float($value) && is_nan($value) || \is_float($limit) && is_nan($limit)) {
+        // PHP can't compare these meaningfully: NAN, strings that aren't numbers, and a date with something else
+        if (\is_float($value) && is_nan($value) || \is_float($limit) && is_nan($limit)
+            || \is_string($value) && !is_numeric($value) || \is_string($limit) && !is_numeric($limit)
+            || ($value instanceof \DateTimeInterface) !== ($limit instanceof \DateTimeInterface)
+        ) {
             return true;
         }
 

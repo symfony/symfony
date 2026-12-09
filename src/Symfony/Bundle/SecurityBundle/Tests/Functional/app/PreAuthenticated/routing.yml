@@ -1,0 +1,3 @@
+profile:
+    path: /{firewall}/profile
+    controller: Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\RememberMeBundle\Controller\ProfileController

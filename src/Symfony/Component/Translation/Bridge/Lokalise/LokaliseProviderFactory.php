@@ -12,6 +12,7 @@
 namespace Symfony\Component\Translation\Bridge\Lokalise;
 
 use Psr\Log\LoggerInterface;
+use Symfony\Component\HttpClient\ScopingHttpClient;
 use Symfony\Component\Translation\Exception\UnsupportedSchemeException;
 use Symfony\Component\Translation\Loader\LoaderInterface;
 use Symfony\Component\Translation\Provider\AbstractProviderFactory;
@@ -42,8 +43,7 @@ final class LokaliseProviderFactory extends AbstractProviderFactory
         $endpoint = 'default' === $dsn->getHost() ? self::HOST : $dsn->getHost();
         $endpoint .= $dsn->getPort() ? ':'.$dsn->getPort() : '';
 
-        $client = $this->client->withOptions([
-            'base_uri' => 'https://'.$endpoint.'/api2/projects/'.$this->getUser($dsn).'/',
+        $client = ScopingHttpClient::forBaseUri($this->client, 'https://'.$endpoint.'/api2/projects/'.$this->getUser($dsn).'/', [
             'headers' => [
                 'X-Api-Token' => $this->getPassword($dsn),
             ],

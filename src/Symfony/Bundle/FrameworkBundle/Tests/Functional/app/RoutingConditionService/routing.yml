@@ -2,3 +2,10 @@ _routingconditionservice_bundle:
     prefix:   /
     resource: "@RoutingConditionServiceBundle/Controller"
     type:     attribute
+
+redirect_to_https:
+    path: /redirect-to-https
+    controller: Symfony\Bundle\FrameworkBundle\Controller\RedirectController::urlRedirectAction
+    defaults:
+        path: /allowed/manually-tagged
+        scheme: https

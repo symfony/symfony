@@ -230,6 +230,12 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\Item
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\SelfSource as RecursionCacheSelfSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\SelfSummaryTarget as RecursionCacheSelfSummaryTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\SelfTarget as RecursionCacheSelfTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\CopiedPropertyTarget as RenamedConstructorArgumentCopiedPropertyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\MappedFromAnotherPropertyTarget as RenamedConstructorArgumentMappedFromAnotherPropertyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\OptionalArgumentsTarget as RenamedConstructorArgumentOptionalArgumentsTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\RequiredArgumentsTarget as RenamedConstructorArgumentRequiredArgumentsTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\Source as RenamedConstructorArgumentSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\SourceWithoutMetadata as RenamedConstructorArgumentSourceWithoutMetadata;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfReferencing\Category;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfReferencing\CategoryDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SelfTypedProperty\ChildSource as SelfTypedPropertyChildSource;
@@ -249,7 +255,11 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ServiceLocator\ConditionCallab
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ServiceLocator\TransformCallable;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\MappedThenRejectedTarget as SkippedPromotedMapMappedThenRejectedTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\MappedThenSkippedTarget as SkippedPromotedMapMappedThenSkippedTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\ReadonlyTarget as SkippedPromotedMapReadonlyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\RejectedThenMappedReadonlyTarget as SkippedPromotedMapRejectedThenMappedReadonlyTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\SkippedTarget as SkippedPromotedMapSkippedTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\SkippedThenMappedReadonlyTarget as SkippedPromotedMapSkippedThenMappedReadonlyTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\SkippedThenSameNameSource as SkippedPromotedMapSkippedThenSameNameSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\Source as SkippedPromotedMapSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\Lead as SourceCarriesMetadataLead;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\LeadDto as SourceCarriesMetadataLeadDto;
@@ -257,6 +267,10 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\TypeDto 
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SubclassTargetWithTransform\ChildTarget as SubclassTargetWithTransformChildTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SubclassTargetWithTransform\ParentTarget as SubclassTargetWithTransformParentTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SubclassTargetWithTransform\Source as SubclassTargetWithTransformSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetClassConstructorArgument\AllowedTarget as TargetClassConstructorArgumentAllowedTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetClassConstructorArgument\GuardedTarget as TargetClassConstructorArgumentGuardedTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetClassConstructorArgument\PerTargetSource as TargetClassConstructorArgumentPerTargetSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetClassConstructorArgument\Source as TargetClassConstructorArgumentSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetInClassMap\OtherView as TargetInClassMapOtherView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetInClassMap\Source as TargetInClassMapSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\TargetInClassMap\Target as TargetInClassMapTarget;
@@ -1672,6 +1686,39 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame('from-customerEmail', $target->email);
     }
 
+    #[DataProvider('providePropertiesWithMappingsAndTheOptionalConstructorArgumentOfTheirName')]
+    public function testPropertyWithMappingsDoesNotProvideTheOptionalConstructorArgumentOfItsName(object $source, string $targetClass)
+    {
+        $mapper = new ObjectMapper();
+
+        $target = $mapper->map($source, $targetClass);
+        $this->assertSame('default', $target->secret);
+    }
+
+    public static function providePropertiesWithMappingsAndTheOptionalConstructorArgumentOfTheirName(): iterable
+    {
+        yield 'source property mapped to another name' => [new RenamedConstructorArgumentSource(), RenamedConstructorArgumentOptionalArgumentsTarget::class];
+        yield 'target property mapped from another name' => [new RenamedConstructorArgumentSourceWithoutMetadata(), RenamedConstructorArgumentMappedFromAnotherPropertyTarget::class];
+    }
+
+    public function testPropertyWithMappingsStillProvidesTheRequiredConstructorArgumentOfItsName()
+    {
+        $mapper = new ObjectMapper();
+
+        $target = $mapper->map(new RenamedConstructorArgumentSource(), RenamedConstructorArgumentRequiredArgumentsTarget::class);
+        $this->assertSame('source', $target->alias);
+        $this->assertSame('source', $target->secret);
+    }
+
+    public function testMappingDeclaredByTheTargetClassDoesNotRemoveTheOptionalConstructorArgumentOfItsSource()
+    {
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [RenamedConstructorArgumentSourceWithoutMetadata::class => [RenamedConstructorArgumentCopiedPropertyTarget::class]]));
+
+        $target = $mapper->map(new RenamedConstructorArgumentSourceWithoutMetadata(), RenamedConstructorArgumentCopiedPropertyTarget::class);
+        $this->assertSame('source', $target->secret);
+        $this->assertSame('source', $target->copy);
+    }
+
     #[DataProvider('provideTargetsWithASkippedSecondMapOfAPromotedProperty')]
     public function testSkippedMapKeepsTheValueOfAnEarlierMapOfAPromotedProperty(string $targetClass)
     {
@@ -1695,6 +1742,22 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame('default', $target->one);
     }
 
+    #[DataProvider('provideSkippedMapsFollowedByAnotherMapOfAReadonlyPromotedProperty')]
+    public function testSkippedMapKeepsTheValueOfALaterMapOfAReadonlyPromotedProperty(object $source, string $targetClass)
+    {
+        $mapper = new ObjectMapper();
+
+        $target = $mapper->map($source, $targetClass);
+        $this->assertSame('one', $target->value);
+    }
+
+    public static function provideSkippedMapsFollowedByAnotherMapOfAReadonlyPromotedProperty(): iterable
+    {
+        yield 'if false' => [new SkippedPromotedMapSource(), SkippedPromotedMapSkippedThenMappedReadonlyTarget::class];
+        yield 'failing condition' => [new SkippedPromotedMapSource(), SkippedPromotedMapRejectedThenMappedReadonlyTarget::class];
+        yield 'same-name property' => [new SkippedPromotedMapSkippedThenSameNameSource(), SkippedPromotedMapReadonlyTarget::class];
+    }
+
     public function testConditionalMappingAppliedToConstructorArguments()
     {
         $mapper = new ObjectMapper();
@@ -1707,6 +1770,20 @@ final class ObjectMapperTest extends TestCase
         $sourceWithValue->name = 'test';
         $targetWithValue = $mapper->map($sourceWithValue);
         $this->assertSame('test', $targetWithValue->name);
+    }
+
+    #[DataProvider('objectMapperProvider')]
+    public function testTargetClassConditionAppliedToConstructorArguments(ObjectMapperInterface $mapper)
+    {
+        $this->assertSame('default', $mapper->map(new TargetClassConstructorArgumentSource(), TargetClassConstructorArgumentGuardedTarget::class)->value);
+        $this->assertSame('source', $mapper->map(new TargetClassConstructorArgumentSource(), TargetClassConstructorArgumentAllowedTarget::class)->value);
+    }
+
+    #[DataProvider('objectMapperProvider')]
+    public function testTargetClassConditionKeepsTheConstructorArgumentOfAnotherMapping(ObjectMapperInterface $mapper)
+    {
+        $this->assertSame('source', $mapper->map(new TargetClassConstructorArgumentPerTargetSource(), TargetClassConstructorArgumentAllowedTarget::class)->value);
+        $this->assertSame('SOURCE', $mapper->map(new TargetClassConstructorArgumentPerTargetSource(), TargetClassConstructorArgumentGuardedTarget::class)->value);
     }
 
     public function testNestedBankDataMapping()

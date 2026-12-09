@@ -32,6 +32,7 @@ return static function (ContainerConfigurator $container) {
     $container->services()
 
         ->set('security.channel_listener', ChannelListener::class)
+            ->share(false)
             ->args([
                 service('security.access_map'),
                 service('logger')->nullOnInvalid(),

@@ -148,7 +148,9 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         $mapToProperties = [];
         $targetName = $targetRefl->getName();
         $explicitTargets = [];
+        $mappedProperties = [];
         $implicitValues = [];
+        $rejectedTargets = [];
         foreach ($this->getAllProperties($refl) as $property) {
             if ($property->isStatic()) {
                 continue;
@@ -163,9 +165,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
                 $targetPropertyName = $mapping->target ?? $propertyName;
                 if (false === $if = $mapping->if) {
-                    if (!isset($explicitTargets[$targetPropertyName])) {
-                        unset($ctorArguments[$targetPropertyName]);
-                    }
+                    $rejectedTargets[$targetPropertyName] = true;
 
                     continue;
                 }
@@ -176,6 +176,8 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                     $fn = $this->getCallable($if, $this->conditionCallableLocator, ConditionCallableInterface::class);
                     $isClassRule = $fn instanceof ClassRuleConditionCallableInterface;
                     if ($isClassRule && !$this->call($fn, null, $source, $mappedTarget)) {
+                        $rejectedTargets[$targetPropertyName] = true;
+
                         continue;
                     }
                 }
@@ -188,9 +190,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
                 $value = $this->getRawValue($source, $sourcePropertyName);
                 if ($fn && !$isClassRule && !$this->call($fn, $value, $source, $mappedTarget)) {
-                    if (!isset($explicitTargets[$targetPropertyName])) {
-                        unset($ctorArguments[$targetPropertyName]);
-                    }
+                    $rejectedTargets[$targetPropertyName] = true;
 
                     continue;
                 }
@@ -201,6 +201,11 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             }
 
             if ($mappings) {
+                // a mapping that a target class declares doesn't rename this property
+                if (array_any($mappings, static fn (Mapping $m): bool => !$m->targetClass)) {
+                    $mappedProperties[$propertyName] = true;
+                }
+
                 continue;
             }
 
@@ -244,9 +249,25 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             }
         }
 
+        // another mapping can provide the constructor argument of a rejected target, so it's removed only now
+        foreach ($rejectedTargets as $propertyName => $_) {
+            if (!isset($explicitTargets[$propertyName]) && !\array_key_exists($propertyName, $implicitValues)) {
+                unset($ctorArguments[$propertyName]);
+            }
+        }
+
         foreach ($implicitValues as $propertyName => $value) {
             if (!isset($explicitTargets[$propertyName])) {
                 $this->storeValue($propertyName, $mapToProperties, $ctorArguments, $value);
+            }
+        }
+
+        if ($mappedProperties && $ctorArguments) {
+            // like for properties, a property that has mappings isn't copied by name, unless the constructor requires it
+            foreach ($targetConstructor->getParameters() as $parameter) {
+                if ($parameter->isOptional() && isset($mappedProperties[$parameter->name]) && !isset($explicitTargets[$parameter->name])) {
+                    unset($ctorArguments[$parameter->name]);
+                }
             }
         }
 

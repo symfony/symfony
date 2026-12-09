@@ -129,7 +129,7 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, ShutdownI
             null !== $onProgress && $onProgress($dlNow, $dlSize, $info);
         };
 
-        return $this->followRedirects($method, $url, $host, $options, $checkHost);
+        return $this->followRedirects($method, $url, $host, $options, $checkHost, !isset($givenOptions['max_redirects']) && !isset($this->configuredOptions['max_redirects']));
     }
 
     public function withOptions(array $options): static

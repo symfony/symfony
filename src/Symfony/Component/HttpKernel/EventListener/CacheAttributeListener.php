@@ -68,7 +68,7 @@ class CacheAttributeListener implements EventSubscriberInterface
                 return;
             }
 
-            $this->processAttributeAfterController($cache, $request, $response);
+            $this->processAttributeAfterController($cache, $response);
 
             return;
         }
@@ -115,11 +115,10 @@ class CacheAttributeListener implements EventSubscriberInterface
             return;
         }
 
-        $hasVary = null;
         $hasCacheControlDirective = null;
 
         for ($i = \count($attributes) - 1; 0 <= $i; --$i) {
-            $this->processAttributeAfterController($attributes[$i], $request, $response, $hasVary, $hasCacheControlDirective);
+            $this->processAttributeAfterController($attributes[$i], $response, $hasCacheControlDirective);
         }
     }
 
@@ -176,7 +175,7 @@ class CacheAttributeListener implements EventSubscriberInterface
         }
     }
 
-    private function processAttributeAfterController(Cache $cache, Request $request, Response $response, ?bool &$hasVary = null, ?callable &$hasCacheControlDirective = null): void
+    private function processAttributeAfterController(Cache $cache, Response $response, ?callable &$hasCacheControlDirective = null): void
     {
         if (!$cache->if) {
             return;
@@ -190,9 +189,6 @@ class CacheAttributeListener implements EventSubscriberInterface
             return;
         }
 
-        // Check if the response has a Vary header that should be considered, ignoring cases where
-        // it's only 'Accept-Language' and the request has the '_vary_by_language' attribute
-        $hasVary ??= ['Accept-Language'] === $response->getVary() ? !$request->attributes->get('_vary_by_language') : $response->hasVary();
         // Check if cache-control directive was set manually in cacheControl (not auto computed)
         $hasCacheControlDirective ??= new class($response->headers) extends HeaderBag {
             public function __construct(private parent $headerBag)
@@ -248,8 +244,12 @@ class CacheAttributeListener implements EventSubscriberInterface
             $response->setExpires($this->toDate($cache->expires));
         }
 
-        if (!$hasVary && $cache->vary) {
-            $response->setVary($cache->vary, false);
+        if ($cache->vary && !\in_array('*', $vary = $response->getVary(), true)) {
+            if (\in_array('*', $cache->vary, true)) {
+                $response->setVary('*');
+            } elseif ($vary = array_udiff($cache->vary, $vary, 'strcasecmp')) {
+                $response->setVary($vary, false);
+            }
         }
 
         if (\is_bool($cache->public) && !$this->hasPublicOrPrivateCacheControlDirective[$response]) {

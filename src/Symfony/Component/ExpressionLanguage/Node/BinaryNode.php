@@ -14,6 +14,7 @@ namespace Symfony\Component\ExpressionLanguage\Node;
 use Symfony\Component\ExpressionLanguage\Compiler;
 use Symfony\Component\ExpressionLanguage\Exception\DivisionByZeroError;
 use Symfony\Component\ExpressionLanguage\Exception\LogicException;
+use Symfony\Component\ExpressionLanguage\Exception\RuntimeException;
 use Symfony\Component\ExpressionLanguage\SyntaxError;
 
 /**
@@ -59,7 +60,7 @@ class BinaryNode extends Node
             }
 
             $compiler
-                ->raw('(static function ($regexp, $str) { set_error_handler(static fn ($t, $m) => throw new \Symfony\Component\ExpressionLanguage\SyntaxError(sprintf(\'Regexp "%s" passed to "matches" is not valid\', $regexp).substr($m, 12))); try { return preg_match($regexp, (string) $str); } finally { restore_error_handler(); } })(')
+                ->raw('(static function ($regexp, $str) { set_error_handler(static fn ($t, $m) => throw new \Symfony\Component\ExpressionLanguage\SyntaxError(sprintf(\'Regexp "%s" passed to "matches" is not valid\', $regexp).substr($m, 12))); try { if (false === $match = preg_match($regexp, (string) $str)) { throw new \Symfony\Component\ExpressionLanguage\Exception\RuntimeException(sprintf(\'Regexp "%s" passed to "matches" failed: %s.\', $regexp, preg_last_error_msg())); } return $match; } finally { restore_error_handler(); } })(')
                 ->compile($this->nodes['right'])
                 ->raw(', ')
                 ->compile($this->nodes['left'])
@@ -192,7 +193,12 @@ class BinaryNode extends Node
     {
         set_error_handler(static fn ($t, $m) => throw new SyntaxError(\sprintf('Regexp "%s" passed to "matches" is not valid', $regexp).substr($m, 12)));
         try {
-            return preg_match($regexp, (string) $str);
+            // PCRE gives up on invalid UTF-8 and on too long subjects, and that must not read as "no match"
+            if (false === $match = preg_match($regexp, (string) $str)) {
+                throw new RuntimeException(\sprintf('Regexp "%s" passed to "matches" failed: %s.', $regexp, preg_last_error_msg()));
+            }
+
+            return $match;
         } finally {
             restore_error_handler();
         }

@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
@@ -22,11 +23,16 @@ use Symfony\Component\HttpKernel\Event\FinishRequestEvent;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\Security\Core\Authentication\AuthenticationTrustResolver;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
+use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface;
 use Symfony\Component\Security\Http\Firewall;
 use Symfony\Component\Security\Http\Firewall\AbstractListener;
 use Symfony\Component\Security\Http\Firewall\ExceptionListener;
 use Symfony\Component\Security\Http\Firewall\FirewallListenerInterface;
 use Symfony\Component\Security\Http\FirewallMapInterface;
+use Symfony\Component\Security\Http\HttpUtils;
 
 class FirewallTest extends TestCase
 {
@@ -89,6 +95,29 @@ class FirewallTest extends TestCase
         $firewall->onKernelRequest(new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST));
         $firewall->onKernelFinishRequest(new FinishRequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST));
         $firewall->onKernelException(new ExceptionEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, new \RuntimeException()));
+    }
+
+    public function testExceptionListenerOfAnUnfinishedRequestIsRemovedOnReset()
+    {
+        $entryPoint = $this->createStub(AuthenticationEntryPointInterface::class);
+        $entryPoint->method('start')->willReturn(new RedirectResponse('/login'));
+        $exceptionListener = new ExceptionListener(new TokenStorage(), new AuthenticationTrustResolver(), new HttpUtils(), 'main', $entryPoint);
+
+        $map = $this->createStub(FirewallMapInterface::class);
+        $map->method('getListeners')->willReturn([[], $exceptionListener, null]);
+
+        $dispatcher = new EventDispatcher();
+        $firewall = new Firewall($map);
+        $dispatcher->addSubscriber($firewall);
+        $kernel = $this->createStub(HttpKernelInterface::class);
+
+        $dispatcher->dispatch(new RequestEvent($kernel, new Request(), HttpKernelInterface::MAIN_REQUEST), KernelEvents::REQUEST);
+        $firewall->reset();
+
+        $event = new ExceptionEvent($kernel, new Request(), HttpKernelInterface::MAIN_REQUEST, new AccessDeniedException());
+        $dispatcher->dispatch($event, KernelEvents::EXCEPTION);
+
+        $this->assertFalse($event->hasResponse());
     }
 
     #[Group('legacy')]

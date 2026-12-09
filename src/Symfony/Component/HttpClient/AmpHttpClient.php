@@ -152,7 +152,9 @@ final class AmpHttpClient implements HttpClientInterface, LoggerAwareInterface, 
 
         foreach ($this->multi->pushedResponses as $pushedResponses) {
             foreach ($pushedResponses as [$pushedUrl, $pushDeferred]) {
-                $pushDeferred->error(new CancelledException());
+                if (!$pushDeferred->isComplete()) {
+                    $pushDeferred->error(new CancelledException());
+                }
 
                 $this->logger?->debug(\sprintf('Unused pushed response: "%s"', $pushedUrl));
             }

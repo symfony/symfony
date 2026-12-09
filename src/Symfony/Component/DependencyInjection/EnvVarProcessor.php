@@ -14,6 +14,7 @@ namespace Symfony\Component\DependencyInjection;
 use Symfony\Component\DependencyInjection\Exception\EnvNotFoundException;
 use Symfony\Component\DependencyInjection\Exception\ParameterCircularReferenceException;
 use Symfony\Component\DependencyInjection\Exception\RuntimeException;
+use Symfony\Component\Dotenv\Dotenv;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
@@ -432,6 +433,9 @@ class EnvVarProcessor implements EnvVarProcessorInterface, ResetInterface
 
     private static function isLoadedByDotenv(string $name): bool
     {
-        return \in_array($name, explode(',', $_SERVER['SYMFONY_DOTENV_VARS'] ?? $_ENV['SYMFONY_DOTENV_VARS'] ?? ''), true);
+        // SYMFONY_DOTENV_VARS can come from the env of the process, so trust it only for the vars that Dotenv checked in this process
+        // older versions of Dotenv don't have getCheckedVars()
+        return class_exists(Dotenv::class, false) && (!method_exists(Dotenv::class, 'getCheckedVars') || \in_array($name, Dotenv::getCheckedVars(), true))
+            && \in_array($name, explode(',', $_SERVER['SYMFONY_DOTENV_VARS'] ?? $_ENV['SYMFONY_DOTENV_VARS'] ?? ''), true);
     }
 }

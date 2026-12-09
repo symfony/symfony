@@ -13,6 +13,7 @@ namespace Symfony\Bundle\FrameworkBundle\Kernel;
 
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Component\Config\Loader\LoaderInterface;
+use Symfony\Component\Config\Resource\FileExistenceResource;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Kernel\KernelTrait;
 use Symfony\Component\HttpKernel\Bundle\BundleAdapter;
@@ -123,6 +124,7 @@ trait MicroKernelTrait
         $kernelLoader = $loader->getResolver()->resolve($file, 'php');
         $kernelLoader->setCurrentDir(\dirname($file));
         $collection = new RouteCollection();
+        $collection->addResource(new FileExistenceResource($this->getConfigDir().'/routes.yaml'));
 
         $configureRoutes = new \ReflectionMethod($this, 'configureRoutes');
         $configureRoutes->getClosure($this)(new RoutingConfigurator($collection, $kernelLoader, $file, $file, $this->getEnvironment()));

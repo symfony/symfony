@@ -12,6 +12,7 @@
 namespace Symfony\Component\HttpClient\Response;
 
 use Amp\ByteStream\StreamException;
+use Amp\CancelledException;
 use Amp\DeferredCancellation;
 use Amp\DeferredFuture;
 use Amp\Future;
@@ -470,20 +471,31 @@ final class AmpResponse implements ResponseInterface, StreamableInterface
                 }
             }
 
+            foreach (['authorization', 'cookie', 'range', 'proxy-authorization'] as $k) {
+                if ($pushedRequest->getHeaderArray($k) !== $request->getHeaderArray($k)) {
+                    continue 2;
+                }
+            }
+
             /** @var DeferredFuture $pushDeferred */
-            $id = $cancellation->subscribe(static fn ($e) => $pushDeferred->error($e));
+            $id = $cancellation->subscribe(static fn ($e) => $pushDeferred->isComplete() || $pushDeferred->error($e));
 
             try {
                 /** @var Future $pushedResponse */
                 $response = $pushedResponse->await($cancellation);
+            } catch (HttpException|CancelledException $e) {
+                if ($cancellation->isRequested()) {
+                    throw $e;
+                }
+
+                // The pushed response failed, for example because its parent stream was closed: send the request instead
+                $logger?->debug(\sprintf('Skipping failed pushed response: "%s"', $info['url']));
+                $pushDeferred->isComplete() || $pushDeferred->error(new CancelledException());
+                unset($multi->pushedResponses[$authority][$i]);
+
+                continue;
             } finally {
                 $cancellation->unsubscribe($id);
-            }
-
-            foreach (['authorization', 'cookie', 'range', 'proxy-authorization'] as $k) {
-                if ($response->getHeaderArray($k) !== $request->getHeaderArray($k)) {
-                    continue 2;
-                }
             }
 
             foreach ($response->getHeaderArray('vary') as $vary) {

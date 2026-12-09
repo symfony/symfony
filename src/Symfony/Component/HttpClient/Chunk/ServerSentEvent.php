@@ -54,7 +54,7 @@ final class ServerSentEvent extends DataChunk implements ChunkInterface
                     $this->type = '' !== ($type = substr($line, $i)) ? $type : 'message';
                     break;
                 case 'data':
-                    $data = (null === $data ? '' : $data."\n").substr($line, $i);
+                    $data .= (null === $data ? '' : "\n").substr($line, $i);
                     break;
                 case 'retry':
                     $retry = substr($line, $i);

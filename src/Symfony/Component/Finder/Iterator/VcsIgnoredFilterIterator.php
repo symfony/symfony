@@ -105,7 +105,7 @@ final class VcsIgnoredFilterIterator extends \FilterIterator
                     continue;
                 }
 
-                $fileRelativePath = substr($path, \strlen($parentDirectory) + 1);
+                $fileRelativePath = substr($path, \strlen(rtrim($parentDirectory, '/')) + 1);
 
                 foreach ($rules as [$regex, $isNegated, $isDirOnly]) {
                     if ($isDirOnly && !$isDir) {
@@ -134,7 +134,7 @@ final class VcsIgnoredFilterIterator extends \FilterIterator
         $parentDirectory = $from;
 
         while (true) {
-            $newParentDirectory = \dirname($parentDirectory);
+            $newParentDirectory = $this->normalizePath(\dirname($parentDirectory));
 
             // dirname('/') = '/'
             if ($newParentDirectory === $parentDirectory) {

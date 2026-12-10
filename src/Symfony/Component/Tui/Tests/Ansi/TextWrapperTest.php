@@ -45,12 +45,21 @@ class TextWrapperTest extends TestCase
         yield 'short line fits' => ['Hello', 20, ['Hello']];
         yield 'empty string' => ['', 20, ['']];
         yield 'long line wraps at word boundary' => ['Hello World', 5, ['Hello', 'World']];
+        yield 'ASCII word runs stop at spaces and before Unicode' => ['ab._9 cd/EF áZ', 5, ['ab._9', 'cd/EF', 'áZ']];
         yield 'newlines preserved' => ["Hello\nWorld", 20, ['Hello', 'World']];
         yield 'CRLF line endings' => ["Hello\r\nWorld", 20, ['Hello', 'World']];
         yield 'CR line endings' => ["Hello\rWorld\r", 20, ['Hello', 'World', '']];
         yield 'mixed line endings' => ["a\r\nb\rc\nd", 20, ['a', 'b', 'c', 'd']];
         yield 'CR line endings with invalid width' => ["Hello\r\nWorld", 0, ['Hello', 'World']];
         yield 'multiple spaces preserved' => ['Hello   World', 20, ['Hello   World']];
+    }
+
+    public function testPrintableAsciiChunksPreserveTextAndByteRanges()
+    {
+        $this->assertSame([
+            ['text' => 'alpha ', 'start_index' => 0, 'end_index' => 6],
+            ['text' => 'beta!', 'start_index' => 6, 'end_index' => 11],
+        ], TextWrapper::wrapLineIntoChunks('alpha beta!', 6));
     }
 
     public function testWrapWithAnsiCodes()
@@ -141,6 +150,8 @@ class TextWrapperTest extends TestCase
     {
         yield 'empty string' => ['', 20, [['text' => '', 'start_index' => 0, 'end_index' => 0]]];
         yield 'short line' => ['Hello', 20, [['text' => 'Hello', 'start_index' => 0, 'end_index' => 5]]];
+        yield 'tab is three columns wide' => ["ab\tcd", 5, [['text' => "ab\t", 'start_index' => 0, 'end_index' => 3], ['text' => 'cd', 'start_index' => 3, 'end_index' => 5]]];
+        yield 'styled line that fits' => ["\x1b[1mbold\x1b[0m", 4, [['text' => "\x1b[1mbold\x1b[0m", 'start_index' => 0, 'end_index' => 12]]];
     }
 
     public function testChunksWordWrap()

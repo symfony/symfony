@@ -307,7 +307,7 @@ final class Terminal implements TerminalInterface
         // Query terminal size directly using stty
         // shell_exec is required here because stty must operate on the
         // process's own tty; proc_open gives the child a pipe, not the tty.
-        $sttyOutput = shell_exec('stty size 2>/dev/null');
+        $sttyOutput = $this->hasSttyAvailable() ? shell_exec('stty size 2>/dev/null') : null;
 
         if (null !== $sttyOutput && false !== $sttyOutput && preg_match('/^(\d+)\s+(\d+)$/', trim($sttyOutput), $matches)) {
             $this->cachedRows = (int) $matches[1];

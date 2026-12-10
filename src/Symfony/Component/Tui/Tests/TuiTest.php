@@ -707,6 +707,7 @@ class TuiTest extends TestCase
         proc_close($process);
 
         $this->assertTrue($status['running'], \sprintf('The TUI ended while STDIN was gone (exit code %d, signal %d): %s', $status['exitcode'], $status['termsig'], $errors));
+        $this->assertSame('', $errors);
     }
 
     #[RequiresFunction('pcntl_fork')]

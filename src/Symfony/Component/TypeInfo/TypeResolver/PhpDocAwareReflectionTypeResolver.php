@@ -85,7 +85,10 @@ final class PhpDocAwareReflectionTypeResolver implements TypeResolverInterface
         };
 
         foreach ($docComments as $tagName => $docComment) {
-            if (!$docComment) {
+            if (!$docComment || (
+                Lexer::class === $this->lexer::class && PhpDocParser::class === $this->phpDocParser::class
+                && (!str_contains($docComment, $tagName) || ('@param' === $tagName && !str_contains($docComment, '$'.$subject->getName())))
+            )) {
                 continue;
             }
 

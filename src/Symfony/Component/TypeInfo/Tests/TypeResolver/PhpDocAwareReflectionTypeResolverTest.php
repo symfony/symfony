@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\TypeInfo\Tests\TypeResolver;
 
+use PHPStan\PhpDocParser\Lexer\Lexer;
+use PHPStan\PhpDocParser\ParserConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\TypeInfo\Tests\Fixtures\AbstractDummy;
@@ -169,6 +171,37 @@ class PhpDocAwareReflectionTypeResolverTest extends TestCase
         };
 
         $this->assertEquals(Type::union(Type::array(Type::list(Type::int()), Type::string()), Type::list(Type::int())), TypeResolver::create()->resolve(new \ReflectionMethod($fixture, 'items')));
+    }
+
+    public function testPromotedPropertiesWithAnUnrelatedParamTag()
+    {
+        $fixture = new class([], 0) {
+            /**
+             * @param list<string> $labels
+             */
+            public function __construct(public array $labels, public int $limit)
+            {
+            }
+        };
+        $resolver = TypeResolver::create();
+
+        $this->assertEquals(Type::list(Type::string()), $resolver->resolve(new \ReflectionProperty($fixture, 'labels')));
+        $this->assertEquals(Type::int(), $resolver->resolve(new \ReflectionProperty($fixture, 'limit')));
+    }
+
+    public function testCustomLexerCanProvideATagMissingFromTheComment()
+    {
+        $fixture = new class {
+            /** @schema list<int> */
+            public array $values;
+        };
+        $defaultLexer = class_exists(ParserConfig::class) ? new Lexer(new ParserConfig([])) : new Lexer();
+        $lexer = $this->createMock(Lexer::class);
+        $lexer->expects($this->once())->method('tokenize')->with('/** @schema list<int> */')->willReturn($defaultLexer->tokenize('/** @var list<int> */'));
+
+        $resolver = new PhpDocAwareReflectionTypeResolver(TypeResolver::create(), new StringTypeResolver(), new TypeContextFactory(), null, $lexer);
+
+        $this->assertEquals(Type::list(Type::int()), $resolver->resolve(new \ReflectionProperty($fixture, 'values')));
     }
 
     public function testFallbackWhenNoPhpDoc()

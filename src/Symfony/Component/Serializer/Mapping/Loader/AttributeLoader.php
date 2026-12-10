@@ -19,6 +19,7 @@ use Symfony\Component\Serializer\Attribute\Ignore;
 use Symfony\Component\Serializer\Attribute\MaxDepth;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 use Symfony\Component\Serializer\Attribute\SerializedPath;
+use Symfony\Component\Serializer\Attribute\Unwrapped;
 use Symfony\Component\Serializer\Exception\MappingException;
 use Symfony\Component\Serializer\Mapping\AttributeMetadata;
 use Symfony\Component\Serializer\Mapping\AttributeMetadataInterface;
@@ -44,6 +45,7 @@ class AttributeLoader implements LoaderChainAwareInterface
         MaxDepth::class,
         SerializedName::class,
         SerializedPath::class,
+        Unwrapped::class,
         Context::class,
     ];
 
@@ -188,6 +190,7 @@ class AttributeLoader implements LoaderChainAwareInterface
                     match (true) {
                         $attribute instanceof MaxDepth => $attributeMetadata->setMaxDepth($attribute->maxDepth),
                         $attribute instanceof SerializedName => $attributeMetadata->setSerializedName($attribute->serializedName, $attribute->groups),
+                        $attribute instanceof Unwrapped && $attributeMetadata instanceof AttributeMetadata => $attributeMetadata->setUnwrappedPrefix($attribute->prefix),
                         $attribute instanceof SerializedPath => $attributeMetadata->setSerializedPath($attribute->serializedPath, $attribute->groups),
                         $attribute instanceof Ignore => $attributeMetadata->setIgnore(true),
                         $attribute instanceof Context => $this->setAttributeContextsForGroups($attribute, $attributeMetadata),
@@ -252,6 +255,12 @@ class AttributeLoader implements LoaderChainAwareInterface
                     }
 
                     $attributeMetadata->setSerializedPath($attribute->serializedPath, $attribute->groups);
+                } elseif ($attribute instanceof Unwrapped) {
+                    if (!$attributeMetadata instanceof AttributeMetadata) {
+                        throw new MappingException(\sprintf('Unwrapped on "%s::%s()" requires an attribute metadata entry.', $className, $method->name));
+                    }
+
+                    $attributeMetadata->setUnwrappedPrefix($attribute->prefix);
                 } elseif ($attribute instanceof Ignore) {
                     if ($attributeMetadata && !$this->hasPublicPropertyForAccessor($reflectionClass, $attributeName)) {
                         $attributeMetadata->setIgnore(true);

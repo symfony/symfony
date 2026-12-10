@@ -740,6 +740,17 @@ class InvokableCommandTest extends TestCase
         $tester->assertCommandIsSuccessful();
     }
 
+    public function testListsOnMapInputWithInteractMethod()
+    {
+        $command = new Command('foo');
+        $command->setCode(static fn (#[MapInput] ListInteractInputDto $input): int => Command::SUCCESS);
+
+        $tester = new CommandTester($command);
+        $tester->execute(['--kinds' => ['image', 'video'], '--files' => [__FILE__]], ['interactive' => true]);
+
+        $tester->assertCommandIsSuccessful();
+    }
+
     #[DataProvider('provideInvalidValuesOnMapInput')]
     public function testInvalidValuesOnMapInputWithInteractMethod(array $input, string $exception, string $message)
     {
@@ -1589,6 +1600,24 @@ final class ValueInteractInputDto
     #[Interact]
     public function interact(): void
     {
+    }
+}
+
+final class ListInteractInputDto
+{
+    /** @var list<StringEnum> */
+    #[Option]
+    public array $kinds = [];
+
+    /** @var list<InputFile> */
+    #[Option]
+    public array $files = [];
+
+    #[Interact]
+    public function interact(): void
+    {
+        Assert::assertSame([StringEnum::Image, StringEnum::Video], $this->kinds);
+        Assert::assertContainsOnlyInstancesOf(InputFile::class, $this->files);
     }
 }
 

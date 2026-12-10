@@ -57,6 +57,11 @@ class HttpClientTraitTest extends TestCase
         yield ['http://example.com/?a=3&a=4&b=b', '.', [['a' => 3], ['a' => 4]]];
         yield ['http://example.com/?c=3&c=4&a=1&b=b', '.?c=0', [['c' => 3], ['c' => 4]]];
         yield ['http://example.com/?b=b', 'http://example.com/?a=0&a=1&b=b', [['a' => null]]];
+        yield 'encoded equals in keys, bare and empty values, and repeated pairs' => [
+            'http://example.com/?a%3Db=new%3Dy&flag=on&bare&empty=&tag[]=three&tag[]=four&a=1&b=b',
+            '.?a%3Db=old=x&flag&bare&empty=&tag%5B%5D=one&tag%5B%5D=two',
+            [['a=b' => 'new=y'], ['flag' => 'on'], ['tag[]' => 'three'], ['tag[]' => 'four']],
+        ];
     }
 
     public function testNormalizeHeadersKeepsRepeatedLines()

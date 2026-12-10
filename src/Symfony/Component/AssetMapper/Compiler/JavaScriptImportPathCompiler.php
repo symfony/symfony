@@ -139,7 +139,13 @@ final class JavaScriptImportPathCompiler implements AssetCompilerInterface
 
             return $assetMapper->getAssetFromSourcePath($this->importMapConfigReader->convertPathToFilesystemPath($importMapEntry->path));
         } catch (CircularAssetsException $exception) {
-            return $exception->getIncompleteMappedAsset();
+            $dependentAsset = $exception->getIncompleteMappedAsset();
+
+            if ($dependentAsset->logicalPath !== $importMapEntry->path && !self::isSameFile($dependentAsset->sourcePath, $this->importMapConfigReader->convertPathToFilesystemPath($importMapEntry->path))) {
+                throw $exception;
+            }
+
+            return $dependentAsset;
         }
     }
 
@@ -160,6 +166,11 @@ final class JavaScriptImportPathCompiler implements AssetCompilerInterface
             $dependentAsset = $assetMapper->getAssetFromSourcePath($resolvedSourcePath);
         } catch (CircularAssetsException $exception) {
             $dependentAsset = $exception->getIncompleteMappedAsset();
+
+            // a circular reference found while compiling a dependency of the imported asset is an error
+            if (!self::isSameFile($dependentAsset->sourcePath, $resolvedSourcePath)) {
+                throw $exception;
+            }
         }
 
         if ($dependentAsset) {
@@ -188,5 +199,10 @@ final class JavaScriptImportPathCompiler implements AssetCompilerInterface
         $this->handleMissingImport($message);
 
         return null;
+    }
+
+    private static function isSameFile(string $path1, string $path2): bool
+    {
+        return $path1 === $path2 || (false !== $realPath = realpath($path1)) && $realPath === realpath($path2);
     }
 }

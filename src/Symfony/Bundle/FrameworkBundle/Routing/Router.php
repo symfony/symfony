@@ -72,8 +72,9 @@ class Router extends BaseRouter implements WarmableInterface, ServiceSubscriberI
     public function getRouteCollection(): RouteCollection
     {
         if (!isset($this->collection)) {
-            $this->collection = $this->container->get('routing.loader')->load($this->resource, $this->options['resource_type']);
-            $this->resolveParameters($this->collection);
+            $collection = $this->container->get('routing.loader')->load($this->resource, $this->options['resource_type']);
+            $this->resolveParameters($collection);
+            $this->collection = $collection;
             $this->collection->addResource(new ContainerParametersResource($this->collectedParameters));
 
             try {

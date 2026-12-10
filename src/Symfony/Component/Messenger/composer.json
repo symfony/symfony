@@ -36,6 +36,7 @@
         "symfony/property-access": "^7.4|^8.0",
         "symfony/rate-limiter": "^7.4|^8.0",
         "symfony/routing": "^8.2",
+        "symfony/security-core": "^7.4|^8.0",
         "symfony/serializer": "^7.4.4|^8.0.4",
         "symfony/service-contracts": "^3.7.1",
         "symfony/stopwatch": "^7.4|^8.0",

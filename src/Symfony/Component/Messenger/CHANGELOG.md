@@ -1,6 +1,12 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `OnBehalfOfStamp`, `OnBehalfOfMiddleware` and the `on_behalf_of_stamp` option to attribute messages to the user who caused them to be dispatched
+ * Add `HandledEnvelopeProviderInterface`, implemented by `FlowContextMiddleware`, to read the envelope of the message being handled
+
 8.2
 ---
 

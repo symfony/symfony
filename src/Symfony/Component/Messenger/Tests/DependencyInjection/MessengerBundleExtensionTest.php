@@ -42,11 +42,13 @@ use Symfony\Component\Messenger\Bridge\Redis\Transport\RedisTransportFactory;
 use Symfony\Component\Messenger\DependencyInjection\MessengerPass;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Failure\FailedMessageRepository;
+use Symfony\Component\Messenger\HandledEnvelopeProviderInterface;
 use Symfony\Component\Messenger\Message\RedispatchMessage;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\MessengerBundle;
 use Symfony\Component\Messenger\Middleware\FlowContextMiddleware;
 use Symfony\Component\Messenger\Middleware\InboxMiddleware;
+use Symfony\Component\Messenger\Middleware\OnBehalfOfMiddleware;
 use Symfony\Component\Messenger\Middleware\StackMiddleware;
 use Symfony\Component\Messenger\Stamp\MessageIdStamp;
 use Symfony\Component\Messenger\Tests\Fixtures\DummyMessage;
@@ -267,6 +269,39 @@ class MessengerBundleExtensionTest extends TestCase
         $container->compile();
 
         $this->assertTrue($container->getDefinition('messenger.middleware.flow_context')->getArgument(0));
+    }
+
+    public function testMessengerOnBehalfOfStampIsDisabledByDefault()
+    {
+        $container = $this->createContainerFromFile('messenger', false);
+        $container->compile();
+
+        $this->assertFalse($container->hasDefinition('messenger.middleware.on_behalf_of'));
+        $this->assertNotContains('on_behalf_of', array_column($container->getParameter('messenger.bus.default.middleware'), 'id'));
+    }
+
+    public function testMessengerOnBehalfOfMiddlewareRunsRightBeforeFlowContext()
+    {
+        $container = $this->createContainerFromFile('messenger_on_behalf_of_stamp', false);
+        $container->compile();
+
+        $middleware = array_values($container->getParameter('messenger.bus.default.middleware'));
+        $position = array_search(['id' => 'on_behalf_of'], $middleware, true);
+
+        $this->assertNotFalse($position, 'The on_behalf_of middleware is listed.');
+        $this->assertSame(['id' => 'flow_context'], $middleware[$position + 1]);
+
+        $definition = $container->getDefinition('messenger.middleware.on_behalf_of');
+        $this->assertSame(OnBehalfOfMiddleware::class, $definition->getClass());
+        $this->assertEquals([new Reference('security.untracked_token_storage'), new Reference('messenger.middleware.flow_context')], $definition->getArguments());
+    }
+
+    public function testMessengerHandledEnvelopeProviderIsAutowirable()
+    {
+        $container = $this->createContainerFromFile('messenger', false);
+        $container->compile();
+
+        $this->assertSame('messenger.middleware.flow_context', (string) $container->getAlias(HandledEnvelopeProviderInterface::class));
     }
 
     public function testMessengerFlowContextMiddlewareRunsBetweenDecodingFailedMessagesAndDispatchAfterCurrentBus()

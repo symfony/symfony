@@ -172,6 +172,13 @@ class XliffFileLoaderTest extends TestCase
         $this->assertSame(['foo' => 'bar'], $loader->load(__DIR__.'/../Fixtures/non-valid.xlf', 'en', 'domain1')->all('domain1'));
     }
 
+    public function testXliff2FilesWithoutNamespaceInSkipValidationDirs()
+    {
+        $loader = new XliffFileLoader([__DIR__.'/../Fixtures']);
+
+        $this->assertSame(['foo' => 'bar'], $loader->load(__DIR__.'/../Fixtures/non-valid-2.0-no-namespace.xlf', 'en', 'domain1')->all('domain1'));
+    }
+
     public function testFilesOutsideSkipValidationDirsAreValidated()
     {
         $loader = new XliffFileLoader([__DIR__.'/../Fixture', __DIR__.'/../Fixtures/translations']);

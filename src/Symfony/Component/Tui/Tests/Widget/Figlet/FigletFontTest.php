@@ -49,6 +49,77 @@ class FigletFontTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{string, int[]}>
+     */
+    public static function bundledFontCodeTagProvider(): iterable
+    {
+        yield 'big' => ['big', [160, 255, 0x0391, 0x03D6, -5]];
+        yield 'small' => ['small', [160, 255]];
+        yield 'slant' => ['slant', [160, 255]];
+        yield 'standard' => ['standard', [160, 255, 0x0100, 0x0CA0]];
+        yield 'mini' => ['mini', [160, 255]];
+    }
+
+    #[DataProvider('bundledFontCodeTagProvider')]
+    public function testLoadBundledFontNonAsciiCharacters(string $name, array $codeTags)
+    {
+        $font = FigletFont::load(self::FONTS_DIR.'/'.$name.'.flf');
+
+        foreach ([196, 214, 220, 228, 246, 252, 223, ...$codeTags] as $code) {
+            $this->assertTrue($font->hasCharacter($code), \sprintf('Font "%s" is missing character %d', $name, $code));
+        }
+    }
+
+    public function testDeutschCharactersFollowAsciiCharacters()
+    {
+        $font = FigletFont::load(self::FONTS_DIR.'/standard.flf');
+
+        $this->assertSame([
+            '   ___ ',
+            '  / _ \\',
+            ' | |/ /',
+            ' | |\\ \\',
+            ' | ||_/',
+            ' |_|   ',
+        ], $font->getCharacter(223));
+    }
+
+    public function testParseCodeTags()
+    {
+        $font = FigletFont::parse(self::buildFont([
+            'Ä@@', 'Ö@@', 'Ü@@', 'ä@@', 'ö@@', 'ü@@', 'ß@@',
+            '161  INVERTED EXCLAMATION MARK', '¡@@',
+            '0x0100  LATIN CAPITAL LETTER A WITH MACRON', 'Ā@@',
+            '0X101', 'ā@@',
+            '0402', 'Ă@@',
+            '-0x2', 'x@@',
+            '-3', 'y@@',
+        ]));
+
+        $this->assertSame(['Ä'], $font->getCharacter(196));
+        $this->assertSame(['Ö'], $font->getCharacter(214));
+        $this->assertSame(['Ü'], $font->getCharacter(220));
+        $this->assertSame(['ä'], $font->getCharacter(228));
+        $this->assertSame(['ö'], $font->getCharacter(246));
+        $this->assertSame(['ü'], $font->getCharacter(252));
+        $this->assertSame(['ß'], $font->getCharacter(223));
+        $this->assertSame(['¡'], $font->getCharacter(161));
+        $this->assertSame(['Ā'], $font->getCharacter(256));
+        $this->assertSame(['ā'], $font->getCharacter(257));
+        $this->assertSame(['Ă'], $font->getCharacter(258));
+        $this->assertSame(['x'], $font->getCharacter(-2));
+        $this->assertSame(['y'], $font->getCharacter(-3));
+    }
+
+    public function testParseFontWithoutDeutschCharacters()
+    {
+        $font = FigletFont::parse(self::buildFont());
+
+        $this->assertTrue($font->hasCharacter(126));
+        $this->assertFalse($font->hasCharacter(196));
+    }
+
     public function testGetCharacterReturnsCorrectHeight()
     {
         $font = FigletFont::load(self::FONTS_DIR.'/big.flf');
@@ -112,5 +183,10 @@ class FigletFontTest extends TestCase
         } finally {
             @unlink($path);
         }
+    }
+
+    private static function buildFont(array $lines = []): string
+    {
+        return implode("\n", ['flf2a$ 1 1 4 0 0', ...array_fill(0, 95, 'a@@'), ...$lines]);
     }
 }

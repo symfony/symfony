@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `DoctrineHistoryStore` to store the history of the handled messages in a database table
+
 8.2
 ---
 

@@ -23,6 +23,7 @@ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Doctrine\SchemaListener\DoctrineDbalCacheAdapterSchemaListener;
 use Symfony\Bridge\Doctrine\SchemaListener\LockStoreSchemaListener;
+use Symfony\Bridge\Doctrine\SchemaListener\MessengerHistoryDoctrineSchemaListener;
 use Symfony\Bridge\Doctrine\SchemaListener\MessengerInboxDoctrineSchemaListener;
 use Symfony\Bridge\Doctrine\SchemaListener\MessengerTransportDoctrineSchemaListener;
 use Symfony\Bridge\Doctrine\SchemaListener\PdoSessionHandlerSchemaListener;
@@ -35,6 +36,7 @@ use Symfony\Component\Cache\Adapter\DoctrineDbalAdapter;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler;
 use Symfony\Component\Lock\Store\DoctrineDbalStore;
+use Symfony\Component\Messenger\Bridge\Doctrine\History\DoctrineHistoryStore;
 use Symfony\Component\Messenger\Bridge\Doctrine\Inbox\DoctrineInbox;
 use Symfony\Component\Messenger\Bridge\Doctrine\Transport\Connection as MessengerConnection;
 use Symfony\Component\Messenger\Bridge\Doctrine\Transport\DoctrineTransport;
@@ -108,6 +110,7 @@ class SchemaToolTest extends TestCase
         yield 'lock' => [static fn (Connection $connection) => new LockStoreSchemaListener([new DoctrineDbalStore($connection)]), 'lock_keys'];
         yield 'messenger' => [static fn (Connection $connection) => new MessengerTransportDoctrineSchemaListener([new DoctrineTransport(new MessengerConnection([], $connection), new PhpSerializer())]), 'messenger_messages'];
         yield 'inbox' => [static fn (Connection $connection) => new MessengerInboxDoctrineSchemaListener([new DoctrineInbox($connection)]), 'messenger_inbox'];
+        yield 'history' => [static fn (Connection $connection) => new MessengerHistoryDoctrineSchemaListener(new DoctrineHistoryStore($connection)), 'messenger_history'];
         yield 'session' => [static fn (Connection $connection) => new PdoSessionHandlerSchemaListener(new PdoSessionHandler($connection->getNativeConnection())), 'sessions'];
         yield 'remember me' => [static function (Connection $connection) {
             if (!class_exists(PersistentRememberMeHandler::class)) {

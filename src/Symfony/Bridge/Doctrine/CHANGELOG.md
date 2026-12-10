@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Deprecate the `getName()` methods of `UuidType`, `UlidType`, `DatePointType`, `DayPointType` and `TimePointType`, use their `NAME` constants instead
+ * Add `MessengerHistoryDoctrineSchemaListener` to add the table of the Messenger history to the Doctrine schema
 
 8.2
 ---

@@ -41,6 +41,7 @@ use Symfony\Component\Messenger\Middleware\DispatchOnFailureMiddleware;
 use Symfony\Component\Messenger\Middleware\FailedMessageProcessingMiddleware;
 use Symfony\Component\Messenger\Middleware\FlowContextMiddleware;
 use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
+use Symfony\Component\Messenger\Middleware\HistoryMiddleware;
 use Symfony\Component\Messenger\Middleware\InboxMiddleware;
 use Symfony\Component\Messenger\Middleware\LoggingMiddleware;
 use Symfony\Component\Messenger\Middleware\RejectRedeliveredMessageMiddleware;
@@ -182,6 +183,16 @@ return static function (ContainerConfigurator $container) {
                 abstract_arg('inboxes, by transport name'),
                 abstract_arg('failure transport names'),
                 service('logger')->ignoreOnInvalid(),
+            ])
+            ->tag('monolog.logger', ['channel' => 'messenger'])
+
+        ->set('messenger.middleware.history', HistoryMiddleware::class)
+            ->args([
+                service('messenger.history.store'),
+                service('messenger.default_serializer'),
+                abstract_arg('maximum size of the messages that are kept'),
+                service('logger')->ignoreOnInvalid(),
+                service('clock'),
             ])
             ->tag('monolog.logger', ['channel' => 'messenger'])
 

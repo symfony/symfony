@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Messenger;
 
+use Symfony\Bridge\Doctrine\SchemaListener\MessengerHistoryDoctrineSchemaListener;
 use Symfony\Bridge\Doctrine\SchemaListener\MessengerInboxDoctrineSchemaListener;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
@@ -32,12 +33,14 @@ use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Messenger\Attribute\AsMessage;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\Attribute\AsMessageMiddleware;
+use Symfony\Component\Messenger\Bridge\Doctrine\History\DoctrineHistoryStore;
 use Symfony\Component\Messenger\Bridge\Doctrine\Inbox\DoctrineInbox;
 use Symfony\Component\Messenger\Cooldown\MultiplierCooldownStrategy;
 use Symfony\Component\Messenger\DependencyInjection\MessengerPass;
 use Symfony\Component\Messenger\DependencyInjection\RemoveMissingDependenciesPass;
 use Symfony\Component\Messenger\Failure\FailedMessageRepository;
 use Symfony\Component\Messenger\Handler\BatchHandlerInterface;
+use Symfony\Component\Messenger\History\HistoryStoreInterface;
 use Symfony\Component\Messenger\Transport\Sender\OutboxSender;
 use Symfony\Component\Messenger\Transport\Serialization\ClaimCheckSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
@@ -246,6 +249,16 @@ class MessengerBundle extends AbstractBundle
                     ->resolvesAtCompileTime()
                     ->defaultNull()
                     ->info('Transport name to send failed messages to (after all retries have failed).')
+                ->end()
+                ->arrayNode('history')
+                    ->info('Records each attempt of the workers to handle a message in a database table, so that the "messenger:history:show" and "messenger:history:replay" commands can inspect the handled messages and dispatch them again.')
+                    ->canBeEnabled()
+                    ->children()
+                        ->scalarNode('connection')->resolvesAtCompileTime()->defaultNull()->info('Name of the Doctrine DBAL connection that stores the history, the default connection when not set.')->end()
+                        ->scalarNode('table_name')->defaultValue('messenger_history')->cannotBeEmpty()->end()
+                        ->integerNode('retention')->defaultValue(2592000)->min(1)->info('Number of seconds an entry is kept.')->end()
+                        ->integerNode('max_size')->defaultValue(65536)->min(0)->info('Maximum size in bytes of the encoded messages that are kept; a larger message is recorded without its content and cannot be replayed.')->end()
+                    ->end()
                 ->end()
                 ->arrayNode('stop_worker_on_signals', 'stop_worker_on_signal')
                     ->defaultValue([])
@@ -490,6 +503,35 @@ class MessengerBundle extends AbstractBundle
             array_splice($defaultMiddleware['after'], 1, 0, [['id' => 'inbox']]);
         } else {
             $container->removeDefinition('messenger.middleware.inbox');
+        }
+
+        if ($config['history']['enabled']) {
+            if (!class_exists(DoctrineHistoryStore::class)) {
+                throw new LogicException('The Messenger history cannot be enabled as the Doctrine Messenger bridge is not installed. Try running "composer require symfony/doctrine-messenger".');
+            }
+
+            // before the middleware listed by the bus, so that an entry is written outside the transaction they open
+            $defaultMiddleware['before'][] = ['id' => 'history'];
+
+            $container->register('messenger.history.store', DoctrineHistoryStore::class)
+                ->setArguments([
+                    new Reference(null === $config['history']['connection'] ? 'database_connection' : 'doctrine.dbal.'.$config['history']['connection'].'_connection'),
+                    $config['history']['table_name'],
+                    $config['history']['retention'],
+                ]);
+            $container->setAlias(HistoryStoreInterface::class, 'messenger.history.store');
+            $container->getDefinition('messenger.middleware.history')->replaceArgument(2, $config['history']['max_size']);
+
+            // DoctrineBundle registers the schema listener of the Doctrine transport, and knows nothing of this table
+            if (class_exists(MessengerHistoryDoctrineSchemaListener::class)) {
+                $container->register('messenger.history.doctrine_schema_listener', MessengerHistoryDoctrineSchemaListener::class)
+                    ->setArguments([new Reference('messenger.history.store')])
+                    ->addTag('doctrine.event_listener', ['event' => 'postGenerateSchema']);
+            }
+        } else {
+            $container->removeDefinition('messenger.middleware.history');
+            $container->removeDefinition('console.command.messenger_history_show');
+            $container->removeDefinition('console.command.messenger_history_replay');
         }
 
         if ($lockFactory = $config['deduplication']['lock_factory']) {

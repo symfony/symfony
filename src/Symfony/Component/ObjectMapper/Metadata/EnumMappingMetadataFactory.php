@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\ObjectMapper\Metadata;
 
+use Symfony\Component\ObjectMapper\ClassHierarchyTrait;
 use Symfony\Component\ObjectMapper\Exception\MappingTransformException;
 use Symfony\Component\ObjectMapper\Transform\MapEnum;
 
@@ -21,6 +22,8 @@ use Symfony\Component\ObjectMapper\Transform\MapEnum;
  */
 final class EnumMappingMetadataFactory implements ObjectMapperMetadataFactoryInterface
 {
+    use ClassHierarchyTrait;
+
     private array $reflectionClassCache = [];
     private array $backingTypeCache = [];
 
@@ -138,12 +141,7 @@ final class EnumMappingMetadataFactory implements ObjectMapperMetadataFactoryInt
     private function getPropertyTypeName(string $class, string $property): ?string
     {
         $refl = $this->reflectionClassCache[$class] ??= new \ReflectionClass($class);
-
-        if (!$refl->hasProperty($property)) {
-            return null;
-        }
-
-        $type = $refl->getProperty($property)->getType();
+        $type = $this->getPropertyFromHierarchy($refl, $property)?->getType();
 
         return $type instanceof \ReflectionNamedType ? $type->getName() : null;
     }

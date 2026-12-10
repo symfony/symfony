@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Notifier\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -75,5 +76,17 @@ class TransportTest extends TestCase
         $this->expectExceptionMessage('The "unsupported" scheme is not supported.');
 
         Transport::fromDsn('unsupported://default');
+    }
+
+    #[DataProvider('fromDsnWithSeveralDsnsProvider')]
+    public function testFromDsnWithSeveralDsns(string $dsn, string $expected)
+    {
+        $this->assertSame($expected, (string) Transport::fromDsn($dsn));
+    }
+
+    public static function fromDsnWithSeveralDsnsProvider(): iterable
+    {
+        yield ['null://null || null://null', 'null || null'];
+        yield ['null://null && null://null', 'null && null'];
     }
 }

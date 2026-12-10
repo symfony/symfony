@@ -709,6 +709,31 @@ class InvokableCommandTest extends TestCase
         $tester->assertCommandIsSuccessful();
     }
 
+    #[DataProvider('provideCodeWithoutObject')]
+    public function testAskWhenCodeHasNoObject(callable $code)
+    {
+        $command = new Command('foo');
+        $command->setCode($code);
+
+        $tester = new CommandTester($command);
+        $tester->setInputs(['Alice']);
+        $tester->execute([], ['interactive' => true]);
+
+        self::assertStringEndsWith('Hello Alice', $tester->getDisplay());
+    }
+
+    public static function provideCodeWithoutObject(): iterable
+    {
+        yield 'static closure' => [static function (OutputInterface $output, #[Argument] #[Ask('What is your name?')] string $name): int {
+            $output->write('Hello '.$name);
+
+            return Command::SUCCESS;
+        }];
+        yield 'function' => [__NAMESPACE__.'\askName'];
+        yield 'static method' => [[StaticAskWithInteractCommand::class, 'execute']];
+        yield 'static closure declared in a class' => [StaticAskWithInteractCommand::getStaticClosure()];
+    }
+
     public function testNumericUnionOptionIsConvertedOrRejected()
     {
         $command = new Command('foo');
@@ -1487,4 +1512,32 @@ final class InputFileInteractInputDto
     public function interact(): void
     {
     }
+}
+
+final class StaticAskWithInteractCommand
+{
+    public static function execute(OutputInterface $output, #[Argument] #[Ask('What is your name?')] string $name): int
+    {
+        $output->write('Hello '.$name);
+
+        return Command::SUCCESS;
+    }
+
+    public static function getStaticClosure(): \Closure
+    {
+        return static fn (OutputInterface $output, #[Argument] #[Ask('What is your name?')] string $name): int => self::execute($output, $name);
+    }
+
+    #[Interact]
+    public function interact(InputInterface $input): void
+    {
+        $input->setArgument('name', 'Bob');
+    }
+}
+
+function askName(OutputInterface $output, #[Argument] #[Ask('What is your name?')] string $name): int
+{
+    $output->write('Hello '.$name);
+
+    return Command::SUCCESS;
 }

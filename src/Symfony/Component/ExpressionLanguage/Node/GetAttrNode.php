@@ -12,6 +12,7 @@
 namespace Symfony\Component\ExpressionLanguage\Node;
 
 use Symfony\Component\ExpressionLanguage\Compiler;
+use Symfony\Component\ExpressionLanguage\Exception\BadMethodCallException;
 use Symfony\Component\ExpressionLanguage\Exception\RuntimeException;
 
 /**
@@ -65,12 +66,14 @@ class GetAttrNode extends Node
 
             case self::ARRAY_CALL:
                 if ($nullSafe) {
+                    $isNullCoalesce = $this->attributes['is_null_coalesce'];
                     $compiler
                         ->raw('\\'.self::class.'::convertToArrayAccess(')
+                        ->raw($isNullCoalesce ? '(' : '')
                         ->compile($this->nodes['node'])
-                        ->raw(', ')
+                        ->raw($isNullCoalesce ? ') ?? null, ' : ', ')
                         ->string($this->nodes['node']->dump())
-                        ->raw(')?->offsetGet(')
+                        ->raw($isNullCoalesce ? ', true)?->offsetGet(' : ')?->offsetGet(')
                         ->compile($this->nodes['attribute'])
                         ->raw(')')
                     ;
@@ -95,21 +98,46 @@ class GetAttrNode extends Node
     /**
      * @internal
      */
-    public static function convertToArrayAccess(mixed $value, string $nodeDump): ?\ArrayAccess
+    public static function convertToArrayAccess(mixed $value, string $nodeDump, bool $isNullCoalesce = false): ?\ArrayAccess
     {
         if (null === $value) {
             return null;
         }
 
-        if (\is_array($value)) {
-            return new \ArrayObject($value);
+        if (!\is_array($value) && !$value instanceof \ArrayAccess && (!$isNullCoalesce || \is_object($value))) {
+            throw new RuntimeException(\sprintf('Unable to get an item of non-array "%s".', $nodeDump));
         }
 
-        if ($value instanceof \ArrayAccess) {
-            return $value;
+        if (!$isNullCoalesce) {
+            return \is_array($value) ? new \ArrayObject($value) : $value;
         }
 
-        throw new RuntimeException(\sprintf('Unable to get an item of non-array "%s".', $nodeDump));
+        return new class($value) implements \ArrayAccess {
+            public function __construct(
+                private readonly mixed $value,
+            ) {
+            }
+
+            public function offsetExists(mixed $offset): bool
+            {
+                return isset($this->value[$offset]);
+            }
+
+            public function offsetGet(mixed $offset): mixed
+            {
+                return $this->value[$offset] ?? null;
+            }
+
+            public function offsetSet(mixed $offset, mixed $value): void
+            {
+                throw new BadMethodCallException('Not supported.');
+            }
+
+            public function offsetUnset(mixed $offset): void
+            {
+                throw new BadMethodCallException('Not supported.');
+            }
+        };
     }
 
     public function toArray(): array

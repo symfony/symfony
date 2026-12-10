@@ -23,16 +23,14 @@ class IntegerTypeTest extends BaseTypeTestCase
 
     protected function setUp(): void
     {
-        IntlTestHelper::requireIntl($this);
         $this->previousLocale = \Locale::getDefault();
+        IntlTestHelper::requireIntl($this, '');
         parent::setUp();
     }
 
     protected function tearDown(): void
     {
-        if (isset($this->defaultLocale)) {
-            \Locale::setDefault($this->defaultLocale);
-        }
+        \Locale::setDefault($this->previousLocale);
     }
 
     #[RequiresPhpExtension('intl')]

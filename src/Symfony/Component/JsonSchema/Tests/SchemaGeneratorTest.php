@@ -61,6 +61,7 @@ use Symfony\Component\JsonSchema\Tests\Fixtures\NativeObjectProperties;
 use Symfony\Component\JsonSchema\Tests\Fixtures\NestedAttributesBook;
 use Symfony\Component\JsonSchema\Tests\Fixtures\NestedCompoundItem;
 use Symfony\Component\JsonSchema\Tests\Fixtures\NonSerializableProperties;
+use Symfony\Component\JsonSchema\Tests\Fixtures\NormalizedNotBlank;
 use Symfony\Component\JsonSchema\Tests\Fixtures\NullableConstraints;
 use Symfony\Component\JsonSchema\Tests\Fixtures\NullableUnionChoice;
 use Symfony\Component\JsonSchema\Tests\Fixtures\PrivatelyConstructedSnapshot;
@@ -732,6 +733,30 @@ class SchemaGeneratorTest extends TestCase
 
         $this->assertSameSchema(['type' => 'boolean', 'not' => ['enum' => [false]]], $properties['termsAccepted']);
         $this->assertSameSchema(['type' => 'boolean', 'nullable' => true, 'not' => ['enum' => [false]]], $properties['giftWrapped']);
+    }
+
+    #[DataProvider('provideNotBlankNormalizerDialects')]
+    public function testNotBlankNormalizersDoNotRestrictTheRawStringLength(Dialect $dialect, array $nullableString)
+    {
+        $definition = SchemaGenerator::create()->generate(Type::object(NormalizedNotBlank::class), new Configuration($dialect))->getDefinitions()['NormalizedNotBlank'];
+
+        $this->assertSameSchema([
+            'label' => ['type' => 'string'],
+            'requiredLabel' => ['type' => 'string'],
+            'optionalLabel' => $nullableString,
+            'confirmed' => ['type' => 'boolean', 'not' => $dialect->const(false)],
+            'tags' => ['type' => 'array', 'items' => ['type' => 'string'], 'minItems' => 1],
+            'reference' => ['type' => 'string', 'minLength' => 1],
+            'code' => ['type' => 'string', 'minLength' => 2],
+        ], $definition['properties']);
+        $this->assertSame(['label', 'requiredLabel', 'confirmed', 'tags', 'reference', 'code'], $definition['required']);
+    }
+
+    public static function provideNotBlankNormalizerDialects(): iterable
+    {
+        yield 'JSON Schema 2020-12' => [Dialect::jsonSchema202012(), ['type' => ['string', 'null']]];
+        yield 'OpenAPI 3.1' => [Dialect::openApi31(), ['type' => ['string', 'null']]];
+        yield 'OpenAPI 3.0' => [Dialect::openApi30(), ['type' => 'string', 'nullable' => true]];
     }
 
     public function testRepeatedBoundsKeepTheTightestWithTheDialectSyntax()

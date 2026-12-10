@@ -633,6 +633,7 @@ class SecurityExtensionTest extends TestCase
             'firewalls' => [
                 'admin' => ['pattern' => '^/admin', 'context' => 'shared', 'http_basic' => [], 'logout' => ['path' => '/admin/logout']],
                 'api' => ['pattern' => '^/api', 'context' => 'shared', 'stateless' => true, 'http_basic' => []],
+                'public' => ['pattern' => '^/public', 'context' => 'shared', 'security' => false],
                 'other' => ['pattern' => '^/other', 'form_login' => ['check_path' => '/other/login_check'], 'remember_me' => ['secret' => 'very']],
                 'main' => ['context' => 'shared', 'form_login' => [], 'remember_me' => ['secret' => 'very']],
             ],

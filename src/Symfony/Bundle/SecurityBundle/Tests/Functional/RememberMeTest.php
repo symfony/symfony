@@ -113,6 +113,25 @@ class RememberMeTest extends AbstractWebTestCase
         $this->assertRedirect($client->getResponse(), '/login');
     }
 
+    public function testUserChangeOnAnotherFirewallOfTheContextClearsCookie()
+    {
+        $client = $this->createClient(['test_case' => 'RememberMe', 'root_config' => 'shared_context_clear_on_change_config.yml', 'enable_authenticator_manager' => true]);
+
+        $client->request('POST', '/login', [
+            '_username' => 'johannes',
+            '_password' => 'test',
+        ]);
+
+        $cookieJar = $client->getCookieJar();
+        $this->assertNotNull($cookieJar->get('REMEMBERME'));
+
+        UserChangingUserProvider::$changePassword = true;
+
+        $client->request('GET', '/profile');
+        $this->assertSame(401, $client->getResponse()->getStatusCode());
+        $this->assertNull($cookieJar->get('REMEMBERME'));
+    }
+
     /**
      * @dataProvider provideLegacyConfigs
      *

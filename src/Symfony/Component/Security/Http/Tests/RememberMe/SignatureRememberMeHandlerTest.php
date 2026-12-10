@@ -15,6 +15,10 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\ResponseHeaderBag;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\PropertyAccess\PropertyAccess;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\Signature\SignatureHasher;
@@ -69,6 +73,20 @@ class SignatureRememberMeHandlerTest extends TestCase
         /** @var Cookie $cookie */
         $cookie = $this->request->attributes->get(ResponseListener::COOKIE_ATTR_NAME);
         $this->assertNull($cookie->getValue());
+    }
+
+    public function testClearRememberMeCookieKeepsTheCookiesOfOtherHandlers()
+    {
+        (new SignatureRememberMeHandler($this->signatureHasher, $this->userProvider, $this->requestStack, ['name' => 'OTHER_REMEMBERME']))->clearRememberMeCookie();
+        $this->handler->clearRememberMeCookie();
+
+        $response = new Response();
+        (new ResponseListener())->onKernelResponse(new ResponseEvent($this->createMock(HttpKernelInterface::class), $this->request, HttpKernelInterface::MAIN_REQUEST, $response));
+
+        $cookies = $response->headers->getCookies(ResponseHeaderBag::COOKIES_ARRAY)['']['/'];
+        $this->assertSame(['OTHER_REMEMBERME', 'REMEMBERME'], array_keys($cookies));
+        $this->assertNull($cookies['OTHER_REMEMBERME']->getValue());
+        $this->assertNull($cookies['REMEMBERME']->getValue());
     }
 
     public function testConsumeRememberMeCookieValid()

@@ -51,6 +51,8 @@ use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserProviderInterface;
 use Symfony\Component\Security\Http\Authenticator\Debug\TraceableAuthenticatorManagerListener;
 use Symfony\Component\Security\Http\Event\CheckPassportEvent;
+use Symfony\Component\Security\Http\Event\LogoutEvent;
+use Symfony\Component\Security\Http\Event\TokenDeauthenticatedEvent;
 
 /**
  * SecurityExtension.
@@ -312,10 +314,14 @@ class SecurityExtension extends Extension implements PrependExtensionInterface
 
         // load firewall map
         $mapDef = $container->getDefinition('security.firewall.map');
-        $map = $authenticationProviders = $contextRefs = [];
+        $map = $authenticationProviders = $contextRefs = $firewallsByContext = [];
         foreach ($firewalls as $name => $firewall) {
             if (isset($firewall['user_checker']) && 'security.user_checker' !== $firewall['user_checker']) {
                 $customUserChecker = true;
+            }
+
+            if ($firewall['security'] && !$firewall['stateless']) {
+                $firewallsByContext[$firewall['context'] ?? $name][] = $name;
             }
 
             $configId = 'security.firewall.map.config.'.$name;
@@ -335,6 +341,24 @@ class SecurityExtension extends Extension implements PrependExtensionInterface
 
             $contextRefs[$contextId] = new Reference($contextId);
             $map[$contextId] = $matcher;
+        }
+
+        // the firewalls of a context use the same token, so ending it on any of them clears all the remember-me cookies of the context
+        foreach ($firewallsByContext as $names) {
+            foreach ($names as $name) {
+                foreach (array_diff($names, [$name]) as $otherName) {
+                    if ($container->hasDefinition($rememberMeListenerId = 'security.listener.remember_me.'.$name)) {
+                        $container->getDefinition($rememberMeListenerId)
+                            ->addTag('kernel.event_listener', ['dispatcher' => 'security.event_dispatcher.'.$otherName, 'event' => LogoutEvent::class, 'method' => 'clearCookie'])
+                            ->addTag('kernel.event_listener', ['dispatcher' => 'security.event_dispatcher.'.$otherName, 'event' => TokenDeauthenticatedEvent::class, 'method' => 'clearCookie']);
+                    }
+
+                    if ($container->hasDefinition($rememberMeListenerId = 'security.logout.listener.remember_me.'.$name)) {
+                        $container->getDefinition($rememberMeListenerId)
+                            ->addTag('kernel.event_listener', ['dispatcher' => 'security.event_dispatcher.'.$otherName, 'event' => LogoutEvent::class, 'method' => 'onLogout']);
+                    }
+                }
+            }
         }
 
         $container->setAlias('security.firewall.context_locator', (string) ServiceLocatorTagPass::register($container, $contextRefs));

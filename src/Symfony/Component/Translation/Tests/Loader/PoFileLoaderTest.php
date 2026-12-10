@@ -43,6 +43,14 @@ class PoFileLoaderTest extends TestCase
         $this->assertEquals([new FileResource($resource)], $catalogue->getResources());
     }
 
+    public function testLoadPlainAndIndexedMsgstr()
+    {
+        $loader = new PoFileLoader();
+        $catalogue = $loader->load(__DIR__.'/../Fixtures/plain-and-indexed-msgstr.po', 'en', 'domain1');
+
+        $this->assertSame(['foo' => 'bar|bars', 'baz' => 'qux|-|'], $catalogue->all('domain1'));
+    }
+
     public function testLoadDoesNothingIfEmpty()
     {
         $loader = new PoFileLoader();

@@ -79,6 +79,20 @@ class UnicodeString extends AbstractUnicodeString
             return [clone $this];
         }
 
+        // Each ASCII char is a grapheme cluster on its own, except CR followed by LF.
+        // Chunks of one char stay on the regexp path, which uses less memory for them.
+        if (1 < $length && !preg_match('/[\x80-\xFF]/', $this->string) && !str_contains($this->string, "\r\n")) {
+            $str = clone $this;
+            $chunks = str_split($this->string, $length);
+
+            for ($i = 0, $count = \count($chunks); $i < $count; ++$i) {
+                $str->string = $chunks[$i];
+                $chunks[$i] = clone $str;
+            }
+
+            return $chunks;
+        }
+
         $rx = '/(';
         while (65535 < $length) {
             $rx .= '\X{65535}';

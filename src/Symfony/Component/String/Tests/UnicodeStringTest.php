@@ -212,6 +212,23 @@ class UnicodeStringTest extends AbstractUnicodeTestCase
             parent::provideChunk(),
             [
                 [
+                    str_repeat('a', 64).str_repeat('b', 64).'end',
+                    [
+                        static::createFromString(str_repeat('a', 64)),
+                        static::createFromString(str_repeat('b', 64)),
+                        static::createFromString('end'),
+                    ],
+                    64,
+                ],
+                [
+                    "a\r\nb",
+                    [
+                        static::createFromString("a\r\n"),
+                        static::createFromString('b'),
+                    ],
+                    2,
+                ],
+                [
                     'अनुच्छेद',
                     [
                         static::createFromString('अ'),

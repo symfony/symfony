@@ -272,6 +272,21 @@ class OidcLoginFactoryTest extends TestCase
         $this->assertSame(['prompt' => 'consent', 'ui_locales' => 'fr'], $authenticator->getArgument(9));
     }
 
+    public function testAuthorizationParamNamesWithDashesAreNotNormalized()
+    {
+        $config = [
+            'provider_uri' => 'https://provider.example.com',
+            'client_id' => 'my-client-id',
+            'client_authentication' => 'app.client_authentication',
+            'check_path' => '/oidc/callback',
+            'authorization_params' => ['x-tenant' => 'acme'],
+        ];
+
+        $finalizedConfig = $this->processConfig($config, new OidcLoginFactory());
+
+        $this->assertSame(['x-tenant' => 'acme'], $finalizedConfig['authorization_params']);
+    }
+
     public function testAuthorizationParamsCannotSetTheManagedParameters()
     {
         $factory = new OidcLoginFactory();

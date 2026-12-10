@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Tui\Tests\Widget\Editor;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Tui\Ansi\AnsiUtils;
 use Symfony\Component\Tui\Style\CursorShape;
@@ -122,6 +123,28 @@ class EditorRendererTest extends TestCase
         $lines = $this->renderSimple(["abcd\u{2069}"], 0, \strlen("abcd\u{2069}"), 4, 10, false, true);
 
         $this->assertSame('abc'.AnsiUtils::cursorMarker()."d\u{2069}", $lines[1]);
+    }
+
+    #[DataProvider('provideCursorOnPrintableAscii')]
+    public function testCursorOnPrintableAscii(string $line, int $cursorCol, int $columns, string $expected)
+    {
+        $lines = $this->renderSimple([$line], 0, $cursorCol, $columns, 10, false, true);
+
+        $this->assertSame($expected, $lines[1]);
+    }
+
+    public static function provideCursorOnPrintableAscii(): iterable
+    {
+        $marker = AnsiUtils::cursorMarker();
+
+        yield 'start' => ['abcd', 0, 6, $marker.'abcd  '];
+        yield 'middle' => ['abcd', 2, 6, 'ab'.$marker.'cd  '];
+        yield 'end' => ['abcd', 4, 6, 'abcd'.$marker.'  '];
+        yield 'end of a full line' => ['abcd', 4, 4, 'abc'.$marker.'d'];
+        yield 'end with one free column' => ['abc', 3, 4, 'abc'.$marker.' '];
+        yield 'tab at the end of a full line' => ["a\tb", 3, 5, "a\t".$marker.'b'];
+        yield 'empty line without columns' => ['', 0, 0, ''];
+        yield 'printable ASCII row of a wrapped line' => ['abcd 日本', 2, 5, 'ab'.$marker.'cd '];
     }
 
     public function testRenderEmojiProducesValidUtf8()

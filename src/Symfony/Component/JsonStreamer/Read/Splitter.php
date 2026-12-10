@@ -225,6 +225,20 @@ final class Splitter
     }
 
     /**
+     * Tells if a JSON value is a list rather than an object, without reading it entirely.
+     *
+     * @param resource $stream
+     *
+     * @internal
+     */
+    public static function isList($stream, int $offset, ?int $length): bool
+    {
+        $lexer = self::$lexer ??= new Lexer();
+
+        return '[' === $lexer->getTokens($stream, $offset, $length)->current()[0];
+    }
+
+    /**
      * Tells if the keys of a JSON object are "0", "1", and so on, which "json_decode" turns into a list.
      *
      * @param resource $stream

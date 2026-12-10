@@ -395,6 +395,8 @@ class CurlHttpClientTest extends HttpClientTestCase
 
     public function testNtlmFreshConnectionForcedWhenOriginKnown()
     {
+        self::skipIfNtlmIsNotSupported();
+
         $client = $this->getHttpClient(__FUNCTION__);
 
         $client->request('GET', 'http://127.0.0.1:'.self::port().'/')->getContent();
@@ -413,6 +415,8 @@ class CurlHttpClientTest extends HttpClientTestCase
 
     public function testAuthNtlmWinsOverUserinfo()
     {
+        self::skipIfNtlmIsNotSupported();
+
         $client = $this->getHttpClient(__FUNCTION__);
         $response = $client->request('GET', 'http://foo:bar@127.0.0.1:'.self::port().'/', ['auth_ntlm' => 'user:pass']);
 
@@ -437,6 +441,8 @@ class CurlHttpClientTest extends HttpClientTestCase
 
     public function testNtlmStateNotMutatedByFreshConnectionNtlm401()
     {
+        self::skipIfNtlmIsNotSupported();
+
         // A 401 + NTLM challenge that arrives on a fresh connection (NUM_CONNECTS != 0) is
         // the legitimate first leg of libcurl's in-request handshake — not the cross-request
         // de-auth case. Detection must NOT fire, and the origin must NOT be marked.
@@ -471,6 +477,8 @@ class CurlHttpClientTest extends HttpClientTestCase
 
     public function testNtlmLoopGuardDoesNotRetryWhenOriginAlreadyKnown()
     {
+        self::skipIfNtlmIsNotSupported();
+
         $client = $this->getHttpClient(__FUNCTION__);
         $r = new \ReflectionProperty($client, 'multi');
         $state = $r->getValue($client);
@@ -623,6 +631,8 @@ class CurlHttpClientTest extends HttpClientTestCase
 
     public function testNtlmChallengeThatCompletesWhileAnotherResponseIsAwaitedIsNotATransportError()
     {
+        self::skipIfNtlmIsNotSupported();
+
         $client = $this->getHttpClient(__FUNCTION__);
         $response = $this->respondAndClose('GET', "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: NTLM TlRMTVNTUAACAAAAAwADADgAAAAGgokCB7m5ksVjjAsAAAAAAAAAAHYAdgA7AAAACgB8TwAAAA9QUkQ=\r\nConnection: close\r\nContent-Length: 0\r\n\r\n", ['auth_ntlm' => 'user:pass'], $client);
 
@@ -745,5 +755,12 @@ class CurlHttpClientTest extends HttpClientTestCase
         }
 
         $this->fail('The request was not received.');
+    }
+
+    private static function skipIfNtlmIsNotSupported(): void
+    {
+        if (!(\CURL_VERSION_NTLM & curl_version()['features'])) {
+            self::markTestSkipped('curl is not compiled with support for NTLM.');
+        }
     }
 }

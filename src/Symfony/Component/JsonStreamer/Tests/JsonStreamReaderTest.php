@@ -652,6 +652,36 @@ class JsonStreamReaderTest extends TestCase
         }, '{"key":{"id":10,"name":"dummy"}}', $type);
     }
 
+    public function testReadUnionOfTypesThatCannotBeToldApart()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir, $this->lazyGhostsDir);
+        $box = static fn (Type $type): Type => Type::generic(Type::object(DummyWithGenerics::class), $type);
+        $assertItems = function (iterable $items) {
+            $items = iterator_to_array($items);
+
+            $this->assertSame(1, $items[array_key_first($items)]);
+            $this->assertInstanceOf(ClassicDummy::class, $items[array_key_last($items)]);
+            $this->assertSame(10, $items[array_key_last($items)]->id);
+        };
+
+        $type = Type::union($box(Type::object(ClassicDummy::class)), $box(Type::int()));
+        $this->assertRead($reader, static fn (mixed $read) => $assertItems($read->dummies), '{"dummies":[1,{"id":10,"name":"dummy"}]}', $type);
+        $this->assertRead($reader, null, 'null', Type::nullable($type));
+
+        $type = Type::union($box(Type::object()), $box(Type::object(ClassicDummy::class)));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertInstanceOf(ClassicDummy::class, $read->dummies[0]), '{"dummies":[{"id":10,"name":"dummy"}]}', $type);
+
+        $type = Type::union($box($box(Type::object(ClassicDummy::class))), $box($box(Type::int())));
+        $this->assertRead($reader, static fn (mixed $read) => $assertItems($read->dummies[0]->dummies), '{"dummies":[{"dummies":[1,{"id":10,"name":"dummy"}]}]}', $type);
+
+        $this->assertRead($reader, $assertItems, '[1,{"id":10,"name":"dummy"}]', Type::union(Type::list(Type::object(ClassicDummy::class)), Type::list(Type::int())));
+        $this->assertRead($reader, $assertItems, '{"a":1,"b":{"id":10,"name":"dummy"}}', Type::union(Type::dict(Type::object(ClassicDummy::class)), Type::dict(Type::int())));
+        $this->assertRead($reader, $assertItems, '{"3":1,"5":{"id":10,"name":"dummy"}}', Type::union(Type::array(Type::object(ClassicDummy::class), Type::int()), Type::array(Type::int(), Type::int())));
+
+        $type = Type::union(Type::list(Type::object(ClassicDummy::class)), Type::array(Type::object(DummyWithNameAttributes::class), Type::int()));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertInstanceOf(DummyWithNameAttributes::class, $read[3]), '{"3":{"@id":10,"name":"dummy"}}', $type);
+    }
+
     public function testReadObjectWithSyntheticProperties()
     {
         $reader = new JsonStreamReader(new Container(), new SyntheticPropertyMetadataLoader(), $this->streamReadersDir, $this->lazyGhostsDir);

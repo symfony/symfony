@@ -48,6 +48,15 @@ class EditorViewportTest extends TestCase
         $this->assertSame(0, $result['scroll_offset']);
     }
 
+    public function testVisibleLinesAreCountedFromTheNewScrollOffset()
+    {
+        $viewport = new EditorViewport();
+        $lines = [str_repeat('a', 25), 'b', 'c', 'd', 'e', 'f'];
+
+        $this->assertSame(['scroll_offset' => 2, 'visible_line_count' => 3, 'lines_above' => 2, 'lines_below' => 1], $viewport->computeViewport($lines, 4, 3, 10, false, 1));
+        $this->assertSame(['scroll_offset' => 0, 'visible_line_count' => 1, 'lines_above' => 0, 'lines_below' => 5], $viewport->computeViewport($lines, 0, 3, 10, false, 1));
+    }
+
     public function testTheMinimumLinesAreShownPastTheContentAsFarAsThereIsRoom()
     {
         $this->assertSame(4, (new EditorViewport())->computeViewport([''], 0, 7, 80, false, 4)['visible_line_count']);

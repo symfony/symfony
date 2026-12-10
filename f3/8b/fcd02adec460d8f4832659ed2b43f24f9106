@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-10T07:13:28Z
+
+I moved the two `class_exists()` calls to `setIOCodepage()`, so they only run on Windows, right before the switch they protect. The test script is now a fixture, and the tests cover multiline questions too.

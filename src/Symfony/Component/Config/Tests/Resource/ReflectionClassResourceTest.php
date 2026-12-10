@@ -38,6 +38,13 @@ class ReflectionClassResourceTest extends TestCase
         $this->assertSame((string) $res, (string) $ser);
     }
 
+    public function testTracksInheritedInterfaceFiles()
+    {
+        $resource = new ReflectionClassResource(new \ReflectionClass(IndirectEventSubscriber::class));
+
+        $this->assertArrayHasKey((new \ReflectionClass(EventSubscriberInterface::class))->getFileName(), $resource->__serialize()['files']);
+    }
+
     public function testIsFresh()
     {
         $res = new ReflectionClassResource(new \ReflectionClass(__CLASS__));
@@ -290,4 +297,8 @@ enum SomeBackedEnum: string
 
     #[TestAttribute]
     case Beta = 'beta';
+}
+
+interface IndirectEventSubscriber extends EventSubscriberInterface
+{
 }

@@ -777,6 +777,24 @@ class ConfigurationTest extends TestCase
         $this->assertSame($expected, $config['validation']['auto_mapping']);
     }
 
+    public function testValidationAutoMappingAcceptsNullForANamespace()
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(true), [[
+            'validation' => [
+                'auto_mapping' => [
+                    'App\\Entity\\' => null,
+                    'Foo\\',
+                ],
+            ],
+        ]]);
+
+        $expected = [
+            'App\\Entity\\' => ['services' => []],
+            'Foo\\' => ['services' => []],
+        ];
+        $this->assertSame($expected, $config['validation']['auto_mapping']);
+    }
+
     public function testSerializerJsonDetailedErrorMessagesEnabledByDefaultWithDebugEnabled()
     {
         $processor = new Processor();

@@ -37,6 +37,8 @@ class CommentHandlerTest extends AbstractHandlerTestCase
             // 2nd argument only exists for inherited method compatibility
             ['/* comment */', new Token(null, null, null), ''],
             ['/* comment */foo', new Token(null, null, null), 'foo'],
+            ['/**/foo', new Token(null, null, null), 'foo'],
+            ['/*/ comment', new Token(null, null, null), ''],
         ];
     }
 

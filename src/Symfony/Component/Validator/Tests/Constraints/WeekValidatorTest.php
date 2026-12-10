@@ -62,6 +62,10 @@ class WeekValidatorTest extends ConstraintValidatorTestCase
         yield ['2015-W53', false]; // 2015 has 53 weeks
         yield ['2020-W53', false]; // 2020 also has 53 weeks
         yield ['2024-W53', true]; // 2024 has 52 weeks
+        yield ['0070-W53', true]; // 0070 has 52 weeks, unlike 1970
+        yield ['0099-W53', false]; // 0099 has 53 weeks, unlike 1999
+        yield ['9998-W53', false]; // outside the 32-bit timestamp range
+        yield ['9999-W53', true];
         yield [new StringableValue('2024-W53'), true];
     }
 

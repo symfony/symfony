@@ -134,7 +134,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     fromBundle?: bool|Param, // Default: false
  * }
  * @psalm-type AppConfig = bool|Param
- * @psalm-type PrototypedConfigConfig = array<string, array{ // Default: []
+ * @psalm-type PrototypedConfigConfig = array<%Sarray{ // Default: []
  * %w    value?: scalar|Param|null,
  * %w}>
  * @psalm-type ConfigType = array{

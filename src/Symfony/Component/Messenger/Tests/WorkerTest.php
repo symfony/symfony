@@ -2472,6 +2472,11 @@ class WorkerTest extends TestCase
                 return $this->batchSize;
             }
 
+            private function getIdleTimeout(): ?int
+            {
+                return null;
+            }
+
             private function process(array $jobs): void
             {
                 foreach ($jobs as [$message, $ack]) {
@@ -2503,6 +2508,11 @@ class WorkerTest extends TestCase
             private function getBatchSize(): int
             {
                 return 3;
+            }
+
+            private function getIdleTimeout(): ?int
+            {
+                return null;
             }
 
             private function process(array $jobs): void
@@ -2602,7 +2612,7 @@ class DummyBatchHandler implements BatchHandlerInterface
     public function __construct(
         private ?int $delay = null,
         private int $batchSize = 2,
-        private ?int $idleTimeout = 1,
+        private ?int $idleTimeout = null,
     ) {
     }
 
@@ -2651,6 +2661,11 @@ class SecondDummyBatchHandler implements BatchHandlerInterface
     private function getBatchSize(): int
     {
         return 5;
+    }
+
+    private function getIdleTimeout(): ?int
+    {
+        return null;
     }
 
     private function process(array $jobs): void

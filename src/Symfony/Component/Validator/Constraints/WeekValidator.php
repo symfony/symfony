@@ -44,7 +44,7 @@ final class WeekValidator extends ConstraintValidator
         }
 
         [$year, $weekNumber] = explode('-W', $value, 2);
-        $weeksInYear = (int) date('W', mktime(0, 0, 0, 12, 28, $year));
+        $weeksInYear = (int) (new \DateTimeImmutable('@0'))->setDate((int) $year, 12, 28)->format('W');
 
         if ($weekNumber > $weeksInYear) {
             $this->context->buildViolation($constraint->invalidWeekNumberMessage)

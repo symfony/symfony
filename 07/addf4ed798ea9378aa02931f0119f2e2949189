@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-10T13:36:26Z
+
+Thanks @skybleak333, good catch. I pushed a change to how unconstrained schemas are detected. The check now looks for the keywords that can reject null, like `type`, `enum`, `not` or `$ref`, instead of a list of annotations. Other keywords never reject null. With the list, a provided schema like `{"format": "uuid"}` still dropped null for `Choice` and kept it for `NotNull`.

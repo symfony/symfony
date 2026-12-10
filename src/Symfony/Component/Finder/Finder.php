@@ -760,6 +760,7 @@ class Finder implements \IteratorAggregate, \Countable
 
         $minDepth = 0;
         $maxDepth = \PHP_INT_MAX;
+        $excludedDepths = [];
 
         foreach ($this->depths as $comparator) {
             switch ($comparator->getOperator()) {
@@ -774,6 +775,9 @@ class Finder implements \IteratorAggregate, \Countable
                     break;
                 case '<=':
                     $maxDepth = $comparator->getTarget();
+                    break;
+                case '!=':
+                    $excludedDepths[] = $comparator;
                     break;
                 default:
                     $minDepth = $maxDepth = $comparator->getTarget();
@@ -792,10 +796,15 @@ class Finder implements \IteratorAggregate, \Countable
             $iterator = new ExcludeDirectoryFilterIterator($iterator, $exclude);
         }
 
-        $iterator = new \RecursiveIteratorIterator($iterator, \RecursiveIteratorIterator::SELF_FIRST);
+        $depthIterator = new \RecursiveIteratorIterator($iterator, \RecursiveIteratorIterator::SELF_FIRST);
+        $iterator = $depthIterator;
 
         if ($minDepth > 0 || $maxDepth < \PHP_INT_MAX) {
-            $iterator = new DepthRangeFilterIterator($iterator, $minDepth, $maxDepth);
+            $iterator = new DepthRangeFilterIterator($depthIterator, $minDepth, $maxDepth);
+        }
+
+        foreach ($excludedDepths as $comparator) {
+            $iterator = new \CallbackFilterIterator($iterator, static fn () => $comparator->test($depthIterator->getDepth()));
         }
 
         if ($this->mode) {

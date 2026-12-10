@@ -65,9 +65,19 @@ final class ScreenBuffer
     {
         $i = 0;
         $len = \strlen($data);
+        $hasHighByte = (bool) preg_match('/[\x80-\xFF]/', $data);
 
         while ($i < $len) {
             $char = $data[$i];
+            $ord = \ord($char);
+
+            // A combining mark, a variation selector or another non-ASCII code point can extend a grapheme that starts with printable ASCII
+            if ($ord >= 0x20 && $ord <= 0x7E && (!$hasHighByte || !isset($data[$i + 1]) || \ord($data[$i + 1]) < 0x80)) {
+                $this->putChar($char, 1);
+                ++$i;
+
+                continue;
+            }
 
             // Handle escape sequences
             if ("\x1b" === $char) {
@@ -124,7 +134,7 @@ final class ScreenBuffer
             }
 
             // Skip other control characters
-            if (\ord($char) < 32 && "\x1b" !== $char) {
+            if ($ord < 32 && "\x1b" !== $char) {
                 ++$i;
                 continue;
             }
@@ -317,7 +327,7 @@ final class ScreenBuffer
     /**
      * Put a character at the current cursor position.
      */
-    private function putChar(string $char): void
+    private function putChar(string $char, ?int $charWidth = null): void
     {
         if ($this->cursorRow < 0 || $this->cursorRow >= $this->height) {
             return;
@@ -342,7 +352,7 @@ final class ScreenBuffer
         }
 
         $style = $this->styleTracker->getActiveCodes();
-        $charWidth = AnsiUtils::graphemeWidth($char);
+        $charWidth ??= AnsiUtils::graphemeWidth($char);
 
         // If the wide character doesn't fit at the right edge, skip it
         if ($charWidth > 1 && $this->cursorCol + $charWidth > $this->width) {

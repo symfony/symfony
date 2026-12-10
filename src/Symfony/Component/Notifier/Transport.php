@@ -123,6 +123,28 @@ final class Transport
 
     public static function fromDsns(#[\SensitiveParameter] array $dsns, ?EventDispatcherInterface $dispatcher = null, ?HttpClientInterface $client = null): TransportInterface
     {
+        if (1 === \count($dsns)) {
+            $name = array_key_first($dsns);
+            $dsn = $dsns[$name];
+            if (!preg_match('/\s(?:\|\||&&)\s/', $dsn)) {
+                $dsn = new Dsn($dsn);
+                foreach (self::FACTORY_CLASSES as $factoryClass) {
+                    if (class_exists($factoryClass) && ($factory = new $factoryClass($dispatcher, $client))->supports($dsn)) {
+                        $transport = $factory->create($dsn);
+
+                        return new Transports([$name => $transport]);
+                    }
+                }
+
+                $factory = new NullTransportFactory($dispatcher, $client);
+                if (!$factory->supports($dsn)) {
+                    throw new UnsupportedSchemeException($dsn);
+                }
+
+                return new Transports([$name => $factory->create($dsn)]);
+            }
+        }
+
         $factory = new self(iterator_to_array(self::getDefaultFactories($dispatcher, $client)));
 
         return $factory->fromStrings($dsns);

@@ -47,6 +47,11 @@ class ArrayShapeGeneratorTest extends TestCase
 
         yield [new StringNode('node'), 'string'];
 
+        $nullableStringNode = new StringNode('node');
+        $nullableStringNode->setDefaultValue(null);
+
+        yield [$nullableStringNode, 'string|\Symfony\Component\Config\Loader\ParamConfigurator|null'];
+
         yield [new BooleanNode('node'), 'bool'];
 
         $nullableBooleanNode = new BooleanNode('node');

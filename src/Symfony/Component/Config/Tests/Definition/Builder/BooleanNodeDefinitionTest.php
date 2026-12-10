@@ -49,6 +49,18 @@ class BooleanNodeDefinitionTest extends TestCase
         $this->assertNull($node->normalize(null));
     }
 
+    public function testTreatNullLikeIsNotOverriddenByTheDefault()
+    {
+        $this->assertFalse((new BooleanNodeDefinition('foo'))->treatNullLike(false)->defaultTrue()->getNode()->normalize(null));
+        $this->assertFalse((new BooleanNodeDefinition('foo'))->treatNullLike(false)->defaultNull()->getNode()->normalize(null));
+        $this->assertFalse((new BooleanNodeDefinition('foo'))->defaultNull()->treatNullLike(false)->getNode()->normalize(null));
+    }
+
+    public function testNullIsNormalizedToTrueWhenTheDefaultIsChangedFromNull()
+    {
+        $this->assertTrue((new BooleanNodeDefinition('foo'))->defaultNull()->defaultFalse()->getNode()->normalize(null));
+    }
+
     public function testSetDeprecated()
     {
         $def = new BooleanNodeDefinition('foo');

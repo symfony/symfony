@@ -71,7 +71,10 @@ class ArrayNodeDefinition extends NodeDefinition implements ParentNodeDefinition
      */
     public function defaultValue(mixed $value): static
     {
-        $this->nullEquivalent = null === $value ? null : [];
+        // a value given to treatNullLike() wins over the one derived from the default
+        if ([] === $this->nullEquivalent || null === $this->nullEquivalent) {
+            $this->nullEquivalent = null === $value ? null : [];
+        }
 
         return parent::defaultValue($value);
     }

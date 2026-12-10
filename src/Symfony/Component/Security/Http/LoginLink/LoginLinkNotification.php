@@ -60,7 +60,8 @@ class LoginLinkNotification extends Notification implements EmailNotificationInt
     private function getDefaultContent(string $target): string
     {
         $duration = $this->loginLinkDetails->getExpiresAt()->getTimestamp() - time();
-        $durationString = floor($duration / 60).' minute'.($duration > 60 ? 's' : '');
+        $minutes = (int) floor($duration / 60);
+        $durationString = $minutes.' minute'.(1 === $minutes ? '' : 's');
         if (($hours = $duration / 3600) >= 1) {
             $durationString = floor($hours).' hour'.($hours >= 2 ? 's' : '');
         }

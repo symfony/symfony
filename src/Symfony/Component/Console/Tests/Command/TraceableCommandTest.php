@@ -11,8 +11,10 @@
 
 namespace Symfony\Component\Console\Tests\Command;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Command\TraceableCommand;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Console\Tests\Fixtures\InvokableTestCommand;
@@ -85,6 +87,26 @@ class TraceableCommandTest extends TestCase
         self::assertStringContainsString('Hello World', $commandTester->getDisplay());
     }
 
+    #[DataProvider('provideCodeWithoutClassScope')]
+    public function testRunOnCodeWithoutClassScope(callable $code)
+    {
+        $command = new Command('app:no-scope');
+        $command->setCode($code);
+        $traceableCommand = new TraceableCommand($command, new Stopwatch());
+
+        $commandTester = new CommandTester($traceableCommand);
+        $commandTester->execute([]);
+        $commandTester->assertCommandIsSuccessful();
+
+        self::assertSame(\Closure::class, $traceableCommand->invokableCommandInfo['class']);
+    }
+
+    public static function provideCodeWithoutClassScope(): iterable
+    {
+        yield 'static closure' => [\Closure::bind(static fn (): int => Command::SUCCESS, null, null)];
+        yield 'function name' => [__NAMESPACE__.'\traceableCommandCode'];
+    }
+
     public function testArgumentsCaptureValueSetDuringInteract()
     {
         $this->application->addCommand(new InvokableWithAskCommand());
@@ -108,4 +130,9 @@ class TraceableCommandTest extends TestCase
         self::assertStringContainsString('Loop finished.', $output);
         self::assertEquals(3, substr_count($output, 'Hello world'));
     }
+}
+
+function traceableCommandCode(): int
+{
+    return Command::SUCCESS;
 }

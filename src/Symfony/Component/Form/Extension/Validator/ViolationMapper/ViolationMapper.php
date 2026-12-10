@@ -31,6 +31,8 @@ class ViolationMapper implements ViolationMapperInterface
     private $formRenderer;
     private $translator;
     private $allowNonSynchronized = false;
+    private $root;
+    private $children = [];
 
     public function __construct(?FormRendererInterface $formRenderer = null, ?TranslatorInterface $translator = null)
     {
@@ -44,6 +46,11 @@ class ViolationMapper implements ViolationMapperInterface
     public function mapViolation(ConstraintViolation $violation, FormInterface $form, bool $allowNonSynchronized = false)
     {
         $this->allowNonSynchronized = $allowNonSynchronized;
+
+        if ($form !== $this->root || !$form->isSubmitted()) {
+            $this->root = $form;
+            $this->children = [];
+        }
 
         // The scope is the currently found most specific form that
         // an error should be mapped to. After setting the scope, the
@@ -242,7 +249,15 @@ class ViolationMapper implements ViolationMapperInterface
             }
         }
 
-        $children = iterator_to_array(new \RecursiveIteratorIterator(new InheritDataAwareIterator($form)), false);
+        if (!isset($this->children[$id = spl_object_id($form)])) {
+            $this->children[$id] = [];
+
+            foreach (new \RecursiveIteratorIterator(new InheritDataAwareIterator($form)) as $child) {
+                $this->children[$id][(string) $child->getPropertyPath()] = $child;
+            }
+        }
+
+        $children = $this->children[$id];
 
         while ($it->valid()) {
             if ($it->isIndex()) {
@@ -266,17 +281,9 @@ class ViolationMapper implements ViolationMapperInterface
                 }
             }
 
-            /** @var FormInterface $child */
-            foreach ($children as $i => $child) {
-                $childPath = (string) $child->getPropertyPath();
-                if ($childPath === $chunk) {
-                    $target = $child;
-                    $foundAtIndex = $it->key();
-                } elseif (str_starts_with($childPath, $chunk)) {
-                    continue;
-                }
-
-                unset($children[$i]);
+            if (isset($children[$chunk])) {
+                $target = $children[$chunk];
+                $foundAtIndex = $it->key();
             }
 
             $it->next();

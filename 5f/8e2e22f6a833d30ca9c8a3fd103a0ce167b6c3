@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-10T08:32:38Z
+
+I moved the commit of #69128 here and removed the `catch` blocks that can't be reached anymore. Both commits make `consume()` return the rejected rate limit instead of throwing, so they belong together. As on #69110, please send related changes as one PR with one commit per change next time.

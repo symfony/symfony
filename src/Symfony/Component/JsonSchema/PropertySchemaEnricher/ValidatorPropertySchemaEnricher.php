@@ -169,7 +169,7 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
             $constraint instanceof LessThan => self::isNumber($constraint->value) && null === $constraint->propertyPath ? [...$schema, ...$dialect->exclusiveMaximum($constraint->value)] : $schema,
             $constraint instanceof LessThanOrEqual => self::isNumber($constraint->value) && null === $constraint->propertyPath ? [...$schema, 'maximum' => $constraint->value] : $schema,
             $constraint instanceof DivisibleBy => self::isNumber($constraint->value) && 0 != $constraint->value && null === $constraint->propertyPath ? [...$schema, 'multipleOf' => abs($constraint->value)] : $schema,
-            $constraint instanceof Regex => $constraint->match && null !== ($pattern = $constraint->getHtmlPattern()) ? [...$schema, 'pattern' => '^('.$pattern.')$'] : $schema,
+            $constraint instanceof Regex => $constraint->match && null !== ($pattern = $constraint->getHtmlPattern()) ? [...$schema, 'pattern' => '^('.$pattern.')?$'] : $schema,
             $constraint instanceof Choice => $this->applyChoice($constraint, $schema, $values, $minCount, $maxCount),
             $constraint instanceof Unique => [...$schema, 'uniqueItems' => true],
             $constraint instanceof Email => [...$schema, 'format' => 'email'],
@@ -188,7 +188,7 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
                 'Y-m-d' => [...$schema, 'format' => 'date'],
                 default => $schema,
             },
-            $constraint instanceof Time => [...$schema, 'pattern' => $constraint->withSeconds ? '^\\d{2}:\\d{2}:\\d{2}$' : '^\\d{2}:\\d{2}$'],
+            $constraint instanceof Time => [...$schema, 'pattern' => $constraint->withSeconds ? '^(\\d{2}:\\d{2}:\\d{2})?$' : '^(\\d{2}:\\d{2})?$'],
             default => $schema,
         };
     }

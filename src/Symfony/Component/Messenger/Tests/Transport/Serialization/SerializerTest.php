@@ -317,6 +317,30 @@ class SerializerTest extends TestCase
         ]);
     }
 
+    public function testLastSerializerStampIsUsedForEncodingAndDecoding()
+    {
+        if (!class_exists(AttributeLoader::class)) {
+            $this->markTestSkipped('The "AttributeLoader" class from symfony/serializer 6.4 is required.');
+        }
+
+        $symfonySerializer = new SymfonySerializer([new ArrayDenormalizer(), new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()))], [new JsonEncoder()]);
+        $serializer = new Serializer($symfonySerializer);
+        $message = new DummySymfonySerializerGroupedMessage('Hello');
+        $stamps = [
+            new SerializerStamp([AbstractNormalizer::GROUPS => ['other']]),
+            new SerializerStamp([AbstractNormalizer::GROUPS => ['dummy']]),
+        ];
+
+        $encoded = $serializer->encode(new Envelope($message, $stamps));
+
+        $this->assertSame('{"message":"Hello"}', $encoded['body']);
+
+        $decoded = $serializer->decode($encoded);
+
+        $this->assertEquals($message, $decoded->getMessage());
+        $this->assertEquals($stamps, $decoded->all(SerializerStamp::class));
+    }
+
     public function testStampsIgnoreTheAttributeSelectionOfTheContext()
     {
         if (!class_exists(AttributeLoader::class)) {

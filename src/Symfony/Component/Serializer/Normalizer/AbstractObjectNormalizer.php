@@ -130,6 +130,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
     private array $typeCache = [];
     private array $attributesCache = [];
     private array $typePropertiesCache = [];
+    private array $discriminatorTypesCache = [];
     private readonly \Closure $objectClassResolver;
 
     public function __construct(
@@ -177,6 +178,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         $normalizedData = [];
         $stack = [];
         $attributes = $this->getAttributes($data, $format, $context);
+        $discriminatorTypes = $this->getDiscriminatorTypes($data);
         $class = ($this->objectClassResolver)($data);
         $classMetadata = $this->classMetadataFactory?->getMetadataFor($class);
         $attributesMetadata = $this->classMetadataFactory?->getMetadataFor($class)->getAttributesMetadata();
@@ -198,8 +200,8 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             $attributeContext = $this->getAttributeNormalizationContext($data, $attribute, $context);
 
             try {
-                $attributeValue = $attribute === $this->classDiscriminatorResolver?->getMappingForMappedObject($data)?->getTypeProperty()
-                    ? $this->classDiscriminatorResolver?->getTypeForMappedObject($data)
+                $attributeValue = \array_key_exists($attribute, $discriminatorTypes)
+                    ? $discriminatorTypes[$attribute]
                     : $this->getAttributeValue($data, $attribute, $format, $attributeContext);
             } catch (UninitializedPropertyException $e) {
                 if ($context[self::SKIP_UNINITIALIZED_VALUES] ?? $this->defaultContext[self::SKIP_UNINITIALIZED_VALUES] ?? true) {
@@ -327,11 +329,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             return $allowedAttributes;
         }
 
-        $attributes = $this->extractAttributes($object, $format, $context);
-
-        if ($mapping = $this->classDiscriminatorResolver?->getMappingForMappedObject($object)) {
-            array_unshift($attributes, $mapping->getTypeProperty());
-        }
+        $attributes = array_merge(array_keys($this->getDiscriminatorTypes($object)), $this->extractAttributes($object, $format, $context));
 
         if ($context['cache_key'] && \stdClass::class !== $class) {
             $this->attributesCache[$key] = $attributes;
@@ -417,11 +415,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         $excludedTypeProperties = [];
 
         if (false !== $allowedAttributes && null !== $this->classDiscriminatorResolver) {
-            $typeProperties = [];
-
-            if (null !== $mapping = $this->classDiscriminatorResolver->getMappingForMappedObject($mappedClass)) {
-                $typeProperties[] = $mapping->getTypeProperty();
-            }
+            $typeProperties = array_keys($this->getDiscriminatorTypes($mappedClass));
 
             foreach ([$mappedClass => $mappedClass] + class_parents($mappedClass) + class_implements($mappedClass) as $declaringClass) {
                 if (is_a($declaringClass, $type, true) && null !== $mapping = $this->classDiscriminatorResolver->getMappingForClass($declaringClass)) {
@@ -429,13 +423,13 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 }
             }
 
-            // A type property is read to pick the class, but it's written only when the metadata of the class allows it
+            // A type property is read to pick the class, but it's written only when the metadata of the class and the context allow it
             $groups = $this->getGroups($context);
 
             foreach ($typeProperties as $typeProperty) {
                 $attributeMetadata = $this->getAttributeMetadata($mappedClass, $typeProperty);
 
-                if ($attributeMetadata && ($attributeMetadata->isIgnored() || ($groups && $attributeMetadata->getGroups() && !array_intersect(array_merge($attributeMetadata->getGroups(), ['*']), $groups)))) {
+                if (!$this->isAllowedAttribute($mappedClass, $typeProperty, $format, $context) || ($attributeMetadata && ($attributeMetadata->isIgnored() || ($groups && $attributeMetadata->getGroups() && !array_intersect(array_merge($attributeMetadata->getGroups(), ['*']), $groups))))) {
                     $excludedTypeProperties[$typeProperty] = true;
                 }
             }
@@ -1496,10 +1490,8 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             return false;
         }
 
-        if (null !== $this->classDiscriminatorResolver) {
-            if (null !== $discriminatorMapping = $this->classDiscriminatorResolver->getMappingForMappedObject($classOrObject)) {
-                $allowedAttributes[] = $attributesAsString ? $discriminatorMapping->getTypeProperty() : new AttributeMetadata($discriminatorMapping->getTypeProperty());
-            }
+        foreach (array_keys($this->getDiscriminatorTypes($classOrObject)) as $typeProperty) {
+            $allowedAttributes[] = $attributesAsString ? $typeProperty : new AttributeMetadata($typeProperty);
         }
 
         return $allowedAttributes;
@@ -1639,5 +1631,38 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         }
 
         return $mappedClass;
+    }
+
+    /**
+     * Returns the types of the discriminator maps the class takes part in, indexed by type property, from the outermost map to the innermost one.
+     *
+     * @return array<string, string|null>
+     */
+    private function getDiscriminatorTypes(object|string $classOrObject): array
+    {
+        if (null === $mapping = $this->classDiscriminatorResolver?->getMappingForMappedObject($classOrObject)) {
+            return [];
+        }
+
+        $class = \is_object($classOrObject) ? $classOrObject::class : $classOrObject;
+
+        if (!isset($this->discriminatorTypesCache[$class])) {
+            $types = [];
+
+            // getMappingForMappedObject() returns the innermost map only, while nested maps read one type property per level
+            foreach (class_implements($class) + array_reverse(class_parents($class)) as $mappedClass) {
+                if (null !== ($outerMapping = $this->classDiscriminatorResolver->getMappingForClass($mappedClass)) && null !== $type = $outerMapping->getMappedObjectType($class)) {
+                    $types[$outerMapping->getTypeProperty()] = $type;
+                }
+            }
+
+            $this->discriminatorTypesCache[$class] = $types;
+        }
+
+        $types = $this->discriminatorTypesCache[$class];
+        unset($types[$mapping->getTypeProperty()]);
+        $types[$mapping->getTypeProperty()] = $this->classDiscriminatorResolver->getTypeForMappedObject($classOrObject);
+
+        return $types;
     }
 }

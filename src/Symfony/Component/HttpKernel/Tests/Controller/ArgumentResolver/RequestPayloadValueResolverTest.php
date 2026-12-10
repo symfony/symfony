@@ -1793,6 +1793,29 @@ class RequestPayloadValueResolverTest extends TestCase
         $this->assertFalse($payload->active);
     }
 
+    public function testMapRequestPayloadWithEmptyFileInputConvertsScalars()
+    {
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, new ReflectionExtractor())]);
+        $resolver = new RequestPayloadValueResolver($serializer);
+
+        $argument = new ArgumentMetadata('data', RequestPayloadWithFileAndScalars::class, false, false, null, false, [
+            MapRequestPayload::class => new MapRequestPayload(),
+        ]);
+        $emptyFileInput = ['name' => '', 'type' => '', 'tmp_name' => '', 'error' => \UPLOAD_ERR_NO_FILE, 'size' => 0];
+        $request = Request::create('/', 'POST', ['skuNumber' => '42', 'published' => 'true'], [], ['image' => $emptyFileInput], ['CONTENT_TYPE' => 'multipart/form-data; boundary=foo']);
+
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $arguments = $resolver->resolve($request, $argument);
+        $event = new ControllerArgumentsEvent($kernel, static fn () => null, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+
+        $resolver->onKernelControllerArguments($event);
+
+        $payload = $event->getArguments()[0];
+        $this->assertNull($payload->image);
+        $this->assertSame(42, $payload->skuNumber);
+        $this->assertTrue($payload->published);
+    }
+
     public function testMapRequestPayloadWithJsonContentTypeStringValuesCoercesToBool()
     {
         $serializer = new Serializer(

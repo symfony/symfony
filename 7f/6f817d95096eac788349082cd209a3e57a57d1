@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-10T17:30:42Z
+
+Thanks! I kept only the dispatch change and added tests for it. A DSN is parsed once per transport, so the gain in `Transport` and `Dsn` doesn't pay for the extra code.
+
+A few things would make your next PRs cheaper to review. Please send related changes as one PR with one commit per change. Please add tests for the new branches. In most of your recent PRs, breaking the fast path kept the suite green. And please show the gain on a realistic scenario, not only in a micro-benchmark. We'll likely close changes to code that runs once per request or less.
+
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-12-10T17:33:46Z
+
+@nicolas-grekas ok, thanks, I updated all my performance PR

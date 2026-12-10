@@ -56,11 +56,10 @@ final class FigletRenderer
         $outputLines = array_fill(0, $height, '');
 
         // Build output by appending each character's art horizontally
-        $length = mb_strlen($text);
+        $ascii = !preg_match('/[\x80-\xFF]/', $text) && 'UTF-8' === mb_internal_encoding();
+        $length = $ascii ? \strlen($text) : mb_strlen($text);
         for ($i = 0; $i < $length; ++$i) {
-            $char = mb_substr($text, $i, 1);
-            $codepoint = mb_ord($char);
-            $charLines = $this->font->getCharacter($codepoint);
+            $charLines = $this->font->getCharacter($ascii ? \ord($text[$i]) : mb_ord(mb_substr($text, $i, 1)));
 
             for ($row = 0; $row < $height; ++$row) {
                 $outputLines[$row] .= $charLines[$row];

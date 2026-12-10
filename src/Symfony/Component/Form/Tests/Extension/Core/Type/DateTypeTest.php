@@ -1050,6 +1050,23 @@ class DateTypeTest extends BaseTypeTestCase
         $this->assertEquals($listChoices, $view['year']->vars['choices']);
     }
 
+    public function testYearsBelow101()
+    {
+        $view = $this->factory->create(static::TESTED_TYPE, null, [
+            'widget' => 'choice',
+            'format' => 'yyyy-MM-dd',
+            'years' => [50, 99, 100],
+        ])
+            ->createView();
+
+        $listChoices = [];
+        foreach (['0050' => 50, '0099' => 99, '0100' => 100] as $label => $y) {
+            $listChoices[] = new ChoiceView($y, $y, $label);
+        }
+
+        $this->assertEquals($listChoices, $view['year']->vars['choices']);
+    }
+
     public function testPassDefaultChoiceTranslationDomain()
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, ['widget' => 'choice']);

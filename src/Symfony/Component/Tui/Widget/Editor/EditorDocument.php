@@ -648,17 +648,14 @@ final class EditorDocument
         $before = substr($currentLine, 0, $this->cursorCol);
         $after = substr($currentLine, $this->cursorCol);
 
-        $this->lines[$this->cursorLine] = $before.$lines[0];
+        $last = \count($lines) - 1;
+        $cursorCol = \strlen($lines[$last]);
+        $lines[0] = $before.$lines[0];
+        $lines[$last] .= $after;
+        array_splice($this->lines, $this->cursorLine, 1, $lines);
 
-        for ($i = 1; $i < \count($lines) - 1; ++$i) {
-            array_splice($this->lines, $this->cursorLine + $i, 0, [$lines[$i]]);
-        }
-
-        $lastLineIndex = $this->cursorLine + \count($lines) - 1;
-        array_splice($this->lines, $lastLineIndex, 0, [($lines[\count($lines) - 1] ?? '').$after]);
-
-        $this->cursorLine = $lastLineIndex;
-        $this->cursorCol = \strlen($lines[\count($lines) - 1] ?? '');
+        $this->cursorLine += $last;
+        $this->cursorCol = $cursorCol;
     }
 
     /**

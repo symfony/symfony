@@ -7,6 +7,575 @@ in 8.1 minor versions.
 To get the diff for a specific change, go to https://github.com/symfony/symfony/commit/XXX where XXX is the change hash
 To get the diff between two versions, go to https://github.com/symfony/symfony/compare/v8.1.0...v8.1.1
 
+## 8.1.14 (2026-12-10)
+
+### AssetMapper
+
+ * bug #69197 [AssetMapper] Fix JavaScript imports resolved to the wrong asset when a dependency has circular imports (nicolas-grekas)
+ * bug #68556 [AssetMapper] Download the files referenced by every extra file of a package (cestercian)
+ * bug #68527 [AssetMapper] Fix `importmap:audit` crashing on error responses that contain `%` (nicolas-grekas)
+ * minor #68518 [AssetMapper] Move the files written by tests out of the source tree (clfer)
+
+### BrowserKit
+
+ * bug #68784 [BrowserKit] Strip the userinfo and the fragment from the Referer header (alexandre-daubois)
+
+### Cache
+
+ * bug #69202 [Cache][Messenger] Reject Redis host keys that have an invalid port (nicolas-grekas)
+ * bug #68811 [Cache][Messenger] Reject Redis DSNs that list hosts without keys (nicolas-grekas)
+ * bug #68612 [Cache] Keep live sub-namespaces connected when clearing an ArrayAdapter (shuvroroy)
+ * bug #68598 [Cache] Fix integer overflow in PdoAdapter and DoctrineDbalAdapter when items expire after 2038 (nicolas-grekas)
+ * minor #68517 [Cache] Fix the timing-sensitive Couchbase expiration tests (clfer)
+
+### CI
+
+ * minor #69149 [CI] Ignore the line of anonymous classes when comparing PHPStan errors (OskarStark)
+ * minor #69163 [CI] Fix PHPStan not running on 7.4 and fail when it writes no report (nicolas-grekas)
+
+### Config
+
+ * bug #69191 [Config] Don't restrict the keys of prototyped arrays to strings in generated array shapes (nicolas-grekas)
+ * bug #69153 [Config] Fix integer and float nodes with defaultNull() rejecting an explicit null (dylanpulver)
+ * bug #69164 [Config] Fix string nodes with defaultNull() turning an explicit null into an empty string (nicolas-grekas)
+ * bug #69089 [Config] Fix DirectoryResource::isFresh() when a subdirectory is unreadable (nicolas-grekas)
+ * bug #68877 [Config] Fix a TypeError when a non-string scalar is given under a singular key (nicolas-grekas)
+ * bug #68825 [Config][FrameworkBundle] Fix array nodes with `defaultNull()` rejecting an explicit null (nicolas-grekas)
+ * bug #68701 [Config] Speed up the freshness check of glob resources (nicolas-grekas)
+ * bug #68700 [Config] Check a `GlobResource` once per process when several caches hold it (abp002)
+
+### Console
+
+ * bug #69201 [Console] Keep UTF-8 answers piped into stdin on Windows (nicolas-grekas)
+ * bug #69185 [Console] Resolve `#[MapInput]` values with the value resolvers before interaction (nicolas-grekas)
+ * bug #69171 [Console] Fix `#[Ask]` and `#[Interact]` when the command code is a static closure or a function (nicolas-grekas)
+ * bug #69168 [Console] Fix profiling a command whose code is a function or a static closure (nicolas-grekas)
+ * bug #69162 [Console] Avoid autoloading while Windows OEM codepage is active (pcbeingused33)
+ * bug #69087 [Console][FrameworkBundle] Escape text in XML descriptors (nicolas-grekas)
+ * bug #69069 [Console] Fix completing arguments after an invalid `--option=` (nicolas-grekas)
+ * bug #68870 [Console] Reject invalid backed enum values of #[MapInput] DTOs before interaction (pcbeingused33)
+ * bug #68861 [Console] Preserve UTF-8 answers from non-stdin streams on Windows (malekkadri)
+ * bug #68809 [Console] Resolve UID and InputFile properties of #[MapInput] DTOs (pcbeingused33)
+ * bug #68834 [Console] Fix `#[AutowireInline]` on command arguments (nicolas-grekas)
+ * bug #68821 [Console] Reject hex colors with invalid digits (nicolas-grekas)
+ * bug #68735 [Console] Fix wrapping text with CRLF line breaks (nicolas-grekas)
+ * bug #68749 [Console] Fix the width of table columns whose style has another cell content format (nicolas-grekas)
+ * bug #68745 [Console] Fix the prompt of a multiselect question whose default is given as values (nicolas-grekas)
+ * bug #68738 [Console] Don't drop output written to a non-blocking stream (nicolas-grekas)
+ * bug #68727 [Console] Preserve text when wrapping with a custom line break (ahbaqdadi)
+ * bug #68605 [Console] Keep styled output spacing in sync with verbosity changes (Boulea7)
+ * bug #68566 [Console] Allow selecting false values in ChoiceQuestion (malekkadri)
+ * bug #68545 [Console] Fix disabling value resolvers in debug mode (nicolas-grekas)
+
+### CssSelector
+
+ * bug #69188 [CssSelector] Fix two edge cases with comments (nicolas-grekas)
+ * bug #69144 [CssSelector] Fix "0" attribute values, `~=` with whitespace and escape decoding (nicolas-grekas)
+ * bug #69065 [CssSelector] Limit selectors to 512 simple selectors and combinators (nicolas-grekas)
+ * bug #69045 [CssSelector] Fix `*-of-type` pseudo-classes without a type after `:has()` (nicolas-grekas)
+ * bug #69044 [CssSelector] Translate long chains of combinators inside `:is()` and `:where()` in linear time (nicolas-grekas)
+ * bug #69039 [CssSelector] Translate long chains of `:not()` in linear time (nicolas-grekas)
+ * bug #69040 [CssSelector] Fix quadratic token probing in Reader::findPattern() (nicolas-grekas)
+ * bug #69020 [CssSelector] Fix attribute suffix matching for multibyte characters (ahbaqdadi)
+ * bug #69027 [CssSelector] Translate long chains of conditions and combinators in linear time (nicolas-grekas)
+ * bug #69008 [CssSelector] Fix cubic time when parsing chains of pseudo-classes (nicolas-grekas)
+ * bug #68826 [CssSelector] Fix `:is()` and `:where()` edge cases, and `*-of-type` pseudo-classes without a type (nicolas-grekas)
+ * bug #68827 [CssSelector] Fix structural pseudo-classes after the `+` and `~` combinators of `:has()` (nicolas-grekas)
+ * minor #69096 [CssSelector] Widen the time limit of the long-chain translation test (nicolas-grekas)
+
+### DependencyInjection
+
+ * bug #69134 [DependencyInjection][Dotenv] Don't read request headers for HTTP_* env vars when Dotenv didn't run (nicolas-grekas)
+ * bug #69093 [DependencyInjection] Fix PhpDumper exporting multiline and concatenated env values (prateekbhujel)
+ * bug #69047 [DependencyInjection][Dotenv] Don't read HTTP_* env vars from request headers (nicolas-grekas)
+ * bug #68837 [DependencyInjection] Test that `AbstractKernel` rejects a `Stringable` environment when unserializing (nicolas-grekas)
+ * bug #68818 [DependencyInjection] Throw a clear error for `#[Autowire(lazy: true)]` on untyped arguments (nicolas-grekas)
+ * bug #68638 [DependencyInjection] Match Graphviz aliases by exact service ID (Tong-bit-art)
+
+### DoctrineBridge
+
+ * bug #69200 [DoctrineBridge] Ignore identifiers that contain arrays in EntityValueResolver (nicolas-grekas)
+ * bug #69073 [DoctrineBridge] Fix the inputs read by the console `EntityValueResolver` (nicolas-grekas)
+ * bug #69068 [DoctrineBridge] Honor disabled MapEntity attributes in console commands (malekkadri)
+ * bug #68704 [DoctrineBridge] Reject UID objects the column type cannot read back (cestercian)
+ * bug #68599 [DoctrineBridge] Fix AbstractUidType subclasses without getName() on DBAL 4 (DominicLuidold)
+ * bug #68590 [DoctrineBridge][HttpKernel][Mime][Security] Fix the session Expires header and date tests during the repeated hour of a DST change (clfer)
+ * bug #68536 [DoctrineBridge] Leave standalone tables out when SchemaTool creates or drops some entities only (nicolas-grekas)
+
+### DomCrawler
+
+ * bug #69084 [DomCrawler] Fix misleading errors on undefined namespace prefixes (nicolas-grekas)
+ * bug #68981 [DomCrawler] Look up the namespaces of many context nodes in linear time (nicolas-grekas)
+ * bug #68980 [DomCrawler] Don't collect every in-scope namespace when matching selectors and reading forms (nicolas-grekas)
+ * bug #68971 [DomCrawler] Fix selector matching and form fields for nodes outside the main document tree (nicolas-grekas)
+ * bug #68961 [DomCrawler] Don't collect every in-scope namespace on each XPath query (nicolas-grekas)
+ * bug #68960 [DomCrawler] Speed up duplicate node checks for large selections (andreybolonin, nicolas-grekas)
+ * bug #68930 [DomCrawler] Look up namespace prefixes in linear time (nicolas-grekas)
+ * bug #68613 [DomCrawler] Preserve fragments when building GET form URIs (shuvroroy)
+
+### Dotenv
+
+ * bug #69123 [Dotenv] Fix line numbers in errors that follow a multi-line quoted value (nicolas-grekas)
+ * bug #69122 [Dotenv] Fix infinite loop when a .env file ends with an unclosed `$(` (nicolas-grekas)
+ * bug #69086 [Dotenv] Don't read request headers for HTTP_* vars listed in SYMFONY_DOTENV_VARS (nicolas-grekas)
+ * bug #69063 [Dotenv] Don't expose HTTP_* env vars as request headers (nicolas-grekas)
+
+### ErrorHandler
+
+ * bug #69142 [ErrorHandler] Fix rendering HTTP exceptions that have array header values (nicolas-grekas)
+ * bug #68988 [ErrorHandler] Keep "Vary: Accept" on serialized error pages when the exception sets a Vary header (Neirda24)
+
+### ExpressionLanguage
+
+ * bug #69158 [ExpressionLanguage] Fix compiling null-safe array access inside null coalescing (prateekbhujel)
+ * bug #69157 [ExpressionLanguage] Don't short-circuit method calls or coalesce array keys under ?? (prateekbhujel)
+ * bug #69079 [ExpressionLanguage] Throw when PCRE fails in the "matches" operator instead of reporting no match (nicolas-grekas)
+ * bug #68635 [ExpressionLanguage] Preserve whitespace in quoted strings (malekkadri)
+
+### Filesystem
+
+ * bug #68553 [Filesystem] Check all roots when finding the common base path (ahbaqdadi)
+
+### Finder
+
+ * bug #69148 [Finder] Fix gitignore bracket expressions and repositories at the root of a filesystem (nicolas-grekas)
+ * bug #68699 [Finder] Fix consecutive asterisks matching slashes in .gitignore patterns (Asimmirzac)
+
+### Form
+
+ * bug #69206 [Form][Validator] Fix handling of years below 101 and outside the Unix timestamp range (malekkadri, nicolas-grekas)
+ * bug #69199 [Form] Map violations to child forms in linear time (nicolas-grekas)
+ * bug #69190 [Form] Reject datetime-local values with trailing data (nicolas-grekas)
+ * bug #69172 [Form] Fix the CSRF token of a root `CollectionType` being rendered as an entry (nicolas-grekas)
+ * bug #69011 [Form] Stop the validity check at the first error (andreybolonin, nicolas-grekas)
+ * bug #69028 [Form] Fix how `CachingFactoryDecorator` computes its cache keys (nicolas-grekas)
+ * bug #68702 [Form][SecurityBundle] Reset the pending passwords of PasswordHasherListener between requests (KevinMartinsDev)
+ * bug #68848 [Form] Fix ChoiceType reporting the unknown values of another form built from the same config (nicolas-grekas)
+ * bug #68816 [Form] Honor the count unit and charset of `Length` constraints in `ValidatorTypeGuesser` (nicolas-grekas)
+ * bug #68823 [Form] Fix duplicate errors for failed uploads validated by a `File` constraint (nicolas-grekas)
+ * bug #68822 [Form] Fix where `collection_entry` is inserted in the block prefixes of entries added on submit (nicolas-grekas)
+ * bug #68733 [Form] Support empty_data closures in compound DateIntervalType fields (nicolas-grekas)
+ * bug #68633 [Form] Support empty_data closures in compound WeekType fields (ahbaqdadi)
+ * bug #68588 [Form] Format weeks in single-text date interval fields (ahbaqdadi)
+ * minor #68562 [Form][Validator] Review Brazilian Portuguese (pt_BR) translations (andretorresdg)
+ * minor #68554 [Form][Security][Validator] Add Korean (ko) translations (wonjangcloud9)
+ * minor #68496 [Form][Validator] Review Armenian (hy) translations (dbuhonov)
+
+### FrameworkBundle
+
+ * bug #69194 [FrameworkBundle][SecurityBundle] Don't turn dashes into underscores in configured names (nicolas-grekas)
+ * bug #69176 [FrameworkBundle] Don't report missing messages as fallback in debug:translation (nicolas-grekas)
+ * bug #69181 [FrameworkBundle] Don't keep the route collection when resolving its parameters fails (nicolas-grekas)
+ * bug #69180 [FrameworkBundle] Fix validation.auto_mapping turning a null namespace value into an empty namespace (nicolas-grekas)
+ * bug #69159 [FrameworkBundle] Scope ConsoleProfilerListener state per command (prateekbhujel)
+ * bug #69155 [FrameworkBundle][HttpKernel] Give uploaded files to `#[MapRequestPayload]` only for properties typed for files (nicolas-grekas)
+ * bug #69075 [FrameworkBundle] Reset the test session listener on kernel shutdown (neothone)
+ * bug #69090 [FrameworkBundle] Rebuild the caches when services.yaml or routes.yaml is created (nicolas-grekas)
+ * bug #69091 [FrameworkBundle] Escape percent signs in the `.kernel.config_dir` parameter (nicolas-grekas)
+ * bug #69049 [FrameworkBundle][SecurityBundle] Don't reuse the port of a previous request in scheme redirects (nicolas-grekas)
+ * bug #68976 [FrameworkBundle] Fix failure transports configured by service id (nicolas-grekas)
+ * bug #68895 [FrameworkBundle][Routing] Reject a host or path parameter that would override the target of a redirection (tucksaun, nicolas-grekas)
+ * bug #68927 [FrameworkBundle] Disable HTTP/2 push on the default HTTP client (Amoifr)
+ * bug #68833 [FrameworkBundle] Fix the name of the `symfony/web-link` package (nicolas-grekas)
+ * bug #68824 [FrameworkBundle] Fix `debug:config --resolve-env` and `debug:container --parameter` showing `%%` instead of `%` (nicolas-grekas)
+ * bug #68813 [FrameworkBundle] Keep the transports of the notifier channels when their message bus is disabled (nicolas-grekas)
+ * bug #68754 [FrameworkBundle] List the inner bundle class in kernel.bundles for MicroKernelTrait (lazerg)
+ * bug #68742 [FrameworkBundle] Fix `retry_failed.http_codes` and `validation.auto_mapping` rejecting their documented shapes (nicolas-grekas)
+ * minor #68748 [FrameworkBundle][Translation] Fix tests losing their temp dir to a parallel tempnam() on Windows (clfer)
+ * minor #68552 [FrameworkBundle] Accept any type for the locale of routes in the reference fixture (nicolas-grekas)
+
+### HtmlSanitizer
+
+ * bug #68998 [HtmlSanitizer] Fix `sanitizeFor()` when the input contains a `<frameset>` tag (nicolas-grekas)
+ * bug #68997 [HtmlSanitizer] Render deeply nested elements in linear time (nicolas-grekas)
+ * bug #68959 [HtmlSanitizer] Attach the fragment parsed by MastermindsParser to its document (nicolas-grekas)
+ * bug #68906 [HtmlSanitizer] Attach the context element of table-related contexts to its document (Kocal)
+ * bug #68903 [HtmlSanitizer] Don't allow data URLs in embedded documents when media hosts are restricted (Kocal)
+ * bug #68772 [HtmlSanitizer] Turn the named targets of forms into _blank and drop their opener link type (Kocal)
+ * bug #68660 [HtmlSanitizer] Keep the name attribute of map elements in the safe config (whoalin1)
+
+### HttpClient
+
+ * bug #69150 [HttpClient] Fix the query given to withOptions() and headers that have several values (nicolas-grekas)
+ * bug #69136 [HttpClient] Don't scan the pending event again for each chunk in EventSourceHttpClient (nicolas-grekas)
+ * bug #69101 [HttpClient] Don't let unused pushed responses break later requests of AmpHttpClient (nicolas-grekas)
+ * bug #69130 [HttpClient] Don't create one cache item per chunk of the body in CachingHttpClient (nicolas-grekas)
+ * bug #69104 [HttpClient] Parse server-sent events in linear time (nicolas-grekas)
+ * bug #69102 [HttpClient] Parse the response headers only on the first and last chunks in CachingHttpClient (nicolas-grekas)
+ * bug #69099 [HttpClient] Generate a random boundary for each multipart body (nicolas-grekas)
+ * bug #69114 [HttpClient] Read the queued activity of responses in linear time (nicolas-grekas)
+ * bug #69103 [HttpClient] Remove dot-segments from URL paths in linear time (nicolas-grekas)
+ * bug #69097 [HttpClient] Let the client decorated by NoPrivateNetworkHttpClient apply its default max_redirects option (nicolas-grekas)
+ * bug #69098 [HttpClient] Don't send Basic credentials when Guzzle asks for another auth type in GuzzleHttpHandler (nicolas-grekas)
+ * bug #69100 [HttpClient] Check the credentials of pushed responses against their promised request in AmpHttpClient (nicolas-grekas)
+ * bug #69062 [HttpClient] Don't let decorated clients add back the credentials and headers that a request removes (nicolas-grekas)
+ * bug #68985 [HttpClient] Make withOptions() win over the options of a scope in ScopingHttpClient (smnandre)
+ * bug #68989 [HttpClient] Don't report the user info of URLs (nicolas-grekas)
+ * bug #68984 [HttpClient] Do not expose credentials in exception messages (nicolas-grekas)
+ * bug #68987 [HttpClient] Fail a response that times out before the end of its headers with NativeHttpClient (nicolas-grekas)
+ * bug #68931 [HttpClient] Don't fail requests that receive a push when AmpHttpClient accepts none (nicolas-grekas)
+ * bug #68929 [HttpClient] Reject pushed responses for requests that use other TLS options (nicolas-grekas)
+ * bug #68866 [HttpClient] Fail a response whose connection closes before the end of its headers with NativeHttpClient (nicolas-grekas)
+ * bug #68863 [HttpClient] Fail a response whose connection closes before the end of its headers with CurlHttpClient (jwage)
+ * bug #68775 [HttpClient] Add the headers of PSR-7 responses with one call per name (Spomky, nicolas-grekas)
+ * bug #68789 [HttpClient] Reject pushed responses of another origin in AmpHttpClient (smnandre)
+ * bug #68557 [HttpClient] Fix replaying HAR responses with retries and max_duration (guillaumedelre)
+ * bug #68529 [HttpClient] Do not expose credentials in exception messages (nicolas-grekas)
+ * bug #68493 [HttpClient] Fix CPU usage of AmpHttpClient with many concurrent streams (jwage)
+ * minor #69119 [HttpClient] Fix CS and a missing dns-sensitive group (nicolas-grekas)
+ * minor #68677 [HttpClient] Mark AmpHttpClientTest::testSeekAsyncStream() as transient on Windows (clfer)
+ * minor #68514 [HttpClient] Use a slower endpoint in the timeout-on-initialize/destruct tests (clfer)
+
+### HttpFoundation
+
+ * bug #69146 [HttpFoundation] Fix case-sensitive matching of MIME types and `Prefer` values (nicolas-grekas)
+ * bug #69145 [HttpFoundation] Fix `Request::getPreferredLanguage()` and `getLanguages()` with arrays that are not lists (nicolas-grekas)
+ * bug #69005 [HttpFoundation] Generate the fallback filename of BinaryFileResponse in linear time (wachterjohannes)
+ * bug #69004 [HttpFoundation] Throw when PCRE fails to match a request instead of reporting no match (wachterjohannes)
+ * bug #68996 [HttpFoundation] Read the scheme of the URI case-insensitively in Request::create() (nicolas-grekas)
+ * bug #68995 [HttpFoundation] Reject http and https URIs without a host in Request::create() (wachterjohannes)
+ * bug #68958 [HttpFoundation] Ignore the values an Accept header marks as unacceptable with q=0 (Neirda24, nicolas-grekas)
+ * bug #68925 [HttpFoundation] Ignore a trusted `X-Forwarded-Prefix` that isn't a path (nicolas-grekas)
+ * bug #68764 [HttpFoundation] Don't let "$" match before a trailing newline in request matchers (yceruto)
+ * bug #68770 [HttpFoundation] Don't build a base URL that starts with a host after tabs or newlines (nicolas-grekas)
+ * bug #68637 [HttpFoundation] Preserve ampersands in query values with custom separators (malekkadri)
+ * bug #68736 [HttpFoundation] Require symfony/polyfill-php83 for json_validate() (nicolas-grekas)
+ * bug #68636 [HttpFoundation] Handle unknown MIME types when guessing file extensions (malekkadri)
+ * bug #68602 [HttpFoundation] URL-encode X-Sendfile paths (whoalin1)
+ * bug #68596 [HttpFoundation][HttpKernel] Fix relative expiry dates during the repeated hour of a DST change (nicolas-grekas)
+ * minor #68802 [HttpFoundation] Fix the empty session storage test on PHP 8.6.2 and later (mbeccati)
+
+### HttpKernel
+
+ * bug #69192 [HttpKernel] Fix the Content-Language header to use hyphens instead of underscores (nicolas-grekas)
+ * bug #69160 [HttpKernel] Reset previous data in RouterDataCollector::collect() (prateekbhujel)
+ * bug #69167 [HttpKernel] Fix `#[MapRequestPayload]` for multipart requests that have only files or an empty file input (nicolas-grekas)
+ * bug #69143 [HttpKernel] Fix the vary option of `#[Cache]` being ignored when the response already has a Vary header (nicolas-grekas)
+ * bug #69133 [HttpKernel] Don't restore the router context or the locales of an unfinished sub-request after another request (nicolas-grekas)
+ * bug #69135 [HttpKernel] Use random bytes for each body eval boundary of HttpCache (nicolas-grekas)
+ * bug #69006 [HttpKernel] Keep the response private when `#[Cache]` sets a shared max age (wachterjohannes, nicolas-grekas)
+ * bug #68953 [HttpKernel] Don't let inline fragments read the body of the main request (nicolas-grekas)
+ * bug #68905 [HttpKernel] Don't let HttpCache pass on requests with an invalid host or conflicting forwarded headers (wachterjohannes)
+ * bug #68902 [HttpKernel] Don't forward a client whose address isn't an IP as 127.0.0.1 (wachterjohannes)
+ * bug #68896 [HttpKernel] Don't store nor serve responses that vary on "*" in HttpCache (wachterjohannes)
+ * bug #68898 [HttpKernel] Don't let ESI and SSI sub-requests read the body of the main request (wachterjohannes)
+ * bug #68907 [HttpKernel] Key QUERY requests in HttpCache on what the backend reads from their body (wachterjohannes)
+ * bug #68892 [HttpKernel] Add the Vary header of embedded responses to the main response (wachterjohannes)
+ * bug #68890 [HttpKernel] Forward the request headers to the sub-requests of HttpCache (mtarld)
+ * bug #68829 [HttpKernel] Fix `#[AutowireInline]` on controller arguments (nicolas-grekas)
+ * bug #68676 [HttpKernel] Reuse the container rebuilt by a concurrent process when it is the same as the stale one (jcuadris)
+ * bug #68661 [HttpKernel] Preserve locale in StreamedResponse callbacks (whoalin1)
+ * bug #68755 [HttpKernel] Show the class of adapted bundles in the profiler's config panel (nicolas-grekas)
+ * bug #68548 [HttpKernel] Collect session data in the profiler before the session is saved (lazerg)
+ * bug #68544 [HttpKernel] Fix disabling value resolvers in debug mode (nicolas-grekas)
+ * bug #68535 [HttpKernel] Resolve the REMOTE_ADDR trusted proxy for each main request (nicolas-grekas)
+ * minor #68851 [HttpKernel] Fix invalid test fixtures (nicolas-grekas)
+ * minor #68494 [HttpKernel] Fix transient failure of FragmentHandlerTest::testRender (clfer)
+ * minor #68497 [HttpKernel] Move the cache and log dirs of KernelTest kernels out of the source tree (clfer)
+
+### JsonPath
+
+ * bug #68897 [JsonPath] Don't scan a stream once for each segment of a long path (alexandre-daubois)
+ * bug #68893 [JsonPath][JsonStreamer] Don't keep streamed keys in arrays that can be made to collide (alexandre-daubois)
+ * bug #68757 [JsonPath] Fix a few RFC 9535 compliance issues (nicolas-grekas)
+ * bug #68615 [JsonPath] Apply child selectors to the current object or array (shuvroroy)
+ * bug #68710 [JsonPath] Validate filters in selector lists (alexandre-daubois)
+ * bug #68709 [JsonPath] Validate queries regardless of the document (alexandre-daubois)
+ * bug #68707 [JsonPath] Reject filters with missing or invalid operands (alexandre-daubois)
+ * bug #68706 [JsonPath] Ignore operators and parentheses inside string literals in filters (alexandre-daubois)
+ * bug #68705 [JsonPath] Update the compliance test suite and fix the newly failing cases (alexandre-daubois)
+ * bug #68708 [JsonPath] Validate every member name shorthand of a path (alexandre-daubois)
+ * bug #68697 [JsonPath] Fix slices with an empty step in selector lists (leeb003)
+ * bug #68560 [JsonPath] Fix parsing gaps in filters and function arguments (nicolas-grekas)
+ * bug #68558 [JsonPath] Reject empty selectors and empty function arguments (lingyicute)
+
+### JsonStreamer
+
+ * bug #69195 [JsonStreamer] Fix reading lists in a union with dicts (nicolas-grekas)
+ * bug #69174 [JsonStreamer] Fix reading unions whose types cannot be told apart at runtime (nicolas-grekas)
+ * bug #68623 [JsonStreamer] Fix writing unions whose types cannot be told apart at runtime (mtarld)
+ * bug #68791 [JsonStreamer] Skip the nested collections already read when splitting recursive values from streams (mtarld, nicolas-grekas)
+ * bug #68760 [JsonStreamer] Fix reading Traversable collections from strings (nicolas-grekas)
+ * bug #68759 [JsonStreamer] Fix reading JSON integers as float (nicolas-grekas)
+ * bug #68641 [JsonStreamer] Throw JsonStreamer exceptions for invalid value object data and timezone option (mtarld)
+ * bug #68632 [JsonStreamer] Wrap TypeInfo exceptions thrown when loading property metadata (mtarld)
+ * bug #68630 [JsonStreamer] Throw an UnexpectedValueException when reading an invalid backed enum value (mtarld)
+ * bug #68639 [JsonStreamer] Throw an UnexpectedValueException when a value transformer gets a value of the wrong type (mtarld)
+ * bug #68631 [JsonStreamer] Fix reading JSON integers into unions with float (mtarld)
+ * bug #68628 [JsonStreamer] Stop sharing the default directory of standalone streamers between installations (mtarld)
+ * bug #68627 [JsonStreamer] Fix evaluating property accessors several times when writing (mtarld)
+ * bug #68620 [JsonStreamer] Fix writing int-keyed arrays that are not lists (mtarld)
+ * bug #68619 [JsonStreamer] Track the classes nested in composite types as cache resources (mtarld)
+ * bug #68582 [JsonStreamer] Fix writing lists in a union with dicts (mtarld)
+ * bug #68570 [JsonStreamer] Fix reading JSON objects as int-keyed arrays from streams (nicolas-grekas)
+ * bug #68522 [JsonStreamer] Fix writing empty or numeric-keyed dicts in arrays with `int|string` keys (nicolas-grekas)
+ * bug #68509 [JsonStreamer] Fix writing empty or numeric-keyed dicts of collections or mixed values (mtarld)
+ * bug #68502 [JsonStreamer] Fix max depth checks of self-referencing objects in writer (mtarld)
+ * bug #68505 [JsonStreamer] Fix writing subtypes in a union with their supertype (mtarld)
+
+### Ldap
+
+ * bug #69139 [Ldap] Take the user identifier from the loaded entry only (nicolas-grekas)
+ * bug #69046 [Ldap] Fetch the uid key and the password attribute when extra_fields is set (nicolas-grekas)
+
+### Lock
+
+ * bug #68575 [Lock] Keep the fractional part of the TTL in DoctrineDbalStore (BenMacha)
+ * bug #68576 [Lock] Fix CombinedStore refusing a TTL of one second (BenMacha)
+ * bug #68581 [Lock] Fix DoctrineDbalStore and PdoStore expiring locks before their key (nicolas-grekas)
+ * minor #69038 [Lock] Fix flaky fractional TTL test of DoctrineDbalStore (nicolas-grekas)
+
+### Mailer
+
+ * bug #69007 [Mailer] Keep Cc and Bcc recipients out of the To field of API transports when the envelope is set (nicolas-grekas)
+ * bug #68828 [Mailer] Fix the package suggested for the MailerSend bridge (nicolas-grekas)
+ * bug #68819 [Mailer] Fix MessageListener sharing its default headers between messages (nicolas-grekas)
+ * bug #68812 [Mailer] Remove the X-Bus-Transport header from sent emails (nicolas-grekas)
+ * bug #68773 [Mailer] Quote the names of addresses in ResendApiTransport (Kocal, nicolas-grekas)
+ * bug #68769 [Mailer] Keep the Content-ID of inline parts whose name cannot be a cid in MailgunApiTransport (Kocal)
+ * bug #68771 [Mailer] Keep the Content-ID of inline images whose name cannot be a cid in InfobipApiTransport (Kocal)
+ * bug #68766 [Mailer][Mailchimp] Verify the webhook signature before decoding the payload (Kocal)
+ * bug #68750 [Mailer] Fix SentMessage::getMessageId() when sending a raw message without a transport id (nicolas-grekas)
+ * bug #68743 [Mailer] Reset the SMTP capabilities when falling back to HELO (nicolas-grekas)
+ * minor #69182 [Mailer] Reset the mocked bridge factories after UnsupportedSchemeExceptionTest (nicolas-grekas)
+
+### Messenger
+
+ * bug #69204 [Messenger] Use the last SerializerStamp when decoding messages (malekkadri)
+ * bug #68621 [Messenger] Tell apart handler services sharing a class across all the messages of a bus (mtarld)
+ * bug #68655 [Messenger] Reject unserialized envelopes that hold references (wachterjohannes)
+ * bug #68654 [Messenger] Refuse messages written as __PHP_Incomplete_Class in PhpSerializer (wachterjohannes)
+ * bug #68774 [Messenger] Don't use the PHP serializer of the Redis extension by default in the Redis transport (wachterjohannes)
+ * bug #68687 [Messenger] Fix database selection for persistent Redis connections (dalerazimov)
+ * bug #68543 [Messenger] Fix `messenger:consume` ignoring arguments that match no receiver name (nicolas-grekas)
+ * bug #68513 [Messenger] Report the right method when the message argument of a handler is a union of builtin types (mtarld)
+ * bug #68504 [Messenger] Throw a clear exception for handlers whose message argument has an intersection type (mtarld)
+ * minor #69170 [Messenger] Disable the idle timeout of the batch handlers in tests that are not about it (nicolas-grekas)
+ * minor #68856 [Messenger] Fix testFlushBatchOnStop() when it runs across a second boundary (nicolas-grekas)
+
+### Mime
+
+ * bug #69183 [Mime] Fix sending a resource-backed RawMessage more than once (nicolas-grekas)
+ * bug #69026 [Mime] Find cid references in linear time without the PCRE JIT (nicolas-grekas)
+ * bug #69009 [Mime] Fix quadratic lookup of cid references when a tag has a long run of white space (nicolas-grekas)
+ * bug #68614 [Mime] Leave the parts given to FormDataPart unchanged (shuvroroy)
+ * bug #68606 [Mime] Decode HTML entities in DefaultHtmlToTextConverter (tilaven)
+
+### Notifier
+
+ * bug #68978 [Notifier] Don't put credentials in the exception messages of the LightSms bridge (nicolas-grekas)
+ * bug #68982 [Notifier] Don't report an SMS as sent when the LightSms response has no error code (nicolas-grekas)
+ * bug #68957 [Notifier] Don't put credentials in the exception messages of the Pushy and SmsSluzba bridges (nicolas-grekas)
+ * bug #68956 [Notifier] Don't put credentials in the exception messages of the ContactEveryone, GoIp and KazInfoTeh bridges (nicolas-grekas)
+ * bug #68889 [Notifier] Don't put URLs that contain credentials in exception messages (nicolas-grekas)
+ * bug #68817 [Notifier][Octopush] Throw a `TransportException` when the legacy API returns an error (nicolas-grekas)
+
+### ObjectMapper
+
+ * bug #69165 [ObjectMapper] Fix mapping to private properties from parent classes (nicolas-grekas)
+ * bug #69141 [ObjectMapper] Fix the reverse class map not applying to Doctrine proxies (nicolas-grekas)
+ * bug #69140 [ObjectMapper] Fix losing same-name properties when the source is a virtual proxy (nicolas-grekas)
+ * bug #69067 [ObjectMapper] Fix the same-name copy of target properties with `ReverseClassObjectMapperMetadataFactory` (nicolas-grekas)
+ * bug #69053 [ObjectMapper] Fix renamed properties still being passed to the constructor argument of their original name (nicolas-grekas)
+ * bug #69052 [ObjectMapper] Fix losing the value mapped to a readonly promoted property when an earlier #[Map] is skipped (nicolas-grekas)
+ * bug #69050 [ObjectMapper] Don't pass properties rejected by a TargetClass condition to the constructor (nicolas-grekas)
+ * bug #68979 [ObjectMapper] Read the class-level #[Map] of Doctrine proxies (soyuka)
+ * bug #68618 [ObjectMapper] Fix mapping to variadic constructor arguments (shuvroroy)
+ * bug #68532 [ObjectMapper] Fix the reverse class map affecting mappings to other targets (nicolas-grekas)
+ * bug #68531 [ObjectMapper] Fix `#[Map(if: true)]` throwing an exception (nicolas-grekas)
+ * bug #68530 [ObjectMapper] Fix `if: false` being ignored on class-level `#[Map]` attributes (nicolas-grekas)
+
+### PhpUnitBridge
+
+ * bug #68726 [PhpUnitBridge] Don't let Composer's cooldown block the dependencies of PHPUnit (nicolas-grekas)
+
+### Process
+
+ * bug #68974 [Process] Read at most 1 MiB from a pipe at once (haraldpdl, nicolas-grekas)
+ * bug #68694 [Process] Fix disabling the output when open_basedir is set (Amoifr)
+
+### PropertyAccess
+
+ * bug #69198 [PropertyAccess] Parse property paths in linear time (nicolas-grekas)
+
+### PropertyInfo
+
+ * bug #68507 [PropertyInfo] Honor `type_info.aliases` in `PhpStanExtractor` (mtarld)
+ * bug #68972 [PropertyInfo] Resolve PHPStan float aliases in PhpStanExtractor::getTypes() (nicolas-grekas)
+ * bug #68965 [PropertyInfo] Resolve float ranges in PhpStanExtractor::getTypes() (nicolas-grekas)
+
+### RateLimiter
+
+ * bug #69203 [RateLimiter] Reject invalid sliding window intervals at construction (malekkadri)
+
+### Routing
+
+ * bug #68986 [Routing] Check path requirements like the matcher does when generating URLs (farisbasha)
+ * bug #68891 [Routing] Don't let extra trailing slashes take the parameters of a shorter path (tucksaun, nicolas-grekas)
+ * bug #68900 [Routing] Check encoded slashes in parameters as slashes when generating URLs (nicolas-grekas)
+ * bug #68782 [Routing] Keep the order of routes sharing a variable-length requirement in compiled matchers (tucksaun)
+ * bug #68611 [Routing] Ignore unrelated routes with a locale suffix during URL generation (shuvroroy)
+ * bug #68523 [Routing] Don't match paths with "." or ".." segments (nicolas-grekas)
+
+### Scheduler
+
+ * bug #68629 [Scheduler] Fail when the name of a scheduled command cannot be determined (dbu)
+ * bug #68617 [Scheduler] Distinguish periodic messages with different time bounds (shuvroroy)
+ * bug #68751 [Scheduler] Fix cron messages colliding when only their timezone differs (nicolas-grekas)
+ * bug #68740 [Scheduler] Make method-level `#[AsCommand]` names relative to the class-level one (nicolas-grekas)
+ * bug #68573 [Scheduler] Fix multi-unit frequencies drifting across DST changes (BenMacha)
+ * bug #68574 [Scheduler] Accept extra whitespace in hashed cron expressions (BenMacha)
+
+### Security
+
+ * bug #69184 [Security] Fix the plural of minutes in the default login link notification (nicolas-grekas)
+ * bug #69156 [Security][SecurityBundle] Clear the remember-me cookies of all the firewalls of a context on logout (nicolas-grekas)
+ * bug #69127 [Security][SecurityBundle] Reset the exception listeners of the firewall between requests (nicolas-grekas)
+ * bug #69078 [Security] Ignore remember-me cookies sent as arrays (nicolas-grekas)
+ * bug #69042 [Security] Clear pre-authenticated tokens on lazy firewalls when the request has no credentials (nicolas-grekas)
+ * bug #68977 [Security] Don't let the sub-requests of HttpUtils read the body of the main request (nicolas-grekas)
+ * bug #68899 [Security] Keep the usage counter of a signature until the signature expires (welcoMattic, nicolas-grekas)
+ * bug #68658 [Security] Don't save the target path of subresource requests (AdzerKI)
+ * bug #68780 [Security] Match a check path given as a route name only when it designates the matched route (welcoMattic, nicolas-grekas)
+ * bug #68767 [Security][SecurityBundle] Encode the leading /\ of impersonation exit paths, like the leading // (nicolas-grekas)
+ * minor #69082 [Security] Document that `authenticateUser()` doesn't call `checkPreAuth()` (nicolas-grekas)
+
+### SecurityBundle
+
+ * bug #69118 [SecurityBundle] Pass the cookie options of the firewall to a custom remember-me handler (nicolas-grekas)
+ * bug #69115 [SecurityBundle] Apply the encryption options of the oidc token handler when discovery is used (nicolas-grekas)
+ * bug #69041 [SecurityBundle] Restrict firewalls to their methods when they have no pattern or host (nicolas-grekas)
+ * bug #68783 [SecurityBundle] Don't share the CAS token handler between firewalls (welcoMattic)
+ * bug #68776 [SecurityBundle] Keep falsy allow_if values of access control rules as expressions (welcoMattic)
+ * bug #68586 [SecurityBundle] Fix resetting services when the token storage is replaced (lazerg)
+
+### Serializer
+
+ * bug #69175 [Serializer] Fix denormalizing what normalize() writes for discriminator maps (nicolas-grekas)
+ * bug #68904 [Serializer] Refuse XML comments that contain "--" or end with "-" in XmlEncoder (mtarld)
+ * bug #68910 [Serializer] Apply the context and the callbacks of an attribute to other spellings of its key (mtarld, nicolas-grekas)
+ * bug #68908 [Serializer] Take the attribute context into account in the cache key of children (mtarld)
+ * bug #68911 [Serializer] Fix quadratic time when collecting extra attributes errors (mtarld)
+ * bug #68901 [Serializer] Read the namespaces of the root node without a quadratic XPath query in XmlEncoder (mtarld)
+ * bug #68814 [Serializer] Apply the nested attributes of the default context to child objects (nicolas-grekas)
+ * bug #68793 [Serializer] Don't write excluded collections through another name of their adder (mtarld, nicolas-grekas)
+ * bug #68792 [Serializer] Don't scan runs of separators again in the snake_case name converters (mtarld)
+ * bug #68758 [Serializer] Fix XmlEncoder with keys that are not valid XML names (nicolas-grekas)
+ * bug #68753 [Serializer] Fix XmlEncoder throwing on arrays under keys that are not valid element names (farisbasha)
+ * bug #68746 [Serializer] Fix ignoring the max depth handler set in the default context (nicolas-grekas)
+ * bug #68741 [Serializer] Fix repeated `#[Context]` attributes on a class (nicolas-grekas)
+ * bug #68732 [Serializer][Validator] Handle files with an unknown MIME type (nicolas-grekas)
+ * minor #68511 [Serializer] Remove unreachable code in `AbstractObjectNormalizer` and `ArrayDenormalizer` (mtarld)
+
+### String
+
+ * bug #69066 [String] Fix quadratic time of ensureStart() and ensureEnd() with many repetitions (nicolas-grekas)
+ * bug #69048 [String] Fix quadratic time of UnicodeString::replace() and split() with many matches (nicolas-grekas)
+ * bug #68855 [String] Fix singularization of cookies (bhargavjoshi1237, nicolas-grekas)
+ * bug #68857 [String] Keep the case of a lowercase letter that starts an acronym in ByteString::camel() (farisbasha)
+
+### Translation
+
+ * bug #69205 [Translation] Align CSV dumper escaping with the loader (malekkadri)
+ * bug #69178 [Translation] Fix loading XLIFF files that use a prefix for the XLIFF namespace (nicolas-grekas)
+ * bug #69177 [Translation] Fix loading PO entries that mix msgstr and msgstr[N] (nicolas-grekas)
+ * bug #69088 [Translation] Fix reading and writing Qt translation files (nicolas-grekas)
+ * bug #69076 [Translation] Preserve ampersands in Qt translation files (ahbaqdadi)
+ * bug #69043 [Translation][Lokalise] Don't send the API token to the download URL of async exports (nicolas-grekas)
+ * bug #68815 [Translation] Fix moving messages to intl domains when the catalogue already has some (nicolas-grekas)
+ * bug #68616 [Translation] Load Qt messages from the requested context (shuvroroy)
+ * bug #68528 [Translation] Fix extracting messages when a PHP file contains a syntax error (nicolas-grekas)
+ * minor #68604 [Translation] Review Korean (ko) translations (asxxb)
+
+### Tui
+
+ * bug #69187 [Tui] Don't run stty to read the terminal size on Windows (nicolas-grekas)
+ * bug #68868 [Tui] Stop watching STDIN once it is at EOF or closed (ineersa)
+ * bug #68831 [Tui] Drop invalid UTF-8 typed in `InputWidget` (nicolas-grekas)
+ * bug #68731 [Tui] Don't drop output written to a non-blocking stdout (pawell67)
+
+### TwigBridge
+
+ * bug #68645 [TwigBridge][TwigBundle] Preserve debug:twig template discovery with decorated loaders (keulinho)
+
+### TypeInfo
+
+ * bug #68990 [TypeInfo] Resolve more PHPStan string types (pcbeingused33)
+ * bug #68964 [TypeInfo] Resolve float ranges as float (pcbeingused33)
+ * bug #68810 [TypeInfo] Leave out global type aliases that cannot be resolved (nicolas-grekas)
+ * bug #68761 [TypeInfo] Fix resolving fully qualified class names without type context (nicolas-grekas)
+ * bug #68537 [TypeInfo] Fix template types accepting values that their bound rejects (nicolas-grekas)
+ * bug #68501 [TypeInfo] Fix `CollectionType::accepts()` consuming iterators (mtarld)
+
+### Uid
+
+ * bug #68568 [Uid] Reject timestamps exceeding the 48-bit limit (malekkadri)
+ * minor #68674 [Uid] Fix random failure of UuidFactoryTest::testCreateTimed (clfer)
+
+### Validator
+
+ * bug #69138 [Validator] Make GreaterThan, LessThan and their variants fail when comparing numeric and non-numeric strings (nicolas-grekas)
+ * bug #69126 [Validator] Make GreaterThan, LessThan and their variants fail on arrays, booleans and objects compared with scalars (nicolas-grekas)
+ * bug #69080 [Validator] Regex bypass when match is false with too big input (vincent4vx)
+ * bug #69064 [Validator] Make GreaterThan, LessThan and their variants fail when the values can't be compared (nicolas-grekas)
+ * bug #69054 [Validator] Make the Range constraint fail when a limit can't be compared with the value (nicolas-grekas)
+ * bug #69024 [Validator] Make the Range constraint fail when a limit is NAN (nicolas-grekas)
+ * bug #69023 [Validator] Make the DivisibleBy constraint refuse NAN and INF (nicolas-grekas)
+ * bug #69002 [Validator] Keep the group provider a class declares over the one it inherits (nicolas-grekas)
+ * bug #69001 [Validator] Validate every value passed to validatePropertyValue() in a context (nicolas-grekas)
+ * bug #69000 [Validator] Don't skip constraints when a scalar reference is found in a Traversable (nicolas-grekas)
+ * bug #68999 [Validator] Make the Range constraint refuse NAN (nicolas-grekas)
+ * bug #68820 [Validator] Fix Valid(traverse: false) traversing Traversable values when groups are set (nicolas-grekas)
+ * bug #68756 [Validator] Fix the Turkish message for the Count divisibleBy constraint (tolgacodes-dev)
+ * bug #68803 [Validator] Detect Hangul fillers and Khmer inherent vowels in NoSuspiciousCharacters (nicolas-grekas)
+ * bug #68796 [Validator] Use the client name of uploaded files in violations (xabbuh, nicolas-grekas)
+ * bug #68794 [Validator] Read the size of SVG images without backtracking (xabbuh)
+ * bug #68801 [Validator] Detect invisible characters in NoSuspiciousCharacters (xabbuh)
+ * bug #68795 [Validator] Don't decode images that are already invalid in ImageValidator (xabbuh)
+ * bug #68800 [Validator] Check the format of locales before canonicalizing them (xabbuh)
+ * bug #68799 [Validator] Fix quadratic time in UniqueValidator (xabbuh)
+ * bug #68798 [Validator] Cascade groups that are also steps of the group sequence replacing Default (xabbuh)
+ * bug #68797 [Validator] Validate the groups that follow a group sequence on their own node (xabbuh)
+ * bug #68500 [Validator] Fix `PropertyInfoLoader` auto-mapping of unions mixing scalar and non-scalar types (mtarld)
+
+### Webhook
+
+ * bug #68715 [Webhook] Verify the signature before decoding the payload (benoitbauchet)
+
+### WebLink
+
+ * bug #68768 [WebLink] Parse Link headers in linear time (Spomky, nicolas-grekas)
+ * bug #68778 [WebLink] Keep link targets, rels and attribute values inside their delimiters (Spomky)
+
+### WebProfilerBundle
+
+ * bug #68872 [WebProfilerBundle] Fix the mailer panel crashing on a message without body (whoalin1)
+ * bug #68564 [WebProfilerBundle] Keep the flashes of intercepted redirects (nicolas-grekas)
+ * bug #68563 [WebProfilerBundle] Don't drop the flashes added by intercepted redirects (nicolas-grekas)
+
+### Workflow
+
+ * bug #68577 [Workflow] Pass the context to getMarking() in TraceableWorkflow (BenMacha)
+ * bug #68579 [Workflow] Fix linkStyle indexes in MermaidDumper when arcs are merged (BenMacha)
+ * bug #68578 [Workflow] Fix GuardListener without a role hierarchy (BenMacha)
+
+### Yaml
+
+ * bug #69189 [Yaml] Fix several parsing and dumping edge cases (nicolas-grekas)
+ * bug #68862 [Yaml] Throw ParseException when a merge key's anchored block is not a mapping (viftode4)
+ * bug #68850 [Yaml] Fix decoding `!!binary` payloads that look like other scalars (nicolas-grekas)
+ * bug #68734 [Yaml] Fix parsing quoted `!php/const` and `!php/enum` keys in inline mappings (nicolas-grekas)
+ * bug #68729 [Yaml] Dump nulls in inline sequences as null with DUMP_NULL_AS_EMPTY (farisbasha)
+ * bug #68610 [Yaml] Parse binary mapping keys in inline mappings (mokshupadhyay)
+ * bug #68542 [Yaml] Fix multi-line root scalars ignoring the parse flags (nicolas-grekas)
+
+### Other
+
+ * bug #68838 Fix the hardening-test check missing properties typed `string` (nicolas-grekas)
+ * minor #68718 Bump zizmorcore/zizmor-action from 0.8.1 to 0.9.2 in the github-actions group (dependabot[bot])
+ * minor #68728 Sync the Dependabot config with the maintained branches (nicolas-grekas)
+ * minor #68520 Give test files a stable temp path per checkout and keep them out of the source tree (nicolas-grekas)
+
 ## 8.1.13 (2026-11-27)
 
 ### BrowserKit

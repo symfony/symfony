@@ -66,7 +66,7 @@ class TreeBuilder implements NodeParentInterface
             return $this->tree;
         }
 
-        self::checkAliases($tree = $this->root->getNode(true), 0, $tree->getPath());
+        self::checkAliases($tree = $this->root->getNode(true), 0);
 
         return $this->tree = $tree;
     }
@@ -79,23 +79,23 @@ class TreeBuilder implements NodeParentInterface
         $this->root->setPathSeparator($separator);
     }
 
-    private static function checkAliases(NodeInterface $node, int $depth, string $path): void
+    private static function checkAliases(NodeInterface $node, int $depth, ?string $path = null): void
     {
         if ($node instanceof BaseNode && null !== $node->getAttribute('alias_of')) {
             if (1 !== $depth) {
-                throw new InvalidDefinitionException(\sprintf('Only the direct children of a root node can declare an "alias_of" attribute, but "%s" does.', $path));
+                throw new InvalidDefinitionException(\sprintf('Only the direct children of a root node can declare an "alias_of" attribute, but "%s" does.', $path ?? $node->getPath()));
             }
 
             if ($node instanceof ScalarNode) {
-                throw new InvalidDefinitionException(\sprintf('The value of a node declaring an "alias_of" attribute is forwarded as the configuration of the aliased extension, so the node must accept arrays, but "%s" does not.', $path));
+                throw new InvalidDefinitionException(\sprintf('The value of a node declaring an "alias_of" attribute is forwarded as the configuration of the aliased extension, so the node must accept arrays, but "%s" does not.', $path ?? $node->getPath()));
             }
         }
 
         if ($node instanceof PrototypedArrayNode) {
-            self::checkAliases($node->getPrototype(), 1 + $depth, $path.'[]');
+            self::checkAliases($node->getPrototype(), 1 + $depth, ($path ?? $node->getPath()).'[]');
         } elseif ($node instanceof ArrayNode) {
             foreach ($node->getChildren() as $child) {
-                self::checkAliases($child, 1 + $depth, $child->getPath());
+                self::checkAliases($child, 1 + $depth);
             }
         }
     }

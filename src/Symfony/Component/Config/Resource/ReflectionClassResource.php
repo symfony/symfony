@@ -75,11 +75,14 @@ class ReflectionClassResource implements SelfCheckingResourceInterface
         ];
     }
 
-    private function loadFiles(\ReflectionClass $class): void
+    private function loadFiles(\ReflectionClass $class, bool $withInterfaces = true): void
     {
-        foreach ($class->getInterfaces() as $v) {
-            $this->loadFiles($v);
+        if ($withInterfaces) {
+            foreach ($class->getInterfaces() as $interface) {
+                $this->loadFiles($interface, false);
+            }
         }
+
         do {
             $file = $class->getFileName();
             if (false !== $file && is_file($file)) {

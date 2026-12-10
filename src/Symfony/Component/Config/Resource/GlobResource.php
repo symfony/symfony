@@ -166,7 +166,9 @@ class GlobResource implements \IteratorAggregate, SelfCheckingResourceInterface
         }
 
         if (null !== $paths) {
-            uksort($paths, 'strnatcmp');
+            if (!$forHash) {
+                uksort($paths, 'strnatcmp');
+            }
             foreach ($paths as $path => $regex) {
                 if ($this->excludedPrefixes) {
                     $normalizedPath = str_replace('\\', '/', $path);
@@ -190,7 +192,7 @@ class GlobResource implements \IteratorAggregate, SelfCheckingResourceInterface
                 if (!($this->recursive || null !== $regex) || isset($this->excludedPrefixes[str_replace('\\', '/', $path)])) {
                     continue;
                 }
-                $files = iterator_to_array(new \RecursiveIteratorIterator(
+                $files = new \RecursiveIteratorIterator(
                     new \RecursiveCallbackFilterIterator(
                         new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::FOLLOW_SYMLINKS),
                         fn (\SplFileInfo $file, $path, \RecursiveDirectoryIterator $iterator) => !isset($this->excludedPrefixes[$path = str_replace('\\', '/', $path)])
@@ -198,8 +200,9 @@ class GlobResource implements \IteratorAggregate, SelfCheckingResourceInterface
                             && '.' !== $file->getBasename()[0]
                     ),
                     \RecursiveIteratorIterator::LEAVES_ONLY
-                ));
+                );
                 if (!$forHash) {
+                    $files = iterator_to_array($files);
                     uksort($files, 'strnatcmp');
                 }
 
@@ -240,7 +243,13 @@ class GlobResource implements \IteratorAggregate, SelfCheckingResourceInterface
     private function computeHash(): string
     {
         // only the list of paths matters: skip the natural sort
-        $paths = array_keys(iterator_to_array($this->walk(true)));
+        $seen = [];
+        foreach ($this->walk(true) as $path => $file) {
+            $seen[$path] = true;
+        }
+
+        $paths = array_keys($seen);
+        unset($seen);
         sort($paths, \SORT_STRING);
 
         return hash('xxh128', implode("\n", $paths));

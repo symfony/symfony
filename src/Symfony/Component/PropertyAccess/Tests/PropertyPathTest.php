@@ -58,6 +58,21 @@ class PropertyPathTest extends TestCase
         new PropertyPath($path);
     }
 
+    public function testUnexpectedTokenPosition()
+    {
+        $this->expectException(InvalidPropertyPathException::class);
+        $this->expectExceptionMessage('Could not parse property path "foo.bar[baz]qux". Unexpected token "q" at position 12.');
+
+        new PropertyPath('foo.bar[baz]qux');
+    }
+
+    public function testLineFeedsAreParsedLikeOtherCharacters()
+    {
+        $propertyPath = new PropertyPath("foo.bar\nbaz[qux\nquux]");
+
+        $this->assertSame(['foo', "bar\nbaz", "qux\nquux"], $propertyPath->getElements());
+    }
+
     public function testPathCannotBeEmpty()
     {
         $this->expectException(InvalidPropertyPathException::class);

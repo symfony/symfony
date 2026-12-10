@@ -53,6 +53,7 @@ class DateTimeToHtml5LocalDateTimeTransformerTest extends BaseDateTimeTransforme
             ['Europe/Berlin', 'Europe/Berlin', '2018-09-15T10:00:00+02:00', '2018-09-15T10:00:00+02:00'],
             ['Europe/Berlin', 'Europe/Berlin', '2018-09-15T10:00:00+0200', '2018-09-15T10:00:00+0200'],
             ['UTC', 'UTC', '2018-10-03T10:00:00.000Z', '2018-10-03T10:00:00.000Z'],
+            ['UTC', 'UTC', '2018-10-03T10:00:00.000Z', '2018-10-03T10:00:00.000'],
         ];
     }
 
@@ -112,12 +113,26 @@ class DateTimeToHtml5LocalDateTimeTransformerTest extends BaseDateTimeTransforme
         $transformer->reverseTransform('2010-04-31T04:05');
     }
 
-    public function testReverseTransformExpectsValidDateString()
+    /**
+     * @dataProvider invalidDateStringProvider
+     */
+    public function testReverseTransformExpectsValidDateString($date)
     {
         $this->expectException(TransformationFailedException::class);
         $transformer = new DateTimeToHtml5LocalDateTimeTransformer('UTC', 'UTC');
 
-        $transformer->reverseTransform('2010-2010-2010');
+        $transformer->reverseTransform($date);
+    }
+
+    public static function invalidDateStringProvider(): array
+    {
+        return [
+            ['2010-2010-2010'],
+            ['2026-05-14T09:00 +99999999 years'],
+            ['2026-05-14T09:00:00 next monday'],
+            ['2026-05-14T09:00:00Z +1 day'],
+            ['2026-05-14T09:00:00+02:00 midnight'],
+        ];
     }
 
     protected function createDateTimeTransformer(?string $inputTimezone = null, ?string $outputTimezone = null): BaseDateTimeTransformer

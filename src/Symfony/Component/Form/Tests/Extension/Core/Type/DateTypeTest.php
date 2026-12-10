@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\Form\ChoiceList\View\ChoiceView;
 use Symfony\Component\Form\Exception\LogicException;
+use Symfony\Component\Form\Exception\TransformationFailedException;
 use Symfony\Component\Form\Extension\Core\Type\DateType;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormInterface;
@@ -270,30 +271,21 @@ class DateTypeTest extends BaseTypeTestCase
         $this->assertEquals('02.06.2010', $form->getViewData());
     }
 
-    public function testArrayDateWithReferenceDoesUseReferenceTimeOnZero()
+    public function testArrayDateWithZeroFieldsIsRejected()
     {
-        // we test against "de_DE", so we need the full implementation
-        IntlTestHelper::requireFullIntl($this);
+        $this->expectException(TransformationFailedException::class);
+        $this->expectExceptionMessage('This month is invalid.');
 
-        \Locale::setDefault('de_DE');
-
-        $input = [
+        $this->factory->create(static::TESTED_TYPE, [
             'day' => '0',
             'month' => '0',
             'year' => '0',
-        ];
-
-        $form = $this->factory->create(static::TESTED_TYPE, $input, [
-            'format' => \IntlDateFormatter::MEDIUM,
-            'html5' => false,
+        ], [
             'model_timezone' => 'UTC',
             'view_timezone' => 'Europe/Berlin',
             'input' => 'array',
             'widget' => 'single_text',
         ]);
-
-        $this->assertSame($input, $form->getData());
-        $this->assertEquals('01.01.1970', $form->getViewData());
     }
 
     public function testSubmitFromText()

@@ -21,6 +21,7 @@ use Symfony\Component\TypeInfo\Type\CollectionType;
 use Symfony\Component\TypeInfo\Type\GenericType;
 use Symfony\Component\TypeInfo\Type\UnionType;
 use Symfony\Component\TypeInfo\TypeIdentifier;
+use Symfony\Component\TypeInfo\TypeMismatch;
 
 class CollectionTypeTest extends TestCase
 {
@@ -146,6 +147,37 @@ class CollectionTypeTest extends TestCase
 
         $this->assertFalse($type->accepts($iteratorAggregate));
         $this->assertSame([1 => 'string'], iterator_to_array($iteratorAggregate));
+    }
+
+    public function testAcceptsListWithMatchingValues()
+    {
+        $type = Type::list(Type::int());
+
+        $this->assertTrue($type->accepts([]));
+        $this->assertTrue($type->accepts([1, 2]));
+        $this->assertFalse($type->accepts(['1', 2]));
+        $this->assertFalse($type->accepts([1, '2']));
+        $this->assertFalse($type->accepts([0 => 1, 2 => 2]));
+    }
+
+    public function testListMismatchesPreserveValuePathsAndRejectSparseKeys()
+    {
+        $type = Type::list(Type::int());
+
+        $this->assertSame([], $type->getMismatches([1, 2]));
+        $this->assertEquals([
+            new TypeMismatch('[1]', Type::int(), 'string'),
+            new TypeMismatch('[2]', Type::int(), 'bool'),
+        ], $type->getMismatches([1, '2', false]));
+        $this->assertEquals([new TypeMismatch('', $type, 'array')], $type->getMismatches([0 => 1, 2 => 2]));
+    }
+
+    public function testListInputStillChecksDeclaredStringKeys()
+    {
+        $type = Type::dict(Type::int());
+
+        $this->assertFalse($type->accepts([1, 2]));
+        $this->assertEquals([new TypeMismatch('', $type, 'array')], $type->getMismatches([1, 2]));
     }
 
     public function testAcceptsDoesNotConsumeIterators()

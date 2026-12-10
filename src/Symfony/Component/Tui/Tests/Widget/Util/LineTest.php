@@ -129,6 +129,7 @@ class LineTest extends TestCase
         yield 'multibyte (é)' => ['café', 3, true, 'caf', 3];
         yield 'emoji' => ['👋hello', 0, true, 'hello', 0];
         yield 'CJK' => ['日本語', 0, true, '本語', 0];
+        yield 'combining accent' => ["e\u{0301}x", 0, true, 'x', 0];
     }
 
     // --- moveCursorLeft ---
@@ -171,6 +172,7 @@ class LineTest extends TestCase
         yield 'at end (noop)' => ['Hello', 5, false, 5];
         yield 'multibyte (é)' => ['café', 3, true, 5];
         yield 'emoji' => ['👋a', 0, true, 4];
+        yield 'combining accent' => ["e\u{0301}x", 0, true, 3];
     }
 
     // --- moveCursorToStart / moveCursorToEnd ---

@@ -3306,6 +3306,17 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertTrue($container->has('object_mapper'));
     }
 
+    public function testNamesWithDashes()
+    {
+        $container = $this->createContainerFromFile('names_with_dashes');
+
+        $this->assertCachePoolServiceDefinitionIsCreated($container, 'cache.my-pool', 'cache.adapter.array', 30);
+        $this->assertSame('my-limiter', $container->getDefinition('limiter.my-limiter')->getArgument(0)['id']);
+        $this->assertSame(['allowSafeElements', [], true], $container->getDefinition('html_sanitizer.config.my-sanitizer')->getMethodCalls()[0]);
+        $this->assertSame(['draft', 'in-review'], $container->getDefinition('workflow.my-workflow.definition')->getArgument(0));
+        $this->assertSame('to-review', $container->getDefinition('.workflow.my-workflow.transition.0')->getArgument(0));
+    }
+
     protected function createContainer(array $data = [])
     {
         $tmpDir = sys_get_temp_dir().'/sf_framework-bundle_'.hash('xxh32', __FILE__);

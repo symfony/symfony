@@ -837,7 +837,7 @@ trait HttpClientTrait
         if (null !== $queryString) {
             foreach (explode('&', $queryString) as $v) {
                 if ('' !== $v) {
-                    $k = urldecode(explode('=', $v, 2)[0]);
+                    $k = urldecode(substr($v, 0, strcspn($v, '=')));
                     $query[$k] = (isset($query[$k]) ? $query[$k].'&' : '').$v;
                 }
             }
@@ -882,7 +882,7 @@ trait HttpClientTrait
             }
 
             foreach (explode('&', $queryString) as $v) {
-                $k = rawurldecode(explode('=', $v, 2)[0]);
+                $k = rawurldecode(substr($v, 0, strcspn($v, '=')));
                 $queryArray[$k] = ($isPairList && isset($queryArray[$k]) ? $queryArray[$k].'&' : '').$v;
             }
         }

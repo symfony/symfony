@@ -433,29 +433,29 @@ class TabsWidget extends AbstractWidget implements FocusableInterface, WidgetCon
      */
     private function renderHorizontal(int $columns, int $rows, RenderContext $context): array
     {
-        $segments = [];
-        foreach ($this->tabs as $i => $tab) {
-            $segments[] = $this->buildHorizontalTabSegment($tab, $i === $this->activeIndex);
-        }
-
         $start = $end = $this->activeIndex;
-        $width = AnsiUtils::visibleWidth($segments[$this->activeIndex]['middle']);
+        $segments = [$start => $this->buildHorizontalTabSegment($this->tabs[$start], true)];
+        $width = AnsiUtils::visibleWidth($segments[$start]['middle']);
 
         while ($start > 0) {
-            $candidateWidth = AnsiUtils::visibleWidth($segments[$start - 1]['middle']);
+            $candidate = $this->buildHorizontalTabSegment($this->tabs[$start - 1], false);
+            $candidateWidth = AnsiUtils::visibleWidth($candidate['middle']);
             if ($width + $candidateWidth > $columns) {
                 break;
             }
             --$start;
+            $segments[$start] = $candidate;
             $width += $candidateWidth;
         }
 
-        while ($end + 1 < \count($segments)) {
-            $candidateWidth = AnsiUtils::visibleWidth($segments[$end + 1]['middle']);
+        while ($end + 1 < \count($this->tabs)) {
+            $candidate = $this->buildHorizontalTabSegment($this->tabs[$end + 1], false);
+            $candidateWidth = AnsiUtils::visibleWidth($candidate['middle']);
             if ($width + $candidateWidth > $columns) {
                 break;
             }
             ++$end;
+            $segments[$end] = $candidate;
             $width += $candidateWidth;
         }
 

@@ -267,6 +267,40 @@ class CellBufferTest extends TestCase
         $this->assertSame('ABCXYFGHIJ', $plain);
     }
 
+    public function testPlainTextClearsTheStyleOfTheCellsItOverwrites()
+    {
+        $buf = new CellBuffer(4, 1);
+        $buf->writeAnsiLines(["\x1b[1;31;44mABCD"]);
+        $buf->writeAnsiLines(['xy'], 0, 1);
+
+        $this->assertSame("\x1b[0;1;31;44mA\x1b[0mxy\x1b[0;1;31;44mD\x1b[0m", $buf->toLines()[0]);
+    }
+
+    public function testPlainTextAtAnOffsetIsClippedAtTheRightEdge()
+    {
+        $buf = new CellBuffer(5, 2);
+        $buf->writeAnsiLines(['abcdef'], 0, 2);
+
+        $this->assertSame(['  abc', '     '], $buf->toLines());
+    }
+
+    public function testTransparentPlainTextKeepsTheBackgroundUnderIt()
+    {
+        $buf = new CellBuffer(3, 1);
+        $buf->writeAnsiLines(["\x1b[44mabc"]);
+        $buf->writeAnsiLines(['x y'], 0, 0, true);
+
+        $this->assertSame("\x1b[0;44mxby\x1b[0m", $buf->toLines()[0]);
+    }
+
+    public function testNewlineAtTheEndOfALineTakesNoCell()
+    {
+        $buf = new CellBuffer(3, 1);
+        $buf->writeAnsiLines(["ab\n"]);
+
+        $this->assertSame('ab ', $buf->toLines()[0]);
+    }
+
     public function testRoundtripPlainText()
     {
         // Write plain lines, read back; should match (with padding)

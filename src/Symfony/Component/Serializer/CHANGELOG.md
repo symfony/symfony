@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Denormalize mapped property paths like nested data in `AbstractObjectNormalizer`
+
 8.2
 ---
 

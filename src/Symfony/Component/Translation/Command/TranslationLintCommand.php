@@ -12,9 +12,11 @@
 namespace Symfony\Component\Translation\Command;
 
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\CI\GithubActionReporter;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Completion\CompletionInput;
 use Symfony\Component\Console\Completion\CompletionSuggestions;
+use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -44,6 +46,10 @@ class TranslationLintCommand extends Command
 
     public function complete(CompletionInput $input, CompletionSuggestions $suggestions): void
     {
+        if ($input->mustSuggestOptionValuesFor('format')) {
+            $suggestions->suggestValues(['txt', 'json', 'github']);
+        }
+
         if ($input->mustSuggestOptionValuesFor('locale')) {
             $suggestions->suggestValues($this->enabledLocales);
         }
@@ -53,12 +59,19 @@ class TranslationLintCommand extends Command
     {
         $this
             ->setDefinition([
+                new InputOption('format', null, InputOption::VALUE_REQUIRED, 'The output format ("txt", "json" or "github")'),
                 new InputOption('locale', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Specify the locales to lint.', $this->enabledLocales),
             ])
             ->setHelp(<<<'EOF'
                 The <info>%command.name%</> command lint translations.
 
                   <info>%command.invocation%</>
+
+                Use <info>--format=json</> to output the result of each locale and domain as JSON:
+
+                  <info>%command.invocation% --format=json</>
+
+                Use <info>--format=github</> to emit GitHub Actions error annotations alongside the text report. This format is selected by default in GitHub Actions.
                 EOF
             );
     }
@@ -70,6 +83,11 @@ class TranslationLintCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        $format = $input->getOption('format') ?? (GithubActionReporter::isGithubActionEnvironment() ? 'github' : 'txt');
+        if (!\in_array($format, ['txt', 'json', 'github'], true)) {
+            throw new InvalidArgumentException('Supported formats are "txt", "json" and "github".');
+        }
+
         $locales = $input->getOption('locale');
 
         /** @var array<string, array<string, array<string, \Throwable>>> $errors */
@@ -85,6 +103,33 @@ class TranslationLintCommand extends Command
                         $this->translator->trans($id, [], $domain, $messageCatalogue->getLocale());
                     } catch (ExceptionInterface $e) {
                         $errors[$locale][$domain][$id] = $e;
+                    }
+                }
+            }
+        }
+
+        if ('json' === $format) {
+            $catalogues = [];
+            foreach ($domainsByLocales as $locale => $domains) {
+                foreach ($domains as $domain) {
+                    $messages = [];
+                    foreach ($errors[$locale][$domain] ?? [] as $id => $error) {
+                        $messages[] = ['id' => (string) $id, 'message' => $error->getMessage()];
+                    }
+                    $catalogues[] = ['locale' => $locale, 'domain' => $domain, 'valid' => !$messages, 'messages' => $messages];
+                }
+            }
+            $output->writeln(json_encode($catalogues, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_INVALID_UTF8_SUBSTITUTE), OutputInterface::OUTPUT_RAW);
+
+            return $errors ? Command::FAILURE : Command::SUCCESS;
+        }
+
+        if ('github' === $format) {
+            $githubReporter = new GithubActionReporter($this->io);
+            foreach ($errors as $locale => $domains) {
+                foreach ($domains as $domain => $domainsErrors) {
+                    foreach ($domainsErrors as $id => $error) {
+                        $githubReporter->error(\sprintf('Translation key "%s" is invalid for locale "%s" and domain "%s": %s', $id, $locale, $domain, $error->getMessage()));
                     }
                 }
             }

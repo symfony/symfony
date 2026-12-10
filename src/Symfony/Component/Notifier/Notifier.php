@@ -44,9 +44,7 @@ final class Notifier implements NotifierInterface, AdminRecipientsProviderInterf
         }
 
         foreach ($recipients as $recipient) {
-            foreach ($this->getChannels($notification, $recipient) as $channel => $transportName) {
-                $channel->notify($notification, $recipient, $transportName);
-            }
+            $this->notifyRecipient($notification, $recipient);
         }
     }
 
@@ -60,21 +58,14 @@ final class Notifier implements NotifierInterface, AdminRecipientsProviderInterf
         return $this->adminRecipients;
     }
 
-    /**
-     * @return iterable<ChannelInterface, string|null>
-     */
-    private function getChannels(Notification $notification, RecipientInterface $recipient): iterable
+    private function notifyRecipient(Notification $notification, RecipientInterface $recipient): void
     {
         $channels = $notification->getChannels($recipient);
-        if (!$channels) {
-            $errorPrefix = \sprintf('Unable to determine which channels to use to send the "%s" notification', $notification::class);
-            $error = 'you should either pass channels in the constructor, override its "getChannels()" method';
+        if (!$channels && !($channels = $this->policy?->getChannels($notification->getImportance()))) {
             if (null === $this->policy) {
-                throw new LogicException(\sprintf('%s; %s, or configure a "%s".', $errorPrefix, $error, ChannelPolicy::class));
+                throw new LogicException(\sprintf('Unable to determine which channels to use to send the "%s" notification; you should either pass channels in the constructor, override its "getChannels()" method, or configure a "%s".', $notification::class, ChannelPolicy::class));
             }
-            if (!$channels = $this->policy->getChannels($notification->getImportance())) {
-                throw new LogicException(\sprintf('%s; the "%s" returns no channels for importance "%s"; %s.', $errorPrefix, ChannelPolicy::class, $notification->getImportance(), $error));
-            }
+            throw new LogicException(\sprintf('Unable to determine which channels to use to send the "%s" notification; the "%s" returns no channels for importance "%s"; you should either pass channels in the constructor, override its "getChannels()" method.', $notification::class, ChannelPolicy::class, $notification->getImportance()));
         }
 
         foreach ($channels as $channelName) {
@@ -96,7 +87,7 @@ final class Notifier implements NotifierInterface, AdminRecipientsProviderInterf
                 throw new LogicException(\sprintf('The "%s" channel is not supported.', $channelName));
             }
 
-            yield $channel => $transportName;
+            $channel->notify($notification, $recipient, $transportName);
         }
     }
 

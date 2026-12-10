@@ -35,12 +35,13 @@ final class ImportMapEntry
          */
         public readonly ?string $packageModuleSpecifier,
         public readonly bool $useEsm,
+        public readonly string $urlSuffix = '',
     ) {
     }
 
-    public static function createLocal(string $importName, ImportMapType $importMapType, string $path, bool $isEntrypoint): self
+    public static function createLocal(string $importName, ImportMapType $importMapType, string $path, bool $isEntrypoint, string $urlSuffix = ''): self
     {
-        return new self($importName, $importMapType, $path, $isEntrypoint, null, null, true);
+        return new self($importName, $importMapType, $path, $isEntrypoint, null, null, true, $urlSuffix);
     }
 
     public static function createRemote(string $importName, ImportMapType $importMapType, string $path, string $version, string $packageModuleSpecifier, bool $isEntrypoint, bool $useEsm = true): self

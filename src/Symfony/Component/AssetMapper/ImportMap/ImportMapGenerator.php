@@ -172,7 +172,7 @@ class ImportMapGenerator
                 throw $this->createMissingImportMapAssetException($entry);
             }
 
-            $path = $asset->publicPath;
+            $path = $asset->publicPath.$entry->urlSuffix;
             $data = ['path' => $path, 'type' => $entry->type->value];
             if (null !== $integrity = $this->getIntegrity($asset)) {
                 $data['integrity'] = $integrity;
@@ -282,11 +282,15 @@ class ImportMapGenerator
                     throw new LogicException(\sprintf('Cannot find imported JavaScript asset "%s" in asset mapper.', $javaScriptImport->assetLogicalPath));
                 }
 
+                $urlSuffix = str_starts_with($importName, $importedAsset->publicPathWithoutDigest)
+                    ? substr($importName, \strlen($importedAsset->publicPathWithoutDigest))
+                    : '';
                 $nextEntry = ImportMapEntry::createLocal(
                     $importName,
                     ImportMapType::tryFrom($importedAsset->publicExtension) ?: ImportMapType::JS,
                     $importedAsset->logicalPath,
                     false,
+                    str_starts_with($urlSuffix, '?') || str_starts_with($urlSuffix, '#') ? $urlSuffix : '',
                 );
 
                 $currentImportEntries[$importName] = $nextEntry;

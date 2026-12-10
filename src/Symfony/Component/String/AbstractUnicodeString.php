@@ -381,6 +381,14 @@ abstract class AbstractUnicodeString extends AbstractString
     public function reverse(): static
     {
         $str = clone $this;
+
+        // Each ASCII char is a grapheme cluster on its own, except CR followed by LF
+        if (!preg_match('/[\x80-\xFF]/', $str->string) && !str_contains($str->string, "\r\n")) {
+            $str->string = strrev($str->string);
+
+            return $str;
+        }
+
         $str->string = implode('', array_reverse(grapheme_str_split($str->string)));
 
         return $str;

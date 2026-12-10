@@ -213,6 +213,60 @@ class ConnectionTest extends TestCase
         Connection::fromDsn('rediss://127.0.0.1', [], $redis);
     }
 
+    /**
+     * @dataProvider provideSentinelDsnSchemes
+     */
+    public function testSentinelOnUnixSocketUsesDsnSchemeForMaster(string $scheme, string $masterHost)
+    {
+        if (!\function_exists('pcntl_fork') || !class_exists(\RedisSentinel::class)) {
+            $this->markTestSkipped('Unix sockets and Redis Sentinel require pcntl and ext-redis 5.2 or higher.');
+        }
+
+        $socket = tempnam(sys_get_temp_dir(), 'redis-sentinel-');
+        unlink($socket);
+        $server = stream_socket_server('unix://'.$socket, $errno, $error);
+        if (false === $server) {
+            $this->markTestSkipped($error);
+        }
+
+        $pid = pcntl_fork();
+        if (-1 === $pid) {
+            fclose($server);
+            unlink($socket);
+            $this->markTestSkipped('Cannot fork the fake Redis Sentinel server.');
+        }
+        if (0 === $pid) {
+            $client = stream_socket_accept($server, 5);
+            if (false === $client) {
+                exit(1);
+            }
+            fgets($client);
+            fwrite($client, "*2\r\n$9\r\n127.0.0.1\r\n$4\r\n6379\r\n");
+            fclose($client);
+            exit(0);
+        }
+
+        try {
+            $redis = $this->createMock(\Redis::class);
+            $redis->expects($this->once())->method('connect')->with($masterHost, 6379)->willReturn(true);
+            $redis->method('isConnected')->willReturnOnConsecutiveCalls(false, true);
+
+            Connection::fromDsn($scheme.':?host['.$socket.':]&sentinel_master=mymaster', [], $redis);
+        } finally {
+            pcntl_waitpid($pid, $status);
+            fclose($server);
+            unlink($socket);
+        }
+
+        $this->assertSame(0, pcntl_wexitstatus($status));
+    }
+
+    public static function provideSentinelDsnSchemes(): iterable
+    {
+        yield 'TLS' => ['rediss', 'tls://127.0.0.1'];
+        yield 'TCP' => ['redis', '127.0.0.1'];
+    }
+
     public function testFromDsnWithBooleanSslOptions()
     {
         $redis = $this->createMock(\Redis::class);

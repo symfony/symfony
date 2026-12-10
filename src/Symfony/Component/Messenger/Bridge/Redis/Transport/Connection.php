@@ -155,7 +155,8 @@ class Connection
                             }
 
                             if ($address = @$sentinel->getMasterAddrByName($sentinelMaster)) {
-                                [$host, $port] = $address;
+                                $host = (($options['tls'] ?? false) || str_starts_with($host, 'tls://') ? 'tls://' : '').$address[0];
+                                $port = $address[1];
                             }
                         } catch (\RedisException|\Relay\Exception $redisException) {
                         }
@@ -328,6 +329,8 @@ class Connection
             $options['host'] = $params['path'];
             $options['port'] = 0;
         }
+
+        $options['tls'] = 'rediss' === $params['scheme'];
 
         return new self($options, $redis);
     }

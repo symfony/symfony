@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Semaphore\Tests\Store;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Lock\Exception\LockAcquiringException;
 use Symfony\Component\Lock\Exception\LockConflictedException;
 use Symfony\Component\Lock\Exception\LockReleasingException;
@@ -24,6 +25,7 @@ use Symfony\Component\Semaphore\Exception\SemaphoreExpiredException;
 use Symfony\Component\Semaphore\Exception\SemaphoreReleasingException;
 use Symfony\Component\Semaphore\Key;
 use Symfony\Component\Semaphore\PersistingStoreInterface;
+use Symfony\Component\Semaphore\Semaphore;
 use Symfony\Component\Semaphore\Store\LockStore;
 
 class LockStoreTest extends AbstractStoreTestCase
@@ -50,6 +52,75 @@ class LockStoreTest extends AbstractStoreTestCase
         $innerLocks[0]->release();
 
         $this->assertFalse($store->exists($key));
+    }
+
+    #[DataProvider('providePartialAcquisitionChecks')]
+    public function testDestructionReleasesIncompleteAcquisitions(int $slots, bool $checkAcquisition)
+    {
+        $store = new LockStore(new LockFactory(new InMemoryStore()));
+        $key = new Key(__METHOD__, $slots, $slots);
+        $semaphore = new Semaphore($key, $store);
+        $this->assertTrue($semaphore->acquire());
+
+        $key->getState(LockStore::class)[0]->release();
+
+        if ($checkAcquisition) {
+            $this->assertFalse($semaphore->isAcquired());
+        }
+
+        unset($semaphore);
+
+        $replacement = new Semaphore(new Key(__METHOD__, $slots, $slots), $store);
+        $this->assertTrue($replacement->acquire());
+    }
+
+    public static function providePartialAcquisitionChecks(): iterable
+    {
+        yield 'two slots, destructor check' => [2, false];
+        yield 'two slots, earlier check' => [2, true];
+        yield 'three slots, destructor check' => [3, false];
+        yield 'three slots, earlier check' => [3, true];
+    }
+
+    public function testExistsReleasesLocallyExpiredSlots()
+    {
+        $innerStore = new class extends InMemoryStore {
+            public array $keys = [];
+
+            public function save(LockKey $key): void
+            {
+                parent::save($key);
+                $this->keys[] = $key;
+            }
+        };
+        $store = new LockStore(new LockFactory($innerStore));
+        $key = new Key(__METHOD__, 2, 2);
+        $store->save($key, 10);
+
+        foreach ($innerStore->keys as $lockKey) {
+            $lockKey->reduceLifetime(-1);
+        }
+
+        $this->assertFalse($store->exists($key));
+
+        $replacement = new Semaphore(new Key(__METHOD__, 2, 2), $store);
+        $this->assertTrue($replacement->acquire());
+    }
+
+    public function testExistsPreservesSlotsOwnedByAnotherKey()
+    {
+        $store = new LockStore(new LockFactory(new InMemoryStore()));
+        $key = new Key(__METHOD__, 2, 2);
+        $store->save($key, 10);
+        $key->getState(LockStore::class)[0]->release();
+
+        $other = new Semaphore(new Key(__METHOD__, 2), $store);
+        $this->assertTrue($other->acquire());
+        $this->assertFalse($store->exists($key));
+        $this->assertTrue($other->isAcquired());
+
+        $replacement = new Semaphore(new Key(__METHOD__, 2), $store);
+        $this->assertTrue($replacement->acquire());
     }
 
     public function testSaveReacquiresSlotsLostOnTheBackend()

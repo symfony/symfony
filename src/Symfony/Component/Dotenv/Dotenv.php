@@ -257,16 +257,6 @@ final class Dotenv
     }
 
     /**
-     * Returns the names of the vars whose value in $_ENV doesn't come from a request header.
-     *
-     * @return list<string>
-     */
-    public static function getCheckedVars(): array
-    {
-        return array_keys(self::$checkedVars);
-    }
-
-    /**
      * Parses the contents of an .env file.
      *
      * @param string $data The data to be parsed
@@ -313,6 +303,16 @@ final class Dotenv
             $this->values = [];
             unset($this->path, $this->cursor, $this->lineno, $this->data, $this->end);
         }
+    }
+
+    /**
+     * Returns the names of the vars whose value in $_ENV doesn't come from a request header.
+     *
+     * @return list<string>
+     */
+    public static function getCheckedVars(): array
+    {
+        return array_keys(self::$checkedVars);
     }
 
     private function parseRaw(string $data, string $path = '.env'): array

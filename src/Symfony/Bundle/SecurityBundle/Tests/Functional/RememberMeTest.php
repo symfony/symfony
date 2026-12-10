@@ -126,6 +126,45 @@ class RememberMeTest extends AbstractWebTestCase
         $this->assertNull($cookieJar->get('REMEMBERME'));
     }
 
+    public function testLogoutOnAnotherFirewallOfTheContextClearsCookie()
+    {
+        $client = $this->createClient(['test_case' => 'RememberMe', 'root_config' => 'shared_context_logout_config.yml']);
+
+        $client->request('POST', '/login', [
+            '_username' => 'johannes',
+            '_password' => 'test',
+        ]);
+
+        $cookieJar = $client->getCookieJar();
+        $this->assertNotNull($cookieJar->get('REMEMBERME'));
+
+        $client->request('GET', '/admin/logout');
+        $this->assertSame(302, $client->getResponse()->getStatusCode(), 'Logout unsuccessful.');
+        $this->assertNull($cookieJar->get('REMEMBERME'));
+
+        $client->request('GET', '/profile');
+        $this->assertRedirect($client->getResponse(), '/login');
+    }
+
+    public function testUserChangeOnAnotherFirewallOfTheContextClearsCookie()
+    {
+        $client = $this->createClient(['test_case' => 'RememberMe', 'root_config' => 'shared_context_clear_on_change_config.yml']);
+
+        $client->request('POST', '/login', [
+            '_username' => 'johannes',
+            '_password' => 'test',
+        ]);
+
+        $cookieJar = $client->getCookieJar();
+        $this->assertNotNull($cookieJar->get('REMEMBERME'));
+
+        UserChangingUserProvider::$changePassword = true;
+
+        $client->request('GET', '/profile');
+        $this->assertSame(401, $client->getResponse()->getStatusCode());
+        $this->assertNull($cookieJar->get('REMEMBERME'));
+    }
+
     public function testStatelessRouteDoesNotUseSession()
     {
         $client = $this->createClient(['test_case' => 'RememberMe', 'root_config' => ['config.yml', 'config_session.yml'], 'debug' => true]);

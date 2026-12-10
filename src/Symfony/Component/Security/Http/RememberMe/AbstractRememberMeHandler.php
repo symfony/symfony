@@ -97,8 +97,7 @@ abstract class AbstractRememberMeHandler implements RememberMeHandlerInterface
             throw new \LogicException('Cannot create the remember-me cookie; no master request available.');
         }
 
-        // the ResponseListener configures the cookie saved in this attribute on the final response object
-        $request->attributes->set(ResponseListener::COOKIE_ATTR_NAME, new Cookie(
+        $cookie = new Cookie(
             $this->options['name'],
             $rememberMeDetails?->toString(),
             $rememberMeDetails?->getExpires() ?? 1,
@@ -108,6 +107,12 @@ abstract class AbstractRememberMeHandler implements RememberMeHandlerInterface
             $this->options['httponly'],
             false,
             $this->options['samesite']
-        ));
+        );
+
+        // the ResponseListener configures the cookies saved in these attributes on the final response object
+        $request->attributes->set(ResponseListener::COOKIE_ATTR_NAME, $cookie);
+        $cookies = $request->attributes->get(ResponseListener::COOKIES_ATTR_NAME, []);
+        $cookies[] = $cookie;
+        $request->attributes->set(ResponseListener::COOKIES_ATTR_NAME, $cookies);
     }
 }

@@ -19,6 +19,7 @@ use Symfony\Component\Lock\LockInterface;
 use Symfony\Component\Scheduler\Event\FailureEvent;
 use Symfony\Component\Scheduler\Event\PostRunEvent;
 use Symfony\Component\Scheduler\Event\PreRunEvent;
+use Symfony\Component\Scheduler\Exception\InvalidArgumentException;
 use Symfony\Component\Scheduler\Exception\LogicException;
 use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\Schedule;
@@ -131,5 +132,32 @@ class ScheduleTest extends TestCase
 
         $this->assertNull($new->getLock());
         $this->assertNull($new->getState());
+    }
+
+    public function testMaxRunDelay()
+    {
+        $schedule = new Schedule();
+
+        $this->assertNull($schedule->getMaxRunDelay());
+        $this->assertSame(30, $schedule->maxRunDelay('30 minutes')->getMaxRunDelay()->i);
+        $this->assertSame(90, $schedule->maxRunDelay(90)->getMaxRunDelay()->s);
+        $this->assertSame($interval = new \DateInterval('PT1H'), $schedule->maxRunDelay($interval)->getMaxRunDelay());
+        $this->assertNull($schedule->maxRunDelay(null)->getMaxRunDelay());
+    }
+
+    public function testMaxRunDelayRejectsAnInvalidString()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid maximum run delay "not a delay": a relative date string like "30 minutes" is expected.');
+
+        (new Schedule())->maxRunDelay('not a delay');
+    }
+
+    public function testMaxRunDelayRejectsANegativeNumberOfSeconds()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The maximum run delay must be a positive number of seconds, -1 given.');
+
+        (new Schedule())->maxRunDelay(-1);
     }
 }

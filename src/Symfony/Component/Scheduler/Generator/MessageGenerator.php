@@ -92,6 +92,11 @@ final class MessageGenerator implements MessageGeneratorInterface
                 }
             }
 
+            // a run that is due for longer than the maximum delay is skipped, the next one will come
+            if ($yield && ($maxRunDelay = $this->schedule->getMaxRunDelay()) && $time->add($maxRunDelay) < $now) {
+                $yield = false;
+            }
+
             if ($yield) {
                 $context = new MessageContext($this->name, $id, $trigger, $time, $nextTime);
                 $lockLost = false;

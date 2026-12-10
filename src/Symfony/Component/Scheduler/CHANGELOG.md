@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `Schedule::maxRunDelay()` and the `max_run_delay` option to skip the runs that would start too late
+
 8.2
 ---
 

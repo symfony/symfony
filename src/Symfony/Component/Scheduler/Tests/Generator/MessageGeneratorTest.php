@@ -325,6 +325,51 @@ class MessageGeneratorTest extends TestCase
         $this->assertEquals(self::makeDateTime('22:23:10'), $clock->now());
     }
 
+    #[DataProvider('provideMaxRunDelays')]
+    public function testRunsDueForLongerThanTheMaxRunDelayAreSkipped(\DateInterval|string|int|null $maxRunDelay, bool $onlyLastMissed, array $expectedRunTimes)
+    {
+        $clock = new MockClock(self::makeDateTime('22:12:30'));
+        $schedule = (new Schedule())
+            ->add(RecurringMessage::every('1 minute', (object) ['id' => 'message'], self::makeDateTime('22:12:00')))
+            ->stateful(new ArrayAdapter())
+            ->processOnlyLastMissedRun($onlyLastMissed)
+            ->maxRunDelay($maxRunDelay);
+        $generator = new MessageGenerator($schedule, 'dummy', $clock);
+        $getRunTimes = static function () use ($generator): array {
+            $runTimes = [];
+            foreach ($generator->getMessages() as $context => $message) {
+                $runTimes[] = $context->triggeredAt->format('H:i');
+            }
+
+            return $runTimes;
+        };
+
+        $this->assertSame([], $getRunTimes());
+
+        $clock->sleep(31); // 22:13:01
+        $this->assertSame(['22:13'], $getRunTimes());
+
+        $clock->sleep(10 * 60 + 44); // 22:23:45, the runs of 22:14 to 22:23 were missed
+        $this->assertSame($expectedRunTimes, $getRunTimes());
+
+        $clock->sleep(20); // 22:24:05
+        $this->assertSame(['22:24'], $getRunTimes());
+    }
+
+    public static function provideMaxRunDelays(): iterable
+    {
+        $allMissedRuns = ['22:14', '22:15', '22:16', '22:17', '22:18', '22:19', '22:20', '22:21', '22:22', '22:23'];
+
+        yield 'no maximum delay' => [null, false, $allMissedRuns];
+        yield 'relative date string' => ['3 minutes', false, ['22:21', '22:22', '22:23']];
+        yield 'date interval' => [new \DateInterval('PT3M'), false, ['22:21', '22:22', '22:23']];
+        yield 'number of seconds' => [60, false, ['22:23']];
+        yield 'every missed run is too old' => [30, false, []];
+        yield 'longer than the outage' => ['1 hour', false, $allMissedRuns];
+        yield 'with only the last missed run' => ['3 minutes', true, ['22:23']];
+        yield 'with only the last missed run, which is too old' => [30, true, []];
+    }
+
     public function testOnlyLastMissedRunIsProcessedByANewGeneratorAfterARecordedRun()
     {
         $clock = new MockClock(self::makeDateTime('22:12:30'));

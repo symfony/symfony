@@ -1082,7 +1082,7 @@ class QuestionHelperTest extends AbstractQuestionHelperTestCase
             $this->markTestSkipped('Cannot mock sapi_windows_cp_set() when the native function exists.');
         }
 
-        $p = new Process([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/question_helper_windows_codepage.php', $mode], null, null, "yes\n", 10);
+        $p = new Process([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/question_helper_windows_codepage.php', $mode, 'tty'], null, null, "yes\n", 10);
         $p->mustRun();
 
         $this->assertSame(['answer' => 'yes', 'codepages' => [852, 65001], 'autoloaded' => []], json_decode($p->getOutput(), true));
@@ -1096,10 +1096,26 @@ class QuestionHelperTest extends AbstractQuestionHelperTestCase
             $this->markTestSkipped('Cannot mock sapi_windows_cp_set() when the native function exists.');
         }
 
-        $p = new Process([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/question_helper_windows_codepage.php', $mode], null, null, '', 10);
+        $p = new Process([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/question_helper_windows_codepage.php', $mode, 'tty'], null, null, '', 10);
         $p->mustRun();
 
         $this->assertSame(['exception' => 'Aborted.', 'codepages' => [852, 65001], 'autoloaded' => []], json_decode($p->getOutput(), true));
+    }
+
+    #[TestWith(['single', "é\n"])]
+    #[TestWith(['multi', "é\n"])]
+    #[TestWith(['single', "\x82\n"])]
+    #[TestWith(['multi', "\x82\n"])]
+    public function testReadInputKeepsUtf8FromPipedStdinOnWindows(string $mode, string $input)
+    {
+        if (\function_exists('sapi_windows_cp_set')) {
+            $this->markTestSkipped('Cannot mock sapi_windows_cp_set() when the native function exists.');
+        }
+
+        $p = new Process([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/question_helper_windows_codepage.php', $mode], null, null, $input, 10);
+        $p->mustRun();
+
+        $this->assertSame(['answer' => 'é', 'codepages' => [], 'autoloaded' => []], json_decode($p->getOutput(), true));
     }
 
     protected function getInputStream($input)

@@ -42,6 +42,10 @@ final class ArrayShapeGenerator
                 return $typeString;
             }
 
+            if ($node instanceof StringNode && $node->hasDefaultValue() && null === $node->getDefaultValue()) {
+                $typeString .= '|null';
+            }
+
             if (str_ends_with($typeString, '|null')) {
                 return substr_replace($typeString, '|\\'.ParamConfigurator::class, -5, 0);
             }

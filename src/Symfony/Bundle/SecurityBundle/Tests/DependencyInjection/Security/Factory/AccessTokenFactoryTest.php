@@ -27,10 +27,14 @@ use Symfony\Component\Clock\Clock;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Processor;
+use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
 use Symfony\Component\DependencyInjection\ChildDefinition;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
+use Symfony\Component\DependencyInjection\Compiler\ResettableServicePass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Exception\LogicException;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\DependencyInjection\ServicesResetter;
 use Symfony\Component\Security\Http\AccessToken\Oidc\OidcTokenGenerator;
 use Symfony\Component\Security\Http\AccessToken\Oidc\OidcTokenHandler;
 use Symfony\Contracts\Cache\CacheInterface;
@@ -374,7 +378,7 @@ class AccessTokenFactoryTest extends TestCase
         // Assert that the handler has the kernel.reset tag when discovery is enabled
         $tags = $container->getDefinition('security.access_token_handler.firewall1')->getTags();
         $this->assertArrayHasKey('kernel.reset', $tags);
-        $this->assertSame(['method' => 'reset'], $tags['kernel.reset'][0]);
+        $this->assertSame(['method' => 'reset', 'on_invalid' => 'ignore'], $tags['kernel.reset'][0]);
     }
 
     public function testOidcTokenHandlerConfigurationWithDiscoveryAndEncryption()
@@ -484,7 +488,7 @@ class AccessTokenFactoryTest extends TestCase
         // Assert that the handler has the kernel.reset tag when discovery is enabled
         $tags = $container->getDefinition('security.access_token_handler.firewall1')->getTags();
         $this->assertArrayHasKey('kernel.reset', $tags);
-        $this->assertSame(['method' => 'reset'], $tags['kernel.reset'][0]);
+        $this->assertSame(['method' => 'reset', 'on_invalid' => 'ignore'], $tags['kernel.reset'][0]);
     }
 
     public function testOidcTokenHandlerDiscoveryCachesInTheDiscoveryPoolByDefault()
@@ -854,7 +858,7 @@ class AccessTokenFactoryTest extends TestCase
         // Assert that the handler has the kernel.reset tag when discovery is enabled
         $tags = $container->getDefinition('security.access_token_handler.firewall1')->getTags();
         $this->assertArrayHasKey('kernel.reset', $tags);
-        $this->assertSame(['method' => 'reset'], $tags['kernel.reset'][0]);
+        $this->assertSame(['method' => 'reset', 'on_invalid' => 'ignore'], $tags['kernel.reset'][0]);
     }
 
     public function testOidcUserInfoTokenHandlerDiscoveryCachesInTheDiscoveryPoolByDefault()
@@ -1794,5 +1798,103 @@ class AccessTokenFactoryTest extends TestCase
             'index_8' => false,
         ];
         $this->assertEquals($expected, $container->getDefinition('security.access_token_handler.firewall1')->getArguments());
+    }
+
+    public function testDecoratedOidcDiscoveryHandlerWithoutResetDoesNotBreakTheResetter()
+    {
+        $container = $this->compileDiscoveryResetContainer(true);
+
+        $handler = $container->get('security.access_token_handler.firewall1');
+
+        $this->assertInstanceOf(DecoratingOidcHandlerStub::class, $handler);
+
+        $container->get('services_resetter')->reset();
+    }
+
+    public function testOidcDiscoveryHandlerIsResetWhenItIsNotDecorated()
+    {
+        $container = $this->compileDiscoveryResetContainer(false);
+
+        $handler = $container->get('security.access_token_handler.firewall1');
+
+        $this->assertInstanceOf(ResettableOidcHandlerStub::class, $handler);
+        $this->assertSame(0, $handler->resets);
+
+        $container->get('services_resetter')->reset();
+
+        $this->assertSame(1, $handler->resets);
+    }
+
+    private function compileDiscoveryResetContainer(bool $decorate): ContainerBuilder
+    {
+        $container = new ContainerBuilder();
+        $config = [
+            'token_handler' => [
+                'oidc' => [
+                    'enforce_at_jwt_type' => false,
+                    'discovery' => [
+                        'base_uri' => 'https://www.example.com/realms/demo/',
+                        'cache' => [
+                            'id' => 'oidc_cache',
+                        ],
+                    ],
+                    'algorithms' => ['RS256'],
+                    'issuers' => ['https://www.example.com'],
+                    'audience' => 'audience',
+                ],
+            ],
+        ];
+
+        $factory = new AccessTokenFactory($this->createTokenHandlerFactories());
+        $factory->createAuthenticator($container, 'firewall1', $this->processConfig($config, $factory), 'userprovider');
+
+        $id = 'security.access_token_handler.firewall1';
+        $tags = $container->getDefinition($id)->getTags();
+
+        foreach (array_keys($container->getDefinitions()) as $serviceId) {
+            if ('service_container' === $serviceId) {
+                continue;
+            }
+            $container->removeDefinition($serviceId);
+        }
+        foreach (array_keys($container->getAliases()) as $aliasId) {
+            $container->removeAlias($aliasId);
+        }
+
+        $container->register($id, ResettableOidcHandlerStub::class)
+            ->setPublic(true)
+            ->setTags($tags);
+
+        if ($decorate) {
+            $container->register(DecoratingOidcHandlerStub::class, DecoratingOidcHandlerStub::class)
+                ->setPublic(true)
+                ->setDecoratedService($id)
+                ->setArguments([new Reference('.inner')]);
+        }
+
+        $container->register('services_resetter', ServicesResetter::class)
+            ->setPublic(true)
+            ->setArguments([new IteratorArgument([]), []]);
+        $container->addCompilerPass(new ResettableServicePass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, -32);
+        $container->compile();
+
+        return $container;
+    }
+}
+
+final class ResettableOidcHandlerStub
+{
+    public int $resets = 0;
+
+    public function reset(): void
+    {
+        ++$this->resets;
+    }
+}
+
+final class DecoratingOidcHandlerStub
+{
+    public function __construct(private object $inner)
+    {
     }
 }

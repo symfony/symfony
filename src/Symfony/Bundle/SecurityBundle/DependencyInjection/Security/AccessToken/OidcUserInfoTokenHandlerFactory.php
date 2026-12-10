@@ -53,7 +53,7 @@ class OidcUserInfoTokenHandlerFactory implements TokenHandlerFactoryInterface
                 ]
             );
 
-            $tokenHandlerDefinition->addTag('kernel.reset', ['method' => 'reset']);
+            $tokenHandlerDefinition->addTag('kernel.reset', ['method' => 'reset', 'on_invalid' => 'ignore']);
         }
     }
 

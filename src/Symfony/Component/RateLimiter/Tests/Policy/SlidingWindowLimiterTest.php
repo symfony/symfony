@@ -14,6 +14,7 @@ namespace Symfony\Component\RateLimiter\Tests\Policy;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\PhpUnit\ClockMock;
+use Symfony\Component\RateLimiter\Exception\InvalidIntervalException;
 use Symfony\Component\RateLimiter\Policy\SlidingWindowLimiter;
 use Symfony\Component\RateLimiter\RateLimit;
 use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
@@ -291,6 +292,33 @@ class SlidingWindowLimiterTest extends TestCase
         $this->expectExceptionMessage('Cannot set the limit of "Symfony\Component\RateLimiter\Policy\SlidingWindowLimiter" to 0, as that would never accept any hit.');
 
         new SlidingWindowLimiter('test', -1, new \DateInterval('PT12S'), $this->storage);
+    }
+
+    public function testRejectIntervalBelowOneSecond()
+    {
+        $this->expectException(InvalidIntervalException::class);
+        $this->expectExceptionMessage('The interval must be positive integer, "0" given.');
+
+        new SlidingWindowLimiter('test', 10, new \DateInterval('PT0S'), $this->storage);
+    }
+
+    public function testRejectNegativeInterval()
+    {
+        $interval = new \DateInterval('PT1S');
+        $interval->invert = 1;
+
+        $this->expectException(InvalidIntervalException::class);
+        $this->expectExceptionMessage('The interval must be positive integer, "-1" given.');
+
+        new SlidingWindowLimiter('test', 10, $interval, $this->storage);
+    }
+
+    public function testRejectSubsecondInterval()
+    {
+        $this->expectException(InvalidIntervalException::class);
+        $this->expectExceptionMessage('The interval must be positive integer, "0" given.');
+
+        new SlidingWindowLimiter('test', 10, \DateInterval::createFromDateString('200 milliseconds'), $this->storage);
     }
 
     private function createLimiter(): SlidingWindowLimiter

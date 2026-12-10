@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-10T07:13:23Z
+
+Thanks for the PR. I pushed a simpler fix. `??` now stops at method calls, so the receiver of a call is evaluated as usual, like PHP does. The change to GetAttrNode isn't needed anymore. `evaluate()` now fails on the same access as the compiled code: `foo.bar.baz() ?? "default"` with a null `foo` throws `Unable to get property "bar" of non-object "foo".`. This also covers `foo.bar?.baz() ?? "default"`, which still returned "default" with your version.

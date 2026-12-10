@@ -13,6 +13,7 @@ namespace Symfony\Component\Scheduler\Tests;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\Compiler\MergeExtensionConfigurationPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Exception\LogicException;
@@ -32,11 +33,18 @@ use Symfony\Component\Messenger\Stamp\DispatchAfterCurrentBusStamp;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Transport\TransportFactory;
 use Symfony\Component\Scheduler\Command\DebugCommand;
+use Symfony\Component\Scheduler\Command\DebugOneTimeTasksCommand;
+use Symfony\Component\Scheduler\Command\RunOneTimeTasksCommand;
+use Symfony\Component\Scheduler\EventListener\OneTimeTaskListener;
 use Symfony\Component\Scheduler\Generator\MessageContext;
 use Symfony\Component\Scheduler\Messenger\SchedulerTransport;
 use Symfony\Component\Scheduler\Messenger\ServiceCallMessage;
+use Symfony\Component\Scheduler\OneTimeTask\OneTimeTaskRunner;
+use Symfony\Component\Scheduler\OneTimeTask\OneTimeTaskState;
+use Symfony\Component\Scheduler\OneTimeTask\Store\InMemoryStore as InMemoryOneTimeTaskStore;
 use Symfony\Component\Scheduler\Schedule;
 use Symfony\Component\Scheduler\SchedulerBundle;
+use Symfony\Component\Scheduler\Tests\Fixtures\AttributeOneTimeTask;
 use Symfony\Component\Scheduler\Tests\Fixtures\AttributeScheduleProvider;
 use Symfony\Component\Scheduler\Tests\Fixtures\AttributeTask;
 use Symfony\Component\Scheduler\Tests\Fixtures\AttributeTaskWithStamps;
@@ -221,6 +229,71 @@ class SchedulerBundleTest extends TestCase
         $this->assertEquals(new Reference('clock'), $container->getDefinition('console.command.scheduler_debug')->getArgument(1));
     }
 
+    public function testOneTimeTasksAreNotEnabledByDefault()
+    {
+        $container = new ContainerBuilder();
+        new SchedulerBundle()->getContainerExtension()->load([['enabled' => true]], $container);
+
+        $this->assertFalse($container->hasDefinition('scheduler.one_time_task.runner'));
+        $this->assertFalse($container->hasDefinition('scheduler.one_time_task.listener'));
+        $this->assertFalse($container->hasDefinition('console.command.scheduler_run_one_time_tasks'));
+        $this->assertFalse($container->hasDefinition('console.command.scheduler_debug_one_time_tasks'));
+        $this->assertFalse($container->hasParameter('.scheduler.one_time_tasks'));
+    }
+
+    public function testOneTimeTasksCanBeEnabled()
+    {
+        $container = new ContainerBuilder();
+        new SchedulerBundle()->getContainerExtension()->load([['one_time_tasks' => ['transports' => 'async']]], $container);
+
+        $this->assertSame(OneTimeTaskRunner::class, $container->getDefinition('scheduler.one_time_task.runner')->getClass());
+        $this->assertSame(OneTimeTaskListener::class, $container->getDefinition('scheduler.one_time_task.listener')->getClass());
+        $this->assertTrue($container->getDefinition('scheduler.one_time_task.listener')->hasTag('kernel.event_subscriber'));
+        $this->assertSame(RunOneTimeTasksCommand::class, $container->getDefinition('console.command.scheduler_run_one_time_tasks')->getClass());
+        $this->assertSame(DebugOneTimeTasksCommand::class, $container->getDefinition('console.command.scheduler_debug_one_time_tasks')->getClass());
+        $this->assertEquals(['enabled' => true, 'store' => null, 'connection' => null, 'table_name' => 'scheduler_one_time_tasks', 'transports' => ['async']], $container->getParameter('.scheduler.one_time_tasks'));
+    }
+
+    public function testOneTimeTasksCannotSetBothAStoreAndAConnection()
+    {
+        $container = new ContainerBuilder();
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('The "store" and "connection" options cannot be used together');
+
+        new SchedulerBundle()->getContainerExtension()->load([['one_time_tasks' => ['store' => 'app.store', 'connection' => 'reporting']]], $container);
+    }
+
+    public function testAOneTimeTaskRunsOnce()
+    {
+        $kernel = new TestSchedulerWithOneTimeTasksKernel('test', true, $this->varDir);
+        $kernel->boot();
+        $container = $kernel->getContainer();
+
+        $runner = $container->get('test.one_time_task_runner');
+        $task = $container->get(AttributeOneTimeTask::class);
+
+        $records = $runner->run();
+
+        $this->assertSame(['2026-12-backfill-document-titles'], array_keys($records));
+        $this->assertSame(OneTimeTaskState::Done, $records['2026-12-backfill-document-titles']->state);
+        $this->assertSame(['__invoke'], $task->calls);
+
+        $this->assertSame([], $runner->run());
+        $this->assertSame(['__invoke'], $task->calls);
+        $this->assertSame(OneTimeTaskState::Done, $container->get('test.one_time_task_store')->get('2026-12-backfill-document-titles')->state);
+    }
+
+    public function testDeclaringAOneTimeTaskRequiresOneTimeTasksToBeEnabled()
+    {
+        $kernel = new TestSchedulerWithOneTimeTasksKernel('other', true, $this->varDir, false);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('declares a one-time task but one-time tasks are not enabled: set the "scheduler.one_time_tasks" option to true.');
+
+        $kernel->boot();
+    }
+
     public function testUseMessengerRoutingNotSetKeepsTheParameterNull()
     {
         // no deprecation is expected here: it is only triggered lazily by SchedulerTransport,
@@ -359,6 +432,40 @@ class TestSchedulerWithMessengerBundleKernel extends AbstractKernel
             ->set(AttributeScheduleProvider::class)->autoconfigure()
             ->set(AttributeTask::class)->autoconfigure()
             ->alias('test.receiver_locator', 'messenger.receiver_locator')->public()
+        ;
+    }
+}
+
+class TestSchedulerWithOneTimeTasksKernel extends AbstractKernel
+{
+    use KernelTrait;
+
+    public function __construct(string $env, bool $debug, private string $dir, private bool $enableOneTimeTasks = true)
+    {
+        parent::__construct($env, $debug);
+    }
+
+    public function getProjectDir(): string
+    {
+        return $this->dir;
+    }
+
+    public function registerBundles(): iterable
+    {
+        yield new MessengerBundle();
+        yield new SchedulerBundle();
+    }
+
+    private function configureContainer(ContainerConfigurator $container): void
+    {
+        if ($this->enableOneTimeTasks) {
+            $container->extension('scheduler', ['one_time_tasks' => ['store' => 'test.one_time_task_store']]);
+            $container->services()->alias('test.one_time_task_runner', 'scheduler.one_time_task.runner')->public();
+        }
+
+        $container->services()
+            ->set('test.one_time_task_store', InMemoryOneTimeTaskStore::class)->public()
+            ->set(AttributeOneTimeTask::class)->autoconfigure()->public()
         ;
     }
 }

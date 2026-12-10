@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Deprecate the `getName()` methods of `UuidType`, `UlidType`, `DatePointType`, `DayPointType` and `TimePointType`, use their `NAME` constants instead
+ * Add `SchedulerOneTimeTaskStoreSchemaListener` to add the table of the one-time tasks of the Scheduler to the schema
 
 8.2
 ---

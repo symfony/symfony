@@ -64,14 +64,14 @@
                         "string",
                         "null"
                     ],
-                    "pattern": "^\\d{2}:\\d{2}:\\d{2}$"
+                    "pattern": "^(\\d{2}:\\d{2}:\\d{2})?$"
                 },
                 "alarm": {
                     "type": [
                         "string",
                         "null"
                     ],
-                    "pattern": "^\\d{2}:\\d{2}$"
+                    "pattern": "^(\\d{2}:\\d{2})?$"
                 },
                 "uuid": {
                     "type": [

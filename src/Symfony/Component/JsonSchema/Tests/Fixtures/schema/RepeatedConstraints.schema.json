@@ -14,20 +14,20 @@
                 "code": {
                     "type": "string",
                     "default": "",
-                    "pattern": "^(a.*)$",
+                    "pattern": "^(a.*)?$",
                     "allOf": [
                         {
-                            "pattern": "^(.*b)$"
+                            "pattern": "^(.*b)?$"
                         }
                     ]
                 },
                 "openingTime": {
                     "type": "string",
                     "default": "",
-                    "pattern": "^\\d{2}:\\d{2}:\\d{2}$",
+                    "pattern": "^(\\d{2}:\\d{2}:\\d{2})?$",
                     "allOf": [
                         {
-                            "pattern": "^(0.*)$"
+                            "pattern": "^(0.*)?$"
                         }
                     ]
                 },

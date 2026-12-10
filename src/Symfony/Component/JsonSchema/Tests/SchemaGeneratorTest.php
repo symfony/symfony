@@ -748,7 +748,7 @@ class SchemaGeneratorTest extends TestCase
 
         $definition = $generator->generate(Type::object(RepeatedConstraints::class))->getDefinitions()['RepeatedConstraints'];
 
-        $this->assertSameSchema(['type' => 'string', 'pattern' => '^[0-2]', 'allOf' => [['maxLength' => 8], ['pattern' => '^\\d{2}:\\d{2}:\\d{2}$'], ['pattern' => '^(0.*)$']], 'default' => ''], $definition['properties']['openingTime']);
+        $this->assertSameSchema(['type' => 'string', 'pattern' => '^[0-2]', 'allOf' => [['maxLength' => 8], ['pattern' => '^(\\d{2}:\\d{2}:\\d{2})?$'], ['pattern' => '^(0.*)?$']], 'default' => ''], $definition['properties']['openingTime']);
     }
 
     public function testUnsupportedNullSyntaxDropsNullability()
@@ -1105,7 +1105,7 @@ class SchemaGeneratorTest extends TestCase
         $strictDefinition = SchemaGenerator::create()->generate(Type::object(NestedCompoundItem::class), new Configuration(validationGroups: ['strict']))->getDefinitions()['NestedCompoundItem-validation.strict'];
 
         $this->assertArrayNotHasKey('required', $strictDefinition);
-        $this->assertSameSchema(['type' => 'string', 'default' => '', 'pattern' => '^([a-z]+)$'], $strictDefinition['properties']['code']);
+        $this->assertSameSchema(['type' => 'string', 'default' => '', 'pattern' => '^([a-z]+)?$'], $strictDefinition['properties']['code']);
     }
 
     public function testSequentiallyWithValidConstraint()

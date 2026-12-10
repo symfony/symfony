@@ -352,10 +352,7 @@ final class TextWrapper
             if (!$needsUnicodeWidth && $char >= '!' && $char <= '~') {
                 // Non-whitespace printable ASCII: scan ahead for a run
                 $runStart = $i;
-                ++$i;
-                while ($i < $len && $text[$i] >= '!' && $text[$i] <= '~') {
-                    ++$i;
-                }
+                $i += strspn($text, '!"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~', $i);
                 $run = substr($text, $runStart, $i - $runStart);
                 $current .= $run;
                 $currentWidth += $i - $runStart;

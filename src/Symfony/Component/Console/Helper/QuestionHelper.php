@@ -579,9 +579,13 @@ class QuestionHelper extends Helper
 
         if (!$question->isMultiline()) {
             $cp = $this->setIOCodepage($inputStream);
-            $ret = $this->doReadInput($inputStream);
+            try {
+                $ret = $this->doReadInput($inputStream);
+            } finally {
+                $ret = $this->resetIOCodepage($cp, $ret ?? false);
+            }
 
-            return $this->resetIOCodepage($cp, $ret);
+            return $ret;
         }
 
         $multiLineStreamReader = $this->cloneInputStream($inputStream);
@@ -590,13 +594,17 @@ class QuestionHelper extends Helper
         }
 
         $cp = $this->setIOCodepage($inputStream);
-        $ret = $this->doReadInput($multiLineStreamReader, "\x4");
+        try {
+            $ret = $this->doReadInput($multiLineStreamReader, "\x4");
+        } finally {
+            $ret = $this->resetIOCodepage($cp, $ret ?? false);
+        }
 
         if (stream_get_meta_data($inputStream)['seekable']) {
             fseek($inputStream, ftell($multiLineStreamReader));
         }
 
-        return $this->resetIOCodepage($cp, $ret);
+        return $ret;
     }
 
     /**
@@ -606,6 +614,10 @@ class QuestionHelper extends Helper
     {
         // Only standard input needs OEM conversion on Windows.
         if ('php://stdin' === (stream_get_meta_data($inputStream)['uri'] ?? null) && \function_exists('sapi_windows_cp_set')) {
+            // Autoloading fails under the OEM codepage when the path to a class has non-ASCII characters
+            class_exists(TerminalInputHelper::class);
+            class_exists(MissingInputException::class);
+
             $cp = sapi_windows_cp_get();
             sapi_windows_cp_set(sapi_windows_cp_get('oem'));
 

@@ -205,8 +205,13 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\ChildEnt
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\ConstructorlessChildEntityDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\MappedChildEntity;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\MappedChildEntityDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\MappedStatusSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\PromotedChildEntity;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\PromotedEntitySource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\RedeclaredChildEntity;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\RedeclaredChildEntityDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\SetterChildEntity;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\StatusSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructor\Source as PromotedConstructorSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructor\Target as PromotedConstructorTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructorWithMetadata\Source as PromotedConstructorWithMetadataSource;
@@ -2269,6 +2274,30 @@ final class ObjectMapperTest extends TestCase
         $this->assertInstanceOf(MappedChildEntityDto::class, $target);
         $this->assertSame('Test', $target->name);
         $this->assertNull($target->secret);
+    }
+
+    public function testMapsToPrivatePropertyOfParentClassWithPropertyAccessor()
+    {
+        $mapper = new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor());
+
+        $this->assertSame('inactive', $mapper->map(new StatusSource(), SetterChildEntity::class)->getStatus());
+        $this->assertSame('inactive', $mapper->map(new MappedStatusSource())->getStatus());
+    }
+
+    public function testPrivatePropertyOfParentClassIsNotWrittenWithoutPropertyAccessor()
+    {
+        $target = (new ObjectMapper())->map(new StatusSource(), SetterChildEntity::class);
+
+        $this->assertSame('default', $target->getStatus());
+        $this->assertFalse(property_exists($target, 'status'));
+    }
+
+    public function testMapsNestedObjectToPrivatePromotedPropertyOfParentConstructor()
+    {
+        $target = (new ObjectMapper())->map(new PromotedEntitySource(new ChildEntity(42, 'Test')), PromotedChildEntity::class);
+
+        $this->assertInstanceOf(ChildEntityDto::class, $target->getEntity());
+        $this->assertSame('Test', $target->getEntity()->name);
     }
 
     public function testTransformReceivesMappedSourceValueWithNonThrowingPropertyAccessor()

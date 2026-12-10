@@ -488,6 +488,51 @@ class ExpressionLanguageTest extends TestCase
         $expressionLanguage->evaluate('foo["bar"] ?? "default"', ['foo' => new \stdClass()]);
     }
 
+    #[DataProvider('provideInvalidNullCoalescingMethodCalls')]
+    public function testNullCoalescingEvaluateDoesNotShortCircuitMethodCalls(string $expression, mixed $foo, string $expectedMessage)
+    {
+        $expressionLanguage = new ExpressionLanguage();
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $expressionLanguage->evaluate($expression, ['foo' => $foo]);
+    }
+
+    #[DataProvider('provideInvalidNullCoalescingMethodCalls')]
+    public function testNullCoalescingCompileDoesNotShortCircuitMethodCalls(string $expression, mixed $foo, string $expectedMessage)
+    {
+        $expressionLanguage = new ExpressionLanguage();
+
+        $this->expectException(\ErrorException::class);
+
+        set_error_handler(static fn (int $errno, string $errstr) => throw new \ErrorException($errstr, 0, $errno));
+        try {
+            eval(\sprintf('return %s;', $expressionLanguage->compile($expression, ['foo'])));
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    public static function provideInvalidNullCoalescingMethodCalls(): iterable
+    {
+        yield ['foo.bar.baz() ?? "default"', null, 'Unable to get property "bar" of non-object "foo".'];
+        yield ['foo.bar.baz().qux ?? "default"', null, 'Unable to get property "bar" of non-object "foo".'];
+        yield ['foo.bar.baz.qux() ?? "default"', (object) ['bar' => null], 'Unable to get property "baz" of non-object "foo.bar".'];
+        yield ['foo?.bar.baz.qux() ?? "default"', (object) ['bar' => null], 'Unable to get property "baz" of non-object "foo?.bar".'];
+        yield ['foo.bar?.baz() ?? "default"', null, 'Unable to get property "bar" of non-object "foo".'];
+    }
+
+    public function testNullCoalescingDoesNotCoalesceArrayKeyExpression()
+    {
+        $expressionLanguage = new ExpressionLanguage();
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Unable to get property "baz" of non-object "bar".');
+
+        $expressionLanguage->evaluate('foo[bar.baz] ?? "default"', ['foo' => ['a' => 1], 'bar' => null]);
+    }
+
     public static function provideNullCoalescing()
     {
         $foo = new class extends \stdClass {
@@ -499,6 +544,9 @@ class ExpressionLanguageTest extends TestCase
 
         yield ['bar ?? "default"', null];
         yield ['foo.bar ?? "default"', null];
+        yield ['foo.bar.baz ?? "default"', null];
+        yield ['foo.bar[0] ?? "default"', null];
+        yield ['foo?.bar.baz() ?? "default"', null];
         yield ['foo.bar.baz ?? "default"', (object) ['bar' => null]];
         yield ['foo.bar ?? foo.baz ?? "default"', null];
         yield ['foo[0] ?? "default"', []];

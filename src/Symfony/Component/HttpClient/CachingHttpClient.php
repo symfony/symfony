@@ -535,6 +535,7 @@ class CachingHttpClient implements HttpClientInterface, LoggerAwareInterface, Re
         }
 
         $clone->defaultOptions = self::mergeDefaultOptions($defaultOptions, $this->defaultOptions, true);
+        $clone->defaultOptions['query'] = self::mergeDefaultQuery($clone->defaultOptions['query'], $this->defaultOptions['query'] ?? []);
 
         // Requests are forwarded with the body computed from the "json" option, so the decorated client must not get it
         unset($options['json']);

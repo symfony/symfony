@@ -429,6 +429,14 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         ])), $requests);
     }
 
+    public function testWithOptionsKeepsTheQueryOfPreviousCalls()
+    {
+        $client = (new NoPrivateNetworkHttpClient(new MockHttpClient()))->withOptions(['base_uri' => 'https://104.26.14.6/', 'query' => ['a' => 'a', 'b' => 'b']]);
+        $client = $client->withOptions(['query' => ['b' => 'c']])->withOptions(['timeout' => 5]);
+
+        $this->assertSame('https://104.26.14.6/foo?b=c&a=a', $client->request('GET', 'foo')->getInfo('url'));
+    }
+
     #[DataProvider('provideClearedCredentials')]
     public function testClearedCredentialsAreNotAddedBackByTheDecoratedClient(array $defaultOptions, array $options)
     {

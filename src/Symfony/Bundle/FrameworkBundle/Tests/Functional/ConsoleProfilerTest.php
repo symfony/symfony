@@ -15,6 +15,7 @@ use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\Console\Event\ConsoleCommandEvent;
+use Symfony\Component\Console\Exception\CommandNotFoundException;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Output\NullOutput;
@@ -75,6 +76,109 @@ class ConsoleProfilerTest extends AbstractWebTestCase
 
         $this->assertSame(Command::SUCCESS, $profile->getStatusCode());
         $this->assertSame('Fabien', $profile->getCollector('command')->getArguments()['name']->getValue());
+    }
+
+    public function testProfileSubCommandFromNonProfiledParentCommand()
+    {
+        $application = $this->createApplication();
+
+        $parent = new Command('app:parent');
+        $parent->setCode(static fn (): int => $application->run(new ArrayInput(['command' => 'app:profiled', 'name' => 'Fabien', '--profile' => true]), new NullOutput()));
+        $application->addCommand($parent);
+
+        $exitCode = $application->run(new ArrayInput(['command' => 'app:parent']), new NullOutput());
+
+        $this->assertSame(Command::SUCCESS, $exitCode);
+
+        $profile = $this->loadProfile();
+
+        $this->assertStringContainsString('app:profiled', $profile->getUrl());
+        $this->assertSame(Command::SUCCESS, $profile->getStatusCode());
+        $this->assertSame('Fabien', $profile->getCollector('command')->getArguments()['name']->getValue());
+    }
+
+    public function testProfileParentCommandWhenNestedUnknownCommandFails()
+    {
+        $application = $this->createApplication();
+
+        $parent = new Command('app:parent');
+        $parent->setCode(static function () use ($application): int {
+            try {
+                $application->run(new ArrayInput(['command' => 'app:missing']), new NullOutput());
+            } catch (CommandNotFoundException) {
+            }
+
+            return Command::SUCCESS;
+        });
+        $application->addCommand($parent);
+
+        $exitCode = $application->run(new ArrayInput(['command' => 'app:parent', '--profile' => true]), new NullOutput());
+
+        $this->assertSame(Command::SUCCESS, $exitCode);
+
+        $profile = $this->loadProfile();
+
+        $this->assertStringContainsString('app:parent', $profile->getUrl());
+        $this->assertSame(Command::SUCCESS, $profile->getStatusCode());
+        $this->assertFalse($profile->getCollector('exception')->hasException());
+    }
+
+    public function testProfileParentCommandWhenNonProfiledSubCommandFails()
+    {
+        $application = $this->createApplication();
+
+        $failing = new Command('app:failing');
+        $failing->setCode(static fn (): int => throw new \RuntimeException('Sub-command failed.'));
+        $application->addCommand($failing);
+
+        $parent = new Command('app:parent');
+        $parent->setCode(static function () use ($application): int {
+            try {
+                $application->run(new ArrayInput(['command' => 'app:failing']), new NullOutput());
+            } catch (\RuntimeException) {
+            }
+
+            return Command::SUCCESS;
+        });
+        $application->addCommand($parent);
+
+        $exitCode = $application->run(new ArrayInput(['command' => 'app:parent', '--profile' => true]), new NullOutput());
+
+        $this->assertSame(Command::SUCCESS, $exitCode);
+
+        $profile = $this->loadProfile();
+
+        $this->assertStringContainsString('app:parent', $profile->getUrl());
+        $this->assertSame(Command::SUCCESS, $profile->getStatusCode());
+        $this->assertFalse($profile->getCollector('exception')->hasException());
+    }
+
+    public function testProfileNestedProfiledSubCommand()
+    {
+        $application = $this->createApplication();
+
+        $parent = new Command('app:parent');
+        $parent->setCode(static fn (): int => $application->run(new ArrayInput(['command' => 'app:profiled', 'name' => 'Fabien', '--profile' => true]), new NullOutput()));
+        $application->addCommand($parent);
+
+        $exitCode = $application->run(new ArrayInput(['command' => 'app:parent', '--profile' => true]), new NullOutput());
+
+        $this->assertSame(Command::SUCCESS, $exitCode);
+
+        $profiler = static::getContainer()->get('public_profiler');
+        $tokens = $profiler->find('', '', 5, '', '', '');
+
+        $this->assertCount(2, $tokens);
+
+        $profiles = array_map(static fn (array $t): Profile => $profiler->loadProfile($t['token']), $tokens);
+        $parentProfile = current(array_filter($profiles, static fn (Profile $p): bool => null === $p->getParent()));
+        $childProfile = current(array_filter($profiles, static fn (Profile $p): bool => null !== $p->getParent()));
+
+        $this->assertInstanceOf(Profile::class, $parentProfile);
+        $this->assertInstanceOf(Profile::class, $childProfile);
+        $this->assertSame($parentProfile->getToken(), $childProfile->getParentToken());
+        $this->assertStringContainsString('app:parent', $parentProfile->getUrl());
+        $this->assertStringContainsString('app:profiled', $childProfile->getUrl());
     }
 
     private function createApplication(): Application

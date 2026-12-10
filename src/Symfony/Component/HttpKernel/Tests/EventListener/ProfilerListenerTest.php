@@ -13,18 +13,25 @@ namespace Symfony\Component\HttpKernel\Tests\EventListener;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Controller\ArgumentResolver;
+use Symfony\Component\HttpKernel\Controller\ControllerResolver;
+use Symfony\Component\HttpKernel\DataCollector\ExceptionDataCollector;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\Event\TerminateEvent;
+use Symfony\Component\HttpKernel\EventListener\ErrorListener;
 use Symfony\Component\HttpKernel\EventListener\ProfilerListener;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\HttpKernel;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\HttpKernel\Profiler\Profile;
 use Symfony\Component\HttpKernel\Profiler\Profiler;
+use Symfony\Component\HttpKernel\Profiler\ProfilerStorageInterface;
 
 class ProfilerListenerTest extends TestCase
 {
@@ -84,6 +91,39 @@ class ProfilerListenerTest extends TestCase
         $listener = new ProfilerListener($profiler, $requestStack, null, false, false, 'profile');
 
         $listener->onKernelResponse(new ResponseEvent($kernel, $request, Kernel::MAIN_REQUEST, $response));
+    }
+
+    public function testMainRequestExceptionIsKeptWhenTheErrorPageIsRenderedBySubRequest()
+    {
+        $profiles = [];
+        $storage = $this->createStub(ProfilerStorageInterface::class);
+        $storage->method('write')->willReturnCallback(static function (Profile $profile) use (&$profiles) {
+            $profiles[$profile->getToken()] = $profile;
+
+            return true;
+        });
+
+        $profiler = new Profiler($storage);
+        $profiler->add(new ExceptionDataCollector());
+
+        $requestStack = new RequestStack();
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new ErrorListener(static fn () => new Response('error page', 500)));
+        $dispatcher->addSubscriber(new ProfilerListener($profiler, $requestStack));
+        $kernel = new HttpKernel($dispatcher, new ControllerResolver(), $requestStack, new ArgumentResolver());
+
+        $request = Request::create('/');
+        $request->attributes->set('_controller', static fn () => throw new \RuntimeException('main request failed'));
+
+        $response = $kernel->handle($request);
+        $kernel->terminate($request, $response);
+
+        $mainProfile = $profiles[$response->headers->get('X-Debug-Token')];
+        $this->assertCount(1, $mainProfile->getChildren());
+
+        $exceptionCollector = $mainProfile->getCollector('exception');
+        $this->assertTrue($exceptionCollector->hasException());
+        $this->assertSame('main request failed', $exceptionCollector->getMessage());
     }
 
     public static function collectRequestProvider(): iterable

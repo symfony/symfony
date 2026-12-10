@@ -156,7 +156,7 @@ final class ValidatorPropertySchemaEnricher implements PropertySchemaEnricherInt
 
         return match (true) {
             $constraint instanceof NotBlank => match (true) {
-                (bool) $type?->isIdentifiedBy(TypeIdentifier::STRING) => [...$schema, 'minLength' => 1],
+                null === $constraint->normalizer && (bool) $type?->isIdentifiedBy(TypeIdentifier::STRING) => [...$schema, 'minLength' => 1],
                 (bool) $type?->isIdentifiedBy(TypeIdentifier::ARRAY, TypeIdentifier::ITERABLE) => [...$schema, $minCount => 1],
                 (bool) $type?->isIdentifiedBy(TypeIdentifier::BOOL) => [...$schema, 'not' => $dialect->const(false)],
                 default => $schema,

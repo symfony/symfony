@@ -1009,6 +1009,50 @@ class InlineTest extends TestCase
         $this->assertEquals($longStringWithQuotes, $arrayFromYaml['longStringWithQuotes']);
     }
 
+    #[DataProvider('getLongNumberLikeStrings')]
+    public function testDumpLongNumberLikeStrings(string $value)
+    {
+        $backtrackLimit = ini_set('pcre.backtrack_limit', '1000');
+
+        try {
+            $this->assertSame($value, Inline::dump($value));
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+        }
+    }
+
+    #[DataProvider('getLongNumberLikeStrings')]
+    public function testParseLongNumberLikeStrings(string $value)
+    {
+        $backtrackLimit = ini_set('pcre.backtrack_limit', '1000');
+
+        try {
+            $this->assertSame($value, Inline::parse($value));
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+        }
+    }
+
+    public static function getLongNumberLikeStrings(): iterable
+    {
+        yield 'integer part' => [str_repeat('1', 5000).'z'];
+        yield 'underscores' => ['1'.str_repeat('_', 5000).'.z'];
+        yield 'fractional part' => ['1.'.str_repeat('1', 5000).'z'];
+        yield 'signed' => ['+'.str_repeat('1', 5000).'z'];
+    }
+
+    public function testParseTimestampLikeStringWithLongFraction()
+    {
+        $value = '2001-12-14t21:59:43.'.str_repeat('1', 5000).'z';
+        $backtrackLimit = ini_set('pcre.backtrack_limit', '1000');
+
+        try {
+            $this->assertSame($value, Inline::parse($value));
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+        }
+    }
+
     public function testMappingKeysCannotBeOmitted()
     {
         $this->expectException(ParseException::class);

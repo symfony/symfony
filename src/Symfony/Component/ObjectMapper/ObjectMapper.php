@@ -435,7 +435,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 $mapper = $this->objectMapper ?? $this;
 
                 // readonly properties cannot be written after the constructor ran, so an object with readonly properties is replaced instead
-                if ($mergeInto instanceof $mapTo->target && !array_any($this->getReflectionClass($mergeInto)->getProperties(), static fn (\ReflectionProperty $p): bool => $p->isReadOnly())) {
+                if ($mergeInto instanceof $mapTo->target && !array_any($this->getAllProperties($this->getReflectionClass($mergeInto)), static fn (\ReflectionProperty $p): bool => $p->isReadOnly())) {
                     // mapping the previous source first lets a reference to the previous source resolve to the merged object
                     $this->initializeLazyObject($mergeInto);
 

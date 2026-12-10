@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-10T08:33:50Z
+
+Thanks for the PRs! I rebased the four of them on top of #69048, which already made split() and replace() linear, and I changed their check the same way.
+
+The 128-byte threshold doesn't pay off anymore. Without it, short strings are faster too. For example, reversing "hello world" is 6 times faster. The check also accepts any ASCII string now, as long as it has no CRLF. CR followed by LF is the only ASCII sequence that is a single grapheme, so splitting or replacing "\n" is fast too.
+
+For split(), the fast path is now used only when no limit is given. With a limit, the grapheme search can stop early, and checking the whole string made split(',', 3) twice as slow on long strings.
+
+Next time, please send such related changes as one PR, they're easier to review together.

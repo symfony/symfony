@@ -862,6 +862,80 @@ class ConfigurationTest extends TestCase
         $this->assertSame(['data-example-attr' => 'value'], $config['form']['csrf_protection']['field_attr'] ?? []);
     }
 
+    #[DataProvider('provideNamesWithDashes')]
+    public function testNamesWithDashesAreNotNormalized(array $config, array $path, array $expectedKeys)
+    {
+        $processor = new Processor();
+        $config = $processor->processConfiguration(new Configuration(true), [$config]);
+
+        foreach ($path as $key) {
+            $config = $config[$key];
+        }
+
+        $this->assertSame($expectedKeys, array_keys($config));
+    }
+
+    public static function provideNamesWithDashes(): iterable
+    {
+        $workflow = [
+            'supports' => [\stdClass::class],
+            'places' => ['draft', 'done'],
+            'transitions' => [['name' => 'finish', 'from' => 'draft', 'to' => 'done']],
+        ];
+
+        yield 'cache pools' => [['cache' => ['pools' => ['cache.my-pool' => ['adapter' => 'cache.adapter.array'], 'my-other-pool' => null]]], ['cache', 'pools'], ['cache.my-pool', 'my-other-pool']];
+        yield 'cache pool adapters' => [['cache' => ['pools' => ['cache.pool' => ['adapters' => ['app.my-provider' => 'cache.adapter.redis']]]]], ['cache', 'pools', 'cache.pool', 'adapters'], ['app.my-provider']];
+        yield 'workflows' => [['workflows' => ['workflows' => ['my-workflow' => $workflow]]], ['workflows', 'workflows'], ['my-workflow']];
+        yield 'workflows without the workflows key' => [['workflows' => ['my-workflow' => $workflow]], ['workflows', 'workflows'], ['my-workflow']];
+        yield 'request formats' => [['request' => ['formats' => ['my-format' => 'application/x-my-format']]], ['request', 'formats'], ['my-format']];
+        yield 'translation providers' => [['translator' => ['providers' => ['my-provider' => ['dsn' => 'null://null']]]], ['translator', 'providers'], ['my-provider']];
+        yield 'named serializers' => [['serializer' => ['named_serializers' => ['my-serializer' => []]]], ['serializer', 'named_serializers'], ['my-serializer']];
+        yield 'lock resources without the resources key' => [['lock' => ['my-resource' => 'flock']], ['lock', 'resources'], ['my-resource']];
+        yield 'semaphore resources without the resources key' => [['semaphore' => ['my-resource' => 'flock']], ['semaphore', 'resources'], ['my-resource']];
+        yield 'mailer transports' => [['mailer' => ['transports' => ['my-transport' => 'null://null']]], ['mailer', 'transports'], ['my-transport']];
+        yield 'notifier chatter transports' => [['notifier' => ['chatter_transports' => ['my-transport' => 'null://null']]], ['notifier', 'chatter_transports'], ['my-transport']];
+        yield 'notifier texter transports' => [['notifier' => ['texter_transports' => ['my-transport' => 'null://null']]], ['notifier', 'texter_transports'], ['my-transport']];
+        yield 'notifier channel policy' => [['notifier' => ['channel_policy' => ['very-high' => 'chat']]], ['notifier', 'channel_policy'], ['very-high']];
+        yield 'rate limiters' => [['rate_limiter' => ['limiters' => ['my-limiter' => ['policy' => 'no_limit']]]], ['rate_limiter', 'limiters'], ['my-limiter']];
+        yield 'rate limiters without the limiters key' => [['rate_limiter' => ['my-limiter' => ['policy' => 'no_limit']]], ['rate_limiter', 'limiters'], ['my-limiter']];
+        yield 'html sanitizers' => [['html_sanitizer' => ['sanitizers' => ['my-sanitizer' => []]]], ['html_sanitizer', 'sanitizers'], ['my-sanitizer']];
+    }
+
+    public function testWorkflowPlaceAndTransitionNamesWithDashesAreNotNormalized()
+    {
+        $processor = new Processor();
+        $config = $processor->processConfiguration(new Configuration(true), [[
+            'workflows' => [
+                'article' => [
+                    'supports' => [\stdClass::class],
+                    'places' => ['in-review' => null, 'done' => null],
+                    'transitions' => ['to-done' => ['from' => 'in-review', 'to' => 'done']],
+                ],
+            ],
+        ]]);
+
+        $workflow = $config['workflows']['workflows']['article'];
+        $this->assertSame(['in-review', 'done'], array_column($workflow['places'], 'name'));
+        $this->assertSame(['to-done'], array_column($workflow['transitions'], 'name'));
+    }
+
+    public function testMessengerMiddlewareIdsWithDashesAreNotNormalized()
+    {
+        $processor = new Processor();
+        $config = $processor->processConfiguration(new Configuration(true), [[
+            'messenger' => [
+                'default_bus' => 'command_bus',
+                'buses' => [
+                    'command_bus' => ['middleware' => ['app.my-middleware' => ['foo']]],
+                    'query_bus' => ['middleware' => [['app.my-middleware' => ['bar']]]],
+                ],
+            ],
+        ]]);
+
+        $this->assertSame([['id' => 'app.my-middleware', 'arguments' => ['foo']]], $config['messenger']['buses']['command_bus']['middleware']);
+        $this->assertSame([['id' => 'app.my-middleware', 'arguments' => ['bar']]], $config['messenger']['buses']['query_bus']['middleware']);
+    }
+
     #[TestWith(['CONNECT'])]
     #[TestWith(['GET'])]
     #[TestWith(['HEAD'])]

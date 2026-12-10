@@ -30,6 +30,13 @@ class ResponseListener implements EventSubscriberInterface
      */
     public const COOKIE_ATTR_NAME = '_security_remember_me_cookie';
 
+    /**
+     * Lists the cookies of all the remember-me handlers called during the request.
+     *
+     * @internal
+     */
+    public const COOKIES_ATTR_NAME = '_security_remember_me_cookies';
+
     public function onKernelResponse(ResponseEvent $event): void
     {
         if (!$event->isMainRequest()) {
@@ -38,6 +45,10 @@ class ResponseListener implements EventSubscriberInterface
 
         $request = $event->getRequest();
         $response = $event->getResponse();
+
+        foreach ($request->attributes->get(self::COOKIES_ATTR_NAME, []) as $cookie) {
+            $response->headers->setCookie($cookie);
+        }
 
         if ($request->attributes->has(self::COOKIE_ATTR_NAME)) {
             $response->headers->setCookie($request->attributes->get(self::COOKIE_ATTR_NAME));

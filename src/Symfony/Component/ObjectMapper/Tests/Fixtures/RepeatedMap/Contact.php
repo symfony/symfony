@@ -15,6 +15,7 @@ use Symfony\Component\ObjectMapper\Attribute\Map;
 
 #[Map(target: Profile::class)]
 #[Map(target: ReadonlyProfile::class)]
+#[Map(target: InheritedReadonlyProfile::class)]
 class Contact
 {
     public function __construct(

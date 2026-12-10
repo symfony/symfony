@@ -36,6 +36,12 @@ class RouterDataCollector extends DataCollector
      */
     public function collect(Request $request, Response $response, ?\Throwable $exception = null): void
     {
+        $this->data = [
+            'redirect' => false,
+            'url' => null,
+            'route' => null,
+        ];
+
         if ($response instanceof RedirectResponse) {
             $this->data['redirect'] = true;
             $this->data['url'] = $response->getTargetUrl();

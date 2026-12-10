@@ -254,8 +254,13 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\ChildEnt
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\ConstructorlessChildEntityDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\MappedChildEntity;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\MappedChildEntityDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\MappedStatusSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\PromotedChildEntity;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\PromotedEntitySource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\RedeclaredChildEntity;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\RedeclaredChildEntityDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\SetterChildEntity;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\StatusSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructor\Source as PromotedConstructorSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructor\Target as PromotedConstructorTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructorWithMetadata\Source as PromotedConstructorWithMetadataSource;
@@ -286,6 +291,7 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\Req
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\Source as RenamedConstructorArgumentSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\SourceWithoutMetadata as RenamedConstructorArgumentSourceWithoutMetadata;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\CopiedObjectTarget as RepeatedMapCopiedObjectTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\InheritedReadonlyTarget as RepeatedMapInheritedReadonlyTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\LastWinsTarget as RepeatedMapLastWinsTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\NestedTarget as RepeatedMapNestedTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\Profile as RepeatedMapProfile;
@@ -2631,6 +2637,30 @@ final class ObjectMapperTest extends TestCase
         $this->assertNull($target->secret);
     }
 
+    public function testMapsToPrivatePropertyOfParentClassWithPropertyAccessor()
+    {
+        $mapper = new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor());
+
+        $this->assertSame('inactive', $mapper->map(new StatusSource(), SetterChildEntity::class)->getStatus());
+        $this->assertSame('inactive', $mapper->map(new MappedStatusSource())->getStatus());
+    }
+
+    public function testPrivatePropertyOfParentClassWrittenBySetterRequiresAPropertyAccessor()
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage(\sprintf('The "%s::$status" property can only be written with "setStatus()", which requires a property accessor.', SetterChildEntity::class));
+
+        (new ObjectMapper())->map(new StatusSource(), SetterChildEntity::class);
+    }
+
+    public function testMapsNestedObjectToPrivatePromotedPropertyOfParentConstructor()
+    {
+        $target = (new ObjectMapper())->map(new PromotedEntitySource(new ChildEntity(42, 'Test')), PromotedChildEntity::class);
+
+        $this->assertInstanceOf(ChildEntityDto::class, $target->getEntity());
+        $this->assertSame('Test', $target->getEntity()->name);
+    }
+
     public function testTransformReceivesMappedSourceValueWithNonThrowingPropertyAccessor()
     {
         $mapper = new ObjectMapper(propertyAccessor: PropertyAccess::createPropertyAccessorBuilder()->disableExceptionOnInvalidPropertyPath()->getPropertyAccessor());
@@ -2847,6 +2877,15 @@ final class ObjectMapperTest extends TestCase
 
         $this->assertNull($profile->name);
         $this->assertSame('jane@example.com', $profile->email);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testRepeatedMapsDoNotMergeIntoAnObjectWithInheritedPrivateReadonlyProperties(?PropertyAccessorInterface $accessor)
+    {
+        $profile = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new RepeatedMapSource(), RepeatedMapInheritedReadonlyTarget::class)->profile;
+
+        $this->assertNull($profile->getName());
+        $this->assertSame('jane@example.com', $profile->getEmail());
     }
 
     public function testRepeatedMapsDoNotMergeIntoThePropertyValueOfAnExistingTarget()

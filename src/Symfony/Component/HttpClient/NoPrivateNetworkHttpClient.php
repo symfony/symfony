@@ -137,6 +137,7 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, ShutdownI
         $clone = clone $this;
         $clone->client = $this->client->withOptions($options);
         $clone->defaultOptions = self::mergeDefaultOptions($options, $this->defaultOptions);
+        $clone->defaultOptions['query'] = self::mergeDefaultQuery($clone->defaultOptions['query'], $this->defaultOptions['query'] ?? []);
         $clone->configuredOptions = $options + $this->configuredOptions;
 
         return $clone;

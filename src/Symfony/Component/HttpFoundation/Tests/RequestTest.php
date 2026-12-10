@@ -672,6 +672,7 @@ b'])]
             'xml suffix' => ['xml', 'application/hal+xml'],
             'last suffix wins' => ['xml', 'application/foo+bar+xml'],
             'parameters are ignored' => ['json', 'application/vnd.api+json; charset=utf-8'],
+            'mixed case' => ['json', 'Application/Vnd.Api+JSON; charset=utf-8'],
             'no suffix' => [null, 'application/json'],
             'unknown suffix' => [null, 'application/foo+bar'],
             'non-application type' => [null, 'image/svg+xml'],

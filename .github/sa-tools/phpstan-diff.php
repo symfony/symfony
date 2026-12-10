@@ -16,14 +16,26 @@
 // baseline works and, unlike PHPStan's own baseline, also covers errors PHPStan
 // marks as non-ignorable.
 
+function errorKey(string $path, string $message): string
+{
+    // PHPStan names an anonymous class after the line it starts at ("class@anonymous/path/to/File.php:42"),
+    // and this name is part of the messages and of the files reported for the traits such a class uses
+    return preg_replace('/(\.php):\d+/', '$1', $path."\0".$message);
+}
+
 function load(string $file): array
 {
-    $report = json_decode(file_get_contents($file), true) ?: [];
+    $report = json_decode(file_get_contents($file), true);
+
+    if (!isset($report['totals'])) {
+        echo "::error::{$file} is not a PHPStan report. Check the output of PHPStan for the error.\n";
+        exit(1);
+    }
 
     $bag = [];
     foreach ($report['files'] ?? [] as $path => $data) {
         foreach ($data['messages'] ?? [] as $message) {
-            $key = $path."\0".$message['message'];
+            $key = errorKey($path, $message['message']);
             $bag[$key] = ($bag[$key] ?? 0) + 1;
         }
     }
@@ -46,7 +58,7 @@ $new = [];
 
 foreach ($pr['files'] ?? [] as $path => $data) {
     foreach ($data['messages'] ?? [] as $message) {
-        $key = $path."\0".$message['message'];
+        $key = errorKey($path, $message['message']);
         if (0 < ($baseBag[$key] ?? 0)) {
             --$baseBag[$key];
             continue;

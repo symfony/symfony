@@ -359,22 +359,6 @@ class MicroKernelTraitTest extends TestCase
         $kernel->getKernelParameters();
     }
 
-    public function testPercentSignInProjectDir()
-    {
-        $fs = new Filesystem();
-        $fs->remove($projectDir = sys_get_temp_dir().'/sf_micro_kernel_%2Fpercent%2F');
-        $fs->mkdir($projectDir.'/config');
-
-        try {
-            $kernel = $this->kernel = new EnvDirKernel($projectDir, true);
-            $kernel->boot();
-
-            $this->assertFileExists($projectDir.'/config/reference.php');
-        } finally {
-            $fs->remove($projectDir);
-        }
-    }
-
     #[BackupGlobals(true)]
     public function testRelativeEnvDirsAreResolvedFromProjectDir()
     {

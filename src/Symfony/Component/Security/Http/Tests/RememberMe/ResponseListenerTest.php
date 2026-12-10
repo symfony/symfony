@@ -38,6 +38,24 @@ class ResponseListenerTest extends TestCase
         $listener->onKernelResponse($this->getEvent($request, $response));
     }
 
+    public function testRememberMeCookiesOfSeveralHandlersAreSentWithResponse()
+    {
+        $cookie = new Cookie('rememberme', null, 0, '/', null, false, true, false, null);
+        $otherCookie = new Cookie('other_rememberme', null, 0, '/', null, false, true, false, null);
+
+        $request = $this->getRequest([
+            ResponseListener::COOKIES_ATTR_NAME => [$otherCookie, $cookie],
+            ResponseListener::COOKIE_ATTR_NAME => $cookie,
+        ]);
+
+        $response = new Response();
+
+        $listener = new ResponseListener();
+        $listener->onKernelResponse($this->getEvent($request, $response));
+
+        $this->assertSame([$otherCookie, $cookie], $response->headers->getCookies());
+    }
+
     public function testRememberMeCookieIsNotSendWithResponseForSubRequests()
     {
         $cookie = new Cookie('rememberme', null, 0, '/', null, false, true, false, null);

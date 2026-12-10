@@ -102,6 +102,7 @@ class MockHttpClient implements HttpClientInterface, ResetInterface
     {
         $clone = clone $this;
         $clone->defaultOptions = self::mergeDefaultOptions($options, $this->defaultOptions, true);
+        $clone->defaultOptions['query'] = self::mergeDefaultQuery($clone->defaultOptions['query'], $this->defaultOptions['query'] ?? []);
 
         return $clone;
     }

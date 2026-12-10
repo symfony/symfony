@@ -103,7 +103,7 @@ final class ReflectionPropertyMetadataFactory implements PropertyMetadataFactory
             ];
         }
 
-        $targetHasProperty = $targetRefl->hasProperty($property);
+        $targetHasProperty = null !== $this->getPropertyFromHierarchy($targetRefl, $property);
         $declared = $this->getPropertyFromHierarchy($sourceRefl, $property);
         $iteratedProperty = $readMetadataFromTarget ? $this->getPropertyFromHierarchy($targetRefl, $property) : $declared;
         $readability = $this->getReadability($sourceRefl, $sourceRefl, $property, $declared, $hasMagicGet);

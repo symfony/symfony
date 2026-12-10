@@ -554,6 +554,15 @@ class InputTest extends TestCase
         $this->assertSame('abc', $input->getValue());
     }
 
+    public function testSetValueRemovesNewlines()
+    {
+        $input = new InputWidget();
+        $input->setValue("a\nb\r\nc\rd");
+
+        $this->assertSame('abcd', $input->getValue());
+        $this->assertCount(1, $input->render(new RenderContext(80, 24)));
+    }
+
     public function testPasteThatSanitizesToNothingIsIgnored()
     {
         $changes = 0;

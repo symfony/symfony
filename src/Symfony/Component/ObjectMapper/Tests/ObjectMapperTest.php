@@ -269,6 +269,7 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\Req
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\Source as RenamedConstructorArgumentSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\SourceWithoutMetadata as RenamedConstructorArgumentSourceWithoutMetadata;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\CopiedObjectTarget as RepeatedMapCopiedObjectTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\InheritedReadonlyTarget as RepeatedMapInheritedReadonlyTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\LastWinsTarget as RepeatedMapLastWinsTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\NestedTarget as RepeatedMapNestedTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RepeatedMap\Profile as RepeatedMapProfile;
@@ -2670,6 +2671,15 @@ final class ObjectMapperTest extends TestCase
 
         $this->assertNull($profile->name);
         $this->assertSame('jane@example.com', $profile->email);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testRepeatedMapsDoNotMergeIntoAnObjectWithInheritedPrivateReadonlyProperties(?PropertyAccessorInterface $accessor)
+    {
+        $profile = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new RepeatedMapSource(), RepeatedMapInheritedReadonlyTarget::class)->profile;
+
+        $this->assertNull($profile->getName());
+        $this->assertSame('jane@example.com', $profile->getEmail());
     }
 
     public function testRepeatedMapsDoNotMergeIntoThePropertyValueOfAnExistingTarget()

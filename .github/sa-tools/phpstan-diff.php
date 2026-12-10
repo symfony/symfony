@@ -18,7 +18,12 @@
 
 function load(string $file): array
 {
-    $report = json_decode(file_get_contents($file), true) ?: [];
+    $report = json_decode(file_get_contents($file), true);
+
+    if (!isset($report['totals'])) {
+        echo "::error::{$file} is not a PHPStan report. Check the output of PHPStan for the error.\n";
+        exit(1);
+    }
 
     $bag = [];
     foreach ($report['files'] ?? [] as $path => $data) {

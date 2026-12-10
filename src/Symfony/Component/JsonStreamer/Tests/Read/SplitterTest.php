@@ -53,6 +53,17 @@ class SplitterTest extends TestCase
         }
     }
 
+    public function testIsList()
+    {
+        $resource = fopen('php://temp', 'w');
+        fwrite($resource, " \n[] {\"k\":[10]}");
+        rewind($resource);
+
+        $this->assertTrue(Splitter::isList($resource, 0, 4));
+        $this->assertFalse(Splitter::isList($resource, 5, null));
+        $this->assertTrue(Splitter::isList($resource, 10, 4));
+    }
+
     public function testSplitDescribesNestedCollectionsWhenTracking()
     {
         $resource = fopen('php://temp', 'w');

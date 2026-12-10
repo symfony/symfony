@@ -66,6 +66,11 @@ final class UnsupportedSchemeExceptionTest extends TestCase
         ]);
     }
 
+    public static function tearDownAfterClass(): void
+    {
+        ClassExistsMock::withMockedClasses([]);
+    }
+
     #[DataProvider('messageWhereSchemeIsPartOfSchemeToPackageMapProvider')]
     public function testMessageWhereSchemeIsPartOfSchemeToPackageMap(string $scheme, string $package)
     {

@@ -700,8 +700,9 @@ abstract class CompleteConfigurationTestCase extends TestCase
 
     public function testFirewallWithUserProvider()
     {
-        $this->getContainer('firewall_provider');
-        $this->addToAssertionCount(1);
+        $container = $this->getContainer('firewall_provider');
+
+        $this->assertTrue($container->has('security.user.provider.concrete.with-dash'));
     }
 
     public function testFirewallListenerWithProvider()

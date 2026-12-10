@@ -56,6 +56,7 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummy;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyDict;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyIterable;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyList;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyWithCollectionUnion;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyWithUnion;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Transformer\DivideStringAndCastToIntValueTransformer;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Transformer\HeightValueObjectTransformer;
@@ -686,6 +687,53 @@ class JsonStreamReaderTest extends TestCase
         }, '{"key":{"id":10,"name":"dummy"}}', $type);
     }
 
+    public function testReadUnionOfListAndDict()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $type = Type::union(Type::list(Type::int()), Type::dict(Type::object(ClassicDummy::class)));
+        $this->assertRead($reader, [1, 2], '[1,2]', $type);
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(10, $read['a']->id), '{"a":{"id":10,"name":"dummy"}}', $type);
+        $this->assertRead($reader, [], '[]', $type);
+        $this->assertRead($reader, [], '{}', $type);
+
+        $type = Type::union(Type::list(Type::object(ClassicDummy::class)), Type::array(Type::int(), Type::int()));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(10, $read[0]->id), '[{"id":10,"name":"dummy"}]', $type);
+        $this->assertRead($reader, [3 => 1], '{"3":1}', $type);
+        $this->assertRead($reader, [], '[]', $type);
+        $this->assertRead($reader, [], '{}', $type);
+    }
+
+    public function testReadUnionOfTypesThatCannotBeToldApart()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+        $box = static fn (Type $type): Type => Type::generic(Type::object(DummyWithGenerics::class), $type);
+        $assertItems = function (iterable $items) {
+            $items = iterator_to_array($items);
+
+            $this->assertSame(1, $items[array_key_first($items)]);
+            $this->assertInstanceOf(ClassicDummy::class, $items[array_key_last($items)]);
+            $this->assertSame(10, $items[array_key_last($items)]->id);
+        };
+
+        $type = Type::union($box(Type::object(ClassicDummy::class)), $box(Type::int()));
+        $this->assertRead($reader, static fn (mixed $read) => $assertItems($read->dummies), '{"dummies":[1,{"id":10,"name":"dummy"}]}', $type);
+        $this->assertRead($reader, null, 'null', Type::nullable($type));
+
+        $type = Type::union($box(Type::object()), $box(Type::object(ClassicDummy::class)));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertInstanceOf(ClassicDummy::class, $read->dummies[0]), '{"dummies":[{"id":10,"name":"dummy"}]}', $type);
+
+        $type = Type::union($box($box(Type::object(ClassicDummy::class))), $box($box(Type::int())));
+        $this->assertRead($reader, static fn (mixed $read) => $assertItems($read->dummies[0]->dummies), '{"dummies":[{"dummies":[1,{"id":10,"name":"dummy"}]}]}', $type);
+
+        $this->assertRead($reader, $assertItems, '[1,{"id":10,"name":"dummy"}]', Type::union(Type::list(Type::object(ClassicDummy::class)), Type::list(Type::int())));
+        $this->assertRead($reader, $assertItems, '{"a":1,"b":{"id":10,"name":"dummy"}}', Type::union(Type::dict(Type::object(ClassicDummy::class)), Type::dict(Type::int())));
+        $this->assertRead($reader, $assertItems, '{"3":1,"5":{"id":10,"name":"dummy"}}', Type::union(Type::array(Type::object(ClassicDummy::class), Type::int()), Type::array(Type::int(), Type::int())));
+
+        $type = Type::union(Type::list(Type::object(ClassicDummy::class)), Type::array(Type::object(DummyWithNameAttributes::class), Type::int()));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertInstanceOf(DummyWithNameAttributes::class, $read[3]), '{"3":{"@id":10,"name":"dummy"}}', $type);
+    }
+
     public function testReadObjectWithSyntheticProperties()
     {
         $reader = new JsonStreamReader(new Container(), new SyntheticPropertyMetadataLoader(), $this->streamReadersDir);
@@ -959,6 +1007,12 @@ class JsonStreamReaderTest extends TestCase
             $this->assertNull($read->value[0]->value->value);
             $this->assertSame([], $read->value[1]->value);
         }, '{"value": [{"value": {"value": null}}, {"value": []}]}', Type::object(SelfReferencingDummyWithUnion::class));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertInstanceOf(SelfReferencingDummyWithCollectionUnion::class, $read->value[0]->value['a']);
+            $this->assertSame([], $read->value[0]->value['a']->value);
+            $this->assertSame([], $read->value[1]->value);
+        }, '{"value": [{"value": {"a": {"value": {}}}}, {"value": []}]}', Type::object(SelfReferencingDummyWithCollectionUnion::class));
 
         $this->assertRead($reader, function (mixed $read) {
             $this->assertInstanceOf(MutuallyReferencingDummy::class, $read->referenced->referencing);

@@ -106,8 +106,9 @@ class XliffFileLoader implements LoaderInterface
                 $catalogue->setCatalogueMetadata($prop->attributes()['prop-type'], (string) $prop, $domain);
             }
 
-            foreach ($file->xpath('.//xliff:trans-unit') as $translation) {
-                $attributes = $translation->attributes();
+            foreach ($file->xpath('.//xliff:trans-unit') as $unit) {
+                $attributes = $unit->attributes();
+                $translation = $unit->children($namespace);
 
                 if (!(isset($attributes['resname']) || isset($translation->source))) {
                     continue;
@@ -165,15 +166,18 @@ class XliffFileLoader implements LoaderInterface
             $catalogue->setCatalogueMetadata($meta->attributes()['type'] ?? '', (string) $meta, $domain);
         }
 
-        $xml->registerXPathNamespace('xliff', $dom->documentElement->namespaceURI);
+        $namespace = $dom->documentElement->namespaceURI;
+        $xml->registerXPathNamespace('xliff', $namespace);
 
         foreach ($xml->xpath('//xliff:unit') as $unit) {
+            $children = $unit->children($namespace);
+
             if (null !== $pgsSwitch = $unit->attributes('urn:oasis:names:tc:xliff:pgs:1.0')['switch'] ?? null) {
-                $this->extractXliff2PgsUnit($unit, $catalogue, $domain, (string) $pgsSwitch, $encoding);
+                $this->extractXliff2PgsUnit($unit, $children, $catalogue, $domain, (string) $pgsSwitch, $encoding);
                 continue;
             }
 
-            foreach ($unit->segment as $segment) {
+            foreach ($children->segment as $segment) {
                 $attributes = $unit->attributes();
                 $source = $attributes['name'] ?? $segment->source;
 
@@ -198,9 +202,9 @@ class XliffFileLoader implements LoaderInterface
                     }
                 }
 
-                if (isset($unit->notes)) {
+                if (isset($children->notes)) {
                     $metadata['notes'] = [];
-                    foreach ($unit->notes->note as $noteNode) {
+                    foreach ($children->notes->note as $noteNode) {
                         $note = [];
                         foreach ($noteNode->attributes() as $key => $value) {
                             $note[$key] = (string) $value;
@@ -215,14 +219,14 @@ class XliffFileLoader implements LoaderInterface
         }
     }
 
-    private function extractXliff2PgsUnit(\SimpleXMLElement $unit, MessageCatalogue $catalogue, string $domain, string $pgsSwitch, ?string $encoding): void
+    private function extractXliff2PgsUnit(\SimpleXMLElement $unit, \SimpleXMLElement $children, MessageCatalogue $catalogue, string $domain, string $pgsSwitch, ?string $encoding): void
     {
         $switches = $this->parsePgsSwitch($pgsSwitch);
         $attributes = $unit->attributes();
         $source = (string) ($attributes['name'] ?? $attributes['id']);
 
         $cases = [];
-        foreach ($unit->segment as $segment) {
+        foreach ($children->segment as $segment) {
             if (null === $pgsCase = $segment->attributes('urn:oasis:names:tc:xliff:pgs:1.0')['case'] ?? null) {
                 continue;
             }
@@ -234,9 +238,9 @@ class XliffFileLoader implements LoaderInterface
         $catalogue->set($source, $this->utf8ToCharset($this->buildIcuMessage($switches, $cases), $encoding), $intlDomain);
 
         $metadata = ['pgs-switch' => $pgsSwitch];
-        if (isset($unit->notes)) {
+        if (isset($children->notes)) {
             $metadata['notes'] = [];
-            foreach ($unit->notes->note as $noteNode) {
+            foreach ($children->notes->note as $noteNode) {
                 $note = [];
                 foreach ($noteNode->attributes() as $key => $value) {
                     $note[$key] = (string) $value;

@@ -160,6 +160,7 @@ final class PhpGenerator
 
             $conditions = array_map(fn (DataModelNodeInterface $n): string => $this->generateCompositeNodeItemCondition($n, '$data'), $node->getNodes());
             $needsFloatCast = $this->needsFloatCast($node);
+            $checkJsonLists = $decodeFromStream && $this->hasListAndOtherCollection($node);
 
             foreach ($node->getNodes() as $i => $n) {
                 $condition = $conditions[$i];
@@ -175,6 +176,10 @@ final class PhpGenerator
                 if ($n instanceof BackedEnumNode && (\count(array_keys($conditions, $condition, true)) > 1 || ($needsFloatCast && '\\is_int($data)' === $condition))) {
                     $condition .= ' && null !== $value = \\'.$n->getType()->getClassName().'::tryFrom($data)';
                     $value = '$value';
+                }
+
+                if ($checkJsonLists && $n instanceof CollectionNode && $n->getType()->isList()) {
+                    $condition .= ' && \\'.Splitter::class.'::isList($stream, $offset, $length)';
                 }
 
                 $php .= $this->line("if ($condition) {", $context)
@@ -469,7 +474,7 @@ final class PhpGenerator
      * Generates the branches of a composite provider for a JSON collection that a split already described.
      *
      * Decoding the collection to evaluate the conditions would make each level read all the nested ones again,
-     * so the conditions are evaluated on an array that is a list when the collection would be decoded as a list.
+     * so the conditions are evaluated on an array that is a list when the collection would be decoded as a list. When the union also has another collection, the array is a list only for JSON arrays.
      *
      * @param array<string, mixed> $context
      */
@@ -480,12 +485,17 @@ final class PhpGenerator
             $hasList = $hasList || ($n->getType() instanceof CollectionType && $n->getType()->isList());
         }
 
+        $isList = '\'[\' === stream_get_contents($stream, 1, $offset)';
+        if (!$this->hasListAndOtherCollection($node)) {
+            $isList .= ' || \\'.Splitter::class.'::hasListKeys($stream, $offset, $length, $nested)';
+        }
+
         $php = $this->line('if ($nested) {', $context)
             // "json_decode" fails on collections nested this deep
             .$this->line('    if (512 <= $nested[2]) {', $context)
             .$this->line('        throw new \\'.UnexpectedValueException::class.'(\'JSON is not valid: Maximum stack depth exceeded\');', $context)
             .$this->line('    }', $context)
-            .$this->line('    $data = '.($hasList ? '\'[\' === stream_get_contents($stream, 1, $offset) || \\'.Splitter::class.'::hasListKeys($stream, $offset, $length, $nested) ? [] : [1 => 1]' : '[]').';', $context);
+            .$this->line('    $data = '.($hasList ? $isList.' ? [] : [1 => 1]' : '[]').';', $context);
 
         foreach ($node->getNodes() as $n) {
             $value = $this->canBeDecodedWithJsonDecode($n, true)
@@ -500,6 +510,24 @@ final class PhpGenerator
         return $php
             .$this->line('    throw new \\'.UnexpectedValueException::class.'('.var_export(\sprintf('Unexpected "array" value for "%s".', $node->getIdentifier()), true).');', $context)
             .$this->line('}', $context);
+    }
+
+    /**
+     * Tells if a union has a list and another collection.
+     *
+     * When reading a stream, JSON objects then go to the other collection, as lists can only be split from JSON arrays.
+     */
+    private function hasListAndOtherCollection(CompositeNode $node): bool
+    {
+        $hasList = $hasOtherCollection = false;
+        foreach ($node->getNodes() as $n) {
+            if ($n instanceof CollectionNode) {
+                $hasList = $hasList || $n->getType()->isList();
+                $hasOtherCollection = $hasOtherCollection || !$n->getType()->isList();
+            }
+        }
+
+        return $hasList && $hasOtherCollection;
     }
 
     /**

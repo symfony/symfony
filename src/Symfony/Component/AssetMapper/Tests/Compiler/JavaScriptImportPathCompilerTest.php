@@ -672,7 +672,7 @@ class JavaScriptImportPathCompilerTest extends TestCase
     public function testCompileHandlesCircularBareImportAssets()
     {
         $bootstrapAsset = new MappedAsset('bootstrap', 'anythingbootstrap', '/assets/bootstrap.js');
-        $popperAsset = new MappedAsset('@popperjs/core', 'anythingpopper', '/assets/popper.js');
+        $popperAsset = new MappedAsset('@popperjs/core', '/path/to/vendor/@popperjs/core.js', '/assets/popper.js');
 
         $importMapConfigReader = $this->createMock(ImportMapConfigReader::class);
         $importMapConfigReader->expects($this->once())
@@ -696,6 +696,53 @@ class JavaScriptImportPathCompilerTest extends TestCase
         $compiler->compile($input, $bootstrapAsset, $assetMapper);
         $this->assertCount(1, $bootstrapAsset->getJavaScriptImports());
         $this->assertSame($popperAsset->logicalPath, $bootstrapAsset->getJavaScriptImports()[0]->assetLogicalPath);
+    }
+
+    public function testCompileHandlesCircularBareImportAssetsFoundByLogicalPath()
+    {
+        $appAsset = new MappedAsset('app.js', '/project/assets/app.js', '/assets/app.js');
+        $libAsset = new MappedAsset('lib.js', '/project/assets/lib.js', '/assets/lib.js');
+
+        $importMapConfigReader = $this->createStub(ImportMapConfigReader::class);
+        $importMapConfigReader
+            ->method('findRootImportMapEntry')
+            ->willReturn(ImportMapEntry::createLocal('lib', ImportMapType::JS, 'lib.js', false));
+
+        $assetMapper = $this->createMock(AssetMapperInterface::class);
+        $assetMapper->expects($this->once())
+            ->method('getAsset')
+            ->with('lib.js')
+            ->willThrowException(new CircularAssetsException($libAsset));
+
+        $compiler = new JavaScriptImportPathCompiler($importMapConfigReader);
+        $compiler->compile('import "lib";', $appAsset, $assetMapper);
+        $this->assertCount(1, $appAsset->getJavaScriptImports());
+        $this->assertSame('lib.js', $appAsset->getJavaScriptImports()[0]->assetLogicalPath);
+    }
+
+    public function testCompileRethrowsCircularReferencesFoundInBareImportAssets()
+    {
+        $appAsset = new MappedAsset('app.js', '/project/assets/app.js', '/assets/app.js');
+        $circularAsset = new MappedAsset('circular1.css', '/project/assets/circular1.css', '/assets/circular1.css');
+
+        $importMapConfigReader = $this->createStub(ImportMapConfigReader::class);
+        $importMapConfigReader
+            ->method('findRootImportMapEntry')
+            ->willReturn(ImportMapEntry::createLocal('styles', ImportMapType::CSS, 'styles.css', false));
+        $importMapConfigReader
+            ->method('convertPathToFilesystemPath')
+            ->willReturn('styles.css');
+
+        $assetMapper = $this->createStub(AssetMapperInterface::class);
+        $assetMapper
+            ->method('getAsset')
+            ->willThrowException(new CircularAssetsException($circularAsset, 'Circular reference detected while creating asset for "circular1.css".'));
+
+        $compiler = new JavaScriptImportPathCompiler($importMapConfigReader);
+
+        $this->expectException(CircularAssetsException::class);
+        $this->expectExceptionMessage('Circular reference detected while creating asset for "circular1.css".');
+        $compiler->compile('import "styles";', $appAsset, $assetMapper);
     }
 
     public function testCompileIgnoresSelfReferencingBareImportAssets()

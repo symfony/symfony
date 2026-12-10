@@ -1,0 +1,41 @@
+<?php
+
+use Symfony\Bundle\FrameworkBundle\Tests\DependencyInjection\FrameworkExtensionTestCase;
+
+$container->loadFromExtension('framework', [
+    'cache' => [
+        'pools' => [
+            'cache.my-pool' => [
+                'adapter' => 'cache.adapter.array',
+                'default_lifetime' => 30,
+            ],
+        ],
+    ],
+    'rate_limiter' => [
+        'my-limiter' => [
+            'policy' => 'sliding_window',
+            'limit' => 30,
+            'lock_factory' => null,
+        ],
+    ],
+    'html_sanitizer' => [
+        'sanitizers' => [
+            'my-sanitizer' => [
+                'allow_safe_elements' => true,
+            ],
+        ],
+    ],
+    'workflows' => [
+        'my-workflow' => [
+            'type' => 'workflow',
+            'supports' => [FrameworkExtensionTestCase::class],
+            'places' => ['draft', 'in-review'],
+            'transitions' => [
+                'to-review' => [
+                    'from' => 'draft',
+                    'to' => 'in-review',
+                ],
+            ],
+        ],
+    ],
+]);

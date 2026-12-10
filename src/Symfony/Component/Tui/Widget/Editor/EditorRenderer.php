@@ -196,7 +196,9 @@ final class EditorRenderer
         $beforeCursor = '';
         $cursorCharIndex = 0;
 
-        if (false !== $graphemes = grapheme_str_split($chunkText)) {
+        $isAscii = 0 <= $cursorPosInChunk && !preg_match('/[^\x20-\x7E]/', $chunkText);
+
+        if (!$isAscii && false !== $graphemes = grapheme_str_split($chunkText)) {
             $bytePos = 0;
             $found = false;
             foreach ($graphemes as $index => $grapheme) {
@@ -236,12 +238,16 @@ final class EditorRenderer
         }
 
         // Cursor is at the end of the line
-        if ($columns > AnsiUtils::visibleWidth($beforeCursor)) {
+        if ($columns > ($isAscii ? \strlen($beforeCursor) : AnsiUtils::visibleWidth($beforeCursor))) {
             // Room for cursor after the text
             return $beforeCursor.$marker.' ';
         }
 
         // Full width, place cursor on the last grapheme that takes a column
+        if ($isAscii && '' !== $beforeCursor) {
+            return substr($beforeCursor, 0, -1).$marker.substr($beforeCursor, -1);
+        }
+
         if ($graphemesFallback = grapheme_str_split($beforeCursor)) {
             $lastGraphemes = '';
             do {

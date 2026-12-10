@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-10T07:13:27Z
+
+I removed the ExceptionDataCollector change. With it, the profile of a failing page doesn't show its exception anymore. ProfilerListener passes the exception when it collects the error page sub-request, then the main request is collected without it. Keeping the previous data is what makes the main profile show the exception. I added a test for this case. The router part is good, thanks!

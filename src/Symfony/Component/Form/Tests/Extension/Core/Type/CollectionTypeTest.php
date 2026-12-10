@@ -17,12 +17,16 @@ use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
+use Symfony\Component\Form\Extension\Csrf\CsrfExtension;
 use Symfony\Component\Form\Form;
+use Symfony\Component\Form\Forms;
 use Symfony\Component\Form\Tests\Fixtures\Author;
 use Symfony\Component\Form\Tests\Fixtures\AuthorType;
 use Symfony\Component\Form\Tests\Fixtures\BlockPrefixedFooTextType;
 use Symfony\Component\Form\Tests\Fixtures\CollectionWithPreSetDataType;
 use Symfony\Component\Form\Tests\Fixtures\CollectionWithRecursiveSetDataType;
+use Symfony\Component\Security\Csrf\CsrfToken;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 
 class CollectionTypeTest extends BaseTypeTestCase
 {
@@ -643,6 +647,20 @@ class CollectionTypeTest extends BaseTypeTestCase
         $this->assertCount(1, $collectionView);
         $this->assertSame($expectedBlockPrefixes, $collectionView[0]->vars['block_prefixes']);
         $this->assertSame($expectedBlockPrefixes, $collectionView->vars['prototype']->vars['block_prefixes']);
+    }
+
+    public function testEntriesBlockPrefixesWithCsrfProtection()
+    {
+        $tokenManager = $this->createStub(CsrfTokenManagerInterface::class);
+        $tokenManager->method('getToken')->willReturn(new CsrfToken('fields', 'token'));
+        $factory = Forms::createFormFactoryBuilder()
+            ->addExtension(new CsrfExtension($tokenManager))
+            ->getFormFactory();
+
+        $collectionView = $factory->createNamed('fields', static::TESTED_TYPE, [''])->createView();
+
+        $this->assertSame(['form', 'collection_entry', 'text', '_fields_entry'], $collectionView[0]->vars['block_prefixes']);
+        $this->assertSame(['form', 'hidden', 'csrf_token', '_fields__token'], $collectionView['_token']->vars['block_prefixes']);
     }
 
     public function testEntriesBlockPrefixesWithCustomBlockPrefix()

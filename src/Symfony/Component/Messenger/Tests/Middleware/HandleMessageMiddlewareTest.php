@@ -215,6 +215,11 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
                 return 2;
             }
 
+            private function getIdleTimeout(): ?int
+            {
+                return null;
+            }
+
             private function process(array $jobs): void
             {
                 $this->processedMessages = array_column($jobs, 0);
@@ -404,6 +409,11 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
                 return 3;
             }
 
+            private function getIdleTimeout(): ?int
+            {
+                return null;
+            }
+
             private function process(array $jobs): void
             {
                 $this->processedMessages = array_column($jobs, 0);
@@ -489,6 +499,11 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
             private function getBatchSize(): int
             {
                 return $this->batchSize;
+            }
+
+            private function getIdleTimeout(): ?int
+            {
+                return null;
             }
 
             private function process(array $jobs): void

@@ -310,6 +310,7 @@ class OidcLoginFactory extends AbstractFactory implements FirewallListenerFactor
                 ->info('Maximum elapsed seconds since the end-user authentication, sent as the "max_age" authorization parameter; the ID token must then carry an "auth_time" claim, which is checked against this value, "allowed_time_drift" included.')
             ->end()
             ->arrayNode('authorization_params')
+                ->normalizeKeys(false)
                 ->useAttributeAsKey('name')
                 ->scalarPrototype()->end()
                 ->defaultValue([])

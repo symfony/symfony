@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-10T07:13:21Z
+
+Thanks for the PR. I added `null` to the `reference.php` array shape of these nodes, as we already do for boolean nodes. Without it, PHPStan rejects `'max_uses' => null` in `App::config()` even though the runtime now accepts it.

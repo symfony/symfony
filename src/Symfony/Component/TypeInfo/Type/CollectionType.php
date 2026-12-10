@@ -193,7 +193,7 @@ class CollectionType extends Type implements WrappingTypeInterface
 
     public function accepts(mixed $value): bool
     {
-        if ($this->isList() && (!\is_array($value) || !array_is_list($value))) {
+        if (($isList = $this->isList()) && (!\is_array($value) || !array_is_list($value))) {
             return false;
         }
 
@@ -203,6 +203,15 @@ class CollectionType extends Type implements WrappingTypeInterface
 
         $keyType = $this->getCollectionKeyType();
         $valueType = $this->getCollectionValueType();
+        if ($isList && $keyType instanceof BuiltinType && TypeIdentifier::INT === $keyType->getTypeIdentifier()) {
+            foreach ($value as $v) {
+                if (!$valueType->accepts($v)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
 
         // only iterate values that can be traversed again, other iterators may be one-shot (e.g. generators) or destructive (e.g. heaps)
         if (\is_array($value) || $value instanceof \IteratorAggregate || $value instanceof \ArrayIterator) {

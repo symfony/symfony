@@ -148,6 +148,17 @@ class CollectionTypeTest extends TestCase
         $this->assertSame([1 => 'string'], iterator_to_array($iteratorAggregate));
     }
 
+    public function testAcceptsListWithMatchingValues()
+    {
+        $type = Type::list(Type::int());
+
+        $this->assertTrue($type->accepts([]));
+        $this->assertTrue($type->accepts([1, 2]));
+        $this->assertFalse($type->accepts(['1', 2]));
+        $this->assertFalse($type->accepts([1, '2']));
+        $this->assertFalse($type->accepts([0 => 1, 2 => 2]));
+    }
+
     public function testAcceptsDoesNotConsumeIterators()
     {
         $type = Type::iterable(Type::bool(), Type::int());

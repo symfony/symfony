@@ -368,8 +368,102 @@ class HtmlDumper extends CliDumper
                     options[i] = x[i];
                 }
 
+                var keySelector = 'span.sf-dump-key, span.sf-dump-index, span.sf-dump-public, span.sf-dump-protected, span.sf-dump-private';
+                var copyHint = '[' + keyHint + '+click] Copy the path';
+
+                function getPath(key) {
+                    var keys = [key], container = key.closest('samp') || root, sibling, parentKey, path = '';
+
+                    while (container !== root) {
+                        if (!container || 'SAMP' !== container.tagName) {
+                            return null;
+                        }
+
+                        parentKey = null;
+                        sibling = container.previousSibling;
+                        while (sibling && !(3 === sibling.nodeType && /\n/.test(sibling.nodeValue))) {
+                            if (1 === sibling.nodeType && (parentKey = sibling.matches(keySelector) ? sibling : sibling.querySelector(keySelector))) {
+                                break;
+                            }
+                            sibling = sibling.previousSibling;
+                        }
+
+                        if (parentKey) {
+                            keys.unshift(parentKey);
+                        } else if (container.parentNode !== root) {
+                            return null;
+                        }
+                        container = container.parentNode;
+                    }
+
+                    keys.forEach(function (node) {
+                        var key = node.hasAttribute('data-key') ? JSON.parse(node.getAttribute('data-key')) : node.textContent;
+                        if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key)) {
+                            path += (path ? '.' : '') + key;
+                        } else if (/\bsf-dump-(key|index)\b/.test(node.className) && /^(0|-?[1-9][0-9]*)$/.test(key)) {
+                            path += '[' + key + ']';
+                        } else {
+                            path += '[' + JSON.stringify(key).replace(/[\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, function (char) {
+                                return '\\u' + ('000' + char.charCodeAt(0).toString(16)).slice(-4);
+                            }) + ']';
+                        }
+                    });
+
+                    return path;
+                }
+
+                function copyPath(key, path) {
+                    function copied() {
+                        key.title = 'Copied: ' + path + '\n' + key.title.replace(/^Copied: [^\n]*\n/, '');
+                        if (!/\bsf-dump-copied\b/.test(key.className)) {
+                            key.className += ' sf-dump-copied';
+                            setTimeout(function () {
+                                key.className = key.className.replace(/ ?\bsf-dump-copied\b/, '');
+                            }, 1000);
+                        }
+                    }
+                    function copy() {
+                        var input = doc.createElement('textarea'), activeElement = doc.activeElement;
+                        input.value = path;
+                        input.style.position = 'fixed';
+                        input.style.opacity = '0';
+                        doc.body.appendChild(input);
+                        input.select();
+                        try {
+                            if (doc.execCommand('copy')) {
+                                copied();
+                            }
+                        } finally {
+                            doc.body.removeChild(input);
+                            if (activeElement) {
+                                activeElement.focus();
+                            }
+                        }
+                    }
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(path).then(copied, copy);
+                    } else {
+                        copy();
+                    }
+                }
+
                 function a(e, f) {
                     addEventListener(root, e, function (e, n) {
+                        var key = e.target.closest && e.target.closest(keySelector);
+                        if (key) {
+                            if ('mouseover' === e.type && -1 === key.title.indexOf(copyHint)) {
+                                key.title += (key.title ? '\n' : '') + copyHint;
+                            } else if ('click' === e.type && isCtrlKey(e)) {
+                                var path = getPath(key);
+                                if (null !== path) {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    copyPath(key, path);
+
+                                    return;
+                                }
+                            }
+                        }
                         if (e.target.closest && e.target.closest('.sf-dump-search-wrapper')) {
                             /* the search bar has buttons of its own, they are not dump toggles */
                         } else if (toggleTagRx.test(e.target.tagName)) {
@@ -813,6 +907,10 @@ class HtmlDumper extends CliDumper
                 border: 1px solid #7DA0B1;
                 border-radius: 3px;
             }
+            .sf-dump-copied {
+                background: rgba(111, 172, 204, 0.3);
+                border-radius: 3px;
+            }
             .sf-dump-public.sf-dump-highlight-active,
             .sf-dump-protected.sf-dump-highlight-active,
             .sf-dump-private.sf-dump-highlight-active,
@@ -948,7 +1046,7 @@ class HtmlDumper extends CliDumper
 
     protected function style(string $style, string $value, array $attr = []): string
     {
-        if ('' === $value && ('label' !== $style || !isset($attr['file']) && !isset($attr['href']))) {
+        if ('' === $value && !\in_array($style, ['key', 'public', 'protected', 'private'], true) && ('label' !== $style || !isset($attr['file']) && !isset($attr['href']))) {
             return '';
         }
 
@@ -1004,12 +1102,19 @@ class HtmlDumper extends CliDumper
             }
         }
 
+        $keyAttribute = '';
+        if (\in_array($style, ['key', 'index', 'public', 'protected', 'private'], true)
+            && ('' === $value || preg_match(static::$controlCharsRx, $value) || !($attr['binary'] ?? false) && preg_match(static::$unicodeCharsRx, $value))
+        ) {
+            $keyAttribute = ' data-key="'.esc(json_encode($value, \JSON_INVALID_UTF8_SUBSTITUTE)).'"';
+        }
+
         $map = static::$controlCharsMap;
         $v = \sprintf(
             '<span class=%s%s%1$s%s>%s</span>',
             1 === \count($dumpClasses) ? '' : '"',
             implode(' ', $dumpClasses),
-            $dumpTitle ? ' title="'.$dumpTitle.'"' : '',
+            ($dumpTitle ? ' title="'.$dumpTitle.'"' : '').$keyAttribute,
             !preg_match(static::$controlCharsRx, $v) ? $v : preg_replace_callback(static::$controlCharsRx, static function ($c) use ($map) {
                 $s = $b = '<span class="sf-dump-default';
                 $c = $c[$i = 0];

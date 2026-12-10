@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Allow copying array key and object property paths with Ctrl/Cmd+click in HTML dumps
+
 8.2
 ---
 

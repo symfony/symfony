@@ -14,6 +14,7 @@ namespace Symfony\Component\TypeInfo\Tests\TypeResolver;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\TypeInfo\Exception\UnsupportedException;
 use Symfony\Component\TypeInfo\Tests\Fixtures\Dummy;
+use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithPhpDoc;
 use Symfony\Component\TypeInfo\Type;
 use Symfony\Component\TypeInfo\TypeResolver\TypeResolver;
 use Symfony\Component\TypeInfo\TypeResolver\TypeResolverInterface;
@@ -30,6 +31,14 @@ class TypeResolverTest extends TestCase
         $this->assertEquals(Type::int(), $resolver->resolve(new \ReflectionProperty(Dummy::class, 'id')));
         $this->assertEquals(Type::void(), $resolver->resolve(new \ReflectionMethod(Dummy::class, 'setId')));
         $this->assertEquals(Type::string(), $resolver->resolve(new \ReflectionFunction(strtoupper(...))));
+    }
+
+    public function testResolveRefinements()
+    {
+        $property = new \ReflectionProperty(DummyWithPhpDoc::class, 'describedRefinement');
+
+        $this->assertEquals(Type::int(), TypeResolver::create()->resolve($property));
+        $this->assertEquals(Type::intRange(1), TypeResolver::create(null, true)->resolve($property));
     }
 
     public function testCannotFindResolver()

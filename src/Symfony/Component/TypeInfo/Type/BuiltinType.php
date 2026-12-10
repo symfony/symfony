@@ -39,7 +39,7 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
  *     mixed
  * )>
  */
-final class BuiltinType extends Type
+class BuiltinType extends Type
 {
     /**
      * @param T $typeIdentifier
@@ -52,12 +52,12 @@ final class BuiltinType extends Type
     /**
      * @return T
      */
-    public function getTypeIdentifier(): TypeIdentifier
+    final public function getTypeIdentifier(): TypeIdentifier
     {
         return $this->typeIdentifier;
     }
 
-    public function isIdentifiedBy(TypeIdentifier|string ...$identifiers): bool
+    final public function isIdentifiedBy(TypeIdentifier|string ...$identifiers): bool
     {
         foreach ($identifiers as $identifier) {
             if ($identifier === $this->typeIdentifier || $identifier === $this->typeIdentifier->value) {
@@ -68,7 +68,7 @@ final class BuiltinType extends Type
         return false;
     }
 
-    public function isNullable(): bool
+    final public function isNullable(): bool
     {
         return \in_array($this->typeIdentifier, [TypeIdentifier::NULL, TypeIdentifier::MIXED], true);
     }

@@ -22,6 +22,7 @@ final class OidcDiscoveryResponseFactory
             'https://www.example.com/.well-known/openid-configuration' => new JsonMockResponse([
                 'issuer' => 'https://www.example.com',
                 'jwks_uri' => 'https://www.example.com/jwks',
+                'userinfo_endpoint' => 'https://www.example.com/userinfo',
             ]),
             'https://www.example.com/jwks' => new JsonMockResponse(['keys' => [[
                 'kty' => 'EC',

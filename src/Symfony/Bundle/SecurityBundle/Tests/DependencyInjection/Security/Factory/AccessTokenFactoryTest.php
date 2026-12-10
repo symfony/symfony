@@ -374,7 +374,7 @@ class AccessTokenFactoryTest extends TestCase
         // Assert that the handler has the kernel.reset tag when discovery is enabled
         $tags = $container->getDefinition('security.access_token_handler.firewall1')->getTags();
         $this->assertArrayHasKey('kernel.reset', $tags);
-        $this->assertSame(['method' => 'reset'], $tags['kernel.reset'][0]);
+        $this->assertSame(['method' => 'reset', 'on_invalid' => 'ignore'], $tags['kernel.reset'][0]);
     }
 
     public function testOidcTokenHandlerConfigurationWithDiscoveryAndEncryption()
@@ -484,7 +484,7 @@ class AccessTokenFactoryTest extends TestCase
         // Assert that the handler has the kernel.reset tag when discovery is enabled
         $tags = $container->getDefinition('security.access_token_handler.firewall1')->getTags();
         $this->assertArrayHasKey('kernel.reset', $tags);
-        $this->assertSame(['method' => 'reset'], $tags['kernel.reset'][0]);
+        $this->assertSame(['method' => 'reset', 'on_invalid' => 'ignore'], $tags['kernel.reset'][0]);
     }
 
     public function testOidcTokenHandlerDiscoveryCachesInTheDiscoveryPoolByDefault()
@@ -854,7 +854,7 @@ class AccessTokenFactoryTest extends TestCase
         // Assert that the handler has the kernel.reset tag when discovery is enabled
         $tags = $container->getDefinition('security.access_token_handler.firewall1')->getTags();
         $this->assertArrayHasKey('kernel.reset', $tags);
-        $this->assertSame(['method' => 'reset'], $tags['kernel.reset'][0]);
+        $this->assertSame(['method' => 'reset', 'on_invalid' => 'ignore'], $tags['kernel.reset'][0]);
     }
 
     public function testOidcUserInfoTokenHandlerDiscoveryCachesInTheDiscoveryPoolByDefault()

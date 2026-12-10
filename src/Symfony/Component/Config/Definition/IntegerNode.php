@@ -23,7 +23,12 @@ class IntegerNode extends NumericNode
     protected function validateType(mixed $value): void
     {
         if (!\is_int($value)) {
-            $ex = new InvalidTypeException(\sprintf('Invalid type for path "%s". Expected "int", but got "%s".', $this->getPath(), get_debug_type($value)));
+            $nullable = $this->hasDefaultValue() && null === $this->getDefaultValue();
+            if (null === $value && $nullable) {
+                return;
+            }
+
+            $ex = new InvalidTypeException(\sprintf('Invalid type for path "%s". Expected "int%s", but got "%s".', $this->getPath(), $nullable ? '" or "null' : '', get_debug_type($value)));
             if ($hint = $this->getInfo()) {
                 $ex->addHint($hint);
             }

@@ -13,6 +13,7 @@ namespace Symfony\Component\Config\Tests\Definition;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Builder\IntegerNodeDefinition;
 use Symfony\Component\Config\Definition\Exception\InvalidTypeException;
 use Symfony\Component\Config\Definition\IntegerNode;
 use Symfony\Component\Config\Definition\NumericNode;
@@ -42,6 +43,34 @@ class IntegerNodeTest extends TestCase
             [-678],
             [0],
         ];
+    }
+
+    public function testNullIsAcceptedWhenTheDefaultIsNull()
+    {
+        $node = (new IntegerNodeDefinition('test'))->defaultNull()->min(4)->getNode();
+
+        $this->assertNull($node->normalize(null));
+        $this->assertNull($node->finalize(null));
+    }
+
+    public function testInvalidValueWhenTheDefaultIsNull()
+    {
+        $node = (new IntegerNodeDefinition('test'))->defaultNull()->getNode();
+
+        $this->expectException(InvalidTypeException::class);
+        $this->expectExceptionMessage('Invalid type for path "test". Expected "int" or "null", but got "string".');
+
+        $node->normalize('foo');
+    }
+
+    public function testNullIsRejectedWhenTheDefaultIsNotNull()
+    {
+        $node = (new IntegerNodeDefinition('test'))->defaultValue(3)->getNode();
+
+        $this->expectException(InvalidTypeException::class);
+        $this->expectExceptionMessage('Invalid type for path "test". Expected "int", but got "null".');
+
+        $node->normalize(null);
     }
 
     #[DataProvider('getInvalidValues')]

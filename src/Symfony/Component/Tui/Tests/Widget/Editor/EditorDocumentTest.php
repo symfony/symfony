@@ -532,6 +532,19 @@ class EditorDocumentTest extends TestCase
         $this->assertSame(1, $doc->getCursorCol());
     }
 
+    public function testPasteInTheMiddleOfALaterLine()
+    {
+        $doc = new EditorDocument();
+        $doc->setText("first\nab\nlast");
+        $doc->moveCursorDown();
+        $doc->setCursorCol(1);
+        $doc->handlePaste("X\nY\nZ");
+
+        $this->assertSame("first\naX\nY\nZb\nlast", $doc->getText());
+        $this->assertSame(3, $doc->getCursorLine());
+        $this->assertSame(1, $doc->getCursorCol());
+    }
+
     public function testPasteStripsControlBytesToPreventTerminalInjection()
     {
         $doc = new EditorDocument();

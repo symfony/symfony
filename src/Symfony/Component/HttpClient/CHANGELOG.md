@@ -1,6 +1,12 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Mask the values of sensitive query parameters (`token`, `key`, `api_key`, `password`, etc.) in the URLs written to exception messages and logs
+ * Add the query parameters of signed AWS S3, Google Cloud Storage and Azure SAS URLs (`X-Amz-Signature`, `X-Amz-Credential`, `X-Amz-Security-Token`, `AWSAccessKeyId`, `Signature`, `sig`, `X-Goog-Signature`) to the ones `DefaultRedactor` masks
+
 8.2
 ---
 

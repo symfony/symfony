@@ -18,6 +18,7 @@ use Symfony\Component\HttpClient\Internal\Canary;
 use Symfony\Component\HttpClient\Internal\ClientState;
 use Symfony\Component\HttpClient\Internal\Dechunker;
 use Symfony\Component\HttpClient\Internal\NativeClientState;
+use Symfony\Component\HttpClient\Internal\UrlRedactor;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
@@ -119,10 +120,12 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
 
         set_error_handler(function ($type, $msg) use (&$url) {
             if (\E_NOTICE !== $type || 'fopen(): Content-type not specified assuming application/x-www-form-urlencoded' !== $msg) {
-                throw new TransportException($msg);
+                throw new TransportException(str_replace($url, UrlRedactor::redact($url), $msg));
             }
 
-            $this->logger?->info(\sprintf('%s for "%s".', $msg, $url ?? $this->url));
+            $this->logger?->info(\sprintf('%s for "%s".', $msg, UrlRedactor::redact($url ?? $this->url)));
+
+            return true;
         });
 
         try {
@@ -173,7 +176,7 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
                     break;
                 }
 
-                $this->logger?->info(\sprintf('Redirecting: "%s %s"', $this->info['http_code'], $url ?? $this->url));
+                $this->logger?->info(\sprintf('Redirecting: "%s %s"', $this->info['http_code'], UrlRedactor::redact($url ?? $this->url)));
             }
         } catch (\Throwable $e) {
             $this->close();

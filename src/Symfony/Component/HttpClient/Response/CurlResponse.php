@@ -18,6 +18,7 @@ use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\Internal\Canary;
 use Symfony\Component\HttpClient\Internal\ClientState;
 use Symfony\Component\HttpClient\Internal\CurlClientState;
+use Symfony\Component\HttpClient\Internal\UrlRedactor;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
@@ -162,7 +163,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
             if ($checkProtocol) {
                 if ('H' === (curl_getinfo($ch, \CURLINFO_PRIVATE)[0] ?? null)) {
                     $multi->handlesActivity[$id][] = null;
-                    $multi->handlesActivity[$id][] = new TransportException(\sprintf('Unsupported protocol for "%s"', curl_getinfo($ch, \CURLINFO_EFFECTIVE_URL)));
+                    $multi->handlesActivity[$id][] = new TransportException(\sprintf('Unsupported protocol for "%s"', UrlRedactor::redact(curl_getinfo($ch, \CURLINFO_EFFECTIVE_URL))));
 
                     return 0;
                 }
@@ -313,7 +314,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
             if ($responses) {
                 $response = $responses[array_key_first($responses)];
                 $multi->handlesActivity[(int) $response->handle][] = null;
-                $multi->handlesActivity[(int) $response->handle][] = new TransportException(\sprintf('Userland callback cannot use the client nor the response while processing "%s".', curl_getinfo($response->handle, \CURLINFO_EFFECTIVE_URL)));
+                $multi->handlesActivity[(int) $response->handle][] = new TransportException(\sprintf('Userland callback cannot use the client nor the response while processing "%s".', UrlRedactor::redact(curl_getinfo($response->handle, \CURLINFO_EFFECTIVE_URL))));
             }
 
             return;
@@ -387,7 +388,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
                         && \in_array('close', array_map('strtolower', $responses[$id]->headers['connection'] ?? []), true)
                     )
                     ? null
-                    : new TransportException(ucfirst(curl_error($ch) ?: curl_strerror($result)).\sprintf(' for "%s".', curl_getinfo($ch, \CURLINFO_EFFECTIVE_URL)));
+                    : new TransportException(ucfirst(curl_error($ch) ?: curl_strerror($result)).\sprintf(' for "%s".', UrlRedactor::redact(curl_getinfo($ch, \CURLINFO_EFFECTIVE_URL))));
             }
         } finally {
             $multi->performing = false;
@@ -539,7 +540,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
 
             curl_setopt($ch, \CURLOPT_PRIVATE, $waitFor);
         } elseif (null !== $info['redirect_url'] && $logger) {
-            $logger->info(\sprintf('Redirecting: "%s %s"', $info['http_code'], $info['redirect_url']));
+            $logger->info(\sprintf('Redirecting: "%s %s"', $info['http_code'], UrlRedactor::redact($info['redirect_url'])));
         }
 
         $location = null;

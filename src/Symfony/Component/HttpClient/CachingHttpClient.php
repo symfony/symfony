@@ -18,6 +18,7 @@ use Symfony\Component\HttpClient\Chunk\ErrorChunk;
 use Symfony\Component\HttpClient\Exception\ChunkCacheItemNotFoundException;
 use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\Internal\HttpDateTrait;
+use Symfony\Component\HttpClient\Internal\UrlRedactor;
 use Symfony\Component\HttpClient\Response\AsyncContext;
 use Symfony\Component\HttpClient\Response\AsyncResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -299,7 +300,7 @@ class CachingHttpClient implements HttpClientInterface, LoggerAwareInterface, Re
                 if ($allowStaleFallback && Freshness::StaleButUsable === $freshness && $staleResponse = $this->createResponseFromCache($cachedData, $method, $url, $options, $metadataKey)) {
                     $this->logger?->info('Serving stale cached response for "{method} {url}" because the upstream call failed: {error}.', [
                         'method' => $method,
-                        'url' => $url,
+                        'url' => UrlRedactor::redact($url),
                         'error' => $chunk instanceof ErrorChunk ? $chunk->getError() : 'timeout',
                     ]);
                     // avoid throwing exception in ErrorChunk#__destruct()
@@ -408,7 +409,7 @@ class CachingHttpClient implements HttpClientInterface, LoggerAwareInterface, Re
                     if ($allowStaleFallback && Freshness::StaleButUsable === $freshness && $staleResponse = $this->createResponseFromCache($cachedData, $method, $url, $options, $metadataKey)) {
                         $this->logger?->info('Serving stale cached response for "{method} {url}" because the upstream returned a server error (HTTP {status}).', [
                             'method' => $method,
-                            'url' => $url,
+                            'url' => UrlRedactor::redact($url),
                             'status' => $statusCode,
                         ]);
                         $context->passthru();
@@ -476,7 +477,7 @@ class CachingHttpClient implements HttpClientInterface, LoggerAwareInterface, Re
                 if (null !== $tagsFromResponseResolver && true !== ($options['buffer'] ?? true)) {
                     $this->logger?->warning('Ignoring the tags of "tagFromBody()" for "{method} {url}": the "extra.cache_policy" option needs the "buffer" option to be true to read the response body.', [
                         'method' => $method,
-                        'url' => $url,
+                        'url' => UrlRedactor::redact($url),
                     ]);
 
                     $tagsFromResponseResolver = null;

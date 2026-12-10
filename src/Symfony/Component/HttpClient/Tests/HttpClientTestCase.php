@@ -1148,6 +1148,28 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         $this->assertStringNotContainsString('foo:bar', json_encode([$progressInfo, $logger->logs]));
     }
 
+    public function testSensitiveQueryParametersAreNotReported()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        $logger = new TestLogger();
+
+        if ($client instanceof LoggerAwareInterface) {
+            $client->setLogger($logger);
+        }
+
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/404?token=secret');
+
+        try {
+            $response->getContent();
+            $this->fail(ClientException::class.' expected');
+        } catch (ClientException $e) {
+            $this->assertSame('HTTP/1.1 404 Not Found returned for "http://localhost:'.self::port().'/404?token=REDACTED".', $e->getMessage());
+        }
+
+        $this->assertSame('http://localhost:'.self::port().'/404?token=secret', $response->getInfo('url'));
+        $this->assertStringNotContainsString('secret', json_encode($logger->logs));
+    }
+
     public function testNoPrivateNetworkStream()
     {
         $client = $this->getHttpClient(__FUNCTION__);

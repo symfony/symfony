@@ -14,6 +14,7 @@ namespace Symfony\Bundle\FrameworkBundle\Tests\Functional;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresMethod;
 use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -242,6 +243,27 @@ class ApiAttributesTest extends AbstractWebTestCase
         $responseAssertion($responseContent);
 
         self::assertSame($expectedStatusCode, $response->getStatusCode());
+    }
+
+    public function testMapRequestPayloadWithUploadedFiles()
+    {
+        $client = self::createClient(['test_case' => 'ApiAttributesTest', 'debug' => false]);
+
+        $path = tempnam(sys_get_temp_dir(), 'php');
+        file_put_contents($path, 'Lyon');
+
+        try {
+            $client->request('POST', '/map-request-with-uploaded-files', ['title' => 'Lyon'], ['image' => new UploadedFile($path, 'lyon.txt', null, null, true), 'gallery' => [new UploadedFile($path, 'paris.txt', null, null, true)]], ['HTTP_ACCEPT' => 'application/json']);
+            self::assertSame(200, $client->getResponse()->getStatusCode());
+            self::assertSame('{"title":"Lyon","image":"lyon.txt","gallery":["paris.txt"]}', $client->getResponse()->getContent());
+
+            $client->request('POST', '/map-request-with-uploaded-files', ['title' => 'Lyon'], ['nickname' => new UploadedFile($path, 'lyon.txt', null, null, true)], ['HTTP_ACCEPT' => 'application/json']);
+            self::assertSame(422, $client->getResponse()->getStatusCode());
+            self::assertStringContainsString('"propertyPath":"nickname"', $client->getResponse()->getContent());
+            self::assertStringNotContainsString(basename($path), $client->getResponse()->getContent());
+        } finally {
+            @unlink($path);
+        }
     }
 
     public static function mapRequestPayloadProvider(): iterable
@@ -1079,6 +1101,18 @@ class WithMapRequestToNonNullableAttributeWithoutDefaultValueController
     }
 }
 
+class WithMapRequestWithUploadedFilesController
+{
+    public function __invoke(#[MapRequestPayload] RequestBodyWithUploadedFile $body): Response
+    {
+        return new JsonResponse([
+            'title' => $body->title,
+            'image' => $body->image?->getClientOriginalName(),
+            'gallery' => array_map(static fn (UploadedFile $file) => $file->getClientOriginalName(), $body->gallery),
+        ]);
+    }
+}
+
 class WithSerializeAttributeController
 {
     #[Serialize(201, ['X-Custom-Header' => 'abc'], [DateTimeNormalizer::FORMAT_KEY => 'd.m.Y H:i:s'])]
@@ -1116,6 +1150,16 @@ class RequestBody
         public readonly bool $approved,
     ) {
     }
+}
+
+class RequestBodyWithUploadedFile
+{
+    public string $title = '';
+    public ?UploadedFile $image = null;
+    /** @var list<UploadedFile> */
+    public array $gallery = [];
+    #[Assert\Length(max: 3)]
+    public mixed $nickname = null;
 }
 
 class Product

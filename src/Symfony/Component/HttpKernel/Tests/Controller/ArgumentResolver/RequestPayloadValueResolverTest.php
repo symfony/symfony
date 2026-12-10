@@ -18,12 +18,14 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
+use Symfony\Component\HttpFoundation\File\File;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Attribute\MapQueryString;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\Attribute\ValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\RequestPayloadValueResolver;
+use Symfony\Component\HttpKernel\Controller\ArgumentResolver\UploadedFileDenormalizer;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 use Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
@@ -35,7 +37,9 @@ use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\HttpKernel\Tests\Fixtures\Attribute\Buz;
 use Symfony\Component\HttpKernel\Tests\Fixtures\Controller\BasicTypesController;
 use Symfony\Component\HttpKernel\Tests\Fixtures\Controller\ControllerAttributesController;
+use Symfony\Component\PropertyInfo\Extractor\PhpStanExtractor;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
+use Symfony\Component\PropertyInfo\PropertyInfoExtractor;
 use Symfony\Component\Serializer\Encoder\CsvEncoder;
 use Symfony\Component\Serializer\Encoder\DecoderInterface;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
@@ -43,6 +47,7 @@ use Symfony\Component\Serializer\Encoder\XmlEncoder;
 use Symfony\Component\Serializer\Exception\ExtraAttributesException;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
 use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
+use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 use Symfony\Component\Serializer\Normalizer\ArrayDenormalizer;
 use Symfony\Component\Serializer\Normalizer\BackedEnumNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -1393,6 +1398,109 @@ class RequestPayloadValueResolverTest extends TestCase
         $this->assertTrue($payload->published);
     }
 
+    public function testMapRequestPayloadGivesUploadedFilesToPropertiesTypedForFiles()
+    {
+        $avatar = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-small.txt', 'avatar.txt');
+        $document = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-small.txt', 'document.txt');
+        $attachment = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-small.txt', 'attachment.txt');
+        $image1 = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-small.txt', 'image1.txt');
+        $image2 = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-big.txt', 'image2.txt');
+        $profileAvatar = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-big.txt', 'profile.txt');
+        $cover = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-big.txt', 'cover.txt');
+
+        $resolver = new RequestPayloadValueResolver(self::createSerializerWithUploadedFiles(new CamelCaseToSnakeCaseNameConverter()), $this->createStub(ValidatorInterface::class));
+
+        $argument = new ArgumentMetadata('data', RequestPayloadWithTypedUploads::class, false, false, null, false, [
+            MapRequestPayload::class => new MapRequestPayload(),
+        ]);
+        $request = Request::create('/', 'POST', ['title' => 'Lyon', 'profile' => ['name' => 'Lyon']], [], [
+            'avatar' => $avatar,
+            'document' => $document,
+            'attachment' => $attachment,
+            'images' => [$image1, $image2],
+            'profile' => ['avatar' => $profileAvatar],
+            'cover_image' => $cover,
+        ]);
+
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $event = new ControllerArgumentsEvent($kernel, static function () {}, $resolver->resolve($request, $argument), $request, HttpKernelInterface::MAIN_REQUEST);
+        $resolver->onKernelControllerArguments($event);
+
+        $payload = $event->getArguments()[0];
+        $this->assertSame('Lyon', $payload->title);
+        $this->assertSame($avatar, $payload->avatar);
+        $this->assertSame($document, $payload->document);
+        $this->assertSame($attachment, $payload->attachment);
+        $this->assertSame([$image1, $image2], $payload->images);
+        $this->assertSame('Lyon', $payload->profile->name);
+        $this->assertSame($profileAvatar, $payload->profile->avatar);
+        $this->assertSame($cover, $payload->coverImage);
+    }
+
+    public function testMapRequestPayloadDoesNotGiveUploadedFilesToPropertiesNotTypedForFiles()
+    {
+        $file = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-small.txt', 'file-small.txt');
+
+        $resolver = new RequestPayloadValueResolver(self::createSerializerWithUploadedFiles(), $this->createStub(ValidatorInterface::class));
+
+        $argument = new ArgumentMetadata('data', RequestPayloadWithLooseUploads::class, false, false, null, false, [
+            MapRequestPayload::class => new MapRequestPayload(),
+        ]);
+        $request = Request::create('/', 'POST', ['title' => 'Lyon'], [], [
+            'nickname' => $file,
+            'untyped' => $file,
+            'tags' => [$file],
+            'anything' => $file,
+        ]);
+
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $event = new ControllerArgumentsEvent($kernel, static function () {}, $resolver->resolve($request, $argument), $request, HttpKernelInterface::MAIN_REQUEST);
+        $resolver->onKernelControllerArguments($event);
+
+        $payload = $event->getArguments()[0];
+        $this->assertSame('Lyon', $payload->title);
+        foreach ([$payload->nickname, $payload->untyped, $payload->tags[0], $payload->anything] as $value) {
+            $this->assertNotInstanceOf(\SplFileInfo::class, $value);
+            $this->assertNotInstanceOf(\Stringable::class, $value);
+        }
+
+        $normalized = (new Serializer([new ObjectNormalizer()]))->normalize($payload);
+        $this->assertStringNotContainsString('file-small.txt', json_encode($normalized));
+    }
+
+    #[TestWith(['title'])]
+    #[TestWith(['label'])]
+    #[TestWith(['scan'])]
+    public function testMapRequestPayloadRefusesUploadedFilesForOtherTypes(string $field)
+    {
+        $file = new UploadedFile(self::FIXTURES_BASE_PATH.'/file-small.txt', 'file-small.txt');
+
+        $validator = (new ValidatorBuilder())->enableAttributeMapping()->getValidator();
+        $resolver = new RequestPayloadValueResolver(self::createSerializerWithUploadedFiles(), $validator);
+
+        $argument = new ArgumentMetadata('data', RequestPayloadWithLooseUploads::class, false, false, null, false, [
+            MapRequestPayload::class => new MapRequestPayload(),
+        ]);
+        $request = Request::create('/', 'POST', ['nickname' => 'Lyon'] + ('title' === $field ? [] : ['title' => 'Lyon']), [], [$field => $file]);
+
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $event = new ControllerArgumentsEvent($kernel, static function () {}, $resolver->resolve($request, $argument), $request, HttpKernelInterface::MAIN_REQUEST);
+
+        try {
+            $resolver->onKernelControllerArguments($event);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', HttpException::class));
+        } catch (HttpException $e) {
+            $this->assertSame(422, $e->getStatusCode());
+            $this->assertStringNotContainsString(self::FIXTURES_BASE_PATH, $e->getMessage());
+
+            $violations = $e->getPrevious()->getViolations();
+            $this->assertCount(1, $violations);
+            $this->assertSame($field, $violations[0]->getPropertyPath());
+            $this->assertStringContainsString('This value should be of type', $violations[0]->getMessage());
+            $this->assertStringNotContainsString(self::FIXTURES_BASE_PATH, json_encode($violations[0]->getParameters()));
+        }
+    }
+
     public function testMapRequestPayloadWithoutUploadedFileConvertsScalars()
     {
         $serializer = new Serializer([new ObjectNormalizer(null, null, null, new ReflectionExtractor())]);
@@ -1414,6 +1522,13 @@ class RequestPayloadValueResolverTest extends TestCase
         $payload = $event->getArguments()[0];
         $this->assertSame(42, $payload->skuNumber);
         $this->assertTrue($payload->published);
+    }
+
+    private static function createSerializerWithUploadedFiles(?CamelCaseToSnakeCaseNameConverter $nameConverter = null): Serializer
+    {
+        $propertyInfo = new PropertyInfoExtractor([], [new PhpStanExtractor(), new ReflectionExtractor()]);
+
+        return new Serializer([new UploadedFileDenormalizer(), new ArrayDenormalizer(), new ObjectNormalizer(null, $nameConverter, null, $propertyInfo)]);
     }
 
     public function testExpressionAsValidationGroup()
@@ -1663,6 +1778,40 @@ class RequestPayload
 class RequestPayloadWithFile extends RequestPayload
 {
     public ?UploadedFile $image = null;
+}
+
+class RequestPayloadWithTypedUploads
+{
+    public string $title = '';
+    public ?\SplFileInfo $document = null;
+    public ?File $attachment = null;
+    /** @var list<UploadedFile> */
+    public array $images = [];
+    public ?RequestPayloadProfile $profile = null;
+    public ?UploadedFile $coverImage = null;
+
+    public function __construct(
+        public ?UploadedFile $avatar = null,
+    ) {
+    }
+}
+
+class RequestPayloadProfile
+{
+    public string $name = '';
+    public ?UploadedFile $avatar = null;
+}
+
+class RequestPayloadWithLooseUploads
+{
+    public string $title = '';
+    public mixed $nickname = null;
+    public $untyped;
+    public array $tags = [];
+    public ?object $anything = null;
+    #[Assert\Length(max: 3)]
+    public mixed $label = null;
+    public ?\SplFileObject $scan = null;
 }
 
 class RequestPayloadWithFileAndScalars

@@ -332,6 +332,14 @@ class ScopingHttpClientTest extends TestCase
         $this->assertSame(['X-Foo: bar', 'Accept: */*'], $headers);
     }
 
+    public function testHeadersWithSeveralValues()
+    {
+        $client = new ScopingHttpClient(new MockHttpClient(), ['https://example\.com/' => ['headers' => ['X-Scope' => ['a', 'b']]]]);
+
+        $headers = $client->withOptions(['headers' => ['X-Foo' => ['c', 'd']]])->request('GET', 'https://example.com/', ['headers' => ['X-Bar' => ['e', 'f']]])->getRequestOptions()['headers'];
+        $this->assertSame(['X-Bar: e', 'X-Bar: f', 'X-Foo: c', 'X-Foo: d', 'X-Scope: a', 'X-Scope: b', 'Accept: */*'], $headers);
+    }
+
     public function testWithOptionsTakesPrecedenceOverTheScope()
     {
         $client = ScopingHttpClient::forBaseUri(new MockHttpClient(), 'https://safe.example/', [
@@ -377,5 +385,27 @@ class ScopingHttpClientTest extends TestCase
         $response = $client->withOptions(['base_uri' => 'https://other.example/'])->withOptions(['base_uri' => null])->request('GET', 'foo');
         $this->assertSame('https://safe.example/foo', $response->getInfo('url'));
         $this->assertContains('Authorization: Bearer scope-secret', $response->getRequestOptions()['headers']);
+    }
+
+    public function testWithOptionsQueryTakesPrecedenceOverTheDefaultScope()
+    {
+        $client = ScopingHttpClient::forBaseUri(new MockHttpClient(), 'https://safe.example/', ['query' => ['api_key' => 'scope-key', 'scope' => 'scope']]);
+
+        $this->assertSame('https://safe.example/foo?api_key=user-key&scope=scope', $client->withOptions(['query' => ['api_key' => 'user-key']])->request('GET', 'foo')->getInfo('url'));
+        $this->assertSame('https://safe.example/foo?scope=scope', $client->withOptions(['query' => ['api_key' => null]])->request('GET', 'foo')->getInfo('url'));
+        $this->assertSame('https://safe.example/foo?page=2&api_key=user-key&scope=scope', $client->withOptions(['query' => ['api_key' => 'user-key']])->withOptions(['query' => ['page' => 2]])->request('GET', 'foo')->getInfo('url'));
+        $this->assertSame('https://safe.example/foo?api_key=user-key&scope=scope', $client->withOptions(['query' => ['api_key' => 'user-key']])->withOptions(['timeout' => 1])->request('GET', 'foo')->getInfo('url'));
+        $this->assertSame('https://safe.example/foo?api_key=request-key&scope=scope', $client->withOptions(['query' => ['api_key' => 'user-key']])->request('GET', 'foo', ['query' => ['api_key' => 'request-key']])->getInfo('url'));
+        $this->assertSame('https://other.example/foo?page=2', $client->withOptions(['base_uri' => 'https://other.example/', 'query' => ['page' => 2]])->request('GET', 'foo')->getInfo('url'));
+        $this->assertSame('https://safe.example/foo?api_key=scope-key&scope=scope', $client->request('GET', 'foo')->getInfo('url'));
+    }
+
+    public function testWithOptionsQueryPairs()
+    {
+        $client = ScopingHttpClient::forBaseUri(new MockHttpClient(), 'https://safe.example/', ['query' => [['tag' => 'a'], ['tag' => 'b'], ['scope' => 'scope']]]);
+
+        $this->assertSame('https://safe.example/foo?tag=c&tag=d&scope=scope', $client->withOptions(['query' => [['tag' => 'c'], ['tag' => 'd']]])->request('GET', 'foo')->getInfo('url'));
+        $this->assertSame('https://safe.example/foo?tag=c&scope=scope&page=2', $client->withOptions(['query' => ['tag' => 'c']])->withOptions(['query' => [['page' => 2]]])->request('GET', 'foo')->getInfo('url'));
+        $this->assertSame('https://safe.example/foo?scope=scope', $client->withOptions(['query' => [['tag' => null]]])->request('GET', 'foo')->getInfo('url'));
     }
 }

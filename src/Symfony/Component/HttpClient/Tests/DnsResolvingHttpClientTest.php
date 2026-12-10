@@ -311,6 +311,14 @@ class DnsResolvingHttpClientTest extends TestCase
         $this->assertSame(200, $client->request('GET', 'http://example.com/')->getStatusCode());
     }
 
+    public function testWithOptionsKeepsTheQueryOfPreviousCalls()
+    {
+        $client = (new DnsResolvingHttpClient(new MockHttpClient(), static fn (string $host): ?string => '1.2.3.4'))->withOptions(['base_uri' => 'http://example.com/', 'query' => ['a' => 'a', 'b' => 'b']]);
+        $client = $client->withOptions(['query' => ['b' => 'c']])->withOptions(['timeout' => 5]);
+
+        $this->assertSame('http://example.com/foo?b=c&a=a', $client->request('GET', 'foo')->getInfo('url'));
+    }
+
     public function testResetIsForwardedToResolver()
     {
         $resolver = new class implements ResetInterface {

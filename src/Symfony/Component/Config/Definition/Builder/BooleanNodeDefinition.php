@@ -53,7 +53,10 @@ class BooleanNodeDefinition extends ScalarNodeDefinition
      */
     public function defaultValue(mixed $value): static
     {
-        $this->nullEquivalent = null === $value ? null : true;
+        // a value given to treatNullLike() wins over the one derived from the default
+        if (true === $this->nullEquivalent || null === $this->nullEquivalent) {
+            $this->nullEquivalent = null === $value ? null : true;
+        }
 
         return parent::defaultValue($value);
     }

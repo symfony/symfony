@@ -227,6 +227,11 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
                 return 2;
             }
 
+            private function getIdleTimeout(): ?int
+            {
+                return null;
+            }
+
             private function process(array $jobs): void
             {
                 $this->processedMessages = array_column($jobs, 0);
@@ -418,6 +423,11 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
                 return 2;
             }
 
+            private function getIdleTimeout(): ?int
+            {
+                return null;
+            }
+
             private function process(array $jobs): void
             {
                 $this->processedMessages = array_column($jobs, 0);
@@ -505,6 +515,11 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
             private function getBatchSize(): int
             {
                 return 3;
+            }
+
+            private function getIdleTimeout(): ?int
+            {
+                return null;
             }
 
             private function process(array $jobs): void
@@ -881,6 +896,11 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
                 return 2;
             }
 
+            private function getIdleTimeout(): ?int
+            {
+                return null;
+            }
+
             private function process(array $jobs): void
             {
                 foreach ($jobs as [$job, $ack]) {
@@ -929,6 +949,11 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
             private function getBatchSize(): int
             {
                 return 2;
+            }
+
+            private function getIdleTimeout(): ?int
+            {
+                return null;
             }
 
             private function process(array $jobs): void
@@ -984,6 +1009,11 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
                 return 1;
             }
 
+            private function getIdleTimeout(): ?int
+            {
+                return null;
+            }
+
             private function process(array $jobs): void
             {
                 foreach ($jobs as [$job, $ack]) {
@@ -1022,6 +1052,11 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
             private function getBatchSize(): int
             {
                 return 2;
+            }
+
+            private function getIdleTimeout(): ?int
+            {
+                return null;
             }
 
             private function process(array $jobs): void
@@ -1200,6 +1235,11 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
             private function getBatchSize(): int
             {
                 return $this->batchSize;
+            }
+
+            private function getIdleTimeout(): ?int
+            {
+                return null;
             }
 
             private function process(array $jobs): void

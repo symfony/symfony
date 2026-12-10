@@ -58,3 +58,7 @@ void_return_type_controller:
     path: /void-return-type-controller.{_format}
     controller: Symfony\Bundle\FrameworkBundle\Tests\Functional\WithVoidReturnTypeController
     methods: [GET]
+
+map_request_with_uploaded_files:
+    path: /map-request-with-uploaded-files
+    controller: Symfony\Bundle\FrameworkBundle\Tests\Functional\WithMapRequestWithUploadedFilesController

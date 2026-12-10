@@ -3066,6 +3066,14 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame('', $response->getContent(false));
     }
 
+    public function testWithOptionsKeepsTheQueryOfPreviousCalls()
+    {
+        $client = (new CachingHttpClient(new MockHttpClient(), $this->cacheAdapter))->withOptions(['base_uri' => 'http://example.com/', 'query' => ['a' => 'a', 'b' => 'b']]);
+        $client = $client->withOptions(['query' => ['b' => 'c']])->withOptions(['timeout' => 5]);
+
+        $this->assertSame('http://example.com/foo?b=c&a=a', $client->request('GET', 'foo')->getInfo('url'));
+    }
+
     #[DataProvider('provideClearedCredentials')]
     public function testClearedCredentialsAreNotAddedBackByTheDecoratedClient(array $defaultOptions, array $options)
     {

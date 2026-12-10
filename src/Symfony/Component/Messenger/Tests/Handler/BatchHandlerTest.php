@@ -125,6 +125,11 @@ class BatchHandlerTestHandler implements BatchHandlerInterface
         return $this->batchSize;
     }
 
+    private function getIdleTimeout(): ?int
+    {
+        return null;
+    }
+
     private function process(array $jobs): void
     {
         foreach ($jobs as $i => [, $ack]) {

@@ -355,6 +355,18 @@ class ArrayNodeDefinitionTest extends TestCase
         $node->getNode();
     }
 
+    public function testTreatNullLikeIsNotOverriddenByTheDefault()
+    {
+        $this->assertSame(['bar'], (new ArrayNodeDefinition('root'))->treatNullLike(['bar'])->defaultValue(['baz'])->scalarPrototype()->end()->getNode()->normalize(null));
+        $this->assertSame(['bar'], (new ArrayNodeDefinition('root'))->treatNullLike(['bar'])->defaultNull()->scalarPrototype()->end()->getNode()->normalize(null));
+        $this->assertSame(['bar'], (new ArrayNodeDefinition('root'))->defaultNull()->treatNullLike(['bar'])->scalarPrototype()->end()->getNode()->normalize(null));
+    }
+
+    public function testNullIsNormalizedToAnEmptyArrayWhenTheDefaultIsChangedFromNull()
+    {
+        $this->assertSame([], (new ArrayNodeDefinition('root'))->defaultNull()->defaultValue(['baz'])->scalarPrototype()->end()->getNode()->normalize(null));
+    }
+
     public function testPrototypeEnum()
     {
         $node = new ArrayNodeDefinition('root');

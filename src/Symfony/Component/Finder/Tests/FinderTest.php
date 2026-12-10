@@ -197,6 +197,18 @@ class FinderTest extends Iterator\RealIteratorTestCase
         ]), $finder->in(self::$tmpDir)->getIterator());
     }
 
+    public function testDepthWithExcludedLevels()
+    {
+        $finder = Finder::create()->files()->in(__DIR__.'/Fixtures/A')->depth('!= 1');
+        $this->assertIterator(self::toAbsoluteFixtures(['A/a.dat', 'A/B/C/abc.dat']), $finder->getIterator());
+
+        $finder->depth('!= 0');
+        $this->assertIterator(self::toAbsoluteFixtures(['A/B/C/abc.dat']), $finder->getIterator());
+
+        $finder->depth('<= 1');
+        $this->assertIterator([], $finder->getIterator());
+    }
+
     public function testName()
     {
         $finder = $this->buildFinder();

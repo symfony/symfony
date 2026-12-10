@@ -80,7 +80,9 @@ class ProgressIndicator
     {
         $this->message = $message;
 
-        $this->display();
+        if ($this->started) {
+            $this->display();
+        }
     }
 
     /**

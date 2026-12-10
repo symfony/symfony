@@ -96,6 +96,34 @@ class RawMessageTest extends TestCase
         $this->assertIsClosedResource($handle);
     }
 
+    public function testDestructingACloneKeepsTheResourceOfTheOriginal()
+    {
+        $handle = fopen('php://memory', 'r+');
+        fwrite($handle, "Subject: raw\r\n\r\nbody\r\n");
+
+        $message = new RawMessage($handle);
+        $clone = clone $message;
+        $this->assertSame("Subject: raw\r\n\r\nbody\r\n", implode('', iterator_to_array($clone->toIterable(), false)));
+        unset($clone);
+
+        $this->assertSame("Subject: raw\r\n\r\nbody\r\n", implode('', iterator_to_array($message->toIterable(), false)));
+        $this->assertSame("Subject: raw\r\n\r\nbody\r\n", $message->toString());
+    }
+
+    public function testDestructingACloneKeepsTheStreamOfAConsumedGenerator()
+    {
+        $message = new RawMessage((static function () {
+            yield 'some ';
+            yield 'string';
+        })());
+        $this->assertSame('some string', implode('', iterator_to_array($message->toIterable(), false)));
+
+        $clone = clone $message;
+        unset($clone);
+
+        $this->assertSame('some string', $message->toString());
+    }
+
     public static function provideMessages(): array
     {
         return [

@@ -29,3 +29,7 @@ serialize_controller_result:
 serialize_controller_result_with_format:
     path: /serialize-controller-result.{_format}
     controller: Symfony\Bundle\FrameworkBundle\Tests\Functional\WithSerializeAttributeController
+
+map_request_with_uploaded_files:
+    path: /map-request-with-uploaded-files
+    controller: Symfony\Bundle\FrameworkBundle\Tests\Functional\WithMapRequestWithUploadedFilesController

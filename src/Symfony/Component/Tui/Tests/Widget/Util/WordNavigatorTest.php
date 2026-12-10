@@ -45,6 +45,8 @@ final class WordNavigatorTest extends TestCase
         yield 'CJK: keeps kanji and kana together' => ['食べる', 9, 0];
         yield 'ideographic space' => ["a\u{3000}b", 5, 4];
         yield 'ideographic space then word' => ["a\u{3000}b", 4, 0];
+        yield 'tab between words' => ["foo\tbar", 7, 4];
+        yield 'every ASCII punctuation character' => ['a!"#$%&\'()*+,-./:;<=>?@[\\]^`{|}~', 32, 1];
     }
 
     #[DataProvider('skipWordBackwardProvider')]
@@ -77,6 +79,8 @@ final class WordNavigatorTest extends TestCase
         yield 'CJK: stops where the script changes' => ['hello你好，world世界', 0, 5];
         yield 'CJK: skips CJK word before punctuation' => ['hello你好，world世界', 5, 11];
         yield 'ideographic space' => ["a\u{3000}b", 0, 1];
+        yield 'tab between words' => ["foo\tbar", 0, 3];
+        yield 'every ASCII punctuation character' => ['!"#$%&\'()*+,-./:;<=>?@[\\]^`{|}~a', 0, 31];
     }
 
     #[DataProvider('skipWordForwardProvider')]

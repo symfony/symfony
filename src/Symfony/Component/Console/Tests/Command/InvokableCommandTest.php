@@ -17,6 +17,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\Ask;
+use Symfony\Component\Console\Attribute\Interact;
 use Symfony\Component\Console\Attribute\MapInput;
 use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
@@ -411,6 +412,31 @@ class InvokableCommandTest extends TestCase
         self::assertSame(IntEnum::Two, $invokable->received);
         $display = preg_replace('/\s+/', ' ', $tester->getDisplay());
         self::assertStringContainsString('The value "abc" is not valid for the "enum" argument. Supported values are "1", "2".', $display);
+    }
+
+    #[DataProvider('provideCodeWithoutObject')]
+    public function testAskWhenCodeHasNoObject(callable $code)
+    {
+        $command = new Command('foo');
+        $command->setCode($code);
+
+        $tester = new CommandTester($command);
+        $tester->setInputs(['Alice']);
+        $tester->execute([], ['interactive' => true]);
+
+        self::assertStringEndsWith('Hello Alice', $tester->getDisplay());
+    }
+
+    public static function provideCodeWithoutObject(): iterable
+    {
+        yield 'static closure' => [static function (OutputInterface $output, #[Argument] #[Ask('What is your name?')] string $name): int {
+            $output->write('Hello '.$name);
+
+            return Command::SUCCESS;
+        }];
+        yield 'function' => [__NAMESPACE__.'\askName'];
+        yield 'static method' => [[StaticAskWithInteractCommand::class, 'execute']];
+        yield 'static closure declared in a class' => [StaticAskWithInteractCommand::getStaticClosure()];
     }
 
     public function testNumericUnionOptionIsConvertedOrRejected()
@@ -812,4 +838,32 @@ final class IntEnumAskInputDto
     #[Argument]
     #[Ask('Pick a value')]
     public IntEnum $enum;
+}
+
+final class StaticAskWithInteractCommand
+{
+    public static function execute(OutputInterface $output, #[Argument] #[Ask('What is your name?')] string $name): int
+    {
+        $output->write('Hello '.$name);
+
+        return Command::SUCCESS;
+    }
+
+    public static function getStaticClosure(): \Closure
+    {
+        return static fn (OutputInterface $output, #[Argument] #[Ask('What is your name?')] string $name): int => self::execute($output, $name);
+    }
+
+    #[Interact]
+    public function interact(InputInterface $input): void
+    {
+        $input->setArgument('name', 'Bob');
+    }
+}
+
+function askName(OutputInterface $output, #[Argument] #[Ask('What is your name?')] string $name): int
+{
+    $output->write('Hello '.$name);
+
+    return Command::SUCCESS;
 }

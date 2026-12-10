@@ -88,12 +88,11 @@ class PropertyPath implements \IteratorAggregate, PropertyPathInterface
 
         $this->pathAsString = $propertyPath;
         $position = 0;
-        $remaining = $propertyPath;
 
         // first element is evaluated differently - no leading dot for properties
-        $pattern = '/^(([^\.\[]++)|\[([^\]]++)\])(.*)/';
+        $pattern = '/\G(([^\.\[]++)|\[([^\]]++)\])/';
 
-        while (preg_match($pattern, $remaining, $matches)) {
+        while (preg_match($pattern, $propertyPath, $matches, 0, $position)) {
             if ('' !== $matches[2]) {
                 $element = $matches[2];
                 $this->isIndex[] = false;
@@ -105,12 +104,11 @@ class PropertyPath implements \IteratorAggregate, PropertyPathInterface
             $this->elements[] = $element;
 
             $position += \strlen($matches[1]);
-            $remaining = $matches[4];
-            $pattern = '/^(\.([^\.|\[]++)|\[([^\]]++)\])(.*)/';
+            $pattern = '/\G(\.([^\.|\[]++)|\[([^\]]++)\])/';
         }
 
-        if ('' !== $remaining) {
-            throw new InvalidPropertyPathException(sprintf('Could not parse property path "%s". Unexpected token "%s" at position %d.', $propertyPath, $remaining[0], $position));
+        if (isset($propertyPath[$position])) {
+            throw new InvalidPropertyPathException(sprintf('Could not parse property path "%s". Unexpected token "%s" at position %d.', $propertyPath, $propertyPath[$position], $position));
         }
 
         $this->length = \count($this->elements);

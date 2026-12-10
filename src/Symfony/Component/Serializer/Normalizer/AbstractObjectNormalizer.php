@@ -33,6 +33,7 @@ use Symfony\Component\Serializer\Exception\UnsupportedException;
 use Symfony\Component\Serializer\Mapping\AttributeMetadata;
 use Symfony\Component\Serializer\Mapping\AttributeMetadataInterface;
 use Symfony\Component\Serializer\Mapping\ClassDiscriminatorFromClassMetadata;
+use Symfony\Component\Serializer\Mapping\ClassDiscriminatorMapping;
 use Symfony\Component\Serializer\Mapping\ClassDiscriminatorResolverInterface;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
 use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
@@ -239,6 +240,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
 
         $groups = null !== $attributesMetadata ? $this->getGroups($context) : [];
 
+        $externalTypes = [];
         foreach ($stack as $attribute => $attributeValue) {
             // with max depth, the contexts of the first loop miss the depth counters of the attributes that follow them
             $attributeContext = $maxDepthEnabled ? $this->getAttributeNormalizationContext($data, $attribute, $context) : $attributeContexts[$attribute];
@@ -252,8 +254,48 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             }
 
             $childContext = $this->createChildContext($attributeContext, $attribute, $format);
+            $externalName = $this->getExternalDiscriminatorName($childContext);
+            unset($childContext[self::EXTERNAL_DISCRIMINATOR]);
+            $normalizedValue = $this->serializer->normalize($attributeValue, $format, $childContext);
 
-            $this->updateData($normalizedData, $attribute, $this->serializer->normalize($attributeValue, $format, $childContext), $class, $format, $context, $attributeContext, $attributesMetadata, $groups);
+            if (null !== $externalName) {
+                $externalKey = $this->nameConverter?->normalize($externalName, $class, $format, $context) ?? $externalName;
+                $attributeType = $this->getType($class, $attribute);
+                $mapping = null !== $attributeType ? $this->getExternalDiscriminatorTypeAndMapping($attributeType, $attribute)[1] : null;
+                if (null === $mapping && \is_object($attributeValue) && !$attributeValue instanceof \Traversable) {
+                    $mapping = $this->classDiscriminatorResolver?->getMappingForMappedObject($attributeValue);
+                }
+
+                if (null !== $attributeValue && (null === $mapping || (!\is_object($attributeValue) && !\is_array($attributeValue)))) {
+                    throw new InvalidArgumentException(\sprintf('The "%s" attribute requires a discriminator mapping when using "%s".', $attribute, self::EXTERNAL_DISCRIMINATOR));
+                }
+
+                if (null !== $attributeValue && null !== $mapping && \is_array($normalizedValue)) {
+                    $collection = is_iterable($attributeValue);
+                    $typeProperty = $mapping->getTypeProperty();
+                    $keys = [];
+                    foreach ($mapping->getTypesMapping() as $type => $mappedClass) {
+                        $payloadClass = $collection ? $mappedClass : ($this->objectClassResolver)($attributeValue);
+                        $key = $this->nameConverter?->normalize($typeProperty, $payloadClass, $format, $childContext) ?? $typeProperty;
+                        $keys[$key][$type] = true;
+                    }
+
+                    if ($collection) {
+                        foreach ($normalizedValue as &$item) {
+                            $this->moveExternalDiscriminator($item, $keys, $externalKey, $externalTypes, $childContext);
+                        }
+                        unset($item);
+                    } else {
+                        $this->moveExternalDiscriminator($normalizedValue, $keys, $externalKey, $externalTypes, $childContext);
+                    }
+                }
+            }
+
+            $this->updateData($normalizedData, $attribute, $normalizedValue, $class, $format, $context, $attributeContext, $attributesMetadata, $groups);
+        }
+
+        if ($externalTypes) {
+            $normalizedData = array_replace($normalizedData, $externalTypes);
         }
 
         $preserveEmptyObjects = $context[self::PRESERVE_EMPTY_OBJECTS] ?? $this->defaultContext[self::PRESERVE_EMPTY_OBJECTS] ?? false;
@@ -419,7 +461,21 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         $normalizedData = $this->prepareForDenormalization($data);
         $extraAttributes = [];
 
+        if (isset($context['_external_discriminator']) && $type !== ($context['_external_discriminator']['class'] ?? null)) {
+            unset($context['_external_discriminator']);
+        }
+
         $mappedClass = $this->getMappedClass($normalizedData, $type, $format, $context);
+        $external = $context['_external_discriminator'] ?? null;
+        if (($external['present'] ?? false)
+            && (\is_string($external['value']) || $external['value'] instanceof \Stringable)
+            && null !== ($typeProperty = $this->classDiscriminatorResolver?->getMappingForClass($type)?->getTypeProperty())
+            && null !== $this->getDeclaredAttribute($mappedClass, $typeProperty)
+        ) {
+            $typeKey = $this->nameConverter?->normalize($typeProperty, $mappedClass, $format, $context) ?? $typeProperty;
+            $normalizedData[$typeKey] = (string) $external['value'];
+        }
+        unset($context['_external_discriminator']);
 
         // the parent normalizer passes the generic type of this object so that its template types can be resolved
         $templateTypes = $this->getTemplateTypes($mappedClass, $context['generic_type'] ?? null);
@@ -541,11 +597,13 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             }
 
             $declaredAttribute = $this->getAttributeForMetadata($resolvedClass, $attribute, $context);
-            $attributeContext = $this->getAttributeDenormalizationContext($resolvedClass, $declaredAttribute, $context);
+            $attributeContext = $this->withExternalDiscriminator($this->getAttributeDenormalizationContext($resolvedClass, $declaredAttribute, $context), $originalNormalizedData, $resolvedClass, $format, $context);
             // errors report the key as it was sent
             $attributeContext['deserialization_path'] = ($context['deserialization_path'] ?? false) ? $context['deserialization_path'].'.'.$attribute : $attribute;
-
             $type = $this->getType($resolvedClass, $attribute);
+            if (isset($attributeContext['_external_discriminator']) && null === $type) {
+                throw new InvalidArgumentException(\sprintf('The "%s" attribute requires a discriminator mapping when using "%s".', $attribute, self::EXTERNAL_DISCRIMINATOR));
+            }
 
             // normalizers without a type extractor may resolve types themselves and use the current value;
             // ObjectNormalizer doesn't use it untyped, and reading it could call any method named after the attribute
@@ -602,6 +660,35 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         }
 
         if ($extraAttributes) {
+            $externalKeys = [];
+            $groups = $this->getGroups($context);
+            foreach ($this->classMetadataFactory?->getMetadataFor($resolvedClass)->getAttributesMetadata() ?? [] as $attribute => $metadata) {
+                if (!isset(($metadata->getDenormalizationContextForGroups($groups) + $context)[self::EXTERNAL_DISCRIMINATOR])) {
+                    continue;
+                }
+
+                $attributeKey = $this->nameConverter?->normalize($attribute, $resolvedClass, $format, $context) ?? $attribute;
+                if (!\array_key_exists($attributeKey, $originalNormalizedData)
+                    || (false !== $allowedAttributes && !\in_array($attribute, $allowedAttributes, true))
+                    || !$this->isAllowedAttribute($resolvedClass, $attribute, $format, $context)
+                ) {
+                    continue;
+                }
+
+                $attributeContext = $this->getAttributeDenormalizationContext($resolvedClass, $attribute, $context);
+                if (null !== $name = $this->getExternalDiscriminatorName($attributeContext)) {
+                    $key = $this->nameConverter?->normalize($name, $resolvedClass, $format, $context) ?? $name;
+                    if (\array_key_exists($key, $originalNormalizedData)) {
+                        $externalKeys[] = $name;
+                        $externalKeys[] = $key;
+                    }
+                }
+            }
+
+            $extraAttributes = array_diff($extraAttributes, $externalKeys);
+        }
+
+        if ($extraAttributes) {
             $extraAttributeException = new ExtraAttributesException(array_map(static fn (string $extraAttribute) => PropertyPath::append($context['deserialization_path'] ?? '', $extraAttribute), $extraAttributes));
             if (!isset($context['extra_attributes_exceptions'])) {
                 throw $extraAttributeException;
@@ -628,6 +715,10 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
     private function validateAndDenormalize(Type $type, string $currentClass, string $attribute, mixed $data, ?string $format, array $context): mixed
     {
         $expectedTypes = [];
+
+        if (isset($context['_external_discriminator'])) {
+            [$context['_external_discriminator']['class']] = $this->getExternalDiscriminatorTypeAndMapping($type, $attribute);
+        }
 
         while ($type instanceof TemplateType) {
             $type = $type->getWrappedType();
@@ -1580,6 +1671,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         unset($context['extra_attributes_exceptions']); // grows with every collected error
         unset($context['debug_trace_id']); // unique per call when the serializer is traced
         unset($context['deserialization_path']); // differs for each item of a collection
+        unset($context['_external_discriminator']);
 
         try {
             return hash('xxh128', $format.serialize([
@@ -1629,6 +1721,47 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         return $data;
     }
 
+    private function moveExternalDiscriminator(mixed &$data, array $keys, string $externalKey, array &$externalTypes, array $context): void
+    {
+        if (!\is_array($data)) {
+            return;
+        }
+
+        foreach ($keys as $key => $types) {
+            if (!\is_string($type = $data[$key] ?? null) || !isset($types[$type])) {
+                continue;
+            }
+
+            if (isset($externalTypes[$externalKey]) && $externalTypes[$externalKey] !== $type) {
+                throw new InvalidArgumentException(\sprintf('The external discriminator "%s" cannot represent both "%s" and "%s".', $externalKey, $externalTypes[$externalKey], $type));
+            }
+
+            $externalTypes[$externalKey] = $type;
+            unset($data[$key]);
+            if (!$data && ($context[self::PRESERVE_EMPTY_OBJECTS] ?? $this->defaultContext[self::PRESERVE_EMPTY_OBJECTS] ?? false)) {
+                $data = new \ArrayObject();
+            }
+
+            return;
+        }
+    }
+
+    /**
+     * @return array{class-string, ClassDiscriminatorMapping}
+     */
+    private function getExternalDiscriminatorTypeAndMapping(Type $type, string $attribute): array
+    {
+        while ($type instanceof WrappingTypeInterface) {
+            $type = $type instanceof CollectionType ? $type->getCollectionValueType() : $type->getWrappedType();
+        }
+
+        if ($type instanceof ObjectType && null !== $mapping = $this->classDiscriminatorResolver?->getMappingForClass($type->getClassName())) {
+            return [$type->getClassName(), $mapping];
+        }
+
+        throw new InvalidArgumentException(\sprintf('The "%s" attribute requires a discriminator mapping when using "%s".', $attribute, self::EXTERNAL_DISCRIMINATOR));
+    }
+
     /**
      * @return class-string
      */
@@ -1650,19 +1783,34 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             return $class;
         }
 
-        $typeKey = $this->nameConverter?->normalize($mapping->getTypeProperty(), $class, $format, $context) ?? $mapping->getTypeProperty();
+        $typeProperty = $mapping->getTypeProperty();
+        $typeKey = $this->nameConverter?->normalize($typeProperty, $class, $format, $context) ?? $typeProperty;
+        $external = $context['_external_discriminator'] ?? null;
 
         // In 9.0, remove the fallback to the raw type property: denormalize() deprecates that key when the name converter renames it
-        if (null === $type = $data[$typeKey] ?? $data[$mapping->getTypeProperty()] ?? $mapping->getDefaultType()) {
-            throw NotNormalizableValueException::createForUnexpectedDataType(\sprintf('Type property "%s" not found for the abstract object "%s".', $mapping->getTypeProperty(), $class), null, ['string'], isset($context['deserialization_path']) ? $context['deserialization_path'].'.'.$mapping->getTypeProperty() : $mapping->getTypeProperty(), false);
+        $type = ($external['present'] ?? false) ? $external['value'] : ($data[$typeKey] ?? $data[$typeProperty] ?? $mapping->getDefaultType());
+        $useExternalPath = null !== $external && ($external['present'] || null === $type);
+        if ($useExternalPath) {
+            $typeKey = $external['key'];
+            $path = $external['path'];
+        } else {
+            $path = isset($context['deserialization_path']) ? $context['deserialization_path'].'.'.$typeProperty : $typeProperty;
+            $typeKey = $typeProperty;
+        }
+
+        if (null === $type) {
+            throw NotNormalizableValueException::createForUnexpectedDataType(\sprintf('Type property "%s" not found for the abstract object "%s".', $typeKey, $class), null, ['string'], $path, false);
         }
 
         if (!\is_string($type) && (!\is_object($type) || !method_exists($type, '__toString'))) {
-            throw NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The type property "%s" for the abstract object "%s" must be a string or a stringable object.', $mapping->getTypeProperty(), $class), $type, ['string'], isset($context['deserialization_path']) ? $context['deserialization_path'].'.'.$mapping->getTypeProperty() : $mapping->getTypeProperty(), false);
+            throw NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The type property "%s" for the abstract object "%s" must be a string or a stringable object.', $typeKey, $class), $type, ['string'], $path, false);
         }
 
         if (null === $mappedClass = $mapping->getClassForType($type)) {
-            throw NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The type "%s" is not a valid value.', $type), $type, ['string'], isset($context['deserialization_path']) ? $context['deserialization_path'].'.'.$mapping->getTypeProperty() : $mapping->getTypeProperty(), true);
+            $message = $useExternalPath
+                ? \sprintf('The type "%s" is not a valid value for the external discriminator "%s".', $type, $typeKey)
+                : \sprintf('The type "%s" is not a valid value.', $type);
+            throw NotNormalizableValueException::createForUnexpectedDataType($message, $type, ['string'], $path, true);
         }
 
         return $mappedClass;

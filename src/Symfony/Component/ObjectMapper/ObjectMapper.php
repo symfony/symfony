@@ -205,7 +205,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 $mappedProperties[$propertyName] = true;
             }
 
-            if (!$mappings && $targetRefl->hasProperty($propertyName)) {
+            if (!$mappings && $this->getPropertyFromHierarchy($targetRefl, $propertyName)) {
                 if (!$this->isReadable($source, $propertyName)) {
                     continue;
                 }

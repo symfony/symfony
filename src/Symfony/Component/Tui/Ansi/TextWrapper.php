@@ -50,13 +50,14 @@ final class TextWrapper
             return [['text' => $line, 'start_index' => 0, 'end_index' => \strlen($line)]];
         }
 
-        $lineWidth = AnsiUtils::visibleWidth($line);
+        $isAscii = !preg_match('/[^\x20-\x7E]/', $line);
+        $lineWidth = $isAscii ? \strlen($line) : AnsiUtils::visibleWidth($line);
         if ($lineWidth <= $width) {
             return [['text' => $line, 'start_index' => 0, 'end_index' => \strlen($line)]];
         }
 
         $chunks = [];
-        if (false === $graphemes = grapheme_str_split($line)) {
+        if (false === $graphemes = ($isAscii ? $line : grapheme_str_split($line))) {
             return [['text' => $line, 'start_index' => 0, 'end_index' => \strlen($line)]];
         }
 
@@ -69,13 +70,13 @@ final class TextWrapper
         $wrapOppWidth = 0;
 
         $byteOffset = 0;
-        $count = \count($graphemes);
-        $hasCjk = preg_match(self::CJK_PATTERN, $line);
+        $count = $isAscii ? \strlen($line) : \count($graphemes);
+        $hasCjk = !$isAscii && preg_match(self::CJK_PATTERN, $line);
 
         for ($i = 0; $i < $count; ++$i) {
             $grapheme = $graphemes[$i];
             $graphemeBytes = \strlen($grapheme);
-            $gWidth = AnsiUtils::visibleWidth($grapheme);
+            $gWidth = $isAscii ? 1 : AnsiUtils::visibleWidth($grapheme);
             $isWs = ' ' === $grapheme || "\t" === $grapheme;
 
             // Overflow: current grapheme would exceed the width limit.
@@ -352,10 +353,7 @@ final class TextWrapper
             if (!$needsUnicodeWidth && $char >= '!' && $char <= '~') {
                 // Non-whitespace printable ASCII: scan ahead for a run
                 $runStart = $i;
-                ++$i;
-                while ($i < $len && $text[$i] >= '!' && $text[$i] <= '~') {
-                    ++$i;
-                }
+                $i += strspn($text, '!"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~', $i);
                 $run = substr($text, $runStart, $i - $runStart);
                 $current .= $run;
                 $currentWidth += $i - $runStart;

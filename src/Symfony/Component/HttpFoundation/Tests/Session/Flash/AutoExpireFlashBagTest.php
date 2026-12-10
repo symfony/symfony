@@ -143,7 +143,15 @@ class AutoExpireFlashBagTest extends TestCase
 
     public function testClear()
     {
-        $this->assertEquals(['notice' => ['A previous flash message']], $this->bag->clear());
+        $this->bag->add('notice', 'A new flash message');
+        $this->bag->add('success', 'Another new flash message');
+
+        $this->assertSame(['notice' => ['A previous flash message']], $this->bag->clear());
+        $this->assertSame([], $this->bag->peekAll());
+
+        $this->bag->initialize($this->array);
+
+        $this->assertSame([], $this->bag->peekAll());
     }
 
     public function testDoNotRemoveTheNewFlashesWhenDisplayingTheExistingOnes()

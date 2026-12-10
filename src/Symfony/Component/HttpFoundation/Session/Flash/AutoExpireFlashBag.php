@@ -116,6 +116,8 @@ class AutoExpireFlashBag implements FlashBagInterface
 
     public function clear(): mixed
     {
+        $this->flashes['new'] = [];
+
         return $this->all();
     }
 }

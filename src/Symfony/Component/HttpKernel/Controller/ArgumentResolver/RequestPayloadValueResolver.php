@@ -229,7 +229,7 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
     private function mapRequestPayload(Request $request, ArgumentMetadata $argument, MapRequestPayload $attribute): object|array|null
     {
         if ('' === $data = $request->request->all() ?: $request->getContent()) {
-            if ($attribute->mapWhenEmpty) {
+            if ($attribute->mapWhenEmpty || $request->files->count()) {
                 $data = [];
             } elseif ($argument->isNullable() || $argument->hasDefaultValue()) {
                 return null;

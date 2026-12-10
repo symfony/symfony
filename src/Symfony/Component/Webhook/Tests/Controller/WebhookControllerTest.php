@@ -13,6 +13,7 @@ namespace Symfony\Component\Webhook\Tests\Controller;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\Envelope;
@@ -22,6 +23,10 @@ use Symfony\Component\RemoteEvent\Messenger\ConsumeRemoteEventMessage;
 use Symfony\Component\RemoteEvent\RemoteEvent;
 use Symfony\Component\Webhook\Client\RequestParserInterface;
 use Symfony\Component\Webhook\Controller\WebhookController;
+use Symfony\Component\Webhook\Event\WebhookReceivedEvent;
+use Symfony\Component\Webhook\Event\WebhookRejectedEvent;
+use Symfony\Component\Webhook\Exception\RejectWebhookException;
+use Symfony\Component\Webhook\Messenger\WebhookDeliveryStamp;
 
 class WebhookControllerTest extends TestCase
 {
@@ -149,5 +154,122 @@ class WebhookControllerTest extends TestCase
         $this->assertInstanceOf(ConsumeRemoteEventMessage::class, $bus->messages[1]);
         $this->assertSame('foo', $bus->messages[1]->getType());
         $this->assertEquals($event2, $bus->messages[1]->getEvent());
+    }
+
+    public function testRejectedEventIsDispatchedWhenParserReturnsNoEvent()
+    {
+        $request = new Request();
+        $parser = $this->createStub(RequestParserInterface::class);
+        $parser->method('parse')->willReturn(null);
+        $parser->method('createRejectedResponse')->willReturn(new Response('', 406));
+
+        $dispatcher = new EventDispatcher();
+        $rejected = [];
+        $dispatcher->addListener(WebhookRejectedEvent::class, static function (WebhookRejectedEvent $event) use (&$rejected) {
+            $rejected[] = $event;
+        });
+        $dispatcher->addListener(WebhookReceivedEvent::class, fn () => $this->fail('No received event expected.'));
+
+        $controller = new WebhookController(['foo' => ['parser' => $parser, 'secret' => '1234']], new MessageBus(), $dispatcher);
+
+        $this->assertSame(406, $controller->handle('foo', $request)->getStatusCode());
+        $this->assertCount(1, $rejected);
+        $this->assertSame('foo', $rejected[0]->getType());
+        $this->assertSame($request, $rejected[0]->getRequest());
+        $this->assertSame('Unable to parse the webhook payload.', $rejected[0]->getReason());
+        $this->assertNull($rejected[0]->getException());
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $rejected[0]->getDeliveryId());
+    }
+
+    public function testRejectedEventIsDispatchedWhenParserThrows()
+    {
+        $request = new Request();
+        $exception = new RejectWebhookException(401, 'Invalid signature.');
+        $parser = $this->createStub(RequestParserInterface::class);
+        $parser->method('parse')->willThrowException($exception);
+
+        $dispatcher = new EventDispatcher();
+        $rejected = [];
+        $dispatcher->addListener(WebhookRejectedEvent::class, static function (WebhookRejectedEvent $event) use (&$rejected) {
+            $rejected[] = $event;
+        });
+
+        $controller = new WebhookController(['foo' => ['parser' => $parser, 'secret' => '1234']], new MessageBus(), $dispatcher);
+
+        try {
+            $controller->handle('foo', $request);
+            $this->fail('The exception thrown by the parser must be rethrown.');
+        } catch (RejectWebhookException $e) {
+            $this->assertSame($exception, $e);
+        }
+
+        $this->assertCount(1, $rejected);
+        $this->assertSame('foo', $rejected[0]->getType());
+        $this->assertSame($request, $rejected[0]->getRequest());
+        $this->assertSame('Invalid signature.', $rejected[0]->getReason());
+        $this->assertSame($exception, $rejected[0]->getException());
+    }
+
+    public function testReceivedEventIsDispatchedAndMessagesAreStamped()
+    {
+        $request = new Request();
+        $event1 = new RemoteEvent('name1', 'id1', ['payload1']);
+        $event2 = new RemoteEvent('name2', 'id2', ['payload2']);
+        $parser = $this->createStub(RequestParserInterface::class);
+        $parser->method('parse')->willReturn(['a' => $event1, 'b' => $event2]);
+        $parser->method('createSuccessfulResponse')->willReturn(new Response('', 202));
+        $bus = new class implements MessageBusInterface {
+            /** @var list<Envelope> */
+            public array $envelopes = [];
+
+            public function dispatch(object $message, array $stamps = []): Envelope
+            {
+                return $this->envelopes[] = new Envelope($message, $stamps);
+            }
+        };
+
+        $dispatcher = new EventDispatcher();
+        $received = [];
+        $dispatcher->addListener(WebhookReceivedEvent::class, static function (WebhookReceivedEvent $event) use (&$received) {
+            $received[] = $event;
+        });
+        $dispatcher->addListener(WebhookRejectedEvent::class, fn () => $this->fail('No rejected event expected.'));
+
+        $controller = new WebhookController(['foo' => ['parser' => $parser, 'secret' => '1234']], $bus, $dispatcher);
+
+        $this->assertSame(202, $controller->handle('foo', $request)->getStatusCode());
+
+        $this->assertCount(1, $received);
+        $this->assertSame('foo', $received[0]->getType());
+        $this->assertSame($request, $received[0]->getRequest());
+        $this->assertSame([$event1, $event2], $received[0]->getRemoteEvents());
+
+        $this->assertCount(2, $bus->envelopes);
+        foreach ($bus->envelopes as $envelope) {
+            $stamp = $envelope->last(WebhookDeliveryStamp::class);
+            $this->assertInstanceOf(WebhookDeliveryStamp::class, $stamp);
+            $this->assertSame('foo', $stamp->getType());
+            $this->assertSame($received[0]->getDeliveryId(), $stamp->getDeliveryId());
+        }
+    }
+
+    public function testEachDeliveryGetsItsOwnId()
+    {
+        $parser = $this->createStub(RequestParserInterface::class);
+        $parser->method('parse')->willReturn(new RemoteEvent('name', 'id', []));
+        $parser->method('createSuccessfulResponse')->willReturn(new Response('', 202));
+
+        $dispatcher = new EventDispatcher();
+        $ids = [];
+        $dispatcher->addListener(WebhookReceivedEvent::class, static function (WebhookReceivedEvent $event) use (&$ids) {
+            $ids[] = $event->getDeliveryId();
+        });
+
+        $controller = new WebhookController(['foo' => ['parser' => $parser, 'secret' => '1234']], new MessageBus(), $dispatcher);
+        $controller->handle('foo', new Request());
+        $controller->handle('foo', new Request());
+
+        $this->assertCount(2, $ids);
+        $this->assertNotSame($ids[0], $ids[1]);
     }
 }

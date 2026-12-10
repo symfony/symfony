@@ -11,11 +11,16 @@
 
 namespace Symfony\Component\Webhook\Controller;
 
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\RemoteEvent\Messenger\ConsumeRemoteEventMessage;
 use Symfony\Component\Webhook\Client\RequestParserInterface;
+use Symfony\Component\Webhook\Event\WebhookReceivedEvent;
+use Symfony\Component\Webhook\Event\WebhookRejectedEvent;
+use Symfony\Component\Webhook\Exception\RejectWebhookException;
+use Symfony\Component\Webhook\Messenger\WebhookDeliveryStamp;
 
 /**
  * Receives webhooks from a variety of third-party providers.
@@ -30,6 +35,7 @@ final class WebhookController
         /** @var array<string, array{parser: RequestParserInterface, secret: string}> $parsers */
         private readonly array $parsers,
         private readonly MessageBusInterface $bus,
+        private readonly ?EventDispatcherInterface $dispatcher = null,
     ) {
     }
 
@@ -40,17 +46,30 @@ final class WebhookController
         }
         /** @var RequestParserInterface $parser */
         $parser = $this->parsers[$type]['parser'];
-        $events = $parser->parse($request, $this->parsers[$type]['secret']);
+        $deliveryId = bin2hex(random_bytes(16));
+
+        try {
+            $events = $parser->parse($request, $this->parsers[$type]['secret']);
+        } catch (RejectWebhookException $e) {
+            $this->dispatcher?->dispatch(new WebhookRejectedEvent($type, $deliveryId, $request, $e->getMessage(), $e));
+
+            throw $e;
+        }
 
         if (!$events) {
-            return $parser->createRejectedResponse('Unable to parse the webhook payload.', $request);
+            $reason = 'Unable to parse the webhook payload.';
+            $this->dispatcher?->dispatch(new WebhookRejectedEvent($type, $deliveryId, $request, $reason));
+
+            return $parser->createRejectedResponse($reason, $request);
         }
 
-        $events = \is_array($events) ? $events : [$events];
+        $events = \is_array($events) ? array_values($events) : [$events];
 
         foreach ($events as $event) {
-            $this->bus->dispatch(new ConsumeRemoteEventMessage($type, $event));
+            $this->bus->dispatch(new ConsumeRemoteEventMessage($type, $event), [new WebhookDeliveryStamp($type, $deliveryId)]);
         }
+
+        $this->dispatcher?->dispatch(new WebhookReceivedEvent($type, $deliveryId, $request, $events));
 
         return $parser->createSuccessfulResponse($request);
     }

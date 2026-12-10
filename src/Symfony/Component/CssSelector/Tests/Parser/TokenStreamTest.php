@@ -96,4 +96,15 @@ class TokenStreamTest extends TestCase
         $stream->skipWhitespace();
         $this->assertSame($t3, $stream->getNext());
     }
+
+    public function testSkipConsecutiveWhitespace()
+    {
+        $stream = new TokenStream();
+        $stream->push(new Token(Token::TYPE_WHITESPACE, ' ', 0));
+        $stream->push(new Token(Token::TYPE_WHITESPACE, ' ', 5));
+        $stream->push($t3 = new Token(Token::TYPE_IDENTIFIER, 'h1', 6));
+
+        $stream->skipWhitespace();
+        $this->assertSame($t3, $stream->getNext());
+    }
 }

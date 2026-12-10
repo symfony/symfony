@@ -123,6 +123,19 @@ class NotifierBundleTest extends TestCase
         $this->assertNotNull($container->getDefinition('notifier.channel.chat')->getArgument(0));
     }
 
+    public function testNamesWithDashesAreNotNormalized()
+    {
+        $container = $this->load([
+            'chatter_transports' => ['my-chatter' => 'null'],
+            'texter_transports' => ['my-texter' => 'null'],
+            'channel_policy' => ['very-high' => ['chat']],
+        ]);
+
+        $this->assertSame(['my-chatter'], array_keys($container->getDefinition('chatter.transports')->getArgument(0)));
+        $this->assertSame(['my-texter'], array_keys($container->getDefinition('texter.transports')->getArgument(0)));
+        $this->assertSame(['very-high'], array_keys($container->getDefinition('notifier.channel_policy')->getArgument(0)));
+    }
+
     public function testNoTransportsLeavesTheChatterAndTexterUnregistered()
     {
         $container = $this->load();

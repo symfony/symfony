@@ -199,6 +199,20 @@ class ConfigurationTest extends TestCase
         $this->assertSame(['new', 'old'], $config['serializer']['signing_secret']);
     }
 
+    public function testMiddlewareIdsWithDashesAreNotNormalized()
+    {
+        $config = $this->process([
+            'default_bus' => 'command_bus',
+            'buses' => [
+                'command_bus' => ['middleware' => ['app.my-middleware' => ['foo']]],
+                'query_bus' => ['middleware' => [['app.my-middleware' => ['bar']]]],
+            ],
+        ]);
+
+        $this->assertSame([['id' => 'app.my-middleware', 'arguments' => ['foo']]], $config['buses']['command_bus']['middleware']);
+        $this->assertSame([['id' => 'app.my-middleware', 'arguments' => ['bar']]], $config['buses']['query_bus']['middleware']);
+    }
+
     private function process(mixed $config): array
     {
         return new Processor()->processConfiguration($this->configuration(), [$config]);

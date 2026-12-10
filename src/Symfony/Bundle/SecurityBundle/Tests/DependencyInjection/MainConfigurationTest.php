@@ -281,6 +281,29 @@ class MainConfigurationTest extends TestCase
         $configuration->getConfigTreeBuilder();
     }
 
+    #[DataProvider('provideNamesWithDashes')]
+    public function testNamesWithDashesAreNotNormalized(array $config, array $path, array $expectedKeys)
+    {
+        $processor = new Processor();
+        $configuration = new MainConfiguration([], []);
+        $config = $processor->processConfiguration($configuration, [$config + static::$minimalConfig]);
+
+        foreach ($path as $key) {
+            $config = $config[$key];
+        }
+
+        $this->assertSame($expectedKeys, array_keys($config));
+    }
+
+    public static function provideNamesWithDashes(): iterable
+    {
+        yield 'providers' => [['providers' => ['my-provider' => ['id' => 'foo']]], ['providers'], ['my-provider']];
+        yield 'firewalls' => [['firewalls' => ['my-firewall' => []]], ['firewalls'], ['my-firewall']];
+        yield 'password hashers' => [['password_hashers' => ['my-hasher' => 'auto']], ['password_hashers'], ['my-hasher']];
+        yield 'role hierarchy' => [['role_hierarchy' => ['ROLE-ADMIN' => 'ROLE_USER', 'editor-in-chief' => 'ROLE_USER']], ['role_hierarchy'], ['ROLE-ADMIN', 'editor-in-chief']];
+        yield 'access control attributes' => [['access_control' => [['attributes' => ['my-attribute' => 'foo']]]], ['access_control', 0, 'attributes'], ['my-attribute']];
+    }
+
     #[DataProvider('provideHideUserNotFoundData')]
     public function testExposeSecurityErrors(array $config, ExposeSecurityLevel $expectedExposeSecurityErrors)
     {

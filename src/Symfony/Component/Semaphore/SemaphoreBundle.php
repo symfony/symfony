@@ -38,6 +38,7 @@ class SemaphoreBundle extends AbstractBundle
     public function configure(DefinitionConfigurator $definition): void
     {
         $definition->rootNode()
+            ->normalizeKeys(false)
             ->acceptAndWrap(['string', 'array'], 'resources')
             ->canBeDisabled()
             ->children()

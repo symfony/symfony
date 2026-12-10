@@ -420,6 +420,26 @@ class RouterTest extends TestCase
         $router->getRouteCollection()->get('foo');
     }
 
+    public function testExceptionOnNonExistentParameterIsThrownOnEveryCall()
+    {
+        $routes = new RouteCollection();
+
+        $route = new Route('/foo');
+        $route->setHost('%app.host%');
+        $routes->add('foo', $route);
+
+        $router = new Router($this->getServiceContainer($routes), 'foo');
+
+        for ($i = 0; $i < 2; ++$i) {
+            try {
+                $router->getRouteCollection();
+                $this->fail('A ParameterNotFoundException should have been thrown.');
+            } catch (ParameterNotFoundException $e) {
+                $this->assertSame('You have requested a non-existent parameter "app.host".', $e->getMessage());
+            }
+        }
+    }
+
     public function testExceptionOnNonStringParameter()
     {
         $routes = new RouteCollection();

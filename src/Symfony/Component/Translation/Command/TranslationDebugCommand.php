@@ -224,7 +224,7 @@ class TranslationDebugCommand extends Command
                 }
 
                 foreach ($fallbackCatalogues as $fallbackCatalogue) {
-                    if ($fallbackCatalogue->defines($messageId, $domain) && $value === $fallbackCatalogue->get($messageId, $domain)) {
+                    if ($currentCatalogue->defines($messageId, $domain) && $fallbackCatalogue->defines($messageId, $domain) && $value === $fallbackCatalogue->get($messageId, $domain)) {
                         $states[] = self::MESSAGE_EQUALS_FALLBACK;
 
                         $exitCode |= self::EXIT_CODE_FALLBACK;

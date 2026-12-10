@@ -17,7 +17,9 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Doctrine\Serializer\Normalizer\CollectionDenormalizer;
 use Symfony\Bridge\PhpUnit\ClassExistsMock;
+use Symfony\Component\Config\Definition\Configuration;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\Config\Resource\FileResource;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\DecoratorServicePass;
@@ -58,6 +60,13 @@ class SerializerBundleTest extends TestCase
         $container = $this->load([]);
         // the bundle is registered on its own now, so the serializer is on unless it is turned off
         $this->assertTrue($container->has('serializer'));
+    }
+
+    public function testNamedSerializerNamesWithDashesAreNotNormalized()
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(new SerializerBundle(), null, 'serializer'), [['named_serializers' => ['my-serializer' => []]]]);
+
+        $this->assertSame(['my-serializer'], array_keys($config['named_serializers']));
     }
 
     public function testSerializerEnabled()

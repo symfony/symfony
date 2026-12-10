@@ -64,6 +64,7 @@ class MailerBundle extends AbstractBundle
                 ->scalarNode('message_bus')->resolvesAtCompileTime()->defaultNull()->info('The message bus to use. Defaults to the default bus if the Messenger component is installed.')->end()
                 ->scalarNode('dsn')->defaultNull()->end()
                 ->arrayNode('transports', 'transport')
+                    ->normalizeKeys(false)
                     ->useAttributeAsKey('name')
                     ->arrayPrototype()
                         ->beforeNormalization()

@@ -22,7 +22,11 @@ class LoginLinkNotificationTest extends TestCase
 {
     use ClockSensitiveTrait;
 
+    #[TestWith([30, '0 minutes'])]
+    #[TestWith([60, '1 minute'])]
+    #[TestWith([90, '1 minute'])]
     #[TestWith([600, '10 minutes'])]
+    #[TestWith([3600, '1 hour'])]
     #[TestWith([7200, '2 hours'])]
     public function testSmsMessageTellsWhenTheLinkExpires(int $lifetime, string $expiresIn)
     {

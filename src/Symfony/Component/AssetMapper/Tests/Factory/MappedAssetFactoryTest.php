@@ -109,6 +109,23 @@ class MappedAssetFactoryTest extends TestCase
         }
     }
 
+    public function testCreateMappedAssetErrorsOnCircularReferencesFoundInImportedAssets()
+    {
+        $factory = $this->createFactory();
+
+        $this->expectException(CircularAssetsException::class);
+        $this->expectExceptionMessage('Circular reference detected while creating asset for "circular1.css": "app.js -> styles.css -> circular1.css -> circular2.css -> circular1.css".');
+        $factory->createMappedAsset('app.js', self::FIXTURES_DIR.'/circular_dir/app.js');
+    }
+
+    public function testCreateMappedAssetAllowsCircularJavaScriptImports()
+    {
+        $factory = $this->createFactory();
+
+        $asset = $factory->createMappedAsset('circular1.js', self::FIXTURES_DIR.'/circular_dir/circular1.js');
+        $this->assertSame(['circular2.js'], array_map(static fn ($import) => $import->assetLogicalPath, $asset->getJavaScriptImports()));
+    }
+
     public function testCreateMappedAssetCanBeRetriedAfterACompilerFailed()
     {
         $compiler = new class implements AssetCompilerInterface {

@@ -73,6 +73,24 @@ class ConnectionTest extends TestCase
         Connection::fromDsn('redis:?host[]=redis1&sentinel=mymaster&lazy=1', [], $this->createStub(\Redis::class));
     }
 
+    #[DataProvider('provideInvalidHostQueryParameter')]
+    public function testFromDsnWithInvalidHostQueryParameter(string $host)
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('Invalid Redis DSN: query parameter "host[%s]" must be like "host[hostname:port]" or "host[/path/to/socket:]".', $host));
+
+        Connection::fromDsn('redis:?host['.$host.']&sentinel=mymaster&lazy=1', [], $this->createStub(\Redis::class));
+    }
+
+    public static function provideInvalidHostQueryParameter(): iterable
+    {
+        yield ['redis1:'];
+        yield ['redis1:0'];
+        yield ['redis1:abc'];
+        yield ['redis1:6379abc'];
+        yield [':6379'];
+    }
+
     public function testFromDsnWithInvalidOptions()
     {
         $this->expectException(\InvalidArgumentException::class);

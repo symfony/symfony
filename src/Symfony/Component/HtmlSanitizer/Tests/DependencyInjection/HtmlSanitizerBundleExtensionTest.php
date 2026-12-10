@@ -12,6 +12,8 @@
 namespace Symfony\Component\HtmlSanitizer\Tests\DependencyInjection;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Configuration;
+use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
@@ -81,6 +83,13 @@ class HtmlSanitizerBundleExtensionTest extends TestCase
         // Named alias
         $this->assertSame('html_sanitizer.sanitizer.all.sanitizer', (string) $container->getAlias(HtmlSanitizerInterface::class.' $allSanitizer'));
         $this->assertFalse($container->hasAlias(HtmlSanitizerInterface::class.' $default'));
+    }
+
+    public function testSanitizerNamesWithDashesAreNotNormalized()
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(new HtmlSanitizerBundle(), null, 'html_sanitizer'), [['sanitizers' => ['my-sanitizer' => []]]]);
+
+        $this->assertSame(['my-sanitizer'], array_keys($config['sanitizers']));
     }
 
     public function testHtmlSanitizerDefaultNullAllowedLinkMediaHost()

@@ -34,6 +34,7 @@ use Symfony\Component\TypeInfo\Type\GenericType;
 use Symfony\Component\TypeInfo\Type\IntersectionType;
 use Symfony\Component\TypeInfo\Type\ObjectType;
 use Symfony\Component\TypeInfo\Type\UnionType;
+use Symfony\Component\TypeInfo\TypeIdentifier;
 
 /**
  * Generates and writes stream readers PHP files.
@@ -107,6 +108,11 @@ final class StreamReaderGenerator
         }
 
         if ($type instanceof UnionType) {
+            // types sharing the same runtime check cannot be told apart, so they are merged into a single one
+            if (\count($types = self::mergeIndistinguishableTypes($type->getTypes())) < \count($type->getTypes())) {
+                return $this->createDataModel(1 === \count($types) ? $types[0] : Type::union(...$types), $options, $context);
+            }
+
             $nodes = [];
             foreach ($type->getTypes() as $t) {
                 $nodes[] = $this->createDataModel($t, $options, $context);
@@ -245,5 +251,60 @@ final class StreamReaderGenerator
         };
 
         return null !== $check && 'null' !== $name && $type->allowsNull() ? "(null === $value || $check)" : $check;
+    }
+
+    /**
+     * Merges generic objects of the same class, and collections that have the same key type and are all lists or all not lists.
+     *
+     * @param list<Type> $types
+     *
+     * @return list<Type>
+     */
+    private static function mergeIndistinguishableTypes(array $types): array
+    {
+        $groups = $genericTypes = [];
+        foreach ($types as $i => $type) {
+            $genericType = $type instanceof CollectionType ? $type->getWrappedType() : $type;
+
+            // once merged, "object" would replace class names, which are needed to read objects
+            if (!$genericType instanceof GenericType || array_filter($genericType->getVariableTypes(), static fn (Type $t): bool => $t->isSatisfiedBy(static fn (Type $t): bool => $t instanceof BuiltinType && TypeIdentifier::OBJECT === $t->getTypeIdentifier()))) {
+                $groups[$i] = [$type];
+
+                continue;
+            }
+
+            $groupKey = $genericType->getWrappedType().'<'.\count($genericType->getVariableTypes());
+            if ($type instanceof CollectionType) {
+                // lists are told apart from the other arrays, so they are not merged with them
+                $groupKey .= ' '.$type->getCollectionKeyType().($type->isList() ? ' list' : '');
+            }
+
+            $groups[$groupKey][] = $type;
+            $genericTypes[$groupKey][] = $genericType;
+        }
+
+        $mergedTypes = [];
+        foreach ($groups as $groupKey => $group) {
+            if (1 === \count($group)) {
+                $mergedTypes[] = $group[0];
+
+                continue;
+            }
+
+            $variableTypes = [];
+            foreach (array_keys($genericTypes[$groupKey][0]->getVariableTypes()) as $i) {
+                $variableTypes[] = CollectionType::mergeCollectionValueTypes(array_map(static function (GenericType $t) use ($i): Type {
+                    $variableType = $t->getVariableTypes()[$i];
+
+                    // "never" and "void" cannot be part of a union
+                    return $variableType->isIdentifiedBy(TypeIdentifier::NEVER, TypeIdentifier::VOID) ? Type::null() : $variableType;
+                }, $genericTypes[$groupKey]));
+            }
+
+            $genericType = Type::generic($genericTypes[$groupKey][0]->getWrappedType(), ...$variableTypes);
+            $mergedTypes[] = $group[0] instanceof CollectionType ? new CollectionType($genericType, $group[0]->isList()) : $genericType;
+        }
+
+        return $mergedTypes;
     }
 }

@@ -128,6 +128,7 @@ class MainConfiguration implements ConfigurationInterface
         $rootNode
             ->children()
                 ->arrayNode('role_hierarchy', 'role')
+                    ->normalizeKeys(false)
                     ->useAttributeAsKey('id')
                     ->prototype('array')
                         ->performNoDeepMerging()
@@ -171,6 +172,7 @@ class MainConfiguration implements ConfigurationInterface
                                 ->prototype('scalar')->end()
                             ->end()
                             ->arrayNode('attributes', 'attribute')
+                                ->normalizeKeys(false)
                                 ->useAttributeAsKey('key')
                                 ->prototype('scalar')->end()
                             ->end()
@@ -214,6 +216,7 @@ class MainConfiguration implements ConfigurationInterface
                     ->isRequired()
                     ->requiresAtLeastOneElement()
                     ->disallowNewKeysInSubsequentConfigs()
+                    ->normalizeKeys(false)
                     ->useAttributeAsKey('name')
                     ->prototype('array')
                         ->children()
@@ -429,6 +432,7 @@ class MainConfiguration implements ConfigurationInterface
                         'my_entity_provider' => ['entity' => ['class' => 'SecurityBundle:User', 'property' => 'username']],
                     ])
                     ->requiresAtLeastOneElement()
+                    ->normalizeKeys(false)
                     ->useAttributeAsKey('name')
                     ->prototype('array')
         ;
@@ -479,6 +483,7 @@ class MainConfiguration implements ConfigurationInterface
                         ],
                     ])
                     ->requiresAtLeastOneElement()
+                    ->normalizeKeys(false)
                     ->useAttributeAsKey('class')
                     ->prototype('array')
                         ->canBeUnset()

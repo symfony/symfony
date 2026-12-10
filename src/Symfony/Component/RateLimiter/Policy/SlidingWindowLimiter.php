@@ -12,6 +12,7 @@
 namespace Symfony\Component\RateLimiter\Policy;
 
 use Symfony\Component\Lock\LockInterface;
+use Symfony\Component\RateLimiter\Exception\InvalidIntervalException;
 use Symfony\Component\RateLimiter\Exception\MaxWaitDurationExceededException;
 use Symfony\Component\RateLimiter\LimiterInterface;
 use Symfony\Component\RateLimiter\RateLimit;
@@ -51,6 +52,9 @@ final class SlidingWindowLimiter implements LimiterInterface
         $this->lock = $lock;
         $this->id = $id;
         $this->interval = TimeUtil::dateIntervalToSeconds($interval);
+        if ($this->interval < 1) {
+            throw new InvalidIntervalException(\sprintf('The interval must be positive integer, "%d" given.', $this->interval));
+        }
     }
 
     public function reserve(int $tokens = 1, ?float $maxTime = null): Reservation

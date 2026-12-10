@@ -239,6 +239,14 @@ class ConfigurationTest extends TestCase
         $this->assertSame(['data-example-attr' => 'value'], $config['form']['csrf_protection']['field_attr'] ?? []);
     }
 
+    public function testRequestFormatNamesWithDashesAreNotNormalized()
+    {
+        $processor = new Processor();
+        $config = $processor->processConfiguration(new Configuration(), [['request' => ['formats' => ['my-format' => 'application/x-my-format']]]]);
+
+        $this->assertSame(['my-format'], array_keys($config['request']['formats']));
+    }
+
     #[TestWith(['CONNECT'])]
     #[TestWith(['GET'])]
     #[TestWith(['HEAD'])]

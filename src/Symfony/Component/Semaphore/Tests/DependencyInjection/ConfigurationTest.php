@@ -62,6 +62,12 @@ class ConfigurationTest extends TestCase
         yield [['enabled' => false, 'resource' => [['name' => 'foo', 'value' => 'redis://foo'], ['name' => 'bar', 'value' => 'redis://bar']]], ['enabled' => false, 'resources' => ['foo' => 'redis://foo', 'bar' => 'redis://bar']]];
     }
 
+    public function testResourceNamesWithDashesAreNotNormalized()
+    {
+        $this->assertSame(['my-resource'], array_keys($this->process(['my-resource' => 'flock'])['resources']));
+        $this->assertSame(['my-resource'], array_keys($this->process(['resources' => ['my-resource' => 'flock']])['resources']));
+    }
+
     private function process(mixed $config): array
     {
         return (new Processor())->processConfiguration(new Configuration(new SemaphoreBundle(), null, 'semaphore'), [$config]);

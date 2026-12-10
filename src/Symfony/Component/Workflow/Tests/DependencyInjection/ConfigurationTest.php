@@ -81,6 +81,22 @@ class ConfigurationTest extends TestCase
         $this->assertSame(['to_review', 'reopen'], array_column($config['workflows']['blog']['transitions'], 'name'));
     }
 
+    public function testPlaceAndTransitionNamesWithDashesAreNotNormalized()
+    {
+        $config = $this->process([
+            'workflows' => [
+                'blog' => [
+                    'supports' => [self::class],
+                    'places' => ['in-review' => null, 'done' => null],
+                    'transitions' => ['to-done' => ['from' => 'in-review', 'to' => 'done']],
+                ],
+            ],
+        ]);
+
+        $this->assertSame(['in-review', 'done'], array_column($config['workflows']['blog']['places'], 'name'));
+        $this->assertSame(['to-done'], array_column($config['workflows']['blog']['transitions'], 'name'));
+    }
+
     public function testWorkflowEventsToDispatchRejectsMixedAllowListAndBlockList()
     {
         $this->expectException(InvalidConfigurationException::class);
@@ -184,6 +200,8 @@ class ConfigurationTest extends TestCase
         yield 'named "workflows"' => [['enabled' => true, 'workflows' => $workflow], ['workflows']];
         yield 'as a list' => [[['name' => 'blog'] + $workflow], ['blog']];
         yield 'as a list that only enables them' => [[['enabled' => true]], []];
+        yield 'with dashes, directly' => [['my-blog' => $workflow], ['my-blog']];
+        yield 'with dashes, under "workflows"' => [['workflows' => ['my-blog' => $workflow]], ['my-blog']];
     }
 
     private function process(array $config): array

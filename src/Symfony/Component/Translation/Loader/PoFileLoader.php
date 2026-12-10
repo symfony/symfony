@@ -132,6 +132,7 @@ class PoFileLoader extends FileLoader
                 $item['ids']['plural'] = substr($line, 14, -1);
             } elseif (str_starts_with($line, 'msgstr[')) {
                 $size = strpos($line, ']');
+                $item['translated'] = (array) $item['translated'];
                 $item['translated'][(int) substr($line, 7, 1)] = substr($line, $size + 3, -1);
             }
         }

@@ -453,6 +453,13 @@ abstract class AbstractAsciiTestCase extends TestCase
         ];
     }
 
+    public function testSplitIgnoreCase()
+    {
+        $chunks = [static::createFromString('a'), static::createFromString('b'), static::createFromString('c')];
+
+        $this->assertEquals($chunks, static::createFromString('aXbxc')->ignoreCase()->split('x'));
+    }
+
     #[DataProvider('provideInvalidChunkLength')]
     public function testInvalidChunkLength(int $length)
     {

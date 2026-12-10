@@ -802,6 +802,7 @@ class PolymorphicCollectionTypeTest extends BaseTypeTestCase
         $this->assertSame(['form', 'collection_entry', 'text', '_fields_entry'], $collectionView[0]->vars['block_prefixes']);
         $this->assertSame(['form', 'collection_entry', 'number', '_fields_entry'], $collectionView[1]->vars['block_prefixes']);
         $this->assertSame('token', $collectionView['_token']->vars['value']);
+        $this->assertSame(['form', 'hidden', 'csrf_token', '_fields__token'], $collectionView['_token']->vars['block_prefixes']);
     }
 
     public function testSubmitNull($expected = null, $norm = null, $view = null)

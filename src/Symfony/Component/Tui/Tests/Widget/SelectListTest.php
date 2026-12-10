@@ -148,6 +148,23 @@ class SelectListTest extends TestCase
         $this->assertStringContainsString('No matching', $lines[0]);
     }
 
+    public function testFilterMatchesValuePrefixesCaseInsensitively()
+    {
+        $list = new SelectListWidget([
+            ['value' => 'Apple', 'label' => 'Apple'],
+            ['value' => 'pineapple', 'label' => 'Pineapple'],
+            ['value' => 'APRICOT', 'label' => 'Apricot'],
+            ['value' => 'banana', 'label' => 'Apology'],
+        ]);
+
+        $list->setFilter('aP');
+
+        $lines = array_map(AnsiUtils::stripAnsiCodes(...), $list->render(new RenderContext(40, 10)));
+        $this->assertCount(2, $lines);
+        $this->assertStringContainsString('Apple', $lines[0]);
+        $this->assertStringContainsString('Apricot', $lines[1]);
+    }
+
     public function testNormalizesMultilineDescription()
     {
         $items = [
@@ -604,6 +621,18 @@ class SelectListTest extends TestCase
 
         $this->assertCount(1, $lines, 'A one-row viewport renders exactly one row.');
         $this->assertStringContainsString('→ alpha', AnsiUtils::stripAnsiCodes($lines[0]), 'The selected label keeps the row; the indicator is suppressed.');
+    }
+
+    public function testZeroMaxVisibleRendersNoItem()
+    {
+        $list = new SelectListWidget([
+            ['value' => 'a', 'label' => 'alpha'],
+            ['value' => 'b', 'label' => 'beta'],
+            ['value' => 'c', 'label' => 'gamma'],
+        ], 0);
+        $list->setSelectedIndex(1);
+
+        $this->assertSame(['  (2/3)'], array_map(AnsiUtils::stripAnsiCodes(...), $list->render(new RenderContext(20, 5))));
     }
 
     public function testWrappedRowsFitEveryWidth()

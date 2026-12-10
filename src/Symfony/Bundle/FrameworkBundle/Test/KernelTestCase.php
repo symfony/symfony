@@ -38,18 +38,24 @@ abstract class KernelTestCase extends TestCase
 
     protected function tearDown(): void
     {
-        static::ensureKernelShutdown();
-        static::$class = null;
-        static::$kernel = null;
-        static::$booted = false;
+        try {
+            static::ensureKernelShutdown();
+        } finally {
+            static::$class = null;
+            static::$kernel = null;
+            static::$booted = false;
+        }
     }
 
     public static function tearDownAfterClass(): void
     {
-        static::ensureKernelShutdown();
-        static::$class = null;
-        static::$kernel = null;
-        static::$booted = false;
+        try {
+            static::ensureKernelShutdown();
+        } finally {
+            static::$class = null;
+            static::$kernel = null;
+            static::$booted = false;
+        }
     }
 
     /**

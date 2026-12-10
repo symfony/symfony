@@ -229,7 +229,7 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
     private function mapRequestPayload(Request $request, ArgumentMetadata $argument, MapRequestPayload $attribute): object|array|null
     {
         if ('' === $data = $request->request->all() ?: $request->getContent()) {
-            if ($attribute->mapWhenEmpty) {
+            if ($attribute->mapWhenEmpty || $request->files->count()) {
                 $data = [];
             } elseif ($argument->isNullable() || $argument->hasDefaultValue()) {
                 return null;
@@ -403,9 +403,9 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
             foreach (array_pop($stack) as $v) {
                 if (\is_array($v)) {
                     $stack[] = $v;
-                } elseif (!\is_string($v) && !\is_object($v)) {
-                    // uploaded files are merged into the payload of a "form" request; being objects,
-                    // they are not scalars and must not make the payload look like a typed one
+                } elseif (!\is_string($v) && \is_scalar($v)) {
+                    // uploaded files are merged into the payload of a "form" request, as objects or as null when the
+                    // file input is left empty; they are not scalars and must not make the payload look like a typed one
                     return true;
                 }
             }

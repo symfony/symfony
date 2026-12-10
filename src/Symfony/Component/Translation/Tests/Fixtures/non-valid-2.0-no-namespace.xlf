@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<xliff version="2.0" srcLang="en" trgLang="fr">
+    <file id="f1">
+        <unit id="1">
+            <segment>
+                <source>foo</source>
+                <target>bar</target>
+            </segment>
+        </unit>
+    </file>
+</xliff>

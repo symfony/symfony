@@ -78,6 +78,86 @@ class XliffFileLoaderTest extends TestCase
         $this->assertSame(['foo', 'extra', 'key', 'test'], array_keys($catalogue->all('domain1')));
     }
 
+    public function testLoadRawXliffWithPrefixedElements()
+    {
+        $loader = new XliffFileLoader();
+        $resource = <<<XLIFF
+            <?xml version="1.0" encoding="utf-8"?>
+            <x:xliff xmlns:x="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+              <x:file source-language="en" datatype="plaintext" original="file.ext">
+                <x:body>
+                  <x:trans-unit id="1">
+                    <x:source>foo</x:source>
+                    <x:target state="translated">bar</x:target>
+                    <x:note from="me">note</x:note>
+                  </x:trans-unit>
+                  <x:trans-unit id="2" resname="greeting">
+                    <x:source>Hello</x:source>
+                    <x:target>Bonjour</x:target>
+                  </x:trans-unit>
+                  <x:trans-unit id="3">
+                    <x:source>extra</x:source>
+                  </x:trans-unit>
+                  <x:trans-unit id="4">
+                    <x:source>baz</x:source>
+                    <x:target state="needs-translation">baz</x:target>
+                  </x:trans-unit>
+                </x:body>
+              </x:file>
+            </x:xliff>
+            XLIFF;
+
+        $catalogue = $loader->load($resource, 'en', 'domain1');
+
+        $this->assertSame(['foo' => 'bar', 'greeting' => 'Bonjour', 'extra' => 'extra'], $catalogue->all('domain1'));
+
+        $metadata = $catalogue->getMetadata('foo', 'domain1');
+        $this->assertSame('foo', $metadata['source']);
+        $this->assertSame([['content' => 'note', 'from' => 'me']], $metadata['notes']);
+        $this->assertSame(['state' => 'translated'], $metadata['target-attributes']);
+    }
+
+    public function testLoadRawXliff2WithPrefixedElements()
+    {
+        $loader = new XliffFileLoader();
+        $resource = <<<XLIFF
+            <?xml version="1.0" encoding="utf-8"?>
+            <x:xliff xmlns:x="urn:oasis:names:tc:xliff:document:2.0" version="2.0" srcLang="en" trgLang="fr">
+              <x:file id="f1">
+                <x:unit id="1">
+                  <x:notes>
+                    <x:note category="processed">true</x:note>
+                  </x:notes>
+                  <x:segment state="translated">
+                    <x:source>foo</x:source>
+                    <x:target order="1">bar</x:target>
+                  </x:segment>
+                </x:unit>
+                <x:unit id="2" name="greeting">
+                  <x:segment>
+                    <x:source>Hello</x:source>
+                    <x:target>Bonjour</x:target>
+                  </x:segment>
+                </x:unit>
+                <x:unit id="3">
+                  <x:segment>
+                    <x:source>extra</x:source>
+                  </x:segment>
+                </x:unit>
+              </x:file>
+            </x:xliff>
+            XLIFF;
+
+        $catalogue = $loader->load($resource, 'en', 'domain1');
+
+        $this->assertSame(['foo' => 'bar', 'greeting' => 'Bonjour', 'extra' => 'extra'], $catalogue->all('domain1'));
+
+        $metadata = $catalogue->getMetadata('foo', 'domain1');
+        $this->assertSame(['state' => 'translated'], $metadata['segment-attributes']);
+        $this->assertSame(['order' => '1'], $metadata['target-attributes']);
+        $this->assertSame([['category' => 'processed', 'content' => 'true']], $metadata['notes']);
+    }
+
     public function testLoadWithInternalErrorsEnabled()
     {
         $internalErrors = libxml_use_internal_errors(true);
@@ -170,6 +250,13 @@ class XliffFileLoaderTest extends TestCase
         $loader = new XliffFileLoader([__DIR__.'/../Fixtures']);
 
         $this->assertSame(['foo' => 'bar'], $loader->load(__DIR__.'/../Fixtures/non-valid.xlf', 'en', 'domain1')->all('domain1'));
+    }
+
+    public function testXliff2FilesWithoutNamespaceInSkipValidationDirs()
+    {
+        $loader = new XliffFileLoader([__DIR__.'/../Fixtures']);
+
+        $this->assertSame(['foo' => 'bar'], $loader->load(__DIR__.'/../Fixtures/non-valid-2.0-no-namespace.xlf', 'en', 'domain1')->all('domain1'));
     }
 
     public function testFilesOutsideSkipValidationDirsAreValidated()

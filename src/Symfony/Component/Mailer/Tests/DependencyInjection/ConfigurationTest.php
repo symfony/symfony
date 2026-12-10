@@ -200,6 +200,11 @@ class ConfigurationTest extends TestCase
         $this->assertNull($config['smime_encrypter']['cipher']);
     }
 
+    public function testTransportNamesWithDashesAreNotNormalized()
+    {
+        $this->assertSame(['my-transport'], array_keys($this->process(['transports' => ['my-transport' => 'null://null']])['transports']));
+    }
+
     private function processSmimeEncrypter(array $smimeEncrypter): array
     {
         return $this->process([

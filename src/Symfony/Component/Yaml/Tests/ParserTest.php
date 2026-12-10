@@ -4434,6 +4434,122 @@ class ParserTest extends TestCase
         $this->assertSame(['foo' => 'bar', 'bar' => 'baz', 'map' => ['bar' => 'qux']], $this->parser->parse($yaml));
     }
 
+    #[DataProvider('provideUnindentedSequencesAfterBlankLines')]
+    public function testParseUnindentedSequenceAfterBlankLines(array $expected, string $yaml)
+    {
+        $this->assertSame($expected, $this->parser->parse($yaml));
+    }
+
+    public static function provideUnindentedSequencesAfterBlankLines(): iterable
+    {
+        $expected = ['collections' => ['pages'], 'title' => 'Main'];
+
+        yield 'blank line' => [$expected, "collections:\n\n- pages\ntitle: Main"];
+        yield 'comment and blank line' => [$expected, "collections:\n# comment\n\n- pages\ntitle: Main"];
+        yield 'blank line and comment' => [$expected, "collections:\n\n# comment\n- pages\ntitle: Main"];
+        yield 'many blank lines' => [$expected, "collections:\n".str_repeat("\n", 2000)."- pages\ntitle: Main"];
+        yield 'nested' => [['a' => ['b' => ['x'], 'c' => 1]], "a:\n  b:\n\n  - x\n  c: 1"];
+        yield 'empty item' => [['d' => [null], 'k' => null], "d:\n\n-\n\nk:"];
+    }
+
+    #[DataProvider('provideLessIndentedCommentsAfterBlockScalars')]
+    public function testParseLessIndentedCommentAfterBlockScalar(array $expected, string $yaml)
+    {
+        $this->assertSame($expected, $this->parser->parse($yaml));
+    }
+
+    public static function provideLessIndentedCommentsAfterBlockScalars(): iterable
+    {
+        yield 'empty literal' => [['a' => ['text' => '', 'b' => 'c']], "a:\n  text: |\n # comment\n  b: c"];
+        yield 'empty literal in a sequence' => [[['k' => '']], "- k: |\n #"];
+        yield 'empty literal item' => [['a' => ['', 'd']], "a:\n  - |\n # comment\n  - d"];
+        yield 'indentation indicator' => [['a' => ['b' => " x\n"]], "a:\n    b: |1\n      x\n   # comment"];
+        yield 'folded with indentation indicator' => [['a' => ['k' => " a\n b"]], "a:\n  k: >1-\n    a\n    b\n #c"];
+        yield 'long block' => [['a' => ['text' => '', 'b' => str_repeat('x', 10000)]], "a:\n  text: |\n # comment\n  b: ".str_repeat('x', 10000)];
+        yield 'many blank lines' => [['a' => ['text' => '', 'b' => 'c']], "a:\n  text: |\n # comment\n".str_repeat("\n", 2000).'  b: c'];
+    }
+
+    #[DataProvider('provideLinesOfSpacesAndTabsAfterSequenceItems')]
+    public function testParseLineOfSpacesAndTabsAfterSequenceItem(array $expected, string $yaml)
+    {
+        $this->assertSame($expected, $this->parser->parse($yaml));
+    }
+
+    public static function provideLinesOfSpacesAndTabsAfterSequenceItems(): iterable
+    {
+        yield 'mapping item' => [[['x' => 'y']], "- x: y\n \t"];
+        yield 'quoted item' => [['on'], "- 'on'\n \t "];
+        yield 'before another item' => [[['x' => 'y'], 'z'], "- x: y\n \t\n- z"];
+    }
+
+    #[DataProvider('provideErrorsAfterTheFirstLine')]
+    public function testParseErrorReportsItsLine(string $yaml, string $message)
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->parser->parse($yaml);
+    }
+
+    public static function provideErrorsAfterTheFirstLine(): iterable
+    {
+        yield 'mapping item after a sequence and a document start' => ["---\n- x\na:", 'You cannot define a mapping item when in a sequence at line 3 (near "a:").'];
+        yield 'mapping item after a nested sequence' => ["-\n - c\n k:", 'You cannot define a mapping item when in a sequence at line 3 (near "k:").'];
+        yield 'missing reference in a nested mapping' => ["x: 1\ns:\n d: *foo", 'Reference "foo" does not exist at line 3 (near "d: *foo").'];
+        yield 'missing reference in a nested sequence' => ["x: 1\ns:\n - *foo", 'Reference "foo" does not exist at line 3 (near "- *foo").'];
+        yield 'circular reference' => ["x: 1\na: &a\n  b: *a", 'Circular reference [a, a] detected for reference "a" at line 3 (near "b: *a").'];
+        yield 'circular reference in a merge key' => ["x: 1\na: &a\n  <<: *a", 'Circular reference [a, a] detected for reference "a" at line 3 (near "<<: *a").'];
+    }
+
+    #[DataProvider('provideMergeKeysWithMultiLineFlowCollections')]
+    public function testParseMergeKeyWithMultiLineFlowCollection(array $expected, string $yaml)
+    {
+        $this->assertSame($expected, $this->parser->parse($yaml));
+    }
+
+    public static function provideMergeKeysWithMultiLineFlowCollections(): iterable
+    {
+        yield 'mapping' => [['x' => ['a' => 1, 'z' => 2]], "x:\n  <<: {a: 1,\n    z: 2}"];
+        yield 'mapping followed by a comment and a key' => [['a' => 1, 'z' => 2, 'b' => 3], "<<: {a: 1,\n  z: 2} # comment\nb: 3"];
+        yield 'sequence' => [['a' => ['p' => 1], 'b' => ['q' => 2], 'c' => ['p' => 1, 'q' => 2, 'r' => 3]], "a: &a {p: 1}\nb: &b {q: 2}\nc:\n  <<: [*a,\n    *b]\n  r: 3"];
+    }
+
+    #[DataProvider('provideUnindentedValuesAfterBlankLines')]
+    public function testParseUnindentedValueAfterBlankLineThrows(string $yaml, string $message)
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->parser->parse($yaml);
+    }
+
+    public static function provideUnindentedValuesAfterBlankLines(): iterable
+    {
+        yield 'sequence item' => ["-\n\nfoo", 'Indentation problem at line 3 (near "foo").'];
+        yield 'sequence item and comment' => ["-\n# comment\nfoo", 'Indentation problem at line 3 (near "foo").'];
+        yield 'sequence item with a comment' => ["- # comment\n\nfoo", 'Indentation problem at line 3 (near "foo").'];
+        yield 'nested sequence item' => ["a:\n  -\n\n  foo", 'Indentation problem at line 4 (near "foo").'];
+        yield 'many blank lines' => ["a:\n  -\n".str_repeat("\n", 2000).'  foo', 'Indentation problem at line 2003 (near "foo").'];
+        yield 'merge key' => ["<<:\n\nd: 1", 'Indentation problem at line 3 (near "d: 1").'];
+        yield 'nested merge key' => ["x:\n  <<:\n  # comment\n  d: 1", 'Indentation problem at line 4 (near "d: 1").'];
+    }
+
+    #[DataProvider('provideIndentedValuesAfterBlankLines')]
+    public function testParseIndentedValueAfterBlankLine($expected, string $yaml)
+    {
+        $this->assertSame($expected, $this->parser->parse($yaml));
+    }
+
+    public static function provideIndentedValuesAfterBlankLines(): iterable
+    {
+        yield 'sequence item' => [['foo'], "-\n\n  foo"];
+        yield 'sequence item and comment' => [['foo'], "- \n# comment\n  foo"];
+        yield 'next sequence item' => [[null, 'foo'], "-\n\n- foo"];
+        yield 'nested sequence item' => [['a' => ['foo']], "a:\n  -\n\n    foo"];
+        yield 'mapping' => [['a' => ['b' => 1]], "a:\n\n  b: 1"];
+        yield 'merge key' => [['d' => 1], "<<:\n\n  d: 1"];
+    }
+
     private function assertSameData($expected, $actual)
     {
         $this->assertEquals($expected, $actual);

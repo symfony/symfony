@@ -30,7 +30,7 @@ function sapi_windows_cp_set(int $codepage): bool
 
 function sapi_windows_cp_conv(int|string $inCodepage, int|string $outCodepage, string $subject): string
 {
-    return $subject;
+    return iconv('CP852', 'UTF-8', $subject);
 }
 
 spl_autoload_register(static function (string $class) {
@@ -38,6 +38,10 @@ spl_autoload_register(static function (string $class) {
         $GLOBALS['autoloaded'][] = $class;
     }
 }, true, true);
+
+if ('tty' === ($argv[2] ?? null)) {
+    (new ReflectionProperty(QuestionHelper::class, 'stdinIsInteractive'))->setValue(null, true);
+}
 
 $input = new ArrayInput([]);
 $input->setStream(\STDIN);

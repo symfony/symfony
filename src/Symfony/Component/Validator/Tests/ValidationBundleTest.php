@@ -231,6 +231,19 @@ class ValidationBundleTest extends TestCase
         ], $container->getParameter('validator.auto_mapping'));
     }
 
+    public function testAutoMappingAcceptsNullForANamespace()
+    {
+        $container = $this->load(['auto_mapping' => [
+            'App\\Entity\\' => null,
+            'Foo\\',
+        ]]);
+
+        $this->assertSame([
+            'App\\Entity\\' => ['services' => []],
+            'Foo\\' => ['services' => []],
+        ], $container->getParameter('validator.auto_mapping'));
+    }
+
     #[RequiresMethod(JsonSchemaValidator::class, 'validate')]
     #[RequiresMethod(SchemaValidator::class, 'validate')]
     #[DataProvider('provideAutoMappingConfigs')]

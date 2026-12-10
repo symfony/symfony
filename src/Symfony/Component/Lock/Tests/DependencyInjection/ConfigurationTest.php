@@ -136,6 +136,12 @@ class ConfigurationTest extends TestCase
         $this->assertFalse($this->process(['enabled' => false])['enabled']);
     }
 
+    public function testResourceNamesWithDashesAreNotNormalized()
+    {
+        $this->assertSame(['my-resource'], array_keys($this->process(['my-resource' => 'flock'])['resources']));
+        $this->assertSame(['my-resource'], array_keys($this->process(['resources' => ['my-resource' => 'flock']])['resources']));
+    }
+
     private function process(mixed $config): array
     {
         return (new Processor())->processConfiguration($this->configuration(), [$config]);

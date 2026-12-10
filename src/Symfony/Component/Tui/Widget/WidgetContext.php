@@ -128,6 +128,7 @@ final class WidgetContext
     public function detachChild(AbstractWidget $child): void
     {
         $this->widgetTree->detach($child);
+        $this->renderer->removeWidgetRect($child);
     }
 
     /**

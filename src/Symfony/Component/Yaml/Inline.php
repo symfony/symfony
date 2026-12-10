@@ -195,7 +195,7 @@ class Inline
                 return \strlen($doubleQuoted) < \strlen($singleQuoted) ? $doubleQuoted : $singleQuoted;
             case !str_contains('0123456789+-', $value[0]):
                 return $value;
-            case Parser::preg_match('{^(?:[+-]?[0-9][0-9_]*(?:\.[0-9_]+)?|[+-]?0o[0-7_]++|0x[0-9a-fA-F_]++)$}', $value):
+            case Parser::preg_match('{^(?:[+-]?[0-9][0-9_]*+(?:\.[0-9_]++)?|[+-]?0o[0-7_]++|0x[0-9a-fA-F_]++)$}', $value):
             case Parser::preg_match(self::getTimestampRegex(), $value):
                 return Escaper::escapeWithSingleQuotes($value);
             default:
@@ -976,7 +976,7 @@ class Inline
 
                 return octdec($value);
             case \in_array($scalar[0], ['+', '-', '.'], true) || is_numeric($scalar[0]):
-                if (Parser::preg_match('{^[+-]?[0-9][0-9_]*$}', $scalar)) {
+                if (Parser::preg_match('{^[+-]?[0-9][0-9_]*+$}', $scalar)) {
                     $scalar = str_replace('_', '', $scalar);
 
                     if ('+' === $scalar[0]) {
@@ -1005,7 +1005,7 @@ class Inline
                         return \NAN;
                     case '-.inf' === $scalarLower:
                         return log(0);
-                    case Parser::preg_match('/^(-|\+)?[0-9][0-9_]*(\.[0-9_]+)?$/', $scalar):
+                    case Parser::preg_match('/^(-|\+)?[0-9][0-9_]*+(\.[0-9_]++)?$/', $scalar):
                         return (float) str_replace('_', '', $scalar);
                     case Parser::preg_match(self::getTimestampRegex(), $scalar):
                         if (Yaml::PARSE_DATETIME_AS_STRING & $flags) {
@@ -1154,7 +1154,7 @@ class Inline
                     (?P<hour>[0-9][0-9]?)
                     :(?P<minute>[0-9][0-9])
                     :(?P<second>[0-9][0-9])
-                    (?:\.(?P<fraction>[0-9]*))?
+                    (?:\.(?P<fraction>[0-9]*+))?
                     (?:[ \t]*(?P<tz>Z|(?P<tz_sign>[-+])(?P<tz_hour>[0-9][0-9]?)
                     (?::(?P<tz_minute>[0-9][0-9]))?))?)?
                     $~x

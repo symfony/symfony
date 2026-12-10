@@ -1112,6 +1112,58 @@ class AbstractObjectNormalizerTest extends TestCase
         $this->assertSame('foo', $object->getName());
     }
 
+    #[DataProvider('provideDiscriminatorAwareNormalizers')]
+    public function testDenormalizeDiscriminatorMapAcceptsATypePropertyThatTheContextLeavesOut(AbstractObjectNormalizer $normalizer)
+    {
+        $child = new AdminTypeDiscriminatorChild();
+        $child->setName('foo');
+
+        foreach ([[AbstractNormalizer::ATTRIBUTES => ['name']], [AbstractNormalizer::IGNORED_ATTRIBUTES => ['type']]] as $context) {
+            $context[AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES] = false;
+            $data = $normalizer->normalize($child, null, $context);
+
+            $this->assertSame(['name' => 'foo', 'type' => 'admin_type'], $data);
+
+            $object = $normalizer->denormalize($data, RestrictedDiscriminatorBase::class, null, $context);
+
+            $this->assertInstanceOf(AdminTypeDiscriminatorChild::class, $object);
+            $this->assertSame('server', $object->getType());
+            $this->assertSame('foo', $object->getName());
+
+            $object = $normalizer->denormalize(['type' => 'middle', 'nested_type' => 'leaf', 'name' => 'foo'], NestedRestrictedDiscriminatorBase::class, null, $context);
+
+            $this->assertInstanceOf(NestedRestrictedDiscriminatorLeaf::class, $object);
+            $this->assertSame('foo', $object->getName());
+        }
+    }
+
+    #[DataProvider('provideDiscriminatorAwareNormalizers')]
+    public function testNormalizeNestedDiscriminatorMapWritesTheTypePropertyOfEachMap(AbstractObjectNormalizer $normalizer)
+    {
+        $leaf = new NestedRestrictedDiscriminatorLeaf();
+        $leaf->setName('foo');
+
+        $data = $normalizer->normalize($leaf);
+
+        $this->assertSame(['name' => 'foo', 'type' => 'middle', 'nested_type' => 'leaf'], $data);
+        $this->assertEquals($leaf, $normalizer->denormalize($data, NestedRestrictedDiscriminatorBase::class));
+
+        $context = [AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false];
+
+        $this->assertSame($data, $normalizer->normalize($leaf, null, $context));
+        $this->assertEquals($leaf, $normalizer->denormalize($data, NestedRestrictedDiscriminatorBase::class, null, $context));
+        $this->assertEquals($leaf, $normalizer->denormalize($data, NestedRestrictedDiscriminatorMiddle::class, null, $context));
+        $this->assertEquals($leaf, $normalizer->denormalize($data, NestedRestrictedDiscriminatorLeaf::class, null, $context));
+
+        $leaf = new NestedRestrictedDiscriminatorLeafWithIgnoredType();
+        $leaf->setName('foo');
+        $data = $normalizer->normalize($leaf, null, $context);
+
+        $this->assertSame(['name' => 'foo', 'type' => 'middle', 'nested_type' => 'leaf_with_ignored_type'], $data);
+        $this->assertEquals($leaf, $normalizer->denormalize($data, NestedRestrictedDiscriminatorBase::class, null, $context));
+        $this->assertEquals($leaf, $normalizer->denormalize($data, NestedRestrictedDiscriminatorLeafWithIgnoredType::class, null, $context));
+    }
+
     public static function provideDiscriminatorAwareNormalizers(): iterable
     {
         $classMetadataFactory = new ClassMetadataFactory(new AttributeLoader());

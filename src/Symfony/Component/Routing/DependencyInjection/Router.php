@@ -79,8 +79,8 @@ final class Router extends BaseRouter implements WarmableInterface, ServiceSubsc
                 }
             }
 
+            $this->resolveParameters($collection);
             $this->collection = $collection;
-            $this->resolveParameters($this->collection);
             $this->collection->addResource(new ContainerParametersResource($this->collectedParameters));
 
             try {

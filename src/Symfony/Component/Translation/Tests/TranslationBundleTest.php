@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\ConfigCache;
 use Symfony\Component\Config\ConfigCacheFactory;
+use Symfony\Component\Config\Definition\Configuration;
 use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\Config\Resource\ComposerResource;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
@@ -43,6 +44,13 @@ class TranslationBundleTest extends TestCase
 
         $this->assertTrue($container->hasDefinition('translator.default'));
         $this->assertSame('translator.default', (string) $container->getAlias('translator'));
+    }
+
+    public function testProviderNamesWithDashesAreNotNormalized()
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(new TranslationBundle(), null, 'translation'), [['providers' => ['my-provider' => ['dsn' => 'null://null']]]]);
+
+        $this->assertSame(['my-provider'], array_keys($config['providers']));
     }
 
     public function testTheIdentityTranslatorAnswersWhenTranslationIsDisabled()

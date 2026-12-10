@@ -107,6 +107,7 @@ class TranslationBundle extends AbstractBundle
                 ->end()
                 ->arrayNode('providers', 'provider')
                     ->info('Translation providers you can read/write your translations from.')
+                    ->normalizeKeys(false)
                     ->useAttributeAsKey('name')
                     ->prototype('array')
                         ->children()

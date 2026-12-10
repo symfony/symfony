@@ -35,6 +35,16 @@ class RawMessage
         }
     }
 
+    public function __clone()
+    {
+        if (\is_resource($this->message)) {
+            $message = fopen('php://temp', 'w+');
+            rewind($this->message);
+            stream_copy_to_stream($this->message, $message);
+            $this->message = $message;
+        }
+    }
+
     public function toString(): string
     {
         if (\is_string($this->message)) {

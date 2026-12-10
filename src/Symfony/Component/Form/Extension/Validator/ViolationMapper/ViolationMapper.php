@@ -31,6 +31,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 class ViolationMapper implements ViolationMapperInterface
 {
     private bool $allowNonSynchronized = false;
+    private ?FormInterface $root = null;
+    private array $children = [];
 
     public function __construct(
         private ?FormRendererInterface $formRenderer = null,
@@ -41,6 +43,11 @@ class ViolationMapper implements ViolationMapperInterface
     public function mapViolation(ConstraintViolation $violation, FormInterface $form, bool $allowNonSynchronized = false): void
     {
         $this->allowNonSynchronized = $allowNonSynchronized;
+
+        if ($form !== $this->root || !$form->isSubmitted()) {
+            $this->root = $form;
+            $this->children = [];
+        }
 
         // The scope is the currently found most specific form that
         // an error should be mapped to. After setting the scope, the
@@ -248,9 +255,18 @@ class ViolationMapper implements ViolationMapperInterface
             }
         }
 
-        /** @var FormInterface[] $children */
-        $children = iterator_to_array(new \RecursiveIteratorIterator(new InheritDataAwareIterator($form)), false);
-        $allChildren = $children;
+        if (!isset($this->children[$id = spl_object_id($form)])) {
+            $allChildren = iterator_to_array(new \RecursiveIteratorIterator(new InheritDataAwareIterator($form)), false);
+            $children = [];
+
+            foreach ($allChildren as $child) {
+                $children[(string) $child->getPropertyPath()][] = $child;
+            }
+
+            $this->children[$id] = [$allChildren, $children];
+        }
+
+        [$allChildren, $children] = $this->children[$id];
         $startIndex = $it->valid() ? $it->key() : null;
         $origin = null !== $startIndex ? ($originForms[$startIndex] ?? null) : null;
 
@@ -274,19 +290,9 @@ class ViolationMapper implements ViolationMapperInterface
                 }
             }
 
-            foreach ($children as $i => $child) {
-                $childPath = (string) $child->getPropertyPath();
-                if ($childPath === $chunk) {
-                    if ($foundAtIndex !== $index = $it->key()) {
-                        $candidates = [];
-                        $foundAtIndex = $index;
-                    }
-                    $candidates[] = $child;
-                } elseif (str_starts_with($childPath, $chunk)) {
-                    continue;
-                }
-
-                unset($children[$i]);
+            if (isset($children[$chunk])) {
+                $candidates = $children[$chunk];
+                $foundAtIndex = $it->key();
             }
 
             $it->next();

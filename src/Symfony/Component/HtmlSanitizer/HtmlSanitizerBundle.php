@@ -36,6 +36,7 @@ class HtmlSanitizerBundle extends AbstractBundle
             ->canBeDisabled()
             ->children()
                 ->arrayNode('sanitizers', 'sanitizer')
+                    ->normalizeKeys(false)
                     ->useAttributeAsKey('name')
                     ->arrayPrototype()
                         ->children()

@@ -71,7 +71,11 @@ class CollectionType extends AbstractType
     public function finishView(FormView $view, FormInterface $form, array $options): void
     {
         foreach ($view as $name => $entryView) {
-            array_splice($entryView->vars['block_prefixes'], isset($form[$name]) && $form[$name]->getConfig()->getOption('block_prefix') ? -3 : -2, 0, 'collection_entry');
+            if (!isset($form[$name])) {
+                continue;
+            }
+
+            array_splice($entryView->vars['block_prefixes'], $form[$name]->getConfig()->getOption('block_prefix') ? -3 : -2, 0, 'collection_entry');
         }
 
         /** @var FormInterface $prototype */

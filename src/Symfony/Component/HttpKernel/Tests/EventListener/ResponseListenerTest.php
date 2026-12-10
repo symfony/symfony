@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpKernel\Tests\EventListener;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
@@ -99,6 +100,28 @@ class ResponseListenerTest extends TestCase
         $this->dispatcher->dispatch($event, KernelEvents::RESPONSE);
 
         $this->assertEquals('fr', $response->headers->get('Content-Language'));
+    }
+
+    #[DataProvider('provideLocalesWithSubtags')]
+    public function testSetContentLanguageHeaderAsLanguageTag(string $locale, string $expected)
+    {
+        $listener = new ResponseListener('ISO-8859-15', true);
+        $this->dispatcher->addListener(KernelEvents::RESPONSE, $listener->onKernelResponse(...), 1);
+
+        $response = new Response('content');
+        $request = Request::create('/');
+        $request->setLocale($locale);
+
+        $event = new ResponseEvent($this->kernel, $request, HttpKernelInterface::MAIN_REQUEST, $response);
+        $this->dispatcher->dispatch($event, KernelEvents::RESPONSE);
+
+        $this->assertSame($expected, $response->headers->get('Content-Language'));
+    }
+
+    public static function provideLocalesWithSubtags(): iterable
+    {
+        yield ['en_GB', 'en-GB'];
+        yield ['zh_Hans_TW', 'zh-Hans-TW'];
     }
 
     public function testNotOverrideContentLanguageHeaderWhenNotEmpty()

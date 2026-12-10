@@ -47,10 +47,11 @@ class CompositeNodeTest extends TestCase
     {
         $composite = new CompositeNode([
             $scalar = new ScalarNode(Type::int()),
+            $dict = new CollectionNode(Type::dict(), new ScalarNode(Type::int())),
             $object = new ObjectNode(Type::object(self::class), [], false),
             $collection = new CollectionNode(Type::list(), new ScalarNode(Type::int())),
         ]);
 
-        $this->assertSame([$collection, $object, $scalar], $composite->getNodes());
+        $this->assertSame([$collection, $dict, $object, $scalar], $composite->getNodes());
     }
 }

@@ -216,6 +216,10 @@ class ParserTest extends TestCase
             ['div:where(::after)', ['SpecificityAdjustment[Element[div]:where()]']],
             [':SCOPE > foo', ['CombinedSelector[Pseudo[Element[*]:scope] > Element[foo]]']],
             ['foo:scope:hover:scope', ['Pseudo[Pseudo[Pseudo[Element[foo]:scope]:hover]:scope]']],
+            ['a /*/ b', ['Element[a]']],
+            ['div /* c */ > p', ['CombinedSelector[Element[div] > Element[p]]']],
+            ['td /* c */ ~ /* c */ th', ['CombinedSelector[Element[td] ~ Element[th]]']],
+            [':nth-child(2n /* c */ +1)', ["Function[Element[*]:nth-child(['2', 'n', '+1'])]"]],
         ];
     }
 

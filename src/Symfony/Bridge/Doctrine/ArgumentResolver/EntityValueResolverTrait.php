@@ -17,6 +17,7 @@ use Doctrine\ORM\NoResultException;
 use Doctrine\Persistence\ManagerRegistry;
 use Doctrine\Persistence\ObjectManager;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
+use Symfony\Bridge\Doctrine\Attribute\MapEntityContext;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 
 /**
@@ -114,10 +115,10 @@ trait EntityValueResolverTrait
     /**
      * Finds an entity via closure.
      */
-    private function findViaClosure(ObjectManager $manager, MapEntity $options, mixed $context): object|iterable|null
+    private function findViaClosure(ObjectManager $manager, MapEntity $options, mixed $input, MapEntityContext $context): object|iterable|null
     {
         try {
-            return ($options->expr)($context, $manager->getRepository($options->class));
+            return ($options->expr)($input, $manager->getRepository($options->class), $context);
         } catch (NoResultException|ConversionException) {
             return null;
         }

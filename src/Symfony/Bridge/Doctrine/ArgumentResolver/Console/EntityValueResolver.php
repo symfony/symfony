@@ -15,6 +15,7 @@ use Doctrine\Persistence\ManagerRegistry;
 use Doctrine\Persistence\ObjectManager;
 use Symfony\Bridge\Doctrine\ArgumentResolver\EntityValueResolverTrait;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
+use Symfony\Bridge\Doctrine\Attribute\MapEntityContext;
 use Symfony\Component\Console\ArgumentResolver\Exception\NearMissValueResolverException;
 use Symfony\Component\Console\ArgumentResolver\ValueResolver\ValueResolverInterface;
 use Symfony\Component\Console\Attribute\Argument;
@@ -87,7 +88,7 @@ final class EntityValueResolver implements ValueResolverInterface
 
         $message = '';
         if ($options->expr instanceof \Closure) {
-            if (null === $object = $this->findViaClosure($manager, $options, $input)) {
+            if (null === $object = $this->findViaClosure($manager, $options, $input, new MapEntityContext())) {
                 $message = ' The closure returned null.';
             }
         } elseif (null !== $options->expr) {

@@ -19,12 +19,17 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Doctrine\ArgumentResolver\EntityValueResolver;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
+use Symfony\Bridge\Doctrine\Attribute\MapEntityContext;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\ExpressionLanguage\SyntaxError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 use Symfony\Component\HttpKernel\Exception\NearMissValueResolverException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
+use Symfony\Component\Security\Core\User\InMemoryUser;
 
 class EntityValueResolverTest extends TestCase
 {
@@ -551,6 +556,88 @@ class EntityValueResolverTest extends TestCase
             ->willReturn($repository);
 
         $this->assertSame([$object], $resolver->resolve($request, $argument));
+    }
+
+    public function testClosureReceivesTheCurrentUser()
+    {
+        $manager = $this->createMock(ObjectManager::class);
+        $registry = $this->createRegistry($manager);
+        $tokenStorage = new TokenStorage();
+        $tokenStorage->setToken(new UsernamePasswordToken($user = new InMemoryUser('john', null), 'main'));
+        $resolver = new EntityValueResolver($registry, null, new MapEntity(), [], $tokenStorage);
+
+        $argument = $this->createArgument('stdClass', new MapEntity(expr: static fn (Request $request, ObjectRepository $repository, MapEntityContext $context) => $repository->findOneBy(['owner' => $context->getUser()])), 'arg1');
+
+        $repository = $this->createMock(ObjectRepository::class);
+        $repository->expects($this->once())
+            ->method('findOneBy')
+            ->with(['owner' => $user])
+            ->willReturn($object = new \stdClass());
+
+        $manager->expects($this->once())
+            ->method('getRepository')
+            ->with(\stdClass::class)
+            ->willReturn($repository);
+
+        $this->assertSame([$object], $resolver->resolve(new Request(), $argument));
+    }
+
+    public function testClosureContextThrowsWithoutTokenStorage()
+    {
+        $manager = $this->createMock(ObjectManager::class);
+        $registry = $this->createRegistry($manager);
+        $resolver = new EntityValueResolver($registry);
+
+        $argument = $this->createArgument('stdClass', new MapEntity(expr: static fn (Request $request, ObjectRepository $repository, MapEntityContext $context) => $repository->findOneBy(['owner' => $context->getUser()])), 'arg1');
+
+        $repository = $this->createMock(ObjectRepository::class);
+        $repository->expects($this->never())->method('findOneBy');
+
+        $manager->expects($this->once())
+            ->method('getRepository')
+            ->with(\stdClass::class)
+            ->willReturn($repository);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('The current user is only available when resolving a controller argument with the SecurityBundle installed.');
+
+        $resolver->resolve(new Request(), $argument);
+    }
+
+    public function testClosureContextHasNoUserWhenNotAuthenticated()
+    {
+        $manager = $this->createMock(ObjectManager::class);
+        $registry = $this->createRegistry($manager);
+        $resolver = new EntityValueResolver($registry, null, new MapEntity(), [], new TokenStorage());
+        $object = new \stdClass();
+
+        $argument = $this->createArgument('stdClass', new MapEntity(expr: static fn (Request $request, ObjectRepository $repository, MapEntityContext $context) => null === $context->getUser() ? $object : null), 'arg1');
+
+        $manager->expects($this->once())
+            ->method('getRepository')
+            ->with(\stdClass::class)
+            ->willReturn(self::createStub(ObjectRepository::class));
+
+        $this->assertSame([$object], $resolver->resolve(new Request(), $argument));
+    }
+
+    public function testClosureContextReadsTheTokenOnlyWhenTheUserIsRequested()
+    {
+        $manager = $this->createMock(ObjectManager::class);
+        $registry = $this->createRegistry($manager);
+        $tokenStorage = $this->createMock(TokenStorageInterface::class);
+        $tokenStorage->expects($this->never())->method('getToken');
+        $resolver = new EntityValueResolver($registry, null, new MapEntity(), [], $tokenStorage);
+        $object = new \stdClass();
+
+        $argument = $this->createArgument('stdClass', new MapEntity(expr: static fn (Request $request, ObjectRepository $repository, MapEntityContext $context) => $object), 'arg1');
+
+        $manager->expects($this->once())
+            ->method('getRepository')
+            ->with(\stdClass::class)
+            ->willReturn(self::createStub(ObjectRepository::class));
+
+        $this->assertSame([$object], $resolver->resolve(new Request(), $argument));
     }
 
     public function testClosureReturnsNullThrows404()

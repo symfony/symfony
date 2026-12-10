@@ -86,6 +86,33 @@ class TuiTest extends TestCase
         $this->assertNull($tui->getWidgetRect(new TextWidget('Never added')));
     }
 
+    public function testGetWidgetRectReturnsNullForAWidgetThatIsNotDrawnAnymore()
+    {
+        $tui = new Tui(null, new VirtualTerminal(40, 10));
+        $tui->add($emptied = new TextWidget('Emptied'));
+        $tui->add($hidden = new ContainerWidget());
+        $hidden->add($hiddenChild = new TextWidget('Hidden'));
+        $tui->add($removed = new ContainerWidget());
+        $removed->add($removedChild = new TextWidget('Removed'));
+        $tui->add($last = new TextWidget('Last'));
+
+        $tui->start();
+        $tui->processRender();
+
+        $emptied->setText('');
+        $hidden->setStyle(new Style()->withHidden());
+        $tui->remove($removed);
+        $tui->requestRender();
+        $tui->processRender();
+
+        $this->assertNull($tui->getWidgetRect($emptied));
+        $this->assertNull($tui->getWidgetRect($hidden));
+        $this->assertNull($tui->getWidgetRect($hiddenChild));
+        $this->assertNull($tui->getWidgetRect($removed));
+        $this->assertNull($tui->getWidgetRect($removedChild));
+        $this->assertSame(0, $tui->getWidgetRect($last)?->row);
+    }
+
     public function testMultipleComponents()
     {
         $terminal = new VirtualTerminal(40, 10);

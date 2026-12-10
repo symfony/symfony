@@ -763,6 +763,39 @@ class RendererTest extends TestCase
         $this->assertNull($renderer->getWidgetRect($orphan));
     }
 
+    public function testWidgetPositionTrackingForgetsChildrenOfAnEmptiedHorizontalLayout()
+    {
+        $renderer = new Renderer();
+        $root = new ContainerWidget();
+        $root->setStyle(new Style()->withDirection(Direction::Horizontal));
+        $root->add($left = new TextWidget('Left'));
+        $root->add($right = new TextWidget('Right'));
+
+        $renderer->renderFrame($root, 40, 10);
+        $left->setText('');
+        $right->setText('');
+        $renderer->renderFrame($root, 40, 10);
+
+        $this->assertNull($renderer->getWidgetRect($left));
+        $this->assertNull($renderer->getWidgetRect($right));
+    }
+
+    public function testWidgetPositionTrackingForgetsHorizontalChildrenThatNoLongerFit()
+    {
+        $renderer = new Renderer();
+        $root = new ContainerWidget();
+        $root->setStyle(new Style()->withDirection(Direction::Horizontal));
+        $root->add(new TextWidget('A'));
+        $root->add(new TextWidget('B'));
+        $root->add($last = new TextWidget('C'));
+
+        $renderer->renderFrame($root, 3, 10);
+        $this->assertSame(2, $renderer->getWidgetRect($last)?->col);
+
+        $renderer->renderFrame($root, 2, 10);
+        $this->assertNull($renderer->getWidgetRect($last));
+    }
+
     public function testWidgetPositionTrackingForNonFillChildAfterFillChild()
     {
         $renderer = new Renderer();

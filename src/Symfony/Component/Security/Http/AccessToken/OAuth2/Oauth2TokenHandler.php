@@ -31,6 +31,7 @@ use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Symfony\Contracts\Service\ResetInterface;
 
 use function Symfony\Component\String\u;
 
@@ -63,7 +64,7 @@ use function Symfony\Component\String\u;
  *
  * @internal
  */
-final class Oauth2TokenHandler implements AccessTokenHandlerInterface
+final class Oauth2TokenHandler implements AccessTokenHandlerInterface, ResetInterface
 {
     /**
      * RFC 9701 §5: the media type of a JWT introspection response, also carried by its "typ" header,
@@ -239,6 +240,11 @@ final class Oauth2TokenHandler implements AccessTokenHandlerInterface
 
             throw new BadCredentialsException('Invalid credentials.', $e->getCode(), $e);
         }
+    }
+
+    public function reset(): void
+    {
+        $this->metadata?->reset();
     }
 
     /**

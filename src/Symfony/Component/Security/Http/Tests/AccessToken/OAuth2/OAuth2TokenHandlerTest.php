@@ -563,6 +563,34 @@ class OAuth2TokenHandlerTest extends TestCase
         $this->assertEqualsWithDelta(600, $item->getMetadata()[$item::METADATA_EXPIRY] - microtime(true), 2);
     }
 
+    #[RequiresPhpExtension('openssl')]
+    public function testResetReadsTheAuthorizationServerMetadataAgain()
+    {
+        $jwksUri = 'https://as.example.com/jwks-a';
+        $requested = [];
+        $client = new MockHttpClient(static function (string $method, string $url) use (&$jwksUri, &$requested): MockResponse {
+            $requested[] = $url;
+
+            return match (true) {
+                str_contains($url, '/.well-known/') => new JsonMockResponse(['issuer' => self::ISSUER, 'jwks_uri' => $jwksUri]),
+                str_contains($url, '/jwks') => new JsonMockResponse(['keys' => [self::publicJwk()->all() + ['use' => 'sig']]]),
+                default => self::jwtResponse(self::signedResponsePayload(self::activeClaims(['sub' => 'jdoe']))),
+            };
+        }, self::ENDPOINT);
+
+        $handler = self::createHandler($client, [self::AUDIENCE], self::ISSUER);
+        $handler->enableSignedResponse(new AlgorithmManager([new ES256()]), null);
+        $handler->enableSignedResponseDiscovery($cache = new ArrayAdapter(), $client, 'metadata.');
+
+        $handler->getUserBadgeFrom('a-secret-token');
+        $jwksUri = 'https://as.example.com/jwks-b';
+        $cache->clear();
+        $handler->reset();
+        $handler->getUserBadgeFrom('a-secret-token');
+
+        $this->assertSame(['https://as.example.com/jwks-a', 'https://as.example.com/jwks-b'], array_values(array_filter($requested, static fn (string $url): bool => str_contains($url, '/jwks'))));
+    }
+
     /**
      * The options are asserted after the call: the handler turns every exception the response
      * factory raises into a BadCredentialsException, a failed assertion included.

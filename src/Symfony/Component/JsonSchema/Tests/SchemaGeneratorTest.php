@@ -84,6 +84,7 @@ use Symfony\Component\JsonSchema\Tests\Fixtures\Shelf;
 use Symfony\Component\JsonSchema\Tests\Fixtures\StrictInput;
 use Symfony\Component\JsonSchema\Tests\Fixtures\Ticket;
 use Symfony\Component\JsonSchema\Tests\Fixtures\UnboundedDistance;
+use Symfony\Component\JsonSchema\Tests\Fixtures\UnconstrainedConstraints;
 use Symfony\Component\JsonSchema\Tests\Fixtures\UnionProperties;
 use Symfony\Component\JsonSchema\Tests\Fixtures\ValidatedRegistration;
 use Symfony\Component\JsonSchema\Tests\Fixtures\Vehicle;
@@ -740,6 +741,40 @@ class SchemaGeneratorTest extends TestCase
         $this->assertSameSchema(['type' => 'integer', 'default' => 5, 'minimum' => 5, 'maximum' => 20], $properties['quantity']);
         $this->assertSameSchema(['type' => 'number', 'default' => 50.0, 'minimum' => 10, 'exclusiveMinimum' => true, 'maximum' => 100, 'exclusiveMaximum' => true], $properties['price']);
         $this->assertSameSchema(['type' => 'integer', 'default' => 1, 'minimum' => 1, 'maximum' => 5, 'exclusiveMaximum' => true], $properties['stars']);
+    }
+
+    #[DataProvider('provideUnconstrainedConstraintDialects')]
+    public function testUnconstrainedPropertiesKeepTheirNullConstraints(Dialect $dialect)
+    {
+        $definition = SchemaGenerator::create()->generate(Type::object(UnconstrainedConstraints::class), new Configuration($dialect))->getDefinitions()['UnconstrainedConstraints'];
+
+        $this->assertSameSchema([
+            'required' => ['not' => ['enum' => [null]]],
+            'untypedRequired' => ['not' => ['enum' => [null]]],
+            'choice' => ['enum' => ['a', 'b', null]],
+            'untypedChoice' => ['enum' => ['a', 'b', null]],
+            'requiredWithDefault' => ['default' => 'a', 'not' => ['enum' => [null]]],
+            'choiceWithDefault' => ['default' => 'a', 'enum' => ['a', 'b', null]],
+            'requiredChoice' => ['not' => ['enum' => [null]], 'enum' => ['a', 'b']],
+        ], $definition['properties']);
+        $this->assertSame(['required', 'untypedRequired', 'requiredWithDefault', 'requiredChoice'], $definition['required']);
+    }
+
+    public static function provideUnconstrainedConstraintDialects(): iterable
+    {
+        yield 'JSON Schema 2020-12' => [Dialect::jsonSchema202012()];
+        yield 'OpenAPI 3.1' => [Dialect::openApi31()];
+        yield 'OpenAPI 3.0' => [Dialect::openApi30()];
+    }
+
+    public function testProvidedSchemasWithKeywordsForOtherTypesKeepTheirNullConstraints()
+    {
+        $generator = SchemaGenerator::create(null, [], [new FixedPropertySchemaProvider(UnconstrainedConstraints::class, 'required', ['format' => 'uuid']), new FixedPropertySchemaProvider(UnconstrainedConstraints::class, 'choice', ['x-kind' => 'code'])]);
+
+        $properties = $generator->generate(Type::object(UnconstrainedConstraints::class))->getDefinitions()['UnconstrainedConstraints']['properties'];
+
+        $this->assertSameSchema(['format' => 'uuid', 'not' => ['enum' => [null]]], $properties['required']);
+        $this->assertSameSchema(['x-kind' => 'code', 'enum' => ['a', 'b', null]], $properties['choice']);
     }
 
     public function testRepeatedConstraintsKeepThePatternsOfTheProvidedSchema()

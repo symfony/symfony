@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-10T07:13:25Z
+
+I added a test for the change in `NullCoalesceNode`. Without it, compiled code would now also coalesce the key in `foo?.[bar?.["baz"]] ?? "default"`. One test now uses a `null` item instead of a missing key, so that it doesn't warn once #69157 is merged up.
+
+I also removed the `@implements` annotation. We prefer not polluting the code with such SA concerns, so the red Psalm job is expected.
+
+---------------------------------------------------------------------------
+
+by prateekbhujel at 2026-12-10T07:41:14Z
+
+Got it on skipping @implements for SA annotations, noted for next time. Thanks for adding the key test and getting this ready!

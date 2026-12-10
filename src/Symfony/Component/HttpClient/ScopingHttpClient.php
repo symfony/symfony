@@ -74,7 +74,7 @@ class ScopingHttpClient implements HttpClientInterface, ResetInterface, LoggerAw
         }
 
         try {
-            $url = implode('', self::resolveUrl($url, $options['base_uri'] ?? null));
+            $url = implode('', self::resolveUrl($url, $options['base_uri'] ?? null, $this->configuredOptions['query'] ?? []));
         } catch (InvalidArgumentException $e) {
             if (null === $this->defaultRegexp) {
                 throw $e;
@@ -87,7 +87,7 @@ class ScopingHttpClient implements HttpClientInterface, ResetInterface, LoggerAw
                 $options['base_uri'] = self::parseUrl($options['base_uri']);
                 $resolved = true;
             }
-            $url = implode('', self::resolveUrl($url, $options['base_uri'] ?? null, $defaultOptions['query'] ?? []));
+            $url = implode('', self::resolveUrl($url, $options['base_uri'] ?? null, self::mergeDefaultQuery($this->configuredOptions['query'] ?? [], $defaultOptions['query'] ?? [])));
 
             // A network-path reference can point outside of the base URI's authority: the options of the default scope must not follow it
             $resolvedUrl = self::parseUrl($url);
@@ -154,9 +154,9 @@ class ScopingHttpClient implements HttpClientInterface, ResetInterface, LoggerAw
         // The options of the scopes are passed as options of the requests, so they would take precedence over these ones in the decorated client
         $options = self::mergeDefaultOptions($options, $clone->configuredOptions, true);
         $options['headers'] += array_filter($options['normalized_headers'], static fn ($h) => !$h);
+        $options['query'] = self::mergeDefaultQuery($options['query'], $clone->configuredOptions['query'] ?? []);
 
-        // Option "query" is never inherited from defaults
-        unset($options['normalized_headers'], $options['query']);
+        unset($options['normalized_headers']);
         $clone->configuredOptions = $options;
 
         return $clone;

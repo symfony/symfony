@@ -55,6 +55,13 @@ class HttpClientTraitTest extends TestCase
         yield ['http://example.com/?b=', 'http://example.com/', ['a' => null, 'b' => '']];
     }
 
+    public function testNormalizeHeadersKeepsRepeatedLines()
+    {
+        $this->assertSame(['x-foo' => ['X-Foo: a', 'x-foo: c'], 'x-bar' => ['X-Bar: b']], self::normalizeHeaders(['X-Foo: a', 'X-Bar' => 'b', 'x-foo: c']));
+        $this->assertSame(['x-foo' => ['X-Foo: b']], self::normalizeHeaders(['X-Foo' => 'a', 'X-Foo: b']));
+        $this->assertSame(['x-foo' => ['x-foo: c']], self::normalizeHeaders(['X-Foo: a', 'X-Foo: b', 'x-foo' => 'c']));
+    }
+
     public function testPrepareRequestWithBodyIsArray()
     {
         $defaults = [

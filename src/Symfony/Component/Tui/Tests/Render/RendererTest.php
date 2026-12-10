@@ -1329,6 +1329,23 @@ class RendererTest extends TestCase
         $this->assertSame(10, AnsiUtils::visibleWidth($lines[0]));
     }
 
+    public function testWidgetLinesDoNotNeedToBeAList()
+    {
+        $renderer = new Renderer();
+        $root = new ContainerWidget();
+        $root->add(new class extends AbstractWidget {
+            public function render(RenderContext $context): array
+            {
+                return [0 => 'a', 2 => 'c'];
+            }
+        });
+
+        $lines = $renderer->renderFrame($root, 10, 5);
+
+        $this->assertSame(['a', 'c'], $lines->toArray());
+        $this->assertSame('c', $lines->getLine(1));
+    }
+
     // ---------------------------------------------------------------
     // Width contract validation
     // ---------------------------------------------------------------

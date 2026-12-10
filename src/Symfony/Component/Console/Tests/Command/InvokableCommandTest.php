@@ -551,6 +551,58 @@ class InvokableCommandTest extends TestCase
         $tester->assertCommandIsSuccessful();
     }
 
+    public function testValueLessUnionOptionOnMapInputWithInteractMethod()
+    {
+        $command = new Command('foo');
+        $command->setCode(static function (#[MapInput] ValueInteractInputDto $input): int {
+            Assert::assertTrue($input->label);
+
+            return Command::SUCCESS;
+        });
+
+        $tester = new CommandTester($command);
+        $tester->execute(['--label' => null], ['interactive' => true]);
+
+        $tester->assertCommandIsSuccessful();
+    }
+
+    public function testEmptyValuesOnMapInputWithInteractMethod()
+    {
+        $command = new Command('foo');
+        $command->setCode(static function (#[MapInput] ValueInteractInputDto $input): int {
+            Assert::assertNull($input->since);
+            Assert::assertNull($input->file);
+
+            return Command::SUCCESS;
+        });
+
+        $tester = new CommandTester($command);
+        $tester->execute(['--since' => '', '--file' => ''], ['interactive' => true]);
+
+        $tester->assertCommandIsSuccessful();
+    }
+
+    #[DataProvider('provideInvalidValuesOnMapInput')]
+    public function testInvalidValuesOnMapInputWithInteractMethod(array $input, string $exception, string $message)
+    {
+        $command = new Command('foo');
+        $command->setCode(static fn (#[MapInput] ValueInteractInputDto $input): int => Command::SUCCESS);
+
+        $this->expectException($exception);
+        $this->expectExceptionMessage($message);
+
+        (new CommandTester($command))->execute($input, ['interactive' => true]);
+    }
+
+    public static function provideInvalidValuesOnMapInput(): iterable
+    {
+        yield 'int argument' => [['number' => 'abc'], InvalidArgumentException::class, 'The value "abc" is not valid for the "number" argument. Expected a value of type "int".'];
+        yield 'empty int argument' => [['number' => ''], InvalidArgumentException::class, 'The value "" is not valid for the "number" argument. Expected a value of type "int".'];
+        yield 'float option' => [['--ratio' => 'half'], InvalidOptionException::class, 'The value "half" is not valid for the "ratio" option. Expected a value of type "float".'];
+        yield 'uid option' => [['--ref' => 'nope'], InvalidOptionException::class, 'The uid for the "--ref" option is invalid.'];
+        yield 'empty uid option' => [['--ref' => ''], InvalidOptionException::class, 'The uid for the "--ref" option is invalid.'];
+    }
+
     #[DataProvider('provideCodeWithoutObject')]
     public function testAskWhenCodeHasNoObject(callable $code)
     {
@@ -1322,6 +1374,32 @@ final class InputFileInteractInputDto
 {
     #[Argument]
     public InputFile $file;
+
+    #[Interact]
+    public function interact(): void
+    {
+    }
+}
+
+final class ValueInteractInputDto
+{
+    #[Argument]
+    public ?int $number = null;
+
+    #[Option]
+    public bool|string $label = false;
+
+    #[Option]
+    public ?float $ratio = null;
+
+    #[Option]
+    public ?\DateTimeImmutable $since = null;
+
+    #[Option]
+    public ?Ulid $ref = null;
+
+    #[Option]
+    public ?InputFile $file = null;
 
     #[Interact]
     public function interact(): void

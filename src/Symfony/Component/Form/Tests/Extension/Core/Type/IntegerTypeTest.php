@@ -38,7 +38,7 @@ class IntegerTypeTest extends BaseTypeTestCase
     #[RequiresPhpExtension('intl')]
     public function testArabicLocale()
     {
-        \Locale::setDefault('ar');
+        \Locale::setDefault('ar@numbers=arab');
 
         $form = $this->factory->create(static::TESTED_TYPE);
         $form->submit('123456');
@@ -50,7 +50,7 @@ class IntegerTypeTest extends BaseTypeTestCase
     #[RequiresPhpExtension('intl')]
     public function testArabicLocaleNonHtml5()
     {
-        \Locale::setDefault('ar');
+        \Locale::setDefault('ar@numbers=arab');
 
         $form = $this->factory->create(static::TESTED_TYPE, null, ['grouping' => true]);
         $form->submit('123456');

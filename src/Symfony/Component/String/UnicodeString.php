@@ -258,6 +258,14 @@ class UnicodeString extends AbstractUnicodeString
         }
 
         if ('' !== $from && false !== $from) {
+            // Each ASCII char is a grapheme cluster on its own, except CR followed by LF.
+            // An ASCII replacement also keeps the result normalized.
+            if (!$this->ignoreCase && !preg_match('/[\x80-\xFF]/', $to) && !preg_match('/[\x80-\xFF]/', $str->string) && !str_contains($str->string, "\r\n")) {
+                $str->string = str_replace($from, $to, $str->string);
+
+                return $str;
+            }
+
             $string = $str->string;
             $result = '';
             $offset = 0;

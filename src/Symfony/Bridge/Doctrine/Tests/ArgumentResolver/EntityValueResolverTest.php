@@ -157,6 +157,41 @@ class EntityValueResolverTest extends TestCase
         $this->assertSame([null], $resolver->resolve($request, $argument));
     }
 
+    public function testResolveWithArrayIdArrayValue()
+    {
+        $manager = $this->getMockBuilder(ObjectManager::class)->getMock();
+        $registry = $this->createRegistry($manager);
+        $resolver = new EntityValueResolver($registry);
+
+        $request = new Request();
+        $request->attributes->set('id', ['id' => [1, 2]]);
+
+        $argument = $this->createArgument(isNullable: true);
+
+        $manager->expects($this->never())->method('getRepository');
+
+        $this->assertSame([null], $resolver->resolve($request, $argument));
+    }
+
+    public function testResolveWithCompositeIdArrayValue()
+    {
+        $manager = $this->getMockBuilder(ObjectManager::class)->getMock();
+        $registry = $this->createRegistry($manager);
+        $resolver = new EntityValueResolver($registry);
+
+        $request = new Request();
+        $request->attributes->set('foo', 1);
+        $request->attributes->set('bar', [1, 2]);
+
+        $argument = $this->createArgument(entity: new MapEntity(id: ['foo', 'bar']));
+
+        $manager->expects($this->never())->method('getRepository');
+
+        $this->expectException(NotFoundHttpException::class);
+
+        $resolver->resolve($request, $argument);
+    }
+
     public function testResolveWithConversionFailedException()
     {
         $manager = $this->getMockBuilder(ObjectManager::class)->getMock();

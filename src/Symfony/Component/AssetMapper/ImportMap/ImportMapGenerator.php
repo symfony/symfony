@@ -160,9 +160,10 @@ class ImportMapGenerator
 
         $allEntries = [];
         $resolvedAssets = [];
+        $urlSuffixes = [];
         foreach ($this->importMapConfigReader->getEntries() as $rootEntry) {
             $allEntries[$rootEntry->importName] = $rootEntry;
-            $allEntries = $this->addImplicitEntries($rootEntry, $allEntries, $resolvedAssets);
+            $allEntries = $this->addImplicitEntries($rootEntry, $allEntries, $resolvedAssets, $urlSuffixes);
         }
 
         $rawImportMapData = [];
@@ -172,7 +173,7 @@ class ImportMapGenerator
                 throw $this->createMissingImportMapAssetException($entry);
             }
 
-            $path = $asset->publicPath;
+            $path = $asset->publicPath.($urlSuffixes[$entry->importName] ?? '');
             $data = ['path' => $path, 'type' => $entry->type->value];
             if (null !== $integrity = $this->getIntegrity($asset)) {
                 $data['integrity'] = $integrity;
@@ -247,10 +248,11 @@ class ImportMapGenerator
      *
      * @param array<string, ImportMapEntry> $currentImportEntries
      * @param array<string, MappedAsset>    $resolvedAssets       Filled with the asset of each expanded entry
+     * @param array<string, string>         $urlSuffixes          Filled with the query string or fragment of the implicit entries that have one
      *
      * @return array<string, ImportMapEntry>
      */
-    private function addImplicitEntries(ImportMapEntry $entry, array $currentImportEntries, array &$resolvedAssets): array
+    private function addImplicitEntries(ImportMapEntry $entry, array $currentImportEntries, array &$resolvedAssets, array &$urlSuffixes): array
     {
         // only process import dependencies for JS files
         if (ImportMapType::JS !== $entry->type) {
@@ -282,6 +284,10 @@ class ImportMapGenerator
                     throw new LogicException(\sprintf('Cannot find imported JavaScript asset "%s" in asset mapper.', $javaScriptImport->assetLogicalPath));
                 }
 
+                if (str_starts_with($importName, $importedAsset->publicPathWithoutDigest.'?') || str_starts_with($importName, $importedAsset->publicPathWithoutDigest.'#')) {
+                    $urlSuffixes[$importName] = substr($importName, \strlen($importedAsset->publicPathWithoutDigest));
+                }
+
                 $nextEntry = ImportMapEntry::createLocal(
                     $importName,
                     ImportMapType::tryFrom($importedAsset->publicExtension) ?: ImportMapType::JS,
@@ -296,7 +302,7 @@ class ImportMapGenerator
 
             // unless there was some missing importmap entry, recurse
             if ($nextEntry) {
-                $currentImportEntries = $this->addImplicitEntries($nextEntry, $currentImportEntries, $resolvedAssets);
+                $currentImportEntries = $this->addImplicitEntries($nextEntry, $currentImportEntries, $resolvedAssets, $urlSuffixes);
             }
         }
 

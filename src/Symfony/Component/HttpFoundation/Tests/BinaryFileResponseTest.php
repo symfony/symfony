@@ -300,6 +300,19 @@ class BinaryFileResponseTest extends ResponseTestCase
         $this->assertEquals(200, $response->getStatusCode());
     }
 
+    public function testSuffixRangeOnAnEmptyFile()
+    {
+        $response = new BinaryFileResponse(new \SplTempFileObject());
+        $request = Request::create('/');
+        $request->headers->set('Range', 'bytes=-5');
+
+        $response->prepare($request);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('0', $response->headers->get('Content-Length'));
+        $this->assertFalse($response->headers->has('Content-Range'));
+    }
+
     #[DataProvider('provideInvalidRanges')]
     public function testInvalidRequests($requestRange)
     {
@@ -311,8 +324,10 @@ class BinaryFileResponseTest extends ResponseTestCase
 
         $response = clone $response;
         $response->prepare($request);
+        $this->expectOutputString('');
         $response->sendContent();
 
+        $this->assertSame('0', $response->headers->get('Content-Length'));
         $this->assertEquals(416, $response->getStatusCode());
         $this->assertEquals('bytes */35', $response->headers->get('Content-Range'));
     }
@@ -321,6 +336,9 @@ class BinaryFileResponseTest extends ResponseTestCase
     {
         return [
             ['bytes=40-50'],
+            ['bytes=35-'],
+            ['bytes=40-'],
+            ['bytes=-0'],
         ];
     }
 

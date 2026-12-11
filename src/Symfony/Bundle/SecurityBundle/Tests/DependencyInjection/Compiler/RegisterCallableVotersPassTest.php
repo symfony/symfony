@@ -228,6 +228,8 @@ class RegisterCallableVotersPassTest extends TestCase
         yield 'a nullable class' => ['nullablePost', [RegisterCallableVotersPassTest_Post::class, 'null']];
         yield 'a union' => ['union', [RegisterCallableVotersPassTest_Post::class, RegisterCallableVotersPassTest_Comment::class, 'null']];
         yield 'a builtin type' => ['builtin', ['int']];
+        yield 'an int for a float, as PHP passes it' => ['float', ['float', 'int', 'null']];
+        yield 'a float and an int' => ['number', ['int', 'float']];
         yield 'null alone' => ['null', ['null']];
         yield 'object' => ['object', ['object']];
     }
@@ -402,6 +404,16 @@ class RegisterCallableVotersPassTest_Rules
     }
 
     public function builtin(int $subject): bool
+    {
+        return true;
+    }
+
+    public function float(?float $subject): bool
+    {
+        return true;
+    }
+
+    public function number(int|float $subject): bool
     {
         return true;
     }

@@ -221,6 +221,11 @@ final class RegisterCallableVotersPass implements CompilerPassInterface
                 throw new InvalidArgumentException(\sprintf('The type "%s" of the parameter "$%s" of the voter "%s::%s()" is not a class or an interface: check its spelling and its "use" statement.', $typeName, $subject->name, $method->class, $method->name));
             }
 
+            // PHP passes an int to a float parameter, even with strict types
+            if ('float' === $typeName) {
+                $types[] = 'int';
+            }
+
             if ($namedType->allowsNull() && 'null' !== $namedType->getName()) {
                 $types[] = 'null';
             }

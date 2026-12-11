@@ -118,6 +118,42 @@ class FailedMessageRepositoryTest extends TestCase
         $this->assertSame([], iterator_to_array($repository->all(null, null, 10), false));
     }
 
+    public function testAllSkipsTheOffsetAndWidensTheLimitOfTheReceiverByIt()
+    {
+        $envelopes = self::createEnvelopes(5);
+
+        $receiver = $this->createMock(ListableReceiverInterface::class);
+        $receiver->expects($this->once())->method('all')->with(5)->willReturn($envelopes);
+
+        $repository = new FailedMessageRepository(new ServiceLocator(['global' => static fn () => $receiver]), 'global');
+
+        $this->assertSame(\array_slice($envelopes, 3), iterator_to_array($repository->all(null, null, 2, 3), false));
+    }
+
+    public function testAllSkipsTheOffsetOfAnUnboundedListing()
+    {
+        $envelopes = self::createEnvelopes(4);
+
+        $receiver = $this->createMock(ListableReceiverInterface::class);
+        $receiver->expects($this->once())->method('all')->with(null)->willReturn($envelopes);
+
+        $repository = new FailedMessageRepository(new ServiceLocator(['global' => static fn () => $receiver]), 'global');
+
+        $this->assertSame(\array_slice($envelopes, 2), iterator_to_array($repository->all(null, null, null, 2), false));
+    }
+
+    public function testANegativeOffsetSkipsNothing()
+    {
+        $envelopes = self::createEnvelopes(1);
+
+        $receiver = $this->createMock(ListableReceiverInterface::class);
+        $receiver->expects($this->once())->method('all')->with(1)->willReturn($envelopes);
+
+        $repository = new FailedMessageRepository(new ServiceLocator(['global' => static fn () => $receiver]), 'global');
+
+        $this->assertSame($envelopes, iterator_to_array($repository->all(null, null, 1, -5), false));
+    }
+
     public function testAllAppliesTheLimitToTheMessagesThatMatchTheFilter()
     {
         $calls = [];
@@ -130,6 +166,20 @@ class FailedMessageRepositoryTest extends TestCase
         $this->assertSame(['120', '230'], array_map(static fn (Envelope $envelope) => $envelope->getMessage()->getMessage(), $envelopes));
         $this->assertSame([[null]], $calls);
         $this->assertSame(230, $read);
+    }
+
+    public function testAllAppliesTheOffsetToTheMessagesThatMatchTheFilter()
+    {
+        $calls = [];
+        $read = 0;
+        $receiver = $this->createListableReceiver(250, [120, 230, 240, 250], $calls, $read);
+        $repository = new FailedMessageRepository(new ServiceLocator(['global' => static fn () => $receiver]), 'global');
+
+        $envelopes = iterator_to_array($repository->all(null, new FailedMessageFilter(DummyMessage::class), 2, 1), false);
+
+        $this->assertSame(['230', '240'], array_map(static fn (Envelope $envelope) => $envelope->getMessage()->getMessage(), $envelopes));
+        $this->assertSame([[null]], $calls);
+        $this->assertSame(240, $read);
     }
 
     public function testAllWithAFilterReadsTheReceiverOnce()
@@ -389,6 +439,14 @@ class FailedMessageRepositoryTest extends TestCase
         $this->expectExceptionMessage('Cannot redispatch a failed message without a message bus.');
 
         $repository->redispatch(new Envelope(new DummyMessage('a')));
+    }
+
+    /**
+     * @return list<Envelope>
+     */
+    private static function createEnvelopes(int $count): array
+    {
+        return array_map(static fn (int $i) => new Envelope(new DummyMessage((string) $i), [new TransportMessageIdStamp($i)]), range(1, $count));
     }
 
     private function createListableReceiver(int $count, array $matching, array &$calls, int &$read): ListableReceiverInterface

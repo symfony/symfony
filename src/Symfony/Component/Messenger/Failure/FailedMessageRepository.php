@@ -112,17 +112,17 @@ final class FailedMessageRepository
     }
 
     /**
-     * The limit bounds the number of messages that match the filter.
+     * The limit bounds the number of messages that match the filter, and the offset skips that many of them.
      *
      * @return iterable<Envelope>
      */
-    public function all(?string $transport = null, ?FailedMessageFilter $filter = null, ?int $limit = null): iterable
+    public function all(?string $transport = null, ?FailedMessageFilter $filter = null, ?int $limit = null, int $offset = 0): iterable
     {
         // resolve the receiver now so that an unusable transport is reported by
         // this call rather than by the first iteration of the returned generator
         $receiver = $this->getListableReceiver($transport);
 
-        return $this->iterate($receiver, $filter, $limit);
+        return $this->iterate($receiver, $filter, $limit, max(0, $offset));
     }
 
     public function remove(Envelope $envelope, ?string $transport = null): void
@@ -170,12 +170,17 @@ final class FailedMessageRepository
     /**
      * @return \Generator<Envelope>
      */
-    private function iterate(ListableReceiverInterface $receiver, ?FailedMessageFilter $filter, ?int $limit): \Generator
+    private function iterate(ListableReceiverInterface $receiver, ?FailedMessageFilter $filter, ?int $limit, int $offset): \Generator
     {
         $this->phpSerializer?->acceptPhpIncompleteClass();
         try {
             if (!$filter || $filter->isEmpty()) {
-                foreach ($receiver->all($limit) as $envelope) {
+                // a receiver always lists from its first message, so the offset is skipped here and added to the limit the receiver is given
+                foreach ($receiver->all(null === $limit ? null : $limit + $offset) as $envelope) {
+                    if (0 < $offset--) {
+                        continue;
+                    }
+
                     yield $envelope;
                 }
 
@@ -189,6 +194,10 @@ final class FailedMessageRepository
             $count = 0;
             foreach ($receiver->all() as $envelope) {
                 if ($filter->matches($envelope)) {
+                    if (0 < $offset--) {
+                        continue;
+                    }
+
                     yield $envelope;
 
                     if (null !== $limit && ++$count >= $limit) {

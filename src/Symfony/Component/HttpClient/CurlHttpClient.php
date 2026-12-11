@@ -325,9 +325,12 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
         }
 
         if (!$pushedResponse) {
+            // The share handle must be created before the handles that use it: PHP destroys newest first what is left
+            // at the end of the request, and libcurl cannot free a share that a handle still uses.
+            $share = $this->multi->share;
             $ch = curl_init();
             $this->logger?->info(\sprintf('Request: "%s %s"', $method, $url));
-            $curlopts += [\CURLOPT_SHARE => $this->multi->share];
+            $curlopts += [\CURLOPT_SHARE => $share];
         }
 
         foreach ($curlopts as $opt => $value) {

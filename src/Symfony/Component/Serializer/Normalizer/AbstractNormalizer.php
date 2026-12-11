@@ -356,6 +356,7 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
             $missingConstructorArguments = [];
             $params = [];
             $unsetKeys = [];
+            $denormalizedArguments = [];
             $objectDeserializationPath = $context['deserialization_path'] ?? null;
 
             foreach ($constructorParameters as $constructorParameter) {
@@ -379,6 +380,7 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
 
                         $params = array_merge(array_values($params), $variadicParameters);
                         $unsetKeys[] = $key;
+                        $denormalizedArguments[$key] = $variadicParameters;
                     }
                 } elseif ($allowed && !$ignored && (isset($data[$key]) || \array_key_exists($key, $data))) {
                     $parameterData = $data[$key];
@@ -390,7 +392,7 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
                     }
 
                     try {
-                        $params[$paramName] = $this->denormalizeParameter($reflectionClass, $constructorParameter, $paramName, $parameterData, $context, $format);
+                        $denormalizedArguments[$key] = $params[$paramName] = $this->denormalizeParameter($reflectionClass, $constructorParameter, $paramName, $parameterData, $context, $format);
                     } catch (NotNormalizableValueException $exception) {
                         if (!isset($context['not_normalizable_value_exceptions'])) {
                             throw $exception;
@@ -462,6 +464,9 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
                 if (!isset($context['not_normalizable_value_exceptions'])) {
                     throw $e;
                 }
+
+                // the object normalizer sets these values without denormalizing them again
+                $context['_denormalized_constructor_arguments'] = $denormalizedArguments;
 
                 return $reflectionClass->newInstanceWithoutConstructor();
             }

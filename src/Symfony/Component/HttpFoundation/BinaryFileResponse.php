@@ -271,7 +271,7 @@ class BinaryFileResponse extends Response
                         $end = min($end, $fileSize - 1);
                         if ($start < 0 || $start > $end) {
                             $this->setStatusCode(416);
-                            $this->headers->set('Content-Length', 0);
+                            $this->headers->set('Content-Length', '0');
                             $this->headers->set('Content-Range', \sprintf('bytes */%s', $fileSize));
                         } else {
                             $this->maxlen = $end < $fileSize ? $end - $start + 1 : -1;

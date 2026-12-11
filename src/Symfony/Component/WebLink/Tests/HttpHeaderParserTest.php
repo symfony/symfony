@@ -145,6 +145,18 @@ class HttpHeaderParserTest extends TestCase
             ['title' => '"escape me" "already escaped" """'],
         ];
 
+        yield 'backslashes_in_attribute_value' => [
+            '</foo>; rel="alternate"; title="C:\\\\temp\\\\new, \\a\\101\\x41"',
+            ['alternate'],
+            ['title' => 'C:\temp\new, a101x41'],
+        ];
+
+        yield 'empty_quoted_attribute_value' => [
+            '</foo>; rel="alternate"; title=""; hreflang',
+            ['alternate'],
+            ['title' => '', 'hreflang' => true],
+        ];
+
         yield 'unquoted_attribute_value' => [
             '</foo>; rel=alternate; type=text/html',
             ['alternate'],

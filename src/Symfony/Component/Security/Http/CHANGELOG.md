@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Dispatch `LoginFailureEvent` when an authenticator throws something else than an `AuthenticationException`, wrapped in an `AuthenticationServiceException`, before rethrowing it
+
 8.2
 ---
 

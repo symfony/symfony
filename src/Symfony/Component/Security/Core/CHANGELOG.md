@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Allow `Voter::voteOnAttribute()` to return `null` to abstain
+
 8.2
 ---
 

@@ -15,6 +15,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Security\Core\Authentication\Token\NullToken;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
+use Symfony\Component\Security\Core\Authorization\AccessDecisionManager;
+use Symfony\Component\Security\Core\Authorization\Strategy\AccessDecisionStrategyInterface;
+use Symfony\Component\Security\Core\Authorization\Strategy\AffirmativeStrategy;
+use Symfony\Component\Security\Core\Authorization\Strategy\ConsensusStrategy;
+use Symfony\Component\Security\Core\Authorization\Strategy\PriorityStrategy;
+use Symfony\Component\Security\Core\Authorization\Strategy\UnanimousStrategy;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
@@ -32,6 +38,8 @@ class VoterTest extends TestCase
     {
         $voter = new VoterTest_Voter();
         $integerVoter = new IntegerVoterTest_Voter();
+        $abstainingVoter = new AbstainingVoterTest_Voter();
+        $grantingVoter = new GrantingVoterTest_Voter();
 
         return [
             [$voter, ['EDIT'], VoterInterface::ACCESS_GRANTED, new \stdClass(), 'ACCESS_GRANTED if attribute and class are supported and attribute grants access'],
@@ -67,6 +75,15 @@ class VoterTest extends TestCase
 
             [$integerVoter, [42], VoterInterface::ACCESS_GRANTED, new \stdClass(), 'ACCESS_GRANTED if attribute is an integer'],
             [$integerVoter, [42], VoterInterface::ACCESS_GRANTED, new \stdClass(), 'ACCESS_GRANTED if attribute is an integer', new Vote()],
+
+            [$abstainingVoter, ['VIEW'], VoterInterface::ACCESS_ABSTAIN, new \stdClass(), 'ACCESS_ABSTAIN if the attribute is supported and its rule returns null'],
+            [$abstainingVoter, ['VIEW'], VoterInterface::ACCESS_ABSTAIN, new \stdClass(), 'ACCESS_ABSTAIN if the attribute is supported and its rule returns null', new Vote()],
+            [$abstainingVoter, ['VIEW', 'CREATE'], VoterInterface::ACCESS_DENIED, new \stdClass(), 'ACCESS_DENIED if one attribute abstains and another one denies access'],
+            [$abstainingVoter, ['CREATE', 'VIEW'], VoterInterface::ACCESS_DENIED, new \stdClass(), 'ACCESS_DENIED if one attribute denies access and another one abstains', new Vote()],
+            [$abstainingVoter, ['VIEW', 'EDIT'], VoterInterface::ACCESS_GRANTED, new \stdClass(), 'ACCESS_GRANTED if one attribute abstains and another one grants access', new Vote()],
+
+            [$grantingVoter, ['EDIT'], VoterInterface::ACCESS_GRANTED, new \stdClass(), 'ACCESS_GRANTED if a rule narrowed to ?true grants access', new Vote()],
+            [$grantingVoter, ['VIEW'], VoterInterface::ACCESS_ABSTAIN, new \stdClass(), 'ACCESS_ABSTAIN if a rule narrowed to ?true does not apply', new Vote()],
         ];
     }
 
@@ -78,6 +95,29 @@ class VoterTest extends TestCase
         if (null !== $vote) {
             self::assertSame($expectedVote, $vote->result);
         }
+    }
+
+    public static function provideStrategies(): iterable
+    {
+        yield 'affirmative' => [new AffirmativeStrategy()];
+        yield 'consensus' => [new ConsensusStrategy()];
+        yield 'unanimous' => [new UnanimousStrategy()];
+        yield 'priority' => [new PriorityStrategy()];
+    }
+
+    #[DataProvider('provideStrategies')]
+    public function testAbstainingFromTheRuleLeavesTheDecisionToTheOtherVoters(AccessDecisionStrategyInterface $strategy)
+    {
+        $grantingVoter = new class implements VoterInterface {
+            public function vote(TokenInterface $token, mixed $subject, array $attributes, ?Vote $vote = null): int
+            {
+                return self::ACCESS_GRANTED;
+            }
+        };
+
+        $accessDecisionManager = new AccessDecisionManager([new AbstainingVoterTest_Voter(), $grantingVoter], $strategy);
+
+        $this->assertTrue($accessDecisionManager->decide($this->token, ['VIEW'], new \stdClass()));
     }
 
     public function testVoteWithTypeError()
@@ -126,6 +166,36 @@ class VoterTest_Voter extends Voter
     protected function supports(string $attribute, $object): bool
     {
         return $object instanceof \stdClass && \in_array($attribute, ['EDIT', 'CREATE'], true);
+    }
+}
+
+class AbstainingVoterTest_Voter extends Voter
+{
+    protected function voteOnAttribute(string $attribute, $object, TokenInterface $token, ?Vote $vote = null): ?bool
+    {
+        return match ($attribute) {
+            'EDIT' => true,
+            'CREATE' => false,
+            default => null,
+        };
+    }
+
+    protected function supports(string $attribute, $object): bool
+    {
+        return $object instanceof \stdClass && \in_array($attribute, ['EDIT', 'CREATE', 'VIEW'], true);
+    }
+}
+
+class GrantingVoterTest_Voter extends Voter
+{
+    protected function voteOnAttribute(string $attribute, $object, TokenInterface $token, ?Vote $vote = null): ?true
+    {
+        return 'EDIT' === $attribute ?: null;
+    }
+
+    protected function supports(string $attribute, $object): bool
+    {
+        return $object instanceof \stdClass && \in_array($attribute, ['EDIT', 'VIEW'], true);
     }
 }
 

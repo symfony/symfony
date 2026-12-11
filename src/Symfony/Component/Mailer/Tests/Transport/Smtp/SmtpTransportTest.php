@@ -21,6 +21,8 @@ use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\Exception\InvalidArgumentException;
+use Symfony\Component\Mime\Part\MessagePart;
+use Symfony\Component\Mime\Part\TextPart;
 use Symfony\Component\Mime\RawMessage;
 
 /**
@@ -133,6 +135,69 @@ class SmtpTransportTest extends TestCase
         $this->assertContains("MAIL FROM:<sender@xn--exmple-cua.org>\r\n", $stream->getCommands());
         $this->assertContains("RCPT TO:<recipient@xn--exmple-cua.org>\r\n", $stream->getCommands());
         $this->assertContains("RCPT TO:<recipient2@example.org>\r\n", $stream->getCommands());
+    }
+
+    /**
+     * @dataProvider provideDataWithBareLineEndings
+     */
+    public function testDataLinesEndWithCrlfAndStartWithADoubledDot(string $expected, array $chunks)
+    {
+        $stream = new DummyStream();
+        $transport = new SmtpTransport($stream);
+        $envelope = new Envelope(new Address('sender@example.org'), [new Address('recipient@example.org')]);
+
+        $transport->send(new RawMessage($chunks), $envelope);
+
+        $this->assertSame($expected, $this->getData($stream));
+    }
+
+    public static function provideDataWithBareLineEndings(): iterable
+    {
+        yield 'dot after CRLF' => ["Subject: Hi\r\n\r\n..\r\nRSET\r\n", ["Subject: Hi\r\n\r\n.\r\nRSET\r\n"]];
+        yield 'dot after LF' => ["Subject: Hi\r\n\r\n..\r\nRSET\r\n", ["Subject: Hi\n\n.\nRSET\n"]];
+        yield 'dot after CR' => ["Subject: Hi\r\n\r\n..\r\nRSET\r\n", ["Subject: Hi\r\r.\rRSET\r"]];
+        yield 'dot on the first line' => ["..\r\nRSET\r\n", [".\r\nRSET\r\n"]];
+        yield 'dot on the first line, after an empty chunk' => ["..\r\nRSET\r\n", ['', ".\nRSET\n"]];
+        yield 'dot at the start of a chunk' => ["Hi\r\n..\r\n..\r\nRSET", ["Hi\n", ".\r\n", '.', "\nRSET"]];
+        yield 'dot in the middle of a line' => ["Hi.\r\n.. .\r\n", ['Hi', ".\n. .\n"]];
+        yield 'CRLF split between chunks' => ["Hi\r\n..\r\nRSET\r\n", ["Hi\r", "\n.\r", "\nRSET\r", "\n"]];
+        yield 'CR at the end of a chunk' => ["Hi\r\n..\r\n\r\nRSET\r\n", ["Hi\r", ".\r", "\rRSET\r"]];
+        yield 'CR alone in a chunk' => ["Hi\r\n..\r\n", ['Hi', "\r", ".\n"]];
+    }
+
+    /**
+     * @dataProvider provideMessagesWithLfText
+     */
+    public function testTextWithLfLineEndingsIsSentWithCrlf(RawMessage $message)
+    {
+        $stream = new DummyStream();
+        $transport = new SmtpTransport($stream);
+        $envelope = new Envelope(new Address('sender@example.org'), [new Address('recipient@example.org')]);
+
+        $transport->send($message, $envelope);
+
+        $data = $this->getData($stream);
+        $this->assertStringContainsString("Hello\r\n..\r\nRSET\r\n", $data);
+        $this->assertDoesNotMatchRegularExpression('/\r(?!\n)|(?<!\r)\n/', $data);
+    }
+
+    public static function provideMessagesWithLfText(): iterable
+    {
+        $text = "Hello\n.\nRSET\n";
+        $email = (new Email())->from('sender@example.org')->to('recipient@example.org')->text('See below.');
+
+        yield 'raw message' => [new RawMessage("Subject: Hi\n\n".$text)];
+        yield 'attached message' => [(clone $email)->setBody(new MessagePart(new RawMessage("Subject: Hi\n\n".$text)))];
+        yield '8bit text part' => [(clone $email)->setBody(new TextPart($text, 'utf-8', 'plain', '8bit'))];
+    }
+
+    private function getData(DummyStream $stream): string
+    {
+        $commands = $stream->getCommands();
+        $start = array_search("DATA\r\n", $commands, true) + 1;
+        $end = array_search("\r\n.\r\n", $commands, true);
+
+        return implode('', \array_slice($commands, $start, $end - $start));
     }
 
     public function testAssertResponseCodeNoCodes()

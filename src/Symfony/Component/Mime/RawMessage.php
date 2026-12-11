@@ -12,6 +12,7 @@
 namespace Symfony\Component\Mime;
 
 use Symfony\Component\Mime\Exception\LogicException;
+use Symfony\Component\Mime\Exception\RuntimeException;
 
 /**
  * @author Fabien Potencier <fabien@symfony.com>
@@ -77,8 +78,8 @@ class RawMessage
 
         if (\is_resource($this->message)) {
             rewind($this->message);
-            while (false !== $line = fgets($this->message)) {
-                yield $line;
+            while ('' !== $chunk = (string) fread($this->message, 8192)) {
+                yield $chunk;
             }
 
             return;
@@ -99,6 +100,46 @@ class RawMessage
         foreach ($this->message as $chunk) {
             yield $chunk;
         }
+    }
+
+    /**
+     * Returns the size of the message in bytes, or null when it cannot be known without consuming the message.
+     *
+     * A message built from a generator is buffered to compute its size, and then read from that buffer.
+     *
+     * @throws RuntimeException if the message cannot be buffered
+     */
+    public function getSize(): ?int
+    {
+        if (\is_string($this->message)) {
+            return \strlen($this->message);
+        }
+
+        if (\is_resource($this->message)) {
+            if (!stream_get_meta_data($this->message)['seekable']) {
+                return null;
+            }
+
+            return fstat($this->message)['size'] ?? null;
+        }
+
+        if (!$this->message instanceof \Generator) {
+            return null;
+        }
+
+        $buffer = fopen('php://temp', 'w+');
+        $size = 0;
+        foreach ($this->message as $chunk) {
+            $size += \strlen($chunk);
+            if (\strlen($chunk) !== fwrite($buffer, $chunk)) {
+                fclose($buffer);
+
+                throw new RuntimeException('Unable to buffer the message to compute its size.');
+            }
+        }
+        $this->message = $buffer;
+
+        return $size;
     }
 
     /**

@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add a `maxTracedRequests` option to `TraceableHttpClient` to keep only the most recent requests
+
 8.2
 ---
 

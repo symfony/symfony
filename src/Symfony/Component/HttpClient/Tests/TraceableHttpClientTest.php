@@ -100,6 +100,28 @@ class TraceableHttpClientTest extends TestCase
         $this->assertGreaterThan(0, $foo);
     }
 
+    public function testOnlyTheMostRecentRequestsAreKept()
+    {
+        $client = new TraceableHttpClient(new MockHttpClient(static fn () => new MockResponse('ok')), maxTracedRequests: 2);
+        $first = $client->request('GET', '/first');
+        $client->withOptions([])->request('GET', '/second')->getContent();
+        $client->request('GET', '/third')->getContent();
+
+        $this->assertSame('ok', $first->getContent());
+        $this->assertSame(['/second', '/third'], array_column($client->getTracedRequests(), 'url'));
+        $this->assertSame('ok', $client->getTracedRequests()[0]['content']);
+
+        $client->reset();
+        $this->assertSame([], $client->getTracedRequests());
+    }
+
+    public function testInvalidTraceLimit()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new TraceableHttpClient(new MockHttpClient(), maxTracedRequests: 0);
+    }
+
     public function testItResetsTraces()
     {
         $sut = new TraceableHttpClient(new MockHttpClient());

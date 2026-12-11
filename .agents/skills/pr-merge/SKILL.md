@@ -40,7 +40,9 @@ blocker in the summary.
 
 ## Merging
 
-1. **Prepare**, from the repository:
+1. **Prepare**, from the repository. First retitle a PR whose scope changed
+   during review. The merge commit and the docs issue take the PR title, and
+   the merge commit can't be fixed after the push.
 
    ```bash
    php .agents/skills/pr-merge/scripts/merge.php prepare 7.4 68500:bug 68501:minor
@@ -66,7 +68,10 @@ blocker in the summary.
    what CI ran, for example after a rebase, the summary lists the test
    suites to run in the worktree.
 
-3. **Stop for the single confirmation** described above.
+3. **Stop for the single confirmation** described above. Read the threads
+   again just before: `push` checks the PR heads, not the comments. A new
+   question or objection blocks the merge. A comment posted after `prepare`
+   is also missing from the notes, so abort and prepare again.
 
 4. **Push** with `php .agents/skills/pr-merge/scripts/merge.php push <worktree>`.
    In this order, `push`:
@@ -164,13 +169,18 @@ and give a one-line reason in the pre-push summary. The user corrects the
 category there when needed. To change a category after `prepare`, abort and
 prepare again.
 
+Be strict about `feature`. A feature adds public API or behavior that users
+opt into or must learn about. Performance work and small tweaks are `minor`,
+so drop the component CHANGELOG line they added, with `--edit=<N>`. A PR
+that only changes tests or CI files is `tidy`, and the script suggests it.
+
 | Category | Meaning |
 |---|---|
 | `feature` | New feature, merged into the dev branch only |
 | `bug` | Bug fix, merged into the oldest affected maintained branch |
-| `minor` | Noteworthy change that is neither (new translations, generic types); still listed and released |
+| `minor` | Noteworthy change that is neither: performance work, small tweaks, new translations, generic types. Listed and released, with no line in the component CHANGELOG |
 | `security` | Security fix with a CVE, merged during a coordinated release |
-| `tidy` | Not worth a release: coding standards, CI, typos, test-only fixes |
+| `tidy` | Not worth a release: changes to tests only (flaky tests included), CI, coding standards, typos |
 
 Some satellite repositories (ux, ai, twig, reprise) add `documentation`.
 
@@ -195,10 +205,13 @@ decision, never the skill's.
 - **CI**: the summary lists the checks of the PR head, and gives the URL of
   every failing job. Triage every failing job before the summary. A failure
   caused by the PR is a blocker to report with evidence. A pre-existing or
-  unrelated failure is noted and moved past. fabbot and the static-analysis
-  jobs are known false-positive producers; ignoring them is fine when what
-  they flag is unrelated to the PR. Required checks still pending mean the
-  verdict is not in yet. One confirmation covers all jobs; never ask per
+  unrelated failure is noted and moved past. The CI triage rules of the
+  review skill apply. fabbot and the static-analysis jobs are known
+  false-positive producers, so ignoring them is fine when what they flag is
+  unrelated to the PR. Required checks still pending mean the verdict is not
+  in yet. Do not wait for the slow `x86 / minimal-exts / lowest-php` job
+  unless the diff touches integer size, optional extensions, or syntax newer
+  than the branch's lowest PHP. One confirmation covers all jobs; never ask per
   job. When the PR changes files in `.github/`, the checks ran the
   workflows of the PR. The gate then asks for a decision even when the
   checks pass. Read that part of the diff first.

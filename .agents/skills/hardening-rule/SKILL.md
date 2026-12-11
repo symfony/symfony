@@ -54,7 +54,7 @@ Symfony license header, `implements Rule` with `getNodeType()`/`processNode()`, 
    A rule that needs constructor arguments takes a `services:` entry tagged
    `phpstan.rules.rule` in that same `rules.neon` instead of the `rules:` shorthand. (PHPStan
    only autoloads a project-local rule class early enough via `--autoload-file` or composer
-   PSR-4 — a neon `scanDirectories`/`bootstrapFiles` runs too late — hence the stable
+   PSR-4, since a neon `scanDirectories`/`bootstrapFiles` runs too late. Hence the stable
    bootstrap, which you never touch per rule.)
 2. **`phpstan analyse` counts are nondeterministic** (result cache + parallel workers report
    0 then N for the same input). Verify the logic with `PHPStan\Testing\RuleTestCase` in a
@@ -77,5 +77,5 @@ the `ALLOWLIST` const as a TODO with a reason, never a permanent waiver.
 - If the invariant needs data-flow, do not ship a syntactic rule that fakes it. Say it is a
   taint or checklist item and **wait for confirmation** on the fallback.
 - Do not edit `phpstan-diff.php` or the workflow to make a rule pass. Fix the rule.
-- House conventions: Symfony license header, no em-dashes, no Claude/Anthropic credit,
+- House conventions: Symfony license header, no em-dashes, no credit to AI tools,
   comments sparingly, no issue numbers in code.

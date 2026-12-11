@@ -22,6 +22,7 @@ namespace Symfony\Component\Routing\Attribute;
  * The #[Route] attribute of the class prefixes its name, but not its path.
  * It gets the host, requirements, options, schemes, methods, condition, priority, firewall and stateless option of the route it redirects to,
  * and the defaults of the variables of the host and of the variables that both paths have.
+ * Unless that route has a {_locale} placeholder, it ignores the _locale attribute, as the URL is generated with the locale of the request.
  */
 #[\Attribute(\Attribute::IS_REPEATABLE | \Attribute::TARGET_CLASS | \Attribute::TARGET_METHOD)]
 final class RedirectFrom

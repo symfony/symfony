@@ -56,6 +56,7 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\PrefixedActionPat
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromConstrainedRouteController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromInvokableController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromLocaleController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromOnClassController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromUtf8Controller;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithConstrainedHostPlaceholderInPathController;
@@ -538,14 +539,15 @@ class AttributeClassLoaderTest extends TestCase
             '_controller' => RedirectController::class.'::redirectAction',
             'route' => 'blog_show',
             'permanent' => true,
+            'ignoreAttributes' => ['_locale'],
             'keepQueryParams' => true,
         ], $routes->get('blog_show_redirect')->getDefaults());
 
         $this->assertSame('/posts/{slug}', $routes->get('blog_show_redirect_1')->getPath());
-        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'blog_show'], $routes->get('blog_show_redirect_1')->getDefaults());
+        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'blog_show', 'ignoreAttributes' => ['_locale']], $routes->get('blog_show_redirect_1')->getDefaults());
 
         $this->assertSame('/about-us', $routes->get('blog_about_redirect')->getPath());
-        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'blog_about'], $routes->get('blog_about_redirect')->getDefaults());
+        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'blog_about', 'ignoreAttributes' => ['_locale']], $routes->get('blog_about_redirect')->getDefaults());
     }
 
     public function testRedirectFromFollowsTheEnvOfItsRoute()
@@ -592,7 +594,7 @@ class AttributeClassLoaderTest extends TestCase
         $route = $this->loader->load(RedirectFromConstrainedRouteController::class)->get('item_redirect');
 
         $this->assertSame('/old-item/{id}', $route->getPath());
-        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'item'], $route->getDefaults());
+        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'item', 'ignoreAttributes' => ['_locale']], $route->getDefaults());
         $this->assertSame('{tenant}.example.com', $route->getHost());
         $this->assertSame(['id' => '\d+'], $route->getRequirements());
         $this->assertSame('bar', $route->getOption('foo'));
@@ -614,7 +616,7 @@ class AttributeClassLoaderTest extends TestCase
     {
         $routes = $this->loader->load(RedirectFromWithOptionalPlaceholderController::class);
 
-        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'blog_list', 'page' => 1], $routes->get('blog_list_redirect')->getDefaults());
+        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'blog_list', 'ignoreAttributes' => ['_locale'], 'page' => 1], $routes->get('blog_list_redirect')->getDefaults());
         $this->assertSame('2', $routes->get('blog_list_redirect_1')->getDefault('page'));
         $this->assertNull($routes->get('blog_list_redirect_2')->getDefault('page'));
     }
@@ -623,7 +625,7 @@ class AttributeClassLoaderTest extends TestCase
     {
         $routes = $this->loader->load(RedirectFromWithHostDefaultController::class);
 
-        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'new', 'tenant' => 'www'], $routes->get('new_redirect')->getDefaults());
+        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'new', 'ignoreAttributes' => ['_locale'], 'tenant' => 'www'], $routes->get('new_redirect')->getDefaults());
         $this->assertSame('http://www.example.com/old', (new UrlGenerator($routes, new RequestContext()))->generate('new_redirect', [], UrlGenerator::ABSOLUTE_URL));
     }
 
@@ -656,7 +658,7 @@ class AttributeClassLoaderTest extends TestCase
         $route = $routes->get('about_redirect');
 
         $this->assertSame('/{_locale}/about-us', $route->getPath());
-        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'about'], $route->getDefaults());
+        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'about', 'ignoreAttributes' => ['_locale']], $route->getDefaults());
         $this->assertSame('en|fr', $route->getRequirement('_locale'));
         $this->assertSame('en', $routes->get('about.en')->getRequirement('_locale'));
         $this->assertSame(['_locale' => 'en', '_canonical_route' => 'about'], $routes->get('about.en')->getDefaults());
@@ -676,6 +678,15 @@ class AttributeClassLoaderTest extends TestCase
         $this->assertSame(['_locale'], $routes->get('about_us_redirect')->getDefault('ignoreAttributes'));
         $this->assertSame(['ref', '_locale'], $routes->get('about_us_redirect_1')->getDefault('ignoreAttributes'));
         $this->assertSame(['_locale'], $routes->get('about_us_redirect_2')->getDefault('ignoreAttributes'));
+    }
+
+    public function testRedirectFromIgnoresTheLocaleUnlessItsRouteHasALocalePlaceholder()
+    {
+        $routes = $this->loader->load(RedirectFromLocaleController::class);
+
+        $this->assertSame(['_locale'], $routes->get('about_redirect')->getDefault('ignoreAttributes'));
+        $this->assertSame(['_locale'], $routes->get('privacy_redirect')->getDefault('ignoreAttributes'));
+        $this->assertNull($routes->get('terms_redirect')->getDefault('ignoreAttributes'));
     }
 
     public function testRedirectFromPassesItsOptions()
@@ -706,6 +717,9 @@ class AttributeClassLoaderTest extends TestCase
         yield 'with a locale of a route with a fallback path' => [RedirectFromWithFallbackPathController::class, 'http://localhost/nl/company', 'http://localhost/over-ons'];
         yield 'without its ignored attributes' => [RedirectFromWithFallbackPathController::class, 'http://localhost/nl/company-info?ref=newsletter&tab=team', 'http://localhost/over-ons?tab=team'];
         yield 'with another locale of a route with a fallback path' => [RedirectFromWithFallbackPathController::class, 'http://localhost/de/company', 'http://localhost/about-us'];
+        yield 'with a locale that its route does not have' => [RedirectFromLocaleController::class, 'http://localhost/fr/privacy-policy', 'http://localhost/privacy'];
+        yield 'with a locale for the placeholder of its route' => [RedirectFromLocaleController::class, 'http://localhost/fr/conditions', 'http://localhost/fr/terms'];
+        yield 'with an unknown locale in the query' => [RedirectFromLocaleController::class, 'http://localhost/about-us?_locale=xx', 'http://localhost/about'];
     }
 
     #[DataProvider('provideRedirectFromRequestsRejectedByItsRoute')]
@@ -825,9 +839,7 @@ class AttributeClassLoaderTest extends TestCase
         $parameters = (new UrlMatcher($routes, $context))->matchRequest($request);
         $this->assertSame(RedirectController::class.'::redirectAction', $parameters['_controller'] ?? null, \sprintf('"%s" matches the "%s" route.', $uri, $parameters['_route']));
         $request->attributes->set('_route_params', array_diff_key($parameters, ['_route' => true, '_controller' => true]));
-        if (isset($parameters['_locale'])) {
-            $context->setParameter('_locale', $parameters['_locale']);
-        }
+        $context->setParameter('_locale', $parameters['_locale'] ?? 'en');
 
         return (new RedirectController(new UrlGenerator($routes, $context)))->redirectAction($request, ...array_intersect_key($parameters, array_flip(['route', 'permanent', 'ignoreAttributes', 'keepRequestMethod', 'keepQueryParams'])));
     }

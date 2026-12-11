@@ -439,13 +439,12 @@ abstract class AttributeClassLoader implements LoaderInterface
         }
 
         $requirements = [];
-        $ignoredAttributes = [];
 
         if (null !== $targetRoute->getDefault('_canonical_route')) {
             $requirements['_locale'] = implode('|', array_map(static fn (Route $route) => $route->getRequirement('_locale'), $targetRoutes));
-        } elseif (1 < \count($targetRoutes)) {
-            $ignoredAttributes[] = '_locale';
         }
+
+        $ignoredAttributes = \in_array('_locale', self::getVariables($targetRoute->getHost().$targetRoute->getPath()), true) ? [] : ['_locale'];
 
         $variableDefaults = self::filterVariables($targetRoute->getDefaults(), $targetRoute);
 

@@ -16,7 +16,7 @@ belongs to a maintainer; never act without explicit confirmation.
 
 ## Steps
 
-### Step 0 — Scope
+### Step 0: Scope
 
 **Maintained branches:**
 ```bash
@@ -44,7 +44,7 @@ gh pr list --repo symfony/symfony --label Bug --state open --limit 300 \
 
 ---
 
-### Step 1 — Investigate each PR (one subagent per PR, run concurrently, batches of 8-10)
+### Step 1: Investigate each PR (one subagent per PR, run concurrently, batches of 8-10)
 
 Each subagent is read-only and returns a structured verdict.
 
@@ -106,7 +106,7 @@ confidence (high/medium/low), deciding evidence, whether the fix needs adaptatio
 
 ---
 
-### Step 2 — Decision tree (first match wins)
+### Step 2: Decision tree (first match wins)
 
 **Keep on current base if any hold:**
 - Not a bug fix (feature, deprecation, or grows the public/protected API surface).
@@ -125,7 +125,7 @@ or an unmaintained branch → recommend the lowest maintained branch that has th
 
 ---
 
-### Step 3 — Aggregate report
+### Step 3: Aggregate report
 
 Collect verdicts into a table ordered by action then component:
 
@@ -143,7 +143,7 @@ Routing (each is outward, so **wait for confirmation** before doing anything):
 
 ---
 
-### Step 4 — Execute (only on explicit user authorization)
+### Step 4: Execute (only on explicit user authorization)
 
 **When to comment-only vs. rebase+push:**
 - Comment-only when: `maintainerCanModify` is false; the fix needs real code

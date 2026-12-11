@@ -38,7 +38,7 @@ keeps the eventual merge-up conflict-free.
 
 ---
 
-## Step 1 — Get maintained branches and fetch them
+## Step 1: Get maintained branches and fetch them
 
 Use the same endpoint as the `merge-up` skill:
 
@@ -56,7 +56,7 @@ for b in <all maintained versions>; do git fetch upstream "$b"; done
 
 ---
 
-## Step 2 — Create the branch off the oldest maintained branch
+## Step 2: Create the branch off the oldest maintained branch
 
 Branch off the upstream ref, never a local branch. Suffix the branch name with the
 current date (`date +%Y-%m-%d`) so it stays unique across runs:
@@ -67,7 +67,7 @@ git checkout -b "sync-translations-$(date +%Y-%m-%d)" upstream/<TARGET>
 
 ---
 
-## Step 3 — Discover the missing messages per catalog
+## Step 3: Discover the missing messages per catalog
 
 The English catalogs to compare (one per component that ships translations):
 
@@ -109,7 +109,7 @@ Report the discovered messages (component, id, English source) before editing.
 
 ---
 
-## Step 4 — Add each missing message to every locale
+## Step 4: Add each missing message to every locale
 
 For each missing message, write a JSON file mapping **every non-en locale** of the
 catalog to its translated target, then run the bundled script. Translate the source
@@ -151,7 +151,7 @@ Resulting entries look like:
 
 ---
 
-## Step 5 — Verify
+## Step 5: Verify
 
 Well-formedness of every catalog touched:
 
@@ -173,7 +173,7 @@ is fine; a test failure is not.
 
 ---
 
-## Step 6 — Commit per component (do not push)
+## Step 6: Commit per component (do not push)
 
 One atomic commit per affected component, staging only that component's translation
 directory:

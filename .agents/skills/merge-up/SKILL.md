@@ -25,7 +25,7 @@ explicit affirmative as **no**: stop and ask the user how they want to proceed.
 
 ---
 
-## Step 0 — Pre-flight checks
+## Step 0: Pre-flight checks
 
 ```bash
 git status --porcelain --untracked-files=no
@@ -36,7 +36,7 @@ If any output, **stop**:
 
 ---
 
-## Step 1 — Fetch maintained branches and pull them
+## Step 1: Fetch maintained branches and pull them
 
 ### 1a. Get the branch list
 
@@ -61,7 +61,7 @@ pull fails, **stop** and report the error.
 
 ---
 
-## Step 2 — Cascade merge loop
+## Step 2: Cascade merge loop
 
 For each consecutive pair `(SOURCE, TARGET)` in `BRANCHES`:
 
@@ -260,7 +260,7 @@ php .github/sa-tools/check-hardening-tests.php
 Fix the branch-specific gaps (e.g. add `['allowed_classes' => …]` to a bare
 `unserialize()`, add an `instanceof \Stringable` guard to a string-property
 `__unserialize()`, or add the missing regression test). These gaps are not
-*introduced* by the merge, but the merge makes the checks apply — so they must be
+*introduced* by the merge, but the merge makes the checks apply, so they must be
 green before pushing. Confirm scope with the user before a large hardening pass.
 
 Beware false positives: untracked nested `vendor/` dirs and the local PHP

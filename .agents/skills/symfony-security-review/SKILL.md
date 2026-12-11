@@ -58,7 +58,7 @@ run every step inline; subagents are pure overhead there.
 
 ---
 
-## Step 0 — Pick mode and resolve the scope
+## Step 0: Pick mode and resolve the scope
 
 **Review a change.** Resolve the diff and the changed non-test files:
 
@@ -77,7 +77,7 @@ lives in the implementation; tests are checked separately in Step 3.
 
 State the resolved mode and scope back to the user in one line before continuing.
 
-## Step 1 — First-principles boundary pass (open-world)
+## Step 1: First-principles boundary pass (open-world)
 
 This pass finds what the catalogue does not list. Do it before mapping to families, and do
 not let the anchors narrow it. For each file in scope, reason as an attacker, independent of
@@ -99,7 +99,7 @@ Record every input-to-sink path with a non-trivial worst case as a candidate fin
 a dangerous sink is a finding even if no anchor names it. This step uses no greps by design;
 it is meant to see sinks the dictionary misses.
 
-## Step 2 — Map to families (known-class checklist)
+## Step 2: Map to families (known-class checklist)
 
 Now apply the catalogue as a checklist, to confirm no *known* class slipped past Step 1.
 **Treat each anchor's listed APIs as seed examples of an abstract role** (an inbound
@@ -120,7 +120,7 @@ grep -lf <(printf 'extends AbstractRequestParser\nfunction __unserialize\nhash_h
 Carry forward both Step 1's boundary findings and the families with a sink in scope; they
 proceed to Step 4. List them.
 
-## Step 3 — Run the automated gates
+## Step 3: Run the automated gates
 
 These encode the already-shipped invariants. Run them first; anything they catch
 needs no manual argument.
@@ -152,7 +152,7 @@ Do **not** trust raw `phpstan analyse` counts for these rules: the result cache
 plus parallel workers make them nondeterministic (a rule can report 0 then N for
 the same input). See the gotchas.
 
-## Step 4 — Manual per-family review
+## Step 4: Manual per-family review
 
 For each in-scope family, apply its invariant from [`hardening-families.md`](hardening-families.md).
 The catalog gives, per family: the grep anchor, the invariant, the automated
@@ -163,7 +163,7 @@ found, answer the family's check question. If the answer is "no guard / wrong
 guard", it is a candidate finding; confirm it is not excluded by the decision
 boundary before reporting.
 
-## Step 5 — Report findings
+## Step 5: Report findings
 
 Output a table, highest severity first:
 

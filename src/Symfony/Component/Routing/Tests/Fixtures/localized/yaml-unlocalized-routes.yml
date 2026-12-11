@@ -1,0 +1,6 @@
+health:
+  path: /health
+  locale: false
+
+dashboard:
+  path: /dashboard

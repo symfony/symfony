@@ -39,6 +39,7 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\LocalizedPrefixLo
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\LocalizedPrefixMissingLocaleActionController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\LocalizedPrefixMissingRouteLocaleActionController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\LocalizedPrefixWithRouteWithoutLocale;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\LocalizedPrefixWithUnlocalizedActionController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\MethodActionControllers;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\MethodsAndSchemes;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\MissingRouteNameController;
@@ -319,6 +320,19 @@ class AttributeClassLoaderTest extends TestCase
         $this->assertCount(2, $routes);
         $this->assertEquals('/en/suffix', $routes->get('action.en')->getPath());
         $this->assertEquals('/nl/suffix', $routes->get('action.nl')->getPath());
+    }
+
+    public function testLocalizedPrefixWithExplicitNonLocalizedRoute()
+    {
+        $routes = $this->loader->load(LocalizedPrefixWithUnlocalizedActionController::class);
+
+        $this->assertCount(4, $routes);
+        $this->assertSame('/en/translated', $routes->get('translated.en')->getPath());
+        $this->assertSame('/fr/translated', $routes->get('translated.fr')->getPath());
+        $this->assertSame('/.well-known/jwks.json', $routes->get('public_jwks')->getPath());
+        $this->assertFalse($routes->get('public_jwks')->getDefault('_locale'));
+        $this->assertNull($routes->get('public_jwks.en'));
+        $this->assertSame('/', $routes->get('unlocalized_root')->getPath());
     }
 
     public function testLoadingRouteWithPrefix()

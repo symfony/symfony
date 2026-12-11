@@ -182,8 +182,7 @@ class RedisTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableI
             return $failed;
         }
 
-        // While pipeline isn't supported on RedisCluster, other setups will at least benefit from doing this in one op
-        $results = $this->pipeline(static function () use ($serialized, $lifetime, $addTagData, $delTagData, $failed) {
+        $saveItems = static function () use ($serialized, $lifetime) {
             // Store cache items, force a ttl if none is set, as there is no MSETEX we need to set each one
             foreach ($serialized as $id => $value) {
                 yield 'setEx' => [
@@ -192,7 +191,8 @@ class RedisTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableI
                     $value,
                 ];
             }
-
+        };
+        $updateTags = static function () use ($addTagData, $delTagData, &$failed) {
             // Add and Remove Tags
             foreach ($addTagData as $tagId => $ids) {
                 if (!$failed || $ids = array_diff($ids, $failed)) {
@@ -205,7 +205,20 @@ class RedisTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableI
                     yield 'sRem' => array_merge([$tagId], $ids);
                 }
             }
-        });
+        };
+        if (1 < \count($serialized) && $this->redis instanceof \RedisCluster && method_exists(\RedisCluster::class, 'pipeline')) {
+            // Nodes run their part of a pipeline independently: tags could be added before another node has stored its items
+            $results = (function () use ($saveItems, $updateTags) {
+                yield from $this->pipeline($saveItems, null, true);
+                yield from $this->pipeline($updateTags, null, true);
+            })();
+        } else {
+            // While pipeline isn't supported on RedisCluster, other setups will at least benefit from doing this in one op
+            $results = $this->pipeline(static function () use ($saveItems, $updateTags) {
+                yield from $saveItems();
+                yield from $updateTags();
+            });
+        }
 
         foreach ($results as $id => $result) {
             // Skip results of SADD/SREM operations, they'll be 1 or 0 depending on if set value already existed or not

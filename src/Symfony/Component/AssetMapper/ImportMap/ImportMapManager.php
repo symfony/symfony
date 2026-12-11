@@ -61,9 +61,9 @@ class ImportMapManager
      *
      * @return ImportMapEntry[]
      */
-    public function update(array $packages = []): array
+    public function update(array $packages = [], ImportMapUpdateTarget $target = ImportMapUpdateTarget::LATEST): array
     {
-        return $this->updateImportMapConfig(true, [], [], $packages);
+        return $this->updateImportMapConfig(true, [], [], $packages, $target);
     }
 
     /**
@@ -91,7 +91,7 @@ class ImportMapManager
      *
      * @return ImportMapEntry[]
      */
-    private function updateImportMapConfig(bool $update, array $packagesToRequire, array $packagesToRemove, array $packagesToUpdate): array
+    private function updateImportMapConfig(bool $update, array $packagesToRequire, array $packagesToRemove, array $packagesToUpdate, ImportMapUpdateTarget $target = ImportMapUpdateTarget::LATEST): array
     {
         $currentEntries = $this->importMapConfigReader->getEntries();
         $entriesToRemove = [];
@@ -112,10 +112,8 @@ class ImportMapManager
         $removedEntries = [];
 
         if ($update) {
-            // Only consult the update checker when a minimum release age is configured;
-            // otherwise keep the previous behavior and let the resolver pick the latest version.
-            $minimumReleaseAgeEnabled = $this->updateChecker && 0 < $this->updateChecker->getMinimumReleaseAge();
-            $updates = $minimumReleaseAgeEnabled ? $this->updateChecker->getAvailableUpdates($packagesToUpdate) : [];
+            $checkVersions = ImportMapUpdateTarget::LATEST !== $target || ($this->updateChecker && 0 < $this->updateChecker->getMinimumReleaseAge());
+            $updates = $checkVersions ? ($this->updateChecker ?? new ImportMapUpdateChecker($this->importMapConfigReader))->getAvailableUpdates($packagesToUpdate, $target) : [];
 
             foreach ($currentEntries as $entry) {
                 $importName = $entry->importName;
@@ -123,9 +121,7 @@ class ImportMapManager
                     continue;
                 }
 
-                if ($minimumReleaseAgeEnabled) {
-                    // Pin the eligible version on a real update; otherwise keep the current
-                    // version so the release age can neither downgrade nor jump to the latest.
+                if ($checkVersions) {
                     $updateInfo = $updates[$importName] ?? null;
                     $version = $updateInfo?->hasUpdate() ? $updateInfo->latestVersion : $entry->version;
                 } else {

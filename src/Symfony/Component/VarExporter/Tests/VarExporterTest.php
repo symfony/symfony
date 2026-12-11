@@ -70,6 +70,59 @@ class VarExporterTest extends TestCase
         }
     }
 
+    public function testNestedFlatArrayFormattingAtTheLineLimit()
+    {
+        $singleLine = "[\n    'list' => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],\n]";
+        $wrapped = <<<'PHP'
+            [
+                'list' => [
+                    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+                    21,
+                ],
+            ]
+            PHP;
+
+        $this->assertSame($singleLine, VarExporter::export(['list' => range(1, 20)]));
+        $this->assertSame($wrapped, VarExporter::export(['list' => range(1, 21)]));
+    }
+
+    public function testNestedSparseArrayFormattingAtTheLineLimit()
+    {
+        $singleLine = "[\n    'map' => [2 => 1, 4 => 2, 6 => 3, 8 => 4, 10 => 5, 12 => 6, 14 => 7, 16 => 8, 18 => 9, 20 => 10],\n]";
+        $wrapped = <<<'PHP'
+            [
+                'map' => [
+                    2 => 1, 4 => 2, 6 => 3, 8 => 4, 10 => 5, 12 => 6, 14 => 7, 16 => 8, 18 => 9, 20 => 10,
+                    22 => 11,
+                ],
+            ]
+            PHP;
+
+        $this->assertSame($singleLine, VarExporter::export(['map' => array_combine(range(2, 20, 2), range(1, 10))]));
+        $this->assertSame($wrapped, VarExporter::export(['map' => array_combine(range(2, 22, 2), range(1, 11))]));
+    }
+
+    public function testStringLiteralEscapesQuotesAndBackslashes()
+    {
+        $expected = <<<'PHP'
+            'O\'Connor\\Stock'
+            PHP;
+
+        $this->assertSame("'Stock label'", VarExporter::export('Stock label'));
+        $this->assertSame($expected, VarExporter::export("O'Connor\\Stock"));
+        $this->assertSame("'O\\'Connor'", VarExporter::export("O'Connor"));
+        $this->assertSame("'Warehouse\\\\Stock'", VarExporter::export('Warehouse\\Stock'));
+    }
+
+    public function testStringWithBidirectionalFormattingCharactersIsEscaped()
+    {
+        $expected = <<<'PHP'
+            'A'."\u{202E}".'B'."\u{2069}".'C'
+            PHP;
+
+        $this->assertSame($expected, VarExporter::export("A\u{202E}B\u{2069}C"));
+    }
+
     public function testLoadingLegacyExportedCodeThrows()
     {
         $this->expectException(LogicException::class);

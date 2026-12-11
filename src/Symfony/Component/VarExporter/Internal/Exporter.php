@@ -33,7 +33,16 @@ class Exporter
         $subIndent = $indent.'    ';
 
         if (\is_string($value)) {
+            if (\strlen($value) === strcspn($value, "'\\\0\r\n\xE2")) {
+                return "'".$value."'";
+            }
+
             $code = \sprintf("'%s'", addcslashes($value, "'\\"));
+
+            // The bidirectional formatting characters below start with 0xE2 in UTF-8.
+            if (\strlen($value) === strcspn($value, "\0\r\n\xE2")) {
+                return $code;
+            }
 
             $code = preg_replace_callback("/((?:[\\0\\r\\n]|\u{202A}|\u{202B}|\u{202D}|\u{202E}|\u{2066}|\u{2067}|\u{2068}|\u{202C}|\u{2069})++)(.)/", static function ($m) use ($subIndent) {
                 $m[1] = \sprintf('\'."%s".\'', str_replace(
@@ -63,36 +72,43 @@ class Exporter
         if (!\is_array($value)) {
             throw new \UnexpectedValueException(\sprintf('Cannot export value of type "%s".', get_debug_type($value)));
         }
+        if ('' !== $indent) {
+            $isFlat = true;
+            $size = \count($value);
+            $j = -1;
+            foreach ($value as $k => $v) {
+                if (\is_array($v)) {
+                    $isFlat = false;
+                    break;
+                }
+
+                if (!\is_int($k) || 1 !== $k - $j) {
+                    ++$size;
+                }
+                if (\is_int($k) && $k > $j) {
+                    $j = $k;
+                }
+            }
+
+            if ($isFlat) {
+                return $size <= 20 ? self::exportSingleLine($value, $indent) : self::exportWrapped($value, $indent);
+            }
+        }
+
         $j = -1;
         $code = '';
-        $isFlat = '' !== $indent;
-        $size = 0;
         foreach ($value as $k => $v) {
             $code .= $subIndent;
             if (!\is_int($k) || 1 !== $k - $j) {
                 $code .= self::export($k, $subIndent).' => ';
-                ++$size;
             }
             if (\is_int($k) && $k > $j) {
                 $j = $k;
             }
-            if (\is_array($v)) {
-                $isFlat = false;
-            }
             $code .= self::export($v, $subIndent).",\n";
-            ++$size;
         }
 
-        if (!$isFlat) {
-            return "[\n".$code.$indent.']';
-        }
-
-        // Single-line: content fits within the 20-items budget
-        if ($size <= 20) {
-            return self::exportSingleLine($value, $indent);
-        }
-
-        return self::exportWrapped($value, $indent);
+        return "[\n".$code.$indent.']';
     }
 
     private static function exportSingleLine(array $value, string $indent): string

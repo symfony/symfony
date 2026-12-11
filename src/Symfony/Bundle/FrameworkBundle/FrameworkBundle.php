@@ -266,6 +266,23 @@ class FrameworkBundle extends Bundle
         return !($GLOBALS['app'] ?? null) instanceof Application || (\in_array(\PHP_SAPI, ['cli', 'phpdbg', 'embed'], true) || !isset($_SERVER['QUERY_STRING'])) && \in_array('--profile', $_SERVER['argv'] ?? [], true);
     }
 
+    /**
+     * Derives the keys that sign session data from the "framework.session.signing_secret" option.
+     *
+     * @internal
+     */
+    public static function deriveSessionSigningKeys(#[\SensitiveParameter] string ...$secrets): array
+    {
+        foreach ($secrets as $i => $secret) {
+            if ('' === $secret) {
+                throw new \InvalidArgumentException('The "framework.session.signing_secret" option must not resolve to an empty string.');
+            }
+            $secrets[$i] = hash_hkdf('sha256', $secret, 32, 'symfony.session');
+        }
+
+        return $secrets;
+    }
+
     private function addCompilerPassIfExists(ContainerBuilder $container, string $class, string $type = PassConfig::TYPE_BEFORE_OPTIMIZATION, int $priority = 0): void
     {
         $container->addResource(new ClassExistenceResource($class));

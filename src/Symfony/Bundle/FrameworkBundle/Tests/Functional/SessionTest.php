@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 
 class SessionTest extends AbstractWebTestCase
@@ -285,6 +286,41 @@ class SessionTest extends AbstractWebTestCase
             $client->request('GET', '/cacheable');
 
             $this->assertSame(\PHP_SESSION_NONE, session_status());
+        } finally {
+            if (\PHP_SESSION_ACTIVE === session_status()) {
+                session_abort();
+            }
+        }
+    }
+
+    public function testSignedNativeSession()
+    {
+        $client = $this->createClient(['test_case' => 'Session', 'root_config' => 'config_signed.yml']);
+
+        try {
+            $client->request('GET', '/session/drak');
+            $sessionId = $client->getRequest()->getSession()->getId();
+
+            $crawler = $client->request('GET', '/session');
+            $this->assertStringContainsString('Welcome back drak, nice to meet you.', $crawler->text());
+
+            $savePath = self::getContainer()->getParameter('session.save_path');
+            $data = file_get_contents($savePath.'/sess_'.$sessionId);
+            $key = hash_hkdf('sha256', 's3cr3t', 32, 'symfony.session');
+            $this->assertSame(hash_hmac('sha256', pack('N', \strlen($sessionId)).$sessionId.substr($data, 0, -32), $key, true), substr($data, -32));
+
+            $copiedId = str_repeat('c', 32);
+            copy($savePath.'/sess_'.$sessionId, $savePath.'/sess_'.$copiedId);
+
+            // forget the current ID, as a new PHP process would, so that the next request uses the cookie
+            session_write_close();
+            session_id('');
+            $client->getCookieJar()->expire(session_name());
+            $client->getCookieJar()->set(new Cookie(session_name(), $copiedId));
+
+            $crawler = $client->request('GET', '/session');
+            $this->assertStringContainsString('You are new here and gave no name.', $crawler->text());
+            $this->assertNotSame($copiedId, $client->getRequest()->getSession()->getId());
         } finally {
             if (\PHP_SESSION_ACTIVE === session_status()) {
                 session_abort();

@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Session\Storage\Handler\SigningSessionHandler;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\StrictSessionHandler;
 use Symfony\Component\HttpFoundation\Session\Storage\NativeSessionStorage;
 use Symfony\Component\HttpFoundation\Session\Storage\Proxy\SessionHandlerProxy;
@@ -194,6 +195,9 @@ class SessionHandlerProxyTest extends TestCase
             case 'proxy':
                 $handler = new SessionHandlerProxy(new StrictSessionHandler(new \SessionHandler()));
                 break;
+            case 'signing':
+                $handler = new SigningSessionHandler(new StrictSessionHandler(new \SessionHandler()), str_repeat('k', 32));
+                break;
             default:
                 $handler = new \SessionHandler();
         }
@@ -207,6 +211,7 @@ class SessionHandlerProxyTest extends TestCase
             ['native'],
             ['strict'],
             ['proxy'],
+            ['signing'],
         ];
     }
 }

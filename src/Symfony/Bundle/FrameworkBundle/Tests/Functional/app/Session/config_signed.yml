@@ -1,0 +1,9 @@
+imports:
+    - { resource: config_native.yml }
+
+parameters:
+    env(SESSION_SIGNING_SECRET): 's3cr3t'
+
+framework:
+    session:
+        signing_secret: '%env(SESSION_SIGNING_SECRET)%'

@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Add the `framework.secrets.algorithm` option and the `$algorithm` argument of `SodiumVault` to create post-quantum X-Wing keys
+ * Add the `framework.session.signing_secret` option to sign session data; setting it ends the existing sessions
 
 8.2
 ---

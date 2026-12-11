@@ -199,6 +199,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         $rejectedTargets = [];
         foreach ($this->propertyNameCollectionFactory->create($classMetadata['readMetadataFromTarget'] ? $declaredTarget : $source) as $propertyName) {
             $propertyMetadata = $pairMetadata[$propertyName] ??= $this->propertyMetadataFactory->create($source, $declaredTarget, $propertyName);
+            $hasSourceMapping = false;
             foreach ($propertyMetadata['mappings'] as $propertyMapping) {
                 $mapping = $propertyMapping['mapping'];
                 $sourcePropertyName = $propertyMapping['sourceProperty'];
@@ -206,6 +207,8 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 if ($mapping->targetClass) {
                     // like when metadata is read from the target, a target property that has mappings isn't copied by name
                     $mappedProperties[$targetPropertyName] = true;
+                } else {
+                    $hasSourceMapping = true;
                 }
 
                 if (false === $if = $mapping->if) {
@@ -249,7 +252,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             }
 
             // a mapping that a target class declares doesn't rename this property
-            if (array_any($propertyMetadata['mappings'], static fn (array $m): bool => !$m['mapping']->targetClass)) {
+            if ($hasSourceMapping) {
                 $mappedProperties[$propertyName] = true;
 
                 continue;

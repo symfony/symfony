@@ -2144,6 +2144,23 @@ final class ObjectMapperTest extends TestCase
         $this->assertFalse(isset($target->value));
     }
 
+    public function testRejectedSourceRuleStillSuppressesSameNameCopy()
+    {
+        $source = new class {
+            #[Map(target: 'alias', if: false)]
+            public string $value = 'source';
+        };
+        $target = new class {
+            public string $value = 'untouched';
+            public string $alias = 'untouched';
+        };
+
+        new ObjectMapper()->map($source, $target);
+
+        $this->assertSame('untouched', $target->value);
+        $this->assertSame('untouched', $target->alias);
+    }
+
     public function testSkippedConditionalMappingKeepsImplicitValue()
     {
         $mapper = new ObjectMapper();

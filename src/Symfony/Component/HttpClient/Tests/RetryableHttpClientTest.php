@@ -431,8 +431,8 @@ class RetryableHttpClientTest extends TestCase
         $this->assertSame((int) ($retryAfter * 1000), $delay);
     }
 
-    #[DataProvider('provideRetryAfterDates')]
-    public function testRetryAfterHttpDate(string $retryAfter, int $delay)
+    #[DataProvider('provideRetryAfterHeaders')]
+    public function testRetryAfterHeader(string $retryAfter, int $delay)
     {
         $mockClient = new MockHttpClient([
             new MockResponse('', ['http_code' => 503, 'response_headers' => ['Retry-After' => $retryAfter]]),
@@ -445,8 +445,10 @@ class RetryableHttpClientTest extends TestCase
         $this->assertSame([\sprintf('Try #1 after %dms, status code: 503', $delay)], $logger->logs);
     }
 
-    public static function provideRetryAfterDates(): iterable
+    public static function provideRetryAfterHeaders(): iterable
     {
+        yield 'delay exceeding the integer range in milliseconds' => [(string) \PHP_INT_MAX, 100];
+        yield 'negative delay' => ['-1', 100];
         yield 'HTTP-date in the past' => ['Thu, 01 Jan 1970 00:00:00 GMT', 0];
         yield 'not an HTTP-date' => ['yesterday', 100];
         yield 'mismatched weekday name' => ['Fri, 01 Jan 1970 00:00:00 GMT', 100];

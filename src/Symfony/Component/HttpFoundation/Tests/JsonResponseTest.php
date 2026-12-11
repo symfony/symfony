@@ -124,6 +124,30 @@ class JsonResponseTest extends TestCase
         $this->assertEquals('{"0":{"0":1,"1":2,"2":3}}', $response->getContent());
     }
 
+    public function testChangingEncodingOptionsRejectsLossyIntegerConversion()
+    {
+        $json = '{"id":9223372036854775809}';
+        $response = JsonResponse::fromJsonString($json);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Cannot re-encode JSON containing integers outside the PHP integer range.');
+
+        try {
+            $response->setEncodingOptions(\JSON_PRETTY_PRINT);
+        } finally {
+            $this->assertSame($json, $response->getContent());
+            $this->assertSame(JsonResponse::DEFAULT_ENCODING_OPTIONS, $response->getEncodingOptions());
+        }
+    }
+
+    public function testChangingEncodingOptionsAcceptsLargeNumericStrings()
+    {
+        $response = JsonResponse::fromJsonString('["9223372036854775809",'.\PHP_INT_MAX.']');
+        $response->setEncodingOptions(\JSON_FORCE_OBJECT);
+
+        $this->assertSame('{"0":"9223372036854775809","1":'.\PHP_INT_MAX.'}', $response->getContent());
+    }
+
     public function testItAcceptsJsonAsString()
     {
         $response = JsonResponse::fromJsonString('{"foo":"bar"}');

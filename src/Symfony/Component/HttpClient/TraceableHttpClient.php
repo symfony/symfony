@@ -31,7 +31,12 @@ final class TraceableHttpClient implements HttpClientInterface, ShutdownInterfac
         private HttpClientInterface $client,
         private ?Stopwatch $stopwatch = null,
         private ?\Closure $disabled = null,
+        private ?int $maxTracedRequests = null,
     ) {
+        if (null !== $maxTracedRequests && $maxTracedRequests < 1) {
+            throw new \InvalidArgumentException('The maximum number of traced requests must be positive.');
+        }
+
         $this->tracedRequests = new \ArrayObject();
     }
 
@@ -57,6 +62,9 @@ final class TraceableHttpClient implements HttpClientInterface, ShutdownInterfac
             $content = false;
             unset($tracedRequest['options']['body'], $tracedRequest['options']['json']);
         }
+        if (null !== $this->maxTracedRequests && \count($this->tracedRequests) >= $this->maxTracedRequests) {
+            unset($this->tracedRequests[$this->tracedRequests->getIterator()->key()]);
+        }
         $this->tracedRequests[] = $tracedRequest;
 
         $options['on_progress'] = static function (int $dlNow, int $dlSize, array $info) use (&$traceInfo, $onProgress) {
@@ -81,7 +89,7 @@ final class TraceableHttpClient implements HttpClientInterface, ShutdownInterfac
 
     public function getTracedRequests(): array
     {
-        return $this->tracedRequests->getArrayCopy();
+        return array_values($this->tracedRequests->getArrayCopy());
     }
 
     public function reset(bool $shutdown = false): void

@@ -598,6 +598,26 @@ CSV
             , 'csv'));
     }
 
+    public function testDecodeOverlappingHeaders()
+    {
+        $this->assertSame(
+            [['contact' => ['name' => 'Alice', 'email' => 'alice@example.com'], 'location' => 'France']],
+            $this->encoder->decode("contact,contact.name,contact.email,location.city,location\nSales,Alice,alice@example.com,Paris,France\n", 'csv')
+        );
+    }
+
+    public function testDecodeOverlappingNumericHeaders()
+    {
+        $this->assertSame(
+            [
+                ['labels' => [9 => 'east']],
+                ['labels' => [9 => 'west']],
+                ['labels' => [9 => '']],
+            ],
+            $this->encoder->decode("labels,labels.9\nname,east\n,west\nname,\n", 'csv')
+        );
+    }
+
     public function testDecodeHeadersNestedUpToTheMaximumDepth()
     {
         $item = 'a';

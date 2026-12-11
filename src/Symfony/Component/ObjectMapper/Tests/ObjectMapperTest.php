@@ -2089,6 +2089,36 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame('from-customerEmail', $target->email);
     }
 
+    public function testRejectedTargetMappingDoesNotPassAnImplicitValueToTheConstructor()
+    {
+        $source = new class {
+            public string $value = 'implicit';
+            public string $replacement = 'explicit';
+        };
+        $targetClass = (new class('original') {
+            public function __construct(public string $value)
+            {
+            }
+        })::class;
+
+        $metadata = $this->createStub(ObjectMapperMetadataFactoryInterface::class);
+        $metadata->method('create')->willReturnCallback(static function (object $object, ?string $property = null) use ($source, $targetClass): array {
+            if ($source !== $object) {
+                return [];
+            }
+
+            return match ($property) {
+                null => [new Mapping($targetClass)],
+                'replacement' => [new Mapping('value', null, false, null, $targetClass)],
+                default => [],
+            };
+        });
+
+        $target = new ObjectMapper($metadata)->map($source, $targetClass);
+
+        $this->assertFalse(isset($target->value));
+    }
+
     public function testSkippedConditionalMappingKeepsImplicitValue()
     {
         $mapper = new ObjectMapper();

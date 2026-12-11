@@ -293,18 +293,16 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             }
         }
 
-        // a target property can be mapped from a source property that comes after the one of the same name
-        $implicitValues = array_diff_key($implicitValues, $mappedProperties);
-
         // another mapping can provide the constructor argument of a rejected target, so it's removed only now
         foreach ($rejectedTargets as $propertyName => $_) {
-            if (!isset($explicitTargets[$propertyName]) && !\array_key_exists($propertyName, $implicitValues)) {
+            if (!isset($explicitTargets[$propertyName]) && (isset($mappedProperties[$propertyName]) || !isset($implicitValues[$propertyName]))) {
                 unset($ctorArguments[$propertyName]);
             }
         }
 
+        // A later explicit mapping can suppress the same-name value.
         foreach ($implicitValues as $propertyName => [$value, $writable, $setter]) {
-            if (!isset($explicitTargets[$propertyName])) {
+            if (!isset($mappedProperties[$propertyName]) && !isset($explicitTargets[$propertyName])) {
                 $this->storeValue($propertyName, $mapToProperties, $ctorArguments, $value, $writable, $setter, $targetName);
             }
         }

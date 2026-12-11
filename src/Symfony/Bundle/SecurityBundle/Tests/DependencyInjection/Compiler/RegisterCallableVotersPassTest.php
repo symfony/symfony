@@ -16,7 +16,9 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\Compiler\RegisterCallableVotersPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Dumper\PhpDumper;
 use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
+use Symfony\Component\DependencyInjection\Exception\RuntimeException;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Security\Core\Attribute\AsVoter;
 use Symfony\Component\Security\Core\Authentication\Token\NullToken;
@@ -102,6 +104,42 @@ class RegisterCallableVotersPassTest extends TestCase
         RegisterCallableVotersPassTest_Rules::$instances = 0;
         $this->assertSame(VoterInterface::ACCESS_GRANTED, $container->get('.security.voter.rules.staticRule')->vote(new NullToken(), new RegisterCallableVotersPassTest_Post(), ['POST_EDIT']));
         $this->assertSame(0, RegisterCallableVotersPassTest_Rules::$instances);
+    }
+
+    public function testCallsTheDecoratorOfTheService()
+    {
+        $container = new ContainerBuilder();
+        $container->register('rules', RegisterCallableVotersPassTest_Rules::class)
+            ->addTag('.security.callable_voter', ['attributes' => ['POST_EDIT'], 'method' => 'published', 'priority' => 0]);
+        $container->register('rules.explained', RegisterCallableVotersPassTest_ExplainedRules::class)
+            ->setDecoratedService('rules')
+            ->setArguments([new Reference('.inner')]);
+
+        (new RegisterCallableVotersPass())->process($container);
+        $container->getDefinition('.security.voter.rules.published')->setPublic(true);
+        $container->compile();
+
+        $vote = new Vote();
+        $this->assertSame(VoterInterface::ACCESS_DENIED, $container->get('.security.voter.rules.published')->vote(new NullToken(), new RegisterCallableVotersPassTest_Post(published: true), ['POST_EDIT'], $vote));
+        $this->assertSame(['Voted by the decorator.', 'POST_EDIT is denied on a published post.'], $vote->reasons);
+    }
+
+    public function testFailsToDumpTheContainerWhenTheDecoratorOfTheServiceDoesNotHaveTheMethod()
+    {
+        $container = new ContainerBuilder();
+        $container->register('rules', RegisterCallableVotersPassTest_Rules::class)
+            ->addTag('.security.callable_voter', ['attributes' => ['POST_EDIT'], 'method' => 'published', 'priority' => 0]);
+        $container->register('rules.unrelated', RegisterCallableVotersPassTest_UnrelatedDecorator::class)
+            ->setDecoratedService('rules');
+
+        (new RegisterCallableVotersPass())->process($container);
+        $container->getDefinition('.security.voter.rules.published')->setPublic(true);
+        $container->compile();
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage(\sprintf('method "%s::published()" does not exist.', RegisterCallableVotersPassTest_UnrelatedDecorator::class));
+
+        (new PhpDumper($container))->dump();
     }
 
     public function testThrowsOnAServiceThatIsAlreadyAVoter()
@@ -492,6 +530,25 @@ class RegisterCallableVotersPassTest_Rules
     {
         return true;
     }
+}
+
+class RegisterCallableVotersPassTest_ExplainedRules
+{
+    public function __construct(
+        private RegisterCallableVotersPassTest_Rules $inner,
+    ) {
+    }
+
+    public function published(?Vote $vote, RegisterCallableVotersPassTest_Post $post, string $attribute): ?false
+    {
+        $vote?->addReason('Voted by the decorator.');
+
+        return $this->inner->published($vote, $post, $attribute);
+    }
+}
+
+class RegisterCallableVotersPassTest_UnrelatedDecorator
+{
 }
 
 class RegisterCallableVotersPassTest_InvokableRule

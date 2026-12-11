@@ -182,6 +182,19 @@ class PropertyAccessorWildcardTest extends TestCase
         $this->accessor->getValue(self::PEOPLE, '[*][name][first]');
     }
 
+    public function testWildcardReadsOneIndexFromArrayElements()
+    {
+        $data = ['lines' => [
+            'second' => ['sku' => 'B', '*' => 'literal B'],
+            'first' => ['sku' => 'A', '*' => 'literal A'],
+            'third' => ['*' => 'literal C'],
+        ]];
+
+        $this->assertSame(['B', 'A', null], $this->accessor->getValue($data, '[lines][*][sku?]'));
+        $this->assertSame(['literal B', 'literal A', 'literal C'], $this->accessor->getValue($data, '[lines][*][\*]'));
+        $this->assertSame([['B', 'literal B'], ['A', 'literal A'], ['literal C']], $this->accessor->getValue($data, '[lines][*][*]'));
+    }
+
     public function testGetValueOfAnEscapedWildcard()
     {
         $this->assertSame('star', $this->accessor->getValue(['*' => 'star'], '[\*]'));

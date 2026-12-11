@@ -60,6 +60,7 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromOnCla
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromUtf8Controller;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithDuplicateNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithFallbackPathController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithFirewallController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithHostController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithHostDefaultController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithInlineDefaultController;
@@ -628,6 +629,14 @@ class AttributeClassLoaderTest extends TestCase
         $this->assertSame(2, $routes->getPriority('blog_list_redirect'));
     }
 
+    public function testRedirectFromGetsTheFirewallOfItsRoute()
+    {
+        $route = $this->loader->load(RedirectFromWithFirewallController::class)->get('api_orders_redirect');
+
+        $this->assertSame('api', $route->getDefault('_firewall'));
+        $this->assertTrue($route->getDefault('_stateless'));
+    }
+
     public function testRedirectFromAcceptsTheLocalesOfItsRoute()
     {
         $routes = $this->loader->load(RedirectFromWithLocalePlaceholderController::class);
@@ -679,6 +688,7 @@ class AttributeClassLoaderTest extends TestCase
         yield 'with a default of its own' => [RedirectFromWithOptionalPlaceholderController::class, 'http://localhost/older-blog', 'http://localhost/blog/2'];
         yield 'with a query parameter for a variable of its route' => [RedirectFromWithOptionalPlaceholderController::class, 'http://localhost/blog-archive?page=3', 'http://localhost/blog/3'];
         yield 'with the priority of its route' => [RedirectFromWithPriorityController::class, 'http://localhost/blog/all', 'http://localhost/blog/list'];
+        yield 'with the firewall of its route' => [RedirectFromWithFirewallController::class, 'http://localhost/api/v1/orders', 'http://localhost/api/v2/orders'];
         yield 'with a locale of a route with a fallback path' => [RedirectFromWithFallbackPathController::class, 'http://localhost/nl/company', 'http://localhost/over-ons'];
         yield 'without its ignored attributes' => [RedirectFromWithFallbackPathController::class, 'http://localhost/nl/company-info?ref=newsletter&tab=team', 'http://localhost/over-ons?tab=team'];
         yield 'with another locale of a route with a fallback path' => [RedirectFromWithFallbackPathController::class, 'http://localhost/de/company', 'http://localhost/about-us'];

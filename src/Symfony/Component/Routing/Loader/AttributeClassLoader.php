@@ -453,7 +453,7 @@ abstract class AttributeClassLoader implements LoaderInterface
                 'ignoreAttributes' => true === $redirect->ignoreAttributes ? true : array_unique([...($redirect->ignoreAttributes ?: []), ...$ignoredAttributes]),
                 'keepRequestMethod' => $redirect->keepRequestMethod,
                 'keepQueryParams' => $redirect->keepQueryParams,
-            ]);
+            ]) + array_intersect_key($targetRoute->getDefaults(), ['_firewall' => true, '_stateless' => true]);
 
             $route = (clone $targetRoute)->setDefaults($defaults)->addRequirements($requirements)->setOption('redirect_from', true)->setPath($redirect->path);
 

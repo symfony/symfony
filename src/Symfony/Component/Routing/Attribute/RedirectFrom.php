@@ -20,7 +20,7 @@ namespace Symfony\Component\Routing\Attribute;
  *
  * The redirect route is named after the route it redirects to, with a "_redirect" suffix, unless a name is given.
  * The #[Route] attribute of the class prefixes its name, but not its path.
- * It gets the host, requirements, options, schemes, methods, condition and priority of the route it redirects to,
+ * It gets the host, requirements, options, schemes, methods, condition, priority, firewall and stateless option of the route it redirects to,
  * and the defaults of the variables of the host and of the variables that both paths have.
  */
 #[\Attribute(\Attribute::IS_REPEATABLE | \Attribute::TARGET_CLASS | \Attribute::TARGET_METHOD)]

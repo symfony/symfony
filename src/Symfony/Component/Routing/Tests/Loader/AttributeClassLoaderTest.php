@@ -13,8 +13,15 @@ namespace Symfony\Component\Routing\Tests\Loader;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Alias;
+use Symfony\Component\Routing\Controller\RedirectController;
 use Symfony\Component\Routing\Exception\LogicException;
+use Symfony\Component\Routing\Exception\ResourceNotFoundException;
+use Symfony\Component\Routing\Generator\UrlGenerator;
+use Symfony\Component\Routing\Matcher\UrlMatcher;
+use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\AbstractClassController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\ActionPathController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\AliasClassController;
@@ -46,6 +53,41 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\MultipleDeprecate
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\NothingButNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\PrefixedActionLocalizedRouteController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\PrefixedActionPathController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromConstrainedRouteController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromInvokableController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromLocaleController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromOnClassController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromUtf8Controller;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithAliasNameController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithCatchAllRouteController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithConstrainedHostPlaceholderInPathController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithDuplicateNameController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithFallbackPathController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithFirewallController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithHostController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithHostDefaultController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithHostPlaceholderInPathController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithInlineDefaultController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithLaterLocalizedRouteNameController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithLocalePlaceholderController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithLocalizedRouteNameController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithMappedRoutePlaceholderController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithNameController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithOptionalPlaceholderController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithOptionsController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithoutRouteController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithPlaceholderMappedToRouteController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithPreviouslyUsedNameController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithPriorityController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRequirementController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithReusedRouteNameController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRoutePlaceholderController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRoutePlaceholderInAnotherEnvController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRoutePlaceholderInHostController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithSeveralRoutesController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithSeveralRoutesInAnotherEnvController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithUsedNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RequirementsWithoutPlaceholderNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RouteWithEnv;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RouteWithPrefixController;
@@ -485,5 +527,341 @@ class AttributeClassLoaderTest extends TestCase
             $actual = $routes->getAlias($aliasName);
             $this->assertEquals($expected, $actual);
         }
+    }
+
+    public function testRedirectFrom()
+    {
+        $routes = $this->loader->load(RedirectFromController::class);
+
+        $this->assertCount(6, $routes);
+        $this->assertSame('/blog/{slug}', $routes->get('blog_show')->getPath());
+        $this->assertEquals(new Alias('blog_show'), $routes->getAlias(RedirectFromController::class.'::show'));
+
+        $this->assertSame('/articles/{slug}', $routes->get('blog_show_redirect')->getPath());
+        $this->assertSame([
+            '_controller' => RedirectController::class.'::redirectAction',
+            'route' => 'blog_show',
+            'permanent' => true,
+            'ignoreAttributes' => ['_locale'],
+            'keepQueryParams' => true,
+        ], $routes->get('blog_show_redirect')->getDefaults());
+
+        $this->assertSame('/posts/{slug}', $routes->get('blog_show_redirect_1')->getPath());
+        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'blog_show', 'ignoreAttributes' => ['_locale']], $routes->get('blog_show_redirect_1')->getDefaults());
+
+        $this->assertSame('/about-us', $routes->get('blog_about_redirect')->getPath());
+        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'blog_about', 'ignoreAttributes' => ['_locale']], $routes->get('blog_about_redirect')->getDefaults());
+    }
+
+    public function testRedirectFromFollowsTheEnvOfItsRoute()
+    {
+        $this->assertNull($this->loader->load(RedirectFromController::class)->get('blog_drafts_redirect'));
+
+        $this->setUp('dev');
+        $route = $this->loader->load(RedirectFromController::class)->get('blog_drafts_redirect');
+
+        $this->assertSame('/unpublished', $route->getPath());
+        $this->assertSame('blog_drafts', $route->getDefault('route'));
+    }
+
+    public function testRedirectFromOnInvokableClass()
+    {
+        $routes = $this->loader->load(RedirectFromInvokableController::class);
+
+        $this->assertCount(2, $routes);
+        $this->assertSame('/contact-us', $routes->get('contact_redirect')->getPath());
+        $this->assertSame('contact', $routes->get('contact_redirect')->getDefault('route'));
+        $this->assertEquals(new Alias('contact'), $routes->getAlias(RedirectFromInvokableController::class));
+    }
+
+    public function testRedirectFromFollowsTheNamePrefixOfItsImport()
+    {
+        $routes = $this->loader->load(RedirectFromController::class);
+        $routes->addNamePrefix('app_');
+
+        $this->assertSame('app_blog_show', $routes->get('app_blog_show_redirect')->getDefault('route'));
+        $this->assertSame('app_blog_about', $routes->get('app_blog_about_redirect')->getDefault('route'));
+    }
+
+    public function testRedirectFromCopiesTheUtf8OptionOfItsRoute()
+    {
+        $routes = $this->loader->load(RedirectFromUtf8Controller::class);
+
+        $this->assertTrue($routes->get('cafe_redirect')->getOption('utf8'));
+        $this->assertSame('{^/vieux\-café$}sDu', $routes->get('cafe_redirect')->compile()->getRegex());
+        $this->assertNull($routes->get('tea_redirect')->getOption('utf8'));
+    }
+
+    public function testRedirectFromCopiesItsRoute()
+    {
+        $route = $this->loader->load(RedirectFromConstrainedRouteController::class)->get('item_redirect');
+
+        $this->assertSame('/old-item/{id}', $route->getPath());
+        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'item', 'ignoreAttributes' => ['_locale']], $route->getDefaults());
+        $this->assertSame('{tenant}.example.com', $route->getHost());
+        $this->assertSame(['id' => '\d+'], $route->getRequirements());
+        $this->assertSame('bar', $route->getOption('foo'));
+        $this->assertSame(['GET'], $route->getMethods());
+        $this->assertSame(['https'], $route->getSchemes());
+        $this->assertSame("request.headers.get('User-Agent') matches '/firefox/i'", $route->getCondition());
+    }
+
+    public function testRedirectFromKeepsTheInlineDefaultsOfItsPath()
+    {
+        $route = $this->loader->load(RedirectFromWithInlineDefaultController::class)->get('blog_redirect');
+
+        $this->assertSame('/old-blog/{page}', $route->getPath());
+        $this->assertSame('1', $route->getDefault('page'));
+        $this->assertSame('\d+', $route->getRequirement('page'));
+    }
+
+    public function testRedirectFromGetsTheDefaultsOfTheVariablesOfItsRoute()
+    {
+        $routes = $this->loader->load(RedirectFromWithOptionalPlaceholderController::class);
+
+        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'blog_list', 'ignoreAttributes' => ['_locale'], 'page' => 1], $routes->get('blog_list_redirect')->getDefaults());
+        $this->assertSame('2', $routes->get('blog_list_redirect_1')->getDefault('page'));
+        $this->assertNull($routes->get('blog_list_redirect_2')->getDefault('page'));
+    }
+
+    public function testRedirectFromGetsTheDefaultsOfTheVariablesOfItsHost()
+    {
+        $routes = $this->loader->load(RedirectFromWithHostDefaultController::class);
+
+        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'new', 'ignoreAttributes' => ['_locale'], 'tenant' => 'www'], $routes->get('new_redirect')->getDefaults());
+        $this->assertSame('http://www.example.com/old', (new UrlGenerator($routes, new RequestContext()))->generate('new_redirect', [], UrlGenerator::ABSOLUTE_URL));
+    }
+
+    public function testRedirectFromGetsThePriorityOfItsRoute()
+    {
+        $routes = $this->loader->load(RedirectFromWithPriorityController::class);
+
+        $this->assertSame(2, $routes->getPriority('blog_list_redirect'));
+    }
+
+    public function testRedirectFromComesRightAfterItsRoute()
+    {
+        $routes = $this->loader->load(RedirectFromWithCatchAllRouteController::class);
+
+        $this->assertSame(['blog_index', 'blog_index_redirect', 'blog_show'], array_keys($routes->all()));
+    }
+
+    public function testRedirectFromGetsTheFirewallOfItsRoute()
+    {
+        $route = $this->loader->load(RedirectFromWithFirewallController::class)->get('api_orders_redirect');
+
+        $this->assertSame('api', $route->getDefault('_firewall'));
+        $this->assertTrue($route->getDefault('_stateless'));
+    }
+
+    public function testRedirectFromIgnoresTheMappingOfItsPath()
+    {
+        $route = $this->loader->load(RedirectFromWithPlaceholderMappedToRouteController::class)->get('route_show_redirect');
+
+        $this->assertSame('/old-routes/{slug}', $route->getPath());
+        $this->assertArrayNotHasKey('_route_mapping', $route->getDefaults());
+    }
+
+    public function testRedirectFromAcceptsTheLocalesOfItsRoute()
+    {
+        $routes = $this->loader->load(RedirectFromWithLocalePlaceholderController::class);
+        $route = $routes->get('about_redirect');
+
+        $this->assertSame('/{_locale}/about-us', $route->getPath());
+        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'about', 'ignoreAttributes' => ['_locale']], $route->getDefaults());
+        $this->assertSame('en|fr', $route->getRequirement('_locale'));
+        $this->assertSame('en', $routes->get('about.en')->getRequirement('_locale'));
+        $this->assertSame(['_locale' => 'en', '_canonical_route' => 'about'], $routes->get('about.en')->getDefaults());
+    }
+
+    public function testRedirectFromAcceptsAnyLocaleWhenItsRouteHasAFallbackPath()
+    {
+        $route = $this->loader->load(RedirectFromWithFallbackPathController::class)->get('about_us_redirect');
+
+        $this->assertNull($route->getRequirement('_locale'));
+    }
+
+    public function testRedirectFromIgnoresTheLocaleWhenItsRouteHasAFallbackPath()
+    {
+        $routes = $this->loader->load(RedirectFromWithFallbackPathController::class);
+
+        $this->assertSame(['_locale'], $routes->get('about_us_redirect')->getDefault('ignoreAttributes'));
+        $this->assertSame(['ref', '_locale'], $routes->get('about_us_redirect_1')->getDefault('ignoreAttributes'));
+        $this->assertSame(['_locale'], $routes->get('about_us_redirect_2')->getDefault('ignoreAttributes'));
+    }
+
+    public function testRedirectFromIgnoresTheLocaleUnlessItsRouteHasALocalePlaceholder()
+    {
+        $routes = $this->loader->load(RedirectFromLocaleController::class);
+
+        $this->assertSame(['_locale'], $routes->get('about_redirect')->getDefault('ignoreAttributes'));
+        $this->assertSame(['_locale'], $routes->get('privacy_redirect')->getDefault('ignoreAttributes'));
+        $this->assertNull($routes->get('terms_redirect')->getDefault('ignoreAttributes'));
+    }
+
+    public function testRedirectFromPassesItsOptions()
+    {
+        $route = $this->loader->load(RedirectFromWithOptionsController::class)->get('items_redirect');
+
+        $this->assertSame(['_controller' => RedirectController::class.'::redirectAction', 'route' => 'items', 'ignoreAttributes' => true, 'keepRequestMethod' => true], $route->getDefaults());
+    }
+
+    #[DataProvider('provideRedirectFromRequests')]
+    public function testRedirectFromRedirectsToItsRoute(string $class, string $uri, string $location)
+    {
+        $this->assertSame($location, $this->redirectFrom($class, $uri)->headers->get('Location'));
+    }
+
+    public static function provideRedirectFromRequests(): iterable
+    {
+        yield 'on the host of its route' => [RedirectFromWithHostController::class, 'http://acme.example.com/old', 'http://acme.example.com/new'];
+        yield 'on another host than the default of its route' => [RedirectFromWithHostDefaultController::class, 'http://acme.example.com/old', 'http://acme.example.com/new'];
+        yield 'with a value accepted by its route' => [RedirectFromWithRequirementController::class, 'http://localhost/old-item/42', 'http://localhost/item/42'];
+        yield 'with a locale of its route' => [RedirectFromWithLocalePlaceholderController::class, 'http://localhost/fr/about-us', 'http://localhost/a-propos'];
+        yield 'with a default of its route' => [RedirectFromWithOptionalPlaceholderController::class, 'http://localhost/old-blog', 'http://localhost/blog'];
+        yield 'with a default of its own' => [RedirectFromWithOptionalPlaceholderController::class, 'http://localhost/older-blog', 'http://localhost/blog/2'];
+        yield 'with a query parameter for a variable of its route' => [RedirectFromWithOptionalPlaceholderController::class, 'http://localhost/blog-archive?page=3', 'http://localhost/blog/3'];
+        yield 'with the priority of its route' => [RedirectFromWithPriorityController::class, 'http://localhost/blog/all', 'http://localhost/blog/list'];
+        yield 'with the firewall of its route' => [RedirectFromWithFirewallController::class, 'http://localhost/api/v1/orders', 'http://localhost/api/v2/orders'];
+        yield 'before the later routes of its class' => [RedirectFromWithCatchAllRouteController::class, 'http://localhost/blog/archive', 'http://localhost/blog'];
+        yield 'with a route that reuses the name of another one' => [RedirectFromWithReusedRouteNameController::class, 'http://localhost/old-items', 'http://localhost/v2/items'];
+        yield 'with a locale of a route with a fallback path' => [RedirectFromWithFallbackPathController::class, 'http://localhost/nl/company', 'http://localhost/over-ons'];
+        yield 'without its ignored attributes' => [RedirectFromWithFallbackPathController::class, 'http://localhost/nl/company-info?ref=newsletter&tab=team', 'http://localhost/over-ons?tab=team'];
+        yield 'with another locale of a route with a fallback path' => [RedirectFromWithFallbackPathController::class, 'http://localhost/de/company', 'http://localhost/about-us'];
+        yield 'with a locale that its route does not have' => [RedirectFromLocaleController::class, 'http://localhost/fr/privacy-policy', 'http://localhost/privacy'];
+        yield 'with a locale for the placeholder of its route' => [RedirectFromLocaleController::class, 'http://localhost/fr/conditions', 'http://localhost/fr/terms'];
+        yield 'with an unknown locale in the query' => [RedirectFromLocaleController::class, 'http://localhost/about-us?_locale=xx', 'http://localhost/about'];
+    }
+
+    #[DataProvider('provideRedirectFromRequestsRejectedByItsRoute')]
+    public function testRedirectFromDoesNotMatchWhatItsRouteRejects(string $class, string $uri)
+    {
+        $this->expectException(ResourceNotFoundException::class);
+
+        $this->redirectFrom($class, $uri);
+    }
+
+    public static function provideRedirectFromRequestsRejectedByItsRoute(): iterable
+    {
+        yield 'on another host' => [RedirectFromWithHostController::class, 'http://localhost/old'];
+        yield 'with a value rejected by its route' => [RedirectFromWithRequirementController::class, 'http://localhost/old-item/abc'];
+        yield 'with another locale' => [RedirectFromWithLocalePlaceholderController::class, 'http://localhost/de/about-us'];
+        yield 'with an empty locale' => [RedirectFromWithFallbackPathController::class, 'http://localhost//company'];
+    }
+
+    public function testRedirectFromWithName()
+    {
+        $routes = $this->loader->load(RedirectFromWithNameController::class);
+
+        $this->assertCount(3, $routes);
+        $this->assertSame('/articles/{slug}', $routes->get('blog_show_articles')->getPath());
+        $this->assertSame('blog_show', $routes->get('blog_show_articles')->getDefault('route'));
+        $this->assertSame('/posts/{slug}', $routes->get('blog_show_redirect')->getPath());
+        $this->assertSame('blog_show', $routes->get('blog_show_redirect')->getDefault('route'));
+    }
+
+    #[DataProvider('provideInvalidRedirectFrom')]
+    public function testInvalidRedirectFrom(string $class, string $message)
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->loader->load($class);
+    }
+
+    public static function provideInvalidRedirectFrom(): iterable
+    {
+        yield 'without route' => [
+            RedirectFromWithoutRouteController::class,
+            'The #[RedirectFrom] attribute requires a single #[Route] attribute on "'.RedirectFromWithoutRouteController::class.'::action()".',
+        ];
+
+        yield 'with several routes' => [
+            RedirectFromWithSeveralRoutesController::class,
+            'The #[RedirectFrom] attribute requires a single #[Route] attribute on "'.RedirectFromWithSeveralRoutesController::class.'::action()".',
+        ];
+
+        yield 'with several routes of another env' => [
+            RedirectFromWithSeveralRoutesInAnotherEnvController::class,
+            'The #[RedirectFrom] attribute requires a single #[Route] attribute on "'.RedirectFromWithSeveralRoutesInAnotherEnvController::class.'::action()".',
+        ];
+
+        yield 'on a class that defines no route' => [
+            RedirectFromOnClassController::class,
+            'The #[RedirectFrom] attribute of class "'.RedirectFromOnClassController::class.'" must be moved to the method that defines the route to redirect to.',
+        ];
+
+        yield 'with a route placeholder' => [
+            RedirectFromWithRoutePlaceholderController::class,
+            'The path "/go/{route}" of the #[RedirectFrom] attribute on "'.RedirectFromWithRoutePlaceholderController::class.'::action()" must not contain a "{route}" placeholder.',
+        ];
+
+        yield 'with a mapped route placeholder' => [
+            RedirectFromWithMappedRoutePlaceholderController::class,
+            'The path "/go/{route:foo}" of the #[RedirectFrom] attribute on "'.RedirectFromWithMappedRoutePlaceholderController::class.'::action()" must not contain a "{route}" placeholder.',
+        ];
+
+        yield 'with a route placeholder on a route of another env' => [
+            RedirectFromWithRoutePlaceholderInAnotherEnvController::class,
+            'The path "/go/{route}" of the #[RedirectFrom] attribute on "'.RedirectFromWithRoutePlaceholderInAnotherEnvController::class.'::action()" must not contain a "{route}" placeholder.',
+        ];
+
+        yield 'with a route placeholder in the host of its route' => [
+            RedirectFromWithRoutePlaceholderInHostController::class,
+            'The #[RedirectFrom] attribute on "'.RedirectFromWithRoutePlaceholderInHostController::class.'::action()" cannot redirect to a route whose host "{route}.shop.test" contains a "{route}" placeholder.',
+        ];
+
+        yield 'with a placeholder of the host of its route' => [
+            RedirectFromWithHostPlaceholderInPathController::class,
+            'The path "/t/{tenant}/dashboard" of the #[RedirectFrom] attribute on "'.RedirectFromWithHostPlaceholderInPathController::class.'::dashboard()" must not contain the "{tenant}" placeholder of the host "{tenant}.example.com" of its route.',
+        ];
+
+        yield 'with a constrained placeholder of the host of its route' => [
+            RedirectFromWithConstrainedHostPlaceholderInPathController::class,
+            'The path "/t/{tenant<[a-z]+>}/dashboard" of the #[RedirectFrom] attribute on "'.RedirectFromWithConstrainedHostPlaceholderInPathController::class.'::dashboard()" must not contain the "{tenant}" placeholder of the host "{tenant}.example.com" of its route.',
+        ];
+
+        yield 'with a name used by another route' => [
+            RedirectFromWithUsedNameController::class,
+            'The route name "show_redirect" of the #[RedirectFrom] attribute on "'.RedirectFromWithUsedNameController::class.'::show()" is already used. Set the "name" argument of the attribute to choose another one.',
+        ];
+
+        yield 'with a name used by a route declared before' => [
+            RedirectFromWithPreviouslyUsedNameController::class,
+            'The route name "show_redirect" of the #[RedirectFrom] attribute on "'.RedirectFromWithPreviouslyUsedNameController::class.'::show()" is already used. Set the "name" argument of the attribute to choose another one.',
+        ];
+
+        yield 'with a name used by another redirect' => [
+            RedirectFromWithDuplicateNameController::class,
+            'The route name "old" of the #[RedirectFrom] attribute on "'.RedirectFromWithDuplicateNameController::class.'::action()" is already used. Set the "name" argument of the attribute to choose another one.',
+        ];
+
+        yield 'with the name of a localized route' => [
+            RedirectFromWithLocalizedRouteNameController::class,
+            'The route name "about" of the #[RedirectFrom] attribute on "'.RedirectFromWithLocalizedRouteNameController::class.'::about()" is already used. Set the "name" argument of the attribute to choose another one.',
+        ];
+
+        yield 'with the name of an alias' => [
+            RedirectFromWithAliasNameController::class,
+            'The route name "homepage" of the #[RedirectFrom] attribute on "'.RedirectFromWithAliasNameController::class.'::about()" is already used. Set the "name" argument of the attribute to choose another one.',
+        ];
+
+        yield 'with the name of a later localized route' => [
+            RedirectFromWithLaterLocalizedRouteNameController::class,
+            'The route name "about" of the #[RedirectFrom] attribute on "'.RedirectFromWithLaterLocalizedRouteNameController::class.'::home()" is already used. Set the "name" argument of the attribute to choose another one.',
+        ];
+    }
+
+    private function redirectFrom(string $class, string $uri): Response
+    {
+        $routes = $this->loader->load($class);
+        $request = Request::create($uri);
+        $context = (new RequestContext())->fromRequest($request);
+        $parameters = (new UrlMatcher($routes, $context))->matchRequest($request);
+        $this->assertSame(RedirectController::class.'::redirectAction', $parameters['_controller'] ?? null, \sprintf('"%s" matches the "%s" route.', $uri, $parameters['_route']));
+        $request->attributes->set('_route_params', array_diff_key($parameters, ['_route' => true, '_controller' => true]));
+        $context->setParameter('_locale', $parameters['_locale'] ?? 'en');
+
+        return (new RedirectController(new UrlGenerator($routes, $context)))->redirectAction($request, ...array_intersect_key($parameters, array_flip(['route', 'permanent', 'ignoreAttributes', 'keepRequestMethod', 'keepQueryParams'])));
     }
 }

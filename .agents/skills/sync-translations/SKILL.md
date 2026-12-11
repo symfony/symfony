@@ -13,10 +13,12 @@ description: >
 
 # Symfony Translation Catalog Synchronization
 
-New messages get added to the English catalog only (e.g. `validators.en.xlf`),
-usually on the newest branch where a feature lands. This skill discovers every
-such message missing from the **oldest maintained branch** and adds it there, in
-all locales, so it cascades up through the regular merge-up.
+New messages sometimes reach only the English catalog of a newer branch (e.g.
+`validators.en.xlf`), together with the feature that uses them. CI's translation
+check fails on that shape, so a feature should leave the catalogs alone instead.
+This skill discovers every message of a newer English catalog that is missing from
+the **oldest maintained branch**. It adds the message there, in all locales, so it
+cascades up through the regular merge-up.
 
 ## Core convention
 

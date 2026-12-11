@@ -55,7 +55,7 @@ description: Principles for rigorously reviewing a pull request and making it me
   - A third-party package used by tests goes in the `require-dev` of the component, not of the root package. All the test runs use the root dependencies.
   - To raise a floor, edit the existing `conflict` entry. A second entry for the same package is a duplicate key, and only the last one counts.
   - A floor raised to an unreleased patch version must exclude the released newer minors that lack the fix, as in `^7.4.15|~8.0.15|^8.1.2`. CI prefers a stable release over the local branch.
-- Never add a message to `*.en.xlf` alone. CI's translation check fails, because a catalog gets a new message in every locale at once. A message added on a newer branch also takes ids that the oldest branch needs later. Prefer adding it to every locale on the oldest maintained branch, with the sync-translations skill.
+- A feature that adds a user-visible message leaves the `.xlf` catalogs alone. A message added to `*.en.xlf` alone fails CI's translation check, which expects every locale at once. A message added on a newer branch also takes ids that the oldest branch needs later, and the merge-up then conflicts. A separate pull request on the oldest maintained branch adds the message to every locale, with the sync-translations skill.
 - When the diff touches `__unserialize()`, `__wakeup()`, `__destruct()`, `unserialize()`, a signature check, or a file, process, XML or URL sink, run the symfony-security-review skill on it.
 
 ## CI triage

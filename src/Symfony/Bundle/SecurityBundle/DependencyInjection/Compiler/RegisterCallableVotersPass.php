@@ -34,9 +34,10 @@ final class RegisterCallableVotersPass implements CompilerPassInterface
 
     public function process(ContainerBuilder $container): void
     {
+        $markedMethods = [];
         foreach ($container->getDefinitions() as $definition) {
             if ($definition->isAutoconfigured() && !$definition->isAbstract() && !$definition->hasTag('container.ignore_attributes') && $r = $container->getReflectionClass($definition->getClass(), false)) {
-                self::checkAttributesCanBeHonored($r);
+                self::checkAttributesCanBeHonored($r, $markedMethods);
             }
         }
 
@@ -98,8 +99,10 @@ final class RegisterCallableVotersPass implements CompilerPassInterface
 
     /**
      * Autoconfiguration reads #[AsVoter] on public methods only, so the attribute anywhere else would be silently ignored.
+     *
+     * @param array<string, \ReflectionMethod[]> $markedMethods The methods each class or interface already read declares with #[AsVoter]
      */
-    private static function checkAttributesCanBeHonored(\ReflectionClass $class): void
+    private static function checkAttributesCanBeHonored(\ReflectionClass $class, array &$markedMethods): void
     {
         $types = $class->getInterfaces();
         for ($type = $class; $type; $type = $type->getParentClass()) {
@@ -107,11 +110,9 @@ final class RegisterCallableVotersPass implements CompilerPassInterface
         }
 
         foreach ($types as $type) {
-            foreach ($type->getMethods() as $method) {
-                if ($method->class !== $type->name || !$method->getAttributes(AsVoter::class, \ReflectionAttribute::IS_INSTANCEOF)) {
-                    continue;
-                }
+            $markedMethods[$type->name] ??= array_filter($type->getMethods(), static fn (\ReflectionMethod $method) => $method->class === $type->name && $method->getAttributes(AsVoter::class, \ReflectionAttribute::IS_INSTANCEOF));
 
+            foreach ($markedMethods[$type->name] as $method) {
                 if (!$method->isPublic()) {
                     throw new InvalidArgumentException(\sprintf('The "#[AsVoter]" attribute cannot be used on the non-public method "%s::%s()".', $method->class, $method->name));
                 }

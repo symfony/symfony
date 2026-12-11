@@ -12,14 +12,17 @@
 namespace Symfony\Component\Security\Http\Authentication;
 
 use Psr\Log\LoggerInterface;
+use Symfony\Component\HttpFoundation\Exception\RequestExceptionInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\AuthenticationEvents;
 use Symfony\Component\Security\Core\Event\AuthenticationSuccessEvent;
 use Symfony\Component\Security\Core\Exception\AccountStatusException;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
+use Symfony\Component\Security\Core\Exception\AuthenticationServiceException;
 use Symfony\Component\Security\Core\Exception\BadCredentialsException;
 use Symfony\Component\Security\Core\Exception\CustomUserMessageAccountStatusException;
 use Symfony\Component\Security\Core\Exception\UserNotFoundException;
@@ -208,6 +211,20 @@ class AuthenticatorManager implements AuthenticatorManagerInterface, UserAuthent
             }
 
             return null;
+        } catch (HttpExceptionInterface|RequestExceptionInterface $e) {
+            // the request is answered with an HTTP error, as when its content is malformed: this is not a system problem
+            throw $e;
+        } catch (\Throwable $e) {
+            // something other than an authentication failure (a failed LDAP bind, a timeout of a remote identity provider, a bug...):
+            // report the attempt to the listeners of LoginFailureEvent, but do not turn the error into a failure response
+            try {
+                $this->eventDispatcher->dispatch(new LoginFailureEvent(new AuthenticationServiceException($e->getMessage(), 0, $e), $authenticator, $request, null, $this->firewallName, $passport));
+            } catch (\Throwable $listenerError) {
+                // a listener that fails must not hide the error of the authenticator
+                $this->logger?->error('A listener of the login failure threw an exception.', ['exception' => $listenerError, 'authenticator' => ($authenticator instanceof TraceableAuthenticator ? $authenticator->getAuthenticator() : $authenticator)::class]);
+            }
+
+            throw $e;
         }
 
         // success! (sets the token on the token storage, etc)

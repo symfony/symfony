@@ -286,6 +286,16 @@ Security
    Use a request listener to block them instead
  * [BC BREAK] `Voter::voteOnAttribute()` can now return `null` to abstain.
    Code that calls `voteOnAttribute()`, for example a voter that extends another one, must handle `null`
+ * `LoginFailureEvent` is now also dispatched when an authenticator throws something other than an `AuthenticationException`, an HTTP exception or a `RequestExceptionInterface`, as when an LDAP server or a remote identity provider is down.
+   The exception of the event is then an `AuthenticationServiceException` that wraps the error.
+   Listeners that lock accounts or send alerts on this event should ignore these failures:
+
+   ```php
+   if ($event->getException() instanceof AuthenticationServiceException) {
+       return;
+   }
+   ```
+ * `RememberMeListener` keeps the remember-me cookie when the login fails with an `AuthenticationServiceException`
 
 Validator
 ---------

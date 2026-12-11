@@ -79,7 +79,7 @@ final class DateTimeNormalizer implements NormalizerInterface, DenormalizerInter
         if ('float' === $cast && ('U.u' === $dateTimeFormat || 'U.v' === $dateTimeFormat) && '-' === $value[0]) {
             [$seconds, $fraction] = explode('.', $value);
 
-            return round($seconds + (float) ('0.'.$fraction), \strlen($fraction));
+            return round((float) $seconds + (float) ('0.'.$fraction), \strlen($fraction));
         }
 
         return match ($cast) {
@@ -108,7 +108,7 @@ final class DateTimeNormalizer implements NormalizerInterface, DenormalizerInter
                     $data = \sprintf('%.6F', $data);
                     // PHP reads "-1.250000" as -1 + 0.25, so -1.25 must be written "-2.750000".
                     if ('-' === $data[0] && is_numeric($data) && '000000' !== $us = substr($data, -6)) {
-                        $data = \sprintf('%.0F.%06d', substr($data, 0, -7) - 1, 1000000 - $us);
+                        $data = \sprintf('%.0F.%06d', (float) substr($data, 0, -7) - 1, 1000000 - (int) $us);
                     }
                     break;
             }

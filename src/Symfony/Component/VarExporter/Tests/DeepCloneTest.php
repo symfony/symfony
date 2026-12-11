@@ -986,6 +986,20 @@ class DeepCloneTest extends TestCase
         $this->assertSame(1, $clone->x);
     }
 
+    public function testDeepClonePreservesSharedObjectsWithWakeup()
+    {
+        $item = new MyWakeup();
+        $item->sub = 123;
+        $input = ['first' => $item, 'second' => $item];
+
+        $copy = DeepCloner::deepClone($input, [MyWakeup::class]);
+
+        $this->assertNotSame($item, $copy['first']);
+        $this->assertSame($copy['first'], $copy['second']);
+        $this->assertSame(123, $copy['first']->bis);
+        $this->assertNull($item->bis);
+    }
+
     public function testDeepCloneRejectsDisallowedClass()
     {
         $this->expectException(\ValueError::class);

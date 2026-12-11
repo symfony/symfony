@@ -93,7 +93,23 @@ final class DeepCloner
      */
     public static function deepClone(mixed $value, ?array $allowedClasses = null, bool $allowNamedClosure = false): mixed
     {
-        return (new self($value, $allowedClasses, $allowNamedClosure))->clone($allowedClasses, $allowNamedClosure);
+        try {
+            $payload = deepclone_to_array($value, $allowedClasses, $allowNamedClosure);
+        } catch (\DeepClone\NotInstantiableException $e) {
+            throw new NotInstantiableTypeException($e);
+        }
+
+        if (\array_key_exists('value', $payload)) {
+            return $payload['value'];
+        }
+
+        try {
+            return deepclone_from_array($payload, $allowedClasses, $allowNamedClosure);
+        } catch (\DeepClone\ClassNotFoundException $e) {
+            throw new ClassNotFoundException($e);
+        } catch (\DeepClone\NotInstantiableException $e) {
+            throw new NotInstantiableTypeException($e);
+        }
     }
 
     /**

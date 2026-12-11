@@ -37,6 +37,7 @@ use Symfony\Component\Mailer\Bridge\Resend\Transport\ResendTransportFactory;
 use Symfony\Component\Mailer\Bridge\Scaleway\Transport\ScalewayTransportFactory;
 use Symfony\Component\Mailer\Bridge\Sendgrid\Transport\SendgridTransportFactory;
 use Symfony\Component\Mailer\Bridge\Sweego\Transport\SweegoTransportFactory;
+use Symfony\Component\Mailer\Bridge\Teneo\Transport\TeneoTransportFactory;
 use Symfony\Component\Mailer\Bridge\TurboSmtp\Transport\TurboSmtpTransportFactory;
 use Symfony\Component\Mailer\Bridge\ZohoCpaas\Transport\ZohoCpaasTransportFactory;
 use Symfony\Component\Mailer\Exception\UnsupportedSchemeException;
@@ -71,6 +72,7 @@ final class UnsupportedSchemeExceptionTest extends TestCase
             SendgridTransportFactory::class => false,
             SesTransportFactory::class => false,
             SweegoTransportFactory::class => false,
+            TeneoTransportFactory::class => false,
             TurboSmtpTransportFactory::class => false,
             ZohoCpaasTransportFactory::class => false,
         ]);
@@ -116,6 +118,7 @@ final class UnsupportedSchemeExceptionTest extends TestCase
         yield ['sendgrid', 'symfony/sendgrid-mailer'];
         yield ['ses', 'symfony/amazon-mailer'];
         yield ['sweego', 'symfony/sweego-mailer'];
+        yield ['teneo', 'symfony/teneo-mailer'];
         yield ['turbosmtp', 'symfony/turbo-smtp-mailer'];
         yield ['zohocpaas', 'symfony/zoho-cpaas-mailer'];
     }

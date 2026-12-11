@@ -36,7 +36,7 @@ class IdentityMarshallerTest extends TestCase
         $failed = [];
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('Symfony\Component\HttpFoundation\Session\Storage\Handler\IdentityMarshaller::marshall accepts only string as data');
+        $this->expectExceptionMessage('"Symfony\Component\HttpFoundation\Session\Storage\Handler\IdentityMarshaller::marshall" accepts only string as data');
 
         $marshaller->marshall($values, $failed);
     }

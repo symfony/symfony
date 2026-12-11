@@ -32,8 +32,23 @@ class ConfigurationTest extends TestCase
             'default_doctrine_dbal_provider' => 'database_connection',
             'default_pdo_provider' => null,
             'default_mongodb_provider' => 'mongodb://localhost/app',
+            'signing_secret' => [],
             'pools' => [],
         ], $this->process([]));
+    }
+
+    public function testSigningSecretAcceptsAStringOrAList()
+    {
+        $this->assertSame(['secret'], $this->process(['signing_secret' => 'secret'])['signing_secret']);
+        $this->assertSame(['new', 'old'], $this->process(['signing_secret' => ['new', 'old']])['signing_secret']);
+        $this->assertSame(['new', null], $this->process(['signing_secret' => ['new', null]])['signing_secret']);
+    }
+
+    public function testSigningSecretCannotBeEmpty()
+    {
+        $this->expectException(InvalidConfigurationException::class);
+
+        $this->process(['signing_secret' => ['']]);
     }
 
     public function testAppAndDefaultProviderCannotBeCombined()

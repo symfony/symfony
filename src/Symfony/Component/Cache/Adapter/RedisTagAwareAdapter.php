@@ -253,7 +253,7 @@ class RedisTagAwareAdapter extends AbstractTagAwareAdapter implements PruneableI
             }
 
             try {
-                yield $id => !\is_string($result) || '' === $result ? [] : $this->marshaller->unmarshall($result);
+                yield $id => !\is_string($result) || '' === $result ? [] : $this->marshaller->unmarshall($result, $id);
             } catch (\Exception) {
                 yield $id => [];
             }

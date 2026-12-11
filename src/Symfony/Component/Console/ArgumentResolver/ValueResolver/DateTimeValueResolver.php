@@ -42,15 +42,15 @@ final class DateTimeValueResolver implements ValueResolverInterface
 
         $attribute = $member->getAttribute(MapDateTime::class);
 
-        $inputName = $attribute->argument ?? $attribute->option ?? (Argument::tryFrom($member->getMember()) ?? Option::tryFrom($member->getMember()))->name ?? $member->getInputName();
-
-        // Try to get value from argument or option
-        $value = null;
-        if ($input->hasArgument($inputName)) {
-            $value = $input->getArgument($inputName);
-        } elseif ($input->hasOption($inputName)) {
-            $value = $input->getOption($inputName);
-        }
+        $value = match (true) {
+            null !== $attribute?->argument => $input->hasArgument($attribute->argument) ? $input->getArgument($attribute->argument) : null,
+            null !== $attribute?->option => $input->hasOption($attribute->option) ? $input->getOption($attribute->option) : null,
+            null !== $argument = Argument::tryFrom($member->getMember()) => $input->hasArgument($argument->name) ? $input->getArgument($argument->name) : null,
+            null !== $option = Option::tryFrom($member->getMember()) => $input->hasOption($option->name) ? $input->getOption($option->name) : null,
+            $input->hasArgument($inputName = $member->getInputName()) => $input->getArgument($inputName),
+            $input->hasOption($inputName) => $input->getOption($inputName),
+            default => null,
+        };
 
         /** @var class-string<\DateTimeImmutable>|class-string<\DateTime> $class */
         $class = \DateTimeInterface::class === $type->getName() ? \DateTimeImmutable::class : $type->getName();
@@ -59,7 +59,7 @@ final class DateTimeValueResolver implements ValueResolverInterface
             return array_map(fn ($value) => $this->resolveDate($value, $class, $attribute?->format, $argumentName), (array) $value);
         }
 
-        if (!$value) {
+        if (null === $value || '' === $value) {
             if ($member->isNullable()) {
                 return [null];
             }

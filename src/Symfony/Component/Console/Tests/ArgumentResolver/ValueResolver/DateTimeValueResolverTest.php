@@ -118,6 +118,41 @@ class DateTimeValueResolverTest extends TestCase
         $this->assertEquals('2001-05-11 00:42:00', $results[0]->format('Y-m-d H:i:s'));
     }
 
+    #[DataProvider('provideZeroValues')]
+    public function testZeroValue(string|int $value, bool $nullable, bool $withClock, ?string $format, string $expected, string $expectedTimezone)
+    {
+        date_default_timezone_set('UTC');
+        $resolver = new DateTimeValueResolver($withClock ? new MockClock('2022-02-20 22:20:02', 'Pacific/Honolulu') : null);
+
+        $input = new ArrayInput(['created-at' => $value], new InputDefinition([
+            new InputArgument('created-at'),
+        ]));
+
+        $type = $nullable ? '?\\DateTimeImmutable' : '\\DateTimeImmutable';
+        $attribute = null !== $format ? \sprintf('#[\\%s(format: "%s")] ', MapDateTime::class, $format) : '';
+        $function = eval(\sprintf('return static fn (%s%s $createdAt) => null;', $attribute, $type));
+        $member = new ReflectionMember((new \ReflectionFunction($function))->getParameters()[0]);
+
+        $results = $resolver->resolve('createdAt', $input, $member);
+
+        $this->assertCount(1, $results);
+        $this->assertInstanceOf(\DateTimeImmutable::class, $results[0]);
+        $this->assertSame($expectedTimezone, $results[0]->getTimezone()->getName());
+        $this->assertSame($expected, $results[0]->format('Y-m-d H:i:s'));
+    }
+
+    public static function provideZeroValues(): iterable
+    {
+        yield 'string zero' => ['0', false, false, null, '1970-01-01 00:00:00', '+00:00'];
+        yield 'int zero' => [0, false, false, null, '1970-01-01 00:00:00', '+00:00'];
+        yield 'nullable string zero' => ['0', true, false, null, '1970-01-01 00:00:00', '+00:00'];
+        yield 'nullable int zero' => [0, true, false, null, '1970-01-01 00:00:00', '+00:00'];
+        yield 'string zero with clock' => ['0', false, true, null, '1970-01-01 00:00:00', '+00:00'];
+        yield 'string zero with U format and clock' => ['0', false, true, 'U', '1970-01-01 00:00:00', '+00:00'];
+        yield 'int zero with U format and clock' => [0, false, true, 'U', '1970-01-01 00:00:00', '+00:00'];
+        yield 'string zero with G format and clock' => ['0', false, true, 'G', '2022-02-20 00:00:00', 'Pacific/Honolulu'];
+    }
+
     public function testNullableWithEmptyArgument()
     {
         $resolver = new DateTimeValueResolver();
@@ -352,6 +387,48 @@ class DateTimeValueResolverTest extends TestCase
         $results = $resolver->resolve('since', $input, $member);
 
         $this->assertSame('2016-09-08', $results[0]?->format('Y-m-d'));
+    }
+
+    public function testWithSameNamedArgumentAndOption()
+    {
+        $resolver = new DateTimeValueResolver();
+
+        $input = new ArrayInput(['from' => '2016-09-08', '--from' => '2024-01-15'], new InputDefinition([
+            new InputArgument('from'),
+            new InputOption('from', null, InputOption::VALUE_REQUIRED),
+        ]));
+
+        $optionAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[Option(name: 'from')] ?\DateTimeImmutable $since = null) => null))->getParameters()[0]);
+        $mapOptionAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[MapDateTime(option: 'from')] ?\DateTimeImmutable $since = null) => null))->getParameters()[0]);
+        $argumentAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[Argument(name: 'from')] ?\DateTimeImmutable $since = null) => null))->getParameters()[0]);
+        $mapArgumentAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[MapDateTime(argument: 'from')] ?\DateTimeImmutable $since = null) => null))->getParameters()[0]);
+
+        $this->assertSame('2024-01-15', $resolver->resolve('since', $input, $optionAttr)[0]?->format('Y-m-d'));
+        $this->assertSame('2024-01-15', $resolver->resolve('since', $input, $mapOptionAttr)[0]?->format('Y-m-d'));
+        $this->assertSame('2016-09-08', $resolver->resolve('since', $input, $argumentAttr)[0]?->format('Y-m-d'));
+        $this->assertSame('2016-09-08', $resolver->resolve('since', $input, $mapArgumentAttr)[0]?->format('Y-m-d'));
+    }
+
+    public function testExplicitSourceDoesNotCrossFallBack()
+    {
+        $resolver = new DateTimeValueResolver();
+
+        $optionOnlyInput = new ArrayInput(['--from' => '2024-01-15'], new InputDefinition([
+            new InputOption('from', null, InputOption::VALUE_REQUIRED),
+        ]));
+        $argumentOnlyInput = new ArrayInput(['from' => '2016-09-08'], new InputDefinition([
+            new InputArgument('from'),
+        ]));
+
+        $mapArgumentAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[MapDateTime(argument: 'from')] ?\DateTimeImmutable $since = null) => null))->getParameters()[0]);
+        $argumentAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[Argument(name: 'from')] ?\DateTimeImmutable $since = null) => null))->getParameters()[0]);
+        $mapOptionAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[MapDateTime(option: 'from')] ?\DateTimeImmutable $since = null) => null))->getParameters()[0]);
+        $optionAttr = new ReflectionMember((new \ReflectionFunction(static fn (#[Option(name: 'from')] ?\DateTimeImmutable $since = null) => null))->getParameters()[0]);
+
+        $this->assertSame([null], $resolver->resolve('since', $optionOnlyInput, $mapArgumentAttr));
+        $this->assertSame([null], $resolver->resolve('since', $optionOnlyInput, $argumentAttr));
+        $this->assertSame([null], $resolver->resolve('since', $argumentOnlyInput, $mapOptionAttr));
+        $this->assertSame([null], $resolver->resolve('since', $argumentOnlyInput, $optionAttr));
     }
 
     public function testVariadic()

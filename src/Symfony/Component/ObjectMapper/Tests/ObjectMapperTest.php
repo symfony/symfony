@@ -2054,6 +2054,25 @@ final class ObjectMapperTest extends TestCase
         $mapper->map(new SelfTypedPropertyChildSource('child', new SelfTypedPropertyRelatedSource('related')), SelfTypedPropertyParentlessTarget::class);
     }
 
+    public function testImplicitCopyPreservesNonObjectValues()
+    {
+        $source = new class {
+            public bool $enabled = false;
+            public ?string $label = null;
+            public array $tags = ['priority' => 0];
+        };
+        $target = new class {
+            public bool $enabled = true;
+            public ?string $label = 'default';
+            public array $tags = [];
+        };
+
+        $this->assertSame($target, new ObjectMapper()->map($source, $target));
+        $this->assertFalse($target->enabled);
+        $this->assertNull($target->label);
+        $this->assertSame(['priority' => 0], $target->tags);
+    }
+
     public function testExplicitMappingTakesPriorityOverImplicitSameNameProperty()
     {
         $mapper = new ObjectMapper();
@@ -2062,12 +2081,84 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame('from-customerEmail', $target->email);
     }
 
+    public function testExplicitScalarRenamesKeepTransformsAndConditions()
+    {
+        $source = new class {
+            #[Map(target: 'label')]
+            public string $externalLabel = 'warehouse';
+
+            #[Map(target: 'code', transform: 'strtoupper')]
+            public string $externalCode = 'sku';
+
+            #[Map(target: 'note', if: false)]
+            public string $externalNote = 'excluded';
+        };
+        $target = new class {
+            public string $label;
+            public string $code;
+            public string $note = 'default';
+        };
+
+        new ObjectMapper()->map($source, $target);
+
+        $this->assertSame('warehouse', $target->label);
+        $this->assertSame('SKU', $target->code);
+        $this->assertSame('default', $target->note);
+    }
+
     public function testExplicitMappingTakesPriorityRegardlessOfDeclarationOrder()
     {
         $mapper = new ObjectMapper();
 
         $target = $mapper->map(new ExplicitTargetPriorityReversedSource());
         $this->assertSame('from-customerEmail', $target->email);
+    }
+
+    public function testRejectedTargetMappingDoesNotPassAnImplicitValueToTheConstructor()
+    {
+        $source = new class {
+            public string $value = 'implicit';
+            public string $replacement = 'explicit';
+        };
+        $targetClass = (new class('original') {
+            public function __construct(public string $value)
+            {
+            }
+        })::class;
+
+        $metadata = $this->createStub(ObjectMapperMetadataFactoryInterface::class);
+        $metadata->method('create')->willReturnCallback(static function (object $object, ?string $property = null) use ($source, $targetClass): array {
+            if ($source !== $object) {
+                return [];
+            }
+
+            return match ($property) {
+                null => [new Mapping($targetClass)],
+                'replacement' => [new Mapping('value', null, false, null, $targetClass)],
+                default => [],
+            };
+        });
+
+        $target = new ObjectMapper($metadata)->map($source, $targetClass);
+
+        $this->assertFalse(isset($target->value));
+    }
+
+    public function testRejectedSourceRuleStillSuppressesSameNameCopy()
+    {
+        $source = new class {
+            #[Map(target: 'alias', if: false)]
+            public string $value = 'source';
+        };
+        $target = new class {
+            public string $value = 'untouched';
+            public string $alias = 'untouched';
+        };
+
+        new ObjectMapper()->map($source, $target);
+
+        $this->assertSame('untouched', $target->value);
+        $this->assertSame('untouched', $target->alias);
     }
 
     public function testSkippedConditionalMappingKeepsImplicitValue()

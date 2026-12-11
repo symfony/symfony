@@ -199,6 +199,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         $rejectedTargets = [];
         foreach ($this->propertyNameCollectionFactory->create($classMetadata['readMetadataFromTarget'] ? $declaredTarget : $source) as $propertyName) {
             $propertyMetadata = $pairMetadata[$propertyName] ??= $this->propertyMetadataFactory->create($source, $declaredTarget, $propertyName);
+            $hasSourceMapping = false;
             foreach ($propertyMetadata['mappings'] as $propertyMapping) {
                 $mapping = $propertyMapping['mapping'];
                 $sourcePropertyName = $propertyMapping['sourceProperty'];
@@ -206,6 +207,8 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 if ($mapping->targetClass) {
                     // like when metadata is read from the target, a target property that has mappings isn't copied by name
                     $mappedProperties[$targetPropertyName] = true;
+                } else {
+                    $hasSourceMapping = true;
                 }
 
                 if (false === $if = $mapping->if) {
@@ -239,7 +242,9 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
                 $writable = $writeDirectly && $propertyMapping['targetWritable'];
                 $sourceValue = $value;
-                $value = $this->getSourceValue($source, $mappedTarget, $value, $objectMap, $mapping, $propertyMapping['targetPropertyClass'], $declaredTarget, $targetPropertyName, $ctorArguments, $writable, $mergeTargets[$targetPropertyName] ?? null);
+                if (\is_object($value) || $mapping->transform) {
+                    $value = $this->getSourceValue($source, $mappedTarget, $value, $objectMap, $mapping, $propertyMapping['targetPropertyClass'], $declaredTarget, $targetPropertyName, $ctorArguments, $writable, $mergeTargets[$targetPropertyName] ?? null);
+                }
                 // a later mapping of the same property must not write into an object copied as is from the source
                 $mergeTargets[$targetPropertyName] = \is_object($value) && $value !== $sourceValue ? $value : null;
                 $explicitTargets[$targetPropertyName] = true;
@@ -247,7 +252,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             }
 
             // a mapping that a target class declares doesn't rename this property
-            if (array_any($propertyMetadata['mappings'], static fn (array $m): bool => !$m['mapping']->targetClass)) {
+            if ($hasSourceMapping) {
                 $mappedProperties[$propertyName] = true;
 
                 continue;
@@ -263,7 +268,11 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 }
 
                 $writable = $writeDirectly && $propertyMetadata['targetWritable'];
-                $implicitValues[$propertyName] = [$this->getSourceValue($source, $mappedTarget, $this->getRawValue($source, $propertyName, $propertyMetadata['sourceDeclared'], $propertyMetadata['readability']), $objectMap, $propertyMetadata['sameNameMapping'], $propertyMetadata['targetPropertyClass'], $declaredTarget, $propertyName, $ctorArguments, $writable), $writable, $propertyMetadata['targetSetter']];
+                $value = $this->getRawValue($source, $propertyName, $propertyMetadata['sourceDeclared'], $propertyMetadata['readability']);
+                if (\is_object($value) || $propertyMetadata['sameNameMapping']?->transform) {
+                    $value = $this->getSourceValue($source, $mappedTarget, $value, $objectMap, $propertyMetadata['sameNameMapping'], $propertyMetadata['targetPropertyClass'], $declaredTarget, $propertyName, $ctorArguments, $writable);
+                }
+                $implicitValues[$propertyName] = [$value, $writable, $propertyMetadata['targetSetter']];
 
                 continue;
             }
@@ -289,18 +298,16 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             }
         }
 
-        // a target property can be mapped from a source property that comes after the one of the same name
-        $implicitValues = array_diff_key($implicitValues, $mappedProperties);
-
         // another mapping can provide the constructor argument of a rejected target, so it's removed only now
         foreach ($rejectedTargets as $propertyName => $_) {
-            if (!isset($explicitTargets[$propertyName]) && !\array_key_exists($propertyName, $implicitValues)) {
+            if (!isset($explicitTargets[$propertyName]) && (isset($mappedProperties[$propertyName]) || !isset($implicitValues[$propertyName]))) {
                 unset($ctorArguments[$propertyName]);
             }
         }
 
+        // A later explicit mapping can suppress the same-name value.
         foreach ($implicitValues as $propertyName => [$value, $writable, $setter]) {
-            if (!isset($explicitTargets[$propertyName])) {
+            if (!isset($mappedProperties[$propertyName]) && !isset($explicitTargets[$propertyName])) {
                 $this->storeValue($propertyName, $mapToProperties, $ctorArguments, $value, $writable, $setter, $targetName);
             }
         }

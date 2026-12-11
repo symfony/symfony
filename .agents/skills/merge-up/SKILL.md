@@ -2,7 +2,7 @@
 name: merge-up
 description: >
   Cascade-merge maintained Symfony branches from oldest to newest (e.g.
-  6.4 → 7.4 → 8.0 → 8.1). Use when the user says "merge branches",
+  6.4 → 7.4 → 8.1 → 8.2). Use when the user says "merge branches",
   "merge up", "cascade merge", "sync branches", or "update branches".
 ---
 
@@ -21,7 +21,7 @@ Merges each maintained branch into the next one, from oldest to newest.
 ## Confirmation rule
 
 Whenever the skill says **"Wait for confirmation"**, treat anything other than an
-explicit affirmative as **no**: stop and ask the user how they want to proceed.
+explicit affirmative as **no**. Stop and ask the user how to proceed.
 
 ---
 
@@ -44,8 +44,10 @@ If any output, **stop**:
 curl -s https://symfony.com/releases.json
 ```
 
-Read `maintained_versions`. It is already sorted oldest → newest (e.g.
-`["6.4", "7.4", "8.0", "8.1"]`). Store as `BRANCHES`.
+Read `security_maintained_versions`, then `maintained_versions`. Both are sorted
+oldest → newest (e.g. `["5.4", "6.4"]` and `["7.4", "8.1", "8.2", "8.3"]`). Store
+the two lists, joined in that order, as `BRANCHES`. A branch that only gets security
+fixes still gets CI fixes, so it stays in the cascade.
 
 ### 1b. Pull every branch
 
@@ -73,10 +75,9 @@ composer up
 ```
 
 Read the merge-up notes of the incoming pull requests first. The bot copies the whole
-pull request description into the merge commit, so the authors' own instructions for
-this merge are already in the local history, and many descriptions end with a
-"Merge-up to `<branch>`" paragraph naming the properties to add, the style the target
-branch expects, or the resolved code itself:
+pull request description into the merge commit, so these notes are already in the
+local history. Many descriptions end with a "Merge-up to `<branch>`" paragraph. It
+gives the properties to add, the style the target branch expects, or the resolved code:
 
 ```bash
 git log --merges --format=%H <TARGET>..<SOURCE> \
@@ -84,10 +85,17 @@ git log --merges --format=%H <TARGET>..<SOURCE> \
   | grep -inE 'merge(d| )?-?up|adapt|on [0-9]+\.[0-9]'
 ```
 
-Prefer the resolution a note gives over an equivalent one of your own: it is what the
-author wrote the change for and usually ran on the target branch already, and a merge
-commit is the wrong place for a refactor. A note also covers files that merge cleanly,
-which is why this runs before the merge and not only when git reports a conflict.
+Prefer the resolution a note gives over an equivalent one of your own. The author
+usually ran it on the target branch already, and a merge commit is the wrong place for
+a refactor. A note also covers files that merge cleanly, which is why this runs before
+the merge and not only when git reports a conflict.
+
+Skip the pair when the SOURCE brings nothing but release commits, such as the version
+bumps and changelog updates of a tag. They go up with the next real change:
+
+```bash
+git log --oneline --no-merges <TARGET>..<SOURCE>
+```
 
 ```bash
 git merge <SOURCE>
@@ -129,51 +137,77 @@ git commit --no-edit
 | Both sides added a member at the same spot (no overlapping content, git just collapsed them onto a shared closing) | Keep both. Give each its own terminator: two `elseif` branches each need their own `return`/closing brace, and two methods each need their own `}`. Private methods go last, after all public ones |
 | Code files | Merge logically based on context; when unsure, ask the user |
 
+#### Resolving safely
+
+- Resolve by hunk. `git checkout --ours <file>` or `--theirs` takes the whole file,
+  and drops every change of the other side, conflicting or not. Use it only when one
+  side must win entirely, as in the table above.
+- When git prints `Resolved '<file>' using previous resolution`, rerere replayed an
+  old resolution. It may come from a throwaway merge and drop the incoming side
+  completely. Check `git diff MERGE_HEAD -- <file>` before staging, and restore the
+  conflict with `git checkout -m -- <file>` when in doubt.
+- After resolving a test file, run `php -l` on it and compare each test method with
+  both sides. A resolution can keep the right methods and still lose lines inside them.
+- Before committing, look for leftover markers in the staged files with
+  `git grep --cached -nE '^(<<<<<<<|>>>>>>>)( |$)'`. Do not search for `=======`,
+  because Markdown underlines headings with it.
+
 #### Structural divergence across major versions
 
-A newer major may have removed deprecated classes, attributes, or config formats
-(e.g. `TaggedLocator`, XML DI config), raised the minimum PHP version, or refactored
-shared logic into a trait or a new utility class. When merging across such a boundary:
+A newer major may have removed deprecated classes, attributes, or config formats,
+such as `TaggedLocator` or XML DI config. It may also have raised the minimum PHP
+version, or moved shared logic into a trait or a new utility class. When merging
+across such a boundary:
 
 - Remove test methods marked `@group legacy` / `#[Group('legacy')]` for deprecations
-  the new major dropped, **and** any test/fixture/import that references a removed
-  symbol (otherwise it fatals on the TARGET).
+  the new major dropped. Also remove any test, fixture or import that references a
+  removed symbol, since it fails with a fatal error on the TARGET.
 - Each major raises the minimum PHP (min PHP per branch in releases.json
-  `min_php_requirements`: 6.4=8.1, 7.4=8.2, 8.0=8.4). Code merged from SOURCE that
-  branches on or polyfills a PHP below the TARGET's minimum (`\PHP_VERSION_ID < ...`
-  guards, or `function_exists()` / `class_exists()` fallbacks for now-always-available
-  symbols) is dead on the TARGET and can be collapsed to the modern path. The TARGET
-  usually dropped it already, so prefer its version; clean up only where SOURCE's
-  old-PHP code lands somewhere the TARGET had not simplified.
+  `min_php_requirements`: 6.4=8.1, 7.4=8.2, 8.0=8.4). Some code from SOURCE
+  branches on or polyfills a PHP below the minimum of the TARGET. Examples are
+  `\PHP_VERSION_ID < ...` guards, or `function_exists()` / `class_exists()` fallbacks
+  for symbols that are now always available. That code is dead on the TARGET and can
+  be collapsed to the modern path. The TARGET usually dropped it already, so prefer
+  its version. Clean up only where the old-PHP code of the SOURCE arrives in a place
+  the TARGET had not simplified.
 - Prefer the TARGET branch's approach for any refactored idiom.
-- Fastest sanity check: look at how the *downstream* branch (one already past this
-  divergence, e.g. 8.2 while resolving on 8.0) resolved the same files, and match it.
+- For a fast sanity check, look at how a *downstream* branch resolved the same files,
+  and match it. That is a branch already past this divergence, such as 8.2 when
+  resolving on 8.0.
 
 #### Divergence a clean merge hides
 
-Most of these produce no conflict at all: the merge succeeds and the tests fail.
-All three show up as a merged test that is fine on SOURCE and wrong on TARGET.
+Most of these produce no conflict at all. The merge succeeds and the tests fail, or
+the TARGET keeps a bug the SOURCE fixed.
 
 - **A config key the TARGET removed or deprecated.** A merged test builds a config
   array (`'annotations' => false`, `'profiler' => ['collect_serializer_data' => true]`)
   that the TARGET no longer accepts. The symptom is `Unrecognized option "x" under
   "framework"` with the valid list attached, or a deprecation the run reports as an
   issue. Drop the key: these are boilerplate, not what the test is about. Grep the
-  whole merge diff for the key, since several merged tests usually carry it.
-- **Registration the TARGET gates.** The TARGET may drop a service unless something
-  consumes it (profiler or test mode, for instance), so a merged test asserting on it
-  fails with "You have requested a non-existent service". Do not assert on a stripped
-  container: rebuild it the way the TARGET's own sibling tests do, keeping the
-  assertion intact.
+  whole merge diff for the key, since several merged tests usually set it.
+- **A service the TARGET registers only on condition.** The TARGET may drop a service
+  unless something uses it, such as the profiler or the test mode. A merged test that
+  asserts on that service then fails with "You have requested a non-existent service".
+  Do not assert on a stripped container. Build the container the way the sibling
+  tests of the TARGET do, and keep the assertion intact.
 - **A default the TARGET flipped.** SOURCE adds a code path behind a flag whose
-  default the TARGET changed, so the new path becomes the TARGET's default and changes
-  observable output. Both sides merge cleanly and the assertions SOURCE wrote for the
+  default the TARGET changed. The new path becomes the default on the TARGET and
+  changes the output. Both sides merge cleanly and the assertions SOURCE wrote for the
   old path now fail. Confirm with `git log <TARGET> -S'<flag> = <value>'`, then adapt
   the expectations, capturing the real output from a run rather than guessing at it.
+- **Code that only the TARGET has.** A merge brings only the changes of the SOURCE.
+  When a change removes a pattern, such as an API or an idiom, the copies that exist
+  only on the TARGET keep it. Examples are a file added on a newer branch, a sibling
+  bridge, or code that moved into another component. `git grep` the TARGET for the
+  old pattern after merging, and port the change. When the code moved into another
+  component, move its test there too. Then raise the constraint in every
+  `composer.json` whose tests load that code.
 
-After resolving, show `git diff HEAD~1` (first parent of the merge commit, i.e.
-the previous TARGET state) and wait for the user to confirm the resolution looks
-correct before proceeding.
+After resolving, show `git show --remerge-diff HEAD`. This command compares the merge
+commit with the automatic merge of git, and shows exactly what was resolved or added
+by hand. Use it to check a merge that someone else prepared, too. Wait for the user to
+confirm the resolution looks correct before proceeding.
 
 ### 2c. Run tests for affected components
 
@@ -201,24 +235,25 @@ For files under `src/Symfony/Contracts/`, run the single shared test suite:
 Ignore files outside these directories (root configs, `.github/`, etc.): they
 don't have component-level test suites.
 
-Read the whole summary line, not just the exit status: a suite can end with
-`Tests: N, Failures: 1` or abort on a `Fatal error` well before any `FAILURES!`
-banner, and ANSI colour codes sit in front of those words, so a check anchored to
-the start of a line reports a red run as green.
+Read the whole summary line, not just the exit status. A suite can end with
+`Tests: N, Failures: 1`, or abort on a `Fatal error` well before any `FAILURES!`
+banner. ANSI colour codes sit in front of those words, so a check anchored to the
+start of a line reports a red run as green.
 
 If tests fail or report PHPUnit deprecations (the PHPUnit version may differ
-between branches), first check whether the failure is pre-existing. Cheapest test
-first: if the merge did not touch the failing area, it did not cause the failure.
+between branches), first check whether the failure is pre-existing. Start with the
+cheapest test. If the merge did not touch the failing area, the merge did not cause
+the failure.
 
 ```bash
 git diff --name-only HEAD~1..HEAD -- <path of the failing test or the code it covers>
 ```
 
 Only when that is inconclusive, run the test on the TARGET before the merge
-(`git checkout HEAD~1`, run, `git checkout <TARGET>`). Beware a CI baseline as
-evidence: a branch tip that has not been pushed in a while keeps an old green run,
-and CI installs dependencies fresh on every run, so a release made in between can
-turn a suite red with no commit to blame.
+(`git checkout HEAD~1`, run, `git checkout <TARGET>`). Be careful with a CI
+baseline as evidence. A branch tip that has not been pushed in a while keeps an old
+green run. CI installs dependencies fresh on every run, so a release made in between
+can turn a suite red with no commit to blame.
 
 Only fix failures introduced by the merge:
 1. Analyze and fix the code, including any PHPUnit deprecation notices.
@@ -231,26 +266,37 @@ Report any pre-existing failures to the user without attempting to fix them.
 
 Locally, every sibling `symfony/*` package resolves to the branch you are on, so
 cross-component drift is invisible. CI's `high-deps` job installs the newest dev of
-the other components and `low-deps` the oldest each `composer.json` allows, which is
-where merged tests break even though the merge itself is sound:
+the other components, and `low-deps` installs the oldest version each `composer.json`
+allows. There, merged tests can break even though the merge itself is sound:
 
 - **An assertion pinned to another component's message.** A newer sibling appends to
   an exception message and an expectation that ended at the old last word stops
-  matching. Assert the part that identifies the failure and leave the tail free
-  (drop a trailing `.`, or use `expectExceptionMessageMatches()`), and fix it on the
-  oldest branch that has the test so the cascade carries it up.
-- **A test in the wrong component.** A test exercising code that lives in component B
-  but sitting in component A passes everywhere except `low-deps`, where A's
-  `composer.json` pulls a B too old to have the feature. Move the test to B rather
+  matching. Assert the part that identifies the failure and leave the tail free, for
+  example with `expectExceptionMessageMatches()`. Fix it on the oldest branch that has
+  the test, so the cascade brings the fix up.
+- **A test in the wrong component.** A test in component A can cover code of
+  component B. It passes everywhere except on `low-deps`, where the `composer.json` of
+  A allows a B too old to have the feature. Move the test to B rather
   than raising A's constraint or skipping the case; `low-deps` is what proves A's
   declared constraints are honest.
+- **The tests of the previous branch.** On the newest branch, `high-deps` checks out
+  the previous branch and runs its tests against the patched components. The failing
+  file is the version of the previous branch, and the fix goes there.
+- **A fix that a higher branch does not expect yet.** Before any merge-up, a fix on a
+  lower branch can break a test of a higher branch through `low-deps`. That test still
+  expects the old result.
+
+Watch the CI of every pushed branch. Some assertions only fail on the CI runners,
+such as console output that wraps because of a long path. Right after a cascade, a
+lower branch can fail `high-deps` until the split of the next branch is published.
+Rerun the job once it is.
 
 ### 2c-bis. Run the repo's static-analysis / hardening checks
 
-If the repo ships custom static analysis (this one has `.github/sa-tools/` with
-PHPStan rules and `check-hardening-tests.php`), the merge carries those rules into
-the TARGET, where they now apply to the TARGET's **own** code. Newer-branch code
-can trip rules the SOURCE introduced but never had to satisfy. Run them:
+This repository has custom static analysis in `.github/sa-tools/`, with PHPStan rules
+and `check-hardening-tests.php`. The merge brings new rules into the TARGET, where
+they now apply to the **own** code of the TARGET. Code of the newer branch can fail
+rules that the SOURCE never had to satisfy. Run them:
 
 ```bash
 php .github/sa-tools/check-hardening-tests.php
@@ -263,11 +309,15 @@ Fix the branch-specific gaps (e.g. add `['allowed_classes' => …]` to a bare
 *introduced* by the merge, but the merge makes the checks apply, so they must be
 green before pushing. Confirm scope with the user before a large hardening pass.
 
-Beware false positives: untracked nested `vendor/` dirs and the local PHP
-extension set (a missing extension falls back to a possibly-outdated polyfill) can
-produce findings/failures that do not exist on a clean checkout / CI.
+Some findings are false positives that do not exist on a clean checkout or on CI.
+Untracked nested `vendor/` directories cause them, and so does a missing PHP
+extension, which falls back to a polyfill that may be outdated.
 
 ### 2d. Ask for confirmation before pushing
+
+Fetch again first. When `origin/<TARGET>` moved, or a lower branch got new commits,
+redo the merge on the new tip with the same resolution. Rerun the suites the new
+commits touch, and say which branch moved.
 
 Show:
 
@@ -313,20 +363,20 @@ All merges complete:
   sides, never dropped.
 - A merge can introduce test failures even without conflicts, because behavior
   from the older branch may be incompatible with newer code. Always run tests.
-- A **clean (no-conflict) merge still needs verification**, not just a commit:
-  auto-merged test metadata (docblock vs attribute), security-guard slot indices,
-  and CI version pins can each be wrong even when git reports no conflict.
+- A **clean (no-conflict) merge still needs verification**, not just a commit.
+  Auto-merged test metadata (docblock or attribute), slot indices in security guards
+  and CI version pins can each be wrong when git reports no conflict.
 - Some components have slow test suites. Only run tests for components with
   changed files, not the entire project.
-- When the user states a constraint about the merge as a whole ("8.x stays on
-  ext-redis 6"), it applies to the entire merge diff, not only to the files git
-  flagged as conflicting. Grep the whole diff for the concept and check every hit,
-  including root `composer.json`, static-analysis baselines, and other components'
-  bridges. Auto-merged hunks are where a constraint like that gets lost silently.
+- A constraint the user states about the whole merge ("8.x stays on ext-redis 6")
+  applies to the entire diff, not only to the conflicting files. Grep the whole diff
+  for the concept and check every hit, including root `composer.json`, static-analysis
+  baselines, and the bridges of other components. Auto-merged hunks are where a
+  constraint like that gets lost silently.
 - Resolving only the conflicted hunk of a file leaves the rest of it auto-merged.
   When the two sides restructured the same file, read the resolved file end to end
-  before staging it, otherwise it can end up declaring the same thing twice or
-  dropping a `return`.
+  before staging it. Otherwise the file can declare the same thing twice or lose a
+  `return`.
 
 ## Recurring CI failures that are not yours
 
@@ -335,27 +385,30 @@ rather than investigating the component:
 
 - Windows: `AmpHttpClientTest` idle timeouts on `localhost:8057`, and
   `RedisException: Redis server went away` in the Redis Messenger integration tests.
-- Any job: composer aborting with `curl error 60 ... SSL certificate problem`, and
-  PHPUnit dying in `RecursiveDirectoryIterator` on a `vendor/composer/<hash>` temp
-  directory that vanished while it was walking the tree.
+- Any job: composer aborting with `curl error 60 ... SSL certificate problem`.
+- Any job: PHPUnit dying in `RecursiveDirectoryIterator` on a temporary
+  `vendor/composer/<hash>` directory that vanished during the walk.
 - Timing assertions that compare an elapsed duration against a bound
   (`Failed asserting that 0.0 is greater than 0`).
 
-Before writing one off, check that the group meant to exclude it is actually
-excluded: a marker only takes effect if the job passes the matching
-`--exclude-group`, and if the TARGET runs PHPUnit 10+, only if the marker is an
-attribute rather than a doc-comment.
+Before writing one off, check that the group meant to exclude the test is actually
+excluded. A marker only takes effect if the job passes the matching `--exclude-group`.
+On PHPUnit 10+, the marker must also be an attribute, not a doc-comment.
 
 ## Error handling
 
 - **Never** force-push or rewrite history.
 - **Never** use `--no-verify` on commits.
-- **Never** `git add -A` (or `git add .`) while resolving: it sweeps the user's
-  untracked working files into the merge commit. Stage the files you resolved, by name.
-- **Never** `git reset` in the middle of a merge: it deletes `.git/MERGE_HEAD`, and the
-  commit that follows records a single parent, silently turning the merge into a squash.
+- **Never** `git add -A` (or `git add .`) while resolving. This command adds the
+  untracked working files of the user to the merge commit. Stage the files you
+  resolved, by name.
+- **Never** `git reset` in the middle of a merge. It deletes `.git/MERGE_HEAD`, and the
+  next commit records a single parent, which silently turns the merge into a squash.
 - **Never** auto-recover from a failed `git push` or `git pull`. Stop and hand
   control back to the user.
-- **Never** parallelize the cascade or run branches concurrently (e.g. via subagents): each
-  merge depends on the previous one and shares the git working tree. Run strictly oldest to
-  newest, one at a time.
+- **Never** run a trial or probe merge with rerere enabled. Use
+  `git -c rerere.enabled=false merge`, also for cherry-picks. The rerere cache is common
+  to all worktrees, so a throwaway resolution would come back in the real merge-up.
+- **Never** parallelize the cascade or run branches concurrently, for example with
+  subagents. Each merge depends on the previous one and uses the same working tree.
+  Run strictly oldest to newest, one at a time.

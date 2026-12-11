@@ -5,6 +5,8 @@ CHANGELOG
 ---
 
  * Make `AbstractBrowser::setMaxRedirects()` allow the given number of redirects instead of one more
+ * Enforce cookie prefixes, `SameSite=None` security and secure-cookie overwrite protection when receiving cookies
+ * Receive and send `Secure` cookies over HTTP on `localhost`, its subdomains and loopback IP addresses
 
 8.2
 ---

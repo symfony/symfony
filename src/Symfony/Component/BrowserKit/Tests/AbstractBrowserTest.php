@@ -429,6 +429,17 @@ class AbstractBrowserTest extends TestCase
         $this->assertTrue($client->getCookieJar()->get('foo', '/', 'www.example.com')->isSecure());
     }
 
+    public function testSecureCookiesAreSentBackToLocalhost()
+    {
+        $client = $this->getBrowser();
+        $client->setNextResponse(new Response('', 200, ['Set-Cookie' => 'foo=bar; Path=/; Secure']));
+        $client->request('GET', '/');
+        $client->request('GET', '/');
+
+        $this->assertSame('http://localhost/', $client->getInternalRequest()->getUri());
+        $this->assertSame(['foo' => 'bar'], $client->getInternalRequest()->getCookies());
+    }
+
     public function testClick()
     {
         $client = $this->getBrowser();

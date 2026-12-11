@@ -157,15 +157,15 @@ class Cookie
 
         $maxAge = null;
         $hostOnly = null !== $url;
+        $hasPath = false;
 
         foreach ($parts as $part) {
             $elements = explode('=', $part, 2);
             $attribute = strtolower(trim($elements[0]));
 
             if ('secure' === $attribute) {
-                // Ignore the secure flag if the original URI is not given or is not HTTPS
-                if (null === $url || !isset($urlParts['scheme']) || 'https' !== strtolower($urlParts['scheme'])) {
-                    continue;
+                if (null !== $url && !self::isTrustworthyUrl($url)) {
+                    throw new InvalidArgumentException('A secure cookie cannot be set over an insecure connection.');
                 }
 
                 $values['secure'] = true;
@@ -178,6 +178,8 @@ class Cookie
 
                 continue;
             }
+
+            $hasPath = $hasPath || 'path' === $attribute;
 
             if (2 === \count($elements)) {
                 $attributeValue = trim($elements[1]);
@@ -196,6 +198,8 @@ class Cookie
                     continue;
                 } elseif ('domain' === $attribute && '' === $attributeValue) {
                     continue;
+                } elseif ('samesite' === $attribute && !\in_array(strtolower($attributeValue), ['none', 'lax', 'strict'], true)) {
+                    $attributeValue = null;
                 } elseif (!\in_array($attribute, ['domain', 'path', 'samesite'], true)) {
                     continue;
                 }
@@ -217,6 +221,27 @@ class Cookie
             $values['expires'] = 0 < $maxAge ? (\PHP_INT_MAX - $now > $maxAge ? $now + $maxAge : \PHP_INT_MAX) : 1;
         } elseif ('0' === $values['expires']) {
             $values['expires'] = 1;
+        }
+
+        if ('none' === strtolower($values['samesite'] ?? '') && !$values['secure']) {
+            throw new InvalidArgumentException('A cookie with SameSite=None must be secure.');
+        }
+
+        $name = strtolower($values['name']);
+        if ('' === $name && preg_match('/^__(?:secure|host|http)-/i', $values['value'])) {
+            throw new InvalidArgumentException('A nameless cookie cannot use a reserved prefix in its value.');
+        }
+
+        if (str_starts_with($name, '__secure-') && !$values['secure']) {
+            throw new InvalidArgumentException('A cookie with the "__Secure-" prefix must be secure.');
+        }
+
+        if (str_starts_with($name, '__host-') && (!$values['secure'] || !$hasPath || !\in_array($values['path'], ['', '/'], true) || (!$hostOnly && (null !== $url || '' !== $values['domain'])))) {
+            throw new InvalidArgumentException('A cookie with the "__Host-" prefix must be secure, have an explicit Path=/ and no Domain attribute.');
+        }
+
+        if ((str_starts_with($name, '__http-') || str_starts_with($name, '__host-http-')) && (!$values['secure'] || !$values['httponly'])) {
+            throw new InvalidArgumentException('A cookie with the "__Http-" or "__Host-Http-" prefix must be secure and HTTP-only.');
         }
 
         $cookie = new static(
@@ -346,5 +371,31 @@ class Cookie
     public function getSameSite(): ?string
     {
         return $this->samesite;
+    }
+
+    /**
+     * Returns true if secure cookies can be received from and sent to the given URL.
+     *
+     * As in browsers, "localhost" names and loopback addresses are trusted even without HTTPS.
+     *
+     * @see https://w3c.github.io/webappsec-secure-contexts/#is-origin-trustworthy
+     *
+     * @internal
+     */
+    public static function isTrustworthyUrl(string $url): bool
+    {
+        $urlParts = parse_url($url) ?: [];
+
+        if ('https' === strtolower($urlParts['scheme'] ?? '')) {
+            return true;
+        }
+
+        $host = $urlParts['host'] ?? '';
+
+        if (false !== $ip = filter_var(trim($host, '[]'), \FILTER_VALIDATE_IP)) {
+            return str_starts_with($ip, '127.') || inet_pton('::1') === inet_pton($ip);
+        }
+
+        return (bool) preg_match('/(?:^|\.)localhost\.?$/Di', $host);
     }
 }

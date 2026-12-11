@@ -131,6 +131,15 @@ class CookieJar
         }
 
         $host = null !== $uri ? parse_url($uri, \PHP_URL_HOST) : null;
+        $secureCookies = [];
+
+        if (null !== $uri && !Cookie::isTrustworthyUrl($uri)) {
+            foreach ($this->all() as $cookie) {
+                if ($cookie->isSecure()) {
+                    $secureCookies[$cookie->getName()][] = $cookie;
+                }
+            }
+        }
 
         foreach ($cookies as $cookie) {
             try {
@@ -140,9 +149,17 @@ class CookieJar
                 continue;
             }
 
-            if (null === $host || self::domainMatches($host, $cookie->getDomain())) {
-                $this->set($cookie);
+            if (null !== $host && !self::domainMatches($host, $cookie->getDomain())) {
+                continue;
             }
+
+            foreach ($secureCookies[$cookie->getName()] ?? [] as $secureCookie) {
+                if (self::pathMatches($secureCookie->getPath(), $cookie->getPath()) && (self::domainMatches($secureCookie->getDomain(), $cookie->getDomain()) || self::domainMatches($cookie->getDomain(), $secureCookie->getDomain()))) {
+                    continue 2;
+                }
+            }
+
+            $this->set($cookie);
         }
     }
 
@@ -186,6 +203,7 @@ class CookieJar
         if (isset($parts['host'])) {
             $parts['host'] = self::normalizeDomain($parts['host']);
         }
+        $isSecure = Cookie::isTrustworthyUrl($uri);
         $cookies = [];
         foreach ($this->cookieJar as $domain => $pathCookies) {
             if ($domain) {
@@ -201,7 +219,7 @@ class CookieJar
                 }
 
                 foreach ($namedCookies as $cookie) {
-                    if ($cookie->isSecure() && 'https' !== strtolower($parts['scheme'] ?? '')) {
+                    if ($cookie->isSecure() && !$isSecure) {
                         continue;
                     }
 

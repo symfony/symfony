@@ -23,6 +23,15 @@ BrowserKit
  * `AbstractBrowser::setMaxRedirects()` now allows the given number of redirects. Before, `setMaxRedirects(1)` followed two redirects.
    If a test fails with "The maximum number (1) of redirections was reached.", increase the limit by one.
 
+ * `Cookie::fromString()` rejects cookies that use a reserved name prefix without the attributes that this prefix requires.
+   The reserved prefixes are `__Secure-`, `__Host-`, `__Http-` and `__Host-Http-`.
+   It also rejects `SameSite=None` cookies without `Secure`, and `Secure` cookies received over HTTP.
+   `CookieJar` ignores these cookies and prevents HTTP responses from overwriting secure cookies.
+   Cookies added with `CookieJar::set()` are still accepted.
+   As in browsers, HTTP requests to `localhost`, its subdomains and loopback IP addresses can receive and send `Secure` cookies.
+   If your functional tests rely on `Secure` cookies and use another host, make the requests over HTTPS, for example with `$client->setServerParameter('HTTPS', true)`.
+ * `Cookie::fromString()` preserves `Secure` when no URL is given. A cookie whose last `SameSite` attribute has an unknown value is read as a cookie without `SameSite`.
+
 Cache
 -----
 

@@ -58,6 +58,6 @@ class Package implements PackageInterface
 
     protected function isAbsoluteUrl(string $url): bool
     {
-        return (bool) preg_match('#^(?:data:|(?:[a-z][a-z0-9+.-]*:)?//)#i', $url);
+        return preg_match('#^(?:data:|(?:[a-z][a-z0-9+.-]*:)?//)#i', $url);
     }
 }

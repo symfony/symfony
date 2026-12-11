@@ -127,11 +127,10 @@ final class LayoutEngine
                 $fillChildren[$index] = $child;
             } else {
                 $context = new RenderContext($columns, $rows, null, $this->fontRegistry);
-                $revision = $child->getRenderRevision();
-                $hadCachedRender = null !== $child->getRenderCache($columns, $rows);
+                $cached = $child->getRenderCache($columns, $rows);
                 $childLines = $this->widgetRenderer->renderWidgetLines($child, $context);
                 $nonFillRenders[$index] = $childLines;
-                $nonFillCacheHits[$index] = $hadCachedRender && $revision === $child->getRenderRevision();
+                $nonFillCacheHits[$index] = $cached === $childLines;
 
                 $remainingRows -= \count($childLines);
             }
@@ -157,15 +156,14 @@ final class LayoutEngine
                 }
 
                 $context = new RenderContext($columns, $childFillRows, null, $this->fontRegistry);
-                $revision = $child->getRenderRevision();
-                $hadCachedRender = null !== $child->getRenderCache($columns, $childFillRows);
+                $cached = $child->getRenderCache($columns, $childFillRows);
 
                 if ($hasPositionStack) {
                     [$parentAbsRow, $parentAbsCol] = $this->positionTracker->currentOffset();
                     $this->positionTracker->push($parentAbsRow + $lineCount, $parentAbsCol);
                 }
                 $childLines = $this->widgetRenderer->renderWidgetLines($child, $context);
-                $cacheHit = $hadCachedRender && $revision === $child->getRenderRevision();
+                $cacheHit = $cached === $childLines;
                 if ($hasPositionStack) {
                     $this->positionTracker->pop();
                 }
@@ -304,10 +302,9 @@ final class LayoutEngine
             }
 
             $context = new RenderContext($childColumns, $rows, null, $this->fontRegistry);
-            $revision = $child->getRenderRevision();
-            $hadCachedRender = null !== $child->getRenderCache($childColumns, $rows);
+            $cached = $child->getRenderCache($childColumns, $rows);
             $childLines = $this->widgetRenderer->renderWidgetLines($child, $context);
-            $cacheHits[$index] = $hadCachedRender && $revision === $child->getRenderRevision();
+            $cacheHits[$index] = $cached === $childLines;
             $childContexts[$index] = $context;
             $childRenders[$index] = $childLines;
             $maxRows = max($maxRows, \count($childLines));

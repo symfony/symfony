@@ -30,6 +30,8 @@ use Symfony\Component\Tui\Tui;
 abstract class AbstractWidget
 {
     private int $renderRevision = 0;
+    private bool $final = false;
+    private bool $transient = false;
     private ?string $id = null;
     private ?string $label = null;
     private ?AbstractWidget $parent = null;
@@ -51,6 +53,70 @@ abstract class AbstractWidget
     private int $renderCacheRevision = -1;
     private int $renderCacheColumns = -1;
     private int $renderCacheRows = -1;
+
+    /**
+     * Commit this widget and all rendered rows above it to terminal scrollback.
+     *
+     * Takes effect only when the application constructs Tui with committedRegions: true.
+     * Virtual terminals always use the legacy renderer.
+     *
+     * Rows above a finalized widget must not change afterwards: an application that changes or removes
+     * them must request a full render with Tui::requestRender(true) before rendering again, which replays
+     * the frame once.
+     *
+     * Flags are honored on widgets placed by ContainerWidget layout. Descendants
+     * rendered through WidgetContext::renderWidget() by a composite are ignored;
+     * flag the composite itself. Any overridden postRender() suppresses descendant
+     * region flags; flags on the post-processed widget itself still work.
+     *
+     * @return $this
+     */
+    final public function finalize(bool $final = true): static
+    {
+        if ($this->final !== $final) {
+            $this->final = $final;
+            $this->invalidate();
+        }
+
+        return $this;
+    }
+
+    final public function isFinal(): bool
+    {
+        return $this->final;
+    }
+
+    /**
+     * Let these live rows cover committed rows instead of pushing them into scrollback.
+     *
+     * Takes effect only when the application constructs Tui with committedRegions: true.
+     * Virtual terminals always use the legacy renderer.
+     *
+     * Only removable layout rows count as transient; committed rows keep their child's outer gap lasting.
+     * Horizontal containers and vertically expanded children contribute lasting rows unless that
+     * container or child itself is transient. Direct children of the expanded root are not suppressed.
+     *
+     * Flags are honored on widgets placed by ContainerWidget layout. Descendants
+     * rendered through WidgetContext::renderWidget() by a composite are ignored;
+     * flag the composite itself. Any overridden postRender() suppresses descendant
+     * region flags; flags on the post-processed widget itself still work.
+     *
+     * @return $this
+     */
+    final public function transient(bool $transient = true): static
+    {
+        if ($this->transient !== $transient) {
+            $this->transient = $transient;
+            $this->invalidate();
+        }
+
+        return $this;
+    }
+
+    final public function isTransient(): bool
+    {
+        return $this->transient;
+    }
 
     /**
      * @return $this

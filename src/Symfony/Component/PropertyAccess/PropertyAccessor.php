@@ -133,6 +133,12 @@ class PropertyAccessor implements PropertyAccessorInterface
             throw new InvalidArgumentException(\sprintf('Cannot write to the property path "%s" because it contains a wildcard.', $propertyPath));
         }
 
+        if (\is_array($objectOrArray) && PropertyPath::class === $propertyPath::class && 1 === $propertyPath->getLength() && $propertyPath->isIndex(0)) {
+            $objectOrArray[$this->unescapeWildcard($propertyPath->getElement(0))] = $value;
+
+            return;
+        }
+
         $zval = [
             self::VALUE => $objectOrArray,
             self::REF => &$objectOrArray,

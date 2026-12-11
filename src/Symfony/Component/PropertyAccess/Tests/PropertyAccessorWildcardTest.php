@@ -190,6 +190,19 @@ class PropertyAccessorWildcardTest extends TestCase
         $this->assertTrue($this->accessor->isWritable($data, '[\\\\*]'));
     }
 
+    public function testSingleIndexWritePreservesReferencesAndEscapesLiteralStar()
+    {
+        $value = 'before';
+        $row = ['sku' => &$value];
+
+        $this->accessor->setValue($row, '[sku]', 'after');
+        $this->accessor->setValue($row, '[\*]', 'literal');
+        $this->accessor->setValue($row, '[new]', null);
+
+        $this->assertSame('after', $value);
+        $this->assertSame(['sku' => 'after', '*' => 'literal', 'new' => null], $row);
+    }
+
     public function testSetValueThroughAWildcardThrows()
     {
         $this->expectException(InvalidArgumentException::class);

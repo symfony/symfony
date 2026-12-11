@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Cache\Tests\Marshaller;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Marshaller\DefaultMarshaller;
@@ -25,9 +26,69 @@ class DefaultMarshallerTest extends TestCase
             'b' => static function () {},
         ];
 
-        $expected = ['a' => serialize(123)];
+        $expected = ['a' => \extension_loaded('phpser') ? phpser_serialize(123) : serialize(123)];
         $this->assertSame($expected, $marshaller->marshall($values, $failed));
         $this->assertSame(['b'], $failed);
+    }
+
+    public function testNativeSerialize()
+    {
+        $this->assertSame(['a' => serialize(123)], (new DefaultMarshaller(false))->marshall(['a' => 123], $failed));
+        $this->assertSame([], $failed);
+    }
+
+    #[RequiresPhpExtension('phpser')]
+    #[DataProvider('providePhpSerValues')]
+    public function testPhpSerUnserialize(mixed $value)
+    {
+        $this->assertSame($value, (new DefaultMarshaller())->unmarshall(phpser_serialize($value)));
+    }
+
+    public static function providePhpSerValues(): iterable
+    {
+        yield [null];
+        yield [false];
+        yield [''];
+        yield [0];
+        yield ["\x01\x00\x00"];
+        yield [['a' => [true, 1.5, 'hello']]];
+    }
+
+    #[RequiresPhpExtension('phpser')]
+    public function testPhpSerUnserializeWithColonInHeader()
+    {
+        $value = array_map(static fn ($i) => 'string'.$i, range(0, 57));
+        $value = [...$value, ...$value];
+        $this->assertSame($value, (new DefaultMarshaller())->unmarshall(phpser_serialize($value)));
+    }
+
+    #[RequiresPhpExtension('phpser')]
+    public function testPhpSerObjects()
+    {
+        $value = new DefaultMarshallerPayload();
+
+        $marshaller = new DefaultMarshaller();
+        $serialized = $marshaller->marshall(['a' => [$value, $value]], $failed);
+        $this->assertSame([], $failed);
+        $this->assertSame(phpser_serialize([$value, $value]), $serialized['a']);
+        $decoded = $marshaller->unmarshall($serialized['a']);
+        $this->assertEquals([$value, $value], $decoded);
+        $this->assertSame($decoded[0], $decoded[1]);
+    }
+
+    #[RequiresPhpExtension('phpser')]
+    public function testPhpSerUnserializeInvalid()
+    {
+        $this->expectException(\DomainException::class);
+        (new DefaultMarshaller())->unmarshall("\x01\x00\xff");
+    }
+
+    #[RequiresPhpExtension('phpser')]
+    public function testFuturePhpSerVersionIsNotUnserializedAsIgbinary()
+    {
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('Failed to unserialize phpser value.');
+        (new DefaultMarshaller())->unmarshall("\x1f\x00\x00");
     }
 
     #[RequiresPhpExtension('igbinary')]
@@ -132,4 +193,9 @@ class DefaultMarshallerTest extends TestCase
         $this->expectException(\ValueError::class);
         $marshaller->marshall($values, $failed);
     }
+}
+
+class DefaultMarshallerPayload
+{
+    public int $value = 123;
 }

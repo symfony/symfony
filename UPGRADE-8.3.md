@@ -29,6 +29,7 @@ Cache
    Since the table only contains cached data, you can also drop it: the adapter creates it again on the next save.
    Tables on MySQL, Oracle and SQLite can be kept as they are, since their columns can store timestamps until 2106 at least.
  * Deprecate nesting `DeflateMarshaller` decorators. Use a single decorator and clear the affected cache pool.
+ * `DefaultMarshaller` now uses the phpser extension (v0.10.3 or higher) when it's loaded. Pass `false` as its first argument to keep native PHP serialization.
 
 DoctrineBridge
 --------------

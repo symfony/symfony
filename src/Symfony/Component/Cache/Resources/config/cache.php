@@ -266,7 +266,7 @@ return static function (ContainerConfigurator $container) {
 
         ->set('cache.default_marshaller', DefaultMarshaller::class)
             ->args([
-                null, // use igbinary_serialize() when available
+                null, // use phpser when available
                 '%kernel.debug%',
             ])
 

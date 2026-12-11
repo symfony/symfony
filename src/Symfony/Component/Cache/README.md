@@ -9,6 +9,11 @@ It also provides a [PSR-16](https://www.php-fig.org/psr/psr-16/) adapter,
 and implementations for [symfony/cache-contracts](https://github.com/symfony/cache-contracts)'
 `CacheInterface` and `TagAwareCacheInterface`.
 
+`DefaultMarshaller` uses the [phpser extension](https://github.com/iliaal/phpser)
+(v0.10.3 or higher) when installed, and native PHP serialization otherwise. Install phpser in every
+process that reads the same cache. Pass `false` as the first argument to
+`DefaultMarshaller` to keep native PHP serialization.
+
 Sponsor
 -------
 

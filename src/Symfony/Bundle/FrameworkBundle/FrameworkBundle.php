@@ -271,9 +271,12 @@ class FrameworkBundle extends Bundle
      *
      * @internal
      */
-    public static function deriveSessionSigningKeys(#[\SensitiveParameter] string ...$secrets): array
+    public static function deriveSessionSigningKeys(#[\SensitiveParameter] ?string ...$secrets): array
     {
         foreach ($secrets as $i => $secret) {
+            if (null === $secret) {
+                continue;
+            }
             if ('' === $secret) {
                 throw new \InvalidArgumentException('The "framework.session.signing_secret" option must not resolve to an empty string.');
             }

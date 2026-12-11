@@ -215,10 +215,19 @@ class ConfigurationTest extends TestCase
         $this->assertSame(['new', 'old'], $config['session']['signing_secret']);
     }
 
+    public function testSessionSigningSecretAcceptsNull()
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [[
+            'session' => ['signing_secret' => ['s3cr3t', null]],
+        ]]);
+
+        $this->assertSame(['s3cr3t', null], $config['session']['signing_secret']);
+    }
+
     public function testSessionSigningSecretCannotBeEmpty()
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('The path "framework.session.signing_secret.0" cannot contain an empty value, but got "".');
+        $this->expectExceptionMessage('Signing secrets cannot be empty strings, use null to accept unsigned data');
 
         (new Processor())->processConfiguration(new Configuration(), [[
             'session' => ['signing_secret' => ''],

@@ -24,7 +24,7 @@ class SigningSessionHandler implements \SessionHandlerInterface, \SessionUpdateT
     private string|false|\Throwable $prefetchData;
 
     /**
-     * @param string|non-empty-list<string>|(\Closure(): (string|non-empty-list<string>)) $signingKey A key of at least 32 bytes, a list of keys where the first one signs and all of them verify, or a closure that returns them on first use
+     * @param string|non-empty-list<string|null>|(\Closure(): (string|non-empty-list<string|null>)) $signingKey A key of at least 32 bytes, a list of keys where the first one signs and all of them verify (null meaning no signature), or a closure that returns them on first use
      */
     public function __construct(
         private \SessionHandlerInterface $handler,
@@ -106,13 +106,13 @@ class SigningSessionHandler implements \SessionHandlerInterface, \SessionUpdateT
             $signature = substr($data, -32);
 
             foreach ($this->getSigningKeys() as $signingKey) {
-                if (hash_equals(self::hmac($sessionId, $payload, $signingKey), $signature)) {
+                if (null !== $signingKey && hash_equals(self::hmac($sessionId, $payload, $signingKey), $signature)) {
                     return $payload;
                 }
             }
         }
 
-        return '';
+        return \in_array(null, $this->getSigningKeys(), true) ? $data : '';
     }
 
     public function write(#[\SensitiveParameter] string $sessionId, string $data): bool
@@ -152,11 +152,11 @@ class SigningSessionHandler implements \SessionHandlerInterface, \SessionUpdateT
     {
         // empty data must reach the inner handler unchanged so that it destroys the session
         $this->igbinaryEmptyData ??= \function_exists('igbinary_serialize') ? igbinary_serialize([]) : '';
-        if ('' === $data || $this->igbinaryEmptyData === $data) {
+        if ('' === $data || $this->igbinaryEmptyData === $data || null === $signingKey = $this->getSigningKeys()[0]) {
             return $data;
         }
 
-        return $data.self::hmac($sessionId, $data, $this->getSigningKeys()[0]);
+        return $data.self::hmac($sessionId, $data, $signingKey);
     }
 
     private function getSigningKeys(): array
@@ -175,8 +175,8 @@ class SigningSessionHandler implements \SessionHandlerInterface, \SessionUpdateT
         }
 
         foreach ($signingKeys as $signingKey) {
-            if (!\is_string($signingKey) || 32 > \strlen($signingKey)) {
-                throw new \InvalidArgumentException('Session signing keys must be strings of at least 32 bytes.');
+            if (null !== $signingKey && (!\is_string($signingKey) || 32 > \strlen($signingKey))) {
+                throw new \InvalidArgumentException('Session signing keys must be null or strings of at least 32 bytes.');
             }
         }
 

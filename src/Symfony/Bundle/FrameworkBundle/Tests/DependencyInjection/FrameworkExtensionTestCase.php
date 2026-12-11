@@ -1030,6 +1030,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
             hash_hkdf('sha256', 'new', 32, 'symfony.session'),
             hash_hkdf('sha256', 'old', 32, 'symfony.session'),
         ], FrameworkBundle::deriveSessionSigningKeys('new', 'old'));
+        $this->assertSame([hash_hkdf('sha256', 'new', 32, 'symfony.session'), null], FrameworkBundle::deriveSessionSigningKeys('new', null));
     }
 
     public function testSessionSigningSecretCannotResolveToAnEmptyString()

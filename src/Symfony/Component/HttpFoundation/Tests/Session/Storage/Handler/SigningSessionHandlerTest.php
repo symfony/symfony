@@ -110,6 +110,33 @@ class SigningSessionHandlerTest extends TestCase
         $this->assertSame('', (new SigningSessionHandler($store, self::OLD_KEY))->read('id'));
     }
 
+    public function testNullKeyAcceptsUnsignedData()
+    {
+        $store = new ArraySessionHandler();
+        $store->write('id', 'unsigned');
+
+        $handler = new SigningSessionHandler($store, [self::KEY, null]);
+        $this->assertTrue($handler->validateId('id'));
+        $this->assertSame('unsigned', $handler->read('id'));
+
+        $handler->write('id', 'signed');
+        $this->assertSame('signed', (new SigningSessionHandler($store, self::KEY))->read('id'));
+        $this->assertSame('signed', $handler->read('id'));
+    }
+
+    public function testFirstNullKeyDoesNotSign()
+    {
+        $store = new ArraySessionHandler();
+        (new SigningSessionHandler($store, self::KEY))->write('signed', 'signed');
+
+        $handler = new SigningSessionHandler($store, static fn () => [null, self::KEY]);
+        $this->assertSame('signed', $handler->read('signed'));
+
+        $handler->write('id', 'unsigned');
+        $this->assertSame('unsigned', $store->data['id']);
+        $this->assertSame('unsigned', $handler->read('id'));
+    }
+
     public function testEmptyDataIsNotSigned()
     {
         $inner = $this->createMock(AbstractSessionHandler::class);
@@ -271,10 +298,10 @@ class SigningSessionHandlerTest extends TestCase
 
     public static function provideInvalidSigningKeys(): iterable
     {
-        yield 'empty key' => ['', 'Session signing keys must be strings of at least 32 bytes.'];
-        yield 'short key' => [substr(self::KEY, 1), 'Session signing keys must be strings of at least 32 bytes.'];
+        yield 'empty key' => ['', 'Session signing keys must be null or strings of at least 32 bytes.'];
+        yield 'short key' => [substr(self::KEY, 1), 'Session signing keys must be null or strings of at least 32 bytes.'];
         yield 'empty list' => [[], 'At least one session signing key is required.'];
-        yield 'short key in list' => [[self::KEY, 'short'], 'Session signing keys must be strings of at least 32 bytes.'];
+        yield 'short key in list' => [[null, 'short'], 'Session signing keys must be null or strings of at least 32 bytes.'];
     }
 
     public function testOtherMethodsAreForwarded()

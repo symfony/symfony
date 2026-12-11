@@ -31,7 +31,7 @@ final class Address
      * config, and allows to have more readable config.
      * This does not try to cover all edge cases for address.
      */
-    private const FROM_STRING_PATTERN = '~(?<displayName>[^<]*)<(?<addrSpec>.*)>[^>]*~';
+    private const FROM_STRING_PATTERN = '~(?<displayName>\s*"(?:[^"\\\\]++|\\\\.)*+"\s*|[^<]*)<(?<addrSpec>.*)>[^>]*~';
 
     private static EmailValidator $validator;
     private static IdnAddressEncoder $encoder;
@@ -104,7 +104,14 @@ final class Address
             throw new InvalidArgumentException(\sprintf('Could not parse "%s" to a "%s" instance.', $address, self::class));
         }
 
-        return new self($matches['addrSpec'], trim($matches['displayName'], ' \'"'));
+        // a quoted display name, as written by toString(), is unquoted and its \" and \\ escapes are removed
+        if (preg_match('/^\s*"((?:[^"\\\\]++|\\\\.)*+)"\s*$/s', $matches['displayName'], $quoted)) {
+            $displayName = preg_replace('/\\\\(["\\\\])/', '$1', $quoted[1]);
+        } else {
+            $displayName = trim($matches['displayName'], ' \'"');
+        }
+
+        return new self($matches['addrSpec'], $displayName);
     }
 
     /**

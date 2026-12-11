@@ -145,6 +145,35 @@ class AddressTest extends TestCase
         $this->assertEquals($addrSpec, $fromToStringAddress->getAddress());
     }
 
+    #[DataProvider('displayNameRoundTripProvider')]
+    public function testCreateFromToStringKeepsTheDisplayName(string $name)
+    {
+        $address = new Address('fabien@symfony.com', $name);
+
+        $this->assertSame($name, Address::create($address->toString())->getName());
+    }
+
+    public static function displayNameRoundTripProvider(): iterable
+    {
+        yield 'quote' => ['Fabien "Potencier'];
+        yield 'backslash' => ['Fabien \\ Potencier'];
+        yield 'trailing backslash' => ['Fabien\\'];
+        yield 'quoted' => ['"Fabien"'];
+        yield 'single quoted' => ["'Fabien'"];
+        yield 'angle bracket' => ['Fabien <Potencier'];
+        yield 'long' => [str_repeat('a"', 10000)];
+    }
+
+    public function testCreateWithQuotedDisplayName()
+    {
+        $this->assertSame('Fab"ien', Address::create('"Fab\\"ien" <fabien@symfony.com>')->getName());
+        $this->assertSame('Fabien', Address::create("'Fabien' <fabien@symfony.com>")->getName());
+        $this->assertSame("Fabien 'Boss'", Address::create("\"Fabien 'Boss'\" <fabien@symfony.com>")->getName());
+        // only the escapes that toString() writes are removed
+        $this->assertSame('ACME\\Sales', Address::create('"ACME\\Sales" <sales@example.com>')->getName());
+        $this->assertSame("O\\'Brien", Address::create("\"O\\'Brien\" <obrien@example.com>")->getName());
+    }
+
     public function testCreateWrongArg()
     {
         $this->expectException(\TypeError::class);

@@ -59,6 +59,8 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromInvok
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromLocaleController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromOnClassController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromUtf8Controller;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithAliasNameController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithCatchAllRouteController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithConstrainedHostPlaceholderInPathController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithDuplicateNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithFallbackPathController;
@@ -67,6 +69,7 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithH
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithHostDefaultController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithHostPlaceholderInPathController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithInlineDefaultController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithLaterLocalizedRouteNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithLocalePlaceholderController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithLocalizedRouteNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithMappedRoutePlaceholderController;
@@ -636,6 +639,13 @@ class AttributeClassLoaderTest extends TestCase
         $this->assertSame(2, $routes->getPriority('blog_list_redirect'));
     }
 
+    public function testRedirectFromComesRightAfterItsRoute()
+    {
+        $routes = $this->loader->load(RedirectFromWithCatchAllRouteController::class);
+
+        $this->assertSame(['blog_index', 'blog_index_redirect', 'blog_show'], array_keys($routes->all()));
+    }
+
     public function testRedirectFromGetsTheFirewallOfItsRoute()
     {
         $route = $this->loader->load(RedirectFromWithFirewallController::class)->get('api_orders_redirect');
@@ -713,6 +723,7 @@ class AttributeClassLoaderTest extends TestCase
         yield 'with a query parameter for a variable of its route' => [RedirectFromWithOptionalPlaceholderController::class, 'http://localhost/blog-archive?page=3', 'http://localhost/blog/3'];
         yield 'with the priority of its route' => [RedirectFromWithPriorityController::class, 'http://localhost/blog/all', 'http://localhost/blog/list'];
         yield 'with the firewall of its route' => [RedirectFromWithFirewallController::class, 'http://localhost/api/v1/orders', 'http://localhost/api/v2/orders'];
+        yield 'before the later routes of its class' => [RedirectFromWithCatchAllRouteController::class, 'http://localhost/blog/archive', 'http://localhost/blog'];
         yield 'with a route that reuses the name of another one' => [RedirectFromWithReusedRouteNameController::class, 'http://localhost/old-items', 'http://localhost/v2/items'];
         yield 'with a locale of a route with a fallback path' => [RedirectFromWithFallbackPathController::class, 'http://localhost/nl/company', 'http://localhost/over-ons'];
         yield 'without its ignored attributes' => [RedirectFromWithFallbackPathController::class, 'http://localhost/nl/company-info?ref=newsletter&tab=team', 'http://localhost/over-ons?tab=team'];
@@ -828,6 +839,16 @@ class AttributeClassLoaderTest extends TestCase
         yield 'with the name of a localized route' => [
             RedirectFromWithLocalizedRouteNameController::class,
             'The route name "about" of the #[RedirectFrom] attribute on "'.RedirectFromWithLocalizedRouteNameController::class.'::about()" is already used. Set the "name" argument of the attribute to choose another one.',
+        ];
+
+        yield 'with the name of an alias' => [
+            RedirectFromWithAliasNameController::class,
+            'The route name "homepage" of the #[RedirectFrom] attribute on "'.RedirectFromWithAliasNameController::class.'::about()" is already used. Set the "name" argument of the attribute to choose another one.',
+        ];
+
+        yield 'with the name of a later localized route' => [
+            RedirectFromWithLaterLocalizedRouteNameController::class,
+            'The route name "about" of the #[RedirectFrom] attribute on "'.RedirectFromWithLaterLocalizedRouteNameController::class.'::home()" is already used. Set the "name" argument of the attribute to choose another one.',
         ];
     }
 

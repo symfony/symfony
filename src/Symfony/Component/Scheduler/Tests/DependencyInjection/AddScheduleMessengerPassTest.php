@@ -24,6 +24,8 @@ use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Message\RedispatchMessage;
 use Symfony\Component\Messenger\Stamp\StampInterface;
+use Symfony\Component\Process\Messenger\RunProcessMessage;
+use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Scheduler\DependencyInjection\AddScheduleMessengerPass;
 use Symfony\Component\Scheduler\Messenger\ServiceCallMessage;
 
@@ -541,6 +543,69 @@ class AddScheduleMessengerPassTest extends TestCase
 
         $this->assertSame(ServiceCallMessage::class, $message->getClass());
         $this->assertSame('anything', $message->getArgument(1));
+    }
+
+    public function testIsolatedCommandIsScheduledAsAProcess()
+    {
+        $message = self::messageOfTaskWithTags(['isolated' => true, 'timeout' => 30.0, 'arguments' => '--force']);
+
+        $this->assertSame(RunProcessMessage::class, $message->getClass());
+        $this->assertSame(30.0, $message->getArgument('$timeout'));
+
+        $command = $message->getArgument('$command');
+
+        $this->assertSame(['%kernel.project_dir%/bin/console', 'schedulable', '--force'], \array_slice($command, 1));
+        $this->assertSame(PhpExecutableFinder::class, $command[0]->getFactory()[0]->getClass());
+    }
+
+    public function testIsolatedCommandWithoutTimeoutRunsToCompletion()
+    {
+        $this->assertNull(self::messageOfTaskWithTags(['isolated' => true])->getArgument('$timeout'));
+    }
+
+    public function testCommandThatIsNotIsolatedKeepsItsMessageUntouched()
+    {
+        $message = self::messageOfTaskWithTags([]);
+
+        $this->assertSame(RunCommandMessage::class, $message->getClass());
+        $this->assertSame(['schedulable'], $message->getArguments());
+    }
+
+    public function testIsolatedCommandMessageIsInstantiable()
+    {
+        $message = self::messageOfTaskWithTags(['isolated' => true, 'timeout' => 30.0]);
+
+        $arguments = [];
+        foreach ($message->getArguments() as $name => $value) {
+            $arguments[ltrim($name, '$')] = $value;
+        }
+        $arguments['command'] = ['php', '/app/bin/console', 'schedulable'];
+
+        $this->assertEquals(new RunProcessMessage(['php', '/app/bin/console', 'schedulable'], timeout: 30.0), new RunProcessMessage(...$arguments));
+    }
+
+    public function testTimeoutWithoutIsolationIsRejected()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid task service "some.task": option "timeout" requires option "isolated" to be true, as a command cannot be interrupted while it runs in the worker consuming the schedule.');
+
+        self::messageOfTaskWithTags(['timeout' => 30.0]);
+    }
+
+    public function testNonPositiveTimeoutIsRejected()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid task service "some.task": option "timeout" must be a positive number of seconds, or null to let the command run to completion.');
+
+        self::messageOfTaskWithTags(['isolated' => true, 'timeout' => 0.0]);
+    }
+
+    public function testIsolatingAServiceCallIsRejected()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid task service "some.task": option "isolated" is only supported on console commands, as a service call has no process of its own to run in.');
+
+        self::messageOfTaskWithTags(['isolated' => true], []);
     }
 
     /**

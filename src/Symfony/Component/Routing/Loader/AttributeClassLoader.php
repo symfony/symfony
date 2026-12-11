@@ -146,7 +146,7 @@ abstract class AttributeClassLoader implements LoaderInterface
         }
 
         foreach ($redirectRoutes as [$name, $route, $context, $priority]) {
-            if (null !== $collection->get($name) || null !== $collection->getAlias($name)) {
+            if (null !== $collection->get($name) || null !== $collection->getAlias($name) || array_any($collection->all(), static fn (Route $route) => $name === $route->getDefault('_canonical_route'))) {
                 throw new InvalidArgumentException(\sprintf('The route name "%s" of the #[RedirectFrom] attribute on "%s" is already used. Set the "name" argument of the attribute to choose another one.', $name, $context));
             }
 

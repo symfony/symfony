@@ -64,6 +64,7 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithH
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithHostDefaultController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithInlineDefaultController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithLocalePlaceholderController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithLocalizedRouteNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithMappedRoutePlaceholderController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithOptionalPlaceholderController;
@@ -769,6 +770,11 @@ class AttributeClassLoaderTest extends TestCase
         yield 'with a name used by another redirect' => [
             RedirectFromWithDuplicateNameController::class,
             'The route name "old" of the #[RedirectFrom] attribute on "'.RedirectFromWithDuplicateNameController::class.'::action()" is already used. Set the "name" argument of the attribute to choose another one.',
+        ];
+
+        yield 'with the name of a localized route' => [
+            RedirectFromWithLocalizedRouteNameController::class,
+            'The route name "about" of the #[RedirectFrom] attribute on "'.RedirectFromWithLocalizedRouteNameController::class.'::about()" is already used. Set the "name" argument of the attribute to choose another one.',
         ];
     }
 

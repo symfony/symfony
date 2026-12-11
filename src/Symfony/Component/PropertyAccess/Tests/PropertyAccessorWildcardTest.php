@@ -164,6 +164,16 @@ class PropertyAccessorWildcardTest extends TestCase
         $this->accessor->getValue(self::PEOPLE, '[*][name][first]');
     }
 
+    public function testSingleIndexDistinguishesLiteralStarFromWildcard()
+    {
+        $row = ['*' => 'literal', 'sku' => 'SKU', 'tracking' => null];
+
+        $this->assertSame('SKU', $this->accessor->getValue($row, '[sku]'));
+        $this->assertNull($this->accessor->getValue($row, '[tracking]'));
+        $this->assertSame('literal', $this->accessor->getValue($row, '[\*]'));
+        $this->assertSame(['literal', 'SKU', null], $this->accessor->getValue($row, '[*]'));
+    }
+
     public function testGetValueOfAnEscapedWildcard()
     {
         $this->assertSame('star', $this->accessor->getValue(['*' => 'star'], '[\*]'));

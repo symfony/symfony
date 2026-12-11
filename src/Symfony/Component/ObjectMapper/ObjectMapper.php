@@ -239,7 +239,9 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
                 $writable = $writeDirectly && $propertyMapping['targetWritable'];
                 $sourceValue = $value;
-                $value = $this->getSourceValue($source, $mappedTarget, $value, $objectMap, $mapping, $propertyMapping['targetPropertyClass'], $declaredTarget, $targetPropertyName, $ctorArguments, $writable, $mergeTargets[$targetPropertyName] ?? null);
+                if (\is_object($value) || $mapping->transform) {
+                    $value = $this->getSourceValue($source, $mappedTarget, $value, $objectMap, $mapping, $propertyMapping['targetPropertyClass'], $declaredTarget, $targetPropertyName, $ctorArguments, $writable, $mergeTargets[$targetPropertyName] ?? null);
+                }
                 // a later mapping of the same property must not write into an object copied as is from the source
                 $mergeTargets[$targetPropertyName] = \is_object($value) && $value !== $sourceValue ? $value : null;
                 $explicitTargets[$targetPropertyName] = true;

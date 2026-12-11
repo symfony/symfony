@@ -2081,6 +2081,31 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame('from-customerEmail', $target->email);
     }
 
+    public function testExplicitScalarRenamesKeepTransformsAndConditions()
+    {
+        $source = new class {
+            #[Map(target: 'label')]
+            public string $externalLabel = 'warehouse';
+
+            #[Map(target: 'code', transform: 'strtoupper')]
+            public string $externalCode = 'sku';
+
+            #[Map(target: 'note', if: false)]
+            public string $externalNote = 'excluded';
+        };
+        $target = new class {
+            public string $label;
+            public string $code;
+            public string $note = 'default';
+        };
+
+        new ObjectMapper()->map($source, $target);
+
+        $this->assertSame('warehouse', $target->label);
+        $this->assertSame('SKU', $target->code);
+        $this->assertSame('default', $target->note);
+    }
+
     public function testExplicitMappingTakesPriorityRegardlessOfDeclarationOrder()
     {
         $mapper = new ObjectMapper();

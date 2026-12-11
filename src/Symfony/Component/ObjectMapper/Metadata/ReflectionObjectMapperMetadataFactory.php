@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\ObjectMapper\Metadata;
 
+use Doctrine\Persistence\Proxy;
 use Symfony\Component\ObjectMapper\Attribute\Map;
 use Symfony\Component\ObjectMapper\ClassHierarchyTrait;
 use Symfony\Component\ObjectMapper\Exception\MappingException;
@@ -42,6 +43,9 @@ final class ReflectionObjectMapperMetadataFactory implements ObjectMapperMetadat
                 return $this->attributesCache[$object::class][$key] = [];
             }
             $attributes = $target->getAttributes(Map::class, \ReflectionAttribute::IS_INSTANCEOF);
+            if (!$property && !$attributes && $object instanceof Proxy && $parent = $refl->getParentClass()) {
+                $attributes = $parent->getAttributes(Map::class, \ReflectionAttribute::IS_INSTANCEOF);
+            }
             $mappings = [];
             foreach ($attributes as $attribute) {
                 $map = $attribute->newInstance();

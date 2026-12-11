@@ -50,7 +50,7 @@ enum AnsiColorMode
             $hexColor = $hexColor[0].$hexColor[0].$hexColor[1].$hexColor[1].$hexColor[2].$hexColor[2];
         }
 
-        if (6 !== \strlen($hexColor)) {
+        if (6 !== \strlen($hexColor) || 6 !== strspn($hexColor, '0123456789abcdefABCDEF')) {
             throw new InvalidArgumentException(\sprintf('Invalid "#%s" color.', $hexColor));
         }
 
@@ -76,9 +76,42 @@ enum AnsiColorMode
         };
     }
 
+    /**
+     * Picks the 4-bit Ansi color with the closest hue, as the last digit of its SGR code (30-37, 40-47).
+     *
+     * Very dark colors (all channels below 64) are mapped to black and very light colors (all channels from 192) to white, whatever their hue.
+     * Greys and nearly grey colors (channels less than 32 apart) have no visible hue: they are mapped to black or white depending on their brightness.
+     * Other colors are mapped to the nearest of the 6 hues of #ff0000, #ffff00, #00ff00, #00ffff, #0000ff and #ff00ff, since ECMA-48 does not define the RGB values that terminals display.
+     */
     private function degradeHexColorToAnsi4(int $r, int $g, int $b): int
     {
-        return round($b / 255) << 2 | (round($g / 255) << 1) | round($r / 255);
+        $max = max($r, $g, $b);
+        $min = min($r, $g, $b);
+
+        if ($max < 64) {
+            return 0;
+        }
+
+        if ($min >= 192) {
+            return 7;
+        }
+
+        $delta = $max - $min;
+
+        // an absolute threshold, as the HSV saturation overrates the tint of dark colors
+        if ($delta < 32) {
+            return $max < 128 ? 0 : 7;
+        }
+
+        // hue sector (60 degrees each) between -1 and 5, both meaning magenta
+        $hue = match ($max) {
+            $r => ($g - $b) / $delta,
+            $g => ($b - $r) / $delta + 2,
+            default => ($r - $g) / $delta + 4,
+        };
+
+        // magenta, red, yellow, green, cyan, blue, magenta
+        return [5, 1, 3, 2, 6, 4, 5][(int) round($hue) + 1];
     }
 
     /**

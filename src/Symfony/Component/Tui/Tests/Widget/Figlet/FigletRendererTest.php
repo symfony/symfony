@@ -62,6 +62,20 @@ class FigletRendererTest extends TestCase
         );
     }
 
+    public function testRenderText()
+    {
+        $renderer = new FigletRenderer(FigletFont::load(self::FONTS_DIR.'/standard.flf'));
+
+        $this->assertSame([
+            '  _   _   _',
+            ' | | | | (_)     __ _   _   _',
+            ' | |_| | | |    / _` | | | | |',
+            ' |  _  | | |   | (_| | | |_| |',
+            ' |_| |_| |_|    \__, |  \__, |',
+            '                |___/   |___/',
+        ], $renderer->render('Hi gy'));
+    }
+
     public function testTrailingWhitespaceIsStripped()
     {
         $font = FigletFont::load(self::FONTS_DIR.'/big.flf');

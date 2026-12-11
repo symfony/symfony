@@ -72,7 +72,7 @@ class Configuration implements ConfigurationInterface
                     ->stringPrototype()->end()
                     ->defaultNull()
                     ->validate()
-                        ->ifTrue(static fn ($v) => array_intersect($v, ['GET', 'HEAD', 'CONNECT', 'TRACE']))
+                        ->ifTrue(static fn ($v) => null !== $v && array_intersect($v, ['GET', 'HEAD', 'CONNECT', 'TRACE']))
                         ->thenInvalid('The HTTP methods "GET", "HEAD", "CONNECT", and "TRACE" cannot be overridden.')
                     ->end()
                 ->end()
@@ -162,6 +162,11 @@ class Configuration implements ConfigurationInterface
                         ->scalarNode('vault_directory')->defaultValue('%kernel.project_dir%/config/secrets/%kernel.runtime_environment%')->cannotBeEmpty()->end()
                         ->scalarNode('local_dotenv_file')->resolvesAtCompileTime()->defaultValue('%kernel.project_dir%/.env.%kernel.environment%.local')->end()
                         ->scalarNode('decryption_env_var')->resolvesAtCompileTime()->defaultValue('base64:default::SYMFONY_DECRYPTION_SECRET')->end()
+                        ->enumNode('algorithm')
+                            ->info('The algorithm of new keys, "xwing" being post-quantum. Existing keys keep theirs until they are rotated.')
+                            ->values(['x25519', 'xwing'])
+                            ->defaultValue('x25519')
+                        ->end()
                     ->end()
                 ->end()
             ->end()
@@ -416,6 +421,7 @@ class Configuration implements ConfigurationInterface
                             ->info('Maps HTTP status codes whose responses must not be profiled to regular expressions restricting each exclusion to matching path infos.')
                             ->example([404 => null, 400 => ['^/foo', '^/bar']])
                             ->performNoDeepMerging()
+                            ->useAttributeAsKey('code')
                             ->acceptAndWrap(['int', 'string'])
                             ->beforeNormalization()
                                 ->ifArray()
@@ -427,27 +433,22 @@ class Configuration implements ConfigurationInterface
                                         } elseif (null === $val || true === $val) {
                                             $map[$key] = [];
                                         } elseif (false !== $val) {
-                                            $map[$key] = $val;
+                                            $map[$key] = \is_array($val) ? array_values($val) : $val;
+                                        }
+                                    }
+
+                                    foreach (array_keys($map) as $code) {
+                                        if (!\is_int($code) || 100 > $code || 599 < $code) {
+                                            throw new InvalidConfigurationException(\sprintf('The "excluded_http_codes" option only accepts HTTP status codes between 100 and 599, "%s" given.', $code));
                                         }
                                     }
 
                                     return $map;
                                 })
                             ->end()
-                            ->validate()
-                                ->always(static function ($v) {
-                                    foreach (array_keys($v) as $code) {
-                                        if (!\is_int($code) || 100 > $code || 599 < $code) {
-                                            throw new InvalidConfigurationException(\sprintf('The "excluded_http_codes" option only accepts HTTP status codes between 100 and 599, "%s" given.', $code));
-                                        }
-                                    }
-
-                                    return $v;
-                                })
-                            ->end()
                             ->arrayPrototype()
                                 ->info('Regular expressions matched against the url-decoded path info that restrict the exclusion of this status code. When empty, every response having that status code is excluded.')
-                                ->acceptAndWrap(['string'])
+                                ->acceptAndWrap(['string', 'bool'])
                                 ->scalarPrototype()->cannotBeEmpty()->end()
                                 ->validate()
                                     ->ifTrue(static fn ($v) => $v && false === @preg_match('{('.implode('|', $v).')}', ''))
@@ -529,6 +530,7 @@ class Configuration implements ConfigurationInterface
                     ->canBeEnabled()
                     ->children()
                         ->arrayNode('formats', 'format')
+                            ->normalizeKeys(false)
                             ->useAttributeAsKey('name')
                             ->prototype('array')
                                 ->acceptAndWrap(['string'])

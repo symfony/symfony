@@ -60,6 +60,10 @@ class GreaterThanOrEqualValidatorTest extends AbstractComparisonValidatorTestCas
             [new \DateTime('2000/01/01 UTC'), '2000/01/01 UTC'],
             ['a', 'a'],
             ['z', 'a'],
+            ['15', 10],
+            [[1], [1]],
+            [true, true],
+            [new ComparisonTest_Class(5), '5'],
             [null, 1],
         ];
     }
@@ -80,6 +84,17 @@ class GreaterThanOrEqualValidatorTest extends AbstractComparisonValidatorTestCas
             [new \DateTime('2000/01/01'), self::normalizeIcuSpaces("Jan 1, 2000, 12:00\u{202F}AM"), '2005/01/01', self::normalizeIcuSpaces("Jan 1, 2005, 12:00\u{202F}AM"), 'DateTime'],
             [new \DateTime('2000/01/01 UTC'), self::normalizeIcuSpaces("Jan 1, 2000, 12:00\u{202F}AM"), '2005/01/01 UTC', self::normalizeIcuSpaces("Jan 1, 2005, 12:00\u{202F}AM"), 'DateTime'],
             ['b', '"b"', 'c', '"c"', 'string'],
+            ['abc', '"abc"', 10, '10', 'int'],
+            [new \DateTime('2000/01/01'), self::normalizeIcuSpaces("Jan 1, 2000, 12:00\u{202F}AM"), 0, '0', 'int'],
+            [5, '5', new \DateTime('2000/01/01'), self::normalizeIcuSpaces("Jan 1, 2000, 12:00\u{202F}AM"), 'DateTime'],
+            [[1], 'array', 10, '10', 'int'],
+            [[1], 'array', '10', '"10"', 'string'],
+            [true, 'true', 100, '100', 'int'],
+            [false, 'false', 0, '0', 'int'],
+            [true, 'true', '10', '"10"', 'string'],
+            [new \stdClass(), 'object', 0, '0', 'int'],
+            [new \stdClass(), 'object', '10', '"10"', 'string'],
+            ['abc', '"abc"', '5', '"5"', 'string'],
         ];
     }
 

@@ -6,16 +6,16 @@ declare(strict_types=1);
  * @return Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyList
  */
 return static function (mixed $stream, \Psr\Container\ContainerInterface $transformers, \Symfony\Component\JsonStreamer\Read\LazyInstantiator $instantiator, array $options): mixed {
-    $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList'] = static function ($stream, $offset, $length) use ($options, $transformers, $instantiator, &$providers) {
-        $data = \Symfony\Component\JsonStreamer\Read\Splitter::splitDict($stream, $offset, $length);
+    $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList'] = static function ($stream, $offset, $length, $nested, $decoded) use ($options, $transformers, $instantiator, &$providers) {
+        $data = \Symfony\Component\JsonStreamer\Read\Splitter::splitDict($stream, $offset, $length, $nested);
         if (null === $data) {
             throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value for "%s".', \get_debug_type($data), 'Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList'));
         }
-        return $instantiator->instantiate(\Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyList::class, static function ($object) use ($stream, $data, $options, $transformers, $instantiator, &$providers) {
+        return $instantiator->instantiate(\Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyList::class, static function ($object) use ($stream, $data, $decoded, $options, $transformers, $instantiator, &$providers) {
             $properties = [];
             foreach ($data as $k => $v) {
                 match ($k) {
-                    'items' => $properties['items'] = (\Symfony\Component\JsonStreamer\Read\Decoder::isNull($stream, $v[0]) ? throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException('Unexpected "null" value for "Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList::$items".') : $providers['array<int|string, Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList>']($stream, $v[0], $v[1])),
+                    'items' => $properties['items'] = (\Symfony\Component\JsonStreamer\Read\Decoder::isNull($stream, $v[0]) ? throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException('Unexpected "null" value for "Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList::$items".') : $providers['array<int|string, Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList>']($stream, $v[0], $v[1], $v[2], $decoded)),
                     default => \Symfony\Component\JsonStreamer\Read\Decoder::validateStream($stream, $v[0], $v[1]),
                 };
             }
@@ -28,14 +28,14 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $transf
             }
         });
     };
-    $providers['array<int|string, Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList>'] = static function ($stream, $offset, $length) use ($options, $transformers, $instantiator, &$providers, &$readers) {
-        $data = \Symfony\Component\JsonStreamer\Read\Splitter::splitCollection($stream, $offset, $length);
+    $providers['array<int|string, Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList>'] = static function ($stream, $offset, $length, $nested, $decoded) use ($options, $transformers, $instantiator, &$providers, &$readers) {
+        $data = \Symfony\Component\JsonStreamer\Read\Splitter::splitCollection($stream, $offset, $length, $nested);
         if (null === $data) {
             throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value for "%s".', \get_debug_type($data), 'array<int|string, Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList>'));
         }
         $collection = [];
         foreach ($data as $k => $v) {
-            $collection[$k] = $readers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList']($stream, $v[0], $v[1]);
+            $collection[$k] = $readers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList']($stream, $v[0], $v[1], $v[2], $decoded);
         }
         return $collection;
     };
@@ -65,36 +65,36 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $transf
         }
         return $collection;
     };
-    $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList'] = static function ($stream, $offset, $length, $data) use (&$validators) {
+    $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList'] = static function ($stream, $offset, $length, $data, $nested) use (&$validators) {
         if ($data instanceof \stdClass) {
-            foreach (\Symfony\Component\JsonStreamer\Read\Splitter::splitDict($stream, $offset, $length) as $k => $v) {
+            foreach (\Symfony\Component\JsonStreamer\Read\Splitter::splitDict($stream, $offset, $length, $nested) ?? [] as $k => $v) {
                 match ($k) {
-                    'items' => $validators['array<int|string, Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList>']($stream, $v[0], $v[1], $data->{$k} ?? null),
+                    'items' => $validators['array<int|string, Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList>']($stream, $v[0], $v[1], $data->{$k} ?? null, $v[2]),
                     default => null,
                 };
             }
         }
     };
-    $validators['array<int|string, Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList>'] = static function ($stream, $offset, $length, $data) use (&$validators) {
+    $validators['array<int|string, Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList>'] = static function ($stream, $offset, $length, $data, $nested) use (&$validators) {
         if (\is_array($data) || $data instanceof \stdClass) {
-            foreach (\Symfony\Component\JsonStreamer\Read\Splitter::splitCollection($stream, $offset, $length) as $k => $v) {
-                $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList']($stream, $v[0], $v[1], \is_array($data) ? ($data[$k] ?? null) : ($data->{$k} ?? null));
+            foreach (\Symfony\Component\JsonStreamer\Read\Splitter::splitCollection($stream, $offset, $length, $nested) ?? [] as $k => $v) {
+                $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList']($stream, $v[0], $v[1], \is_array($data) ? ($data[$k] ?? null) : ($data->{$k} ?? null), $v[2]);
             }
         }
     };
-    $readers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList'] = static function ($stream, $offset, $length) use (&$providers, &$denormalizers, &$validators) {
+    $readers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList'] = static function ($stream, $offset, $length, $nested, $decoded) use (&$providers, &$denormalizers, &$validators) {
         try {
-            $data = \Symfony\Component\JsonStreamer\Read\Decoder::decodeStream($stream, $offset, $length, false);
+            $data = \Symfony\Component\JsonStreamer\Read\Decoder::decodeStreamWithDuplicateCheck($stream, $offset, $length, $hasDuplicateKeys);
         } catch (\Symfony\Component\JsonStreamer\Exception\InvalidStreamException $e) {
             if (\JSON_ERROR_INVALID_PROPERTY_NAME !== $e->getPrevious()?->getCode()) {
                 throw $e;
             }
-            return $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList']($stream, $offset, $length);
+            return $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList']($stream, $offset, $length, $nested, $decoded);
         }
-        if (\Symfony\Component\JsonStreamer\Read\Decoder::hasDuplicateKeys($stream, $offset, $length, $data)) {
-            $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList']($stream, $offset, $length, $data);
+        if ($hasDuplicateKeys) {
+            $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList']($stream, $offset, $length, $data, []);
         }
         return $denormalizers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList']($data);
     };
-    return $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList']($stream, 0, null);
+    return $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\SelfReferencingDummyList']($stream, 0, null, [], false);
 };

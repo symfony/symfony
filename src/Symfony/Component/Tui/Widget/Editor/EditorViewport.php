@@ -79,6 +79,8 @@ final class EditorViewport
     {
         $totalLines = \count($lines);
 
+        $previousOffset = $this->scrollOffset;
+
         // Calculate how many logical lines fit from the current scroll offset
         $logicalLinesFitting = self::logicalLinesFitting($lines, $this->scrollOffset, $maxDisplayRows, $columns);
 
@@ -93,7 +95,9 @@ final class EditorViewport
         $this->scrollOffset = max(0, min($this->scrollOffset, max(0, $totalLines - 1)));
 
         // Recalculate after potential scroll offset change
-        $logicalLinesFitting = self::logicalLinesFitting($lines, $this->scrollOffset, $maxDisplayRows, $columns);
+        if ($this->scrollOffset !== $previousOffset) {
+            $logicalLinesFitting = self::logicalLinesFitting($lines, $this->scrollOffset, $maxDisplayRows, $columns);
+        }
 
         // Once the content is shown down to its end, empty rows make up the minimum lines, as far as there is room
         $visibleLineCount = $logicalLinesFitting;

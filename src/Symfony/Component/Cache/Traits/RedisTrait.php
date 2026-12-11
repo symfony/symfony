@@ -149,6 +149,9 @@ trait RedisTrait
                     throw new InvalidArgumentException('Invalid Redis DSN: query parameter "host" must be an array.');
                 }
                 foreach ($hosts as $host => $parameters) {
+                    if (\is_int($host)) {
+                        throw new InvalidArgumentException('Invalid Redis DSN: query parameter "host" must list hosts as keys, like "host[hostname:port]".');
+                    }
                     if (\is_string($parameters)) {
                         parse_str($parameters, $parameters);
                     }
@@ -159,10 +162,12 @@ trait RedisTrait
                     }
                     if (false === $i = strrpos($host, ':')) {
                         $hosts[$host] = ['scheme' => $tcpScheme, 'host' => $host, 'port' => 6379] + $parameters;
-                    } elseif ($port = (int) substr($host, 1 + $i)) {
+                    } elseif (str_starts_with($host, '/') && !(int) substr($host, 1 + $i)) {
+                        $hosts[$host] = ['scheme' => 'unix', 'path' => substr($host, 0, $i)] + $parameters;
+                    } elseif ($i && preg_match('/^\d++$/D', $port = substr($host, 1 + $i)) && $port = (int) $port) {
                         $hosts[$host] = ['scheme' => $tcpScheme, 'host' => substr($host, 0, $i), 'port' => $port] + $parameters;
                     } else {
-                        $hosts[$host] = ['scheme' => 'unix', 'path' => substr($host, 0, $i)] + $parameters;
+                        throw new InvalidArgumentException(\sprintf('Invalid Redis DSN: query parameter "host[%s]" must be like "host[hostname:port]" or "host[/path/to/socket:]".', $host));
                     }
                 }
                 $hosts = array_values($hosts);

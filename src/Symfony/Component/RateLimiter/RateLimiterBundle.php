@@ -47,6 +47,7 @@ class RateLimiterBundle extends AbstractBundle
     {
         $definition->rootNode()
             ->canBeDisabled()
+            ->normalizeKeys(false)
             ->acceptAndWrap(['array'], 'limiters')
             ->children()
                 ->arrayNode('builder')
@@ -71,6 +72,7 @@ class RateLimiterBundle extends AbstractBundle
                     ->end()
                 ->end()
                 ->arrayNode('limiters', 'limiter')
+                    ->normalizeKeys(false)
                     ->useAttributeAsKey('name')
                     ->arrayPrototype()
                         ->children()
@@ -97,6 +99,7 @@ class RateLimiterBundle extends AbstractBundle
                             ->end()
                             ->arrayNode('limiters', 'limiter')
                                 ->info('The limiters to use when using the "compound" policy.')
+                                ->normalizeKeys(false)
                                 ->acceptAndWrap(['string'])
                                 ->beforeNormalization()
                                     ->ifArray()

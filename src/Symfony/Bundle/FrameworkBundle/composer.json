@@ -19,7 +19,7 @@
         "php": ">=8.4.1",
         "composer-runtime-api": ">=2.1",
         "ext-xml": "*",
-        "symfony/cache": "^8.2",
+        "symfony/cache": "^8.2.1",
         "symfony/config": "^8.2",
         "symfony/dependency-injection": "^8.2",
         "symfony/deprecation-contracts": "^2.5|^3",
@@ -28,7 +28,7 @@
         "symfony/filesystem": "^7.4|^8.0",
         "symfony/finder": "^7.4|^8.0",
         "symfony/http-foundation": "^8.2",
-        "symfony/http-kernel": "^8.2",
+        "symfony/http-kernel": "^8.2.1",
         "symfony/polyfill-mbstring": "^1.0",
         "symfony/polyfill-php85": "^1.33",
         "symfony/routing": "^8.2",
@@ -38,6 +38,7 @@
     "require-dev": {
         "dragonmantank/cron-expression": "^3.1",
         "opis/json-schema": "^2.6",
+        "paragonie/sodium_compat": "^2.6",
         "phpdocumentor/reflection-docblock": "^5.2|^6.0",
         "phpstan/phpdoc-parser": "^1.0|^2.0",
         "seld/jsonlint": "^1.10",
@@ -92,7 +93,7 @@
         "symfony/asset-mapper": "<8.2",
         "symfony/console": "<8.2",
         "symfony/form": "<8.2",
-        "symfony/html-sanitizer": "<8.2",
+        "symfony/html-sanitizer": "<8.2.1",
         "symfony/http-client": "<8.2",
         "symfony/json-path": "<8.2",
         "symfony/json-streamer": "<8.2",
@@ -109,7 +110,7 @@
         "symfony/process": "<8.2",
         "symfony/property-access": "<8.2",
         "symfony/property-info": "<8.2",
-        "symfony/rate-limiter": "<8.2",
+        "symfony/rate-limiter": "<8.2.1",
         "symfony/scheduler": "<8.2",
         "symfony/remote-event": "<8.2",
         "symfony/translation": "<8.2",
@@ -118,7 +119,7 @@
         "symfony/uid": "<8.2",
         "symfony/web-link": "<8.2",
         "symfony/webhook": "<8.2",
-        "symfony/workflow": "<8.2"
+        "symfony/workflow": "<8.2.1"
     },
     "autoload": {
         "psr-4": { "Symfony\\Bundle\\FrameworkBundle\\": "" },

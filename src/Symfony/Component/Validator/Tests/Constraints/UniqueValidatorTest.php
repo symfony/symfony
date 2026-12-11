@@ -54,6 +54,7 @@ class UniqueValidatorTest extends ConstraintValidatorTestCase
             yield 'unique floats' => [[0.1, 0.2, 0.3]],
             yield 'strict scalar types' => [[0, '0', 0.0, false, null, '', 1, '1', 1.0, true, '01', '+1', '1.0', 's1']],
             yield 'special floats' => [[\NAN, \NAN, \INF, -\INF]],
+            yield 'strings that look like keys of other types' => [['[]', ']', [], 'N;', ';', null, 'b:1;', ':1;', true]],
             yield 'unique strings' => [['a', 'b', 'c']],
             yield 'unique arrays' => [[[1, 2], [2, 4], [4, 6]]],
             yield 'arrays with keys in another order' => [[['a' => 1, 'b' => 2], ['b' => 2, 'a' => 1]]],
@@ -331,6 +332,30 @@ class UniqueValidatorTest extends ConstraintValidatorTestCase
         ], new Unique(fields: 'id'));
 
         $this->assertNoViolation();
+    }
+
+    public function testCollectionObjectFieldsSeeChangesMadeByGetters()
+    {
+        $object = new class {
+            public string $status = 'new';
+            private int $id = 1;
+
+            public function getId(): int
+            {
+                $this->status = 'read';
+
+                return $this->id;
+            }
+        };
+        $other = clone $object;
+        $other->status = 'other';
+
+        $this->validate([$object, $other], new Unique(fields: ['id', 'status']));
+
+        $this->buildViolation('This collection should contain only unique elements.')
+            ->setParameter('{{ value }}', 'array')
+            ->setCode(Unique::IS_NOT_UNIQUE)
+            ->assertRaised();
     }
 
     #[DataProvider('getInvalidFieldNames')]

@@ -245,7 +245,7 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
     private function mapRequestPayload(Request $request, ArgumentMetadata $argument, MapRequestPayload $attribute): object|array|null
     {
         if ('' === $data = $request->request->all() ?: $request->getContent()) {
-            if ($attribute->mapWhenEmpty) {
+            if ($attribute->mapWhenEmpty || $request->files->count()) {
                 $data = [];
             } elseif ($argument->isNullable() || $argument->hasDefaultValue()) {
                 return null;
@@ -276,7 +276,7 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
         };
 
         if (\is_array($data)) {
-            $data = $this->mergeParamsAndFiles($data, $request->files->all());
+            $data = $this->mergeParamsAndFiles($data, self::wrapUploadedFiles($request->files->all(), $type));
 
             return $this->serializer->denormalize($data, $type, self::hasNonStringScalar($data) ? $format : 'csv', $attribute->serializationContext + self::CONTEXT_DENORMALIZE + ('form' === $format ? ['filter_bool' => true] : []));
         }
@@ -307,6 +307,44 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
         }
 
         return 'array' === $argument->getType() ? [] : null;
+    }
+
+    /**
+     * Wraps uploaded files so that the serializer gives them only to properties and parameters typed for files.
+     *
+     * A file sent for a property whose native type accepts it stays as is, so that this also works without a type extractor.
+     */
+    private static function wrapUploadedFiles(array $files, string $type): array
+    {
+        $class = class_exists($type) ? new \ReflectionClass($type) : null;
+
+        foreach ($files as $key => $file) {
+            if ($file instanceof UploadedFile) {
+                if (!\is_string($key) || !$class?->hasProperty($key) || !self::acceptsFile($class->getProperty($key)->getType(), $file)) {
+                    $files[$key] = new UploadedFileReference($file);
+                }
+            } elseif (\is_array($file)) {
+                array_walk_recursive($file, static function (&$f) {
+                    if ($f instanceof UploadedFile) {
+                        $f = new UploadedFileReference($f);
+                    }
+                });
+                $files[$key] = $file;
+            }
+        }
+
+        return $files;
+    }
+
+    private static function acceptsFile(?\ReflectionType $type, UploadedFile $file): bool
+    {
+        foreach ($type instanceof \ReflectionUnionType ? $type->getTypes() : [$type] as $t) {
+            if ($t instanceof \ReflectionNamedType && is_a($t->getName(), \SplFileInfo::class, true) && $file instanceof ($t->getName())) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function mergeParamsAndFiles(array $params, array $files): array
@@ -374,9 +412,9 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
             foreach (array_pop($stack) as $v) {
                 if (\is_array($v)) {
                     $stack[] = $v;
-                } elseif (!\is_string($v) && !\is_object($v)) {
-                    // uploaded files are merged into the payload of a "form" request; being objects,
-                    // they are not scalars and must not make the payload look like a typed one
+                } elseif (!\is_string($v) && \is_scalar($v)) {
+                    // uploaded files are merged into the payload of a "form" request, as objects or as null when the
+                    // file input is left empty; they are not scalars and must not make the payload look like a typed one
                     return true;
                 }
             }

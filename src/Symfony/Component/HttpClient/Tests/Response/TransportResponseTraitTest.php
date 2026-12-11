@@ -68,6 +68,20 @@ class TransportResponseTraitTest extends TestCase
         $this->assertSame(json_encode(array_fill(0, 1500, array_fill(0, 1500, 0))), $e->getResponse()->getContent(false));
     }
 
+    public function testManyTinyChunksAreReadInLinearTime()
+    {
+        $client = $this->createClient(CurlHttpClient::class);
+        $response = $client->request('GET', $this->url('/tiny-chunks'));
+        $response->getHeaders();
+
+        // The server handles one request at a time, so the body of the first response is queued meanwhile
+        $client->request('GET', $this->url('/'))->getContent();
+
+        $start = microtime(true);
+        $this->assertSame(str_repeat('x', 100000), $response->getContent());
+        $this->assertLessThan(4, microtime(true) - $start);
+    }
+
     private function createClient(string $clientClass): HttpClientInterface
     {
         if (CurlHttpClient::class === $clientClass && !\extension_loaded('curl')) {

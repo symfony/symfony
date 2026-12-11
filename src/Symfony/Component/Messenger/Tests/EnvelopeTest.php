@@ -194,6 +194,41 @@ class EnvelopeTest extends TestCase
 
         unserialize($serialized);
     }
+
+    public function testUnserializeRejectsReferences()
+    {
+        foreach ([
+            'stamps' => static function (Envelope $a, Envelope $b) { $b->stamps = &$a->stamps; },
+            'stamps of a class' => static function (Envelope $a, Envelope $b) { $b->stamps[DelayStamp::class] = &$a->stamps[DelayStamp::class]; },
+            'stamp' => static function (Envelope $a, Envelope $b) { $b->stamps[DelayStamp::class][0] = &$a->stamps[DelayStamp::class][0]; },
+            'message' => static function (Envelope $a, Envelope $b) { $b->message = &$a->message; },
+        ] as $shared => $bind) {
+            $a = new Envelope(new DummyMessage('a'), [new DelayStamp(5)]);
+            $b = new Envelope(new DummyMessage('b'), [new DelayStamp(5)]);
+            \Closure::bind($bind, null, Envelope::class)($a, $b);
+
+            try {
+                unserialize(serialize([$a, $b]));
+                $this->fail(\sprintf('Unserializing envelopes that share their %s by reference should fail.', $shared));
+            } catch (\BadMethodCallException $e) {
+                $this->assertSame('Cannot unserialize '.Envelope::class, $e->getMessage());
+            }
+        }
+    }
+
+    public function testUnserializeKeepsEnvelopesThatShareObjects()
+    {
+        $stamp = new DelayStamp(5);
+        $message = new DummyMessage('dummy');
+        $envelope = (new Envelope($message, [$stamp]))->with(new ReceivedStamp('a'));
+        $envelopes = [$envelope, Envelope::wrap($envelope), $envelope->with(new ReceivedStamp('b')), new Envelope($message, [$stamp])];
+
+        $unserialized = unserialize(serialize($envelopes));
+
+        $this->assertEquals($envelopes, $unserialized);
+        $this->assertSame($unserialized[0]->getMessage(), $unserialized[3]->getMessage());
+        $this->assertSame($unserialized[0]->last(DelayStamp::class), $unserialized[3]->last(DelayStamp::class));
+    }
 }
 
 interface DummyFooBarStampInterface extends StampInterface

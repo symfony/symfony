@@ -80,14 +80,22 @@ trait CompiledUrlMatcherTrait
     private function doMatch(string $pathinfo, array &$allow = [], array &$allowSchemes = [], array &$trailingSlashSchemes = []): array
     {
         $allow = $allowSchemes = $trailingSlashSchemes = [];
-        $pathinfo = '' === ($pathinfo = rawurldecode($pathinfo)) ? '/' : $pathinfo;
+        if (str_contains($pathinfo, '%')) {
+            $pathinfo = rawurldecode($pathinfo);
+        }
+
+        $pathinfo = '' === $pathinfo ? '/' : $pathinfo;
 
         // browsers resolve "." and ".." segments before sending a request, and URLs that contain them cannot be generated
         if (str_contains($pathinfo, '/.') && preg_match('#/\.\.?(?:/|$)#D', $pathinfo)) {
             return [];
         }
 
-        $trimmedPathinfo = '' === ($trimmedPathinfo = rtrim($pathinfo, '/')) ? '/' : $trimmedPathinfo;
+        $trimmedPathinfo = $pathinfo;
+        if ('/' === $pathinfo[-1] && '' === ($trimmedPathinfo = rtrim($pathinfo, '/'))) {
+            $trimmedPathinfo = '/';
+        }
+
         $context = $this->context;
         $requestMethod = $canonicalMethod = $context->getMethod();
 
@@ -153,7 +161,8 @@ trait CompiledUrlMatcherTrait
 
                     $hasTrailingVar = $trimmedPathinfo !== $pathinfo && $hasTrailingVar;
 
-                    if ($hasTrailingVar && ($hasTrailingSlash || (null === $n = $matches[\count($vars)] ?? null) || '/' !== ($n[-1] ?? '/')) && preg_match($regex, $this->matchHost ? $host.'.'.$trimmedPathinfo : $trimmedPathinfo, $n) && $m === (int) $n['MARK']) {
+                    // the trailing slash of the route stands for one slash only: with more, the variable keeps them all
+                    if ($hasTrailingVar && !str_ends_with($pathinfo, '//') && ($hasTrailingSlash || (null === $n = $matches[\count($vars)] ?? null) || '/' !== ($n[-1] ?? '/')) && preg_match($regex, $this->matchHost ? $host.'.'.$trimmedPathinfo : $trimmedPathinfo, $n) && $m === (int) $n['MARK']) {
                         if ($hasTrailingSlash) {
                             $matches = $n;
                         } else {
@@ -161,14 +170,16 @@ trait CompiledUrlMatcherTrait
                         }
                     }
 
-                    foreach ($vars as $i => $v) {
-                        if (isset($matches[1 + $i]) && '_route' !== $v) {
-                            $ret[$v] = $matches[1 + $i];
+                    if ($condition) {
+                        foreach ($vars as $i => $v) {
+                            if (isset($matches[1 + $i]) && '_route' !== $v) {
+                                $ret[$v] = $matches[1 + $i];
+                            }
                         }
-                    }
 
-                    if ($condition && !($this->checkCondition)($condition, $context, 0 < $condition ? $request ??= $this->request ?: $this->createRequest($pathinfo) : null, $ret)) {
-                        continue;
+                        if (!($this->checkCondition)($condition, $context, 0 < $condition ? $request ??= $this->request ?: $this->createRequest($pathinfo) : null, $ret)) {
+                            continue;
+                        }
                     }
 
                     if ('/' !== $pathinfo && !$hasTrailingVar && $hasTrailingSlash === ($trimmedPathinfo === $pathinfo)) {
@@ -188,6 +199,14 @@ trait CompiledUrlMatcherTrait
                     if ($requiredMethods && !isset($requiredMethods[$canonicalMethod]) && !isset($requiredMethods[$requestMethod])) {
                         $allow += $requiredMethods;
                         continue;
+                    }
+
+                    if (!$condition) {
+                        foreach ($vars as $i => $v) {
+                            if (isset($matches[1 + $i]) && '_route' !== $v) {
+                                $ret[$v] = $matches[1 + $i];
+                            }
+                        }
                     }
 
                     return $ret;

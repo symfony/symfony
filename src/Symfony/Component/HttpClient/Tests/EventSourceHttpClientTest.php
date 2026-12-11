@@ -325,6 +325,39 @@ class EventSourceHttpClientTest extends TestCase
         $this->assertSame(1, $client->getRequestsCount());
     }
 
+    public function testConnectDoesNotLetTheDecoratedClientAddBackRemovedHeaders()
+    {
+        $requestHeaders = null;
+        $httpClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestHeaders) {
+            $requestHeaders = $options['headers'];
+
+            return new MockResponse('', ['response_headers' => ['content-type' => 'text/event-stream']]);
+        });
+
+        $es = new EventSourceHttpClient($httpClient->withOptions(['headers' => ['Authorization' => 'Bearer foo', 'Cookie' => 'a=b']]));
+        $es->connect('http://localhost:8080/events', ['headers' => ['Authorization' => [], 'Cookie' => []]])->getHeaders();
+
+        $this->assertSame(['Accept: text/event-stream', 'Cache-Control: no-cache'], $requestHeaders);
+    }
+
+    public function testEventReceivedInManyChunks()
+    {
+        $es = new EventSourceHttpClient(new MockHttpClient(new MockResponse(array_merge(array_fill(0, 4000, ': '.str_repeat('x', 1997)."\n"), ["data: foo\n\n"]), [
+            'response_headers' => ['content-type: text/event-stream'],
+        ])));
+
+        $start = microtime(true);
+        $events = [];
+        foreach ($es->stream($es->connect('http://localhost:8080/events')) as $chunk) {
+            if ($chunk instanceof ServerSentEvent) {
+                $events[] = $chunk->getData();
+            }
+        }
+
+        $this->assertSame(['foo'], $events);
+        $this->assertLessThan(4, microtime(true) - $start);
+    }
+
     public static function contentTypeProvider()
     {
         return [

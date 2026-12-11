@@ -43,4 +43,35 @@ class StringNodeTest extends TestCase
 
         $node->normalize($value);
     }
+
+    public function testNullIsAcceptedWhenTheDefaultIsNull()
+    {
+        $node = new StringNode('test');
+        $node->setDefaultValue(null);
+
+        $this->assertNull($node->normalize(null));
+        $this->assertNull($node->finalize(null));
+    }
+
+    public function testInvalidValueWhenTheDefaultIsNull()
+    {
+        $node = new StringNode('test');
+        $node->setDefaultValue(null);
+
+        $this->expectException(InvalidTypeException::class);
+        $this->expectExceptionMessage('Invalid type for path "test". Expected "string" or "null", but got "int".');
+
+        $node->normalize(1);
+    }
+
+    public function testNullIsRejectedWhenTheDefaultIsNotNull()
+    {
+        $node = new StringNode('test');
+        $node->setDefaultValue('foo');
+
+        $this->expectException(InvalidTypeException::class);
+        $this->expectExceptionMessage('Invalid type for path "test". Expected "string", but got "null".');
+
+        $node->normalize(null);
+    }
 }

@@ -20,8 +20,10 @@ use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
+use Symfony\Component\Form\Extension\Csrf\CsrfExtension;
 use Symfony\Component\Form\Form;
 use Symfony\Component\Form\FormView;
+use Symfony\Component\Form\Forms;
 use Symfony\Component\Form\Tests\Fixtures\Author;
 use Symfony\Component\Form\Tests\Fixtures\AuthorType;
 use Symfony\Component\Form\Tests\Fixtures\BlockPrefixedFooTextType;
@@ -30,6 +32,8 @@ use Symfony\Component\Form\Tests\Fixtures\CollectionWithRecursiveSetDataType;
 use Symfony\Component\Form\Tests\Fixtures\Product;
 use Symfony\Component\Form\Tests\Fixtures\ProductType;
 use Symfony\Component\PropertyAccess\PropertyPath;
+use Symfony\Component\Security\Csrf\CsrfToken;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 
 class CollectionTypeTest extends BaseTypeTestCase
 {
@@ -744,6 +748,20 @@ class CollectionTypeTest extends BaseTypeTestCase
         $this->assertSame($expectedBlockPrefixes, $collectionView->vars['prototype']->vars['block_prefixes']);
     }
 
+    public function testEntriesBlockPrefixesWithCsrfProtection()
+    {
+        $tokenManager = $this->createStub(CsrfTokenManagerInterface::class);
+        $tokenManager->method('getToken')->willReturn(new CsrfToken('fields', 'token'));
+        $factory = Forms::createFormFactoryBuilder()
+            ->addExtension(new CsrfExtension($tokenManager))
+            ->getFormFactory();
+
+        $collectionView = $factory->createNamed('fields', static::TESTED_TYPE, [''])->createView();
+
+        $this->assertSame(['form', 'collection_entry', 'text', '_fields_entry'], $collectionView[0]->vars['block_prefixes']);
+        $this->assertSame(['form', 'hidden', 'csrf_token', '_fields__token'], $collectionView['_token']->vars['block_prefixes']);
+    }
+
     public function testEntriesBlockPrefixesWithCustomBlockPrefix()
     {
         $collectionView = $this->factory->createNamed('fields', static::TESTED_TYPE, [''], [
@@ -1054,6 +1072,30 @@ class CollectionTypeTest extends BaseTypeTestCase
         $this->expectExceptionMessage('The "entry_name" option must return a distinct name for each entry, but it returned "1" for the entries at keys "0" and "2".');
 
         $form->setData([new Product(1, 'Tea'), new Product(2, 'Coffee'), new Product(1, 'Milk')]);
+    }
+
+    public function testBlockPrefixesOfEntriesAddedOnSubmit()
+    {
+        $form = $this->factory->createNamed('fields', static::TESTED_TYPE, [''], [
+            'allow_add' => true,
+            'prototype_options' => ['block_prefix' => 'field'],
+        ]);
+        $form->submit(['', '']);
+        $collectionView = $form->createView();
+
+        $this->assertSame(['form', 'collection_entry', 'text', '_fields_entry'], $collectionView[0]->vars['block_prefixes']);
+        $this->assertSame(['form', 'collection_entry', 'text', 'field', '_fields_entry'], $collectionView[1]->vars['block_prefixes']);
+
+        $form = $this->factory->createNamed('fields', static::TESTED_TYPE, [''], [
+            'allow_add' => true,
+            'entry_options' => ['block_prefix' => 'field'],
+            'prototype_options' => ['block_prefix' => null],
+        ]);
+        $form->submit(['', '']);
+        $collectionView = $form->createView();
+
+        $this->assertSame(['form', 'collection_entry', 'text', 'field', '_fields_entry'], $collectionView[0]->vars['block_prefixes']);
+        $this->assertSame(['form', 'collection_entry', 'text', '_fields_entry'], $collectionView[1]->vars['block_prefixes']);
     }
 
     public function testSubmitNull($expected = null, $norm = null, $view = null)

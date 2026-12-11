@@ -94,6 +94,7 @@ class SerializerBundle extends AbstractBundle
                 ->end()
                 ->append($defaultContextNode())
                 ->arrayNode('named_serializers', 'named_serializer')
+                    ->normalizeKeys(false)
                     ->useAttributeAsKey('name')
                     ->arrayPrototype()
                         ->children()

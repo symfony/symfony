@@ -1,6 +1,12 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Ignore the `serializer` option when it is set to `1` (`\Redis::SERIALIZER_PHP`)
+ * Deprecate setting the `serializer` option to another value than `0` (`\Redis::SERIALIZER_NONE`)
+
 8.2
 ---
 

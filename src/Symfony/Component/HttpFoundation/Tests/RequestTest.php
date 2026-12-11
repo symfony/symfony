@@ -320,6 +320,18 @@ class RequestTest extends TestCase
         Request::setAllowedHttpMethodOverride([$httpOverrideMethod]);
     }
 
+    public function testCreateWithUppercaseScheme()
+    {
+        $request = Request::create('HTTPS://test.com/foo');
+        $this->assertTrue($request->isSecure());
+        $this->assertSame(443, $request->getPort());
+        $this->assertSame('https://test.com/foo', $request->getUri());
+
+        $request = Request::create('HTTP://test.com/foo', 'GET', [], [], [], ['HTTPS' => 'on']);
+        $this->assertFalse($request->isSecure());
+        $this->assertSame('http://test.com/foo', $request->getUri());
+    }
+
     public function testCreateWithRequestUri()
     {
         $request = Request::create('http://test.com:80/foo');
@@ -586,6 +598,22 @@ b'])]
         $this->assertEquals('custom', $request->getFormat('application/vnd.foo.api;myversion=2.3'));
     }
 
+    public function testGetFormatIgnoresTheCaseOfTheMediaType()
+    {
+        $request = new Request();
+        $this->assertSame('html', $request->getFormat('TEXT/HTML'));
+        $this->assertSame('json', $request->getFormat('Application/JSON; charset=utf-8'));
+        $this->assertSame('json', $request->getFormat('Application/Vnd.Foo+JSON'));
+        $this->assertSame('csv', $request->getFormat('Text/CSV', true));
+
+        $request->setFormat('xlsm', 'application/vnd.ms-excel.sheet.macroEnabled.12');
+        $this->assertSame('xlsm', $request->getFormat('Application/Vnd.MS-Excel.Sheet.MacroEnabled.12'));
+
+        $request->setFormat('custom', 'application/vnd.foo.api;version=A');
+        $this->assertSame('custom', $request->getFormat('Application/Vnd.Foo.Api;version=A'));
+        $this->assertNull($request->getFormat('application/vnd.foo.api;version=a'));
+    }
+
     public static function getFormatToMimeTypeMapProvider()
     {
         return [
@@ -644,6 +672,7 @@ b'])]
             'xml suffix' => ['xml', 'application/hal+xml'],
             'last suffix wins' => ['xml', 'application/foo+bar+xml'],
             'parameters are ignored' => ['json', 'application/vnd.api+json; charset=utf-8'],
+            'mixed case' => ['json', 'Application/Vnd.Api+JSON; charset=utf-8'],
             'no suffix' => [null, 'application/json'],
             'unknown suffix' => [null, 'application/foo+bar'],
             'non-application type' => [null, 'image/svg+xml'],
@@ -1680,6 +1709,10 @@ b'])]
         yield '"zh_Hans" is selected over "zh_TW" as the script as a greater priority over the region' => ['zh_Hans', 'zh-hans-tw, zh-hant-tw', ['zh_Hans', 'zh_tw']];
         yield '"en" is selected as "fil" is another language than "fi"' => ['en', 'fi', ['en', 'fil']];
         yield '"fil" is selected as "fil_PH" is a similar dialect' => ['fil', 'fi, fil-ph;q=0.5', ['en', 'fil']];
+        yield 'No language is selected as "fr" is not acceptable' => [null, 'fr;q=0', []];
+        yield '"en" selected as first choice as "fr" is not acceptable' => ['en', 'de, fr;q=0', ['en', 'fr']];
+        yield '"en" selected as first choice when no header is present and locales are not a list' => ['en', null, [1 => 'en', 2 => 'fr']];
+        yield '"en" selected as first choice when no locale matches and locales are not a list' => ['en', 'de', [1 => 'en', 2 => 'fr']];
     }
 
     public function testIsXmlHttpRequest()
@@ -1726,6 +1759,10 @@ b'])]
         $request = new Request();
         $request->headers->set('Accept-Charset', 'ISO-8859-1,utf-8;q=0.7,*;q=0.7');
         $this->assertEquals(['ISO-8859-1', 'utf-8', '*'], $request->getCharsets());
+
+        $request = new Request();
+        $request->headers->set('Accept-Charset', 'utf-8, ISO-8859-1;q=0');
+        $this->assertEquals(['utf-8'], $request->getCharsets());
     }
 
     public function testGetEncodings()
@@ -1742,6 +1779,10 @@ b'])]
         $request = new Request();
         $request->headers->set('Accept-Encoding', 'gzip;q=0.4,deflate;q=0.9,compress;q=0.7');
         $this->assertEquals(['deflate', 'compress', 'gzip'], $request->getEncodings());
+
+        $request = new Request();
+        $request->headers->set('Accept-Encoding', 'gzip, identity;q=0');
+        $this->assertEquals(['gzip'], $request->getEncodings());
     }
 
     public function testGetAcceptableContentTypes()
@@ -1776,6 +1817,8 @@ b'])]
         yield 'Test irregular locale' => [['zh', 'cherokee'], 'zh, i-cherokee; q=0.6'];
         yield 'Test with variants, unicode extensions and private information' => [['pt_BR', 'hy_Latn_IT', 'zh_Hans_TW'], 'pt-BR-u-ca-gregory-nu-latn, hy-Latn-IT-arevela, zh-Hans-TW-fonapi-u-islamcal-x-AZE-derbend; q=0.6'];
         yield 'Test multiple regions' => [['en_US', 'en_CA', 'en_GB', 'en'], 'en-us, en-ca, en-gb, en'];
+        yield 'Test quality zero is not acceptable' => [['en'], 'fr;q=0, en'];
+        yield 'Test duplicates are removed' => [['en', 'fr'], 'EN, en, fr'];
     }
 
     public function testGetAcceptHeadersReturnString()
@@ -2906,6 +2949,49 @@ b'])]
         $this->assertSame('', $request->getBaseUrl());
     }
 
+    #[DataProvider('provideTrustedPrefixesThatAreNotPaths')]
+    public function testTrustedPrefixThatIsNotAPathIsIgnored(string $prefix)
+    {
+        Request::setTrustedProxies(['1.1.1.1'], Request::HEADER_X_FORWARDED_PREFIX);
+
+        $request = Request::create('http://example.com/method');
+        $request->server->set('REMOTE_ADDR', '1.1.1.1');
+        $request->headers->set('X-Forwarded-Prefix', $prefix);
+
+        $this->assertSame('', $request->getBaseUrl());
+        $this->assertSame('', $request->getBasePath());
+        $this->assertSame('/method', $request->getPathInfo());
+        $this->assertSame('http://example.com/method', $request->getUri());
+        $this->assertSame('http://example.com/other', $request->getUriForPath('/other'));
+    }
+
+    public static function provideTrustedPrefixesThatAreNotPaths(): iterable
+    {
+        yield ['prefix'];
+        yield ['.example.net'];
+        yield ['@example.net'];
+        yield [':8080'];
+        yield ['https://example.net'];
+        yield ['//example.net'];
+        yield ['\\example.net'];
+        yield ['/\\example.net'];
+        yield ["/\t/example.net"];
+        yield ['/prefix?a=b'];
+        yield ['/prefix#a'];
+    }
+
+    public function testTrustedPrefixThatIsAPath()
+    {
+        Request::setTrustedProxies(['1.1.1.1'], Request::HEADER_X_FORWARDED_PREFIX);
+
+        $request = Request::create('http://example.com/method');
+        $request->server->set('REMOTE_ADDR', '1.1.1.1');
+        $request->headers->set('X-Forwarded-Prefix', '/my%20prefix/@v1:2/');
+
+        $this->assertSame('/my%20prefix/@v1:2', $request->getBaseUrl());
+        $this->assertSame('http://example.com/my%20prefix/@v1:2/method', $request->getUri());
+    }
+
     public function testTrustedPort()
     {
         Request::setTrustedProxies(['1.1.1.1'], -1);
@@ -3064,6 +3150,13 @@ b'])]
                 ],
                 true,
             ],
+            [
+                [
+                    'HTTPS' => 'on',
+                    'HTTP_PREFER' => 'Safe',
+                ],
+                true,
+            ],
         ];
     }
 
@@ -3106,6 +3199,13 @@ b'])]
             ['http>://example.com', 'Invalid URI: Scheme is malformed.'],
             ['0http://example.com', 'Invalid URI: Scheme is malformed.'],
             [':path', 'Invalid URI: Path is malformed.'],
+            ['http:example.com/path', 'Invalid URI: Host is missing.'],
+            ['http:/example.com/path', 'Invalid URI: Host is missing.'],
+            ['HTTPS:/example.com/path', 'Invalid URI: Host is missing.'],
+            ['http:@example.com/path', 'Invalid URI: Host is missing.'],
+            ['Https:example.com/path', 'Invalid URI: Host is missing.'],
+            ['http:', 'Invalid URI: Host is missing.'],
+            ['http:?foo=bar', 'Invalid URI: Host is missing.'],
         ];
     }
 
@@ -3242,6 +3342,12 @@ b'])]
             'Text/HTML, Application/JSON',
             ['Text/HTML', 'Application/JSON'],
         ];
+
+        // Quality zero means not acceptable
+        yield 'quality zero excluded' => [
+            'text/html;q=0, application/json, text/plain;q=0.000',
+            ['application/json'],
+        ];
     }
 
     #[DataProvider('providePreferredFormatRfc9110')]
@@ -3325,7 +3431,13 @@ b'])]
             'html',
         ];
 
-        // Case sensitivity - media type case is preserved, must use lowercase for proper format matching
+        // Media types are case-insensitive
+        yield 'mixed case content type for format matching' => [
+            'TEXT/HTML, application/json;q=0.9',
+            'html',
+            null,
+        ];
+
         yield 'lowercase content type for format matching' => [
             'application/json',
             'json',
@@ -3388,6 +3500,13 @@ b'])]
         yield 'rss/atom feeds' => [
             'application/atom+xml;q=0.9, application/rss+xml;q=0.8',
             'atom',
+            'html',
+        ];
+
+        // Quality zero means not acceptable
+        yield 'json with quality zero returns default' => [
+            'application/json;q=0',
+            'html',
             'html',
         ];
     }

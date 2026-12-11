@@ -29,6 +29,18 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Contracts\Service\ResetInterface;
 use Symfony\Contracts\Service\ShutdownInterface;
 
+class AbstractKernelTestToStringGadget
+{
+    public static bool $fired = false;
+
+    public function __toString(): string
+    {
+        self::$fired = true;
+
+        return 'test';
+    }
+}
+
 class AbstractKernelTest extends TestCase
 {
     private string $varDir;
@@ -184,6 +196,25 @@ class AbstractKernelTest extends TestCase
 
         $this->assertSame('test', $unserialized->getEnvironment());
         $this->assertTrue($unserialized->isDebug());
+    }
+
+    public function testUnserializeRejectsStringableEnvironment()
+    {
+        $data = ['environment' => new AbstractKernelTestToStringGadget(), 'debug' => true];
+        $payload = \sprintf('O:%d:"%s":%d:{', \strlen(TestKernel::class), TestKernel::class, \count($data));
+        foreach ($data as $key => $value) {
+            $payload .= serialize($key).serialize($value);
+        }
+        $payload .= '}';
+        AbstractKernelTestToStringGadget::$fired = false;
+
+        try {
+            unserialize($payload);
+            $this->fail('Expected BadMethodCallException.');
+        } catch (\BadMethodCallException $e) {
+        }
+
+        $this->assertFalse(AbstractKernelTestToStringGadget::$fired, '__toString gadget must not fire during unserialize');
     }
 
     public function testBootSetsContainerOnBundles()
@@ -642,6 +673,25 @@ class AbstractKernelTest extends TestCase
         $kernel->boot();
 
         $this->assertTrue($kernel->getContainer()->getParameter('from_yaml'));
+    }
+
+    public function testAddingServicesYamlNextToServicesPhpInvalidatesTheContainer()
+    {
+        // a project of its own, as the freshness of a container is remembered for the whole process
+        $dir = $this->varDir.'/services_yaml';
+        @mkdir($dir.'/config', 0o777, true);
+        file_put_contents($dir.'/config/services.php', '<?php return static function ('.ContainerConfigurator::class.' $c) { $c->parameters()->set(\'from_php\', true); };');
+
+        $kernel = new TestKernel('test', true, $dir);
+        $kernel->boot();
+        $kernel->shutdown();
+
+        file_put_contents($dir.'/config/services.yaml', "parameters:\n    added_yaml: true\n");
+
+        $kernel = new TestKernel('test', true, $dir);
+        $kernel->boot();
+
+        $this->assertTrue($kernel->getContainer()->getParameter('added_yaml'));
     }
 
     public function testBundleExtensionIsRegistered()

@@ -160,6 +160,30 @@ class MessageCatalogueTest extends TestCase
         $this->assertEquals([$r, $r1], $catalogue->getResources());
     }
 
+    public function testAddCatalogueKeepsIcuPriorityAndMessageOrder()
+    {
+        $catalogue = new MessageCatalogue('en', [
+            'messages' => ['overlap' => 'old', 'existing' => 'existing'],
+            'messages+intl-icu' => ['oldIcu' => 'existing ICU', 'plain' => 'old ICU'],
+        ]);
+        $source = new MessageCatalogue('en', [
+            'messages' => ['plain' => 'new plain', 'overlap' => 'new plain overlap', 'last' => 'last'],
+            'messages+intl-icu' => ['overlap' => 'new ICU overlap', 'newIcu' => 'new ICU'],
+        ]);
+
+        $catalogue->addCatalogue($source);
+
+        $this->assertSame(['oldIcu' => 'existing ICU', 'overlap' => 'new ICU overlap', 'newIcu' => 'new ICU'], $catalogue->all('messages+intl-icu'));
+        $this->assertSame([
+            'oldIcu' => 'existing ICU',
+            'overlap' => 'new ICU overlap',
+            'newIcu' => 'new ICU',
+            'existing' => 'existing',
+            'plain' => 'new plain',
+            'last' => 'last',
+        ], $catalogue->all('messages'));
+    }
+
     public function testAddFallbackCatalogue()
     {
         $r = $this->createStub(ResourceInterface::class);

@@ -41,6 +41,8 @@ class ScreenBufferTest extends TestCase
         yield 'scroll up multiple' => [20, 3, "A\nB\nC\nD\nE\nF", "D\nE\nF"];
         yield 'wide character plain text' => [40, 10, '你好世界', '你好世界'];
         yield 'wide character multiline' => [40, 10, "你好\n世界", "你好\n世界"];
+        yield 'combining mark after ASCII' => [40, 10, "Cafe\u{0301} au lait", "Cafe\u{0301} au lait"];
+        yield 'keycap sequence' => [40, 10, "1\u{FE0F}\u{20E3} first", "1\u{FE0F}\u{20E3} first"];
     }
 
     public function testCursorMovement()

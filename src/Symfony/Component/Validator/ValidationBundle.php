@@ -128,7 +128,7 @@ class ValidationBundle extends AbstractBundle
                                     continue;
                                 }
 
-                                if (isset($v['namespace'])) {
+                                if (isset($v['namespace']) || (null === $v && \is_string($k))) {
                                     $values[$k]['services'] = [];
                                     continue;
                                 }
@@ -148,6 +148,7 @@ class ValidationBundle extends AbstractBundle
                         })
                     ->end()
                     ->arrayPrototype()
+                        ->acceptAndWrap(['array'], 'services')
                         ->children()
                             ->arrayNode('services', 'service')
                                 ->prototype('scalar')->end()

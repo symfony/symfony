@@ -11,6 +11,7 @@
 
 namespace Symfony\Bundle\FrameworkBundle\EventListener;
 
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\Console\Debug\CliRequest;
 use Symfony\Component\Console\Event\ConsoleCommandEvent;
@@ -32,13 +33,12 @@ use Symfony\Component\Stopwatch\Stopwatch;
  */
 final class ConsoleProfilerListener implements EventSubscriberInterface
 {
-    private ?\Throwable $error = null;
+    /** @var \WeakMap<Command, \Throwable> */
+    private \WeakMap $errors;
     /** @var \SplObjectStorage<Request, Profile> */
     private \SplObjectStorage $profiles;
     /** @var \SplObjectStorage<Request, ?Request> */
     private \SplObjectStorage $parents;
-
-    private bool $disabled = false;
 
     public function __construct(
         private readonly Profiler $profiler,
@@ -47,6 +47,7 @@ final class ConsoleProfilerListener implements EventSubscriberInterface
         private readonly bool $cliMode,
         private readonly ?UrlGeneratorInterface $urlGenerator = null,
     ) {
+        $this->errors = new \WeakMap();
         $this->profiles = new \SplObjectStorage();
         $this->parents = new \SplObjectStorage();
     }
@@ -68,8 +69,6 @@ final class ConsoleProfilerListener implements EventSubscriberInterface
 
         $input = $event->getInput();
         if (!$input->hasOption('profile') || !$input->getOption('profile')) {
-            $this->disabled = true;
-
             return;
         }
 
@@ -85,27 +84,33 @@ final class ConsoleProfilerListener implements EventSubscriberInterface
 
     public function catch(ConsoleErrorEvent $event): void
     {
-        if (!$this->cliMode) {
+        if (!$this->cliMode || !$command = $event->getCommand()) {
             return;
         }
 
-        $this->error = $event->getError();
+        $this->errors[$command] = $event->getError();
     }
 
     public function profile(ConsoleTerminateEvent $event): void
     {
-        $error = $this->error;
-        $this->error = null;
+        $error = null;
+        if ($command = $event->getCommand()) {
+            $error = $this->errors[$command] ?? null;
+            unset($this->errors[$command]);
+        }
 
-        if (!$this->cliMode || $this->disabled) {
-            $this->disabled = false;
+        if (!$this->cliMode) {
+            return;
+        }
 
+        $input = $event->getInput();
+        if (!$input->hasOption('profile') || !$input->getOption('profile')) {
             return;
         }
 
         $request = $this->requestStack->getCurrentRequest();
 
-        if (!$request instanceof CliRequest || $request->command !== $event->getCommand()) {
+        if (!$request instanceof CliRequest || $request->command !== $command) {
             return;
         }
 

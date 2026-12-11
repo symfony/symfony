@@ -1,0 +1,7 @@
+msgid "foo"
+msgstr "bar"
+msgstr[1] "bars"
+
+msgid "baz"
+msgstr "qux"
+msgstr[2] ""

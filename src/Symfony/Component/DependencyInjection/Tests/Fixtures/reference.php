@@ -136,7 +136,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     unknown_alias?: mixed,
  * }
  * @psalm-type AppConfig = bool|Param
- * @psalm-type PrototypedConfigConfig = array<string, array{ // Default: []
+ * @psalm-type PrototypedConfigConfig = array<%Sarray{ // Default: []
  * %w    value?: scalar|Param|null,
  * %w}>
  * @psalm-type ConfigType = array{
@@ -144,26 +144,26 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     parameters?: ParametersConfig,
  *     services?: ServicesConfig,
  *     test?: TestConfig,
- *     app?: AppConfig,
- *     prototyped_config?: PrototypedConfigConfig,
- *     "when@dev"?: array{
+ *%A   app?: AppConfig,
+ *%A   prototyped_config?: PrototypedConfigConfig,
+ *%A   "when@dev"?: array{
  *         imports?: ImportsConfig,
  *         parameters?: ParametersConfig,
  *         services?: ServicesConfig,
  *         test?: TestConfig,
- *     },
+ *%A   },
  *     "when@prod"?: array{
  *         imports?: ImportsConfig,
  *         parameters?: ParametersConfig,
  *         services?: ServicesConfig,
  *         test?: TestConfig,
- *     },
+ *%A   },
  *     "when@test"?: array{
  *         imports?: ImportsConfig,
  *         parameters?: ParametersConfig,
  *         services?: ServicesConfig,
  *         test?: TestConfig,
- *     },
+ *%A   },
  *     ...<string, ExtensionType|array{ // extra keys must follow the when@%%env%% pattern or match an extension alias
  *         imports?: ImportsConfig,
  *         parameters?: ParametersConfig,
@@ -213,7 +213,7 @@ namespace Symfony\Component\Routing\Loader\Configurator;
  *     redirect_to_route?: string,
  *     redirect_to?: string,
  *     methods?: string|list<string>,
- *     requirements?: array<string,string>,
+ *     requirements?: array<string,%s>,
  *     defaults?: array<string,mixed>,
  *     options?: array<string,mixed>,
  *     host?: string|array<string,string>,
@@ -234,7 +234,7 @@ namespace Symfony\Component\Routing\Loader\Configurator;
  *     trailing_slash_on_root?: bool,
  *     controller?: string,
  *     methods?: string|list<string>,
- *     requirements?: array<string,string>,
+ *     requirements?: array<string,%s>,
  *     defaults?: array<string,mixed>,
  *     options?: array<string,mixed>,
  *     host?: string|array<string,string>,

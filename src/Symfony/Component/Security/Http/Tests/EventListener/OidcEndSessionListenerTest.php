@@ -21,6 +21,8 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
+use Symfony\Component\Security\Core\User\InMemoryUser;
+use Symfony\Component\Security\Http\Authenticator\Token\PostAuthenticationToken;
 use Symfony\Component\Security\Http\Event\LogoutEvent;
 use Symfony\Component\Security\Http\EventListener\ClearSiteDataLogoutListener;
 use Symfony\Component\Security\Http\EventListener\DefaultLogoutListener;
@@ -153,6 +155,36 @@ class OidcEndSessionListenerTest extends TestCase
         $listener->onLogout($event);
 
         $this->assertSame($custom, $event->getResponse());
+    }
+
+    public function testOnLogoutIgnoresTheTokenOfAnotherFirewall()
+    {
+        $listener = new OidcEndSessionListener($this->createNeverQueriedDiscovery(), new HttpUtils(), '/', null, 'admin');
+
+        $token = new PostAuthenticationToken(new InMemoryUser('john', null), 'main', ['ROLE_USER']);
+        $token->setAttribute('oidc_id_token', 'my-id-token');
+
+        $event = new LogoutEvent(Request::create('/logout'), $token);
+        $listener->onLogout($event);
+
+        $this->assertNull($event->getResponse());
+    }
+
+    public function testOnLogoutRedirectsWithTheTokenOfItsFirewall()
+    {
+        $discovery = $this->createDiscovery([
+            'end_session_endpoint' => 'https://provider.example.com/logout',
+        ]);
+        $listener = new OidcEndSessionListener($discovery, new HttpUtils(), '/', null, 'main');
+
+        $token = new PostAuthenticationToken(new InMemoryUser('john', null), 'main', ['ROLE_USER']);
+        $token->setAttribute('oidc_id_token', 'my-id-token');
+
+        $event = new LogoutEvent(Request::create('/logout'), $token);
+        $listener->onLogout($event);
+
+        $this->assertInstanceOf(RedirectResponse::class, $event->getResponse());
+        $this->assertStringContainsString('id_token_hint=my-id-token', $event->getResponse()->getTargetUrl());
     }
 
     public function testOnLogoutReplacesTheDefaultLogoutResponse()

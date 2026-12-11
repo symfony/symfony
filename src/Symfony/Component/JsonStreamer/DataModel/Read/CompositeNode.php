@@ -18,7 +18,7 @@ use Symfony\Component\TypeInfo\Type\UnionType;
 /**
  * Represents a "OR" node composition in the data model graph representation.
  *
- * Composing nodes are sorted by their precision (descending).
+ * Composing nodes are sorted by their precision (descending), then lists go before the other collections, as these accept lists too.
  *
  * @author Mathias Arlaud <mathias.arlaud@gmail.com>
  *
@@ -53,7 +53,7 @@ final class CompositeNode implements DataModelNodeInterface
             }
         }
 
-        usort($nodes, static fn (CollectionNode|ObjectNode|BackedEnumNode|ScalarNode $a, CollectionNode|ObjectNode|BackedEnumNode|ScalarNode $b): int => self::NODE_PRECISION[$b::class] <=> self::NODE_PRECISION[$a::class]);
+        usort($nodes, static fn (CollectionNode|ObjectNode|BackedEnumNode|ScalarNode $a, CollectionNode|ObjectNode|BackedEnumNode|ScalarNode $b): int => [self::NODE_PRECISION[$b::class], $b instanceof CollectionNode && $b->getType()->isList()] <=> [self::NODE_PRECISION[$a::class], $a instanceof CollectionNode && $a->getType()->isList()]);
         $this->nodes = $nodes;
     }
 

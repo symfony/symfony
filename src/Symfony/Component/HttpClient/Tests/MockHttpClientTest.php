@@ -283,6 +283,13 @@ class MockHttpClientTest extends HttpClientTestCase
         $mockHttpClient->request('GET', '/foo', ['base_uri' => null]);
     }
 
+    public function testWithOptionsKeepsAllValuesOfHeaders()
+    {
+        $client = (new MockHttpClient())->withOptions(['headers' => ['X-Foo' => ['a', 'b']]])->withOptions(['headers' => ['X-Bar' => 'c']]);
+
+        $this->assertSame(['X-Bar: c', 'X-Foo: a', 'X-Foo: b', 'Accept: */*'], $client->request('GET', 'https://example.com/')->getRequestOptions()['headers']);
+    }
+
     public function testExceptionDirectlyInBody()
     {
         $mockHttpClient = new MockHttpClient([
@@ -534,6 +541,11 @@ class MockHttpClientTest extends HttpClientTestCase
     }
 
     public function testHttp2PushVulcain()
+    {
+        $this->markTestSkipped('MockHttpClient doesn\'t support HTTP/2 PUSH.');
+    }
+
+    public function testHttp2PushVulcainWithOtherTlsOptions()
     {
         $this->markTestSkipped('MockHttpClient doesn\'t support HTTP/2 PUSH.');
     }

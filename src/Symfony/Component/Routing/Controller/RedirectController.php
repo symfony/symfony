@@ -115,7 +115,9 @@ class RedirectController
             $statusCode = $permanent ? 301 : 302;
         }
 
-        $scheme ??= $request->getScheme();
+        if (!\in_array($scheme = strtolower($scheme ?? ''), ['http', 'https'], true)) {
+            $scheme = $request->getScheme();
+        }
 
         if (str_starts_with($path, '//')) {
             $path = $scheme.':'.$path;

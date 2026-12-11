@@ -15,6 +15,8 @@ use Jose\Component\Core\JWK;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\Security\Factory\AuthenticatorFactoryInterface;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\Security\Factory\FirewallListenerFactoryInterface;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\Security\UserProvider\UserProviderFactoryInterface;
@@ -30,7 +32,9 @@ use Symfony\Component\Config\Definition\Builder\NodeDefinition;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
 use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
+use Symfony\Component\DependencyInjection\Compiler\AutowirePass;
 use Symfony\Component\DependencyInjection\Compiler\DecoratorServicePass;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\Compiler\ResolveChildDefinitionsPass;
 use Symfony\Component\DependencyInjection\Compiler\ResolveReferencesToAliasesPass;
 use Symfony\Component\DependencyInjection\Compiler\ValidateEnvPlaceholdersPass;
@@ -45,6 +49,7 @@ use Symfony\Component\HttpFoundation\RateLimiter\RequestRateLimiterInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestMatcher\PathRequestMatcher;
 use Symfony\Component\HttpFoundation\RequestMatcherInterface;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -60,6 +65,7 @@ use Symfony\Component\Security\Core\Authorization\Voter\ExpressionVoter;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\User\InMemoryUser;
 use Symfony\Component\Security\Core\User\InMemoryUserChecker;
+use Symfony\Component\Security\Core\User\InMemoryUserProvider;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserCheckerInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
@@ -74,6 +80,8 @@ use Symfony\Component\Security\Http\Authenticator\Passport\Passport;
 use Symfony\Component\Security\Http\EntryPoint\FallbackAuthenticationEntryPointInterface;
 use Symfony\Component\Security\Http\EntryPoint\RedirectAuthenticationEntryPoint;
 use Symfony\Component\Security\Http\Event\CheckRefreshedUserEvent;
+use Symfony\Component\Security\Http\Event\LogoutEvent;
+use Symfony\Component\Security\Http\Event\TokenDeauthenticatedEvent;
 use Symfony\Component\Security\Http\EventListener\UserNotFoundPasswordCheckListener;
 use Symfony\Component\Security\Http\Firewall;
 use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\ClientSecretBasic;
@@ -84,6 +92,8 @@ use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\PrivateKeyJwt;
 use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\SelfSignedTlsClientAuth;
 use Symfony\Component\Security\Http\OAuth2\ClientAuthentication\TlsClientAuth;
 use Symfony\Component\Security\Http\Oidc\OidcDiscovery;
+use Symfony\Component\Security\Http\RememberMe\AbstractRememberMeHandler;
+use Symfony\Component\Security\Http\RememberMe\RememberMeDetails;
 
 class SecurityExtensionTest extends TestCase
 {
@@ -1121,6 +1131,29 @@ class SecurityExtensionTest extends TestCase
         $this->assertTrue($matcher->matches(Request::create('/upload', 'POST')));
     }
 
+    public function testFirewallRestrictedToMethodsOnly()
+    {
+        $container = $this->getRawContainer();
+        $container->loadFromExtension('security', [
+            'providers' => [
+                'default' => ['id' => 'foo'],
+            ],
+            'firewalls' => [
+                'preflight' => ['methods' => ['OPTIONS'], 'security' => false],
+                'main' => ['http_basic' => []],
+            ],
+        ]);
+        $container->compile();
+
+        $map = $container->getDefinition('security.firewall.map')->getArgument(1)->getValues();
+        $this->assertNull($map['security.firewall.map.context.main']);
+
+        $matcher = $this->createRequestMatcher($container, $map['security.firewall.map.context.preflight']);
+        $this->assertTrue($matcher->matches(Request::create('/api', 'OPTIONS')));
+        $this->assertFalse($matcher->matches(Request::create('/api', 'GET')));
+        $this->assertFalse($matcher->matches(Request::create('/api', 'POST')));
+    }
+
     private function createRequestMatcher(ContainerBuilder $container, $reference): RequestMatcherInterface
     {
         $definition = $container->getDefinition((string) $reference);
@@ -1210,6 +1243,32 @@ class SecurityExtensionTest extends TestCase
         $this->assertTrue(true, 'Ip addresses is successfully consumed: '.(\is_string($ips) ? $ips : json_encode($ips)));
     }
 
+    public function testRememberMeCookieIsClearedByTheFirewallsOfItsContext()
+    {
+        $container = $this->getRawContainer();
+
+        $container->loadFromExtension('security', [
+            'providers' => [
+                'default' => ['id' => 'foo'],
+            ],
+            'firewalls' => [
+                'admin' => ['pattern' => '^/admin', 'context' => 'shared', 'http_basic' => [], 'logout' => ['path' => '/admin/logout']],
+                'api' => ['pattern' => '^/api', 'context' => 'shared', 'stateless' => true, 'http_basic' => []],
+                'public' => ['pattern' => '^/public', 'context' => 'shared', 'security' => false],
+                'other' => ['pattern' => '^/other', 'form_login' => ['check_path' => '/other/login_check'], 'remember_me' => ['secret' => 'very']],
+                'main' => ['context' => 'shared', 'form_login' => [], 'remember_me' => ['secret' => 'very']],
+            ],
+        ]);
+
+        $container->compile();
+
+        $this->assertSame([
+            ['dispatcher' => 'security.event_dispatcher.admin', 'event' => LogoutEvent::class, 'method' => 'clearCookie'],
+            ['dispatcher' => 'security.event_dispatcher.admin', 'event' => TokenDeauthenticatedEvent::class, 'method' => 'clearCookie'],
+        ], $container->getDefinition('security.listener.remember_me.main')->getTag('kernel.event_listener'));
+        $this->assertSame([], $container->getDefinition('security.listener.remember_me.other')->getTag('kernel.event_listener'));
+    }
+
     public function testCustomRememberMeHandler()
     {
         $container = $this->getRawContainer();
@@ -1228,6 +1287,96 @@ class SecurityExtensionTest extends TestCase
         $handler = $container->getDefinition('security.authenticator.remember_me_handler.default');
         $this->assertEquals(\stdClass::class, $handler->getClass());
         $this->assertEquals([['firewall' => 'default']], $handler->getTag('security.remember_me_handler'));
+    }
+
+    public function testCustomRememberMeHandlerGetsTheOptionsOfTheFirewall()
+    {
+        $container = $this->getRawContainer();
+
+        $container->register('custom_remember_me', TestRememberMeHandler::class)
+            ->setArguments([new Reference('user_provider'), new Reference('request_stack')]);
+        $container->loadFromExtension('security', [
+            'firewalls' => [
+                'default' => [
+                    'remember_me' => [
+                        'secret' => 'very',
+                        'service' => 'custom_remember_me',
+                        'name' => 'MYCOOKIE',
+                        'lifetime' => 3600,
+                        'secure' => true,
+                        'samesite' => 'strict',
+                    ],
+                ],
+            ],
+        ]);
+
+        $container->compile();
+
+        $options = $container->getDefinition('security.authenticator.remember_me_handler.default')->getArgument(2);
+        $this->assertSame('MYCOOKIE', $options['name']);
+        $this->assertSame(3600, $options['lifetime']);
+        $this->assertTrue($options['secure']);
+        $this->assertSame('strict', $options['samesite']);
+        $this->assertSame([], $container->getDefinition('custom_remember_me')->getArguments()[2] ?? []);
+    }
+
+    public function testCustomRememberMeHandlerKeepsItsOwnOptions()
+    {
+        $container = $this->getRawContainer();
+
+        $container->register('custom_remember_me', TestRememberMeHandler::class)
+            ->setArguments([new Reference('user_provider'), new Reference('request_stack')])
+            ->setArgument('$options', ['lifetime' => 60]);
+        $container->loadFromExtension('security', [
+            'firewalls' => [
+                'default' => [
+                    'remember_me' => [
+                        'secret' => 'very',
+                        'service' => 'custom_remember_me',
+                        'lifetime' => 3600,
+                        'secure' => true,
+                    ],
+                ],
+            ],
+        ]);
+
+        $container->compile();
+
+        $options = $container->getDefinition('security.authenticator.remember_me_handler.default')->getArgument('$options');
+        $this->assertSame(60, $options['lifetime']);
+        $this->assertTrue($options['secure']);
+    }
+
+    public function testAutowiredCustomRememberMeHandlerKeepsTheDefaultValueOfItsOptions()
+    {
+        $container = $this->getRawContainer();
+        $container->addCompilerPass(new AutowirePass(), PassConfig::TYPE_OPTIMIZE, 1);
+
+        $container->register('test.user_provider', InMemoryUserProvider::class);
+        $container->setAlias(UserProviderInterface::class, 'test.user_provider');
+        $container->register('request_stack', RequestStack::class);
+        $container->setAlias(RequestStack::class, 'request_stack');
+        $container->register('logger', NullLogger::class);
+        $container->setAlias(LoggerInterface::class, 'logger');
+        $container->register('custom_remember_me', TestRememberMeHandlerWithDefaultOptions::class)->setAutowired(true);
+        $container->setAlias('test.remember_me_handler', 'security.authenticator.remember_me_handler.default')->setPublic(true);
+        $container->loadFromExtension('security', [
+            'firewalls' => [
+                'default' => [
+                    'remember_me' => [
+                        'secret' => 'very',
+                        'service' => 'custom_remember_me',
+                        'secure' => true,
+                    ],
+                ],
+            ],
+        ]);
+
+        $container->compile();
+
+        $options = $container->get('test.remember_me_handler')->getOptions();
+        $this->assertSame(60, $options['lifetime']);
+        $this->assertTrue($options['secure']);
     }
 
     public function testSecretRememberMeHasher()
@@ -3169,6 +3318,30 @@ class TestFallbackEntryPointAuthenticator extends TestAuthenticator implements F
     public function start(Request $request, ?AuthenticationException $authException = null): Response
     {
         return new Response('', 401);
+    }
+}
+
+class TestRememberMeHandler extends AbstractRememberMeHandler
+{
+    public function createRememberMeCookie(UserInterface $user): void
+    {
+    }
+
+    protected function processRememberMe(RememberMeDetails $rememberMeDetails, UserInterface $user): void
+    {
+    }
+
+    public function getOptions(): array
+    {
+        return $this->options;
+    }
+}
+
+class TestRememberMeHandlerWithDefaultOptions extends TestRememberMeHandler
+{
+    public function __construct(UserProviderInterface $userProvider, RequestStack $requestStack, array $options = ['lifetime' => 60], ?LoggerInterface $logger = null)
+    {
+        parent::__construct($userProvider, $requestStack, $options, $logger);
     }
 }
 

@@ -93,6 +93,16 @@ class Connection
         }
 
         $options += self::DEFAULT_OPTIONS;
+
+        if ($options['serializer']) {
+            trigger_deprecation('symfony/redis-messenger', '8.3', 'Setting the "serializer" option of the Redis Messenger transport to another value than 0 (\Redis::SERIALIZER_NONE) is deprecated and will throw in 9.0.');
+        }
+
+        // the receiver reads the entries added with \Redis::SERIALIZER_PHP without it
+        if (1 === $options['serializer']) {
+            $options['serializer'] = 0;
+        }
+
         $host = $options['host'];
         $port = $options['port'];
         $auth = $options['auth'];
@@ -328,15 +338,20 @@ class Connection
                     throw new InvalidArgumentException('Invalid Redis DSN: query parameter "host" must be an array.');
                 }
                 foreach ($hosts as $host => $parameters) {
+                    if (\is_int($host)) {
+                        throw new InvalidArgumentException('Invalid Redis DSN: query parameter "host" must list hosts as keys, like "host[hostname:port]".');
+                    }
                     if (\is_string($parameters)) {
                         parse_str($parameters, $parameters);
                     }
                     if (false === $i = strrpos($host, ':')) {
                         $hosts[$host] = ['scheme' => $tcpScheme, 'host' => $host, 'port' => 6379] + $parameters;
-                    } elseif ($port = (int) substr($host, 1 + $i)) {
+                    } elseif (str_starts_with($host, '/') && !(int) substr($host, 1 + $i)) {
+                        $hosts[$host] = ['scheme' => 'unix', 'host' => substr($host, 0, $i)] + $parameters;
+                    } elseif ($i && preg_match('/^\d++$/D', $port = substr($host, 1 + $i)) && $port = (int) $port) {
                         $hosts[$host] = ['scheme' => $tcpScheme, 'host' => substr($host, 0, $i), 'port' => $port] + $parameters;
                     } else {
-                        $hosts[$host] = ['scheme' => 'unix', 'host' => substr($host, 0, $i)] + $parameters;
+                        throw new InvalidArgumentException(\sprintf('Invalid Redis DSN: query parameter "host[%s]" must be like "host[hostname:port]" or "host[/path/to/socket:]".', $host));
                     }
                 }
                 $params['host'] = array_values($hosts);

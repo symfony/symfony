@@ -61,6 +61,10 @@ class LessThanOrEqualValidatorTest extends AbstractComparisonValidatorTestCase
             [new ComparisonTest_Class(5), new ComparisonTest_Class(5)],
             ['a', 'a'],
             ['a', 'z'],
+            [10, '15'],
+            [[1], [1]],
+            [false, false],
+            ['5', new ComparisonTest_Class(5)],
             [null, 1],
         ];
     }
@@ -82,6 +86,19 @@ class LessThanOrEqualValidatorTest extends AbstractComparisonValidatorTestCase
             [new \DateTime('2010-01-01 UTC'), self::normalizeIcuSpaces("Jan 1, 2010, 12:00\u{202F}AM"), '2000-01-01 UTC', self::normalizeIcuSpaces("Jan 1, 2000, 12:00\u{202F}AM"), 'DateTime'],
             [new ComparisonTest_Class(5), '5', new ComparisonTest_Class(4), '4', __NAMESPACE__.'\ComparisonTest_Class'],
             ['c', '"c"', 'b', '"b"', 'string'],
+            [99999, '99999', 'abc', '"abc"', 'string'],
+            [new \DateTime('2000-01-01'), self::normalizeIcuSpaces("Jan 1, 2000, 12:00\u{202F}AM"), 5, '5', 'int'],
+            [0, '0', new \DateTime('2000-01-01'), self::normalizeIcuSpaces("Jan 1, 2000, 12:00\u{202F}AM"), 'DateTime'],
+            [false, 'false', -10, '-10', 'int'],
+            [true, 'true', 10, '10', 'int'],
+            [true, 'true', '10', '"10"', 'string'],
+            [new \stdClass(), 'object', 5, '5', 'int'],
+            [5, '5', [1], 'array', 'array'],
+            ['5', '"5"', [1], 'array', 'array'],
+            [0, '0', true, 'true', 'bool'],
+            ['0', '"0"', new \stdClass(), 'object', 'stdClass'],
+            ['5', '"5"', 'abc', '"abc"', 'string'],
+            ['', '""', '5', '"5"', 'string'],
         ];
     }
 

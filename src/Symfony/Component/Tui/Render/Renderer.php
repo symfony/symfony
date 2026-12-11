@@ -109,6 +109,14 @@ final class Renderer implements WidgetRendererInterface
     }
 
     /**
+     * Forget the position of a widget and of its descendants, as they left the widget tree.
+     */
+    public function removeWidgetRect(AbstractWidget $widget): void
+    {
+        $this->positionTracker->removeWidgetRect($widget);
+    }
+
+    /**
      * Render the widget tree starting from root.
      */
     public function renderFrame(ContainerWidget $root, int $columns, int $rows): LineBufferInterface
@@ -249,10 +257,14 @@ final class Renderer implements WidgetRendererInterface
      */
     private function renderContainer(ContainerWidget $widget, RenderContext $context, Style $resolvedStyle): LineBufferInterface
     {
-        $children = array_values(array_filter(
-            $widget->all(),
-            fn (AbstractWidget $child) => !$this->resolveStyle($child)->getHidden(),
-        ));
+        $children = [];
+        foreach ($widget->all() as $child) {
+            if (!$this->resolveStyle($child)->getHidden()) {
+                $children[] = $child;
+            } elseif ($this->positionTracker->isActive()) {
+                $this->positionTracker->removeWidgetRect($child);
+            }
+        }
 
         $columns = $context->getColumns();
         $rows = $context->getRows();

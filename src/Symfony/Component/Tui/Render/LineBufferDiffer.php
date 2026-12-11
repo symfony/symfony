@@ -74,6 +74,18 @@ final class LineBufferDiffer
             return $matched;
         }
 
+        if ($current instanceof ArrayLineBuffer && $previous instanceof ArrayLineBuffer) {
+            $currentLines = $current->toArray();
+            $previousLines = $previous->toArray();
+            for ($i = 0; $i < $limit; ++$i) {
+                if ($currentLines[$i] !== $previousLines[$i]) {
+                    return $i;
+                }
+            }
+
+            return $limit;
+        }
+
         for ($i = 0; $i < $limit; ++$i) {
             if ($current->getLine($i) !== $previous->getLine($i)) {
                 return $i;
@@ -116,6 +128,18 @@ final class LineBufferDiffer
 
         $currentCount = \count($current);
         $previousCount = \count($previous);
+        if ($current instanceof ArrayLineBuffer && $previous instanceof ArrayLineBuffer) {
+            $currentLines = $current->toArray();
+            $previousLines = $previous->toArray();
+            for ($i = 1; $i <= $limit; ++$i) {
+                if ($currentLines[$currentCount - $i] !== $previousLines[$previousCount - $i]) {
+                    return $i - 1;
+                }
+            }
+
+            return $limit;
+        }
+
         for ($i = 1; $i <= $limit; ++$i) {
             if ($current->getLine($currentCount - $i) !== $previous->getLine($previousCount - $i)) {
                 return $i - 1;

@@ -12,6 +12,7 @@
 namespace Symfony\Component\RateLimiter\Policy;
 
 use Symfony\Component\Lock\LockInterface;
+use Symfony\Component\RateLimiter\Exception\InvalidIntervalException;
 use Symfony\Component\RateLimiter\Exception\MaxWaitDurationExceededException;
 use Symfony\Component\RateLimiter\LimiterInterface;
 use Symfony\Component\RateLimiter\RateLimit;
@@ -51,9 +52,20 @@ final class SlidingWindowLimiter implements LimiterInterface
         $this->lock = $lock;
         $this->id = $id;
         $this->interval = TimeUtil::dateIntervalToSeconds($interval);
+        if ($this->interval < 1) {
+            throw new InvalidIntervalException(\sprintf('The interval must be positive integer, "%d" given.', $this->interval));
+        }
     }
 
     public function reserve(int $tokens = 1, ?float $maxTime = null): Reservation
+    {
+        return $this->reserveTokens($tokens, $maxTime, false);
+    }
+
+    /**
+     * @return ($consume is true ? Reservation|RateLimit : Reservation)
+     */
+    private function reserveTokens(int $tokens, ?float $maxTime, bool $consume): Reservation|RateLimit
     {
         if ($tokens > $this->limit) {
             throw new \InvalidArgumentException(\sprintf('Cannot reserve more tokens (%d) than the size of the rate limiter (%d).', $tokens, $this->limit));
@@ -98,7 +110,12 @@ final class SlidingWindowLimiter implements LimiterInterface
                 // the tokens are not available yet, even when the computed wait is 0 at the end of a window
                 if (null !== $maxTime && (0.0 === $maxTime || $waitDuration > $maxTime)) {
                     // process needs to wait longer than set interval
-                    throw new MaxWaitDurationExceededException(\sprintf('The rate limiter wait time ("%d" seconds) is longer than the provided maximum time ("%d" seconds).', $waitDuration, $maxTime), new RateLimit($this->getAvailableTokens($window->getHitCount()), \DateTimeImmutable::createFromTimestamp(ceil($now + $waitDuration)), false, $this->limit, $this->resetAt($window, $now)));
+                    $rateLimit = new RateLimit($this->getAvailableTokens($window->getHitCount()), \DateTimeImmutable::createFromTimestamp(ceil($now + $waitDuration)), false, $this->limit, $this->resetAt($window, $now));
+                    if ($consume) {
+                        return $rateLimit;
+                    }
+
+                    throw new MaxWaitDurationExceededException(\sprintf('The rate limiter wait time ("%d" seconds) is longer than the provided maximum time ("%d" seconds).', $waitDuration, $maxTime), $rateLimit);
                 }
 
                 $window->add($tokens);
@@ -118,11 +135,9 @@ final class SlidingWindowLimiter implements LimiterInterface
 
     public function consume(int $tokens = 1): RateLimit
     {
-        try {
-            return $this->reserve($tokens, 0)->getRateLimit();
-        } catch (MaxWaitDurationExceededException $e) {
-            return $e->getRateLimit();
-        }
+        $result = $this->reserveTokens($tokens, 0, true);
+
+        return $result instanceof RateLimit ? $result : $result->getRateLimit();
     }
 
     private function getAvailableTokens(int $hitCount): int

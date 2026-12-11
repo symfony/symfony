@@ -318,6 +318,30 @@ class ArrayNodeDefinitionTest extends TestCase
         $this->assertNull($tree->getDefaultValue());
     }
 
+    #[DataProvider('provideNullDefaultConfigs')]
+    public function testPrototypedArrayWithNullDefaultAcceptsNull(array $configs, ?array $expected)
+    {
+        $node = new ArrayNodeDefinition('root');
+        $node
+            ->children()
+                ->arrayNode('list')
+                    ->defaultNull()
+                    ->stringPrototype()->end()
+                ->end()
+            ->end()
+        ;
+
+        $this->assertSame(['list' => $expected], (new Processor())->process($node->getNode(), $configs));
+    }
+
+    public static function provideNullDefaultConfigs(): iterable
+    {
+        yield 'unset' => [[[]], null];
+        yield 'null' => [[['list' => null]], null];
+        yield 'list then null' => [[['list' => ['a']], ['list' => null]], null];
+        yield 'null then list' => [[['list' => null], ['list' => ['a']]], ['a']];
+    }
+
     public function testPrototypedArrayRejectsNonArrayDefaultValue()
     {
         $node = new ArrayNodeDefinition('root');
@@ -329,6 +353,18 @@ class ArrayNodeDefinitionTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('the default value of an array node has to be an array or null');
         $node->getNode();
+    }
+
+    public function testTreatNullLikeIsNotOverriddenByTheDefault()
+    {
+        $this->assertSame(['bar'], (new ArrayNodeDefinition('root'))->treatNullLike(['bar'])->defaultValue(['baz'])->scalarPrototype()->end()->getNode()->normalize(null));
+        $this->assertSame(['bar'], (new ArrayNodeDefinition('root'))->treatNullLike(['bar'])->defaultNull()->scalarPrototype()->end()->getNode()->normalize(null));
+        $this->assertSame(['bar'], (new ArrayNodeDefinition('root'))->defaultNull()->treatNullLike(['bar'])->scalarPrototype()->end()->getNode()->normalize(null));
+    }
+
+    public function testNullIsNormalizedToAnEmptyArrayWhenTheDefaultIsChangedFromNull()
+    {
+        $this->assertSame([], (new ArrayNodeDefinition('root'))->defaultNull()->defaultValue(['baz'])->scalarPrototype()->end()->getNode()->normalize(null));
     }
 
     public function testPrototypeEnum()

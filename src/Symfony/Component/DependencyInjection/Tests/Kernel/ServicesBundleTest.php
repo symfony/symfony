@@ -57,6 +57,18 @@ class ServicesBundleTest extends TestCase
         $this->assertFileExists($this->projectDir.'/config/schema.json');
     }
 
+    public function testConfigReferenceAndSchemaAreDumpedWhenTheProjectDirContainsPercentSigns()
+    {
+        new Filesystem()->rename($this->projectDir, $projectDir = $this->projectDir.'_%2Fpercent%2F', true);
+        $this->projectDir = $projectDir;
+
+        $kernel = new ServicesBundleTestKernel('test', true, $projectDir);
+        $kernel->boot();
+
+        $this->assertFileExists($projectDir.'/config/reference.php');
+        $this->assertFileExists($projectDir.'/config/schema.json');
+    }
+
     public function testConfigReferenceAndSchemaAreNotDumpedWithoutDebug()
     {
         $kernel = new ServicesBundleTestKernel('test', false, $this->projectDir);

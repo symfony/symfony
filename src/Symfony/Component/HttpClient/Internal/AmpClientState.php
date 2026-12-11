@@ -93,8 +93,11 @@ final class AmpClientState extends ClientState
         }
 
         $request->addEventListener(new AmpListener($info, $options['peer_fingerprint']['pin-sha256'] ?? [], $onProgress, $handle, $options['max_connect_duration'], $canceller));
-        $origin = $request->getUri()->getScheme().'://'.$request->getUri()->getAuthority();
-        $request->setPushHandler(fn ($request, $response) => $this->handlePush($request, $response, $options, $origin));
+
+        if (0 < $this->maxPendingPushes) {
+            $origin = $request->getUri()->getScheme().'://'.$request->getUri()->getAuthority();
+            $request->setPushHandler(fn ($request, $response) => $this->handlePush($request, $response, $options, $origin));
+        }
 
         if (0 <= $bodySize = $request->hasHeader('content-length') ? (int) $request->getHeader('content-length') : $request->getBody()->getContentLength() ?? -1) {
             $info['upload_content_length'] = ((1 + $info['upload_content_length']) ?? 1) - 1 + $bodySize;
@@ -186,6 +189,9 @@ final class AmpClientState extends ClientState
 
     private function handlePush(Request $request, Future $response, array $options, string $origin): void
     {
+        // A pushed response that is never used fails when its parent stream is closed
+        $response->ignore();
+
         $url = $request->getUri()->getScheme().'://'.$request->getUri()->getAuthority();
 
         // amphp validates only the host of the pushed ":authority" header, not its port nor the ":scheme" one;
@@ -212,6 +218,13 @@ final class AmpClientState extends ClientState
             'bindto' => $options['bindto'],
             'local_cert' => $options['local_cert'],
             'local_pk' => $options['local_pk'],
+            'verify_peer' => $options['verify_peer'],
+            'verify_host' => $options['verify_host'],
+            'cafile' => $options['cafile'],
+            'capath' => $options['capath'],
+            'ciphers' => $options['ciphers'],
+            'peer_fingerprint' => $options['peer_fingerprint'],
+            'crypto_method' => $options['crypto_method'],
         ]];
 
         $deferred->getFuture()->await();

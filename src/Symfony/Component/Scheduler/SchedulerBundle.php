@@ -58,6 +58,7 @@ class SchedulerBundle extends AbstractBundle
                 ->end()
                 ->arrayNode('schedules')
                     ->info('Options of the schedules, keyed by schedule name, whether their tasks are declared with attributes or returned by a schedule provider.')
+                    ->normalizeKeys(false)
                     ->useAttributeAsKey('name')
                     ->arrayPrototype()
                         ->children()

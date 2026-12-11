@@ -29,6 +29,7 @@ class CompletionInputTest extends TestCase
             new InputOption('without-value', 'n', InputOption::VALUE_NONE),
             new InputOption('deprecated-option', 'y', InputOption::DEPRECATED | InputOption::VALUE_NONE),
             new InputOption('hidden-option', 'z', InputOption::HIDDEN | InputOption::VALUE_NONE),
+            new InputOption('negatable', null, InputOption::VALUE_NEGATABLE),
             new InputArgument('required-arg', InputArgument::REQUIRED),
             new InputArgument('optional-arg', InputArgument::OPTIONAL),
         ]);
@@ -78,6 +79,9 @@ class CompletionInputTest extends TestCase
 
         yield 'arg-after-option' => [CompletionInput::fromTokens(['bin/console', '--without-value'], 2), CompletionInput::TYPE_ARGUMENT_VALUE, 'required-arg', ''];
         yield 'arg-after-optional-value-option' => [CompletionInput::fromTokens(['bin/console', '--with-optional-value', '--'], 3), CompletionInput::TYPE_ARGUMENT_VALUE, 'required-arg', ''];
+        yield 'arg-after-unknown-option-with-empty-value' => [CompletionInput::fromTokens(['bin/console', '--unknown=', 'symf'], 2), CompletionInput::TYPE_ARGUMENT_VALUE, 'required-arg', 'symf'];
+        yield 'arg-after-valueless-option-with-empty-value' => [CompletionInput::fromTokens(['bin/console', '--without-value=', 'symf'], 2), CompletionInput::TYPE_ARGUMENT_VALUE, 'required-arg', 'symf'];
+        yield 'arg-after-negated-option-with-empty-value' => [CompletionInput::fromTokens(['bin/console', '--no-negatable=', 'symf'], 2), CompletionInput::TYPE_ARGUMENT_VALUE, 'required-arg', 'symf'];
 
         // end of definition
         yield 'end' => [CompletionInput::fromTokens(['bin/console', 'symfony', 'sensiolabs'], 3), CompletionInput::TYPE_NONE, null, ''];

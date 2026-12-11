@@ -128,7 +128,7 @@ class Serializer implements SerializerInterface, MessageTypeAwareSerializerInter
             return MessageDecodingFailedException::wrap($encodedEnvelope, $stampFailure->getMessage(), (int) $stampFailure->getCode(), $stampFailure)->with(...$stamps);
         }
 
-        $serializerStamp = $this->findFirstSerializerStamp($stamps);
+        $serializerStamp = $this->findLastSerializerStamp($stamps);
 
         $context = $this->context;
         if (null !== $serializerStamp) {
@@ -320,9 +320,9 @@ class Serializer implements SerializerInterface, MessageTypeAwareSerializerInter
     /**
      * @param StampInterface[] $stamps
      */
-    private function findFirstSerializerStamp(array $stamps): ?SerializerStamp
+    private function findLastSerializerStamp(array $stamps): ?SerializerStamp
     {
-        foreach ($stamps as $stamp) {
+        foreach (array_reverse($stamps) as $stamp) {
             if ($stamp instanceof SerializerStamp) {
                 return $stamp;
             }

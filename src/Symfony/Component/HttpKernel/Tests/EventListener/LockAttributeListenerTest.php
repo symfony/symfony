@@ -837,6 +837,30 @@ class LockAttributeListenerTest extends TestCase
         yield 'braces around no name' => ['ticket-sale-{}-{ conference }-{conference', 'ticket-sale-{}-{ conference }-{conference'];
     }
 
+    #[DataProvider('provideControllersTypingThePlaceholder')]
+    public function testKeyPlaceholdersAreCastLikeTheControllerArgument(\Closure $controller, string $value, string $expectedKey)
+    {
+        $request = Request::create('/');
+        $request->attributes->set('id', $value);
+        $event = new ControllerAttributeEvent(new Lock('invoice-{id}'), new ControllerEvent($this->createStub(HttpKernelInterface::class), $controller, $request, null));
+
+        $this->makeListener()->onKernelControllerAttribute($event);
+
+        $this->assertTrue($this->isLocked($expectedKey));
+    }
+
+    public static function provideControllersTypingThePlaceholder(): iterable
+    {
+        yield 'int' => [static fn (int $id) => null, '07', 'invoice-7'];
+        yield 'nullable int' => [static fn (?int $id) => null, '+7', 'invoice-7'];
+        yield 'float' => [static fn (float $id) => null, '7.50', 'invoice-7.5'];
+        yield 'string' => [static fn (string $id) => null, '07', 'invoice-07'];
+        yield 'untyped' => [static fn ($id) => null, '07', 'invoice-07'];
+        yield 'union' => [static fn (int|string $id) => null, '07', 'invoice-07'];
+        yield 'not an int' => [static fn (int $id) => null, 'abc', 'invoice-abc'];
+        yield 'no argument of that name' => [static fn (int $page) => null, '07', 'invoice-07'];
+    }
+
     public function testMissingRequestAttributeThrows()
     {
         $event = new ControllerAttributeEvent(new Lock('ticket-sale-{conference}'), new ControllerEvent($this->createStub(HttpKernelInterface::class), [new TicketController(), 'buy'], Request::create('/'), null));

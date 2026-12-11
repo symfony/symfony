@@ -58,6 +58,7 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithPrivateConstruc
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithQuotes;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithRequiredConstructor;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithScalarProperties;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithSelfReferencingDummies;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithSyntheticProperties;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithTypedValueTransformers;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithUids;
@@ -66,7 +67,13 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithUnresolvableVal
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithValueObjects;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithValueTransformerAttributes;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithVirtualProperties;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\MutuallyReferencingDummy;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummy;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyDict;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyIterable;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyList;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyWithCollectionUnion;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\SelfReferencingDummyWithUnion;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Transformer\DivideStringAndCastToIntValueTransformer;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Transformer\HeightValueObjectTransformer;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Transformer\StringToBooleanValueTransformer;
@@ -851,6 +858,53 @@ class JsonStreamReaderTest extends TestCase
         }, '{"key":{"id":10,"name":"dummy"}}', $type);
     }
 
+    public function testReadUnionOfListAndDict()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $type = Type::union(Type::list(Type::int()), Type::dict(Type::object(ClassicDummy::class)));
+        $this->assertRead($reader, [1, 2], '[1,2]', $type);
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(10, $read['a']->id), '{"a":{"id":10,"name":"dummy"}}', $type);
+        $this->assertRead($reader, [], '[]', $type);
+        $this->assertRead($reader, [], '{}', $type);
+
+        $type = Type::union(Type::list(Type::object(ClassicDummy::class)), Type::array(Type::int(), Type::int()));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertSame(10, $read[0]->id), '[{"id":10,"name":"dummy"}]', $type);
+        $this->assertRead($reader, [3 => 1], '{"3":1}', $type);
+        $this->assertRead($reader, [], '[]', $type);
+        $this->assertRead($reader, [], '{}', $type);
+    }
+
+    public function testReadUnionOfTypesThatCannotBeToldApart()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+        $box = static fn (Type $type): Type => Type::generic(Type::object(DummyWithGenerics::class), $type);
+        $assertItems = function (iterable $items) {
+            $items = iterator_to_array($items);
+
+            $this->assertSame(1, $items[array_key_first($items)]);
+            $this->assertInstanceOf(ClassicDummy::class, $items[array_key_last($items)]);
+            $this->assertSame(10, $items[array_key_last($items)]->id);
+        };
+
+        $type = Type::union($box(Type::object(ClassicDummy::class)), $box(Type::int()));
+        $this->assertRead($reader, static fn (mixed $read) => $assertItems($read->dummies), '{"dummies":[1,{"id":10,"name":"dummy"}]}', $type);
+        $this->assertRead($reader, null, 'null', Type::nullable($type));
+
+        $type = Type::union($box(Type::object()), $box(Type::object(ClassicDummy::class)));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertInstanceOf(ClassicDummy::class, $read->dummies[0]), '{"dummies":[{"id":10,"name":"dummy"}]}', $type);
+
+        $type = Type::union($box($box(Type::object(ClassicDummy::class))), $box($box(Type::int())));
+        $this->assertRead($reader, static fn (mixed $read) => $assertItems($read->dummies[0]->dummies), '{"dummies":[{"dummies":[1,{"id":10,"name":"dummy"}]}]}', $type);
+
+        $this->assertRead($reader, $assertItems, '[1,{"id":10,"name":"dummy"}]', Type::union(Type::list(Type::object(ClassicDummy::class)), Type::list(Type::int())));
+        $this->assertRead($reader, $assertItems, '{"a":1,"b":{"id":10,"name":"dummy"}}', Type::union(Type::dict(Type::object(ClassicDummy::class)), Type::dict(Type::int())));
+        $this->assertRead($reader, $assertItems, '{"3":1,"5":{"id":10,"name":"dummy"}}', Type::union(Type::array(Type::object(ClassicDummy::class), Type::int()), Type::array(Type::int(), Type::int())));
+
+        $type = Type::union(Type::list(Type::object(ClassicDummy::class)), Type::array(Type::object(DummyWithNameAttributes::class), Type::int()));
+        $this->assertRead($reader, fn (mixed $read) => $this->assertInstanceOf(DummyWithNameAttributes::class, $read[3]), '{"3":{"@id":10,"name":"dummy"}}', $type);
+    }
+
     public function testReadObjectWithSyntheticProperties()
     {
         $reader = new JsonStreamReader(new Container(), new SyntheticPropertyMetadataLoader(), $this->streamReadersDir);
@@ -1116,7 +1170,13 @@ class JsonStreamReaderTest extends TestCase
         $this->expectException(InvalidStreamException::class);
         $this->expectExceptionMessage('dict key twice');
 
-        $reader->read($this->createStream($json), $type);
+        set_error_handler(static fn (int $type, string $message) => throw new \ErrorException($message, 0, $type));
+
+        try {
+            $reader->read($this->createStream($json), $type);
+        } finally {
+            restore_error_handler();
+        }
     }
 
     public static function duplicateStreamItemKeysDataProvider(): iterable
@@ -1136,6 +1196,11 @@ class JsonStreamReaderTest extends TestCase
         yield ['[{"dummies":[{"id":1}],"dummies":[]}]', Type::list(Type::object(DummyWithDummiesAndDummy::class))];
         yield ['[{"dummies":{"first":{"id":1}},"dummies":[]}]', Type::list(Type::object(DummyWithGenericDummies::class))];
         yield ['[{"items":{"a":{"items":{}}},"items":{"a":{}}}]', Type::list(Type::object(SelfReferencingDummyList::class))];
+        // the padding makes the collection that contains the duplicated key large enough to be skipped when splitting its parent
+        yield ['[{"items":{"a":{"items":{"b":{"items":{},"items":{}}},"unmapped":['.str_repeat('[],', 200).'[]]}}}]', Type::list(Type::object(SelfReferencingDummyDict::class))];
+        yield ['[{"@self":null,"@self":{}}]', Type::list(Type::object(SelfReferencingDummy::class))];
+        yield ['[{"dummy":null,"dummy":{"id":1}}]', Type::list(Type::object(DummyWithDummyAndDummies::class))];
+        yield ['[{"dummies":null,"dummies":[]}]', Type::list(Type::object(DummyWithDummyAndDummies::class))];
     }
 
     public function testReadStreamCollectionItemsRejectDuplicateKeysWhenReadLazily()
@@ -1349,6 +1414,165 @@ class JsonStreamReaderTest extends TestCase
         yield ['{"a": 1}', Type::object(\DateTimeImmutable::class)];
         yield ['[[]]', Type::list(Type::object(\DateTimeImmutable::class))];
         yield ['{"interface": [], "immutable": []}', Type::object(DummyWithDateTimes::class)];
+    }
+
+    public function testReadSelfReferencingObjects()
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertInstanceOf(SelfReferencingDummy::class, $read->self->self);
+            $this->assertNull($read->self->self->self);
+        }, '{"@self": {"@self": {"@self": null}}}', Type::object(SelfReferencingDummy::class));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertInstanceOf(SelfReferencingDummy::class, $read->self->self);
+            $this->assertNull($read->self->self->self);
+        }, '{"@self": {"@self": {}}}', Type::nullable(Type::object(SelfReferencingDummy::class)));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertCount(2, $read->items);
+            $this->assertInstanceOf(SelfReferencingDummyList::class, $read->items[1]->items[0]);
+            $this->assertSame([], $read->items[1]->items[0]->items);
+        }, '{"items": [{"items": []}, {"items": [{"items": []}]}]}', Type::object(SelfReferencingDummyList::class));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertSame(['a', 'b'], array_keys($read->items));
+            $this->assertSame(['c'], array_keys($read->items['b']->items));
+        }, '{"items": {"a": {"items": {}}, "b": {"items": {"c": {"items": {}}}}}}', Type::object(SelfReferencingDummyDict::class));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertInstanceOf(SelfReferencingDummyWithUnion::class, $read->value[0]->value);
+            $this->assertNull($read->value[0]->value->value);
+            $this->assertSame([], $read->value[1]->value);
+        }, '{"value": [{"value": {"value": null}}, {"value": []}]}', Type::object(SelfReferencingDummyWithUnion::class));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertInstanceOf(SelfReferencingDummyWithCollectionUnion::class, $read->value[0]->value['a']);
+            $this->assertSame([], $read->value[0]->value['a']->value);
+            $this->assertSame([], $read->value[1]->value);
+        }, '{"value": [{"value": {"a": {"value": {}}}}, {"value": []}]}', Type::object(SelfReferencingDummyWithCollectionUnion::class));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertInstanceOf(MutuallyReferencingDummy::class, $read->referenced->referencing);
+            $this->assertNull($read->referenced->referencing->referenced);
+        }, '{"referenced": {"referencing": {"referenced": null}}}', Type::object(MutuallyReferencingDummy::class));
+
+        $this->assertRead($reader, function (mixed $read) {
+            $this->assertInstanceOf(SelfReferencingDummy::class, $read->nullable->self);
+            $this->assertInstanceOf(SelfReferencingDummy::class, $read->nonNullable->self);
+        }, '{"nullable": {"@self": {}}, "nonNullable": {"@self": {}}}', Type::object(DummyWithSelfReferencingDummies::class));
+    }
+
+    #[DataProvider('provideInvalidSelfReferencingObjects')]
+    public function testReadInvalidSelfReferencingObjectFromStream(string $exception, string $message, string $json, Type $type)
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $this->expectException($exception);
+        $this->expectExceptionMessage($message);
+
+        for ($read = $reader->read($this->createStream($json), $type); null !== $read; $read = $read instanceof SelfReferencingDummyWithUnion ? $read->value : $read->self) {
+        }
+    }
+
+    public static function provideInvalidSelfReferencingObjects(): iterable
+    {
+        yield 'duplicated key' => [InvalidStreamException::class, 'Got "@self" dict key twice.', '{"@self": {"@self": {"@self": null, "@self": {}}}}', Type::object(SelfReferencingDummy::class)];
+        yield 'duplicated key under a nullable root' => [InvalidStreamException::class, 'Got "@self" dict key twice.', '{"@self": {"@self": {"@self": null, "@self": {}}}}', Type::nullable(Type::object(SelfReferencingDummy::class))];
+        yield 'empty object decoded as a list' => [UnexpectedValueException::class, 'JSON is not valid.', '{"value": {"value": {}}}', Type::object(SelfReferencingDummyWithUnion::class)];
+        yield 'object with duplicated keys decoded as a list' => [UnexpectedValueException::class, 'JSON is not valid.', '{"value": {"value": {"0": null, "0": null}}}', Type::object(SelfReferencingDummyWithUnion::class)];
+        yield 'invalid value nested in a nullable property' => [InvalidStreamException::class, 'JSON is not valid: Syntax error', '{"@self": {"@self": {"@self": {"a" 1}}}}', Type::object(SelfReferencingDummy::class)];
+        yield 'nested too deep' => [InvalidStreamException::class, 'Maximum stack depth of 512 exceeded.', str_repeat('{"@self":', 520).'{}'.str_repeat('}', 520), Type::object(SelfReferencingDummy::class)];
+    }
+
+    #[DataProvider('provideDeeplyNestedSelfReferencingDocuments')]
+    #[DataProvider('provideDeeplyNestedSelfReferencingItems')]
+    #[DataProvider('provideDeeplyNestedSelfReferencingItemsWithNulKeys')]
+    public function testReadTimeOfSelfReferencingObjectsFromStreamDoesNotDependOnDepth(Type $type, \Closure $document, \Closure $walk)
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $cpuTimeOfRead = static function (int $depth) use ($reader, $type, $document, $walk): float {
+            $resource = fopen('php://temp', 'w');
+            // a padding nested at the deepest level, that each level would otherwise read again
+            fwrite($resource, $document($depth, '['.substr(str_repeat('[],', 6000), 0, -1).']'));
+            rewind($resource);
+
+            $start = getrusage();
+            $walk($reader->read($resource, $type));
+            $end = getrusage();
+
+            return $end['ru_utime.tv_sec'] - $start['ru_utime.tv_sec'] + ($end['ru_utime.tv_usec'] - $start['ru_utime.tv_usec']) / 1e6;
+        };
+
+        $cpuTimeOfRead(1);
+
+        $shallowTime = $cpuTimeOfRead(20);
+        $deepTime = $cpuTimeOfRead(200);
+
+        // reading each level again would make 10 times as many levels cost about 10 times as much
+        $this->assertLessThan(4 * $shallowTime + 0.1, $deepTime, \sprintf('Reading 200 levels took %.2fs, against %.2fs for 20 levels.', $deepTime, $shallowTime));
+    }
+
+    public static function provideDeeplyNestedSelfReferencingDocuments(): iterable
+    {
+        $nest = static fn (string $open, string $close): \Closure => static fn (int $depth, string $padding): string => str_repeat($open, $depth).'{"padding":'.$padding.'}'.str_repeat($close, $depth);
+        $walkSelf = static function (?SelfReferencingDummy $dummy): void {
+            while (null !== $dummy) {
+                $dummy = $dummy->self;
+            }
+        };
+        $walkUnion = static function (mixed $value): void {
+            while ($value instanceof SelfReferencingDummyWithUnion || \is_array($value)) {
+                $value = \is_array($value) ? ($value[0] ?? null) : $value->value;
+            }
+        };
+
+        yield 'nullable property' => [Type::object(SelfReferencingDummy::class), $nest('{"@self":', '}'), $walkSelf];
+        yield 'nullable root' => [Type::nullable(Type::object(SelfReferencingDummy::class)), $nest('{"@self":', '}'), $walkSelf];
+        yield 'union with a collection first' => [Type::union(Type::object(SelfReferencingDummy::class), Type::list(Type::object(SelfReferencingDummy::class))), $nest('{"@self":', '}'), $walkSelf];
+        yield 'union with a list first, objects' => [Type::object(SelfReferencingDummyWithUnion::class), $nest('{"value":', '}'), $walkUnion];
+        yield 'union with a list first, lists' => [Type::object(SelfReferencingDummyWithUnion::class), $nest('{"value":[', ']}'), $walkUnion];
+        yield 'list property' => [Type::object(SelfReferencingDummyList::class), $nest('{"items":[', ']}'), static function (SelfReferencingDummyList $dummy): void {
+            while ($dummy->items) {
+                $dummy = $dummy->items[0];
+            }
+        }];
+        yield 'dict property' => [Type::object(SelfReferencingDummyDict::class), $nest('{"items":{"a":', '}}'), static function (SelfReferencingDummyDict $dummy): void {
+            while ($dummy->items) {
+                $dummy = $dummy->items['a'];
+            }
+        }];
+        yield 'iterable property' => [Type::object(SelfReferencingDummyIterable::class), $nest('{"items":[', ']}'), static function (?SelfReferencingDummyIterable $dummy): void {
+            while (null !== $dummy) {
+                $items = $dummy->items;
+                $dummy = null;
+                foreach ($items as $dummy) {
+                }
+            }
+        }];
+        yield 'mutual references' => [Type::object(MutuallyReferencingDummy::class), $nest('{"referenced":{"referencing":', '}}'), static function (?MutuallyReferencingDummy $dummy): void {
+            while (null !== $dummy) {
+                $dummy = $dummy->referenced?->referencing;
+            }
+        }];
+    }
+
+    public static function provideDeeplyNestedSelfReferencingItems(): iterable
+    {
+        foreach (self::provideDeeplyNestedSelfReferencingDocuments() as $name => [$type, $document, $walk]) {
+            // a duplicated key in an unmapped value is accepted, but it makes the reader validate the items that it reads at once
+            yield 'items with duplicated keys, '.$name => [Type::list($type), static fn (int $depth, string $padding): string => '['.$document($depth, $padding.',"unmapped":{"a":1,"a":2}').']', static fn (array $items) => $walk($items[0])];
+        }
+    }
+
+    public static function provideDeeplyNestedSelfReferencingItemsWithNulKeys(): iterable
+    {
+        foreach (self::provideDeeplyNestedSelfReferencingDocuments() as $name => [$type, $document, $walk]) {
+            // keys starting with a NUL byte cannot be decoded as object properties, so the items fall back to their stream providers
+            yield 'items with NUL keys, '.$name => [Type::list($type), static fn (int $depth, string $padding): string => '['.$document($depth, '{"\\u0000unmapped":1,"padding":'.$padding.'}').']', static fn (array $items) => $walk($items[0])];
+        }
     }
 
     private function assertRead(JsonStreamReader $reader, mixed $readOrAssert, string $json, Type $type, array $options = []): void

@@ -65,6 +65,10 @@ trait EntityValueResolverTrait
         if (\is_array($id) && \in_array(null, $id, true)) {
             return null;
         }
+        // Doctrine would load all the entities that match a list of values
+        if (\is_array($id) && array_filter($id, \is_array(...))) {
+            return null;
+        }
 
         if ($options->evictCache && $manager instanceof EntityManagerInterface) {
             $cacheProvider = $manager->getCache();

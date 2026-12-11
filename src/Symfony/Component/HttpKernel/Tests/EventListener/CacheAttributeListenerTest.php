@@ -463,7 +463,7 @@ class CacheAttributeListenerTest extends TestCase
         $this->assertEquals(new \DateTimeImmutable('Fri, 24 Aug 2014 00:00:00 GMT'), $response->getExpires());
         $this->assertSame('30', $response->headers->getCacheControlDirective('s-maxage'));
         $this->assertSame(30, $response->getMaxAge());
-        $this->assertSame(['foobaz'], $response->getVary());
+        $this->assertSame(['foobaz', 'foobar'], $response->getVary());
     }
 
     public function testAttribute()
@@ -490,10 +490,9 @@ class CacheAttributeListenerTest extends TestCase
     }
 
     #[DataProvider('provideVaryHeaderScenarios')]
-    public function testHasRelevantVaryHeaderBehavior(array $responseVary, array $cacheVary, bool $varyByLanguage, array $expectedVary)
+    public function testVaryHeaderIsMerged(array $responseVary, array $cacheVary, array $expectedVary)
     {
         $request = $this->createRequest(new Cache(vary: $cacheVary));
-        $request->attributes->set('_vary_by_language', $varyByLanguage);
 
         $response = new Response();
         $response->setVary($responseVary);
@@ -503,6 +502,15 @@ class CacheAttributeListenerTest extends TestCase
         $listener->onKernelResponse($event);
 
         $this->assertSame($expectedVary, $response->getVary());
+    }
+
+    public function testVaryHeaderOfSeveralAttributesIsMerged()
+    {
+        $request = new Request([], [], ['_cache' => [new Cache(vary: ['Accept']), new Cache(vary: ['accept', 'Origin'])]]);
+
+        $this->listener->onKernelResponse($this->createEventMock($request, $this->response));
+
+        $this->assertSame(['accept', 'Origin'], $this->response->getVary());
     }
 
     public function testAttributeRespectsExplicitPrivateFromController()
@@ -515,6 +523,49 @@ class CacheAttributeListenerTest extends TestCase
 
         $this->assertTrue($response->headers->hasCacheControlDirective('private'));
         $this->assertFalse($response->headers->hasCacheControlDirective('public'));
+    }
+
+    public function testSharedMaxAgeDoesNotMakeAPrivateResponsePublic()
+    {
+        $request = $this->createRequest(new Cache(smaxage: 60));
+        $response = new Response();
+        $response->setPrivate();
+
+        $this->listener->onKernelResponse($this->createEventMock($request, $response));
+
+        $this->assertTrue($response->headers->hasCacheControlDirective('private'));
+        $this->assertFalse($response->headers->hasCacheControlDirective('public'));
+        $this->assertSame('60', $response->headers->getCacheControlDirective('s-maxage'));
+    }
+
+    public function testResponseIsPrivateIfConfigurationIsPublicFalseAndSharedMaxAgeIsSet()
+    {
+        $request = $this->createRequest(new Cache(smaxage: 60, public: false));
+
+        $this->listener->onKernelResponse($this->createEventMock($request, $this->response));
+
+        $this->assertTrue($this->response->headers->hasCacheControlDirective('private'));
+        $this->assertFalse($this->response->headers->hasCacheControlDirective('public'));
+    }
+
+    public function testResponseIsPrivateIfClassConfigurationIsPublicFalseAndMethodConfigurationSetsSharedMaxAge()
+    {
+        $request = new Request([], [], ['_cache' => [new Cache(public: false), new Cache(smaxage: 60)]]);
+
+        $this->listener->onKernelResponse($this->createEventMock($request, $this->response));
+
+        $this->assertTrue($this->response->headers->hasCacheControlDirective('private'));
+        $this->assertFalse($this->response->headers->hasCacheControlDirective('public'));
+    }
+
+    public function testResponseIsPrivateIfMethodConfigurationIsPublicFalseAndClassConfigurationSetsSharedMaxAge()
+    {
+        $request = new Request([], [], ['_cache' => [new Cache(smaxage: 60), new Cache(public: false)]]);
+
+        $this->listener->onKernelResponse($this->createEventMock($request, $this->response));
+
+        $this->assertTrue($this->response->headers->hasCacheControlDirective('private'));
+        $this->assertFalse($this->response->headers->hasCacheControlDirective('public'));
     }
 
     public function testAttributeRespectsExplicitPublicFromController()
@@ -534,43 +585,36 @@ class CacheAttributeListenerTest extends TestCase
         yield 'no vary headers at all' => [
             'responseVary' => [],
             'cacheVary' => ['X-Foo'],
-            'varyByLanguage' => false,
             'expectedVary' => ['X-Foo'],
         ];
-        yield 'response vary accept-language only, vary_by_language true (append new)' => [
+        yield 'response varies on Accept-Language' => [
             'responseVary' => ['Accept-Language'],
             'cacheVary' => ['X-Bar'],
-            'varyByLanguage' => true,
-            'expectedVary' => ['Accept-Language', 'X-Bar'], // X-Bar is added
+            'expectedVary' => ['Accept-Language', 'X-Bar'],
         ];
-        yield 'response vary accept-language only, vary_by_language false (no append)' => [
-            'responseVary' => ['Accept-Language'],
-            'cacheVary' => ['X-Bar'],
-            'varyByLanguage' => false,
-            'expectedVary' => ['Accept-Language'], // no append
-        ];
-        yield 'response vary multiple including accept-language, vary_by_language true (no append)' => [
-            'responseVary' => ['Accept-Language', 'User-Agent'],
+        yield 'response varies on several headers' => [
+            'responseVary' => ['Accept', 'User-Agent'],
             'cacheVary' => ['X-Baz'],
-            'varyByLanguage' => true,
-            'expectedVary' => ['Accept-Language', 'User-Agent'], // no append
+            'expectedVary' => ['Accept', 'User-Agent', 'X-Baz'],
+        ];
+        yield 'header names are compared case-insensitively' => [
+            'responseVary' => ['accept'],
+            'cacheVary' => ['Accept', 'Origin'],
+            'expectedVary' => ['accept', 'Origin'],
         ];
         yield 'cache vary is empty' => [
             'responseVary' => ['X-Existing'],
             'cacheVary' => [],
-            'varyByLanguage' => true,
-            'expectedVary' => ['X-Existing'], // nothing to add
+            'expectedVary' => ['X-Existing'],
         ];
-        yield 'vary * (no append) — vary_by_language=true' => [
+        yield 'response varies on *' => [
             'responseVary' => ['*'],
             'cacheVary' => ['X-Foo'],
-            'varyByLanguage' => true,
             'expectedVary' => ['*'],
         ];
-        yield 'vary * (no append) — vary_by_language=false' => [
-            'responseVary' => ['*'],
-            'cacheVary' => ['X-Foo'],
-            'varyByLanguage' => false,
+        yield 'cache varies on *' => [
+            'responseVary' => ['Accept'],
+            'cacheVary' => ['*'],
             'expectedVary' => ['*'],
         ];
     }
@@ -764,6 +808,25 @@ class CacheAttributeListenerTest extends TestCase
         }
 
         $this->assertSame(['"'.hash('sha256', '1').'"', '"'.hash('sha256', '2').'"'], $etags);
+    }
+
+    #[DataProvider('provideControllersWithPrivateResponse')]
+    public function testKernelKeepsTheResponsePrivateWhenAnAttributeSetsSharedMaxAge(\Closure $controller)
+    {
+        $request = new Request();
+        $request->attributes->set('_controller', $controller);
+
+        $response = $this->createKernel()->handle($request);
+
+        $this->assertSame('private, s-maxage=60', $response->headers->get('Cache-Control'));
+    }
+
+    public static function provideControllersWithPrivateResponse(): iterable
+    {
+        yield 'private response' => [#[Cache(smaxage: 60)] static fn () => (new Response())->setPrivate()];
+        yield 'public false' => [#[Cache(smaxage: 60, public: false)] static fn () => new Response()];
+        yield 'public false first' => [#[Cache(public: false)] #[Cache(smaxage: 60)] static fn () => new Response()];
+        yield 'public false last' => [#[Cache(smaxage: 60)] #[Cache(public: false)] static fn () => new Response()];
     }
 
     private function createKernel(): HttpKernel

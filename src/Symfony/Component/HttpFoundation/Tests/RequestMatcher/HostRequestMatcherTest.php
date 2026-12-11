@@ -13,6 +13,7 @@ namespace Symfony\Component\HttpFoundation\Tests\RequestMatcher;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestMatcher\HostRequestMatcher;
 
@@ -38,5 +39,29 @@ class HostRequestMatcherTest extends TestCase
             ['^.*\.example\.COM$', true],
             ['.*\.sensio\.COM', false],
         ];
+    }
+
+    public function testPcreErrorIsNotReadAsNoMatch()
+    {
+        $matcher = new HostRequestMatcher('^([\w-]+\.)*internal\.example$');
+        $request = Request::create('', 'GET', [], [], [], ['HTTP_HOST' => str_repeat('a.', 200).'internal.example']);
+
+        $this->assertTrue($matcher->matches($request));
+
+        $backtrackLimit = ini_set('pcre.backtrack_limit', '100');
+
+        try {
+            $this->expectException(BadRequestException::class);
+            $this->expectExceptionMessage('Cannot match the host of the request against "^([\w-]+\.)*internal\.example$": ');
+
+            $matcher->matches($request);
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+        }
+    }
+
+    public function testInvalidPatternDoesNotMatch()
+    {
+        $this->assertFalse(@(new HostRequestMatcher('localhost('))->matches(Request::create('/')));
     }
 }

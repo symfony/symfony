@@ -77,6 +77,7 @@ final class RecorderHttpClient implements HttpClientInterface
         $clone = clone $this;
         $clone->client = $this->client->withOptions($options);
         $clone->defaultOptions = self::mergeDefaultOptions($options, $this->defaultOptions);
+        $clone->defaultOptions['query'] = self::mergeDefaultQuery($clone->defaultOptions['query'], $this->defaultOptions['query'] ?? []);
         $clone->replayClient = null;
 
         return $clone;

@@ -15,6 +15,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\Security\Http\Event\LogoutEvent;
 use Symfony\Component\Security\Http\EventListener\ClearSiteDataLogoutListener;
 
@@ -37,6 +39,27 @@ class ClearSiteDataLogoutListenerTest extends TestCase
 
         $this->assertNotNull($response->headers->get('Clear-Site-Data'));
         $this->assertEquals($expectedHeader, $response->headers->get('Clear-Site-Data'));
+    }
+
+    public function testLogoutWithoutResponse()
+    {
+        $request = new Request();
+        $listener = new ClearSiteDataLogoutListener(['cookies', 'storage']);
+        $kernel = $this->createStub(HttpKernelInterface::class);
+
+        $listener->onLogout(new LogoutEvent($request, null));
+
+        $otherResponse = new Response();
+        $listener->onKernelResponse(new ResponseEvent($kernel, new Request(), HttpKernelInterface::MAIN_REQUEST, $otherResponse));
+        $this->assertFalse($otherResponse->headers->has('Clear-Site-Data'));
+
+        $response = new Response();
+        $listener->onKernelResponse(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, $response));
+        $this->assertSame('"cookies", "storage"', $response->headers->get('Clear-Site-Data'));
+
+        $response = new Response();
+        $listener->onKernelResponse(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, $response));
+        $this->assertFalse($response->headers->has('Clear-Site-Data'));
     }
 
     public static function provideClearSiteDataConfig(): iterable

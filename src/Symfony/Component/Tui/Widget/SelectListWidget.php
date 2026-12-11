@@ -110,12 +110,17 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
      */
     public function setFilter(string $filter): static
     {
-        $filter = strtolower($filter);
-
-        $filteredItemIndices = array_keys(array_filter(
-            $this->items,
-            static fn ($item) => str_starts_with(strtolower($item['value']), $filter),
-        ));
+        if ('' === $filter) {
+            $filteredItemIndices = array_keys($this->items);
+        } else {
+            $length = \strlen($filter);
+            $filteredItemIndices = [];
+            foreach ($this->items as $index => $item) {
+                if (0 === strncasecmp($item['value'], $filter, $length)) {
+                    $filteredItemIndices[] = $index;
+                }
+            }
+        }
 
         if ($filteredItemIndices !== $this->filteredItemIndices) {
             $this->filteredItemIndices = $filteredItemIndices;
@@ -396,6 +401,10 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
         );
         $endIndex = min($startIndex + $this->maxVisible, \count($this->filteredItemIndices));
 
+        if ($startIndex >= $endIndex) {
+            return [[], $startIndex, $endIndex, $contextRows >= 2];
+        }
+
         $maxLabelWidth = 0;
         for ($i = $startIndex; $i < $endIndex; ++$i) {
             $maxLabelWidth = max($maxLabelWidth, AnsiUtils::visibleWidth($this->getFilteredItem($i)['label']));
@@ -403,53 +412,11 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
         $labelColumnWidth = min(30, $maxLabelWidth);
 
         $rowsByIndex = [];
-        for ($i = $startIndex; $i < $endIndex; ++$i) {
-            $item = $this->getFilteredItem($i);
-            $description = isset($item['description']) ? $this->normalizeDescription($item['description']) : null;
-            $rowsByIndex[$i] = $this->renderItemRows($item, $i === $this->selectedIndex, $description, $columns, $labelColumnWidth);
-        }
-
         $total = \count($this->filteredItemIndices);
-
-        $fit = function (int $budget) use ($rowsByIndex, $startIndex, $endIndex): array {
-            // Keep every item through the selection first, then drop trailing
-            // items once the budget is spent.
-            $end = $endIndex;
-            $used = 0;
-            foreach ($rowsByIndex as $i => $rows) {
-                if ($i > $this->selectedIndex && $used + \count($rows) > $budget) {
-                    $end = $i;
-                    break;
-                }
-                $used += \count($rows);
-            }
-
-            // Trim leading items while they push the selection out of view.
-            $start = $startIndex;
-            while ($start < $this->selectedIndex && $used > $budget) {
-                $used -= \count($rowsByIndex[$start]);
-                ++$start;
-            }
-
-            // After reclaiming rows from leading items, try trailing items
-            // that were dropped before that trim.
-            while ($end < $endIndex && $used + \count($rowsByIndex[$end]) <= $budget) {
-                $used += \count($rowsByIndex[$end]);
-                ++$end;
-            }
-
-            // The selected item alone exceeds the budget: clamp it to its
-            // first rows so the arrow and the label start stay visible.
-            $clamp = max(0, $used - $budget);
-
-            return [$start, $end, $clamp];
-        };
-
-        [$start, $end, $clamp] = $fit(max(1, $contextRows));
+        [$start, $end, $clamp] = $this->fitWindow($startIndex, $endIndex, max(1, $contextRows), $columns, $labelColumnWidth, $rowsByIndex);
         $indicatorRoom = $contextRows >= 2;
         if ($indicatorRoom && ($start > 0 || $end < $total)) {
-            // Something scrolled out, so one row goes to the indicator.
-            [$start, $end, $clamp] = $fit(max(1, $contextRows - 1));
+            [$start, $end, $clamp] = $this->fitWindow($startIndex, $endIndex, max(1, $contextRows - 1), $columns, $labelColumnWidth, $rowsByIndex);
         }
 
         $lines = [];
@@ -466,6 +433,53 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
         }
 
         return [$lines, $start, $end, $indicatorRoom];
+    }
+
+    /**
+     * @param array<int, list<string>> $rowsByIndex
+     *
+     * @return array{int, int, int}
+     */
+    private function fitWindow(int $startIndex, int $endIndex, int $budget, int $columns, int $labelColumnWidth, array &$rowsByIndex): array
+    {
+        $start = $this->selectedIndex;
+        $end = $start + 1;
+        $rowsByIndex[$start] ??= $this->renderWindowItem($start, $columns, $labelColumnWidth);
+        $used = \count($rowsByIndex[$start]);
+
+        while ($start > $startIndex && $used < $budget) {
+            $next = $start - 1;
+            $rowsByIndex[$next] ??= $this->renderWindowItem($next, $columns, $labelColumnWidth);
+            $additionalRows = \count($rowsByIndex[$next]);
+            if ($used + $additionalRows > $budget) {
+                break;
+            }
+            $used += $additionalRows;
+            --$start;
+        }
+
+        while ($end < $endIndex && $used < $budget) {
+            $rowsByIndex[$end] ??= $this->renderWindowItem($end, $columns, $labelColumnWidth);
+            $additionalRows = \count($rowsByIndex[$end]);
+            if ($used + $additionalRows > $budget) {
+                break;
+            }
+            $used += $additionalRows;
+            ++$end;
+        }
+
+        return [$start, $end, max(0, $used - $budget)];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function renderWindowItem(int $index, int $columns, int $labelColumnWidth): array
+    {
+        $item = $this->getFilteredItem($index);
+        $description = isset($item['description']) ? $this->normalizeDescription($item['description']) : null;
+
+        return $this->renderItemRows($item, $index === $this->selectedIndex, $description, $columns, $labelColumnWidth);
     }
 
     /**

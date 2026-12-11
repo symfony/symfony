@@ -19,6 +19,14 @@ use Symfony\Component\Tui\Render\LineBufferDiffer;
 
 class LineBufferDifferTest extends TestCase
 {
+    public function testCommonSuffixOfArrayChildrenWithDifferentLengths()
+    {
+        $current = new ConcatenatedLineBuffer([new ArrayLineBuffer(['a', 'b', 'c']), new ArrayLineBuffer(['z'])]);
+        $previous = new ConcatenatedLineBuffer([new ArrayLineBuffer(['a', 'q']), new ArrayLineBuffer(['c', 'z'])]);
+
+        $this->assertSame(['first' => 1, 'last' => 2], new LineBufferDiffer()->findChangedRange($current, $previous));
+    }
+
     public function testSharedTranscriptIsNotReadWhenFooterChanges()
     {
         $transcript = new CountingLineBuffer(100_000);
@@ -38,6 +46,7 @@ class LineBufferDifferTest extends TestCase
         yield 'middle lines' => [['A', 'X', 'C', 'Y', 'E'], ['A', 'B', 'C', 'D', 'E'], ['first' => 1, 'last' => 3]];
         yield 'appended lines' => [['A', 'B', 'C', 'D'], ['A', 'B'], ['first' => 2, 'last' => 3]];
         yield 'removed middle line' => [['A', 'C', 'D'], ['A', 'B', 'C', 'D'], ['first' => 1, 'last' => 3]];
+        yield 'numeric lines' => [['1', 'A', '2.0'], ['01', 'A', '2'], ['first' => 0, 'last' => 2]];
     }
 
     /**

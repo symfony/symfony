@@ -1,0 +1,28 @@
+imports:
+    - { resource: ./../config/framework.yml }
+
+security:
+    providers:
+        in_memory:
+            memory:
+                users:
+                    alice: { roles: [ROLE_USER] }
+
+    firewalls:
+        x509_lazy:
+            pattern: ^/x509_lazy/
+            lazy: true
+            x509: { user: SSL_CLIENT_S_DN_CN }
+        x509:
+            pattern: ^/x509/
+            x509: { user: SSL_CLIENT_S_DN_CN }
+        remote_user_lazy:
+            pattern: ^/remote_user_lazy/
+            lazy: true
+            remote_user: ~
+        remote_user:
+            pattern: ^/remote_user/
+            remote_user: ~
+
+    access_control:
+        - { path: ^/[^/]+/profile, roles: ROLE_USER }

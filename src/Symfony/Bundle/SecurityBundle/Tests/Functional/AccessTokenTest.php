@@ -654,6 +654,58 @@ class AccessTokenTest extends AbstractWebTestCase
         $this->assertSame('Bearer realm="My API",error="invalid_token",error_description="Invalid credentials."', $response->headers->get('WWW-Authenticate'));
     }
 
+    #[RequiresPhpExtension('openssl')]
+    public function testOidcDiscoveryFailureWithJweEnforced()
+    {
+        try {
+            $token = self::createJws([
+                'iat' => time() - 1,
+                'nbf' => time() - 1,
+                'exp' => time() + 3600,
+                'iss' => 'https://www.example.com',
+                'aud' => 'Symfony OIDC',
+                'sub' => 'e21bf182-1538-406e-8ccb-e25a17aba39f',
+                'username' => 'dunglas',
+            ]);
+        } catch (\RuntimeException $e) {
+            $this->markTestSkipped($e->getMessage());
+        }
+
+        $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_oidc_jwe_discovery.yml']);
+        $client->request('GET', '/foo', [], [], ['HTTP_AUTHORIZATION' => \sprintf('Bearer %s', $token)]);
+        $response = $client->getResponse();
+
+        $this->assertInstanceOf(Response::class, $response);
+        $this->assertSame(401, $response->getStatusCode());
+        $this->assertSame('Bearer realm="My API",error="invalid_token",error_description="Invalid credentials."', $response->headers->get('WWW-Authenticate'));
+    }
+
+    #[RequiresPhpExtension('openssl')]
+    public function testOidcDiscoverySuccessWithJwe()
+    {
+        try {
+            $token = self::createJwe(self::createJws([
+                'iat' => time() - 1,
+                'nbf' => time() - 1,
+                'exp' => time() + 3600,
+                'iss' => 'https://www.example.com',
+                'aud' => 'Symfony OIDC',
+                'sub' => 'e21bf182-1538-406e-8ccb-e25a17aba39f',
+                'username' => 'dunglas',
+            ]));
+        } catch (\RuntimeException $e) {
+            $this->markTestSkipped($e->getMessage());
+        }
+
+        $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_oidc_jwe_discovery.yml']);
+        $client->request('GET', '/foo', [], [], ['HTTP_AUTHORIZATION' => \sprintf('Bearer %s', $token)]);
+        $response = $client->getResponse();
+
+        $this->assertInstanceOf(Response::class, $response);
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(['message' => 'Welcome @dunglas!'], json_decode($response->getContent(), true));
+    }
+
     public function testOAuth2IntrospectionSuccess()
     {
         $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_oauth2.yml']);
@@ -731,6 +783,18 @@ class AccessTokenTest extends AbstractWebTestCase
         $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_oauth2.yml']);
 
         $client->request('GET', '/foo', [], [], ['HTTP_AUTHORIZATION' => 'Bearer FOREIGN_ISSUER_ACCESS_TOKEN']);
+        $response = $client->getResponse();
+
+        $this->assertInstanceOf(Response::class, $response);
+        $this->assertSame(401, $response->getStatusCode());
+        $this->assertSame('Bearer realm="My API",error="invalid_token",error_description="Invalid credentials."', $response->headers->get('WWW-Authenticate'));
+    }
+
+    public function testOAuth2IntrospectionFailureOnAUserTheUserProviderDoesNotKnow()
+    {
+        $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_oauth2.yml']);
+
+        $client->request('GET', '/foo', [], [], ['HTTP_AUTHORIZATION' => 'Bearer UNKNOWN_USER_ACCESS_TOKEN']);
         $response = $client->getResponse();
 
         $this->assertInstanceOf(Response::class, $response);

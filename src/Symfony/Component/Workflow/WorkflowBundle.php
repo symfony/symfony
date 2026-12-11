@@ -69,6 +69,7 @@ class WorkflowBundle extends AbstractBundle
     {
         $definition->rootNode()
             ->canBeDisabled()
+            ->normalizeKeys(false)
             ->acceptAndWrap(['array'], 'workflows')
             ->beforeNormalization()
                 ->ifArray()
@@ -109,6 +110,7 @@ class WorkflowBundle extends AbstractBundle
             ->end()
             ->children()
                 ->arrayNode('workflows', 'workflow')
+                    ->normalizeKeys(false)
                     ->useAttributeAsKey('name')
                     ->prototype('array')
                         ->children()
@@ -189,6 +191,10 @@ class WorkflowBundle extends AbstractBundle
                                 ->stringPrototype()->end()
                                 ->validate()
                                     ->ifTrue(static function ($v) {
+                                        if (null === $v) {
+                                            return false;
+                                        }
+
                                         foreach ($v as $value) {
                                             $name = str_starts_with($value, '!') ? substr($value, 1) : $value;
                                             if (!\in_array($name, WorkflowEvents::ALIASES, true)) {
@@ -227,6 +233,7 @@ class WorkflowBundle extends AbstractBundle
                                 ->example(['workflow.enter', 'workflow.transition'])
                             ->end()
                             ->arrayNode('places', 'place')
+                                ->normalizeKeys(false)
                                 ->acceptAndWrap(['array'], 'name')
                                 ->beforeNormalization()
                                     ->ifString()
@@ -291,6 +298,7 @@ class WorkflowBundle extends AbstractBundle
                                 ->end()
                             ->end()
                             ->arrayNode('transitions', 'transition')
+                                ->normalizeKeys(false)
                                 ->acceptAndWrap(['array'], 'name')
                                 ->beforeNormalization()
                                     ->ifArray()

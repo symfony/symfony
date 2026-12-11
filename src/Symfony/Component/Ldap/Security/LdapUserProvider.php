@@ -60,6 +60,8 @@ class LdapUserProvider implements UserProviderInterface, PasswordUpgraderInterfa
 
     public function loadUserByIdentifier(string $identifier): UserInterface
     {
+        $rawIdentifier = $identifier;
+
         try {
             $this->ldap->bind($this->searchDn, $this->searchPassword);
         } catch (InvalidCredentialsException) {
@@ -68,7 +70,8 @@ class LdapUserProvider implements UserProviderInterface, PasswordUpgraderInterfa
 
         $identifier = $this->ldap->escape($identifier, '', LdapInterface::ESCAPE_FILTER);
         $query = str_replace('{user_identifier}', $identifier, $this->defaultSearch);
-        $search = $this->ldap->query($this->baseDn, $query, ['filter' => !$this->extraFields ? '*' : $this->extraFields]);
+        $attributes = !$this->extraFields ? '*' : array_values(array_unique(array_merge(array_filter([$this->uidKey, $this->passwordAttribute]), $this->extraFields)));
+        $search = $this->ldap->query($this->baseDn, $query, ['filter' => $attributes]);
 
         $entries = $search->execute();
         $count = \count($entries);
@@ -88,13 +91,20 @@ class LdapUserProvider implements UserProviderInterface, PasswordUpgraderInterfa
         }
 
         $entry = $entries[0];
+        $uids = $entry->getAttribute($this->uidKey, false) ?? [];
 
-        try {
-            $identifier = $this->getAttributeValue($entry, $this->uidKey);
-        } catch (InvalidArgumentException) {
+        if (1 < \count($uids)) {
+            $uids = array_filter($uids, static fn ($uid) => 0 === strcasecmp($uid, $rawIdentifier));
         }
 
-        return $this->loadUser($identifier, $entry);
+        if (1 !== \count($uids)) {
+            $e = new UserNotFoundException(\sprintf('User "%s" has no matching "%s" attribute.', $identifier, $this->uidKey));
+            $e->setUserIdentifier($identifier);
+
+            throw $e;
+        }
+
+        return $this->loadUser(reset($uids), $entry);
     }
 
     public function refreshUser(UserInterface $user): UserInterface

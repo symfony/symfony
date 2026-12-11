@@ -85,6 +85,10 @@ class PolymorphicCollectionType extends AbstractType
     {
         // entries do not share a type, so the offset is computed for each of them
         foreach ($view as $name => $entryView) {
+            if (!isset($form[$name])) {
+                continue;
+            }
+
             array_splice($entryView->vars['block_prefixes'], self::prefixOffset($form[$name]), 0, 'collection_entry');
         }
 

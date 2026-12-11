@@ -33,9 +33,9 @@ class CachingFactoryDecorator implements ChoiceListFactoryInterface, ResetInterf
     private array $lists = [];
 
     /**
-     * @var ChoiceListView[]
+     * @var \WeakMap<ChoiceListInterface, ChoiceListView[]>
      */
-    private array $views = [];
+    private \WeakMap $views;
 
     /**
      * Generates a SHA-256 hash for the given value.
@@ -52,11 +52,7 @@ class CachingFactoryDecorator implements ChoiceListFactoryInterface, ResetInterf
         if (\is_object($value)) {
             $value = spl_object_id($value);
         } elseif (\is_array($value)) {
-            array_walk_recursive($value, static function (&$v) {
-                if (\is_object($v)) {
-                    $v = spl_object_id($v);
-                }
-            });
+            $value = self::replaceObjectsWithIds($value) ?? $value;
         }
 
         return hash('sha256', $namespace.':'.serialize($value));
@@ -65,6 +61,7 @@ class CachingFactoryDecorator implements ChoiceListFactoryInterface, ResetInterf
     public function __construct(
         private ChoiceListFactoryInterface $decoratedFactory,
     ) {
+        $this->views = new \WeakMap();
     }
 
     /**
@@ -207,10 +204,11 @@ class CachingFactoryDecorator implements ChoiceListFactoryInterface, ResetInterf
             );
         }
 
-        $hash = self::generateHash([$list, $preferredChoices, $label, $index, $groupBy, $attr, $labelTranslationParameters, $duplicatePreferredChoices, $help]);
+        $hash = self::generateHash([$preferredChoices, $label, $index, $groupBy, $attr, $labelTranslationParameters, $duplicatePreferredChoices, $help]);
+        $this->views[$list] ??= [];
 
-        if (!isset($this->views[$hash])) {
-            $this->views[$hash] = $this->decoratedFactory->createView(
+        if (!isset($this->views[$list][$hash])) {
+            $this->views[$list][$hash] = $this->decoratedFactory->createView(
                 $list,
                 $preferredChoices,
                 $label,
@@ -223,13 +221,37 @@ class CachingFactoryDecorator implements ChoiceListFactoryInterface, ResetInterf
             );
         }
 
-        return $this->views[$hash];
+        return $this->views[$list][$hash];
     }
 
     public function reset(): void
     {
         $this->lists = [];
-        $this->views = [];
+        $this->views = new \WeakMap();
         Cache\AbstractStaticOption::reset();
+    }
+
+    /**
+     * Returns a copy of the array where objects are replaced with their ids, or null when it contains no objects.
+     *
+     * Elements of the array can be references, so the copy is built with array_replace() instead of assigning into the array.
+     */
+    private static function replaceObjectsWithIds(array $values, int $depth = 0): ?array
+    {
+        if (16 === $depth) {
+            // Let array_walk_recursive() throw on recursive arrays instead of recursing forever
+            array_walk_recursive($values, static function () {});
+        }
+
+        $ids = [];
+        foreach ($values as $key => $value) {
+            if (\is_object($value)) {
+                $ids[$key] = spl_object_id($value);
+            } elseif (\is_array($value) && null !== $value = self::replaceObjectsWithIds($value, 1 + $depth)) {
+                $ids[$key] = $value;
+            }
+        }
+
+        return $ids ? array_replace($values, $ids) : null;
     }
 }

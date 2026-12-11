@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HtmlSanitizer\Tests\Parser;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HtmlSanitizer\Parser\NativeParser;
 
@@ -40,5 +41,41 @@ class NativeParserTest extends TestCase
         $node = (new NativeParser())->parse('<meta charset="Windows-1252"><p>§ü</p>');
         $this->assertInstanceOf(\Dom\Node::class, $node);
         $this->assertSame('§ü', $node->textContent);
+    }
+
+    public function testParseIgnoresFramesetInContext()
+    {
+        $node = (new NativeParser())->parse('<frameset><frame></frameset><p>Hello</p>', 'div');
+        $this->assertInstanceOf(\Dom\Node::class, $node);
+        $this->assertSame('DIV', $node->nodeName);
+        $this->assertSame('<p>Hello</p>', $node->innerHTML);
+    }
+
+    #[DataProvider('provideContexts')]
+    public function testParseReturnsANodeConnectedToItsDocument(string $context, string $html)
+    {
+        $parser = new NativeParser();
+
+        $node = $parser->parse($html, $context);
+
+        $this->assertTrue($node->isConnected);
+    }
+
+    public static function provideContexts(): iterable
+    {
+        foreach (['body', 'div', 'caption', 'col', 'image', 'plaintext', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr'] as $context) {
+            yield $context => [$context, '<b>Lorem</b>'];
+        }
+
+        yield 'colgroup' => ['colgroup', '<col>'];
+    }
+
+    public function testParseDeeplyNestedHtmlInATableCell()
+    {
+        $parser = new NativeParser();
+
+        $node = $parser->parse(str_repeat('<div>', 40000), 'td');
+
+        $this->assertSame(40000, $node->getElementsByTagName('div')->length);
     }
 }

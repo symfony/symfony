@@ -109,6 +109,24 @@ class ConfigurationTest extends TestCase
         $this->process(['smime_encrypter' => ['repository' => 'my_repository', 'certificates' => ['r@example.com' => '/r.crt']]]);
     }
 
+    public function testTheSmimeEncrypterKeepsTheCertificateAddressesAsConfigured()
+    {
+        $certificates = ['jean-luc@example.org' => '/jean-luc.crt', 'bob@my-company.example' => '/bob.crt'];
+
+        $config = $this->process(['smime_encrypter' => ['certificates' => $certificates]]);
+
+        $this->assertSame($certificates, $config['smime_encrypter']['certificates']);
+    }
+
+    public function testThePgpEncrypterKeepsTheKeyAddressesAsConfigured()
+    {
+        $keys = ['jean-luc@example.org' => '/jean-luc.asc', 'bob@my-company.example' => '/bob.asc'];
+
+        $config = $this->process(['pgp_encrypter' => ['keys' => $keys]]);
+
+        $this->assertSame($keys, $config['pgp_encrypter']['keys']);
+    }
+
     public function testThePgpSignerNeedsASecretKey()
     {
         $this->expectException(InvalidConfigurationException::class);
@@ -180,6 +198,11 @@ class ConfigurationTest extends TestCase
 
         $config = $this->processSmimeEncrypter([]);
         $this->assertNull($config['smime_encrypter']['cipher']);
+    }
+
+    public function testTransportNamesWithDashesAreNotNormalized()
+    {
+        $this->assertSame(['my-transport'], array_keys($this->process(['transports' => ['my-transport' => 'null://null']])['transports']));
     }
 
     private function processSmimeEncrypter(array $smimeEncrypter): array

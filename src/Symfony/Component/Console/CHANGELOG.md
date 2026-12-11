@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Degrade hexadecimal colors to the 4-bit color with the closest hue in `Ansi4` mode
+
 8.2
 ---
 

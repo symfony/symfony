@@ -283,8 +283,8 @@ final class StringTypeResolver implements TypeResolverInterface
 
             $type ??= $this->getTypeFromNode($node->type, $typeContext);
 
-            // handle integer ranges as simple integers
-            if ($type->isIdentifiedBy(TypeIdentifier::INT)) {
+            // handle integer and float ranges as simple integers and floats
+            if ($type->isIdentifiedBy(TypeIdentifier::INT, TypeIdentifier::FLOAT)) {
                 return $type;
             }
 
@@ -409,19 +409,25 @@ final class StringTypeResolver implements TypeResolverInterface
             'true' => Type::true(),
             'false' => Type::false(),
             'int', 'integer', 'positive-int', 'negative-int', 'non-positive-int', 'non-negative-int', 'non-zero-int' => Type::int(),
-            'float', 'double' => Type::float(),
+            'float', 'double', 'positive-float', 'negative-float', 'non-positive-float', 'non-negative-float', 'finite-float' => Type::float(),
             'string',
             'class-string',
             'trait-string',
             'interface-string',
+            'enum-string',
             'callable-string',
             'numeric-string',
+            'decimal-int-string',
+            'non-decimal-int-string',
             'lowercase-string',
             'non-empty-lowercase-string',
+            'uppercase-string',
+            'non-empty-uppercase-string',
             'non-empty-string',
             'non-falsy-string',
             'truthy-string',
             'literal-string',
+            'non-empty-literal-string',
             'html-escaped-string' => Type::string(),
             'resource' => Type::resource(),
             'object' => Type::object(),

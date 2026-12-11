@@ -1863,6 +1863,40 @@ class ViolationMapperTest extends TestCase
         $this->assertCount(0, $child->getErrors(), $child->getName().' should not have an error, but has one');
     }
 
+    public function testMapViolationsOfSeveralForms()
+    {
+        $parent1 = $this->getForm('parent');
+        $parent1->add($child1 = $this->getForm('address'));
+        $parent1->submit([]);
+
+        $parent2 = $this->getForm('parent');
+        $parent2->add($child2 = $this->getForm('address'));
+        $parent2->submit([]);
+
+        $violation1 = $this->getConstraintViolation('data[address]');
+        $violation2 = $this->getConstraintViolation('data[address]');
+        $this->mapper->mapViolation($violation1, $parent1);
+        $this->mapper->mapViolation($violation2, $parent2);
+
+        $this->assertEquals([$this->getFormError($violation1, $child1)], iterator_to_array($child1->getErrors()));
+        $this->assertEquals([$this->getFormError($violation2, $child2)], iterator_to_array($child2->getErrors()));
+    }
+
+    public function testMapViolationToChildAddedAfterPreviousViolation()
+    {
+        $parent = $this->getForm('parent');
+        $parent->add($this->getForm('street'));
+
+        $this->mapper->mapViolation($this->getConstraintViolation('data[street]'), $parent);
+
+        $parent->add($child = $this->getForm('city'));
+        $violation = $this->getConstraintViolation('data[city]');
+        $this->mapper->mapViolation($violation, $parent);
+
+        $this->assertCount(0, $parent->getErrors());
+        $this->assertEquals([$this->getFormError($violation, $child)], iterator_to_array($child->getErrors()));
+    }
+
     public function testMessageWithLabel1()
     {
         $this->mapper = new ViolationMapper(new FormRenderer(new DummyFormRendererEngine()), new FixedTranslator(['Name' => 'Custom Name']));
@@ -2199,6 +2233,29 @@ class ViolationMapperTest extends TestCase
 
         $this->assertCount(3, $parent->getErrors());
         $this->assertCount(0, $child->getErrors());
+    }
+
+    #[DataProvider('provideUploadErrorCodes')]
+    public function testFileUploadErrorIsRemovedIfFileUploadConstraintViolationWasRaised(int $uploadErrorCode)
+    {
+        $form = $this->getForm('form');
+        $form->addError(new FileUploadError('The file could not be uploaded.', 'The file could not be uploaded.'));
+
+        $violation = new ConstraintViolation('Upload failed.', 'Upload failed.', [], '', 'data', null, null, (string) $uploadErrorCode, new File());
+        $this->mapper->mapViolation($violation, $form);
+
+        $this->assertCount(1, $form->getErrors());
+        $this->assertSame('Upload failed.', $form->getErrors()[0]->getMessage());
+    }
+
+    public static function provideUploadErrorCodes(): iterable
+    {
+        yield [\UPLOAD_ERR_INI_SIZE];
+        yield [\UPLOAD_ERR_FORM_SIZE];
+        yield [\UPLOAD_ERR_PARTIAL];
+        yield [\UPLOAD_ERR_NO_TMP_DIR];
+        yield [\UPLOAD_ERR_CANT_WRITE];
+        yield [\UPLOAD_ERR_EXTENSION];
     }
 
     private function assertErrorMappedWithSharedPropertyPath(string $violationPath, string $propertyPath, string $expectedTarget, bool $inheritData = false, array $errorMapping = []): void

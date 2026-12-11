@@ -28,6 +28,9 @@ use Symfony\Component\Tui\Ansi\AnsiUtils;
  */
 final class WordNavigator
 {
+    // Printable ASCII characters matched by AnsiUtils::isPunctuation().
+    private const string ASCII_PUNCTUATION = '!"#$%&\'()*+,-./:;<=>?@[\\]^`{|}~';
+
     /**
      * Returns the new cursor position after moving one word backward within
      * the given text. The cursor is a byte offset.
@@ -41,7 +44,25 @@ final class WordNavigator
             return 0;
         }
 
-        if (false === $graphemes = grapheme_str_split(substr($text, 0, $cursor))) {
+        $beforeCursor = substr($text, 0, $cursor);
+        if (0 < $cursor && $cursor <= \strlen($text) && !preg_match('/[^\x20-\x7E]/', $beforeCursor)) {
+            while (0 < $cursor && ' ' === $text[$cursor - 1]) {
+                --$cursor;
+            }
+
+            if (0 === $cursor) {
+                return 0;
+            }
+
+            $punctuation = str_contains(self::ASCII_PUNCTUATION, $text[$cursor - 1]);
+            while (0 < $cursor && ' ' !== $text[$cursor - 1] && $punctuation === str_contains(self::ASCII_PUNCTUATION, $text[$cursor - 1])) {
+                --$cursor;
+            }
+
+            return $cursor;
+        }
+
+        if (false === $graphemes = grapheme_str_split($beforeCursor)) {
             return $cursor;
         }
 
@@ -87,6 +108,17 @@ final class WordNavigator
         $textLength = \strlen($text);
         if ($cursor >= $textLength) {
             return $cursor;
+        }
+
+        if (0 <= $cursor && !preg_match('/[^\x20-\x7E]/', $text, offset: $cursor)) {
+            $cursor += strspn($text, ' ', $cursor);
+            if ($cursor === $textLength) {
+                return $cursor;
+            }
+
+            return $cursor + (str_contains(self::ASCII_PUNCTUATION, $text[$cursor])
+                ? strspn($text, self::ASCII_PUNCTUATION, $cursor)
+                : strcspn($text, ' '.self::ASCII_PUNCTUATION, $cursor));
         }
 
         if (false === $graphemes = grapheme_str_split(substr($text, $cursor))) {

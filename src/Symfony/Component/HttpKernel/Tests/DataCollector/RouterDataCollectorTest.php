@@ -55,6 +55,33 @@ class RouterDataCollectorTest extends TestCase
         $this->assertNull($collector->getTargetRoute());
     }
 
+    public function testCollectClearsPreviousRedirectData()
+    {
+        $collector = new RouterDataCollector();
+
+        $subRequest = Request::create('http://test.com/sub');
+        $collector->onKernelController($this->createControllerEvent($subRequest));
+        $collector->collect($subRequest, new RedirectResponse('http://test.com/redirect'));
+
+        $this->assertTrue($collector->getRedirect());
+        $this->assertSame('http://test.com/redirect', $collector->getTargetUrl());
+        $this->assertSame('n/a', $collector->getTargetRoute());
+
+        $secondRedirect = Request::create('http://test.com/second');
+        $collector->collect($secondRedirect, new RedirectResponse('http://test.com/other'));
+
+        $this->assertTrue($collector->getRedirect());
+        $this->assertSame('http://test.com/other', $collector->getTargetUrl());
+        $this->assertNull($collector->getTargetRoute());
+
+        $mainRequest = Request::create('http://test.com/main');
+        $collector->collect($mainRequest, new Response('ok'));
+
+        $this->assertFalse($collector->getRedirect());
+        $this->assertNull($collector->getTargetUrl());
+        $this->assertNull($collector->getTargetRoute());
+    }
+
     public function testReset()
     {
         $collector = new RouterDataCollector();

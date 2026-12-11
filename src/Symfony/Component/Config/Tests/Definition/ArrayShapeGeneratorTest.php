@@ -47,6 +47,11 @@ class ArrayShapeGeneratorTest extends TestCase
 
         yield [new StringNode('node'), 'string'];
 
+        $nullableStringNode = new StringNode('node');
+        $nullableStringNode->setDefaultValue(null);
+
+        yield [$nullableStringNode, 'string|\Symfony\Component\Config\Loader\ParamConfigurator|null'];
+
         yield [new BooleanNode('node'), 'bool'];
 
         $nullableBooleanNode = new BooleanNode('node');
@@ -64,10 +69,20 @@ class ArrayShapeGeneratorTest extends TestCase
         yield [new IntegerNode('node', max: 10), 'int'];
         yield [new IntegerNode('node', min: 1, max: 10), 'int'];
 
+        $nullableIntegerNode = new IntegerNode('node');
+        $nullableIntegerNode->setDefaultValue(null);
+
+        yield [$nullableIntegerNode, 'int|\Symfony\Component\Config\Loader\ParamConfigurator|null'];
+
         yield [new FloatNode('node'), 'float'];
         yield [new FloatNode('node', min: 1.1), 'float'];
         yield [new FloatNode('node', max: 10.1), 'float'];
         yield [new FloatNode('node', min: 1.1, max: 10.1), 'float'];
+
+        $nullableFloatNode = new FloatNode('node');
+        $nullableFloatNode->setDefaultValue(null);
+
+        yield [$nullableFloatNode, 'float|\Symfony\Component\Config\Loader\ParamConfigurator|null'];
     }
 
     public function testPrototypedArrayNodePhpDoc()
@@ -92,7 +107,7 @@ class ArrayShapeGeneratorTest extends TestCase
         $root = new ArrayNode('root');
         $root->addChild($prototype);
 
-        $expected = "array{\n *     proto?: array<string, string|\Symfony\Component\Config\Loader\ParamConfigurator>,\n * }";
+        $expected = "array{\n *     proto?: array<string|\Symfony\Component\Config\Loader\ParamConfigurator>,\n * }";
 
         $this->assertStringContainsString($expected, ArrayShapeGenerator::generate($root));
     }
@@ -108,7 +123,7 @@ class ArrayShapeGeneratorTest extends TestCase
         $root = new ArrayNodeDefinition('root');
         $root->append($proto);
 
-        $expected = "array{\n *     proto?: \BackedEnum|\Symfony\Component\Config\Loader\ParamConfigurator|string|array<string, scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null>,\n * }";
+        $expected = "array{\n *     proto?: \BackedEnum|\Symfony\Component\Config\Loader\ParamConfigurator|string|array<scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null>,\n * }";
 
         $this->assertStringContainsString($expected, ArrayShapeGenerator::generate($root->getNode()));
     }
@@ -124,7 +139,7 @@ class ArrayShapeGeneratorTest extends TestCase
         $root = new ArrayNodeDefinition('root');
         $root->append($proto);
 
-        $expected = 'proto?: \Symfony\Component\Config\Loader\ParamConfigurator|string|array<string, scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null>,';
+        $expected = 'proto?: \Symfony\Component\Config\Loader\ParamConfigurator|string|array<scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null>,';
 
         $this->assertStringContainsString($expected, ArrayShapeGenerator::generate($root->getNode()));
     }
@@ -374,7 +389,7 @@ class ArrayShapeGeneratorTest extends TestCase
         $this->assertStringContainsString(<<<'CODE'
             array{
              *     name?: scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null,
-             *     stores?: array<string, array{ // Default: []
+             *     stores?: array<array{ // Default: []
              *         host?: scalar|\Symfony\Component\Config\Loader\ParamConfigurator|null,
              *     }>,
              * }|array{

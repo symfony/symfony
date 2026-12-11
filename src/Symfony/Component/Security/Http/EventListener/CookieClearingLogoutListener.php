@@ -12,6 +12,8 @@
 namespace Symfony\Component\Security\Http\EventListener;
 
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\Security\Http\Event\LogoutEvent;
 
 /**
@@ -23,20 +25,41 @@ use Symfony\Component\Security\Http\Event\LogoutEvent;
  */
 class CookieClearingLogoutListener implements EventSubscriberInterface
 {
+    private \WeakMap $pendingRequests;
+
     /**
      * @param array $cookies An array of cookies (keys are names, values contain path and domain) to unset
      */
     public function __construct(
         private array $cookies,
     ) {
+        $this->pendingRequests = new \WeakMap();
     }
 
     public function onLogout(LogoutEvent $event): void
     {
         if (!$response = $event->getResponse()) {
+            // the controller of the logout route builds the response, see onKernelResponse()
+            $this->pendingRequests[$event->getRequest()] = true;
+
             return;
         }
 
+        $this->clearCookies($response);
+    }
+
+    public function onKernelResponse(ResponseEvent $event): void
+    {
+        if (!isset($this->pendingRequests[$request = $event->getRequest()])) {
+            return;
+        }
+
+        unset($this->pendingRequests[$request]);
+        $this->clearCookies($event->getResponse());
+    }
+
+    private function clearCookies(Response $response): void
+    {
         foreach ($this->cookies as $cookieName => $cookieData) {
             $response->headers->clearCookie($cookieName, $cookieData['path'], $cookieData['domain'], $cookieData['secure'] ?? false, true, $cookieData['samesite'] ?? null, $cookieData['partitioned'] ?? false);
         }

@@ -184,6 +184,18 @@ abstract class BaseNode implements NodeInterface
     }
 
     /**
+     * Returns the equivalent values as a list of [$originalValue, $equivalentValue] pairs.
+     *
+     * @return list<array{0: mixed, 1: mixed}>
+     *
+     * @internal
+     */
+    public function getEquivalentValues(): array
+    {
+        return $this->equivalentValues;
+    }
+
+    /**
      * Returns true if null is an acceptable input value for this node.
      */
     public function isNullable(): bool

@@ -36,8 +36,6 @@ use Symfony\Component\Tui\Terminal\TerminalInterface;
  */
 final class ScreenWriter
 {
-    private const PRINTABLE_ASCII = ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~';
-
     private ?LineBufferInterface $previousLines = null;
     private int $previousWidth = 0;
     private int $hardwareCursorRow = 0;
@@ -459,7 +457,7 @@ final class ScreenWriter
             $lineWidth = null;
             $lineLength = \strlen($line);
 
-            if ($lineLength === strcspn($line, "\x1b\t") && $lineLength === strspn($line, self::PRINTABLE_ASCII)) {
+            if (!preg_match('/[^\x20-\x7E]/', $line)) {
                 $lineWidth = $lineLength;
             } elseif (!AnsiUtils::containsImage($line)) {
                 $lineWidth = AnsiUtils::visibleWidth($line);

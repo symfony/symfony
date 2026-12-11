@@ -53,6 +53,8 @@ use Symfony\Component\Console\Tests\Fixtures\InvokableWithServiceArgumentDuringI
 use Symfony\Component\Console\Tests\Fixtures\PromotedInputDto;
 use Symfony\Component\Console\Tests\Fixtures\ReadonlyInputDto;
 use Symfony\Component\DependencyInjection\ServiceLocator;
+use Symfony\Component\Uid\Ulid;
+use Symfony\Component\Uid\UuidV7;
 
 class InvokableCommandTest extends TestCase
 {
@@ -617,6 +619,38 @@ class InvokableCommandTest extends TestCase
         self::assertStringContainsString('The value "abc" is not valid for the "enum" argument. Supported values are "1", "2".', $display);
     }
 
+    #[DataProvider('provideInvalidEnumOnMapInput')]
+    public function testInvalidEnumOnMapInputWithInteractMethod(array $input, string $exception, string $message)
+    {
+        $command = new Command('foo');
+        $command->setCode(static fn (#[MapInput] EnumInteractInputDto $input): int => Command::SUCCESS);
+
+        $this->expectException($exception);
+        $this->expectExceptionMessage($message);
+
+        (new CommandTester($command))->execute($input, ['interactive' => true]);
+    }
+
+    public static function provideInvalidEnumOnMapInput(): iterable
+    {
+        yield 'argument' => [['enum' => 'nope'], InvalidArgumentException::class, 'The value "nope" is not valid for the "enum" argument. Supported values are "image", "video".'];
+        yield 'option' => [['enum' => 'image', '--level' => '3'], InvalidOptionException::class, 'The value "3" is not valid for the "level" option. Supported values are "1", "2".'];
+        yield 'non-numeric int-backed option' => [['enum' => 'image', '--level' => 'abc'], InvalidOptionException::class, 'The value "abc" is not valid for the "level" option. Supported values are "1", "2".'];
+        yield 'empty option' => [['enum' => 'image', '--level' => ''], InvalidOptionException::class, 'The value "" is not valid for the "level" option. Supported values are "1", "2".'];
+        yield 'nullable option' => [['enum' => 'image', '--kind' => 'nope'], InvalidOptionException::class, 'The value "nope" is not valid for the "kind" option. Supported values are "image", "video".'];
+    }
+
+    public function testInvalidEnumOnMapInputWithAskProperty()
+    {
+        $command = new Command('foo');
+        $command->setCode(static fn (#[MapInput] IntEnumAskInputDto $input): int => Command::SUCCESS);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The value "abc" is not valid for the "enum" argument. Supported values are "1", "2".');
+
+        (new CommandTester($command))->execute(['enum' => 'abc'], ['interactive' => true]);
+    }
+
     public function testInvalidDateOnMapInputWithInteractMethod()
     {
         $command = new Command('foo');
@@ -641,6 +675,126 @@ class InvokableCommandTest extends TestCase
         $tester->execute(['--since' => '989541720'], ['interactive' => true]);
 
         $tester->assertCommandIsSuccessful();
+    }
+
+    public function testUidOnMapInputWithInteractMethod()
+    {
+        $command = new Command('foo');
+        $command->setCode(static function (#[MapInput] UidInteractInputDto $input): int {
+            Assert::assertEquals(new UuidV7('019a4bd4-a1e5-7c3f-9d2e-2f6a8b1c3d4e'), $input->id);
+            Assert::assertEquals(new Ulid('01JBJ1H0FCGQW2YDNKD9GAV9V5'), $input->ref);
+
+            return Command::SUCCESS;
+        });
+
+        $tester = new CommandTester($command);
+        $tester->execute(['id' => '019a4bd4-a1e5-7c3f-9d2e-2f6a8b1c3d4e', '--ref' => '01JBJ1H0FCGQW2YDNKD9GAV9V5'], ['interactive' => true]);
+
+        $tester->assertCommandIsSuccessful();
+    }
+
+    public function testInputFileOnMapInputWithInteractMethod()
+    {
+        $command = new Command('foo');
+        $command->setCode(static function (#[MapInput] InputFileInteractInputDto $input): int {
+            Assert::assertInstanceOf(InputFile::class, $input->file);
+            Assert::assertSame(__FILE__, $input->file->getPathname());
+
+            return Command::SUCCESS;
+        });
+
+        $tester = new CommandTester($command);
+        $tester->execute(['file' => __FILE__], ['interactive' => true]);
+
+        $tester->assertCommandIsSuccessful();
+    }
+
+    public function testValueLessUnionOptionOnMapInputWithInteractMethod()
+    {
+        $command = new Command('foo');
+        $command->setCode(static function (#[MapInput] ValueInteractInputDto $input): int {
+            Assert::assertTrue($input->label);
+
+            return Command::SUCCESS;
+        });
+
+        $tester = new CommandTester($command);
+        $tester->execute(['--label' => null], ['interactive' => true]);
+
+        $tester->assertCommandIsSuccessful();
+    }
+
+    public function testEmptyValuesOnMapInputWithInteractMethod()
+    {
+        $command = new Command('foo');
+        $command->setCode(static function (#[MapInput] ValueInteractInputDto $input): int {
+            Assert::assertNull($input->since);
+            Assert::assertNull($input->file);
+
+            return Command::SUCCESS;
+        });
+
+        $tester = new CommandTester($command);
+        $tester->execute(['--since' => '', '--file' => ''], ['interactive' => true]);
+
+        $tester->assertCommandIsSuccessful();
+    }
+
+    public function testListsOnMapInputWithInteractMethod()
+    {
+        $command = new Command('foo');
+        $command->setCode(static fn (#[MapInput] ListInteractInputDto $input): int => Command::SUCCESS);
+
+        $tester = new CommandTester($command);
+        $tester->execute(['--kinds' => ['image', 'video'], '--files' => [__FILE__]], ['interactive' => true]);
+
+        $tester->assertCommandIsSuccessful();
+    }
+
+    #[DataProvider('provideInvalidValuesOnMapInput')]
+    public function testInvalidValuesOnMapInputWithInteractMethod(array $input, string $exception, string $message)
+    {
+        $command = new Command('foo');
+        $command->setCode(static fn (#[MapInput] ValueInteractInputDto $input): int => Command::SUCCESS);
+
+        $this->expectException($exception);
+        $this->expectExceptionMessage($message);
+
+        (new CommandTester($command))->execute($input, ['interactive' => true]);
+    }
+
+    public static function provideInvalidValuesOnMapInput(): iterable
+    {
+        yield 'int argument' => [['number' => 'abc'], InvalidArgumentException::class, 'The value "abc" is not valid for the "number" argument. Expected a value of type "int".'];
+        yield 'empty int argument' => [['number' => ''], InvalidArgumentException::class, 'The value "" is not valid for the "number" argument. Expected a value of type "int".'];
+        yield 'float option' => [['--ratio' => 'half'], InvalidOptionException::class, 'The value "half" is not valid for the "ratio" option. Expected a value of type "float".'];
+        yield 'uid option' => [['--ref' => 'nope'], InvalidOptionException::class, 'The uid for the "--ref" option is invalid.'];
+        yield 'empty uid option' => [['--ref' => ''], InvalidOptionException::class, 'The uid for the "--ref" option is invalid.'];
+    }
+
+    #[DataProvider('provideCodeWithoutObject')]
+    public function testAskWhenCodeHasNoObject(callable $code)
+    {
+        $command = new Command('foo');
+        $command->setCode($code);
+
+        $tester = new CommandTester($command);
+        $tester->setInputs(['Alice']);
+        $tester->execute([], ['interactive' => true]);
+
+        self::assertStringEndsWith('Hello Alice', $tester->getDisplay());
+    }
+
+    public static function provideCodeWithoutObject(): iterable
+    {
+        yield 'static closure' => [static function (OutputInterface $output, #[Argument] #[Ask('What is your name?')] string $name): int {
+            $output->write('Hello '.$name);
+
+            return Command::SUCCESS;
+        }];
+        yield 'function' => [__NAMESPACE__.'\askName'];
+        yield 'static method' => [[StaticAskWithInteractCommand::class, 'execute']];
+        yield 'static closure declared in a class' => [StaticAskWithInteractCommand::getStaticClosure()];
     }
 
     public function testNumericUnionOptionIsConvertedOrRejected()
@@ -1378,4 +1532,119 @@ final class DateInteractInputDto
     public function interact(): void
     {
     }
+}
+
+final class EnumInteractInputDto
+{
+    #[Argument]
+    public StringEnum $enum;
+
+    #[Option]
+    public IntEnum $level = IntEnum::One;
+
+    #[Option]
+    public ?StringEnum $kind = null;
+
+    #[Interact]
+    public function interact(): void
+    {
+        $this->kind ??= StringEnum::Video;
+    }
+}
+
+final class UidInteractInputDto
+{
+    #[Argument]
+    public UuidV7 $id;
+
+    #[Option]
+    public ?Ulid $ref = null;
+
+    #[Interact]
+    public function interact(): void
+    {
+    }
+}
+
+final class InputFileInteractInputDto
+{
+    #[Argument]
+    public InputFile $file;
+
+    #[Interact]
+    public function interact(): void
+    {
+    }
+}
+
+final class ValueInteractInputDto
+{
+    #[Argument]
+    public ?int $number = null;
+
+    #[Option]
+    public bool|string $label = false;
+
+    #[Option]
+    public ?float $ratio = null;
+
+    #[Option]
+    public ?\DateTimeImmutable $since = null;
+
+    #[Option]
+    public ?Ulid $ref = null;
+
+    #[Option]
+    public ?InputFile $file = null;
+
+    #[Interact]
+    public function interact(): void
+    {
+    }
+}
+
+final class ListInteractInputDto
+{
+    /** @var list<StringEnum> */
+    #[Option]
+    public array $kinds = [];
+
+    /** @var list<InputFile> */
+    #[Option]
+    public array $files = [];
+
+    #[Interact]
+    public function interact(): void
+    {
+        Assert::assertSame([StringEnum::Image, StringEnum::Video], $this->kinds);
+        Assert::assertContainsOnlyInstancesOf(InputFile::class, $this->files);
+    }
+}
+
+final class StaticAskWithInteractCommand
+{
+    public static function execute(OutputInterface $output, #[Argument] #[Ask('What is your name?')] string $name): int
+    {
+        $output->write('Hello '.$name);
+
+        return Command::SUCCESS;
+    }
+
+    public static function getStaticClosure(): \Closure
+    {
+        return static fn (OutputInterface $output, #[Argument] #[Ask('What is your name?')] string $name): int => self::execute($output, $name);
+    }
+
+    #[Interact]
+    public function interact(InputInterface $input): void
+    {
+        $input->setArgument('name', 'Bob');
+    }
+}
+
+function askName(OutputInterface $output, #[Argument] #[Ask('What is your name?')] string $name): int
+{
+    $output->write('Hello '.$name);
+
+    return Command::SUCCESS;
 }

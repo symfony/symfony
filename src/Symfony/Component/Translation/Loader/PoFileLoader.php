@@ -21,17 +21,16 @@ use Symfony\Component\Translation\MessageCatalogue;
 class PoFileLoader extends FileLoader
 {
     private array $metadata = [];
-    private array $contexts = [];
 
     public function load(mixed $resource, string $locale, string $domain = 'messages'): MessageCatalogue
     {
         $this->metadata = [];
-        $this->contexts = [];
         $catalogue = parent::load($resource, $locale, $domain);
 
         foreach ($this->metadata as $id => $metadata) {
             $catalogue->setMetadata($id, $metadata, $domain);
         }
+        $this->metadata = [];
 
         return $catalogue;
     }
@@ -132,6 +131,7 @@ class PoFileLoader extends FileLoader
                 $item['ids']['plural'] = substr($line, 14, -1);
             } elseif (str_starts_with($line, 'msgstr[')) {
                 $size = strpos($line, ']');
+                $item['translated'] = (array) $item['translated'];
                 $item['translated'][(int) substr($line, 7, 1)] = substr($line, $size + 3, -1);
             }
         }
@@ -165,26 +165,21 @@ class PoFileLoader extends FileLoader
                 $id .= '|'.stripcslashes($item['ids']['plural']);
             }
 
-            $translated = (array) $item['translated'];
-            // PO are by definition indexed so sort by index.
-            ksort($translated);
-            // Make sure every index is filled.
-            end($translated);
-            $count = key($translated);
-            // Fill missing spots with '-'.
-            $empties = array_fill(0, $count + 1, '-');
-            $translated += $empties;
-            ksort($translated);
+            $translation = $item['translated'];
+            if (!\is_string($translation)) {
+                $translated = (array) $translation;
+                // Fill missing plural forms through the highest index.
+                $count = $translated ? max(array_keys($translated)) : 0;
+                $empties = array_fill(0, $count + 1, '-');
+                $translation = implode('|', array_replace($empties, $translated));
+            }
 
             $context = null !== $item['context'] ? stripcslashes($item['context']) : null;
-            if (\array_key_exists($id, $this->contexts) && $context !== $this->contexts[$id]) {
-                throw new InvalidResourceException(null === $context || null === $this->contexts[$id]
-                    ? \sprintf('The "%s" message is defined both with and without a context, which is not supported because contexts are ignored in message keys.', $id)
-                    : \sprintf('The "%s" message is defined twice with different contexts ("%s" and "%s"), which is not supported because contexts are ignored in message keys.', $id, $this->contexts[$id], $context));
+            if (isset($messages[$id]) && $context !== ($previousContext = $this->metadata[$id]['context'] ?? null)) {
+                throw new InvalidResourceException(null === $context || null === $previousContext ? \sprintf('The "%s" message is defined both with and without a context, which is not supported because contexts are ignored in message keys.', $id) : \sprintf('The "%s" message is defined twice with different contexts ("%s" and "%s"), which is not supported because contexts are ignored in message keys.', $id, $previousContext, $context));
             }
-            $this->contexts[$id] = $context;
 
-            $messages[$id] = stripcslashes(implode('|', $translated));
+            $messages[$id] = stripcslashes($translation);
 
             if (null !== $context) {
                 $this->metadata[$id] = ['context' => $context];

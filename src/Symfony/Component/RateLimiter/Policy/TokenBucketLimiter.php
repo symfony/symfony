@@ -53,6 +53,14 @@ final class TokenBucketLimiter implements LimiterInterface
      */
     public function reserve(int $tokens = 1, ?float $maxTime = null): Reservation
     {
+        return $this->reserveTokens($tokens, $maxTime, false);
+    }
+
+    /**
+     * @return ($consume is true ? Reservation|RateLimit : Reservation)
+     */
+    private function reserveTokens(int $tokens, ?float $maxTime, bool $consume): Reservation|RateLimit
+    {
         if ($tokens > $this->maxBurst) {
             throw new \InvalidArgumentException(\sprintf('Cannot reserve more tokens (%d) than the burst size of the rate limiter (%d).', $tokens, $this->maxBurst));
         }
@@ -94,6 +102,10 @@ final class TokenBucketLimiter implements LimiterInterface
                     // process needs to wait longer than set interval
                     $rateLimit = new RateLimit($availableTokens, \DateTimeImmutable::createFromTimestamp(ceil($now + $waitDuration)), false, $this->maxBurst, $this->resetAt($availableTokens, $now, $bucket->getTimer()));
 
+                    if ($consume) {
+                        return $rateLimit;
+                    }
+
                     throw new MaxWaitDurationExceededException(\sprintf('The rate limiter wait time ("%d" seconds) is longer than the provided maximum time ("%d" seconds).', $waitDuration, $maxTime), $rateLimit);
                 }
 
@@ -116,11 +128,9 @@ final class TokenBucketLimiter implements LimiterInterface
 
     public function consume(int $tokens = 1): RateLimit
     {
-        try {
-            return $this->reserve($tokens, 0)->getRateLimit();
-        } catch (MaxWaitDurationExceededException $e) {
-            return $e->getRateLimit();
-        }
+        $result = $this->reserveTokens($tokens, 0, true);
+
+        return $result instanceof RateLimit ? $result : $result->getRateLimit();
     }
 
     private function resetAt(int $availableTokens, float $now, float $timer): \DateTimeImmutable

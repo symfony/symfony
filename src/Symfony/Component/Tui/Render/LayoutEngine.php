@@ -182,6 +182,9 @@ final class LayoutEngine
                 $cacheHit = $nonFillCacheHits[$index] ?? false;
 
                 if (0 === \count($childLines)) {
+                    if ($hasPositionStack) {
+                        $this->positionTracker->removeWidgetRect($child);
+                    }
                     continue;
                 }
 
@@ -251,6 +254,11 @@ final class LayoutEngine
             $maxChildren = 1;
         }
         if ($count > $maxChildren) {
+            if ($this->positionTracker->isActive()) {
+                foreach (\array_slice($children, $maxChildren) as $child) {
+                    $this->positionTracker->removeWidgetRect($child);
+                }
+            }
             $children = \array_slice($children, 0, $maxChildren);
             $count = $maxChildren;
         }
@@ -312,6 +320,12 @@ final class LayoutEngine
         }
 
         if (0 === $maxRows) {
+            if ($hasPositionStack) {
+                foreach ($children as $child) {
+                    $this->positionTracker->removeWidgetRect($child);
+                }
+            }
+
             return new ArrayLineBuffer([]);
         }
 

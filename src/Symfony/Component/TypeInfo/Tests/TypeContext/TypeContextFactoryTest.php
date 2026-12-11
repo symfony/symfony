@@ -440,6 +440,28 @@ class TypeContextFactoryTest extends TestCase
         ], $typeContextFactory->createFromClassName(DummyWithTypeAliases::class)->typeAliases);
     }
 
+    public function testExtraTypeAliasesThatCannotBeResolvedAreLeftOut()
+    {
+        $extraTypeAliases = [
+            'Email' => 'non-empty-string',
+            'Money' => 'App\NoSuchClass',
+            'Flags' => 'int-mask-of<1|2|4>',
+            'Map' => 'array<mixed, string>',
+            'A' => 'B',
+            'B' => 'A',
+        ];
+        $stringTypeResolver = new StringTypeResolver(null, null, $extraTypeAliases);
+        $typeContextFactory = new TypeContextFactory($stringTypeResolver, $extraTypeAliases);
+
+        $typeContext = $typeContextFactory->createFromClassName(Dummy::class);
+
+        $this->assertEquals(['Email' => Type::string()], $typeContext->typeAliases);
+        $this->assertEquals(Type::list(Type::string()), $stringTypeResolver->resolve('list<Email>', $typeContext));
+
+        $this->expectException(UnsupportedException::class);
+        $stringTypeResolver->resolve('Money', $typeContext);
+    }
+
     public function testDoNotCollectTypeAliasesWhenToStringTypeResolver()
     {
         $typeContextFactory = new TypeContextFactory();

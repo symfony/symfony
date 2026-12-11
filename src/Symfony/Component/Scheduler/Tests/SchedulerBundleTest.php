@@ -244,6 +244,14 @@ class SchedulerBundleTest extends TestCase
 
         $this->assertFalse($container->getParameter('.scheduler.use_messenger_routing'));
     }
+
+    public function testScheduleNamesWithDashesAreNotNormalized()
+    {
+        $container = new ContainerBuilder();
+        new SchedulerBundle()->getContainerExtension()->load([['schedules' => ['my-schedule' => ['stateful' => true]]]], $container);
+
+        $this->assertSame(['my-schedule'], array_keys($container->getParameter('.scheduler.schedules')));
+    }
 }
 
 class TestSchedulerKernel extends AbstractKernel

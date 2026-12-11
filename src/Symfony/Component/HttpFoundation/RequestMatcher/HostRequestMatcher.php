@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpFoundation\RequestMatcher;
 
+use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestMatcherInterface;
 
@@ -27,6 +28,13 @@ class HostRequestMatcher implements RequestMatcherInterface
 
     public function matches(Request $request): bool
     {
-        return preg_match('{'.$this->regexp.'}i', $request->getHost());
+        $match = preg_match('{'.$this->regexp.'}i', $request->getHost());
+
+        // PCRE gives up on a subject that exhausts its limits, e.g. a long host: reading this as "no match" would skip the rule
+        if (false === $match && \in_array(preg_last_error(), [\PREG_BACKTRACK_LIMIT_ERROR, \PREG_RECURSION_LIMIT_ERROR, \PREG_JIT_STACKLIMIT_ERROR], true)) {
+            throw new BadRequestException(\sprintf('Cannot match the host of the request against "%s": %s.', $this->regexp, preg_last_error_msg()));
+        }
+
+        return (bool) $match;
     }
 }

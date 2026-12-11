@@ -254,6 +254,44 @@ class SessionTest extends AbstractWebTestCase
         $this->assertSame('', $handler->read('id'));
     }
 
+    public function testKernelShutdownClosesTheNativeSession()
+    {
+        $client = $this->createClient(['test_case' => 'Session', 'root_config' => 'config_native.yml']);
+
+        try {
+            $client->request('GET', '/session/drak');
+            $this->assertSame('drak', $client->getSession()->get('name'));
+            $this->assertSame(\PHP_SESSION_ACTIVE, session_status());
+
+            self::ensureKernelShutdown();
+
+            $this->assertSame(\PHP_SESSION_NONE, session_status());
+        } finally {
+            if (\PHP_SESSION_ACTIVE === session_status()) {
+                session_abort();
+            }
+        }
+    }
+
+    public function testNextRequestClosesTheNativeSessionOpenedByTheTest()
+    {
+        $client = $this->createClient(['test_case' => 'Session', 'root_config' => 'config_native.yml']);
+
+        try {
+            $client->request('GET', '/session/drak');
+            $this->assertSame('drak', $client->getSession()->get('name'));
+            $this->assertSame(\PHP_SESSION_ACTIVE, session_status());
+
+            $client->request('GET', '/cacheable');
+
+            $this->assertSame(\PHP_SESSION_NONE, session_status());
+        } finally {
+            if (\PHP_SESSION_ACTIVE === session_status()) {
+                session_abort();
+            }
+        }
+    }
+
     public static function getConfigs()
     {
         return [

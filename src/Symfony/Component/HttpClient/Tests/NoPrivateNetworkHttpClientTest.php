@@ -447,6 +447,44 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         ])), $requests);
     }
 
+    public function testWithOptionsKeepsTheQueryOfPreviousCalls()
+    {
+        $client = (new NoPrivateNetworkHttpClient(new MockHttpClient()))->withOptions(['base_uri' => 'https://104.26.14.6/', 'query' => ['a' => 'a', 'b' => 'b']]);
+        $client = $client->withOptions(['query' => ['b' => 'c']])->withOptions(['timeout' => 5]);
+
+        $this->assertSame('https://104.26.14.6/foo?b=c&a=a', $client->request('GET', 'foo')->getInfo('url'));
+    }
+
+    #[DataProvider('provideClearedCredentials')]
+    public function testClearedCredentialsAreNotAddedBackByTheDecoratedClient(array $defaultOptions, array $options)
+    {
+        $requests = [];
+        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null];
+
+            return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.6/same-origin']) : new MockResponse('OK');
+        });
+
+        $client = new NoPrivateNetworkHttpClient($mockClient->withOptions($defaultOptions));
+        $client->request('GET', 'https://104.26.14.6/', $options)->getContent();
+
+        $client = (new NoPrivateNetworkHttpClient($mockClient))->withOptions($defaultOptions);
+        $client->request('GET', 'https://104.26.14.6/', $options)->getContent();
+
+        $this->assertSame(array_merge(...array_fill(0, 2, [
+            ['https://104.26.14.6/', null, null],
+            ['https://104.26.14.6/same-origin', null, null],
+        ])), $requests);
+    }
+
+    public static function provideClearedCredentials(): iterable
+    {
+        yield 'auth_basic' => [['auth_basic' => 'foo:bar'], ['auth_basic' => null]];
+        yield 'auth_bearer' => [['auth_bearer' => 'foo'], ['auth_bearer' => null]];
+        yield 'Authorization header' => [['headers' => ['Authorization' => 'Bearer foo']], ['headers' => ['Authorization' => []]]];
+        yield 'Cookie header' => [['headers' => ['Cookie' => 'a=b']], ['headers' => ['Cookie' => null]]];
+    }
+
     public function testRedirectDoesNotRepeatTheQueryOption()
     {
         TestHttpServer::start();
@@ -530,6 +568,35 @@ class NoPrivateNetworkHttpClientTest extends TestCase
             ['https://104.26.14.7/', null, null, (float) \ini_get('default_socket_timeout'), 0, ['Accept: */*']],
             ['https://104.26.14.6/', null, null, (float) \ini_get('default_socket_timeout'), 0, ['Accept: */*']],
         ], $requests);
+    }
+
+    public function testDecoratedClientAppliesItsDefaultMaxRedirects()
+    {
+        $requests = 0;
+        $mockClient = new MockHttpClient(function () use (&$requests) {
+            ++$requests;
+
+            return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']);
+        });
+
+        $client = new NoPrivateNetworkHttpClient($mockClient->withOptions(['max_redirects' => 0]));
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
+        $this->assertSame(1, $requests);
+
+        $requests = 0;
+        $client = new NoPrivateNetworkHttpClient(ScopingHttpClient::forBaseUri($mockClient->withOptions(['max_redirects' => 0]), 'https://104.26.14.6/', ['max_redirects' => 2]));
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
+        $this->assertSame(3, $requests);
+
+        $requests = 0;
+        $client = (new NoPrivateNetworkHttpClient($mockClient->withOptions(['max_redirects' => 0])))->withOptions(['max_redirects' => 1]);
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
+        $this->assertSame(2, $requests);
+
+        $requests = 0;
+        $client = new NoPrivateNetworkHttpClient($mockClient->withOptions(['max_redirects' => 3]));
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/', ['max_redirects' => 1])->getStatusCode());
+        $this->assertSame(2, $requests);
     }
 
     public function testHeadersArePassedOnRedirect()

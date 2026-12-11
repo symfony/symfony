@@ -1402,6 +1402,21 @@ abstract class FrameworkExtensionTestCase extends TestCase
             'data-bar' => 'baz',
         ];
         $this->assertSame($expected, $container->getParameter('form.type_extension.csrf.field_attr'));
+        $this->assertSame('%form.type_extension.csrf.field_attr%', $container->getDefinition('twig.runtime.security_csrf')->getArgument(1));
+    }
+
+    public function testCsrfRuntimeGetsTheDefaultCsrfFieldAttrWithoutFormCsrfProtection()
+    {
+        $container = $this->createContainerFromClosure(static function ($container) {
+            $container->loadFromExtension('framework', [
+                'csrf_protection' => true,
+                'form' => ['csrf_protection' => false],
+                'session' => ['storage_factory_id' => 'session.storage.factory.native'],
+            ]);
+        });
+
+        $this->assertFalse($container->hasParameter('form.type_extension.csrf.field_attr'));
+        $this->assertSame(['data-controller' => 'csrf-protection'], $container->getDefinition('twig.runtime.security_csrf')->getArgument(1));
     }
 
     public function testStopwatchEnabledWithDebugModeEnabled()
@@ -1816,6 +1831,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
         $expected = ['session_factory', 'logger', 'session_collector', 'request_stack'];
         $this->assertEquals($expected, array_keys($container->findDefinition('session_listener')->getArgument(0)->getValues()));
+        $this->assertSame([['method' => 'reset']], $container->findDefinition('session_listener')->getTag('kernel.reset'));
     }
 
     public function testRobotsTagListenerIsRegisteredInDebugMode()
@@ -2487,6 +2503,27 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertTrue($container->hasDefinition('secrets.vault'));
     }
 
+    public function testSecretsAlgorithm()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('framework', [
+                'secrets' => [
+                    'algorithm' => 'xwing',
+                ],
+            ]);
+        });
+
+        $this->assertSame('xwing', $container->getDefinition('secrets.vault')->getArgument(3));
+
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('framework', [
+                'secrets' => true,
+            ]);
+        });
+
+        $this->assertSame('x25519', $container->getDefinition('secrets.vault')->getArgument(3));
+    }
+
     public function testSecretsDecryptionEnvVarWithInvalidCharacters()
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -2527,6 +2564,17 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
         // Without a config directory, the generated schema.json is never applied.
         $this->assertNull($resolver->getArgument(0));
+    }
+
+    public function testNamesWithDashes()
+    {
+        $container = $this->createContainerFromFile('names_with_dashes', [], true, true, null, [new WorkflowBundle()->getContainerExtension(), new HtmlSanitizerBundle()->getContainerExtension()]);
+
+        $this->assertCachePoolServiceDefinitionIsCreated($container, 'cache.my-pool', 'cache.adapter.array', 30);
+        $this->assertSame('my-limiter', $container->getDefinition('limiter.my-limiter')->getArgument(0)['id']);
+        $this->assertSame(['allowSafeElements', [], true], $container->getDefinition('html_sanitizer.config.my-sanitizer')->getMethodCalls()[0]);
+        $this->assertSame(['draft', 'in-review'], $container->getDefinition('workflow.my-workflow.definition')->getArgument(0));
+        $this->assertSame('to-review', $container->getDefinition('.workflow.my-workflow.transition.0')->getArgument(0));
     }
 
     protected function createContainer(array $data = [])

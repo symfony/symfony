@@ -177,6 +177,36 @@ class DnsResolvingHttpClientTest extends TestCase
         ], $requests);
     }
 
+    public function testDecoratedClientAppliesItsDefaultMaxRedirects()
+    {
+        $requests = 0;
+        $mockClient = new MockHttpClient(function () use (&$requests) {
+            ++$requests;
+
+            return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']);
+        });
+        $resolver = static fn (string $host): ?string => null;
+
+        $client = new DnsResolvingHttpClient($mockClient->withOptions(['max_redirects' => 0]), $resolver);
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
+        $this->assertSame(1, $requests);
+
+        $requests = 0;
+        $client = new DnsResolvingHttpClient(ScopingHttpClient::forBaseUri($mockClient->withOptions(['max_redirects' => 0]), 'https://104.26.14.6/', ['max_redirects' => 2]), $resolver);
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
+        $this->assertSame(3, $requests);
+
+        $requests = 0;
+        $client = (new DnsResolvingHttpClient($mockClient->withOptions(['max_redirects' => 0]), $resolver))->withOptions(['max_redirects' => 1]);
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
+        $this->assertSame(2, $requests);
+
+        $requests = 0;
+        $client = new DnsResolvingHttpClient($mockClient->withOptions(['max_redirects' => 3]), $resolver);
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/', ['max_redirects' => 1])->getStatusCode());
+        $this->assertSame(2, $requests);
+    }
+
     public function testRedirectToAnotherOriginDropsDefaultCredentialsBehindOtherDecorators()
     {
         $requests = [];
@@ -203,6 +233,32 @@ class DnsResolvingHttpClientTest extends TestCase
         $this->assertSame(array_merge(...array_fill(0, 2, [
             ['https://example.com/', 'Authorization: Bearer foo', 'Cookie: a=b'],
             ['https://other.example.com/', null, null],
+        ])), $requests);
+    }
+
+    #[TestWith([['auth_basic' => 'foo:bar'], ['auth_basic' => null]])]
+    #[TestWith([['auth_bearer' => 'foo'], ['auth_bearer' => null]])]
+    #[TestWith([['headers' => ['Authorization' => 'Bearer foo']], ['headers' => ['Authorization' => []]]])]
+    #[TestWith([['headers' => ['Cookie' => 'a=b']], ['headers' => ['Cookie' => null]]])]
+    public function testClearedCredentialsAreNotAddedBackByTheDecoratedClient(array $defaultOptions, array $options)
+    {
+        $requests = [];
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null];
+
+            return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://example.com/same-origin']) : new MockResponse('OK');
+        });
+        $resolver = static fn (string $host): ?string => null;
+
+        $client = new DnsResolvingHttpClient($mockClient->withOptions($defaultOptions), $resolver);
+        $client->request('GET', 'https://example.com/', $options)->getContent();
+
+        $client = (new DnsResolvingHttpClient($mockClient, $resolver))->withOptions($defaultOptions);
+        $client->request('GET', 'https://example.com/', $options)->getContent();
+
+        $this->assertSame(array_merge(...array_fill(0, 2, [
+            ['https://example.com/', null, null],
+            ['https://example.com/same-origin', null, null],
         ])), $requests);
     }
 
@@ -253,6 +309,14 @@ class DnsResolvingHttpClientTest extends TestCase
             ->withOptions(['headers' => ['x-foo' => 'bar']]);
 
         $this->assertSame(200, $client->request('GET', 'http://example.com/')->getStatusCode());
+    }
+
+    public function testWithOptionsKeepsTheQueryOfPreviousCalls()
+    {
+        $client = (new DnsResolvingHttpClient(new MockHttpClient(), static fn (string $host): ?string => '1.2.3.4'))->withOptions(['base_uri' => 'http://example.com/', 'query' => ['a' => 'a', 'b' => 'b']]);
+        $client = $client->withOptions(['query' => ['b' => 'c']])->withOptions(['timeout' => 5]);
+
+        $this->assertSame('http://example.com/foo?b=c&a=a', $client->request('GET', 'foo')->getInfo('url'));
     }
 
     public function testResetIsForwardedToResolver()

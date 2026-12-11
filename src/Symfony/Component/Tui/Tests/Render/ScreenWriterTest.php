@@ -685,6 +685,26 @@ class ScreenWriterTest extends TestCase
         $this->assertStringContainsString("\x1b[2J", $output, 'Screen should be cleared on recovery');
     }
 
+    #[DataProvider('provideLinesAsWideAsTheTerminal')]
+    public function testChangedLineAsWideAsTheTerminalIsWritten(string $line)
+    {
+        $terminal = new VirtualTerminal(20, 24);
+        $screenWriter = new ScreenWriter($terminal);
+        $screenWriter->writeFrame(new ArrayLineBuffer(['Hello', 'World']));
+        $terminal->clearOutput();
+
+        $screenWriter->writeFrame(new ArrayLineBuffer(['Hello', $line]));
+
+        $this->assertStringContainsString($line, $terminal->getOutput());
+    }
+
+    public static function provideLinesAsWideAsTheTerminal(): iterable
+    {
+        yield 'printable ASCII' => [str_repeat('X', 20)];
+        yield 'styled' => ["\x1b[1m".str_repeat('X', 20)."\x1b[22m"];
+        yield 'multibyte' => [str_repeat('é', 20)];
+    }
+
     #[DataProvider('provideShrinkingOverflowingContent')]
     public function testShrinkingOverflowingContentKeepsTheViewportAtTheBottom(array $shrunk)
     {

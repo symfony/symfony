@@ -24,14 +24,11 @@ class MoFileDumper extends FileDumper
     public function formatCatalogue(MessageCatalogue $messages, string $domain, array $options = []): string
     {
         $sources = $targets = $sourceOffsets = $targetOffsets = '';
-        $offsets = [];
-        $size = 0;
-
-        foreach ($messages->all($domain) as $source => $target) {
-            $offsets[] = array_map('strlen', [$sources, $source, $targets, $target]);
-            $sources .= "\0".$source;
-            $targets .= "\0".$target;
-            ++$size;
+        $messages = $messages->all($domain);
+        $size = \count($messages);
+        $sourcesSize = 0;
+        foreach ($messages as $source => $target) {
+            $sourcesSize += 1 + \strlen($source);
         }
 
         $header = [
@@ -44,14 +41,14 @@ class MoFileDumper extends FileDumper
             'offsetHashes' => MoFileLoader::MO_HEADER_SIZE + (16 * $size),
         ];
 
-        $sourcesSize = \strlen($sources);
         $sourcesStart = $header['offsetHashes'] + 1;
+        $targetsStart = $sourcesStart + $sourcesSize;
 
-        foreach ($offsets as $offset) {
-            $sourceOffsets .= $this->writeLong($offset[1])
-                          .$this->writeLong($offset[0] + $sourcesStart);
-            $targetOffsets .= $this->writeLong($offset[3])
-                          .$this->writeLong($offset[2] + $sourcesStart + $sourcesSize);
+        foreach ($messages as $source => $target) {
+            $sourceOffsets .= pack('V2', \strlen($source), $sourcesStart + \strlen($sources));
+            $targetOffsets .= pack('V2', \strlen($target), $targetsStart + \strlen($targets));
+            $sources .= "\0".$source;
+            $targets .= "\0".$target;
         }
 
         return implode('', array_map($this->writeLong(...), $header))

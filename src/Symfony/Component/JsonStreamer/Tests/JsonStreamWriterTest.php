@@ -39,6 +39,7 @@ use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDictValueTransf
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithDollarNamedProperties;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithGenerics;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithGmpNumber;
+use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithInheritedGenerics;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithInvalidGenerics;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithInvalidTypeAliasImport;
 use Symfony\Component\JsonStreamer\Tests\Fixtures\Model\DummyWithList;
@@ -324,6 +325,71 @@ class JsonStreamWriterTest extends TestCase
 
         $this->assertWritten('{"child":true,"id":1,"name":"dummy"}', new ClassicDummyChild(), $type);
         $this->assertWritten('"one"', DummyBackedEnumWithInterface::ONE, $type);
+    }
+
+    #[DataProvider('writeUnionOfTypesThatCannotBeToldApartDataProvider')]
+    public function testWriteUnionOfTypesThatCannotBeToldApart(string $expectedJson, mixed $data, Type $type)
+    {
+        $this->assertWritten($expectedJson, $data, $type);
+    }
+
+    /**
+     * @return iterable<array{0: string, 1: mixed, 2: Type}>
+     */
+    public static function writeUnionOfTypesThatCannotBeToldApartDataProvider(): iterable
+    {
+        $box = static fn (Type $type): Type => Type::generic(Type::object(DummyWithGenerics::class), $type);
+        $boxed = static function (mixed ...$items): DummyWithGenerics {
+            $dummy = new DummyWithGenerics();
+            $dummy->dummies = $items;
+
+            return $dummy;
+        };
+
+        $type = Type::union($box(Type::object(ClassicDummy::class)), $box(Type::object(DummyWithNameAttributes::class)));
+        yield ['{"dummies":[{"id":1,"name":"dummy"}]}', $boxed(new ClassicDummy()), $type];
+        yield ['{"dummies":[{"@id":1,"name":"dummy"}]}', $boxed(new DummyWithNameAttributes()), $type];
+        yield ['{"dummies":[{"id":1,"name":"dummy"},{"@id":1,"name":"dummy"}]}', $boxed(new ClassicDummy(), new DummyWithNameAttributes()), $type];
+        yield ['null', null, Type::nullable($type)];
+
+        $type = Type::union($box($box(Type::object(ClassicDummy::class))), $box($box(Type::object(DummyWithNameAttributes::class))));
+        yield ['{"dummies":[{"dummies":[{"@id":1,"name":"dummy"}]}]}', $boxed($boxed(new DummyWithNameAttributes())), $type];
+
+        $type = Type::union($box(Type::int()), $box(Type::string()));
+        yield ['{"dummies":[1,"a"]}', $boxed(1, 'a'), $type];
+
+        yield ['{"dummies":[true]}', $boxed(true), Type::union($box(Type::true()), $box(Type::false()))];
+        yield ['{"dummies":[false]}', $boxed(false), Type::union($box(Type::bool()), $box(Type::true()))];
+        yield ['{"dummies":[1]}', $boxed(1), Type::union($box(Type::never()), $box(Type::int()))];
+        yield ['{"dummies":[1]}', $boxed(1), Type::union($box(Type::void()), $box(Type::int()))];
+        yield ['{"dummies":[{"id":1,"name":"dummy"}]}', $boxed(new ClassicDummy()), Type::union($box(Type::object()), $box(Type::object(ClassicDummy::class)))];
+        yield ['{"dummies":[[]]}', $boxed([]), Type::union($box(Type::list(Type::int())), $box(Type::dict(Type::int())))];
+
+        $inherited = new DummyWithInheritedGenerics();
+        $inherited->extra = 'a';
+        $inherited->dummies = [new DummyWithNameAttributes()];
+        $type = Type::union(Type::generic(Type::object(DummyWithInheritedGenerics::class), Type::int(), Type::object(ClassicDummy::class)), Type::generic(Type::object(DummyWithInheritedGenerics::class), Type::string(), Type::object(DummyWithNameAttributes::class)));
+        yield ['{"extra":"a","dummies":[{"@id":1,"name":"dummy"}]}', $inherited, $type];
+
+        yield ['[true,false]', [true, false], Type::union(Type::list(Type::true()), Type::list(Type::false()))];
+        yield ['[{"id":1,"name":"dummy"}]', [new ClassicDummy()], Type::union(Type::list(Type::object()), Type::list(Type::object(ClassicDummy::class)))];
+        yield ['[1,{"id":1,"name":"dummy"}]', new \ArrayIterator([1, new ClassicDummy()]), Type::union(Type::iterable(Type::object(ClassicDummy::class), Type::int()), Type::iterable(Type::int(), Type::int()))];
+
+        $type = Type::union(Type::list(Type::object(ClassicDummy::class)), Type::list(Type::int()));
+        yield ['[1,{"id":1,"name":"dummy"}]', [1, new ClassicDummy()], $type];
+
+        $type = Type::union(Type::dict(Type::object(ClassicDummy::class)), Type::dict(Type::int()));
+        yield ['{"a":1,"b":{"id":1,"name":"dummy"}}', ['a' => 1, 'b' => new ClassicDummy()], $type];
+        yield ['{}', [], $type];
+
+        $type = Type::union(Type::list(Type::object(ClassicDummy::class)), Type::array(Type::object(DummyWithNameAttributes::class), Type::int()));
+        yield ['[{"id":1,"name":"dummy"}]', [new ClassicDummy()], $type];
+        yield ['[{"@id":1,"name":"dummy"}]', [new DummyWithNameAttributes()], $type];
+        yield ['{"3":{"@id":1,"name":"dummy"}}', [3 => new DummyWithNameAttributes()], $type];
+
+        $type = Type::union(Type::list(Type::object(ClassicDummy::class)), Type::list(Type::int()), Type::dict(Type::object(ClassicDummy::class)), Type::dict(Type::int()));
+        yield ['[1,{"id":1,"name":"dummy"}]', [1, new ClassicDummy()], $type];
+        yield ['{"a":1,"b":{"id":1,"name":"dummy"}}', ['a' => 1, 'b' => new ClassicDummy()], $type];
     }
 
     public function testWriteCollection()

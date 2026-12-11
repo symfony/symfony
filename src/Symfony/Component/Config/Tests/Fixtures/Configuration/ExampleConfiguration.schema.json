@@ -80,13 +80,117 @@
                     "number",
                     "null"
                 ]
+            },
+            "array_or_true": {
+                "anyOf": [
+                    {
+                        "type": "array"
+                    },
+                    {
+                        "const": true
+                    }
+                ]
+            },
+            "array_or_boolean": {
+                "anyOf": [
+                    {
+                        "type": "array"
+                    },
+                    {
+                        "type": "boolean"
+                    }
+                ]
+            },
+            "array_null_or_true": {
+                "anyOf": [
+                    {
+                        "type": [
+                            "array",
+                            "null"
+                        ]
+                    },
+                    {
+                        "const": true
+                    }
+                ]
+            },
+            "array_null_or_boolean": {
+                "anyOf": [
+                    {
+                        "type": [
+                            "array",
+                            "null"
+                        ]
+                    },
+                    {
+                        "type": "boolean"
+                    }
+                ]
+            },
+            "object_or_true": {
+                "anyOf": [
+                    {
+                        "type": [
+                            "object",
+                            "array"
+                        ],
+                        "maxItems": 0
+                    },
+                    {
+                        "const": true
+                    }
+                ]
+            },
+            "object_or_boolean": {
+                "anyOf": [
+                    {
+                        "type": [
+                            "object",
+                            "array"
+                        ],
+                        "maxItems": 0
+                    },
+                    {
+                        "type": "boolean"
+                    }
+                ]
+            },
+            "object_null_or_true": {
+                "anyOf": [
+                    {
+                        "type": [
+                            "object",
+                            "array",
+                            "null"
+                        ],
+                        "maxItems": 0
+                    },
+                    {
+                        "const": true
+                    }
+                ]
+            },
+            "object_null_or_boolean": {
+                "anyOf": [
+                    {
+                        "type": [
+                            "object",
+                            "array",
+                            "null"
+                        ],
+                        "maxItems": 0
+                    },
+                    {
+                        "type": "boolean"
+                    }
+                ]
             }
         }
     },
     "$ref": "#/$defs/types/object",
     "properties": {
         "acme_root": {
-            "$ref": "#/$defs/types/object_null",
+            "$ref": "#/$defs/types/object_null_or_true",
             "properties": {
                 "boolean": {
                     "$ref": "#/$defs/types/boolean",
@@ -170,7 +274,7 @@
                     ]
                 },
                 "array": {
-                    "$ref": "#/$defs/types/object_null",
+                    "$ref": "#/$defs/types/object_null_or_true",
                     "properties": {
                         "child1": {
                             "$ref": "#/$defs/types/scalar"
@@ -190,16 +294,36 @@
                     "description": "some info"
                 },
                 "scalar_prototyped": {
-                    "$ref": "#/$defs/types/array_null",
-                    "items": {
-                        "$ref": "#/$defs/types/scalar"
-                    }
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/types/array_null_or_true",
+                            "items": {
+                                "$ref": "#/$defs/types/scalar"
+                            }
+                        },
+                        {
+                            "$ref": "#/$defs/types/object_null_or_true",
+                            "additionalProperties": {
+                                "$ref": "#/$defs/types/scalar"
+                            }
+                        }
+                    ]
                 },
                 "string_list_default_null": {
-                    "$ref": "#/$defs/types/array_null",
-                    "items": {
-                        "$ref": "#/$defs/types/string_null"
-                    },
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/types/array_null_or_true",
+                            "items": {
+                                "$ref": "#/$defs/types/string_null"
+                            }
+                        },
+                        {
+                            "$ref": "#/$defs/types/object_null_or_true",
+                            "additionalProperties": {
+                                "$ref": "#/$defs/types/string_null"
+                            }
+                        }
+                    ],
                     "default": null
                 },
                 "variable": {
@@ -212,33 +336,52 @@
                     ]
                 },
                 "parameters": {
-                    "$ref": "#/$defs/types/object_null",
+                    "$ref": "#/$defs/types/object_null_or_true",
                     "additionalProperties": {
                         "$ref": "#/$defs/types/scalar",
                         "description": "Parameter name"
                     }
                 },
                 "connections": {
-                    "$ref": "#/$defs/types/array_null",
-                    "items": {
-                        "$ref": "#/$defs/types/object_null",
-                        "properties": {
-                            "user": {
-                                "$ref": "#/$defs/types/scalar"
-                            },
-                            "pass": {
-                                "$ref": "#/$defs/types/scalar"
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/types/array_null_or_true",
+                            "items": {
+                                "$ref": "#/$defs/types/object_null_or_true",
+                                "properties": {
+                                    "user": {
+                                        "$ref": "#/$defs/types/scalar"
+                                    },
+                                    "pass": {
+                                        "$ref": "#/$defs/types/scalar"
+                                    }
+                                },
+                                "additionalProperties": false
                             }
                         },
-                        "additionalProperties": false
-                    }
+                        {
+                            "$ref": "#/$defs/types/object_null_or_true",
+                            "additionalProperties": {
+                                "$ref": "#/$defs/types/object_null_or_true",
+                                "properties": {
+                                    "user": {
+                                        "$ref": "#/$defs/types/scalar"
+                                    },
+                                    "pass": {
+                                        "$ref": "#/$defs/types/scalar"
+                                    }
+                                },
+                                "additionalProperties": false
+                            }
+                        }
+                    ]
                 },
                 "cms_pages": {
-                    "$ref": "#/$defs/types/object_null",
+                    "$ref": "#/$defs/types/object_null_or_true",
                     "additionalProperties": {
-                        "$ref": "#/$defs/types/object_null",
+                        "$ref": "#/$defs/types/object_null_or_true",
                         "additionalProperties": {
-                            "$ref": "#/$defs/types/object_null",
+                            "$ref": "#/$defs/types/object_null_or_true",
                             "properties": {
                                 "title": {
                                     "$ref": "#/$defs/types/scalar"
@@ -252,22 +395,38 @@
                     }
                 },
                 "pipou": {
-                    "$ref": "#/$defs/types/object_null",
+                    "$ref": "#/$defs/types/object_null_or_true",
                     "additionalProperties": {
-                        "$ref": "#/$defs/types/array_null",
-                        "items": {
-                            "$ref": "#/$defs/types/object_null",
-                            "properties": {
-                                "didou": {
-                                    "$ref": "#/$defs/types/scalar"
+                        "anyOf": [
+                            {
+                                "$ref": "#/$defs/types/array_null_or_true",
+                                "items": {
+                                    "$ref": "#/$defs/types/object_null_or_true",
+                                    "properties": {
+                                        "didou": {
+                                            "$ref": "#/$defs/types/scalar"
+                                        }
+                                    },
+                                    "additionalProperties": false
                                 }
                             },
-                            "additionalProperties": false
-                        }
+                            {
+                                "$ref": "#/$defs/types/object_null_or_true",
+                                "additionalProperties": {
+                                    "$ref": "#/$defs/types/object_null_or_true",
+                                    "properties": {
+                                        "didou": {
+                                            "$ref": "#/$defs/types/scalar"
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            }
+                        ]
                     }
                 },
                 "array_with_array_example_and_no_default_value": {
-                    "$ref": "#/$defs/types/object_null",
+                    "$ref": "#/$defs/types/object_null_or_true",
                     "examples": [
                         [
                             "foo",
@@ -286,7 +445,7 @@
                 "^connection$": {
                     "anyOf": [
                         {
-                            "$ref": "#/$defs/types/object_null",
+                            "$ref": "#/$defs/types/object_null_or_true",
                             "properties": {
                                 "user": {
                                     "$ref": "#/$defs/types/scalar"
@@ -298,9 +457,9 @@
                             "additionalProperties": false
                         },
                         {
-                            "$ref": "#/$defs/types/array_null",
+                            "$ref": "#/$defs/types/array_null_or_true",
                             "items": {
-                                "$ref": "#/$defs/types/object_null",
+                                "$ref": "#/$defs/types/object_null_or_true",
                                 "properties": {
                                     "user": {
                                         "$ref": "#/$defs/types/scalar"

@@ -139,6 +139,9 @@ class AutowirePass extends AbstractRecursivePass
             if ($ref = $this->getAutowiredReference($value, true)) {
                 return $ref;
             }
+            if (ContainerBuilder::EXCEPTION_ON_INVALID_REFERENCE === $value->getInvalidBehavior()) {
+                return new AutowiringFailedReference($value, (fn () => $this->container->getReflectionClass($value->getType(), false) ? $this->createTypeAlternatives($this->container, $value) : '')->bindTo($this->getTypesClone()));
+            }
             if (ContainerBuilder::RUNTIME_EXCEPTION_ON_INVALID_REFERENCE === $value->getInvalidBehavior()) {
                 $message = $this->createTypeNotFoundMessageCallback($value, 'it');
 
@@ -370,6 +373,10 @@ class AutowirePass extends AbstractRecursivePass
                         $value = $attribute->buildDefinition($value, $type, $parameter);
                         $value = $this->doProcessValue($value);
                     } elseif ($lazy = $attribute->lazy) {
+                        if (true === $lazy && !$type) {
+                            throw new AutowiringFailedException($this->currentId, \sprintf('Cannot use #[Autowire] with option "lazy: true" on untyped argument "$%s" for service "%s"; set the option to the interface(s) that should be proxied instead.', $parameter->name, $this->currentId));
+                        }
+
                         if (true === $lazy && str_contains($type, '|')) {
                             throw new AutowiringFailedException($this->currentId, \sprintf('Cannot use #[Autowire] with option "lazy: true" on union types for service "%s"; set the option to the interface(s) that should be proxied instead.', $this->currentId));
                         }
@@ -382,7 +389,7 @@ class AutowirePass extends AbstractRecursivePass
                             continue 2;
                         }
 
-                        $value = new LazyProxyArgument(new TypedReference((string) $value, $type, $value->getInvalidBehavior()), true === $lazy || \is_string($lazy) && str_contains($type, '&') && !str_contains($type, '|') ? [] : $lazy);
+                        $value = new LazyProxyArgument($type ? new TypedReference((string) $value, $type, $value->getInvalidBehavior()) : $value, true === $lazy || \is_string($lazy) && str_contains($type, '&') && !str_contains($type, '|') ? [] : $lazy);
                     }
                     $arguments[$index] = $value;
 
@@ -587,7 +594,7 @@ class AutowirePass extends AbstractRecursivePass
         $this->ambiguousServiceTypes[$type][] = $id;
     }
 
-    private function createTypeNotFoundMessageCallback(TypedReference $reference, string $label): \Closure
+    private function getTypesClone(): self
     {
         if (!isset($this->typesClone->container)) {
             $this->typesClone->container = new ContainerBuilder($this->container->getParameterBag());
@@ -595,9 +602,15 @@ class AutowirePass extends AbstractRecursivePass
             $this->typesClone->container->setDefinitions($this->container->getDefinitions());
             $this->typesClone->container->setResourceTracking(false);
         }
+
+        return $this->typesClone;
+    }
+
+    private function createTypeNotFoundMessageCallback(TypedReference $reference, string $label): \Closure
+    {
         $currentId = $this->currentId;
 
-        return (fn () => $this->createTypeNotFoundMessage($reference, $label, $currentId))->bindTo($this->typesClone);
+        return (fn () => $this->createTypeNotFoundMessage($reference, $label, $currentId))->bindTo($this->getTypesClone());
     }
 
     private function createTypeNotFoundMessage(TypedReference $reference, string $label, string $currentId): string

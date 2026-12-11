@@ -22,6 +22,7 @@ use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\ParameterBag\EnvPlaceholderParameterBag;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\Routing\Attribute\AsRouteLoader;
+use Symfony\Component\Routing\Controller\RedirectController;
 use Symfony\Component\Routing\DependencyInjection\LocalizedRoutesPass;
 use Symfony\Component\Routing\RouterBundle;
 
@@ -112,6 +113,13 @@ class RouterBundleTest extends TestCase
         $this->assertInstanceOf(Definition::class, $arrayMap);
         $this->assertSame('array_map', $arrayMap->getFactory());
         $this->assertSame('preg_quote', $arrayMap->getArgument(0));
+    }
+
+    public function testTheRedirectControllerIsCreatedForEachUse()
+    {
+        $container = $this->load(['resource' => '%kernel.project_dir%/config/routing.php']);
+
+        $this->assertFalse($container->getDefinition(RedirectController::class)->isShared());
     }
 
     public function testRouterRequiresResourceOption()

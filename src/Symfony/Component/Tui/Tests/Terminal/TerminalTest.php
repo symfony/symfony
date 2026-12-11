@@ -202,6 +202,41 @@ class TerminalTest extends TestCase
         $this->assertStringEndsWith('[end]', $output);
     }
 
+    public function testStopsWatchingStdinOnceItReachedEof()
+    {
+        $process = proc_open([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/stdin_at_eof.php'], [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes);
+        fclose($pipes[0]);
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        $errors = stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+
+        $this->assertSame(0, proc_close($process), $errors);
+        $this->assertStringEndsWith('[stdin no longer watched]', $output);
+    }
+
+    public function testLeavesNoCallbackBehindOnceStoppedAfterStdinReachedEof()
+    {
+        $process = proc_open([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/stop_after_stdin_eof.php'], [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes);
+        fclose($pipes[0]);
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        $errors = stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+
+        $this->assertSame(0, proc_close($process), $errors);
+        $this->assertStringContainsString('[kept alive]', $output);
+        $this->assertStringEndsWith('[no callback left]', $output);
+    }
+
     public function testWriteGivesUpWhenNothingReadsStdoutAnymore()
     {
         $process = proc_open([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/write_to_non_blocking_stdout.php', '1000000'], [

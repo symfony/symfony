@@ -175,7 +175,7 @@ class ConfigurationTest extends TestCase
         $this->assertContains(['type' => ['string']], $client['anyOf'] ?? [], 'a client is a DSN string');
 
         $shape = ArrayShapeGenerator::generate($tree);
-        $this->assertMatchesRegularExpression('/clients\?: [^\n]*array<string, [^\n]*string\|array\{/', $shape, 'or the map of its members');
+        $this->assertMatchesRegularExpression('/clients\?: [^\n]*array<[^\n]*string\|array\{/', $shape, 'or the map of its members');
         $this->assertStringNotContainsString('...<string, mixed>', $shape, 'and nothing else');
     }
 

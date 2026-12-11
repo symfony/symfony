@@ -394,6 +394,17 @@ class Crawler implements \Countable, \IteratorAggregate
         }
 
         $node = $this->getNode(0);
+        if (null !== $this->document
+            && \XML_ELEMENT_NODE === $node->nodeType
+            && preg_match('/\A(?:[a-zA-Z_][a-zA-Z0-9_-]*(?:[.#][a-zA-Z_][a-zA-Z0-9_-]*)?|[.#][a-zA-Z_][a-zA-Z0-9_-]*)\z/', $selector)
+        ) {
+            $xpath = $this->createCssSelectorConverter()->toXPath($selector, 'self::');
+            $domxpath = $this->createDOMXPath($this->document, $this->findNamespacePrefixes($xpath));
+
+            if (false !== $matches = $domxpath->query($xpath, $node, false)) {
+                return 0 < $matches->length;
+            }
+        }
 
         foreach ($this->matchingNodes($selector, $this->rootNode($node)) as $candidate) {
             if ($candidate->isSameNode($node)) {
@@ -418,6 +429,19 @@ class Crawler implements \Countable, \IteratorAggregate
         }
 
         $domNode = $this->getNode(0);
+        if (null !== $this->document
+            && \XML_ELEMENT_NODE === $domNode->nodeType
+            && preg_match('/\A(?:[a-zA-Z_][a-zA-Z0-9_-]*(?:[.#][a-zA-Z_][a-zA-Z0-9_-]*)?|[.#][a-zA-Z_][a-zA-Z0-9_-]*)\z/', $selector)
+        ) {
+            $xpath = $this->createCssSelectorConverter()->toXPath($selector, 'ancestor-or-self::');
+            $domxpath = $this->createDOMXPath($this->document, $this->findNamespacePrefixes($xpath));
+            if (false !== $matches = $domxpath->query($xpath.'[1]', $domNode, false)) {
+                $match = $matches->item(0);
+
+                return null === $match ? null : $this->createSubCrawler($match);
+            }
+        }
+
         $matching = $this->matchingNodes($selector, $this->rootNode($domNode));
 
         while (null !== $domNode && \XML_ELEMENT_NODE === $domNode->nodeType) {
@@ -497,6 +521,10 @@ class Crawler implements \Countable, \IteratorAggregate
         }
 
         if (null !== $selector) {
+            if (null !== $this->document && self::class === static::class && 1 === \count($this->nodes) && preg_match('/\A(?:[a-zA-Z_][a-zA-Z0-9_-]*(?:[.#][a-zA-Z_][a-zA-Z0-9_-]*)?|[.#][a-zA-Z_][a-zA-Z0-9_-]*)\z/', $selector)) {
+                return $this->filterRelativeXPath($this->createCssSelectorConverter()->toXPath($selector, 'child::'));
+            }
+
             $parents = [];
             $roots = [];
             foreach ($this->nodes as $node) {
@@ -665,10 +693,9 @@ class Crawler implements \Countable, \IteratorAggregate
         }
 
         $data = [];
-        $domxpath = $this->createDOMXPath($this->document, $this->findNamespacePrefixes($xpath));
 
-        foreach ($this->nodes as $node) {
-            $data[] = $domxpath->evaluate($xpath, $node);
+        foreach ($this->createDOMXPaths($xpath) as $node => $domxpath) {
+            $data[] = $this->evaluateXPath($domxpath, $xpath, $node);
         }
 
         if (isset($data[0]) && $data[0] instanceof \DOMNodeList) {
@@ -948,10 +975,8 @@ class Crawler implements \Countable, \IteratorAggregate
             return $crawler;
         }
 
-        $domxpath = $this->createDOMXPath($this->document, $this->findNamespacePrefixes($xpath));
-
-        foreach ($this->nodes as $node) {
-            $crawler->add($domxpath->query($xpath, $node));
+        foreach ($this->createDOMXPaths($xpath) as $node => $domxpath) {
+            $crawler->add($this->queryXPath($domxpath, $xpath, $node));
         }
 
         return $crawler;
@@ -1122,18 +1147,99 @@ class Crawler implements \Countable, \IteratorAggregate
     /**
      * @throws \InvalidArgumentException
      */
-    private function createDOMXPath(\DOMDocument $document, array $prefixes = []): \DOMXPath
+    private function createDOMXPath(\DOMDocument $document, array $prefixes = [], array $namespaces = []): \DOMXPath
     {
         $domxpath = new \DOMXPath($document);
 
         foreach ($prefixes as $prefix) {
-            $namespace = $this->discoverNamespace($domxpath, $prefix);
+            $namespace = $namespaces[$prefix] ?? $this->discoverNamespace($domxpath, $prefix);
             if (null !== $namespace) {
                 $domxpath->registerNamespace($prefix, $namespace);
             }
         }
 
         return $domxpath;
+    }
+
+    /**
+     * Yields each node with a DOMXPath where the namespaces in scope of the node take precedence.
+     *
+     * DOMXPath::query() does the same when $registerNodeNS is true, but it then collects all the namespaces in scope on each call.
+     *
+     * @return \Generator<\DOMNode, \DOMXPath>
+     */
+    private function createDOMXPaths(string $xpath): \Generator
+    {
+        $prefixes = $this->findNamespacePrefixes($xpath);
+        $domxpath = $key = null;
+        $inScope = [];
+
+        // with a single context node, the native lookup is faster
+        if (1 < \count($this->nodes)) {
+            foreach ($prefixes as $prefix) {
+                $inScope[$prefix] = new \SplObjectStorage();
+            }
+        }
+
+        foreach ($this->nodes as $node) {
+            $namespaces = [];
+            foreach ($prefixes as $prefix) {
+                if (null !== $namespace = $inScope ? $this->lookupNamespaceURI($node, $prefix, $inScope[$prefix]) : $node->lookupNamespaceURI($prefix)) {
+                    $namespaces[$prefix] = $namespace;
+                }
+            }
+
+            $k = serialize($namespaces);
+            if (null === $domxpath || $key !== $k) {
+                $key = $k;
+                $domxpath = $this->createDOMXPath($this->document, $prefixes, $namespaces);
+            }
+
+            yield $node => $domxpath;
+        }
+    }
+
+    /**
+     * Looks up the namespace of the prefix like $node->lookupNamespaceURI() does, and remembers the namespace in scope of each ancestor in $inScope.
+     *
+     * Looking up nodes that share ancestors then takes linear time, instead of walking the declarations of each ancestor again.
+     */
+    private function lookupNamespaceURI(\DOMNode $node, string $prefix, \SplObjectStorage $inScope): ?string
+    {
+        $name = 'xmlns:'.$prefix;
+
+        // like lookupNamespaceURI(), skip the declarations that libxml leaves without a namespace, e.g. in entities
+        if ($node instanceof \DOMElement && ($declaration = $node->getAttributeNode($name)) && null !== $declaration->namespaceURI) {
+            return $declaration->namespaceURI;
+        }
+
+        $ancestors = [];
+        $namespace = null;
+
+        for ($node = $node->parentNode; $node instanceof \DOMElement; $node = $node->parentNode) {
+            if ($inScope->offsetExists($node)) {
+                $namespace = $inScope[$node];
+                break;
+            }
+
+            $ancestors[] = $node;
+
+            if (($declaration = $node->getAttributeNode($name)) && null !== $namespace = $declaration->namespaceURI) {
+                break;
+            }
+
+            // like lookupNamespaceURI(), use the namespace of an ancestor even if no element declares it anymore
+            if ($prefix === $node->prefix && null !== $node->namespaceURI) {
+                $namespace = $node->namespaceURI;
+                break;
+            }
+        }
+
+        foreach ($ancestors as $ancestor) {
+            $inScope[$ancestor] = $namespace;
+        }
+
+        return $namespace;
     }
 
     /**
@@ -1149,19 +1255,80 @@ class Crawler implements \Countable, \IteratorAggregate
             return $this->cachedNamespaces[$prefix];
         }
 
-        // ask for one namespace, otherwise we'd get a collection with an item for each node
-        $namespaces = $domxpath->query(\sprintf('(//namespace::*[name()="%s"])[last()]', $this->defaultNamespacePrefix === $prefix ? '' : $prefix));
+        // find the namespace in scope of the last element that has one, like "(//namespace::*)[last()]" but in linear time
+        $name = $this->defaultNamespacePrefix === $prefix ? 'xmlns' : 'xmlns:'.$prefix;
+        $namespace = null;
+        $node = $domxpath->document->documentElement;
 
-        return $this->cachedNamespaces[$prefix] = $namespaces->item(0)?->nodeValue;
+        while ($node) {
+            if ($node->hasAttribute($name)) {
+                $namespace = $node->getAttribute($name);
+            }
+
+            for ($next = $node->lastChild; $next && !$next instanceof \DOMElement; $next = $next->previousSibling) {
+            }
+
+            // walk back in document order until an element declares the prefix, then only follow the last children
+            while (null === $namespace && !$next && $node instanceof \DOMElement) {
+                for ($next = $node->previousSibling; $next && !$next instanceof \DOMElement; $next = $next->previousSibling) {
+                }
+                $node = $node->parentNode;
+            }
+
+            $node = $next;
+        }
+
+        return $this->cachedNamespaces[$prefix] = '' !== $namespace ? $namespace : null;
     }
 
     private function findNamespacePrefixes(string $xpath): array
     {
-        if (preg_match_all('/(?P<prefix>[a-z_][a-z_0-9\-\.]*+):[^"\/:]/i', $xpath, $matches)) {
+        $xpath = preg_replace('/"[^"]*+"|\'[^\']*+\'/', '""', $xpath);
+
+        if (preg_match_all('/(?P<prefix>[a-z_\x80-\xFF][a-z_0-9\-\.\x80-\xFF]*+):[^"\/:]/i', $xpath, $matches)) {
             return array_unique($matches['prefix']);
         }
 
         return [];
+    }
+
+    private function evaluateXPath(\DOMXPath $domxpath, string $xpath, \DOMNode $node): mixed
+    {
+        $result = @$domxpath->evaluate($xpath, $node, false);
+
+        // evaluate() also returns false for a boolean result, while query() returns false only on errors
+        if (false !== $result || false !== @$domxpath->query($xpath, $node, false)) {
+            return $result;
+        }
+
+        $this->checkNamespacePrefixes($domxpath, $xpath, $node);
+
+        // run again without silencing to report other errors
+        return $domxpath->evaluate($xpath, $node, false);
+    }
+
+    private function queryXPath(\DOMXPath $domxpath, string $xpath, \DOMNode $node): \DOMNodeList|false
+    {
+        if (false !== $result = @$domxpath->query($xpath, $node, false)) {
+            return $result;
+        }
+
+        $this->checkNamespacePrefixes($domxpath, $xpath, $node);
+
+        // run again without silencing to report other errors
+        return $domxpath->query($xpath, $node, false);
+    }
+
+    /**
+     * @throws \InvalidArgumentException When the expression uses a prefix that has no namespace
+     */
+    private function checkNamespacePrefixes(\DOMXPath $domxpath, string $xpath, \DOMNode $node): void
+    {
+        foreach ($this->findNamespacePrefixes($xpath) as $prefix) {
+            if (false === @$domxpath->query($prefix.':*', $node, false)) {
+                throw new \InvalidArgumentException(\sprintf('Could not find a namespace for the prefix: "%s".', $prefix));
+            }
+        }
     }
 
     /**
@@ -1209,17 +1376,29 @@ class Crawler implements \Countable, \IteratorAggregate
 
         $converter = $this->createCssSelectorConverter();
         $xpath = $converter->toXPath($selector);
-        $domxpath = $this->createDOMXPath($this->document, $this->findNamespacePrefixes($xpath));
+        $prefixes = $this->findNamespacePrefixes($xpath);
+        $namespaces = [];
 
-        return iterator_to_array($domxpath->query($xpath, $root), false);
+        // a document has no namespace in scope, but lookupNamespaceURI() looks them up on its root element
+        if (!$root instanceof \DOMDocument) {
+            foreach ($prefixes as $prefix) {
+                if (null !== $namespace = $root->lookupNamespaceURI($prefix)) {
+                    $namespaces[$prefix] = $namespace;
+                }
+            }
+        }
+
+        $domxpath = $this->createDOMXPath($this->document, $prefixes, $namespaces);
+
+        return iterator_to_array($this->queryXPath($domxpath, $xpath, $root), false);
     }
 
     /**
-     * Returns the topmost ancestor of the node, which is the document unless the node is detached from it.
+     * Returns the topmost ancestor of the node, which is the document unless the node is detached from it or is inside an entity declaration.
      */
     private function rootNode(\DOMNode $node): \DOMNode
     {
-        while (null !== $parent = $node->parentNode) {
+        while (\XML_ENTITY_DECL_NODE !== $node->nodeType && null !== $parent = $node->parentNode) {
             $node = $parent;
         }
 

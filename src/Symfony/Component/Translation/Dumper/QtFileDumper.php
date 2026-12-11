@@ -26,7 +26,7 @@ class QtFileDumper extends FileDumper
         $dom->formatOutput = true;
         $ts = $dom->appendChild($dom->createElement('TS'));
         $context = $ts->appendChild($dom->createElement('context'));
-        $context->appendChild($dom->createElement('name', $domain));
+        $context->appendChild($dom->createElement('name'))->appendChild($dom->createTextNode($domain));
 
         foreach ($messages->all($domain) as $source => $target) {
             $message = $context->appendChild($dom->createElement('message'));
@@ -41,11 +41,12 @@ class QtFileDumper extends FileDumper
                     }
                 }
             }
-            $message->appendChild($dom->createElement('source', $source));
-            $message->appendChild($dom->createElement('translation', $target));
+            $message->appendChild($dom->createElement('source'))->appendChild($dom->createTextNode($source));
+            $message->appendChild($dom->createElement('translation'))->appendChild($dom->createTextNode($target));
         }
 
-        return $dom->saveXML();
+        // Like Qt, write control characters as <byte value="xN"/> because XML 1.0 does not allow them
+        return preg_replace_callback('/[\x01-\x08\x0B\x0C\x0E-\x1F]/', static fn ($m) => \sprintf('<byte value="x%x"/>', \ord($m[0])), $dom->saveXML());
     }
 
     protected function getExtension(): string

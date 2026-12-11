@@ -79,6 +79,13 @@ final class Line
 
         $beforeCursor = substr($this->text, 0, $this->cursor);
 
+        if (!preg_match('/[^\x20-\x7E]/', $beforeCursor)) {
+            --$this->cursor;
+            $this->text = substr($this->text, 0, $this->cursor).substr($this->text, $this->cursor + 1);
+
+            return true;
+        }
+
         if (!$graphemes = grapheme_str_split($beforeCursor)) {
             return false;
         }
@@ -101,6 +108,12 @@ final class Line
 
         $afterCursor = substr($this->text, $this->cursor);
 
+        if (!preg_match('/[^\x20-\x7E]/', $afterCursor)) {
+            $this->text = substr($this->text, 0, $this->cursor).substr($this->text, $this->cursor + 1);
+
+            return true;
+        }
+
         if (!$graphemes = grapheme_str_split($afterCursor)) {
             return false;
         }
@@ -120,6 +133,13 @@ final class Line
         }
 
         $beforeCursor = substr($this->text, 0, $this->cursor);
+
+        if (!preg_match('/[^\x20-\x7E]/', $beforeCursor)) {
+            --$this->cursor;
+
+            return true;
+        }
+
         $graphemes = grapheme_str_split($beforeCursor);
 
         if (!$graphemes) {
@@ -143,6 +163,13 @@ final class Line
         }
 
         $afterCursor = substr($this->text, $this->cursor);
+
+        if (!preg_match('/[^\x20-\x7E]/', $afterCursor)) {
+            ++$this->cursor;
+
+            return true;
+        }
+
         $graphemes = grapheme_str_split($afterCursor);
 
         if (!$graphemes) {

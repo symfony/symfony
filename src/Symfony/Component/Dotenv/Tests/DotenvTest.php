@@ -42,8 +42,13 @@ class DotenvTest extends TestCase
             ['FOO', "Missing = in the environment variable declaration in \".env\" at line 1.\n...FOO...\n     ^ line 1 offset 3"],
             ['FOO="foo', "Missing quote to end the value in \".env\" at line 1.\n...FOO=\"foo...\n          ^ line 1 offset 8"],
             ['FOO=\'foo', "Missing quote to end the value in \".env\" at line 1.\n...FOO='foo...\n          ^ line 1 offset 8"],
-            ["FOO=\"foo\nBAR=\"bar\"", "Missing quote to end the value in \".env\" at line 1.\n...FOO=\"foo\\nBAR=\"bar\"...\n                     ^ line 1 offset 18"],
+            ["FOO=\"foo\nBAR=\"bar\"", "Missing quote to end the value in \".env\" at line 2.\n...FOO=\"foo\\nBAR=\"bar\"...\n                     ^ line 2 offset 18"],
             ['FOO=\'foo'."\n", "Missing quote to end the value in \".env\" at line 1.\n...FOO='foo\\n...\n            ^ line 1 offset 9"],
+            ["FOO='foo\nbar'\nBAR=baz qux", "A value containing spaces must be surrounded by quotes in \".env\" at line 3.\n...foo\\nbar'\\nBAR=baz qux...\n                        ^ line 3 offset 25"],
+            ["FOO=\"foo\nbar\"\nBAR=baz qux", "A value containing spaces must be surrounded by quotes in \".env\" at line 3.\n...foo\\nbar\"\\nBAR=baz qux...\n                        ^ line 3 offset 25"],
+            ["FOO=\"foo\r\nbar\"\r\nBAR=baz qux", "A value containing spaces must be surrounded by quotes in \".env\" at line 3.\n...foo\\nbar\"\\nBAR=baz qux...\n                        ^ line 3 offset 25"],
+            ["FOO='foo\n\nbar'baz qux", "A value containing spaces must be surrounded by quotes in \".env\" at line 3.\n...OO='foo\\n\\nbar'baz qux...\n                        ^ line 3 offset 21"],
+            ['FOO="foo\nbar"'."\nBAR=baz qux", "A value containing spaces must be surrounded by quotes in \".env\" at line 2.\n...oo\\nbar\"\\nBAR=baz qux...\n                       ^ line 2 offset 26"],
             ['export FOO', "Unable to unset an environment variable in \".env\" at line 1.\n...export FOO...\n            ^ line 1 offset 10"],
             ['FOO=${FOO', "Unclosed braces on variable expansion in \".env\" at line 1.\n...FOO=\${FOO...\n           ^ line 1 offset 9"],
             ['FOO= BAR', "Whitespace are not supported before the value in \".env\" at line 1.\n...FOO= BAR...\n      ^ line 1 offset 4"],
@@ -51,6 +56,10 @@ class DotenvTest extends TestCase
             ['FOO!', "Missing = in the environment variable declaration in \".env\" at line 1.\n...FOO!...\n     ^ line 1 offset 3"],
             ['FOO=$(echo foo', "Missing closing parenthesis. in \".env\" at line 1.\n...FOO=$(echo foo...\n                ^ line 1 offset 14"],
             ['FOO=$(echo foo'."\n", "Missing closing parenthesis. in \".env\" at line 1.\n...FOO=$(echo foo\\n...\n                ^ line 1 offset 14"],
+            ['FOO=$(', "Missing closing parenthesis. in \".env\" at line 1.\n...FOO=$(...\n        ^ line 1 offset 6"],
+            ['FOO=$((', "Missing closing parenthesis. in \".env\" at line 1.\n...FOO=$((...\n         ^ line 1 offset 7"],
+            ['FOO=$(echo $(', "Missing closing parenthesis. in \".env\" at line 1.\n...FOO=$(echo $(...\n               ^ line 1 offset 13"],
+            ["FOO='foo'\$((1+(", "Missing closing parenthesis. in \".env\" at line 1.\n...FOO='foo'\$((1+(...\n                 ^ line 1 offset 15"],
             ["FOO=\nBAR=\${FOO:-\'a{a}a}", "Unsupported character \"'\" found in the default value of variable \"\$FOO\". in \".env\" at line 2.\n...\\nBAR=\${FOO:-\'a{a}a}...\n                       ^ line 2 offset 24"],
             ["FOO=\nBAR=\${FOO:-a\$a}", "Unsupported character \"\$\" found in the default value of variable \"\$FOO\". in \".env\" at line 2.\n...FOO=\\nBAR=\${FOO:-a\$a}...\n                       ^ line 2 offset 20"],
             ["FOO=\nBAR=\${FOO:-a\"a}", "Missing quote to end the value in \".env\" at line 2.\n...FOO=\\nBAR=\${FOO:-a\"a}...\n                       ^ line 2 offset 20"],
@@ -1129,6 +1138,89 @@ class DotenvTest extends TestCase
         $this->assertSame('http_value', $_SERVER['HTTP_TEST_ENV_VAR']);
     }
 
+    public function testHttpVarsIgnoreRequestHeaders()
+    {
+        unset($_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['SYMFONY_DOTENV_VARS'], $_ENV['DOTENV_HTTP_REF'], $_SERVER['DOTENV_HTTP_REF']);
+        putenv('SYMFONY_DOTENV_VARS');
+
+        // FastCGI SAPIs expose request headers as HTTP_* vars in $_ENV too
+        $_SERVER['HTTP_DOTENV_A'] = $_ENV['HTTP_DOTENV_A'] = 'request header';
+        $_SERVER['HTTP_DOTENV_B'] = $_ENV['HTTP_DOTENV_B'] = 'request header';
+        putenv('HTTP_DOTENV_B=process');
+
+        try {
+            $dotenv = new Dotenv();
+            $dotenv->populate($dotenv->parse("HTTP_DOTENV_A=a\nHTTP_DOTENV_B=b\nDOTENV_HTTP_REF=\${HTTP_DOTENV_A}-\${HTTP_DOTENV_B}"));
+
+            $this->assertSame('a', $_ENV['HTTP_DOTENV_A']);
+            $this->assertSame('process', $_ENV['HTTP_DOTENV_B']);
+            $this->assertSame('a-process', $_ENV['DOTENV_HTTP_REF']);
+            $this->assertSame('request header', $_SERVER['HTTP_DOTENV_A']);
+            $this->assertSame('HTTP_DOTENV_A,DOTENV_HTTP_REF', $_ENV['SYMFONY_DOTENV_VARS']);
+            $this->assertContains('HTTP_DOTENV_A', Dotenv::getCheckedVars());
+        } finally {
+            putenv('HTTP_DOTENV_B');
+            unset($_ENV['HTTP_DOTENV_A'], $_SERVER['HTTP_DOTENV_A'], $_ENV['HTTP_DOTENV_B'], $_SERVER['HTTP_DOTENV_B']);
+            unset($_ENV['DOTENV_HTTP_REF'], $_SERVER['DOTENV_HTTP_REF'], $_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['SYMFONY_DOTENV_VARS']);
+        }
+    }
+
+    public function testHttpVarsIgnoreRequestHeadersWhenLoadingFiles()
+    {
+        unset($_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['SYMFONY_DOTENV_VARS']);
+        putenv('SYMFONY_DOTENV_VARS');
+
+        $_SERVER['HTTP_DOTENV_C'] = $_ENV['HTTP_DOTENV_C'] = 'request header';
+
+        @mkdir($tmpdir = sys_get_temp_dir().'/dotenv');
+        $path = tempnam($tmpdir, 'sf-');
+        file_put_contents($path, 'HTTP_DOTENV_C=${HTTP_DOTENV_C:-default}');
+
+        try {
+            (new Dotenv())->load($path);
+
+            $this->assertSame('default', $_ENV['HTTP_DOTENV_C']);
+            $this->assertSame('request header', $_SERVER['HTTP_DOTENV_C']);
+        } finally {
+            unlink($path);
+            unset($_ENV['HTTP_DOTENV_C'], $_SERVER['HTTP_DOTENV_C'], $_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['SYMFONY_DOTENV_VARS']);
+        }
+    }
+
+    public function testHttpVarsListedByTheEnvIgnoreRequestHeaders()
+    {
+        // SYMFONY_DOTENV_VARS can come from the env of the process
+        $_SERVER['SYMFONY_DOTENV_VARS'] = $_ENV['SYMFONY_DOTENV_VARS'] = 'HTTP_DOTENV_D,HTTP_DOTENV_E,HTTP_DOTENV_F';
+        $_SERVER['HTTP_DOTENV_D'] = $_ENV['HTTP_DOTENV_D'] = 'request header';
+        $_SERVER['HTTP_DOTENV_E'] = $_ENV['HTTP_DOTENV_E'] = 'request header';
+        $_SERVER['HTTP_DOTENV_F'] = $_ENV['HTTP_DOTENV_F'] = 'request header';
+        $_SERVER['HTTP_DOTENV_G'] = $_ENV['HTTP_DOTENV_G'] = 'request header';
+        putenv('HTTP_DOTENV_E=process');
+
+        @mkdir($tmpdir = sys_get_temp_dir().'/dotenv');
+        $path1 = tempnam($tmpdir, 'sf-');
+        $path2 = tempnam($tmpdir, 'sf-');
+        file_put_contents($path1, "DOTENV_HTTP_REF=\${HTTP_DOTENV_F:-unset}-\${HTTP_DOTENV_E}\nHTTP_DOTENV_D=\${HTTP_DOTENV_D:-default}\nHTTP_DOTENV_G=dotenv");
+        file_put_contents($path2, 'DOTENV_HTTP_REF2=${HTTP_DOTENV_G}');
+
+        try {
+            (new Dotenv())->load($path1, $path2);
+
+            $this->assertSame('unset-process', $_ENV['DOTENV_HTTP_REF']);
+            $this->assertSame('default', $_ENV['HTTP_DOTENV_D']);
+            $this->assertSame('process', $_ENV['HTTP_DOTENV_E']);
+            $this->assertArrayNotHasKey('HTTP_DOTENV_F', $_ENV);
+            $this->assertSame('dotenv', $_ENV['DOTENV_HTTP_REF2']);
+            $this->assertSame('request header', $_SERVER['HTTP_DOTENV_F']);
+        } finally {
+            putenv('HTTP_DOTENV_E');
+            unlink($path1);
+            unlink($path2);
+            unset($_ENV['HTTP_DOTENV_D'], $_SERVER['HTTP_DOTENV_D'], $_ENV['HTTP_DOTENV_E'], $_SERVER['HTTP_DOTENV_E'], $_ENV['HTTP_DOTENV_F'], $_SERVER['HTTP_DOTENV_F'], $_ENV['HTTP_DOTENV_G'], $_SERVER['HTTP_DOTENV_G']);
+            unset($_ENV['DOTENV_HTTP_REF'], $_SERVER['DOTENV_HTTP_REF'], $_ENV['DOTENV_HTTP_REF2'], $_SERVER['DOTENV_HTTP_REF2'], $_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['SYMFONY_DOTENV_VARS']);
+        }
+    }
+
     public function testEnvVarIsOverridden()
     {
         putenv('TEST_ENV_VAR_OVERRIDDEN=original_value');
@@ -1302,6 +1394,63 @@ class DotenvTest extends TestCase
 
         $resetContext();
         rmdir($tmpdir);
+    }
+
+    #[DataProvider('provideBootEnvHttpVars')]
+    public function testBootEnvDoesNotCopyHttpVarsToServer(string $dotenvFile, string $localPhpFile)
+    {
+        unset($_SERVER['SYMFONY_DOTENV_VARS'], $_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['TEST_APP_ENV'], $_ENV['TEST_APP_ENV'], $_SERVER['TEST_APP_DEBUG'], $_ENV['TEST_APP_DEBUG']);
+        unset($_SERVER['HTTP_DOTENV_BOOT'], $_ENV['HTTP_DOTENV_BOOT']);
+
+        @mkdir($tmpdir = sys_get_temp_dir().'/dotenv');
+        $path = tempnam($tmpdir, 'sf-');
+        file_put_contents($path, $dotenvFile);
+        if ($localPhpFile) {
+            file_put_contents($path.'.local.php', $localPhpFile);
+        }
+
+        try {
+            (new Dotenv('TEST_APP_ENV', 'TEST_APP_DEBUG'))->bootEnv($path);
+
+            $this->assertSame('dotenv', $_ENV['HTTP_DOTENV_BOOT']);
+            $this->assertContains('HTTP_DOTENV_BOOT', explode(',', $_ENV['SYMFONY_DOTENV_VARS']));
+            $this->assertArrayNotHasKey('HTTP_DOTENV_BOOT', $_SERVER);
+            $this->assertSame('dev', $_SERVER['TEST_APP_ENV']);
+        } finally {
+            @unlink($path.'.local.php');
+            unlink($path);
+            unset($_SERVER['SYMFONY_DOTENV_VARS'], $_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['TEST_APP_ENV'], $_ENV['TEST_APP_ENV'], $_SERVER['TEST_APP_DEBUG'], $_ENV['TEST_APP_DEBUG']);
+            unset($_SERVER['HTTP_DOTENV_BOOT'], $_ENV['HTTP_DOTENV_BOOT']);
+        }
+    }
+
+    public static function provideBootEnvHttpVars(): iterable
+    {
+        yield '.env' => ['HTTP_DOTENV_BOOT=dotenv', ''];
+        yield '.env.local.php' => ['', '<?php return ["TEST_APP_ENV" => "dev", "HTTP_DOTENV_BOOT" => "dotenv"];'];
+    }
+
+    public function testSelfReferencingHttpVarIsNotCopiedToServer()
+    {
+        unset($_SERVER['SYMFONY_DOTENV_VARS'], $_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['TEST_APP_ENV'], $_ENV['TEST_APP_ENV']);
+        unset($_SERVER['HTTP_DOTENV_SELF'], $_ENV['HTTP_DOTENV_SELF']);
+
+        @mkdir($tmpdir = sys_get_temp_dir().'/dotenv');
+        $path = tempnam($tmpdir, 'sf-');
+        file_put_contents($path, 'HTTP_DOTENV_SELF=dotenv');
+        file_put_contents($path.'.local', 'HTTP_DOTENV_SELF=${HTTP_DOTENV_SELF:-default}');
+
+        try {
+            (new Dotenv('TEST_APP_ENV'))->loadEnv($path);
+
+            $this->assertSame('dotenv', $_ENV['HTTP_DOTENV_SELF']);
+            $this->assertArrayNotHasKey('HTTP_DOTENV_SELF', $_SERVER);
+        } finally {
+            unlink($path.'.local');
+            unlink($path);
+            unset($_SERVER['SYMFONY_DOTENV_VARS'], $_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['TEST_APP_ENV'], $_ENV['TEST_APP_ENV']);
+            unset($_SERVER['HTTP_DOTENV_SELF'], $_ENV['HTTP_DOTENV_SELF']);
+        }
     }
 
     public function testExceptionWithBom()

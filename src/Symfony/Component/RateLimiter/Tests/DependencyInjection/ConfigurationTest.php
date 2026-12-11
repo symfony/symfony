@@ -99,6 +99,22 @@ class ConfigurationTest extends TestCase
         $this->process(['foo' => ['policy' => 'fixed_window', 'limit' => 5, 'interval' => '1 hour', 'anchor_at' => '2024-01-05 00:00:00 UTC']]);
     }
 
+    public function testLimiterNamesWithDashesAreNotNormalized()
+    {
+        $this->assertSame(['my-limiter'], array_keys($this->process(['my-limiter' => ['policy' => 'no_limit']])['limiters']));
+        $this->assertSame(['my-limiter'], array_keys($this->process(['limiters' => ['my-limiter' => ['policy' => 'no_limit']]])['limiters']));
+    }
+
+    public function testCompoundLimiterNamesWithDashesAreNotNormalized()
+    {
+        $config = $this->process(['limiters' => [
+            'my-limiter' => ['policy' => 'no_limit'],
+            'compound' => ['policy' => 'compound', 'limiters' => ['my-limiter' => []]],
+        ]]);
+
+        $this->assertSame(['my-limiter'], array_keys($config['limiters']['compound']['limiters']));
+    }
+
     private function process(mixed $config): array
     {
         return new Processor()->processConfiguration(new Configuration(new RateLimiterBundle(), null, 'rate_limiter'), [$config]);

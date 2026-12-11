@@ -41,8 +41,15 @@ class QtFileLoader implements LoaderInterface
 
         $fileResource = class_exists(FileResource::class) ? new FileResource($resource) : null;
 
+        if ('' === trim($content = (string) @file_get_contents($resource))) {
+            throw new InvalidResourceException(\sprintf('Unable to load "%s".', $resource));
+        }
+
+        // Qt tools always write <!DOCTYPE TS>, which declares nothing and can be removed safely
+        $content = preg_replace('/^(<\?xml[^>]*+>)?(\s*+)<!DOCTYPE\s++TS\s*+>/', '$1$2', $content, 1);
+
         try {
-            $dom = XmlUtils::loadFile($resource);
+            $dom = XmlUtils::parse($content);
         } catch (\InvalidArgumentException $e) {
             throw new InvalidResourceException(\sprintf('Unable to load "%s".', $resource), $e->getCode(), $e);
         }
@@ -51,6 +58,14 @@ class QtFileLoader implements LoaderInterface
         libxml_clear_errors();
 
         $xpath = new \DOMXPath($dom);
+
+        // Qt writes control characters as <byte value="xN"/> because XML 1.0 does not allow them
+        foreach ($xpath->query('//TS//byte[@value]') as $byte) {
+            $value = $byte->getAttribute('value');
+            $char = mb_chr(str_starts_with($value, 'x') ? \intval(substr($value, 1), 16) : (int) $value, 'UTF-8');
+            $byte->parentNode->replaceChild($dom->createTextNode((string) $char), $byte);
+        }
+
         $contexts = [];
         foreach ($xpath->query('//TS/context/name') as $name) {
             if ($name->textContent === $domain) {
@@ -60,11 +75,11 @@ class QtFileLoader implements LoaderInterface
 
         $catalogue = new MessageCatalogue($locale);
         if (1 === \count($contexts)) {
-            $translations = $xpath->query('message', $contexts[0]);
+            $translations = $xpath->query('message[not(translation[@type="obsolete" or @type="vanished"])]', $contexts[0]);
             foreach ($translations as $translation) {
                 $translationValue = (string) $translation->getElementsByTagName('translation')->item(0)->nodeValue;
 
-                if ($translationValue) {
+                if ('' !== $translationValue) {
                     $catalogue->set(
                         (string) $translation->getElementsByTagName('source')->item(0)->nodeValue,
                         $translationValue,

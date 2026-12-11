@@ -554,6 +554,40 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         $this->assertStringMatchesFormat($expected, implode("\n", $logger->logs));
     }
 
+    public function testHttp2PushVulcainWithOtherTlsOptions()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        self::startVulcain($client);
+        $logger = new TestLogger();
+        $client->setLogger($logger);
+
+        $client->request('GET', 'https://127.0.0.1:3000/json', [
+            'headers' => [
+                'Preload' => '/documents/*/id',
+            ],
+        ])->toArray();
+
+        $requests = [
+            '/json/1' => ['verify_peer' => true],
+            '/json/2' => ['cafile' => __DIR__.'/Fixtures/tls/server.crt'],
+            '/json/3' => ['ciphers' => 'DEFAULT'],
+        ];
+
+        foreach ($requests as $path => $options) {
+            try {
+                $client->request('GET', 'https://127.0.0.1:3000'.$path, $options)->getStatusCode();
+            } catch (TransportException $e) {
+            }
+        }
+
+        $client->reset();
+
+        foreach ($requests as $path => $options) {
+            $this->assertNotContains('Accepting pushed response: "GET https://127.0.0.1:3000'.$path.'"', $logger->logs);
+            $this->assertContains('Request: "GET https://127.0.0.1:3000'.$path.'"', $logger->logs);
+        }
+    }
+
     public function testPause()
     {
         $client = $this->getHttpClient(__FUNCTION__);
@@ -990,6 +1024,7 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         $client->request('GET', 'http://symfony.com', ['resolve' => ['symfony.com' => '127.0.0.1']]);
     }
 
+    #[Group('dns-sensitive')]
     public function testNoPrivateNetworkWithResolveAndRedirect()
     {
         DnsMock::withMockedHosts([
@@ -1273,6 +1308,22 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
             'other port' => ['url' => 'http://localhost:'.self::port(8067).'/custom', 'redirectWithAuth' => false, 'expectedHost' => 'localhost:'.self::port()],
             'other host' => ['url' => 'http://127.0.0.1:'.self::port().'/custom', 'redirectWithAuth' => false, 'expectedHost' => 'localhost:'.self::port()],
         ];
+    }
+
+    public function testWithOptionsKeepsTheQueryOfPreviousCalls()
+    {
+        $client = $this->getHttpClient(__FUNCTION__)->withOptions(['base_uri' => 'http://localhost:'.self::port().'/', 'query' => ['a' => 'a', 'b' => 'b']]);
+        $client = $client->withOptions(['query' => ['b' => 'c']])->withOptions(['timeout' => 5]);
+
+        $this->assertSame('/?b=c&a=a', $client->request('GET', '/')->toArray()['REQUEST_URI']);
+    }
+
+    public function testWithOptionsKeepsTheQueryPairsOfPreviousCalls()
+    {
+        $client = $this->getHttpClient(__FUNCTION__)->withOptions(['base_uri' => 'http://localhost:'.self::port().'/', 'query' => [['a' => 'a'], ['a' => 'b'], ['c' => 'c']]]);
+        $client = $client->withOptions(['query' => ['c' => 'd']])->withOptions(['timeout' => 5]);
+
+        $this->assertSame('/?a=a&a=b&c=d', $client->request('GET', '/')->toArray()['REQUEST_URI']);
     }
 
     public function testDefaultContentType()

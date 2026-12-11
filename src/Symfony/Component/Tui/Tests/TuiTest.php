@@ -86,6 +86,33 @@ class TuiTest extends TestCase
         $this->assertNull($tui->getWidgetRect(new TextWidget('Never added')));
     }
 
+    public function testGetWidgetRectReturnsNullForAWidgetThatIsNotDrawnAnymore()
+    {
+        $tui = new Tui(null, new VirtualTerminal(40, 10));
+        $tui->add($emptied = new TextWidget('Emptied'));
+        $tui->add($hidden = new ContainerWidget());
+        $hidden->add($hiddenChild = new TextWidget('Hidden'));
+        $tui->add($removed = new ContainerWidget());
+        $removed->add($removedChild = new TextWidget('Removed'));
+        $tui->add($last = new TextWidget('Last'));
+
+        $tui->start();
+        $tui->processRender();
+
+        $emptied->setText('');
+        $hidden->setStyle(new Style()->withHidden());
+        $tui->remove($removed);
+        $tui->requestRender();
+        $tui->processRender();
+
+        $this->assertNull($tui->getWidgetRect($emptied));
+        $this->assertNull($tui->getWidgetRect($hidden));
+        $this->assertNull($tui->getWidgetRect($hiddenChild));
+        $this->assertNull($tui->getWidgetRect($removed));
+        $this->assertNull($tui->getWidgetRect($removedChild));
+        $this->assertSame(0, $tui->getWidgetRect($last)?->row);
+    }
+
     public function testMultipleComponents()
     {
         $terminal = new VirtualTerminal(40, 10);
@@ -794,6 +821,36 @@ class TuiTest extends TestCase
         $this->assertStringContainsString("\x1b[?25h", $afterExit, 'The cursor is shown again.');
         $this->assertStringContainsString("\x1b[?2004l", $afterExit, 'Bracketed paste is disabled again.');
         $this->assertStringNotContainsString('[run returned]', $output);
+    }
+
+    public function testKeepsRunningOnceStdinIsGone()
+    {
+        $process = proc_open([\PHP_BINARY, __DIR__.'/Fixtures/run_with_stdin_at_eof.php'], [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes);
+        fclose($pipes[0]);
+
+        // Wait until the TUI runs, then give it time to poll STDIN once and to go idle
+        $read = [$pipes[1]];
+        $write = $except = null;
+        stream_select($read, $write, $except, 10);
+        fgets($pipes[1]);
+        usleep(500_000);
+
+        $status = proc_get_status($process);
+        if ($status['running']) {
+            proc_terminate($process);
+        }
+        fclose($pipes[1]);
+        stream_set_blocking($pipes[2], false);
+        $errors = stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+        proc_close($process);
+
+        $this->assertTrue($status['running'], \sprintf('The TUI ended while STDIN was gone (exit code %d, signal %d): %s', $status['exitcode'], $status['termsig'], $errors));
+        $this->assertSame('', $errors);
     }
 
     #[RequiresFunction('pcntl_fork')]

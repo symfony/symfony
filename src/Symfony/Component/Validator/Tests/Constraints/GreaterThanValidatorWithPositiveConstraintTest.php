@@ -85,6 +85,31 @@ class GreaterThanValidatorWithPositiveConstraintTest extends AbstractComparisonV
         $this->markTestSkipped('PropertyPath option is not used in Positive constraint');
     }
 
+    #[DataProvider('provideNonNumericValues')]
+    public function testNonNumericValue($value, string $valueAsString)
+    {
+        $constraint = $this->createConstraint();
+        $constraint->message = 'Constraint Message';
+
+        $this->validator->validate($value, $constraint);
+
+        $this->buildViolation('Constraint Message')
+            ->setParameter('{{ value }}', $valueAsString)
+            ->setParameter('{{ compared_value }}', '0')
+            ->setParameter('{{ compared_value_type }}', 'int')
+            ->setCode(Positive::TOO_LOW_ERROR)
+            ->assertRaised();
+    }
+
+    public static function provideNonNumericValues(): iterable
+    {
+        yield ['abc', '"abc"'];
+        yield [[1], 'array'];
+        yield [true, 'true'];
+        yield [false, 'false'];
+        yield [new \stdClass(), 'object'];
+    }
+
     public function testInvalidComparisonToPropertyPathAddsPathAsParameter()
     {
         $this->markTestSkipped('PropertyPath option is not used in Positive constraint');

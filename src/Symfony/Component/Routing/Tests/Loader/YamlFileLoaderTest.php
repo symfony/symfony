@@ -221,7 +221,9 @@ class YamlFileLoaderTest extends TestCase
         yield ['redirect_to_route_with_route_default.yml', 'must not specify both the "redirect_to_route" key and the defaults key "route" for "doc".'];
         yield ['redirect_to_with_path_default.yml', 'must not specify both the "redirect_to" key and the defaults key "path" for "doc".'];
         yield ['redirect_to_route_with_route_placeholder.yml', 'must not specify both the "redirect_to_route" key and a "{route}" placeholder for "doc".'];
+        yield ['redirect_to_route_with_mapped_route_placeholder.yml', 'must not specify both the "redirect_to_route" key and a "{route}" placeholder for "doc".'];
         yield ['redirect_to_with_path_placeholder.yml', 'must not specify both the "redirect_to" key and a "{path}" placeholder for "go".'];
+        yield ['redirect_to_with_mapped_path_placeholder.yml', 'must not specify both the "redirect_to" key and a "{path}" placeholder for "go".'];
         yield ['redirect_to_with_path_host_placeholder.yml', 'must not specify both the "redirect_to" key and a "{path}" placeholder for "go".'];
     }
 
@@ -289,6 +291,14 @@ class YamlFileLoaderTest extends TestCase
         $this->assertEquals('/blog', $routeCollection->get('app_blog')->getPath());
         $this->assertNotNull($routeCollection->get('api_app_blog'));
         $this->assertEquals('/api/blog', $routeCollection->get('api_app_blog')->getPath());
+    }
+
+    public function testRedirectToRouteKeepsItsTargetInAnImportWithANamePrefix()
+    {
+        $loader = new YamlFileLoader(new FileLocator([__DIR__.'/../Fixtures/redirect_to_route_with_name_prefix']));
+        $routes = $loader->load('routing.yml');
+
+        $this->assertSame('home', $routes->get('legacy_old_home')->getDefault('route'));
     }
 
     public function testRemoteSourcesAreNotAccepted()

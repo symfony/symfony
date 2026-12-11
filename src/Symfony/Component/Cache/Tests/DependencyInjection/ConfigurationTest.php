@@ -79,6 +79,20 @@ class ConfigurationTest extends TestCase
         $this->process(['pools' => ['cache.app' => ['adapters' => ['cache.adapter.array']]]]);
     }
 
+    public function testPoolNamesWithDashesAreNotNormalized()
+    {
+        $config = $this->process(['pools' => ['cache.my-pool' => ['adapters' => ['cache.adapter.array']], 'my-other-pool' => null]]);
+
+        $this->assertSame(['cache.my-pool', 'my-other-pool'], array_keys($config['pools']));
+    }
+
+    public function testAdapterProvidersWithDashesAreNotNormalized()
+    {
+        $config = $this->process(['pools' => ['cache.pool' => ['adapters' => ['app.my-provider' => 'cache.adapter.redis']]]]);
+
+        $this->assertSame(['app.my-provider' => 'cache.adapter.redis'], $config['pools']['cache.pool']['adapters']);
+    }
+
     private function process(mixed $config): array
     {
         return (new Processor())->processConfiguration($this->configuration(), [$config]);

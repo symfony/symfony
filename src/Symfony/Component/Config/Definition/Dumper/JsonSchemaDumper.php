@@ -74,7 +74,15 @@ final class JsonSchemaDumper
      */
     public function getAllDefs(): array
     {
-        return ['types' => array_merge(self::STRUCTURAL_DEFS, $this->typeDefs)];
+        $defs = array_merge(self::STRUCTURAL_DEFS, $this->typeDefs);
+
+        // array nodes turn true, and false with treatFalseLike([]), into an empty array before checking their type
+        foreach (['array', 'array_null', 'object', 'object_null'] as $type) {
+            $defs[$type.'_or_true'] = ['anyOf' => [$defs[$type], ['const' => true]]];
+            $defs[$type.'_or_boolean'] = ['anyOf' => [$defs[$type], ['type' => 'boolean']]];
+        }
+
+        return ['types' => $defs];
     }
 
     /**
@@ -107,7 +115,7 @@ final class JsonSchemaDumper
 
             if ($node->getKeyAttribute()) {
                 $schema = [
-                    '$ref' => $node->isNullable() ? '#/$defs/types/object_null' : '#/$defs/types/object',
+                    '$ref' => $this->arrayShapeTypeRef($node, $node->isNullable() ? 'object_null' : 'object'),
                     'additionalProperties' => $prototypeSchema,
                 ];
 
@@ -120,7 +128,7 @@ final class JsonSchemaDumper
                 // rules apply, so such a map also accepts the equivalent list form.
                 if ($node->hasNormalizationClosures() && !$node->getPrototype() instanceof ArrayNode) {
                     $listSchema = [
-                        '$ref' => $node->isNullable() ? '#/$defs/types/array_null' : '#/$defs/types/array',
+                        '$ref' => $this->arrayShapeTypeRef($node, $node->isNullable() ? 'array_null' : 'array'),
                         'items' => $prototypeSchema,
                     ];
 
@@ -132,13 +140,13 @@ final class JsonSchemaDumper
                 } elseif ($wrappedTypes = $node->getAttribute('wraps_scalars_into_list')) {
                     // acceptAndWrap() wraps a scalar into a list of one item, so a list of such scalars is valid too
                     $schema = ['anyOf' => [$schema, [
-                        '$ref' => $node->isNullable() ? '#/$defs/types/array_null' : '#/$defs/types/array',
+                        '$ref' => $this->arrayShapeTypeRef($node, $node->isNullable() ? 'array_null' : 'array'),
                         'items' => $this->dumpTypes($wrappedTypes),
                     ]]];
                 }
             } else {
                 $schema = [
-                    '$ref' => $node->isNullable() ? '#/$defs/types/array_null' : '#/$defs/types/array',
+                    '$ref' => $this->arrayShapeTypeRef($node, $node->isNullable() ? 'array_null' : 'array'),
                     'items' => $prototypeSchema,
                 ];
 
@@ -146,12 +154,10 @@ final class JsonSchemaDumper
                     $schema['minItems'] = $node->getMinNumberOfElements();
                 }
 
-                if (null !== $this->wrapsArraysInto($node)) {
-                    $schema = ['anyOf' => [$schema, $this->dumpWrappedMap($node)]];
-                }
+                $schema = ['anyOf' => [$schema, $this->dumpMapOfItems($node)]];
             }
         } elseif ($node instanceof ArrayNode) {
-            $schema = ['$ref' => $node->isNullable() ? '#/$defs/types/object_null' : '#/$defs/types/object'];
+            $schema = ['$ref' => $this->arrayShapeTypeRef($node, $node->isNullable() ? 'object_null' : 'object')];
             $schema = [...$schema, ...$this->dumpArrayNodeProperties($node)];
 
             if (null !== $key = $this->wrapsArraysInto($node)) {
@@ -257,6 +263,46 @@ final class JsonSchemaDumper
     }
 
     /**
+     * Returns the type of the array shape of a node, accepting the booleans that the node turns into an empty array.
+     */
+    private function arrayShapeTypeRef(ArrayNode $node, string $type): string
+    {
+        // the type form of the schema already accepts booleans, as for canBeEnabled() nodes
+        $acceptsBooleans = \in_array(ExprBuilder::TYPE_BOOL, [
+            ...$node->getNormalizedTypes(),
+            ...($node->getAttribute('_json_schema_accepted_types') ?? []),
+        ], true);
+
+        // an empty array does not satisfy a minimum number of elements, nor the required children of a list item
+        $rejectsEmptyArray = $node instanceof PrototypedArrayNode
+            ? $node->getMinNumberOfElements() > 0
+            : $this->inListItem && array_any($node->getChildren(), static fn (NodeInterface $child) => $child->isRequired());
+
+        if (!$acceptsBooleans && !$rejectsEmptyArray) {
+            $acceptsTrue = $acceptsFalse = false;
+            foreach ($node->getEquivalentValues() as [$from, $to]) {
+                if ([] === $to) {
+                    if (true === $from) {
+                        $acceptsTrue = true;
+                    } elseif (false === $from) {
+                        $acceptsFalse = true;
+                    }
+                }
+            }
+
+            if ($acceptsTrue && $acceptsFalse) {
+                return '#/$defs/types/'.$type.'_or_boolean';
+            }
+
+            if ($acceptsTrue) {
+                return '#/$defs/types/'.$type.'_or_true';
+            }
+        }
+
+        return '#/$defs/types/'.$type;
+    }
+
+    /**
      * @param array<ExprBuilder::TYPE_*> $types
      */
     private function dumpTypes(array $types): array
@@ -319,7 +365,7 @@ final class JsonSchemaDumper
 
             // a pattern accepts the singular key without proposing it to completion
             $schema['patternProperties']['^'.preg_quote($singular).'$'] = $children[$plural] instanceof PrototypedArrayNode && !$children[$plural]->getKeyAttribute()
-                ? ['anyOf' => [$this->dumpPrototype($children[$plural]), $schema['properties'][$plural]]]
+                ? ['anyOf' => [$this->dumpPrototype($children[$plural]), $this->withoutMapForms($schema['properties'][$plural])]]
                 : ['$ref' => '#/$defs/types/variable'];
         }
 
@@ -456,11 +502,11 @@ final class JsonSchemaDumper
     }
 
     /**
-     * Describes the map whose keys normalization puts into the items of the list.
+     * Describes the map that a node without key attribute accepts in place of a list, as normalization keeps its keys.
      *
      * @return array<string, mixed>
      */
-    private function dumpWrappedMap(PrototypedArrayNode $node): array
+    private function dumpMapOfItems(PrototypedArrayNode $node): array
     {
         $inListItem = $this->inListItem;
         // the items of a map are merged by key, so another file can provide their children
@@ -468,7 +514,7 @@ final class JsonSchemaDumper
 
         try {
             $schema = [
-                '$ref' => $node->isNullable() ? '#/$defs/types/object_null' : '#/$defs/types/object',
+                '$ref' => $this->arrayShapeTypeRef($node, $node->isNullable() ? 'object_null' : 'object'),
                 'additionalProperties' => $this->dumpNode($node->getPrototype()),
             ];
         } finally {
@@ -481,6 +527,25 @@ final class JsonSchemaDumper
         }
 
         return $schema;
+    }
+
+    /**
+     * Removes the map forms from the schema of a list, as normalization wraps a map given to its singular key into a single item.
+     *
+     * @param array<string, mixed> $schema
+     *
+     * @return array<string, mixed>
+     */
+    private function withoutMapForms(array $schema): array
+    {
+        if (!isset($schema['anyOf'])) {
+            return $schema;
+        }
+
+        $forms = array_values(array_filter($schema['anyOf'], static fn (array $form): bool => !str_starts_with($form['$ref'] ?? '', '#/$defs/types/object')));
+        unset($schema['anyOf']);
+
+        return 1 === \count($forms) ? $forms[0] + $schema : ['anyOf' => $forms] + $schema;
     }
 
     private function wrapsArraysInto(ArrayNode $node): ?string

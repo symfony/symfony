@@ -12,6 +12,7 @@
 namespace Symfony\Component\HtmlSanitizer\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
@@ -286,6 +287,33 @@ class HtmlSanitizerCustomTest extends TestCase
         ;
 
         $this->assertNotEmpty($this->sanitize($config, str_repeat('<div>T', 10000)));
+    }
+
+    #[RunInSeparateProcess]
+    public function testSanitizeDeeplyNestedHtml()
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->blockElement('span')
+            ->withMaxInputLength(-1)
+        ;
+
+        $this->assertSame('Lorem', $this->sanitize($config, str_repeat('<span>', 40000).'Lorem'));
+    }
+
+    public function testSanitizeKeepsNestedSvgAndMathMlElements()
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->allowElement('p')
+            ->allowElement('svg')
+            ->allowElement('circle')
+            ->allowElement('math')
+            ->allowElement('mi')
+        ;
+
+        $this->assertSame(
+            '<p><svg><circle></circle></svg><math><mi>x</mi></math></p>',
+            $this->sanitize($config, '<p><svg><circle></circle></svg><math><mi>x</mi></math></p>')
+        );
     }
 
     public function testSanitizeNullByte()
@@ -693,6 +721,42 @@ class HtmlSanitizerCustomTest extends TestCase
             '<img />',
             $this->sanitize($config, '<img src="/image.png" />')
         );
+    }
+
+    #[DataProvider('provideDataUrlsWithAllowedMediaHosts')]
+    public function testAllowMediasHostsWithDataUrls(string $context, string $element, string $attribute, string $input, string $expected)
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->allowElement($element, [$attribute])
+            ->allowMediaHosts(['trusted.com'])
+        ;
+        $sanitizer = new HtmlSanitizer($config);
+
+        $output = $sanitizer->sanitizeFor($context, $input);
+
+        $this->assertSame($expected, $output);
+    }
+
+    public static function provideDataUrlsWithAllowedMediaHosts(): iterable
+    {
+        yield 'iframe' => ['body', 'iframe', 'src', '<iframe src="data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;"></iframe>', '<iframe></iframe>'];
+        yield 'iframe with an upper case scheme' => ['body', 'iframe', 'src', '<iframe src="DATA:text/html,x"></iframe>', '<iframe></iframe>'];
+        yield 'embed' => ['body', 'embed', 'src', '<embed src="data:text/html;base64,eA==">', '<embed />'];
+        yield 'object' => ['body', 'object', 'data', '<object data="data:text/html,x"></object>', '<object></object>'];
+        yield 'portal' => ['body', 'portal', 'src', '<portal src="data:text/html,x"></portal>', '<portal></portal>'];
+        yield 'link' => ['head', 'link', 'href', '<link href="data:text/css,a{}">', '<link />'];
+        yield 'iframe from an allowed host' => ['body', 'iframe', 'src', '<iframe src="https://trusted.com/embed"></iframe>', '<iframe src="https://trusted.com/embed"></iframe>'];
+        yield 'image' => ['body', 'img', 'src', '<img src="data:image/png;base64,eA==">', '<img src="data:image/png;base64,eA&#61;&#61;" />'];
+    }
+
+    public function testDataUrlsInIframesWithoutAllowedMediaHosts()
+    {
+        $config = (new HtmlSanitizerConfig())->allowElement('iframe', ['src']);
+        $sanitizer = new HtmlSanitizer($config);
+
+        $output = $sanitizer->sanitize('<iframe src="data:text/html,x"></iframe>');
+
+        $this->assertSame('<iframe src="data:text/html,x"></iframe>', $output);
     }
 
     public function testAllowMediasRelative()

@@ -340,6 +340,21 @@ class ClassMetadataTest extends TestCase
         $this->assertTrue($metadata->isGroupSequenceProvider());
     }
 
+    public function testMergeConstraintsMergesCascadeCurrentGroupWithGroupProvider()
+    {
+        $parent = new ClassMetadata(self::PROVIDERCLASS);
+        $parent->setGroupProvider('parent_provider');
+        $parent->setCascadeCurrentGroup(true);
+        $parent->setGroupSequenceProvider(true);
+
+        $metadata = new ClassMetadata(self::PROVIDERCHILDCLASS);
+        $metadata->mergeConstraints($parent);
+
+        $this->assertTrue($metadata->isGroupSequenceProvider());
+        $this->assertSame('parent_provider', $metadata->getGroupProvider());
+        $this->assertTrue($metadata->getCascadeCurrentGroup());
+    }
+
     public function testMergeConstraintsMergesGroupSequenceProvider()
     {
         $parent = new ClassMetadata(self::PROVIDERCLASS);
@@ -349,6 +364,35 @@ class ClassMetadataTest extends TestCase
         $metadata->mergeConstraints($parent);
 
         $this->assertTrue($metadata->isGroupSequenceProvider());
+    }
+
+    public function testMergeConstraintsKeepsGroupProviderOfTheClass()
+    {
+        $parent = new ClassMetadata(self::PROVIDERCLASS);
+        $parent->setGroupProvider('parent_provider');
+        $parent->setGroupSequenceProvider(true);
+
+        $metadata = new ClassMetadata(self::PROVIDERCHILDCLASS);
+        $metadata->setGroupProvider('child_provider');
+        $metadata->setGroupSequenceProvider(true);
+        $metadata->mergeConstraints($parent);
+
+        $this->assertTrue($metadata->isGroupSequenceProvider());
+        $this->assertSame('child_provider', $metadata->getGroupProvider());
+    }
+
+    public function testMergeConstraintsKeepsGroupSequenceProviderOfTheClass()
+    {
+        $parent = new ClassMetadata(self::PROVIDERCLASS);
+        $parent->setGroupProvider('parent_provider');
+        $parent->setGroupSequenceProvider(true);
+
+        $metadata = new ClassMetadata(self::PROVIDERCHILDCLASS);
+        $metadata->setGroupSequenceProvider(true);
+        $metadata->mergeConstraints($parent);
+
+        $this->assertTrue($metadata->isGroupSequenceProvider());
+        $this->assertNull($metadata->getGroupProvider());
     }
 
     public function testMergeConstraintsMergesTraversalStrategy()

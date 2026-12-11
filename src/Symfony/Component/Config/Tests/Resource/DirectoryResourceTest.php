@@ -208,6 +208,26 @@ class DirectoryResourceTest extends TestCase
         $this->assertFalse($resource->isFresh(time() + 10), '->isFresh() returns false if a subdirectory is modified (e.g. a file gets deleted)');
     }
 
+    public function testIsFreshWithUnreadableSubdirectory()
+    {
+        mkdir($subdirectory = $this->directory.'/subdirectory');
+        $resource = new DirectoryResource($this->directory);
+        chmod($subdirectory, 0);
+
+        try {
+            if (is_readable($subdirectory)) {
+                $this->markTestSkipped('This process can read directories without the read permission.');
+            }
+
+            $this->assertTrue($resource->isFresh(time() + 10));
+
+            touch($subdirectory, time() + 20);
+            $this->assertFalse($resource->isFresh(time() + 10));
+        } finally {
+            chmod($subdirectory, 0o755);
+        }
+    }
+
     public function testFilterRegexListNoMatch()
     {
         $resource = new DirectoryResource($this->directory, '/\.(foo|xml)$/');

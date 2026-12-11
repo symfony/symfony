@@ -20,6 +20,7 @@ use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -139,20 +140,24 @@ final class TelegramTransport extends AbstractTransport
         try {
             $statusCode = $response->getStatusCode();
         } catch (TransportExceptionInterface $e) {
-            throw new TransportException('Could not reach the remote Telegram server.', $response, 0, $e);
+            throw new TransportException('Could not reach the remote Telegram server.', $response);
+        }
+
+        try {
+            $result = $response->toArray(false);
+        } catch (DecodingExceptionInterface $e) {
+            throw new TransportException('Unable to '.$this->getAction($options).' the Telegram message: Invalid response.', $response, $statusCode);
+        } catch (TransportExceptionInterface $e) {
+            throw new TransportException('Could not reach the remote Telegram server.', $response);
         }
 
         if (200 !== $statusCode) {
-            $result = $response->toArray(false);
-
             throw new TransportException('Unable to '.$this->getAction($options).' the Telegram message: '.$result['description'].\sprintf(' (code %d).', $result['error_code']), $response);
         }
 
-        $success = $response->toArray(false);
-
         $sentMessage = new SentMessage($message, (string) $this);
-        if (isset($success['result']['message_id'])) {
-            $sentMessage->setMessageId($success['result']['message_id']);
+        if (isset($result['result']['message_id'])) {
+            $sentMessage->setMessageId($result['result']['message_id']);
         }
 
         return $sentMessage;

@@ -27,15 +27,18 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\EnumWithExplicitMa
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\FormattedStatusTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\ImplicitEnum;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\ImplicitScalar;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\InheritedPrivateStatusChild;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\IntLabelTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\IntPriority;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\PureColor;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\ScalarSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\ScalarTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StatusAndLabelTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StatusLabelTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StatusSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StatusTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\EnumMapping\StringStatus;
+use Symfony\Component\PropertyAccess\PropertyAccess;
 
 final class ObjectMapperWithEnumTest extends TestCase
 {
@@ -393,6 +396,7 @@ final class ObjectMapperWithEnumTest extends TestCase
         yield 'own property' => [[StatusLabelTarget::class, IntLabelTarget::class], StatusLabelTarget::class, ['label' => 'active']];
         yield 'property of another target' => [[StatusLabelTarget::class, IntLabelTarget::class], IntLabelTarget::class, ['label' => 0]];
         yield 'implicit conversion next to the mapping of another target' => [[StatusLabelTarget::class, StatusTarget::class], StatusTarget::class, ['status' => 'active']];
+        yield 'implicit conversion next to another property mapped from the same source property' => [[StatusAndLabelTarget::class, StatusTarget::class], StatusAndLabelTarget::class, ['status' => 'active', 'label' => 'active']];
     }
 
     public function testDefaultMapperConvertsBetweenBackedEnumAndScalar()
@@ -408,6 +412,21 @@ final class ObjectMapperWithEnumTest extends TestCase
         $this->assertSame(2, $scalar->priority);
         $this->assertSame(StringStatus::Active, $enum->status);
         $this->assertSame(IntPriority::High, $enum->priority);
+    }
+
+    public function testConvertsInheritedPrivateBackedEnumProperties()
+    {
+        $mapper = new ObjectMapper(new EnumMappingMetadataFactory(new ReflectionObjectMapperMetadataFactory()), PropertyAccess::createPropertyAccessor());
+
+        $target = $mapper->map(new InheritedPrivateStatusChild(), StatusTarget::class);
+        $this->assertSame('active', $target->status);
+
+        $source = new class {
+            #[Map(target: 'status')]
+            public string $status = 'inactive';
+        };
+        $child = $mapper->map($source, InheritedPrivateStatusChild::class);
+        $this->assertSame(StringStatus::Inactive, $child->getStatus());
     }
 
     private function createMapper(): ObjectMapper

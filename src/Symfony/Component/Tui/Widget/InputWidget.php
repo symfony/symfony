@@ -258,6 +258,11 @@ class InputWidget extends AbstractWidget implements FocusableInterface
             // Regular character input
             $data = $kb->getParser()->decodePrintable($data) ?? $data;
             if (!StringUtils::hasControlChars($data)) {
+                $data = StringUtils::sanitizeUtf8($data);
+                if ('' === $data) {
+                    return;
+                }
+
                 $this->line->insert($data);
                 $this->notifyChange();
             }
@@ -283,6 +288,27 @@ class InputWidget extends AbstractWidget implements FocusableInterface
 
         $value = $this->line->getText();
         $cursor = $this->line->getCursor();
+        $cursorStyle = $this->resolveElement('cursor');
+        $marker = $this->focused ? AnsiUtils::cursorMarker($cursorStyle->getCursorShape() ?? CursorShape::Block) : '';
+
+        // Each printable ASCII byte occupies exactly one column.
+        if (!preg_match('/[^\x20-\x7E]/', $value)) {
+            $length = \strlen($value);
+            $atEnd = $cursor === $length;
+            $scrollColumns = $availableColumns - (int) $atEnd;
+            $halfColumns = intdiv($scrollColumns, 2);
+            $start = 0;
+            if ($length >= $availableColumns && $cursor >= $halfColumns) {
+                $start = $cursor > $length - $halfColumns ? $length - $scrollColumns : $cursor - $halfColumns;
+            }
+
+            $visible = substr($value, $start, $scrollColumns);
+            $offset = $cursor - $start;
+            $text = substr($visible, 0, $offset).$marker.($visible[$offset] ?? ' ').substr($visible, $offset + 1);
+            $padding = str_repeat(' ', max(0, $availableColumns - \strlen($visible) - (int) !isset($visible[$offset])));
+
+            return [$prompt.$text.$padding];
+        }
 
         // Split into graphemes for width-aware scrolling
         $graphemes = grapheme_str_split($value) ?: [];
@@ -309,8 +335,8 @@ class InputWidget extends AbstractWidget implements FocusableInterface
             $scrollColumns = $atEnd ? $availableColumns - 1 : $availableColumns;
             $halfColumns = (int) floor($scrollColumns / 2);
 
-            // Measure display width of graphemes before cursor
-            $widthBeforeCursor = AnsiUtils::visibleWidth(implode('', \array_slice($graphemes, 0, $cursorGraphemeIndex)));
+            // Reuse the full width when the prefix covers the entire value.
+            $widthBeforeCursor = $bytePos === \strlen($value) ? $totalWidth : AnsiUtils::visibleWidth(substr($value, 0, $bytePos));
 
             if ($widthBeforeCursor < $halfColumns) {
                 // Cursor near start, take graphemes from the beginning that fit
@@ -333,8 +359,6 @@ class InputWidget extends AbstractWidget implements FocusableInterface
         $atCursor = $visibleGraphemes[$cursorVisibleIndex] ?? ' ';
         $afterCursor = implode('', \array_slice($visibleGraphemes, $cursorVisibleIndex + 1));
 
-        $cursorStyle = $this->resolveElement('cursor');
-        $marker = $this->focused ? AnsiUtils::cursorMarker($cursorStyle->getCursorShape() ?? CursorShape::Block) : '';
         $textWithCursor = $beforeCursor.$marker.$atCursor.$afterCursor;
 
         // Pad to width

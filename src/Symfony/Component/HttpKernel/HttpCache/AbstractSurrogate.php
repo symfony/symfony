@@ -70,7 +70,22 @@ abstract class AbstractSurrogate implements SurrogateInterface
 
     public function handle(HttpCache $cache, string $uri, string $alt, bool $ignoreErrors): string
     {
-        $subRequest = Request::create($uri, 'GET', [], $cache->getRequest()->cookies->all(), [], $cache->getRequest()->server->all());
+        $request = $cache->getRequest();
+        $server = $request->server->all();
+
+        // Request::create() derives headers from $server, so headers set on the request must be copied there
+        foreach ($request->headers->all() as $key => $value) {
+            $key = strtoupper(str_replace('-', '_', $key));
+
+            if (\in_array($key, ['CONTENT_TYPE', 'CONTENT_LENGTH', 'CONTENT_MD5'], true)) {
+                $server[$key] = implode(', ', $value);
+            } else {
+                $server['HTTP_'.$key] = implode(', ', $value);
+            }
+        }
+
+        // an empty content keeps the sub-request from reading the body of the main request from php://input
+        $subRequest = Request::create($uri, 'GET', [], $request->cookies->all(), [], $server, '');
 
         try {
             $response = $cache->handle($subRequest, HttpKernelInterface::SUB_REQUEST, true);
@@ -116,9 +131,7 @@ abstract class AbstractSurrogate implements SurrogateInterface
 
     protected static function generateBodyEvalBoundary(): string
     {
-        static $cookie;
-        $cookie = hash('xxh128', $cookie ?? $cookie = random_bytes(16), true);
-        $boundary = base64_encode($cookie);
+        $boundary = base64_encode(random_bytes(16));
 
         \assert(HttpCache::BODY_EVAL_BOUNDARY_LENGTH === \strlen($boundary));
 

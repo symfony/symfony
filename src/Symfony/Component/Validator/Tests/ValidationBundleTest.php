@@ -11,11 +11,14 @@
 
 namespace Symfony\Component\Validator\Tests;
 
+use Opis\JsonSchema\Validator as JsonSchemaValidator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Config\Definition\Dumper\JsonSchemaDumper;
 use Symfony\Component\Config\Resource\FileResource;
 use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
@@ -35,6 +38,7 @@ use Symfony\Component\Validator\DependencyInjection\RemoveMissingDependenciesPas
 use Symfony\Component\Validator\Tests\Fixtures\NestedAttribute\Entity;
 use Symfony\Component\Validator\ValidationBundle;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
+use Symfony\Component\Yaml\Schema\SchemaValidator;
 
 class ValidationBundleTest extends TestCase
 {
@@ -225,6 +229,47 @@ class ValidationBundleTest extends TestCase
             'App\\Dto\\' => ['services' => ['baz']],
             'Foo\\' => ['services' => []],
         ], $container->getParameter('validator.auto_mapping'));
+    }
+
+    public function testAutoMappingAcceptsNullForANamespace()
+    {
+        $container = $this->load(['auto_mapping' => [
+            'App\\Entity\\' => null,
+            'Foo\\',
+        ]]);
+
+        $this->assertSame([
+            'App\\Entity\\' => ['services' => []],
+            'Foo\\' => ['services' => []],
+        ], $container->getParameter('validator.auto_mapping'));
+    }
+
+    #[RequiresMethod(JsonSchemaValidator::class, 'validate')]
+    #[RequiresMethod(SchemaValidator::class, 'validate')]
+    #[DataProvider('provideAutoMappingConfigs')]
+    public function testTheJsonSchemaDescribesTheShapesOfAutoMapping(mixed $autoMapping, bool $valid)
+    {
+        $tree = new ValidationBundle()->getContainerExtension()->getConfiguration([], new ContainerBuilder())->getConfigTreeBuilder()->buildTree();
+        $schemaFile = tempnam(sys_get_temp_dir(), 'sf_validation_schema_');
+
+        try {
+            file_put_contents($schemaFile, json_encode(new JsonSchemaDumper()->dump($tree)));
+            $errors = new SchemaValidator()->validate(['auto_mapping' => $autoMapping], $schemaFile);
+        } finally {
+            unlink($schemaFile);
+        }
+
+        $this->assertSame($valid, [] === $errors, json_encode($errors));
+    }
+
+    public static function provideAutoMappingConfigs(): iterable
+    {
+        yield 'documented example' => [['App\\Entity\\' => [], 'App\\WithSpecificLoaders\\' => ['validator.property_info_loader']], true];
+        yield 'services key' => [['App\\Entity\\' => ['services' => []], 'App\\Model\\' => ['services' => ['foo', 'bar']]], true];
+        yield 'unknown key next to services' => [['App\\Entity\\' => ['services' => ['foo'], 'unknown' => 'bar']], false];
+        yield 'list of arrays' => [['App\\Entity\\' => [['service' => 'foo']]], false];
+        yield 'scalar under a namespace' => [['App\\Entity\\' => 'validator.property_info_loader'], false];
+        yield 'scalar' => ['App\\Entity\\', false];
     }
 
     public function testMappingPaths()

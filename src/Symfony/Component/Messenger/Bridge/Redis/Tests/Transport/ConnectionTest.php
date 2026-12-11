@@ -13,6 +13,7 @@ namespace Symfony\Component\Messenger\Bridge\Redis\Tests\Transport;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -63,6 +64,32 @@ class ConnectionTest extends TestCase
                 $this->assertSame($message, $e->getMessage());
             }
         }
+    }
+
+    public function testFromDsnWithHostQueryParameterWithoutHostNames()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid Redis DSN: query parameter "host" must list hosts as keys, like "host[hostname:port]".');
+
+        Connection::fromDsn('redis:?host[]=redis1&sentinel=mymaster&lazy=1', [], $this->createStub(\Redis::class));
+    }
+
+    #[DataProvider('provideInvalidHostQueryParameter')]
+    public function testFromDsnWithInvalidHostQueryParameter(string $host)
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf('Invalid Redis DSN: query parameter "host[%s]" must be like "host[hostname:port]" or "host[/path/to/socket:]".', $host));
+
+        Connection::fromDsn('redis:?host['.$host.']&sentinel=mymaster&lazy=1', [], $this->createStub(\Redis::class));
+    }
+
+    public static function provideInvalidHostQueryParameter(): iterable
+    {
+        yield ['redis1:'];
+        yield ['redis1:0'];
+        yield ['redis1:abc'];
+        yield ['redis1:6379abc'];
+        yield [':6379'];
     }
 
     public function testFromDsnWithInvalidOptions()
@@ -188,42 +215,76 @@ class ConnectionTest extends TestCase
     public function testFromDsnWithOptions()
     {
         $this->assertEqualsConnection(
-            Connection::fromDsn('redis://localhost', ['stream' => 'queue', 'group' => 'group1', 'consumer' => 'consumer1', 'auto_setup' => false, 'serializer' => 2], $this->createRedisMock()),
-            Connection::fromDsn('redis://localhost/queue/group1/consumer1?serializer=2&auto_setup=0', [], $this->createRedisMock())
+            Connection::fromDsn('redis://localhost', ['stream' => 'queue', 'group' => 'group1', 'consumer' => 'consumer1', 'auto_setup' => false, 'stream_max_entries' => 2], $this->createRedisMock()),
+            Connection::fromDsn('redis://localhost/queue/group1/consumer1?stream_max_entries=2&auto_setup=0', [], $this->createRedisMock())
         );
     }
 
     public function testFromDsnWithOptionsAndTrailingSlash()
     {
         $this->assertEqualsConnection(
-            Connection::fromDsn('redis://localhost/', ['stream' => 'queue', 'group' => 'group1', 'consumer' => 'consumer1', 'auto_setup' => false, 'serializer' => 2], $this->createRedisMock()),
-            Connection::fromDsn('redis://localhost/queue/group1/consumer1?serializer=2&auto_setup=0', [], $this->createRedisMock())
+            Connection::fromDsn('redis://localhost/', ['stream' => 'queue', 'group' => 'group1', 'consumer' => 'consumer1', 'auto_setup' => false, 'stream_max_entries' => 2], $this->createRedisMock()),
+            Connection::fromDsn('redis://localhost/queue/group1/consumer1?stream_max_entries=2&auto_setup=0', [], $this->createRedisMock())
         );
     }
 
     #[DataProvider('provideSerializerOption')]
-    public function testTheSerializerOfTheExtensionIsNoneByDefault(string $dsn, array $options, int $serializer)
+    public function testTheExtensionDoesNotUnserializeEntries(string $dsn, array $options)
     {
         $redis = $this->createRedisMock();
-        $redis->expects($this->once())->method('setOption')->with(\Redis::OPT_SERIALIZER, $serializer);
+        $redis->expects($this->once())->method('setOption')->with(\Redis::OPT_SERIALIZER, \Redis::SERIALIZER_NONE);
 
         Connection::fromDsn($dsn, $options, $redis);
     }
 
     #[DataProvider('provideSerializerOption')]
-    public function testTheSerializerOfTheClusterExtensionIsNoneByDefault(string $dsn, array $options, int $serializer)
+    public function testTheClusterExtensionDoesNotUnserializeEntries(string $dsn, array $options)
     {
         $redis = $this->createMock(\RedisCluster::class);
-        $redis->expects($this->once())->method('setOption')->with(\Redis::OPT_SERIALIZER, $serializer);
+        $redis->expects($this->once())->method('setOption')->with(\Redis::OPT_SERIALIZER, \Redis::SERIALIZER_NONE);
 
         Connection::fromDsn($dsn, $options, $redis);
     }
 
     public static function provideSerializerOption(): iterable
     {
-        yield 'default' => ['redis://localhost/queue', [], \Redis::SERIALIZER_NONE];
-        yield 'PHP in the DSN' => ['redis://localhost/queue?serializer=1', [], \Redis::SERIALIZER_PHP];
-        yield 'PHP in the options' => ['redis://localhost/queue', ['serializer' => \Redis::SERIALIZER_PHP], \Redis::SERIALIZER_PHP];
+        yield 'default' => ['redis://localhost/queue', []];
+        yield 'none in the DSN' => ['redis://localhost/queue?serializer=0', []];
+        yield 'none in the options' => ['redis://localhost/queue', ['serializer' => \Redis::SERIALIZER_NONE]];
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    #[DataProvider('provideDeprecatedSerializerOption')]
+    public function testSettingTheSerializerOfTheExtensionIsDeprecated(string $dsn, array $options, int $serializer)
+    {
+        $redis = $this->createRedisMock();
+        $redis->expects($this->once())->method('setOption')->with(\Redis::OPT_SERIALIZER, $serializer);
+
+        $this->expectUserDeprecationMessage('Since symfony/redis-messenger 8.3: Setting the "serializer" option of the Redis Messenger transport to another value than 0 (\Redis::SERIALIZER_NONE) is deprecated and will throw in 9.0.');
+
+        Connection::fromDsn($dsn, $options, $redis);
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    #[DataProvider('provideDeprecatedSerializerOption')]
+    public function testSettingTheSerializerOfTheClusterExtensionIsDeprecated(string $dsn, array $options, int $serializer)
+    {
+        $redis = $this->createMock(\RedisCluster::class);
+        $redis->expects($this->once())->method('setOption')->with(\Redis::OPT_SERIALIZER, $serializer);
+
+        $this->expectUserDeprecationMessage('Since symfony/redis-messenger 8.3: Setting the "serializer" option of the Redis Messenger transport to another value than 0 (\Redis::SERIALIZER_NONE) is deprecated and will throw in 9.0.');
+
+        Connection::fromDsn($dsn, $options, $redis);
+    }
+
+    public static function provideDeprecatedSerializerOption(): iterable
+    {
+        yield 'PHP in the DSN' => ['redis://localhost/queue?serializer=1', [], \Redis::SERIALIZER_NONE];
+        yield 'PHP in the options' => ['redis://localhost/queue', ['serializer' => \Redis::SERIALIZER_PHP], \Redis::SERIALIZER_NONE];
+        yield 'igbinary' => ['redis://localhost/queue?serializer=2', [], 2];
+        yield 'JSON' => ['redis://localhost/queue?serializer=4', [], \Redis::SERIALIZER_JSON];
     }
 
     public function testFromDsnWithRedissScheme()
@@ -271,17 +332,17 @@ class ConnectionTest extends TestCase
                 'consumer' => 'consumer1',
                 'host' => 'localhost',
                 'port' => 6379,
-                'serializer' => 2,
+                'stream_max_entries' => 2,
             ], $this->createRedisMock()),
-            Connection::fromDsn('redis://localhost/queue/group1/consumer1?serializer=2', [], $this->createRedisMock())
+            Connection::fromDsn('redis://localhost/queue/group1/consumer1?stream_max_entries=2', [], $this->createRedisMock())
         );
     }
 
     public function testFromDsnWithMixDsnQueryOptions()
     {
         $this->assertEqualsConnection(
-            Connection::fromDsn('redis://localhost/queue/group1?serializer=2', ['consumer' => 'specific-consumer'], $this->createRedisMock()),
-            Connection::fromDsn('redis://localhost/queue/group1/specific-consumer?serializer=2', [], $this->createRedisMock())
+            Connection::fromDsn('redis://localhost/queue/group1?stream_max_entries=2', ['consumer' => 'specific-consumer'], $this->createRedisMock()),
+            Connection::fromDsn('redis://localhost/queue/group1/specific-consumer?stream_max_entries=2', [], $this->createRedisMock())
         );
 
         $this->assertEqualsConnection(

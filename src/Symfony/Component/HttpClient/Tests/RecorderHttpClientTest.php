@@ -627,6 +627,18 @@ class RecorderHttpClientTest extends TestCase
         $this->assertSame('https://example.com/rel', $entry['request']['url']);
     }
 
+    public function testWithOptionsKeepsTheQueryOfPreviousCalls()
+    {
+        $inner = new MockHttpClient(new MockResponse('body', ['http_code' => 200]));
+        $recorder = new RecorderHttpClient($inner, new RecorderConfiguration(RecorderMode::Record, $this->harFile));
+
+        $recorder = $recorder->withOptions(['base_uri' => 'https://example.com', 'query' => ['a' => 'a']])->withOptions(['timeout' => 5]);
+        $recorder->request('GET', '/rel')->getContent();
+
+        $har = json_decode(file_get_contents($this->harFile), true, 512, \JSON_THROW_ON_ERROR);
+        $this->assertSame('https://example.com/rel?a=a', $har['log']['entries'][0]['request']['url']);
+    }
+
     public function testWithOptionsHeadersAreRecorded()
     {
         $inner = new MockHttpClient(new MockResponse('body', ['http_code' => 200]));

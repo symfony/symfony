@@ -134,6 +134,30 @@ class EventDispatcherTest extends TestCase
         $this->assertSame($event, $return);
     }
 
+    public function testDispatchCallsOverriddenCallListenersWithOneListener()
+    {
+        $dispatcher = new class extends EventDispatcher {
+            public int $calls = 0;
+
+            protected function callListeners(iterable $listeners, string $eventName, object $event): void
+            {
+                ++$this->calls;
+                parent::callListeners($listeners, $eventName, $event);
+            }
+        };
+        $listenerCalls = 0;
+        $dispatcher->addListener('test', static function () use (&$listenerCalls): void {
+            ++$listenerCalls;
+        });
+
+        $event = new \stdClass();
+        $dispatcher->dispatch($event, 'test');
+        $dispatcher->dispatch($event, 'test');
+
+        $this->assertSame(2, $listenerCalls);
+        $this->assertSame(2, $dispatcher->calls);
+    }
+
     public function testDispatchForClosure()
     {
         $invoked = 0;
@@ -158,6 +182,18 @@ class EventDispatcherTest extends TestCase
         $this->dispatcher->dispatch(new Event(), self::postFoo);
         $this->assertTrue($this->listener->postFooInvoked);
         $this->assertFalse($otherListener->postFooInvoked);
+    }
+
+    public function testDispatchSkipsSingleListenerWhenPropagationIsAlreadyStopped()
+    {
+        $this->dispatcher->addListener('post.foo', [$this->listener, 'postFoo']);
+        $event = new Event();
+        $event->stopPropagation();
+
+        $this->dispatcher->dispatch($event, self::postFoo);
+        $this->dispatcher->dispatch($event, self::postFoo);
+
+        $this->assertFalse($this->listener->postFooInvoked);
     }
 
     public function testDispatchByPriority()

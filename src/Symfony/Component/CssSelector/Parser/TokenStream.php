@@ -147,9 +147,7 @@ class TokenStream
      */
     public function skipWhitespace(): void
     {
-        $peek = $this->getPeek();
-
-        if ($peek->isWhitespace()) {
+        while ($this->getPeek()->isWhitespace()) {
             $this->getNext();
         }
     }

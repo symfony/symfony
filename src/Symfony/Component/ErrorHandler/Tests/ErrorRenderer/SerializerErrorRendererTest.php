@@ -11,9 +11,12 @@
 
 namespace Symfony\Component\ErrorHandler\Tests\ErrorRenderer;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\ErrorHandler\ErrorRenderer\SerializerErrorRenderer;
 use Symfony\Component\ErrorHandler\Exception\FlattenException;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
 use Symfony\Component\Serializer\Encoder\XmlEncoder;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
@@ -87,5 +90,29 @@ class SerializerErrorRendererTest extends TestCase
 
         $this->assertStringContainsString('<response><type>', $flattenException->getAsString());
         $this->assertSame('text/xml', $flattenException->getHeaders()['Content-Type']);
+    }
+
+    #[DataProvider('provideVaryHeaders')]
+    public function testVaryHeaderKeepsAcceptWhenTheExceptionSetsOne(string $format, array $headers, string $expected)
+    {
+        $exception = new NotFoundHttpException('', null, 0, $headers);
+        $errorRenderer = new SerializerErrorRenderer(new Serializer([new ProblemNormalizer()], [new JsonEncoder()]), $format);
+
+        $response = new Response('', 404, $errorRenderer->render($exception)->getHeaders());
+
+        $this->assertSame([$expected], $response->headers->all('Vary'));
+    }
+
+    public static function provideVaryHeaders(): iterable
+    {
+        yield ['json', [], 'Accept'];
+        yield ['json', ['Vary' => 'X-Tenant'], 'X-Tenant, Accept'];
+        yield ['json', ['vary' => 'X-Tenant'], 'X-Tenant, Accept'];
+        yield ['html', ['vary' => 'X-Tenant'], 'X-Tenant, Accept'];
+        yield ['json', ['Vary' => ['Origin', 'Accept-Encoding']], 'Origin, Accept-Encoding, Accept'];
+        yield ['json', ['Vary' => 'Origin, Accept'], 'Origin, Accept'];
+        yield ['json', ['Vary' => 'accept'], 'accept'];
+        yield ['json', ['Vary' => '*'], '*'];
+        yield ['json', ['Vary' => ''], 'Accept'];
     }
 }

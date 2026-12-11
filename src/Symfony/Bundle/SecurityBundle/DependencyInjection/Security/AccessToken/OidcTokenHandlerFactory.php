@@ -54,6 +54,22 @@ class OidcTokenHandlerFactory implements TokenHandlerFactoryInterface
         $tokenHandlerDefinition->replaceArgument(0, (new ChildDefinition('security.access_token_handler.oidc.signature'))
             ->replaceArgument(0, $config['algorithms']));
 
+        if ($config['encryption']['enabled']) {
+            $algorithmManager = (new ChildDefinition('security.access_token_handler.oidc.encryption'))
+                ->replaceArgument(0, $config['encryption']['algorithms']);
+            $keyset = (new ChildDefinition('security.access_token_handler.oidc.jwkset'))
+                ->replaceArgument(0, $config['encryption']['keyset']);
+
+            $tokenHandlerDefinition->addMethodCall(
+                'enableJweSupport',
+                [
+                    $keyset,
+                    $algorithmManager,
+                    $config['encryption']['enforce'],
+                ]
+            );
+        }
+
         if (isset($config['discovery'])) {
             if (!ContainerBuilder::willBeAvailable('symfony/http-client', HttpClientInterface::class, ['symfony/security-bundle'])) {
                 throw new LogicException('You cannot use the "oidc" token handler with "discovery" since the HttpClient component is not installed. Try running "composer require symfony/http-client".');
@@ -90,22 +106,6 @@ class OidcTokenHandlerFactory implements TokenHandlerFactoryInterface
 
         $tokenHandlerDefinition->replaceArgument(1, (new ChildDefinition('security.access_token_handler.oidc.jwkset'))
             ->replaceArgument(0, $config['keyset']));
-
-        if ($config['encryption']['enabled']) {
-            $algorithmManager = (new ChildDefinition('security.access_token_handler.oidc.encryption'))
-                ->replaceArgument(0, $config['encryption']['algorithms']);
-            $keyset = (new ChildDefinition('security.access_token_handler.oidc.jwkset'))
-                ->replaceArgument(0, $config['encryption']['keyset']);
-
-            $tokenHandlerDefinition->addMethodCall(
-                'enableJweSupport',
-                [
-                    $keyset,
-                    $algorithmManager,
-                    $config['encryption']['enforce'],
-                ]
-            );
-        }
 
         // Generate command
         if (!class_exists(OidcTokenGenerateCommand::class)) {

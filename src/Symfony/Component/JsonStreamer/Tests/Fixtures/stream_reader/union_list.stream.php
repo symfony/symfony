@@ -63,39 +63,39 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $transf
         }
         throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value for "%s".', \get_debug_type($data), 'Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy|list<int>|null'));
     };
-    $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy|list<int>|null'] = static function ($stream, $offset, $length, $data) use (&$validators) {
+    $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy|list<int>|null'] = static function ($stream, $offset, $length, $data, $nested) use (&$validators) {
         if (\is_array($data)) {
-            $validators['list<int>']($stream, $offset, $length, $data);
+            $validators['list<int>']($stream, $offset, $length, $data, $nested);
             return;
         }
         if ($data instanceof \stdClass) {
-            $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy']($stream, $offset, $length, $data);
+            $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy']($stream, $offset, $length, $data, $nested);
             return;
         }
     };
-    $validators['list<int>'] = static function ($stream, $offset, $length, $data) use (&$validators) {
+    $validators['list<int>'] = static function ($stream, $offset, $length, $data, $nested) use (&$validators) {
         if (\is_array($data)) {
-            foreach (\Symfony\Component\JsonStreamer\Read\Splitter::splitList($stream, $offset, $length) as $k => $v) {
+            foreach (\Symfony\Component\JsonStreamer\Read\Splitter::splitList($stream, $offset, $length, $nested) ?? [] as $k => $v) {
             }
         }
     };
-    $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy'] = static function ($stream, $offset, $length, $data) use (&$validators) {
+    $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy'] = static function ($stream, $offset, $length, $data, $nested) use (&$validators) {
         if ($data instanceof \stdClass) {
-            foreach (\Symfony\Component\JsonStreamer\Read\Splitter::splitDict($stream, $offset, $length) as $k => $v) {
+            foreach (\Symfony\Component\JsonStreamer\Read\Splitter::splitDict($stream, $offset, $length, $nested) ?? [] as $k => $v) {
             }
         }
     };
     $readers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy|list<int>|null'] = static function ($stream, $offset, $length) use (&$providers, &$denormalizers, &$validators) {
         try {
-            $data = \Symfony\Component\JsonStreamer\Read\Decoder::decodeStream($stream, $offset, $length, false);
+            $data = \Symfony\Component\JsonStreamer\Read\Decoder::decodeStreamWithDuplicateCheck($stream, $offset, $length, $hasDuplicateKeys);
         } catch (\Symfony\Component\JsonStreamer\Exception\InvalidStreamException $e) {
             if (\JSON_ERROR_INVALID_PROPERTY_NAME !== $e->getPrevious()?->getCode()) {
                 throw $e;
             }
             return $providers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy|list<int>|null']($stream, $offset, $length);
         }
-        if (\Symfony\Component\JsonStreamer\Read\Decoder::hasDuplicateKeys($stream, $offset, $length, $data)) {
-            $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy|list<int>|null']($stream, $offset, $length, $data);
+        if ($hasDuplicateKeys) {
+            $validators['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy|list<int>|null']($stream, $offset, $length, $data, []);
         }
         return $denormalizers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy|list<int>|null']($data);
     };

@@ -24,6 +24,23 @@ class AcceptHeaderTest extends TestCase
         $this->assertSame('text/html', $header->first()->getValue());
     }
 
+    #[DataProvider('provideHasData')]
+    public function testHas(string $string, string $value, bool $expected)
+    {
+        $this->assertSame($expected, AcceptHeader::fromString($string)->has($value));
+    }
+
+    public static function provideHasData(): iterable
+    {
+        yield ['gzip, deflate', 'deflate', true];
+        yield ['gzip, deflate', 'br', false];
+        yield ['text/plain;Format=flowed', 'text/plain;format=flowed', true];
+        yield ['text/plain;format=flowed', 'text/plain', false];
+        yield ['*/*', 'text/plain', false];
+        yield ['Safe', 'safe', true];
+        yield ['text/html', 'TEXT/HTML', true];
+    }
+
     #[DataProvider('provideFromStringData')]
     public function testFromString($string, array $items)
     {
@@ -148,6 +165,8 @@ class AcceptHeaderTest extends TestCase
         yield 'specificity priority' => ['*/*;q=0.1, text/*;format=flowed;q=0.5, text/plain;q=0.8', 'text/plain;format=flowed', 0.8];
         yield 'wildcard with param match' => ['*/*;param=test', 'text/plain;param=test', 1.0];
         yield 'wildcard with param no match' => ['*/*;param=test', 'text/plain', null];
+        yield 'q=0 on a media type overrides a wildcard' => ['text/*, text/html;q=0', 'text/html', 0.0];
+        yield 'q=0 on a value overrides *' => ['*, fr;q=0', 'fr', 0.0];
 
         // Non-media types
         yield 'charset wildcard' => ['utf-8;q=0.9, *;q=0.5', 'iso-8859-1', 0.5];

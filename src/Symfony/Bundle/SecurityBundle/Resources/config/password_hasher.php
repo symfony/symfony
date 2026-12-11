@@ -34,6 +34,7 @@ return static function (ContainerConfigurator $container) {
                 service('security.password_hasher'),
                 service('property_accessor')->nullOnInvalid(),
             ])
+            ->tag('kernel.reset', ['method' => 'reset', 'on_invalid' => 'ignore'])
 
         ->set('form.type_extension.password.password_hasher', PasswordTypePasswordHasherExtension::class)
             ->args([

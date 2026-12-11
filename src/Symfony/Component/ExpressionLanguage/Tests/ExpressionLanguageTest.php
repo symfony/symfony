@@ -590,6 +590,150 @@ class ExpressionLanguageTest extends TestCase
         $expressionLanguage->evaluate('foo["bar"] ?? "default"', ['foo' => new \stdClass()]);
     }
 
+    public function testNullSafeArrayCoalescingFailsOnObjectWithoutArrayAccess()
+    {
+        $expressionLanguage = new ExpressionLanguage();
+        $foo = new \stdClass();
+
+        try {
+            $expressionLanguage->evaluate('foo?.["bar"] ?? "default"', ['foo' => $foo]);
+            $this->fail('Expected RuntimeException to be thrown.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Unable to get an item of non-array "foo".', $e->getMessage());
+        }
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Unable to get an item of non-array "foo".');
+
+        eval(\sprintf('return %s;', $expressionLanguage->compile('foo?.["bar"] ?? "default"', ['foo'])));
+    }
+
+    public function testNullSafeArrayCoalescingDoesNotShortCircuitMethodCallOnNullItem()
+    {
+        $expressionLanguage = new ExpressionLanguage();
+        $foo = ['bar' => null];
+
+        try {
+            $expressionLanguage->evaluate('foo?.["bar"].baz() ?? "default"', ['foo' => $foo]);
+            $this->fail('Expected RuntimeException to be thrown.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Unable to call method "baz" of non-object "foo?.["bar"]".', $e->getMessage());
+        }
+
+        $this->expectException(\Error::class);
+        eval(\sprintf('return %s;', $expressionLanguage->compile('foo?.["bar"].baz() ?? "default"', ['foo'])));
+    }
+
+    public function testNullCoalescingEvaluateDoesNotCoalesceNullSafeArrayKey()
+    {
+        $expressionLanguage = new ExpressionLanguage();
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Unable to get an item of non-array "bar".');
+
+        $expressionLanguage->evaluate('foo?.[bar?.["baz"]] ?? "default"', ['foo' => [], 'bar' => 'bar']);
+    }
+
+    public function testNullCoalescingCompileDoesNotCoalesceNullSafeArrayKey()
+    {
+        $expressionLanguage = new ExpressionLanguage();
+        $foo = [];
+        $bar = 'bar';
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Unable to get an item of non-array "bar".');
+
+        eval(\sprintf('return %s;', $expressionLanguage->compile('foo?.[bar?.["baz"]] ?? "default"', ['foo', 'bar'])));
+    }
+
+    #[DataProvider('provideNullSafeArrayCoalescingValues')]
+    public function testNullSafeArrayCoalescingPreservesNonNullValues(string $expression, mixed $foo, mixed $expected)
+    {
+        $expressionLanguage = new ExpressionLanguage();
+
+        $this->assertSame($expected, $expressionLanguage->evaluate($expression, ['foo' => $foo]));
+        $this->assertSame($expected, eval(\sprintf('return %s;', $expressionLanguage->compile($expression, ['foo']))));
+    }
+
+    public static function provideNullSafeArrayCoalescingValues(): iterable
+    {
+        $arrayAccess = new class implements \ArrayAccess {
+            public function offsetExists(mixed $offset): bool
+            {
+                return 'bar' === $offset;
+            }
+
+            public function offsetGet(mixed $offset): mixed
+            {
+                if ('bar' !== $offset) {
+                    throw new \OutOfBoundsException('Missing key.');
+                }
+
+                return false;
+            }
+
+            public function offsetSet(mixed $offset, mixed $value): void
+            {
+            }
+
+            public function offsetUnset(mixed $offset): void
+            {
+            }
+        };
+
+        yield ['foo?.["bar"] ?? "default"', ['bar' => 'value'], 'value'];
+        yield ['foo?.["bar"] ?? "default"', ['bar' => false], false];
+        yield ['foo?.["bar"] ?? "default"', ['bar' => 0], 0];
+        yield ['foo?.["bar"] ?? "default"', ['bar' => ''], ''];
+        yield ['foo?.["bar"] ?? "default"', $arrayAccess, false];
+        yield ['foo?.[0] ?? "default"', 'foo', 'f'];
+    }
+
+    #[DataProvider('provideInvalidNullCoalescingMethodCalls')]
+    public function testNullCoalescingEvaluateDoesNotShortCircuitMethodCalls(string $expression, mixed $foo, string $expectedMessage)
+    {
+        $expressionLanguage = new ExpressionLanguage();
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $expressionLanguage->evaluate($expression, ['foo' => $foo]);
+    }
+
+    #[DataProvider('provideInvalidNullCoalescingMethodCalls')]
+    public function testNullCoalescingCompileDoesNotShortCircuitMethodCalls(string $expression, mixed $foo, string $expectedMessage)
+    {
+        $expressionLanguage = new ExpressionLanguage();
+
+        $this->expectException(\ErrorException::class);
+
+        set_error_handler(static fn (int $errno, string $errstr) => throw new \ErrorException($errstr, 0, $errno));
+        try {
+            eval(\sprintf('return %s;', $expressionLanguage->compile($expression, ['foo'])));
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    public static function provideInvalidNullCoalescingMethodCalls(): iterable
+    {
+        yield ['foo.bar.baz() ?? "default"', null, 'Unable to get property "bar" of non-object "foo".'];
+        yield ['foo.bar.baz().qux ?? "default"', null, 'Unable to get property "bar" of non-object "foo".'];
+        yield ['foo.bar.baz.qux() ?? "default"', (object) ['bar' => null], 'Unable to get property "baz" of non-object "foo.bar".'];
+        yield ['foo?.bar.baz.qux() ?? "default"', (object) ['bar' => null], 'Unable to get property "baz" of non-object "foo?.bar".'];
+        yield ['foo.bar?.baz() ?? "default"', null, 'Unable to get property "bar" of non-object "foo".'];
+    }
+
+    public function testNullCoalescingDoesNotCoalesceArrayKeyExpression()
+    {
+        $expressionLanguage = new ExpressionLanguage();
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Unable to get property "baz" of non-object "bar".');
+
+        $expressionLanguage->evaluate('foo[bar.baz] ?? "default"', ['foo' => ['a' => 1], 'bar' => null]);
+    }
+
     public static function provideNullCoalescing()
     {
         $foo = new class extends \stdClass {
@@ -598,9 +742,31 @@ class ExpressionLanguageTest extends TestCase
                 return null;
             }
         };
+        $strictArrayAccess = new class implements \ArrayAccess {
+            public function offsetExists(mixed $offset): bool
+            {
+                return false;
+            }
+
+            public function offsetGet(mixed $offset): mixed
+            {
+                throw new \OutOfBoundsException('Missing key.');
+            }
+
+            public function offsetSet(mixed $offset, mixed $value): void
+            {
+            }
+
+            public function offsetUnset(mixed $offset): void
+            {
+            }
+        };
 
         yield ['bar ?? "default"', null];
         yield ['foo.bar ?? "default"', null];
+        yield ['foo.bar.baz ?? "default"', null];
+        yield ['foo.bar[0] ?? "default"', null];
+        yield ['foo?.bar.baz() ?? "default"', null];
         yield ['foo.bar.baz ?? "default"', (object) ['bar' => null]];
         yield ['foo.bar ?? foo.baz ?? "default"', null];
         yield ['foo[0] ?? "default"', []];
@@ -618,6 +784,23 @@ class ExpressionLanguageTest extends TestCase
         yield ['foo["bar"] ?? "default"', 'foo'];
         yield ['foo[0] ?? "default"', 123];
         yield ['foo[0]["bar"] ?? "default"', ['foo']];
+        yield ['foo?.["bar"] ?? "default"', null];
+        yield ['foo?.["bar"] ?? "default"', []];
+        yield ['foo?.["bar"] ?? "default"', ['other' => 1]];
+        yield ['foo?.["bar"] ?? "default"', ['bar' => null]];
+        yield ['foo?.["bar"] ?? "default"', 'foo'];
+        yield ['foo?.[0] ?? "default"', 123];
+        yield ['foo?.["bar"] ?? "default"', $strictArrayAccess];
+        yield ['foo?.["bar"]?.["baz"] ?? "default"', []];
+        yield ['foo?.["bar"]?.["baz"] ?? "default"', ['bar' => []]];
+        yield ['foo?.["bar"]?.["baz"] ?? "default"', ['bar' => null]];
+        yield ['foo?.["bar"].baz ?? "default"', []];
+        yield ['foo?.["bar"]["baz"] ?? "default"', []];
+        yield ['foo?.["bar"].baz() ?? "default"', null];
+        yield ['foo[0]?.["bar"] ?? "default"', []];
+        yield ['foo.bar?.["baz"] ?? "default"', null];
+        yield ['foo.bar?.["baz"] ?? "default"', (object) []];
+        yield ['foo.bar?.["baz"] ?? "default"', 'foo'];
     }
 
     #[DataProvider('getRegisterCallbacks')]

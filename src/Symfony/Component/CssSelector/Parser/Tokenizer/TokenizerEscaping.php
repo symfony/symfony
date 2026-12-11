@@ -30,24 +30,35 @@ class TokenizerEscaping
 
     public function escapeUnicode(string $value): string
     {
-        $value = $this->replaceUnicodeSequences($value);
+        if (!str_contains($value, '\\')) {
+            return $value;
+        }
 
-        return preg_replace($this->patterns->getSimpleEscapePattern(), '$1', $value);
+        return $this->replaceEscapeSequences($this->patterns->getUnescapePattern(), $value);
     }
 
     public function escapeUnicodeAndNewLine(string $value): string
     {
-        $value = preg_replace($this->patterns->getNewLineEscapePattern(), '', $value);
+        if (!str_contains($value, '\\')) {
+            return $value;
+        }
 
-        return $this->escapeUnicode($value);
+        return $this->replaceEscapeSequences($this->patterns->getStringUnescapePattern(), $value);
     }
 
-    private function replaceUnicodeSequences(string $value): string
+    private function replaceEscapeSequences(string $pattern, string $value): string
     {
-        return preg_replace_callback($this->patterns->getUnicodeEscapePattern(), static function ($match) {
+        return preg_replace_callback($pattern, static function ($match) {
+            if ('' === ($match[1] ?? '')) {
+                return $match[2] ?? '';
+            }
+
             $c = hexdec($match[1]);
 
-            if (0x80 > $c %= 0x200000) {
+            if (!$c || 0x10FFFF < $c || 0xD800 <= $c && 0xDFFF >= $c) {
+                return "\u{FFFD}";
+            }
+            if (0x80 > $c) {
                 return \chr($c);
             }
             if (0x800 > $c) {
@@ -57,7 +68,7 @@ class TokenizerEscaping
                 return \chr(0xE0 | $c >> 12).\chr(0x80 | $c >> 6 & 0x3F).\chr(0x80 | $c & 0x3F);
             }
 
-            return '';
+            return \chr(0xF0 | $c >> 18).\chr(0x80 | $c >> 12 & 0x3F).\chr(0x80 | $c >> 6 & 0x3F).\chr(0x80 | $c & 0x3F);
         }, $value);
     }
 }

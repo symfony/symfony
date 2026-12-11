@@ -24,6 +24,7 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Authorization\AuthorizationChecker;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Core\User\InMemoryUser;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
@@ -234,6 +235,34 @@ class SecurityTest extends AbstractWebTestCase
 
         $client->request('GET', '/profile');
         $this->assertCount(1, $client->getProfile()->getCollector('security')->getAccessDecisionLog());
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testFirewallOfAnUnfinishedRequestDoesNotHandleTheExceptionsOfLaterRequests(bool $debug)
+    {
+        $client = $this->createClient(['test_case' => 'StandardFormLogin', 'root_config' => 'base_config.yml', 'debug' => $debug]);
+        $client->disableReboot();
+        $runner = static::getContainer()->get('request_context_runner');
+
+        // the error page fails too, so the exception leaves the kernel before kernel.finish_request
+        $runner->callable = static function () use ($runner) {
+            $runner->callable = static fn () => throw new \RuntimeException('Failing request.');
+
+            throw new \RuntimeException('Failing request.');
+        };
+        try {
+            $client->request('GET', '/secure-but-not-covered-by-access-control');
+            $this->fail('The exception should leave the kernel.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Failing request.', $e->getMessage());
+        }
+
+        // /login is behind no firewall
+        $runner->callable = static fn () => throw new AccessDeniedException();
+        $client->request('GET', '/login');
+
+        $this->assertSame(403, $client->getResponse()->getStatusCode());
     }
 }
 

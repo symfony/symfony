@@ -134,6 +134,19 @@ final class CellBuffer
             $i = 0;
             $len = \strlen($line);
             $rowOffset = $row * $width;
+            if (!$transparent && !$this->hasWideChars && !preg_match('/[^\x20-\x7E]/', $line)) {
+                $end = min($len, $width - $startCol);
+                for ($i = 0, $idx = $rowOffset + $startCol; $i < $end; ++$i, ++$idx) {
+                    $this->chars[$idx] = $line[$i];
+                    $this->widths[$idx] = 1;
+                    $this->fg[$idx] = '';
+                    $this->bg[$idx] = '';
+                    $this->attrs[$idx] = 0;
+                }
+
+                continue;
+            }
+
             $hasHighByte = (bool) preg_match('/[\x80-\xFF]/', $line);
 
             while ($i < $len && $col < $width) {

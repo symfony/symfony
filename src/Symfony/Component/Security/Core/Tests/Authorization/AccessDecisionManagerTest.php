@@ -223,6 +223,56 @@ class AccessDecisionManagerTest extends TestCase
 
         $manager = new AccessDecisionManager([$voter]);
         $this->assertFalse($manager->decide($token, ['foo'], 'bar'));
+        $this->assertFalse($manager->decide($token, ['foo'], 'bar'));
+    }
+
+    public function testCacheableVotersUnsupportedTypeCalledOnce()
+    {
+        $token = new NullToken();
+        $voter = $this->createMock(CacheableVoterInterface::class);
+        $voter
+            ->expects($this->once())
+            ->method('supportsAttribute')
+            ->with('foo')
+            ->willReturn(true);
+        $voter
+            ->expects($this->once())
+            ->method('supportsType')
+            ->with('string')
+            ->willReturn(false);
+        $voter
+            ->expects($this->never())
+            ->method('vote');
+
+        $manager = new AccessDecisionManager([$voter]);
+        $this->assertFalse($manager->decide($token, ['foo'], 'bar'));
+        $this->assertFalse($manager->decide($token, ['foo'], 'bar'));
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testCacheableVotersWithMultipleAttributesSupportsMethodsCalledOnce()
+    {
+        $token = new NullToken();
+        $voter = $this->createMock(CacheableVoterInterface::class);
+        $voter
+            ->expects($this->exactly(2))
+            ->method('supportsAttribute')
+            ->willReturnMap([['foo', false], ['bar', true]]);
+        $voter
+            ->expects($this->once())
+            ->method('supportsType')
+            ->with('string')
+            ->willReturn(true);
+        $voter
+            ->expects($this->exactly(2))
+            ->method('vote')
+            ->with($token, 'bar', ['foo', 'bar'])
+            ->willReturn(VoterInterface::ACCESS_GRANTED);
+
+        $manager = new AccessDecisionManager([$voter]);
+        $this->assertTrue($manager->decide($token, ['foo', 'bar'], 'bar', true));
+        $this->assertTrue($manager->decide($token, ['foo', 'bar'], 'bar', true));
     }
 
     #[Group('legacy')]

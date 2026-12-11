@@ -32,9 +32,17 @@ use Symfony\Component\HttpKernel\KernelEvents;
  */
 class CacheAttributeListener implements EventSubscriberInterface
 {
+    /**
+     * Whether the public or private directive of a response was set by the controller or by a more specific attribute.
+     *
+     * @var \WeakMap<Response, bool>
+     */
+    private \WeakMap $hasPublicOrPrivateCacheControlDirective;
+
     public function __construct(
         private ?ExpressionLanguage $expressionLanguage = null,
     ) {
+        $this->hasPublicOrPrivateCacheControlDirective = new \WeakMap();
     }
 
     public function onKernelControllerAttribute(ControllerAttributeEvent $event): void
@@ -60,7 +68,7 @@ class CacheAttributeListener implements EventSubscriberInterface
                 return;
             }
 
-            $this->processAttributeAfterController($cache, $request, $response);
+            $this->processAttributeAfterController($cache, $response);
 
             return;
         }
@@ -107,11 +115,10 @@ class CacheAttributeListener implements EventSubscriberInterface
             return;
         }
 
-        $hasVary = null;
         $hasCacheControlDirective = null;
 
         for ($i = \count($attributes) - 1; 0 <= $i; --$i) {
-            $this->processAttributeAfterController($attributes[$i], $request, $response, $hasVary, $hasCacheControlDirective);
+            $this->processAttributeAfterController($attributes[$i], $response, $hasCacheControlDirective);
         }
     }
 
@@ -168,7 +175,7 @@ class CacheAttributeListener implements EventSubscriberInterface
         }
     }
 
-    private function processAttributeAfterController(Cache $cache, Request $request, Response $response, ?bool &$hasVary = null, ?callable &$hasCacheControlDirective = null): void
+    private function processAttributeAfterController(Cache $cache, Response $response, ?callable &$hasCacheControlDirective = null): void
     {
         if (!$cache->if) {
             return;
@@ -182,9 +189,6 @@ class CacheAttributeListener implements EventSubscriberInterface
             return;
         }
 
-        // Check if the response has a Vary header that should be considered, ignoring cases where
-        // it's only 'Accept-Language' and the request has the '_vary_by_language' attribute
-        $hasVary ??= ['Accept-Language'] === $response->getVary() ? !$request->attributes->get('_vary_by_language') : $response->hasVary();
         // Check if cache-control directive was set manually in cacheControl (not auto computed)
         $hasCacheControlDirective ??= new class($response->headers) extends HeaderBag {
             public function __construct(private parent $headerBag)
@@ -196,6 +200,8 @@ class CacheAttributeListener implements EventSubscriberInterface
                 return \array_key_exists($key, $this->headerBag->cacheControl);
             }
         };
+        // Checked before the attributes are applied, since setSharedMaxAge() makes the response public
+        $this->hasPublicOrPrivateCacheControlDirective[$response] ??= $hasCacheControlDirective('public') || $hasCacheControlDirective('private');
 
         if (null !== $cache->lastModified && !$response->headers->has('Last-Modified')) {
             $response->setLastModified($cache->lastModified);
@@ -206,7 +212,12 @@ class CacheAttributeListener implements EventSubscriberInterface
         }
 
         if (null !== $cache->smaxage && !$hasCacheControlDirective('s-maxage')) {
-            $response->setSharedMaxAge($this->toSeconds($cache->smaxage));
+            // setSharedMaxAge() would make public a response that the controller or a more specific attribute made private
+            if ($hasCacheControlDirective('private')) {
+                $response->headers->addCacheControlDirective('s-maxage', (string) $this->toSeconds($cache->smaxage));
+            } else {
+                $response->setSharedMaxAge($this->toSeconds($cache->smaxage));
+            }
         }
 
         if ($cache->mustRevalidate) {
@@ -233,18 +244,18 @@ class CacheAttributeListener implements EventSubscriberInterface
             $response->setExpires($this->toDate($cache->expires));
         }
 
-        if (!$hasVary && $cache->vary) {
-            $response->setVary($cache->vary, false);
+        if ($cache->vary && !\in_array('*', $vary = $response->getVary(), true)) {
+            if (\in_array('*', $cache->vary, true)) {
+                $response->setVary('*');
+            } elseif ($vary = array_udiff($cache->vary, $vary, 'strcasecmp')) {
+                $response->setVary($vary, false);
+            }
         }
 
-        $hasPublicOrPrivateCacheControlDirective = \is_bool($cache->public) && ($hasCacheControlDirective('public') || $hasCacheControlDirective('private'));
-
-        if (true === $cache->public && !$hasPublicOrPrivateCacheControlDirective) {
-            $response->setPublic();
-        }
-
-        if (false === $cache->public && !$hasPublicOrPrivateCacheControlDirective) {
-            $response->setPrivate();
+        if (\is_bool($cache->public) && !$this->hasPublicOrPrivateCacheControlDirective[$response]) {
+            $cache->public ? $response->setPublic() : $response->setPrivate();
+            // The attributes are applied from the most specific one, which wins
+            $this->hasPublicOrPrivateCacheControlDirective[$response] = true;
         }
 
         if (true === $cache->noStore) {

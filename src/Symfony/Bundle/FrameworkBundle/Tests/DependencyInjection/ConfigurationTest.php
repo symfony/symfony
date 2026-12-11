@@ -82,6 +82,16 @@ class ConfigurationTest extends TestCase
         $this->assertSame([404 => ['^/foo']], $config['profiler']['excluded_http_codes']);
     }
 
+    public function testProfilerExcludedHttpCodesDoNotReadTheStatusCodeFromThePaths()
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [[
+            'profiler' => ['excluded_http_codes' => [404 => ['code' => '^/foo']]],
+        ]]);
+
+        $this->assertSame([404], array_keys($config['profiler']['excluded_http_codes']));
+        $this->assertSame(['^/foo'], array_values($config['profiler']['excluded_http_codes'][404]));
+    }
+
     public function testProfilerExcludedHttpCodesSkipsCodesDisabledWithFalse()
     {
         $config = (new Processor())->processConfiguration(new Configuration(), [[
@@ -123,6 +133,7 @@ class ConfigurationTest extends TestCase
 
     public static function provideOutOfRangeHttpCodes(): iterable
     {
+        yield 'zero' => [0, 'only accepts HTTP status codes between 100 and 599, "0" given'];
         yield 'below the lower bound' => [99, 'only accepts HTTP status codes between 100 and 599, "99" given'];
         yield 'above the upper bound' => [600, 'only accepts HTTP status codes between 100 and 599, "600" given'];
         yield 'negative' => [-1, 'only accepts HTTP status codes between 100 and 599, "-1" given'];
@@ -226,6 +237,14 @@ class ConfigurationTest extends TestCase
         ]);
 
         $this->assertSame(['data-example-attr' => 'value'], $config['form']['csrf_protection']['field_attr'] ?? []);
+    }
+
+    public function testRequestFormatNamesWithDashesAreNotNormalized()
+    {
+        $processor = new Processor();
+        $config = $processor->processConfiguration(new Configuration(), [['request' => ['formats' => ['my-format' => 'application/x-my-format']]]]);
+
+        $this->assertSame(['my-format'], array_keys($config['request']['formats']));
     }
 
     #[TestWith(['CONNECT'])]
@@ -348,6 +367,7 @@ class ConfigurationTest extends TestCase
                 'vault_directory' => '%kernel.project_dir%/config/secrets/%kernel.runtime_environment%',
                 'local_dotenv_file' => '%kernel.project_dir%/.env.%kernel.environment%.local',
                 'decryption_env_var' => 'base64:default::SYMFONY_DECRYPTION_SECRET',
+                'algorithm' => 'x25519',
             ],
             'http_cache' => [
                 'enabled' => false,

@@ -93,7 +93,7 @@ class Inline
         }
 
         // some comments are allowed at the end
-        if (preg_replace('/\s*#.*$/A', '', substr($value, $i))) {
+        if ($i < \strlen($value) && preg_replace('/\s*#.*$/A', '', substr($value, $i))) {
             throw new ParseException(\sprintf('Unexpected characters near "%s".', substr($value, $i)), self::$parsedLineNumber + 1, $value, self::$parsedFilename);
         }
 
@@ -193,9 +193,9 @@ class Inline
                 $doubleQuoted = Escaper::escapeWithDoubleQuotes($value);
 
                 return \strlen($doubleQuoted) < \strlen($singleQuoted) ? $doubleQuoted : $singleQuoted;
-            case Parser::preg_match('{^[+-]?[0-9][0-9_]*(\.[0-9_]+)?$}', $value):
-            case Parser::preg_match('{^[+-]?0o[0-7_]++$}', $value):
-            case Parser::preg_match(self::getHexRegex(), $value):
+            case !str_contains('0123456789+-', $value[0]):
+                return $value;
+            case Parser::preg_match('{^(?:[+-]?[0-9][0-9_]*+(?:\.[0-9_]++)?|[+-]?0o[0-7_]++|0x[0-9a-fA-F_]++)$}', $value):
             case Parser::preg_match(self::getTimestampRegex(), $value):
                 return Escaper::escapeWithSingleQuotes($value);
             default:
@@ -310,7 +310,7 @@ class Inline
                 $i += \strlen($output);
 
                 // remove comments
-                if (Parser::preg_match('/(?<![ \t])[ \t]++#/', $output, $match, \PREG_OFFSET_CAPTURE)) {
+                if (str_contains($output, '#') && Parser::preg_match('/(?<![ \t])[ \t]++#/', $output, $match, \PREG_OFFSET_CAPTURE)) {
                     $output = substr($output, 0, $match[0][1]);
                 }
             } elseif (\strlen($characters = implode('', $delimiters)) === \count($delimiters)) {
@@ -337,7 +337,6 @@ class Inline
             }
 
             if ($evaluate) {
-                $state ??= new ParserState();
                 $output = self::evaluateScalar($state, $output, $flags, $references, $isQuoted);
             }
         }
@@ -809,7 +808,7 @@ class Inline
      *
      * @throws ParseException when object parsing support was disabled and the parser detected a PHP object or when a reference could not be resolved
      */
-    private static function evaluateScalar(ParserState $state, string $scalar, int $flags, array &$references = [], bool &$isQuotedString = false): mixed
+    private static function evaluateScalar(?ParserState $state, string $scalar, int $flags, array &$references = [], bool &$isQuotedString = false): mixed
     {
         $isQuotedString = false;
         $scalar = trim($scalar);
@@ -831,7 +830,7 @@ class Inline
                 throw new ParseException(\sprintf('Reference "%s" does not exist.', $value), self::$parsedLineNumber + 1, $value, self::$parsedFilename);
             }
 
-            $state->countAlias($value, $references[$value], self::$parsedLineNumber + 1, null, self::$parsedFilename);
+            ($state ?? new ParserState())->countAlias($value, $references[$value], self::$parsedLineNumber + 1, null, self::$parsedFilename);
 
             return $references[$value];
         }
@@ -977,7 +976,7 @@ class Inline
 
                 return octdec($value);
             case \in_array($scalar[0], ['+', '-', '.'], true) || is_numeric($scalar[0]):
-                if (Parser::preg_match('{^[+-]?[0-9][0-9_]*$}', $scalar)) {
+                if (Parser::preg_match('{^[+-]?[0-9][0-9_]*+$}', $scalar)) {
                     $scalar = str_replace('_', '', $scalar);
 
                     if ('+' === $scalar[0]) {
@@ -1006,7 +1005,7 @@ class Inline
                         return \NAN;
                     case '-.inf' === $scalarLower:
                         return log(0);
-                    case Parser::preg_match('/^(-|\+)?[0-9][0-9_]*(\.[0-9_]+)?$/', $scalar):
+                    case Parser::preg_match('/^(-|\+)?[0-9][0-9_]*+(\.[0-9_]++)?$/', $scalar):
                         return (float) str_replace('_', '', $scalar);
                     case Parser::preg_match(self::getTimestampRegex(), $scalar):
                         if (Yaml::PARSE_DATETIME_AS_STRING & $flags) {
@@ -1099,15 +1098,13 @@ class Inline
     {
         $parsedBinaryData = preg_replace('/\s/', '', $scalar);
 
-        if ('' === $parsedBinaryData || '' === $parsedBinaryData = self::parseScalar($parsedBinaryData)) {
+        if (\in_array($parsedBinaryData[0] ?? '', ['"', "'"], true)) {
+            $parsedBinaryData = self::parseQuotedScalar($parsedBinaryData);
+        }
+
+        if ('' === $parsedBinaryData) {
             return '';
         }
-
-        if (!\is_scalar($parsedBinaryData ?? '') && !$parsedBinaryData instanceof \Stringable) {
-            throw new ParseException(\sprintf('The "!!binary" tag only supports a base64 encoded string, got "%s".', get_debug_type($parsedBinaryData)), self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
-        }
-
-        $parsedBinaryData = (string) $parsedBinaryData;
 
         if (0 !== (\strlen($parsedBinaryData) % 4)) {
             throw new ParseException(\sprintf('The normalized base64 encoded data (data without whitespace characters) length must be a multiple of four (%d bytes given).', \strlen($parsedBinaryData)), self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
@@ -1157,7 +1154,7 @@ class Inline
                     (?P<hour>[0-9][0-9]?)
                     :(?P<minute>[0-9][0-9])
                     :(?P<second>[0-9][0-9])
-                    (?:\.(?P<fraction>[0-9]*))?
+                    (?:\.(?P<fraction>[0-9]*+))?
                     (?:[ \t]*(?P<tz>Z|(?P<tz_sign>[-+])(?P<tz_hour>[0-9][0-9]?)
                     (?::(?P<tz_minute>[0-9][0-9]))?))?)?
                     $~x

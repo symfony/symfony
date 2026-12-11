@@ -38,6 +38,7 @@ use Symfony\Component\VarExporter\LazyObjectInterface;
 /**
  * Object to object mapper.
  *
+ * @phpstan-import-type ConstructorParameterMetadata from ClassMetadataFactoryInterface
  * @phpstan-import-type PropertyMetadata from PropertyMetadataFactoryInterface
  *
  * @author Antoine Bluchet <soyuka@gmail.com>
@@ -177,27 +178,38 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 $propertyMetadata = $pairMetadata[$parameterName] ??= $this->propertyMetadataFactory->create($source, $declaredTarget, $parameterName);
                 if ($this->isReadable($source, $parameterName, $propertyMetadata['readability'], $sourceVars)) {
                     $ctorArguments[$parameterName] = $this->getRawValue($source, $parameterName, $propertyMetadata['sourceDeclared'], $propertyMetadata['readability']);
+                } elseif ($parameter['hasDefault']) {
+                    $ctorArguments[$parameterName] = $parameter['default'];
                 } else {
-                    $ctorArguments[$parameterName] = $parameter['hasDefault'] ? $parameter['default'] : null;
+                    $ctorArguments[$parameterName] = ($parameter['variadic'] ?? false) ? [] : null;
                 }
             }
         }
+
+        // the properties of a virtual proxy are unset, their values are in the proxied instance
+        $realSource = $source instanceof LazyObjectInterface ? $source->initializeLazyObject() : $source;
+        $realSourceVars = $realSource !== $source ? get_mangled_object_vars($realSource) : [];
 
         $mapToProperties = [];
         $targetName = $targetRefl->getName();
         $explicitTargets = [];
         $mergeTargets = [];
+        $mappedProperties = [];
         $implicitValues = [];
+        $rejectedTargets = [];
         foreach ($this->propertyNameCollectionFactory->create($classMetadata['readMetadataFromTarget'] ? $declaredTarget : $source) as $propertyName) {
             $propertyMetadata = $pairMetadata[$propertyName] ??= $this->propertyMetadataFactory->create($source, $declaredTarget, $propertyName);
             foreach ($propertyMetadata['mappings'] as $propertyMapping) {
                 $mapping = $propertyMapping['mapping'];
                 $sourcePropertyName = $propertyMapping['sourceProperty'];
                 $targetPropertyName = $propertyMapping['targetProperty'];
+                if ($mapping->targetClass) {
+                    // like when metadata is read from the target, a target property that has mappings isn't copied by name
+                    $mappedProperties[$targetPropertyName] = true;
+                }
+
                 if (false === $if = $mapping->if) {
-                    if (!isset($explicitTargets[$targetPropertyName])) {
-                        unset($ctorArguments[$targetPropertyName]);
-                    }
+                    $rejectedTargets[$targetPropertyName] = true;
 
                     continue;
                 }
@@ -208,6 +220,8 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                     $fn = $this->getCallable($if, $this->conditionCallableLocator, ConditionCallableInterface::class);
                     $isClassRule = $fn instanceof ClassRuleConditionCallableInterface;
                     if ($isClassRule && !$this->call($fn, null, $source, $mappedTarget)) {
+                        $rejectedTargets[$targetPropertyName] = true;
+
                         continue;
                     }
                 }
@@ -218,9 +232,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
                 $value = $this->getRawValue($source, $sourcePropertyName, $propertyMapping['sourceDeclared'], $propertyMapping['sourceReadability']);
                 if ($fn && !$isClassRule && !$this->call($fn, $value, $source, $mappedTarget)) {
-                    if (!isset($explicitTargets[$targetPropertyName])) {
-                        unset($ctorArguments[$targetPropertyName]);
-                    }
+                    $rejectedTargets[$targetPropertyName] = true;
 
                     continue;
                 }
@@ -234,16 +246,19 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 $this->storeValue($targetPropertyName, $mapToProperties, $ctorArguments, $value, $writable, $propertyMapping['targetSetter'], $targetName);
             }
 
-            if ($propertyMetadata['mappings']) {
+            // a mapping that a target class declares doesn't rename this property
+            if (array_any($propertyMetadata['mappings'], static fn (array $m): bool => !$m['mapping']->targetClass)) {
+                $mappedProperties[$propertyName] = true;
+
                 continue;
             }
 
             if ($propertyMetadata['targetHasProperty']) {
-                if (!$this->isReadable($source, $propertyName, $propertyMetadata['readability'], $sourceVars)) {
+                if (isset($mappedProperties[$propertyName]) || !$this->isReadable($source, $propertyName, $propertyMetadata['readability'], $sourceVars)) {
                     continue;
                 }
 
-                if (null !== $propertyMetadata['initializedKey'] && !\array_key_exists($propertyMetadata['initializedKey'], $sourceVars ??= get_mangled_object_vars($source))) {
+                if (null !== $propertyMetadata['initializedKey'] && !\array_key_exists($propertyMetadata['initializedKey'], $sourceVars ??= get_mangled_object_vars($source)) && !\array_key_exists($propertyMetadata['initializedKey'], $realSourceVars)) {
                     continue;
                 }
 
@@ -253,7 +268,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 continue;
             }
 
-            if (!$this->mayHoldNestedSource($source, $this->getPropertyFromHierarchy($this->getReflectionClass($classMetadata['readMetadataFromTarget'] ? $declaredTarget : $source), $propertyName), $targetName)) {
+            if ($propertyMetadata['mappings'] || !$this->mayHoldNestedSource($source, $this->getPropertyFromHierarchy($this->getReflectionClass($classMetadata['readMetadataFromTarget'] ? $declaredTarget : $source), $propertyName), $targetName)) {
                 continue;
             }
 
@@ -274,10 +289,33 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             }
         }
 
+        // a target property can be mapped from a source property that comes after the one of the same name
+        $implicitValues = array_diff_key($implicitValues, $mappedProperties);
+
+        // another mapping can provide the constructor argument of a rejected target, so it's removed only now
+        foreach ($rejectedTargets as $propertyName => $_) {
+            if (!isset($explicitTargets[$propertyName]) && !\array_key_exists($propertyName, $implicitValues)) {
+                unset($ctorArguments[$propertyName]);
+            }
+        }
+
         foreach ($implicitValues as $propertyName => [$value, $writable, $setter]) {
             if (!isset($explicitTargets[$propertyName])) {
                 $this->storeValue($propertyName, $mapToProperties, $ctorArguments, $value, $writable, $setter, $targetName);
             }
+        }
+
+        if ($mappedProperties && $ctorArguments) {
+            // like for properties, a property that has mappings isn't copied by name, unless the constructor requires it
+            foreach ($classMetadata['constructorParameters'] as $parameterName => $parameter) {
+                if (($parameter['hasDefault'] || ($parameter['variadic'] ?? false)) && isset($mappedProperties[$parameterName]) && !isset($explicitTargets[$parameterName])) {
+                    unset($ctorArguments[$parameterName]);
+                }
+            }
+        }
+
+        if ($ctorArguments && !$map?->transform) {
+            $ctorArguments = $this->expandVariadicArgument($targetRefl->name, $classMetadata['constructorParameters'], $ctorArguments);
         }
 
         if ((!$mappingToObject || $constructTarget) && !$map?->transform && $classMetadata['hasConstructor']
@@ -404,7 +442,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 $mapper = $this->objectMapper ?? $this;
 
                 // readonly properties cannot be written after the constructor ran, so an object with readonly properties is replaced instead
-                if ($mergeInto instanceof $mapTo->target && !array_any($this->getReflectionClass($mergeInto)->getProperties(), static fn (\ReflectionProperty $p): bool => $p->isReadOnly())) {
+                if ($mergeInto instanceof $mapTo->target && !array_any($this->getAllProperties($this->getReflectionClass($mergeInto)), static fn (\ReflectionProperty $p): bool => $p->isReadOnly())) {
                     // mapping the previous source first lets a reference to the previous source resolve to the merged object
                     $this->initializeLazyObject($mergeInto);
 
@@ -647,6 +685,41 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         $clone->pendingConstruction = null;
 
         return $clone;
+    }
+
+    /**
+     * @param array<string, ConstructorParameterMetadata> $parameters
+     */
+    private function expandVariadicArgument(string $class, array $parameters, array $arguments): array
+    {
+        $name = array_key_last($parameters);
+        if (!($parameters[$name]['variadic'] ?? false) || !\array_key_exists($name, $arguments)) {
+            return $arguments;
+        }
+
+        $values = $arguments[$name];
+        unset($arguments[$name], $parameters[$name]);
+
+        if (!\is_array($values)) {
+            throw new MappingException(\sprintf('The variadic parameter "$%s" of "%s::__construct()" expects an array, "%s" given.', $name, $class, get_debug_type($values)));
+        }
+
+        if (!$values) {
+            return $arguments;
+        }
+
+        $positionalArguments = [];
+        foreach ($parameters as $parameterName => $parameter) {
+            if (\array_key_exists($parameterName, $arguments)) {
+                $positionalArguments[] = $arguments[$parameterName];
+            } elseif ($parameter['hasDefault']) {
+                $positionalArguments[] = $parameter['default'];
+            } else {
+                throw new MappingException(\sprintf('Cannot pass variadic arguments to "%s::__construct()" because the required parameter "$%s" is missing.', $class, $parameterName));
+            }
+        }
+
+        return array_merge($positionalArguments, $values);
     }
 
     /**

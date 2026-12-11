@@ -938,6 +938,66 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->assertTraceNotContains('miss');
     }
 
+    public function testValidationDoesNotRefreshTheCachedEntryWithTheEtagsOfTheClient()
+    {
+        $version = 1;
+        $this->setNextResponse(200, [], '', function (Request $request, Response $response) use (&$version) {
+            $response->headers->set('Cache-Control', 'public');
+            $response->setEtag('v'.$version);
+            if (!$response->isNotModified($request)) {
+                $response->setContent('version '.$version);
+            }
+        });
+
+        foreach (['"v2"', 'W/"v2"', "\t\"v2\"", '*', '"foo", *', 'W/*', "\t*"] as $i => $ifNoneMatch) {
+            $version = 1;
+            $this->request('GET', '/'.$i);
+            $this->assertSame('version 1', $this->response->getContent());
+
+            $version = 2;
+            $this->request('GET', '/'.$i, ['HTTP_IF_NONE_MATCH' => $ifNoneMatch]);
+            $this->assertHttpKernelIsCalled();
+            $this->assertSame('"v2"', $this->response->getEtag());
+
+            $this->request('GET', '/'.$i);
+            $this->assertSame('version 2', $this->response->getContent());
+            $this->assertSame('"v2"', $this->response->getEtag());
+        }
+    }
+
+    public function testValidationDoesNotRefreshTheCachedEntryWithTheLastModifiedDateOfTheClient()
+    {
+        $lastModified = null;
+        $this->setNextResponse(200, [], '', function (Request $request, Response $response) use (&$lastModified) {
+            if (!$lastModified) {
+                $response->headers->set('Cache-Control', 'public, s-maxage=60, no-cache');
+                $response->setStatusCode(404);
+                $response->setContent('not found');
+
+                return;
+            }
+
+            $response->headers->set('Cache-Control', 'public, s-maxage=60');
+            $response->setLastModified($lastModified);
+            if (!$response->isNotModified($request)) {
+                $response->setContent('created');
+            }
+        });
+
+        $this->request('GET', '/');
+        $this->assertSame(404, $this->response->getStatusCode());
+        $this->assertTraceContains('store');
+
+        $lastModified = new \DateTime('-1 hour');
+        $this->request('GET', '/', ['HTTP_IF_MODIFIED_SINCE' => (new \DateTime('+1 day'))->format(\DATE_RFC2822)]);
+        $this->assertHttpKernelIsCalled();
+        $this->assertSame(304, $this->response->getStatusCode());
+
+        $this->request('GET', '/');
+        $this->assertSame(200, $this->response->getStatusCode());
+        $this->assertSame('created', $this->response->getContent());
+    }
+
     public function testServesResponseWhileFreshAndRevalidatesWithLastModifiedInformation()
     {
         $time = \DateTime::createFromFormat('U', time());
@@ -1648,6 +1708,34 @@ class HttpCacheTest extends HttpCacheTestCase
 
         $this->request('GET', '/', [], ['customer' => 'bob'], true, ['Host' => 'example.com', 'Cookie' => 'customer=bob']);
         $this->assertSame('Hello bob on example.com', $this->response->getContent());
+    }
+
+    public function testValidationOfEsiFragmentsDoesNotRefreshThemWithTheEtagsOfTheClient()
+    {
+        $version = 1;
+        $this->setNextResponse(200, [], '', function (Request $request, Response $response) use (&$version) {
+            if ('/' === $request->getPathInfo()) {
+                $response->headers->set('Surrogate-Control', 'content="ESI/1.0"');
+                $response->setContent('main <esi:include src="/foo" />');
+
+                return;
+            }
+
+            $response->headers->set('Cache-Control', 'public');
+            $response->setEtag('v'.$version);
+            if (!$response->isNotModified($request)) {
+                $response->setContent('version '.$version);
+            }
+        });
+
+        $this->request('GET', '/', [], [], true);
+        $this->assertSame('main version 1', $this->response->getContent());
+
+        $version = 2;
+        $this->request('GET', '/', ['HTTP_IF_NONE_MATCH' => '*'], [], true);
+
+        $this->request('GET', '/', [], [], true);
+        $this->assertSame('main version 2', $this->response->getContent());
     }
 
     public function testEsiCacheRemoveValidationHeadersIfEmbeddedResponses()

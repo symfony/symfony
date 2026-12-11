@@ -1234,6 +1234,30 @@ class RequestTest extends TestCase
         ];
     }
 
+    /**
+     * @dataProvider getClientIpsWithSeveralHeaderLinesProvider
+     */
+    public function testGetClientIpsWithSeveralHeaderLines(string $name, int $trustedHeaderSet, array $lines)
+    {
+        Request::setTrustedProxies(['10.0.0.2'], $trustedHeaderSet);
+
+        $request = Request::create('/', 'GET', [], [], [], ['REMOTE_ADDR' => '10.0.0.2']);
+        $request->headers->set($name, $lines);
+
+        $this->assertSame(['203.0.113.9', '192.168.1.10'], $request->getClientIps());
+
+        $lines[1] = str_replace('203.0.113.9', '203.0.113.10', $lines[1]);
+        $request->headers->set($name, $lines);
+
+        $this->assertSame(['203.0.113.10', '192.168.1.10'], $request->getClientIps());
+    }
+
+    public static function getClientIpsWithSeveralHeaderLinesProvider(): iterable
+    {
+        yield ['X-Forwarded-For', Request::HEADER_X_FORWARDED_FOR, ['192.168.1.10', '203.0.113.9']];
+        yield ['Forwarded', Request::HEADER_FORWARDED, ['for=192.168.1.10', 'for=203.0.113.9']];
+    }
+
     public function testGetContentWorksTwiceInDefaultMode()
     {
         $req = new Request();

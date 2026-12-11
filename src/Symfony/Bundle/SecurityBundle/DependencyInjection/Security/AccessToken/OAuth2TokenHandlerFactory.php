@@ -90,6 +90,8 @@ class OAuth2TokenHandlerFactory implements TokenHandlerFactoryInterface
                     (new ChildDefinition('security.access_token_handler.oidc_discovery.http_client'))->replaceArgument(0, []),
                     "$id.authorization_server_metadata",
                 ]);
+
+                $tokenHandlerDefinition->addTag('kernel.reset', ['method' => 'reset', 'on_invalid' => 'ignore']);
             }
         }
     }

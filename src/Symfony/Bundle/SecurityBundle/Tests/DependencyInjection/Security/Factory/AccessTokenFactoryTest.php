@@ -1008,6 +1008,7 @@ class AccessTokenFactoryTest extends TestCase
                 ],
             ],
         ], $container->getDefinition('security.access_token_handler.firewall1')->getMethodCalls());
+        $this->assertArrayNotHasKey('kernel.reset', $container->getDefinition('security.access_token_handler.firewall1')->getTags());
     }
 
     public function testOAuth2TokenHandlerConfigurationWithASignedResponseDiscovery()
@@ -1033,6 +1034,7 @@ class AccessTokenFactoryTest extends TestCase
         [, [$method, $arguments]] = $container->getDefinition('security.access_token_handler.firewall1')->getMethodCalls();
         $this->assertSame('enableSignedResponseDiscovery', $method);
         $this->assertEquals(new Reference('cache.security.discovery'), $arguments[0]);
+        $this->assertSame([['method' => 'reset', 'on_invalid' => 'ignore']], $container->getDefinition('security.access_token_handler.firewall1')->getTag('kernel.reset'));
     }
 
     public function testOAuth2TokenHandlerConfigurationWithASignedResponseDisabled()

@@ -353,12 +353,12 @@ class FlattenException
         return $this;
     }
 
-    private function flattenArgs(array $args, int $level = 0, int &$count = 0): array
+    private function flattenArgs(array $args, int $level = 0, int &$count = 0): array|string
     {
         $result = [];
         foreach ($args as $key => $value) {
             if (++$count > 1e4) {
-                return ['array', '*SKIPPED over 10000 entries*'];
+                return 0 === $level ? [['array', '*SKIPPED over 10000 entries*']] : '*SKIPPED over 10000 entries*';
             }
             if ($value instanceof \__PHP_Incomplete_Class) {
                 $result[$key] = ['incomplete-object', $this->getClassNameFromIncomplete($value)];

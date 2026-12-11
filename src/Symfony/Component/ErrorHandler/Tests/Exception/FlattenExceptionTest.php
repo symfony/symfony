@@ -282,4 +282,19 @@ class FlattenExceptionTest extends TestCase
         $this->assertSame($exception->getTraceAsString(), $flattened->getTraceAsString());
         $this->assertSame($exception->__toString(), $flattened->getAsString());
     }
+
+    public function testFlattenArgsOverLimit()
+    {
+        $big = range(1, 10005);
+
+        $flattened = (new FlattenException())->setTrace([
+            ['args' => [$big]],
+            ['args' => [$big, 'second']],
+        ], __FILE__, __LINE__);
+
+        $trace = $flattened->getTrace();
+
+        $this->assertSame([['array', '*SKIPPED over 10000 entries*']], $trace[1]['args']);
+        $this->assertSame([['array', '*SKIPPED over 10000 entries*']], $trace[2]['args']);
+    }
 }

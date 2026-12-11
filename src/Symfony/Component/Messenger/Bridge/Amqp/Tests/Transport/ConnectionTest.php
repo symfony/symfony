@@ -118,6 +118,137 @@ class ConnectionTest extends TestCase
         );
     }
 
+    public function testItGetsMultipleHostsFromTheDsn()
+    {
+        $this->assertEquals(
+            new Connection([
+                'host' => [
+                    ['host' => 'node1', 'port' => 1234],
+                    ['host' => 'node2', 'port' => 5673],
+                    ['host' => 'node3', 'port' => 1234],
+                ],
+                'port' => 1234,
+                'vhost' => '/',
+            ], [
+                'name' => self::DEFAULT_EXCHANGE_NAME,
+            ], [
+                self::DEFAULT_EXCHANGE_NAME => [],
+            ]),
+            Connection::fromDsn('amqp://node1:1234?host[node2:5673]&host[node3]')
+        );
+
+        $this->assertEquals(
+            new Connection([
+                'host' => [
+                    ['host' => 'node1', 'port' => 5671],
+                    ['host' => 'node2', 'port' => 5671],
+                ],
+                'port' => 5671,
+                'vhost' => '/',
+                'cacert' => '/etc/ssl/certs',
+            ], [
+                'name' => self::DEFAULT_EXCHANGE_NAME,
+            ], [
+                self::DEFAULT_EXCHANGE_NAME => [],
+            ]),
+            Connection::fromDsn('amqps://node1?host[node2]&cacert=/etc/ssl/certs')
+        );
+    }
+
+    public function testFromDsnWithNonArrayHostQueryParameterDoesNotLeakCredentials()
+    {
+        try {
+            Connection::fromDsn('amqp://user:s3cr3t@localhost?host=foo');
+            $this->fail('An exception should have been thrown.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('Invalid AMQP DSN: query parameter "host" must be an array.', $e->getMessage());
+            $this->assertStringNotContainsString('s3cr3t', $e->getMessage());
+        }
+    }
+
+    #[TestWith(['host[node2]=1', 'Invalid AMQP DSN: query parameter "host[node2]" does not take a value.'])]
+    #[TestWith(['host[node2][verify]=true', 'Invalid AMQP DSN: query parameter "host[node2]" does not take a value.'])]
+    #[TestWith(['host[]=node2', 'Invalid AMQP DSN: query parameter "host" must list hosts as keys, like "host[hostname:port]".'])]
+    #[TestWith(['host[node2:]', 'Invalid AMQP DSN: the port of query parameter "host[node2:]" must be an integer between 1 and 65535.'])]
+    #[TestWith(['host[node2:abc]', 'Invalid AMQP DSN: the port of query parameter "host[node2:abc]" must be an integer between 1 and 65535.'])]
+    #[TestWith(['host[node2:65536]', 'Invalid AMQP DSN: the port of query parameter "host[node2:65536]" must be an integer between 1 and 65535.'])]
+    public function testItRejectsInvalidHostQueryParameters(string $query, string $message)
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        Connection::fromDsn('amqp://node1?'.$query);
+    }
+
+    public function testItConnectsToTheNextHostWhenAHostIsUnreachable()
+    {
+        $factory = new class($amqpConnection = $this->createStub(\AMQPConnection::class), $this->createStub(\AMQPChannel::class), $this->createStub(\AMQPQueue::class), $this->createStub(\AMQPExchange::class)) extends TestAmqpFactory {
+            public array $hosts = [];
+
+            public function createConnection(array $credentials): \AMQPConnection
+            {
+                $this->hosts[] = $credentials['host'].':'.$credentials['port'];
+
+                return parent::createConnection($credentials);
+            }
+        };
+
+        $amqpConnection->method('connect')->willReturnOnConsecutiveCalls($this->throwException(new \AMQPConnectionException('Oups.')), null);
+
+        Connection::fromDsn('amqp://node1?host[node2:5673]', [], $factory)->channel();
+
+        $this->assertSame(['node1:5672', 'node2:5673'], $factory->hosts);
+    }
+
+    public function testThePublishConnectionOfAConsumingConnectionConnectsToTheNextHostWhenAHostIsUnreachable()
+    {
+        $amqpConnection = $this->createStub(\AMQPConnection::class);
+        $amqpChannel = $this->createStub(\AMQPChannel::class);
+        $amqpChannel->method('isConnected')->willReturn(true);
+        $amqpQueue = $this->createStub(\AMQPQueue::class);
+        $amqpQueue->method('getName')->willReturn('messages');
+        $amqpExchange = $this->createMock(\AMQPExchange::class);
+        $amqpExchange->expects($this->once())->method('publish')->with('body');
+
+        $factory = new class($amqpConnection, $amqpChannel, $amqpQueue, $amqpExchange) extends TestAmqpFactory {
+            public array $hosts = [];
+
+            public function createConnection(array $credentials): \AMQPConnection
+            {
+                $this->hosts[] = $credentials['host'];
+
+                return parent::createConnection($credentials);
+            }
+        };
+
+        $amqpConnection->method('connect')->willReturnOnConsecutiveCalls(null, $this->throwException(new \AMQPConnectionException('Oups.')), null);
+
+        $connection = Connection::fromDsn('amqp://node1?host[node2]&prefetch_count=3&confirm_timeout=0.5', [], $factory);
+        $connection->consume(['messages'], 1);
+        $connection->publish('body');
+
+        $this->assertSame(['node1', 'node1', 'node2'], $factory->hosts);
+    }
+
+    public function testItThrowsWhenNoHostIsReachable()
+    {
+        $this->expectException(\AMQPException::class);
+        $this->expectExceptionMessage('Could not connect to the AMQP server. Please verify the provided DSN.');
+        $factory = new TestAmqpFactory(
+            $amqpConnection = $this->createStub(\AMQPConnection::class),
+            $this->createStub(\AMQPChannel::class),
+            $this->createStub(\AMQPQueue::class),
+            $this->createStub(\AMQPExchange::class)
+        );
+
+        $amqpConnection->method('connect')->willThrowException(
+            new \AMQPConnectionException('Oups.')
+        );
+
+        $connection = Connection::fromDsn('amqp://node1?host[node2]', [], $factory);
+        $connection->channel();
+    }
+
     public function testOverrideOptionsViaQueryParameters()
     {
         $this->assertEquals(

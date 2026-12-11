@@ -104,6 +104,19 @@ class PropertyAccessor implements PropertyAccessorInterface
 
         $propertyPath = $this->getPropertyPath($propertyPath);
 
+        if (\is_array($objectOrArray) && PropertyPath::class === $propertyPath::class && 1 === $propertyPath->getLength() && $propertyPath->isIndex(0)) {
+            $index = $propertyPath->getElement(0);
+            if (!$this->wildcardReads || '*' !== $index) {
+                if ($this->wildcardReads) {
+                    $index = $this->unescapeWildcard($index);
+                }
+
+                if (isset($objectOrArray[$index])) {
+                    return $objectOrArray[$index];
+                }
+            }
+        }
+
         $propertyValues = $this->readPropertiesUntil([self::VALUE => $objectOrArray], $propertyPath, $propertyPath->getLength(), $this->ignoreInvalidIndices, true);
 
         return $propertyValues[\count($propertyValues) - 1][self::VALUE];

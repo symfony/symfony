@@ -11,17 +11,28 @@
 
 namespace Symfony\Component\Messenger\Tests\Middleware;
 
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\PersistingStoreInterface;
 use Symfony\Component\Lock\Store\FlockStore;
+use Symfony\Component\Lock\Store\InMemoryStore;
 use Symfony\Component\Lock\Store\SemaphoreStore;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\TransportException;
+use Symfony\Component\Messenger\Handler\HandlersLocator;
+use Symfony\Component\Messenger\MessageBus;
 use Symfony\Component\Messenger\Middleware\DeduplicateMiddleware;
+use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
+use Symfony\Component\Messenger\Middleware\SendMessageMiddleware;
 use Symfony\Component\Messenger\Stamp\DeduplicateStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
+use Symfony\Component\Messenger\Stamp\RedispatchStamp;
+use Symfony\Component\Messenger\Stamp\TrustStamp;
 use Symfony\Component\Messenger\Test\Middleware\MiddlewareTestCase;
 use Symfony\Component\Messenger\Tests\Fixtures\DummyMessage;
+use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
+use Symfony\Component\Messenger\Transport\Sender\SendersLocator;
 
 final class DeduplicateMiddlewareTest extends MiddlewareTestCase
 {
@@ -133,5 +144,69 @@ final class DeduplicateMiddlewareTest extends MiddlewareTestCase
         } catch (\Throwable $e) {
             $this->assertSame($exception, $e);
         }
+    }
+
+    #[DataProvider('provideOnlyDeduplicateInQueue')]
+    public function testTrustedRedispatchIsDeduplicated(bool $onlyDeduplicateInQueue)
+    {
+        $transport = new InMemoryTransport();
+        $bus = new MessageBus([
+            new DeduplicateMiddleware(new LockFactory(new InMemoryStore())),
+            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['async']], new ServiceLocator(['async' => static fn () => $transport]))),
+            new HandleMessageMiddleware(new HandlersLocator([]), true),
+        ]);
+
+        $bus->dispatch(new DummyMessage('Hello'), [new DeduplicateStamp('id', 300.0, $onlyDeduplicateInQueue)]);
+        $bus->dispatch($this->createRedispatchedEnvelope($onlyDeduplicateInQueue));
+        $this->assertCount(1, $transport->getSent());
+
+        $bus->dispatch($transport->getSent()[0]->with(new ReceivedStamp('async')));
+        $bus->dispatch($this->createRedispatchedEnvelope($onlyDeduplicateInQueue));
+        $bus->dispatch($this->createRedispatchedEnvelope($onlyDeduplicateInQueue));
+        $this->assertCount(2, $transport->getSent());
+    }
+
+    public static function provideOnlyDeduplicateInQueue(): iterable
+    {
+        yield [false];
+        yield [true];
+    }
+
+    public function testTrustedRedispatchHandledInProcessReleasesTheLockOnceHandled()
+    {
+        $lockFactory = new LockFactory(new InMemoryStore());
+        $lockedWhileHandled = null;
+        $bus = new MessageBus([
+            new DeduplicateMiddleware($lockFactory),
+            new SendMessageMiddleware(new SendersLocator([], new ServiceLocator([]))),
+            new HandleMessageMiddleware(new HandlersLocator([DummyMessage::class => [static function () use ($lockFactory, &$lockedWhileHandled) {
+                $lockedWhileHandled = !$lockFactory->createLock('id')->acquire();
+            }]])),
+        ]);
+
+        $bus->dispatch($this->createRedispatchedEnvelope());
+
+        $this->assertTrue($lockedWhileHandled);
+        $this->assertTrue($lockFactory->createLock('id')->acquire());
+    }
+
+    #[DataProvider('provideUntrustedStamps')]
+    public function testUntrustedRedispatchIsHandledAsReceived(TrustStamp ...$trustStamps)
+    {
+        $decorator = new DeduplicateMiddleware(new LockFactory(new InMemoryStore()));
+        $decorator->handle(new Envelope(new DummyMessage('Hello'), [new DeduplicateStamp('id')]), $this->getStackMock(true));
+
+        $decorator->handle(new Envelope(new DummyMessage('Hello'), [new DeduplicateStamp('id'), new ReceivedStamp('transport'), new RedispatchStamp(), ...$trustStamps]), $this->getStackMock(true));
+    }
+
+    public static function provideUntrustedStamps(): iterable
+    {
+        yield 'no TrustStamp' => [];
+        yield 'TrustStamp read from a message' => [unserialize(serialize(TrustStamp::trusted()))];
+    }
+
+    private function createRedispatchedEnvelope(bool $onlyDeduplicateInQueue = false): Envelope
+    {
+        return new Envelope(new DummyMessage('Hello'), [new DeduplicateStamp('id', 300.0, $onlyDeduplicateInQueue), new ReceivedStamp('scheduler_default'), TrustStamp::trusted(), new RedispatchStamp()]);
     }
 }

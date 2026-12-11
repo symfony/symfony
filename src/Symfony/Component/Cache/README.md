@@ -14,19 +14,6 @@ and implementations for [symfony/cache-contracts](https://github.com/symfony/cac
 process that reads the same cache. Pass `false` as the first argument to
 `DefaultMarshaller` to keep native PHP serialization.
 
-`CacheBundle` configures `cache.default_marshaller` to use HMAC signing when phpser is installed
-and `kernel.secret` is defined. The signing key is derived from that secret.
-
-You can pass a key of at least 32 bytes to enable phpser's HMAC signing. The key is
-ignored when phpser is not loaded:
-
-```php
-$marshaller = new DefaultMarshaller(null, false, $signingKey);
-```
-
-The marshaller verifies the signature before decoding values. Existing unsigned
-entries and entries signed with another key become cache misses.
-
 Sponsor
 -------
 

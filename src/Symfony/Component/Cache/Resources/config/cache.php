@@ -268,13 +268,7 @@ return static function (ContainerConfigurator $container) {
             ->args([
                 null, // use phpser when available
                 '%kernel.debug%',
-                // removed when "kernel.secret" is not defined, called only when phpser is loaded
-                service_closure('.cache.default_marshaller.signing_key'),
             ])
-
-        ->set('.cache.default_marshaller.signing_key', 'string')
-            ->factory('hash_hkdf')
-            ->args(['sha256', param('kernel.secret'), 32, 'symfony.cache'])
 
         ->set('cache.early_expiration_handler', EarlyExpirationHandler::class)
             ->args([

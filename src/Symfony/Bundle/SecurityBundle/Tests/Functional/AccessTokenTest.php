@@ -706,6 +706,20 @@ class AccessTokenTest extends AbstractWebTestCase
         $this->assertSame(['message' => 'Welcome @dunglas!'], json_decode($response->getContent(), true));
     }
 
+    #[TestWith(['config_oidc_discovery_decorated.yml'])]
+    #[TestWith(['config_oidc_user_info_discovery_decorated.yml'])]
+    public function testOidcDiscoveryHandlerDecoratedWithoutResetSurvivesServicesReset(string $config)
+    {
+        $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => $config]);
+        $client->disableReboot();
+
+        $client->request('GET', '/foo', [], [], ['HTTP_AUTHORIZATION' => 'Bearer INVALID_ACCESS_TOKEN']);
+        $this->assertSame(401, $client->getResponse()->getStatusCode());
+
+        $client->request('GET', '/foo', [], [], ['HTTP_AUTHORIZATION' => 'Bearer INVALID_ACCESS_TOKEN']);
+        $this->assertSame(401, $client->getResponse()->getStatusCode());
+    }
+
     public function testOAuth2IntrospectionSuccess()
     {
         $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_oauth2.yml']);

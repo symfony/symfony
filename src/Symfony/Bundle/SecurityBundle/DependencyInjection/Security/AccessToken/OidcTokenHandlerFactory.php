@@ -99,7 +99,7 @@ class OidcTokenHandlerFactory implements TokenHandlerFactoryInterface
                 $config['discovery']['enforce_key_usage_verification'],
             ]);
 
-            $tokenHandlerDefinition->addTag('kernel.reset', ['method' => 'reset']);
+            $tokenHandlerDefinition->addTag('kernel.reset', ['method' => 'reset', 'on_invalid' => 'ignore']);
 
             return;
         }

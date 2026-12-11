@@ -1,6 +1,13 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `RateLimiterBuilderInterface` and its autowiring alias
+ * Deprecate the `RateLimiterBuilder` autowiring alias, use `RateLimiterBuilderInterface` instead
+ * Add `RateLimiterDataCollector` to integrate with the web profiler
+
 8.2
 ---
 

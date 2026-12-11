@@ -1083,6 +1083,45 @@ class PropertyAccessorTest extends TestCase
         $this->assertEquals(['aeroplane'], $object->getAircraft());
     }
 
+    public function testCollectionWritePreservesStrictMembership()
+    {
+        $item = (object) ['id' => 1];
+        $object = new class($item) {
+            public array $items;
+            public array $calls = [];
+
+            public function __construct(object $item)
+            {
+                $this->items = [$item];
+            }
+
+            public function addItem(mixed $item): void
+            {
+                $this->calls[] = 'add';
+                $this->items[] = $item;
+            }
+
+            public function removeItem(mixed $item): void
+            {
+                $this->calls[] = 'remove';
+                array_shift($this->items);
+            }
+        };
+
+        $this->propertyAccessor->setValue($object, 'items', [$item]);
+        $this->assertSame([], $object->calls);
+
+        $replacement = clone $item;
+        $this->propertyAccessor->setValue($object, 'items', [$replacement]);
+        $this->assertSame(['remove', 'add'], $object->calls);
+        $this->assertSame([$replacement], $object->items);
+
+        $object->items = [\NAN];
+        $object->calls = [];
+        $this->propertyAccessor->setValue($object, 'items', $object->items);
+        $this->assertSame(['remove', 'add'], $object->calls);
+    }
+
     public function testAdderWithoutRemover()
     {
         $object = new TestAdderRemoverInvalidMethods();

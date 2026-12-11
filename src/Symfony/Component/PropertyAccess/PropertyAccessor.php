@@ -672,6 +672,12 @@ class PropertyAccessor implements PropertyAccessorInterface
         if ($previousValue instanceof \Traversable) {
             $previousValue = iterator_to_array($previousValue);
         }
+        if (\is_array($collection) && \is_array($previousValue) && \count($collection) === \count($previousValue)
+            && array_all($collection, static fn (mixed $item): bool => \is_object($item)) && $previousValue === $collection
+        ) {
+            return;
+        }
+
         if ($previousValue && \is_array($previousValue)) {
             if (\is_object($collection)) {
                 $collection = iterator_to_array($collection);

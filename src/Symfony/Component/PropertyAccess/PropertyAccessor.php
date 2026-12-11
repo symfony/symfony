@@ -383,9 +383,26 @@ class PropertyAccessor implements PropertyAccessorInterface
         }
 
         $values = [];
+        $property = $index = null;
+        $nullSafe = false;
+
+        if ($nextIndex + 1 === $lastIndex) {
+            $element = $propertyPath->getElement($nextIndex);
+
+            if (!$propertyPath->isIndex($nextIndex)) {
+                $property = $element;
+                $nullSafe = $propertyPath->isNullSafe($nextIndex);
+            } elseif ('*' !== $element) {
+                $index = $this->unescapeWildcard($element);
+            }
+        }
 
         foreach ($zval[self::VALUE] as $value) {
-            if ($nextIndex < $lastIndex) {
+            if (null !== $index && \is_array($value) && isset($value[$index])) {
+                $value = $value[$index];
+            } elseif (null !== $property && \is_object($value)) {
+                $value = $this->readProperty($value, $property, $this->ignoreInvalidProperty, $nullSafe, false, true);
+            } elseif ($nextIndex < $lastIndex) {
                 $branch = $this->readPropertiesUntil([self::VALUE => $value], $propertyPath, $lastIndex, $ignoreInvalidIndices, true, $nextIndex);
                 $value = $branch[\count($branch) - 1][self::VALUE];
             }

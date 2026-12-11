@@ -149,6 +149,39 @@ class InputFileValueResolverTest extends TestCase
         $this->assertNull($results[0]);
     }
 
+    public function testResolvesFileNamedZero()
+    {
+        file_put_contents($this->tempDir.'/0', 'test content');
+
+        $resolver = new InputFileValueResolver();
+        $input = new ArrayInput(['file' => '0', '--other' => '0'], new InputDefinition([
+            new InputArgument('file'),
+            new InputOption('other', null, InputOption::VALUE_REQUIRED),
+        ]));
+
+        $command = new class {
+            public function __invoke(#[Argument] ?InputFile $file, #[Option] ?InputFile $other = null)
+            {
+            }
+        };
+        $parameters = (new \ReflectionMethod($command, '__invoke'))->getParameters();
+
+        $cwd = getcwd();
+        chdir($this->tempDir);
+
+        try {
+            foreach ($parameters as $parameter) {
+                $results = $resolver->resolve($parameter->name, $input, new ReflectionMember($parameter));
+
+                $this->assertCount(1, $results);
+                $this->assertInstanceOf(InputFile::class, $results[0]);
+                $this->assertSame('test content', $results[0]->getContents());
+            }
+        } finally {
+            chdir($cwd);
+        }
+    }
+
     public function testWithOption()
     {
         $path = $this->tempDir.'/test.txt';

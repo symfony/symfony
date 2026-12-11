@@ -43,7 +43,7 @@ final class InputFileValueResolver implements ValueResolverInterface
 
     private function resolveValue(mixed $value, ReflectionMember $member): iterable
     {
-        if (!$value) {
+        if (null === $value || '' === $value) {
             if ($member->isNullable()) {
                 return [null];
             }

@@ -106,8 +106,18 @@ class EnvVarProcessor implements EnvVarProcessorInterface, ResetInterface
                 throw new RuntimeException(\sprintf('"%s" is not a "%s".', $backedEnumClassName, \BackedEnum::class));
             }
 
-            if (\is_string($backedEnumValue) && !is_numeric($backedEnumValue) && 'int' === (new \ReflectionEnum($backedEnumClassName))->getBackingType()->getName()) {
-                throw new RuntimeException(\sprintf('Enum value "%s" is not backed by "%s".', $backedEnumValue, $backedEnumClassName));
+            if (\is_string($backedEnumValue) && 'int' === (new \ReflectionEnum($backedEnumClassName))->getBackingType()->getName()) {
+                $number = is_numeric($backedEnumValue) ? $backedEnumValue + 0 : null;
+
+                if (\is_float($number) && \PHP_INT_MIN <= $number && $number < \PHP_INT_MAX && floor($number) === $number) {
+                    $number = (int) $number;
+                }
+
+                if (!\is_int($number)) {
+                    throw new RuntimeException(\sprintf('Enum value "%s" is not backed by "%s".', $backedEnumValue, $backedEnumClassName));
+                }
+
+                return $backedEnumClassName::tryFrom($number) ?? throw new RuntimeException(\sprintf('Enum value "%s" is not backed by "%s".', $backedEnumValue, $backedEnumClassName));
             }
 
             return $backedEnumClassName::tryFrom($backedEnumValue) ?? throw new RuntimeException(\sprintf('Enum value "%s" is not backed by "%s".', $backedEnumValue, $backedEnumClassName));

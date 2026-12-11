@@ -638,21 +638,45 @@ class EnvVarProcessorTest extends TestCase
         $processor->getEnv('enum', StringBackedEnum::class.':foo', static fn () => 'bogus');
     }
 
-    public function testGetEnvEnumInvalidIntegerBackedValue()
+    #[DataProvider('provideInvalidIntBackedEnumValues')]
+    public function testGetEnvEnumInvalidIntegerBackedValue(string $value)
     {
         $processor = new EnvVarProcessor(new Container());
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Enum value "bogus" is not backed by "'.IntBackedEnum::class.'".');
+        $this->expectExceptionMessage(\sprintf('Enum value "%s" is not backed by "%s".', $value, IntBackedEnum::class));
 
-        $processor->getEnv('enum', IntBackedEnum::class.':foo', static fn () => 'bogus');
+        $processor->getEnv('enum', IntBackedEnum::class.':foo', static fn () => $value);
     }
 
-    public function testGetEnvEnumNumericString()
+    public static function provideInvalidIntBackedEnumValues(): iterable
+    {
+        yield 'non-numeric' => ['bogus'];
+        yield 'empty' => [''];
+        yield 'float with fraction' => ['9.5'];
+        yield 'scientific notation with fraction' => ['95e-1'];
+        yield 'positive overflow' => ['999999999999999999999999999999'];
+        yield 'negative overflow' => ['-999999999999999999999999999999'];
+        yield 'int overflow' => ['9223372036854775808'];
+        yield 'scientific notation overflow' => ['1e20'];
+        yield 'unbacked int' => [(string) \PHP_INT_MAX];
+        yield 'unbacked signed int' => ['+8'];
+    }
+
+    #[TestWith(['9'])]
+    #[TestWith(['+9'])]
+    #[TestWith(['009'])]
+    #[TestWith(['9.0'])]
+    #[TestWith(['9e0'])]
+    #[TestWith(['90e-1'])]
+    #[TestWith([' 9'])]
+    #[TestWith(['9 '])]
+    #[TestWith(["9\n"])]
+    public function testGetEnvEnumNumericString(string $value)
     {
         $processor = new EnvVarProcessor(new Container());
 
-        $this->assertSame(IntBackedEnum::Nine, $processor->getEnv('enum', IntBackedEnum::class.':foo', static fn () => '9'));
+        $this->assertSame(IntBackedEnum::Nine, $processor->getEnv('enum', IntBackedEnum::class.':foo', static fn () => $value));
     }
 
     #[DataProvider('validNullables')]

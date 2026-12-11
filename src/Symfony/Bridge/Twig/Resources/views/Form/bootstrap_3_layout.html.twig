@@ -214,3 +214,33 @@
         </span>
     {%- endif -%}
 {%- endblock form_help %}
+
+{# Flow #}
+
+{% block navigator_flow_widget -%}
+    {%- set attr = attr|merge({class: (attr.class|default('') ~ ' btn-toolbar')|trim}) -%}
+    {{- parent() -}}
+{%- endblock navigator_flow_widget %}
+
+{% block next_flow_widget -%}
+    {{- form_widget(form, {attr: attr|merge({class: attr.class|default('btn-primary')})}) -}}
+{%- endblock next_flow_widget %}
+
+{% block finish_flow_widget -%}
+    {{- form_widget(form, {attr: attr|merge({class: attr.class|default('btn-primary')})}) -}}
+{%- endblock finish_flow_widget %}
+
+{% block reset_flow_widget -%}
+    {{- form_widget(form, {attr: attr|merge({class: attr.class|default('btn-link')})}) -}}
+{%- endblock reset_flow_widget %}
+
+{% block form_flow_stepper -%}
+    {%- set stepper_attr = stepper_attr|default({})|merge({class: (stepper_attr.class|default('') ~ ' nav nav-pills')|trim}) -%}
+    {{- parent() -}}
+{%- endblock form_flow_stepper %}
+
+{% block form_flow_stepper_item -%}
+    <li{% if step_is_current %} class="active" aria-current="step"{% elseif not step_is_completed %} class="disabled"{% endif %}>{#--#}
+        <a>{{- block('form_flow_stepper_label') -}}</a>{#--#}
+    </li>
+{%- endblock form_flow_stepper_item %}

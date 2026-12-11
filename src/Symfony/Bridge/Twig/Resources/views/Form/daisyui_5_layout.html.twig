@@ -113,3 +113,27 @@
 
     {{- parent() -}}
 {%- endblock form_widget_simple %}
+
+{%- block navigator_flow_widget -%}
+    {%- set attr = attr|merge({class: attr.class|default('flex gap-2')}) -%}
+    {{- parent() -}}
+{%- endblock navigator_flow_widget -%}
+
+{%- block previous_flow_widget -%}
+    {{- form_widget(form, {attr: attr|merge({class: attr.class|default('btn-neutral')})}) -}}
+{%- endblock previous_flow_widget -%}
+
+{%- block reset_flow_widget -%}
+    {{- form_widget(form, {attr: attr|merge({class: attr.class|default('btn-ghost')})}) -}}
+{%- endblock reset_flow_widget -%}
+
+{%- block form_flow_stepper -%}
+    {%- set stepper_attr = stepper_attr|default({})|merge({class: stepper_attr.class|default('steps mb-6')}) -%}
+    {{- parent() -}}
+{%- endblock form_flow_stepper -%}
+
+{%- block form_flow_stepper_item -%}
+    <li class="step{% if step_is_current or step_is_completed %} step-primary{% endif %}"{% if step_is_current %} aria-current="step"{% endif %}>
+        {{- block('form_flow_stepper_label') -}}
+    </li>
+{%- endblock form_flow_stepper_item -%}

@@ -31,7 +31,7 @@ class ServerDumpCommandTest extends TestCase
     {
         yield 'option --format' => [
             ['--format', ''],
-            ['cli', 'html'],
+            ['cli', 'html', 'tui'],
         ];
     }
 

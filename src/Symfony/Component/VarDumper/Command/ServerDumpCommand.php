@@ -24,6 +24,7 @@ use Symfony\Component\VarDumper\Cloner\Data;
 use Symfony\Component\VarDumper\Command\Descriptor\CliDescriptor;
 use Symfony\Component\VarDumper\Command\Descriptor\DumpDescriptorInterface;
 use Symfony\Component\VarDumper\Command\Descriptor\HtmlDescriptor;
+use Symfony\Component\VarDumper\Command\Descriptor\TuiDescriptor;
 use Symfony\Component\VarDumper\Dumper\CliDumper;
 use Symfony\Component\VarDumper\Dumper\HtmlDumper;
 use Symfony\Component\VarDumper\Server\DumpServer;
@@ -48,6 +49,7 @@ class ServerDumpCommand extends Command
         $this->descriptors = $descriptors + [
             'cli' => new CliDescriptor(new CliDumper()),
             'html' => new HtmlDescriptor(new HtmlDumper()),
+            'tui' => new TuiDescriptor(),
         ];
 
         parent::__construct();
@@ -68,6 +70,10 @@ class ServerDumpCommand extends Command
 
                   <info>%command.invocation% --format="html" > dump.html</info>
 
+                Install <info>symfony/tui:^8.1.9</info> to browse dumps interactively in a terminal:
+
+                  <info>%command.invocation% --format=tui</info>
+
                 EOF
             )
         ;
@@ -80,6 +86,10 @@ class ServerDumpCommand extends Command
 
         if (!$descriptor = $this->descriptors[$format] ?? null) {
             throw new InvalidArgumentException(\sprintf('Unsupported format "%s".', $format));
+        }
+
+        if ($descriptor instanceof TuiDescriptor) {
+            return $descriptor->run($this->server->getHost(), $io);
         }
 
         $errorIo = $io->getErrorStyle();

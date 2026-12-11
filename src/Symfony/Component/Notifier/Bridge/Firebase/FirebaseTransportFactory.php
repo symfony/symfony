@@ -43,8 +43,13 @@ final class FirebaseTransportFactory extends AbstractTransportFactory
                 ->setHost($host)
                 ->setPort($port)
                 ->setSsl($this->getSsl($dsn));
-        } catch (MissingRequiredOptionException) {
-            trigger_deprecation('symfony/firebase-notifier', '8.2', 'Using Firebase Notifier without project_id, private_key_id and private_key options is deprecated. Update your Firebase DSN.');
+        } catch (MissingRequiredOptionException $e) {
+            // a service account DSN has no password, only the legacy server key DSN has one
+            if (null === $dsn->getPassword()) {
+                throw $e;
+            }
+
+            trigger_deprecation('symfony/firebase-notifier', '8.2', 'Using the "firebase://USERNAME:PASSWORD@default" DSN is deprecated, it cannot send messages since Google shut down the legacy Firebase Cloud Messaging API. Use "firebase://CLIENT_EMAIL@default?project_id=...&private_key_id=...&private_key=..." instead.');
 
             return (new FirebaseTransport('', '', '', '', '', $this->client, $this->dispatcher))
                 ->setHost($host)

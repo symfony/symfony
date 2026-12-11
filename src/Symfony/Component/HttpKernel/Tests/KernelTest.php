@@ -219,9 +219,11 @@ class KernelTest extends TestCase
         };
         $cachePath = self::getVarDir().'/cache/custom/Symfony_Component_HttpKernel_Tests_CustomProjectDirKernelCustomDebugContainer.php';
         $rebuildConcurrentlyOneSecondLater = static function () use ($createKernel, $cachePath) {
+            // the meta file is backdated by the duration of the build, start from the stale timestamp to always end up with a different one
+            $staleMetaMtime = filemtime($cachePath.'.meta');
             $createKernel('concurrent')->boot();
             touch($cachePath, filemtime($cachePath) + 1);
-            touch($cachePath.'.meta', filemtime($cachePath.'.meta') + 1);
+            touch($cachePath.'.meta', $staleMetaMtime + 1);
         };
 
         try {

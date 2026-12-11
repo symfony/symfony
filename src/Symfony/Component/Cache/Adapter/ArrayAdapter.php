@@ -35,6 +35,7 @@ class ArrayAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
     private array $values = [];
     private array $tags = [];
     private array $expiries = [];
+    private float $nextExpiry = \INF;
     private array $subPools = [];
     private array $explicitExpiries = [];
 
@@ -196,14 +197,24 @@ class ArrayAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
         if ($this->maxItems) {
             unset($this->values[$key], $this->tags[$key]);
 
-            // Iterate items and vacuum expired ones while we are at it
-            foreach ($this->values as $k => $v) {
-                if ($this->expiries[$k] > $now && \count($this->values) < $this->maxItems) {
-                    break;
+            // Access order and expiry order can differ. Only scan a full pool when an item could have expired.
+            if ($this->nextExpiry <= $now && \count($this->values) >= $this->maxItems) {
+                $this->nextExpiry = \INF;
+                foreach ($this->expiries as $k => $expiresAt) {
+                    if ($expiresAt <= $now) {
+                        unset($this->values[$k], $this->tags[$k], $this->expiries[$k], $this->explicitExpiries[$k]);
+                    } else {
+                        $this->nextExpiry = min($this->nextExpiry, $expiresAt);
+                    }
                 }
+            }
 
+            if (\count($this->values) >= $this->maxItems) {
+                $k = array_key_first($this->values);
                 unset($this->values[$k], $this->tags[$k], $this->expiries[$k], $this->explicitExpiries[$k]);
             }
+
+            $this->nextExpiry = min($this->nextExpiry, $expiry ?? \INF);
         }
 
         $this->values[$key] = $value;
@@ -260,6 +271,7 @@ class ArrayAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
             }
         }
 
+        $this->nextExpiry = \INF;
         $this->values = $this->tags = $this->expiries = $this->explicitExpiries = [];
 
         return true;

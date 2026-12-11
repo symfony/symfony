@@ -49,6 +49,24 @@ class PropertyAccessorWildcardTest extends TestCase
             ->getPropertyAccessor();
     }
 
+    public function testWildcardReadsOneNullSafePropertyFromArrayElements()
+    {
+        $line = new class {
+            public int $calls = 0;
+
+            public function getSku(): string
+            {
+                ++$this->calls;
+
+                return 'SKU';
+            }
+        };
+        $order = (object) ['lines' => [$line, new \stdClass(), []]];
+
+        $this->assertSame(['SKU', null, null], $this->accessor->getValue($order, 'lines[*].sku?'));
+        $this->assertSame(1, $line->calls);
+    }
+
     public function testWildcardsAreDisabledByDefault()
     {
         $accessor = PropertyAccess::createPropertyAccessor();
@@ -162,6 +180,19 @@ class PropertyAccessorWildcardTest extends TestCase
         $this->expectException(UnexpectedTypeException::class);
 
         $this->accessor->getValue(self::PEOPLE, '[*][name][first]');
+    }
+
+    public function testWildcardReadsOneIndexFromArrayElements()
+    {
+        $data = ['lines' => [
+            'second' => ['sku' => 'B', '*' => 'literal B'],
+            'first' => ['sku' => 'A', '*' => 'literal A'],
+            'third' => ['*' => 'literal C'],
+        ]];
+
+        $this->assertSame(['B', 'A', null], $this->accessor->getValue($data, '[lines][*][sku?]'));
+        $this->assertSame(['literal B', 'literal A', 'literal C'], $this->accessor->getValue($data, '[lines][*][\*]'));
+        $this->assertSame([['B', 'literal B'], ['A', 'literal A'], ['literal C']], $this->accessor->getValue($data, '[lines][*][*]'));
     }
 
     public function testGetValueOfAnEscapedWildcard()

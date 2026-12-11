@@ -58,11 +58,13 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromContr
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromInvokableController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromOnClassController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromUtf8Controller;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithConstrainedHostPlaceholderInPathController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithDuplicateNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithFallbackPathController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithFirewallController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithHostController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithHostDefaultController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithHostPlaceholderInPathController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithInlineDefaultController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithLocalePlaceholderController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithLocalizedRouteNameController;
@@ -782,6 +784,16 @@ class AttributeClassLoaderTest extends TestCase
         yield 'with a route placeholder in the host of its route' => [
             RedirectFromWithRoutePlaceholderInHostController::class,
             'The #[RedirectFrom] attribute on "'.RedirectFromWithRoutePlaceholderInHostController::class.'::action()" cannot redirect to a route whose host "{route}.shop.test" contains a "{route}" placeholder.',
+        ];
+
+        yield 'with a placeholder of the host of its route' => [
+            RedirectFromWithHostPlaceholderInPathController::class,
+            'The path "/t/{tenant}/dashboard" of the #[RedirectFrom] attribute on "'.RedirectFromWithHostPlaceholderInPathController::class.'::dashboard()" must not contain the "{tenant}" placeholder of the host "{tenant}.example.com" of its route.',
+        ];
+
+        yield 'with a constrained placeholder of the host of its route' => [
+            RedirectFromWithConstrainedHostPlaceholderInPathController::class,
+            'The path "/t/{tenant<[a-z]+>}/dashboard" of the #[RedirectFrom] attribute on "'.RedirectFromWithConstrainedHostPlaceholderInPathController::class.'::dashboard()" must not contain the "{tenant}" placeholder of the host "{tenant}.example.com" of its route.',
         ];
 
         yield 'with a name used by another route' => [

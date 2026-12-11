@@ -466,6 +466,11 @@ abstract class AttributeClassLoader implements LoaderInterface
             ]) + array_intersect_key($targetRoute->getDefaults(), ['_firewall' => true, '_stateless' => true]);
 
             $route = (clone $targetRoute)->setDefaults($defaults)->addRequirements($requirements)->setOption('redirect_from', true)->setPath($redirect->path);
+
+            if ($variables = array_intersect(self::getVariables($route->getPath()), self::getVariables($route->getHost()))) {
+                throw new InvalidArgumentException(\sprintf('The path "%s" of the #[RedirectFrom] attribute on "%s" must not contain the "{%s}" placeholder of the host "%s" of its route.', $redirect->path, $context, current($variables), $route->getHost()));
+            }
+
             $route->setDefaults(array_diff_key($route->getDefaults(), ['_route_mapping' => true]) + self::filterVariables($variableDefaults, $route));
 
             $redirectRoutes[] = [$name, $route, $context, $priority];
@@ -474,8 +479,16 @@ abstract class AttributeClassLoader implements LoaderInterface
 
     private static function filterVariables(array $parameters, Route $route): array
     {
-        preg_match_all('#\{!?([\w\x80-\xFF]+)\}#', $route->getHost().$route->getPath(), $matches);
+        return array_intersect_key($parameters, array_flip(self::getVariables($route->getHost().$route->getPath())));
+    }
 
-        return array_intersect_key($parameters, array_flip($matches[1]));
+    /**
+     * @return list<string>
+     */
+    private static function getVariables(string $pattern): array
+    {
+        preg_match_all('#\{!?([\w\x80-\xFF]+)\}#', $pattern, $matches);
+
+        return $matches[1];
     }
 }

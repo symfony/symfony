@@ -4,6 +4,7 @@ CHANGELOG
 8.3
 ---
 
+ * Add `FormTypeGuesserInterface::guessMinLength()` and infer `minlength` from `Length` constraints for text inputs
  * Allow closures in the options of the `#[AsFormType]` and `#[FormField]` attributes
  * Add `type_extensions` to the data returned by `FormDataExtractor::extractConfiguration()`
 

@@ -74,6 +74,13 @@ class ValidatorTypeGuesser implements FormTypeGuesserInterface
         return $this->guess($class, $property, $this->guessRequiredForConstraint(...), false);
     }
 
+    public function guessMinLength(string $class, string $property): ?ValueGuess
+    {
+        $guess = $this->guess($class, $property, $this->guessMinLengthForConstraint(...));
+
+        return $guess instanceof ValueGuess ? $guess : null;
+    }
+
     public function guessMaxLength(string $class, string $property): ?ValueGuess
     {
         return $this->guess($class, $property, $this->guessMaxLengthForConstraint(...));
@@ -192,6 +199,18 @@ class ValidatorTypeGuesser implements FormTypeGuesserInterface
             IsTrue::class => new ValueGuess(true, Guess::HIGH_CONFIDENCE),
             default => null,
         };
+    }
+
+    /**
+     * Guesses a field's minimum length based on the given constraint.
+     */
+    public function guessMinLengthForConstraint(Constraint $constraint): ?ValueGuess
+    {
+        if ($constraint instanceof Length && null !== $constraint->min && Length::COUNT_BYTES !== $constraint->countUnit && 0 === strcasecmp('UTF-8', $constraint->charset)) {
+            return new ValueGuess($constraint->min, Guess::HIGH_CONFIDENCE);
+        }
+
+        return null;
     }
 
     /**

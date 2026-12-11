@@ -259,6 +259,8 @@ class RegisterCallableVotersPassTest extends TestCase
     {
         yield 'an intersection' => ['intersection', 'Cannot deduce the subjects voted on by "%s::intersection()" from the type of its parameter "$subject"'];
         yield 'iterable' => ['iterable', 'Cannot deduce the subjects voted on by "%s::iterable()" from the type of its parameter "$subject"'];
+        yield 'a class that does not exist' => ['missingClass', 'The type "Symfony\Bundle\SecurityBundle\Tests\DependencyInjection\Compiler\Post" of the parameter "$post" of the voter "%s::missingClass()" is not a class or an interface: check its spelling and its "use" statement.'];
+        yield 'a class that does not exist in a union' => ['missingClassInUnion', 'The type "Symfony\Bundle\SecurityBundle\Tests\DependencyInjection\Compiler\Comment" of the parameter "$subject" of the voter "%s::missingClassInUnion()" is not a class or an interface'];
         yield 'two subjects' => ['twoSubjects', 'Cannot tell which of the parameters "$post" and "$comment" of the voter "%s::twoSubjects()" is the subject'];
         yield 'a return type that is not a vote' => ['returnsString', 'The voter "%s::returnsString()" must return a boolean, null or one of the "Symfony\\Component\\Security\\Core\\Authorization\\Voter\\VoterInterface::ACCESS_*" constants, "string" declared.'];
         yield 'a void return type' => ['returnsVoid', 'The voter "%s::returnsVoid()" must return a boolean, null or one of the "Symfony\\Component\\Security\\Core\\Authorization\\Voter\\VoterInterface::ACCESS_*" constants, "void" declared.'];
@@ -405,6 +407,16 @@ class RegisterCallableVotersPassTest_Rules
     }
 
     public function null(null $subject): bool
+    {
+        return true;
+    }
+
+    public function missingClass(Post $post): bool
+    {
+        return true;
+    }
+
+    public function missingClassInUnion(RegisterCallableVotersPassTest_Post|Comment $subject): bool
     {
         return true;
     }

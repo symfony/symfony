@@ -211,11 +211,15 @@ final class RegisterCallableVotersPass implements CompilerPassInterface
             }
 
             // self and parent are relative to the declaring class, and reflection does not resolve them in every case, like in trait methods
-            $types[] = match ($namedType->getName()) {
+            $types[] = $typeName = match ($namedType->getName()) {
                 'self' => $method->getDeclaringClass()->name,
                 'parent' => $method->getDeclaringClass()->getParentClass()->name,
                 default => $namedType->getName(),
             };
+
+            if (!$namedType->isBuiltin() && !class_exists($typeName) && !interface_exists($typeName)) {
+                throw new InvalidArgumentException(\sprintf('The type "%s" of the parameter "$%s" of the voter "%s::%s()" is not a class or an interface: check its spelling and its "use" statement.', $typeName, $subject->name, $method->class, $method->name));
+            }
 
             if ($namedType->allowsNull() && 'null' !== $namedType->getName()) {
                 $types[] = 'null';

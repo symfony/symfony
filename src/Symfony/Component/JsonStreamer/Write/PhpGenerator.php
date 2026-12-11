@@ -185,6 +185,10 @@ final class PhpGenerator
         $isCheckedList = $context['is_checked_list'] ?? false;
         unset($context['union_of_collections'], $context['is_checked_list']);
 
+        if ($dataModelNode instanceof ScalarNode && $dataModelNode->getType()->isIdentifiedBy(TypeIdentifier::INT)) {
+            return $this->append("(\\is_int(\$intValue = $accessor) ? (string) \$intValue : ".$this->encode('$intValue', $context).')', $context);
+        }
+
         if ($this->canBeEncodedWithJsonEncode($dataModelNode)) {
             return $this->appendEncoded($castToObject ? "\\array_is_list(\$dict = $accessor) ? (object) \$dict : \$dict" : $accessor, $context, $this->shouldForceObject($dataModelNode), !$this->isPlainScalar($dataModelNode));
         }

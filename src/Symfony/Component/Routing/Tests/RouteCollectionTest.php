@@ -451,4 +451,22 @@ class RouteCollectionTest extends TestCase
         $this->assertSame('legacy_home', $collection->get('legacy_home_redirect')->getDefault('route'));
         $this->assertSame('home', $collection->get('legacy_old_home')->getDefault('route'));
     }
+
+    public function testAddNamePrefixIgnoresARedirectFromOptionWithoutRoute()
+    {
+        $collection = new RouteCollection();
+        $collection->add('product', new Route('/product/{id}', [], [], ['redirect_from' => ['/item/{id}']]));
+        $collection->addNamePrefix('shop_');
+
+        $this->assertNull($collection->get('shop_product')->getDefault('route'));
+    }
+
+    public function testAddNamePrefixDoesNotPrefixExternalRedirectFromTargets()
+    {
+        $collection = new RouteCollection();
+        $collection->add('home_redirect', new Route('/legacy-home', ['_controller' => RedirectController::class.'::redirectAction', 'route' => 'home'], [], ['redirect_from' => true]));
+        $collection->addNamePrefix('shop_');
+
+        $this->assertSame('home', $collection->get('shop_home_redirect')->getDefault('route'));
+    }
 }

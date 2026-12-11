@@ -247,6 +247,20 @@ class UrlMatcherTest extends TestCase
         $this->getUrlMatcher($collection)->match('/index');
     }
 
+    public function testLocalizedRouteWithImportantLocaleOnlyMatchesItsLocale()
+    {
+        $collection = new RouteCollection();
+        $collection->add('admin.en', new Route('/{!_locale}/admin', ['_locale' => 'en', '_canonical_route' => 'admin'], ['_locale' => 'en']));
+        $collection->add('admin.fr', new Route('/{!_locale}/administration', ['_locale' => 'fr', '_canonical_route' => 'admin'], ['_locale' => 'fr']));
+
+        $matcher = $this->getUrlMatcher($collection);
+        $this->assertEquals(['_route' => 'admin', '_locale' => 'en'], $matcher->match('/en/admin'));
+        $this->assertEquals(['_route' => 'admin', '_locale' => 'fr'], $matcher->match('/fr/administration'));
+
+        $this->expectException(ResourceNotFoundException::class);
+        $matcher->match('/zz/admin');
+    }
+
     public function testTrailingEncodedNewlineIsNotOverlooked()
     {
         $this->expectException(ResourceNotFoundException::class);

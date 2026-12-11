@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Make `DoctrineReceiver` and `DoctrineTransport` implement `ReleasableReceiverInterface`
+
 8.2
 ---
 

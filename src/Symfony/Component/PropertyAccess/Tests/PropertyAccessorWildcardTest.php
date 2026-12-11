@@ -49,6 +49,24 @@ class PropertyAccessorWildcardTest extends TestCase
             ->getPropertyAccessor();
     }
 
+    public function testWildcardReadsOneNullSafePropertyFromArrayElements()
+    {
+        $line = new class {
+            public int $calls = 0;
+
+            public function getSku(): string
+            {
+                ++$this->calls;
+
+                return 'SKU';
+            }
+        };
+        $order = (object) ['lines' => [$line, new \stdClass(), []]];
+
+        $this->assertSame(['SKU', null, null], $this->accessor->getValue($order, 'lines[*].sku?'));
+        $this->assertSame(1, $line->calls);
+    }
+
     public function testWildcardsAreDisabledByDefault()
     {
         $accessor = PropertyAccess::createPropertyAccessor();

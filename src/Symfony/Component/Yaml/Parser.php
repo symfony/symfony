@@ -479,7 +479,9 @@ class Parser
                 }
 
                 try {
-                    return Inline::parse($this->lexInlineQuotedString(), $flags, $this->refs, $this->state);
+                    $value = Inline::parse($this->lexInlineQuotedString(), $flags, $this->refs, $this->state);
+
+                    return null !== $tag ? new TaggedValue($tag, $value) : $value;
                 } catch (ParseException $e) {
                     $e->setParsedLine($this->getRealCurrentLineNb() + 1);
                     $e->setSnippet($this->currentLine);
@@ -500,7 +502,7 @@ class Parser
                         }
                     }
 
-                    return $parsedMapping;
+                    return null !== $tag ? new TaggedValue($tag, $parsedMapping) : $parsedMapping;
                 } catch (ParseException $e) {
                     $e->setParsedLine($this->getRealCurrentLineNb() + 1);
                     $e->setSnippet($this->currentLine);
@@ -521,7 +523,7 @@ class Parser
                         }
                     }
 
-                    return $parsedSequence;
+                    return null !== $tag ? new TaggedValue($tag, $parsedSequence) : $parsedSequence;
                 } catch (ParseException $e) {
                     $e->setParsedLine($this->getRealCurrentLineNb() + 1);
                     $e->setSnippet($this->currentLine);

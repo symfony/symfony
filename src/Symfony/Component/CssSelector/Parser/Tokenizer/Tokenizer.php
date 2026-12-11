@@ -55,13 +55,14 @@ class Tokenizer
     {
         $stream = new TokenStream();
 
-        while (!$reader->isEOF()) {
-            $first = $reader->getSubstring(1);
+        while ('' !== $first = $reader->getSubstring(1)) {
             $handled = match ($first) {
                 ' ', "\t", "\r", "\n", "\f" => $this->handlers[0]->handle($reader, $stream),
                 '#' => $this->handlers[2]->handle($reader, $stream),
                 "'", '"' => $this->handlers[3]->handle($reader, $stream),
                 '/' => $this->handlers[5]->handle($reader, $stream),
+                // an identifier cannot start with these, only a number can
+                '.', '+' => $this->handlers[4]->handle($reader, $stream),
                 '[', ']', '(', ')', ':', ',', '>', '~', '*', '=', '^', '$', '|' => false,
                 default => $this->handlers[1]->handle($reader, $stream) || $this->handlers[4]->handle($reader, $stream),
             };

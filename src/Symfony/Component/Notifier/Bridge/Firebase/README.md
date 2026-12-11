@@ -100,7 +100,7 @@ use Symfony\Component\Notifier\Bridge\Firebase\FirebaseOptions;
 $chatMessage = new ChatMessage('Hello, you should contribute to Symfony.');
 
 // Specify options for Firebase
-$firebaseOptions = (new FirebaseOptions('/topics/news'))
+$firebaseOptions = (new FirebaseOptions('news'))
     ->title('New message!')
     ->body('This will overwrite the subject from ChatMessage object.')
     ->image('https://path-to-your-image.png')
@@ -112,7 +112,7 @@ $firebaseOptions = (new FirebaseOptions('/topics/news'))
     ;
 
 // Add the custom options to the chat message and send the message
-$chatMessage->options($androidOptions);
+$chatMessage->options($firebaseOptions);
 
 $chatter->send($chatMessage);
 ```
@@ -129,7 +129,7 @@ use Symfony\Component\Notifier\Bridge\Firebase\FirebaseOptions;
 use Symfony\Component\Notifier\Bridge\Firebase\TargetType;
 
 // Use a topic as a target
-$topicOptions = new FirebaseOptions('/topics/news', targetType: TargetType::Topic);
+$topicOptions = new FirebaseOptions('news', targetType: TargetType::Topic);
 
 // Use a token as a target
 $tokenOptions = new FirebaseOptions('dU5e3nFJf9bE:APA91bH3Kd/exampleToken', targetType: TargetType::Token);

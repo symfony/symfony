@@ -132,6 +132,31 @@ class ParserTest extends TestCase
         $this->assertSameData($expected, $data);
     }
 
+    #[DataProvider('provideTaggedValueTopLevelOnNextLine')]
+    public function testTaggedValueTopLevelOnNextLine(string $yml, mixed $value)
+    {
+        $data = $this->parser->parse($yml, Yaml::PARSE_CUSTOM_TAGS);
+
+        $this->assertSameData(new TaggedValue('tag', $value), $data);
+    }
+
+    public static function provideTaggedValueTopLevelOnNextLine(): iterable
+    {
+        yield 'empty mapping' => ["!tag\n{  }", []];
+        yield 'empty sequence' => ["!tag\n[]", []];
+        yield 'inline mapping' => ["!tag\n{ a: 1 }", ['a' => 1]];
+        yield 'inline sequence' => ["!tag\n[1, 2]", [1, 2]];
+        yield 'double-quoted string' => ["!tag\n\"a\"", 'a'];
+        yield 'single-quoted string' => ["!tag\n'a'", 'a'];
+    }
+
+    public function testTaggedValueNestedOnNextLine()
+    {
+        $data = $this->parser->parse("a:\n  !tag\n  [1]", Yaml::PARSE_CUSTOM_TAGS);
+
+        $this->assertSameData(['a' => new TaggedValue('tag', [1])], $data);
+    }
+
     public function testTaggedValueWithoutValue()
     {
         $this->assertSameData(['foo' => new TaggedValue('custom', ''), 'bar' => 1], $this->parser->parse("foo: !custom\nbar: 1", Yaml::PARSE_CUSTOM_TAGS));

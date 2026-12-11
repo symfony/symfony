@@ -245,6 +245,11 @@ class EnvVarProcessorTest extends TestCase
             ['1', 1],
             ['1.1', 1],
             ['1e1', 10],
+            ['1.0', 1],
+            [' 1', 1],
+            ["1\n", 1],
+            [(string) \PHP_INT_MAX, \PHP_INT_MAX],
+            [(string) \PHP_INT_MIN, \PHP_INT_MIN],
         ];
     }
 
@@ -269,6 +274,9 @@ class EnvVarProcessorTest extends TestCase
             ['foo'],
             ['true'],
             ['null'],
+            ['9223372036854775808'],
+            ['1e20'],
+            ['-1e20'],
         ];
     }
 

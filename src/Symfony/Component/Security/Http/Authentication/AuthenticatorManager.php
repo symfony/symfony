@@ -20,6 +20,7 @@ use Symfony\Component\Security\Core\AuthenticationEvents;
 use Symfony\Component\Security\Core\Event\AuthenticationSuccessEvent;
 use Symfony\Component\Security\Core\Exception\AccountStatusException;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
+use Symfony\Component\Security\Core\Exception\AuthenticationServiceException;
 use Symfony\Component\Security\Core\Exception\BadCredentialsException;
 use Symfony\Component\Security\Core\Exception\CustomUserMessageAccountStatusException;
 use Symfony\Component\Security\Core\Exception\UserNotFoundException;
@@ -208,6 +209,12 @@ class AuthenticatorManager implements AuthenticatorManagerInterface, UserAuthent
             }
 
             return null;
+        } catch (\Throwable $e) {
+            // something else than an authentication failure (a failed LDAP bind, a timeout of a remote identity provider, a bug...):
+            // report the attempt to the listeners of LoginFailureEvent, but do not turn the error into a failure response
+            $this->eventDispatcher->dispatch(new LoginFailureEvent(new AuthenticationServiceException($e->getMessage(), 0, $e), $authenticator, $request, null, $this->firewallName, $passport));
+
+            throw $e;
         }
 
         // success! (sets the token on the token storage, etc)

@@ -21,7 +21,9 @@ belongs to a maintainer; never act without explicit confirmation.
 **Maintained branches:**
 ```bash
 curl -s https://symfony.com/releases.json
-# maintained_versions, e.g. ["6.4","7.4","8.0","8.1","8.2"]; LOWEST = first entry.
+# maintained_versions, e.g. ["7.4","8.1","8.2","8.3"]; LOWEST = first entry.
+# security_maintained_versions (e.g. ["5.4","6.4"]) take security fixes only, never
+# a bug fix: a bug that reaches them still targets LOWEST.
 # DEV (new-feature target) = first entry AFTER latest_stable_version, not the last
 # entry: when X.4 and Y.0 are developed in parallel both are dev, and features go to
 # the lower one (they merge up).
@@ -73,7 +75,13 @@ If the diff grows the surface → treat as **feature** (target `DEV`, never reta
 Two false positives to discount: code merely *moved* also shows as `+` lines, and
 adding to an `@internal`/`@experimental` class is not a BC extension.
 Exception: implementing a marker interface (e.g. `ResetInterface`) to fix a state
-leak is still a bug fix; weigh intent in those cases.
+leak is still a bug fix; judge the intent in those cases.
+
+Two more shapes are not bug fixes, whatever the table says:
+- A diff that only touches tests, even a flaky-test fix. The PR keeps its base, the
+  `Bug` label goes, and the `Bug fix?` row becomes `no`.
+- A diff that only changes doc comment types. It targets `DEV`, because a more precise
+  type changes what static analysis reports in apps.
 
 **1c. Read linked issues:**
 ```bash
@@ -115,9 +123,12 @@ confidence (high/medium/low), deciding evidence, whether the fix needs adaptatio
 - Fixing lower would change frozen/contractual behaviour (flag for maintainer).
 
 **Retarget DOWN to branch `T` if all hold:**
-1. It is a **bug fix** (fixes wrong behaviour, doesn't add capability).
+1. It is a **bug fix** (fixes wrong behaviour, doesn't add capability). Behaviour that
+   contradicts the specification the code implements is a bug, even when apps rely on it.
 2. `T` is the **oldest maintained branch where the bug exists**, bounded by the
-   regression floor and never below `LOWEST`.
+   regression floor and never below `LOWEST`. When `LOWEST` is close to the end of its
+   bug-fix maintenance, only bugs that common apps hit go there. An edge case, such as
+   malformed input or a rare option combination, goes to the next branch. Ask when unsure.
 3. The fix **applies on `T`** (directly or with a documented adaptation).
 
 **Raise the base (rare):** the PR targets a branch where the code doesn't exist yet,
@@ -150,26 +161,37 @@ Routing (each is outward, so **wait for confirmation** before doing anything):
   adaptation; or the PR is already approved (a force-push dismisses reviews).
 - Rebase+push when commits cherry-pick cleanly onto the target.
 
+Leave a PR younger than about 15 minutes alone. Authors often fix the base themselves
+after the first carsonbot comment. Maintainers cannot push to a fork owned by an
+organization, even when the API reports `maintainerCanModify: true`.
+
 **Rebase mechanics:**
 ```bash
-# Cherry-pick PR commits onto a fresh branch off the target (do NOT rebase the whole branch)
-git fetch <fork-url> <headRef>; OLD=$(git rev-parse FETCH_HEAD)
-git checkout -B retarget-<N> $REMOTE/<target>
+# Read the live state right before acting
+gh pr view <N> --repo symfony/symfony --json baseRefName,headRefName,headRefOid,body
+
+# Cherry-pick PR commits onto the target in a detached worktree (do NOT rebase the whole branch)
+git fetch <fork-url> <headRef>; OLD=$(git rev-parse FETCH_HEAD)   # must equal headRefOid
+git worktree add --detach ../symfony-retarget-<N> $REMOTE/<target>
+cd ../symfony-retarget-<N>
 git cherry-pick <oid>...
 
 # Run tests before pushing
 ./phpunit src/Symfony/Component/<Name>
 
-# Push with lease, then change base
+# Change the base first, together with the `| Branch? |` row of the body, in one call:
+# carsonbot comments when they disagree, and CI reads the base at push time
+gh pr edit <N> --repo symfony/symfony --base <target> --milestone <target> --body-file <edited body>
+
+# Then push, with the lease on the head you reviewed
 git push <fork-url> HEAD:<headRef> --force-with-lease=<headRef>:$OLD
-gh pr edit <N> --repo <repo> --base <target> --milestone <target>
 
 # Clean up
-git checkout <dev-branch> && git branch -D retarget-<N>
+cd - && git worktree remove ../symfony-retarget-<N>
 ```
 
-After retargeting, also update the body's `| Branch? |` value and remove any
-labels that contradict the new disposition (e.g. `Feature` on a confirmed bug fix).
+Also remove any labels that contradict the new disposition (e.g. `Feature` on a
+confirmed bug fix).
 
 ---
 
@@ -177,8 +199,11 @@ labels that contradict the new disposition (e.g. `Feature` on a confirmed bug fi
 
 | PR shape | Recommendation | Deciding factor |
 |---|---|---|
-| Bug on 8.1; issue reproduced on 6.4; method present & broken on 6.4 | **Retarget to 6.4** | bug reaches the floor |
-| Bug on 8.2; offending line introduced in a commit first shipped in 8.0 | **Retarget to 8.0** | regression floor is 8.0 |
+| Bug on 8.2; issue reproduced on 7.4; method present & broken on 7.4 | **Retarget to 7.4** | bug reaches the floor |
+| Bug on 8.3; offending line introduced in a commit first shipped in 8.1 | **Retarget to 8.1** | regression floor is 8.1 |
+| Bug on 7.4 that also exists on 6.4, a security-only branch | **Keep on 7.4** | security-only branches take no bug fixes |
+| Only `Tests/` files change, even to fix a flaky test | **Keep, drop the `Bug` label** | not a bug fix |
+| Doc comment types only, opened on 7.4 | **Raise to DEV** | types change static analysis results |
 | Bug on 8.1 in a component that didn't exist before 8.1 | **Keep on 8.1** | code absent on lower branches |
 | `New feature? yes` opened on 8.1 | **Raise to DEV** | features target the dev branch |
 | Maintainer commented "please rebase on 7.4" | **Retarget to 7.4 (high)** | explicit instruction overrides inference |

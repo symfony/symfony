@@ -15,7 +15,7 @@ return static function (mixed $data, \Psr\Container\ContainerInterface $transfor
         if ($property1 instanceof \DateTimeImmutable) {
             $buffer .= \json_encode($transformers->get('DateTimeInterface')->transform($property1, $options), \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 511);
         } elseif (\is_int($property1)) {
-            $buffer .= \json_encode($property1, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 511);
+            $buffer .= (\is_int($intValue = $property1) ? (string) $intValue : \json_encode($intValue, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 511));
         } else {
             throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value.', \get_debug_type($property1)));
         }

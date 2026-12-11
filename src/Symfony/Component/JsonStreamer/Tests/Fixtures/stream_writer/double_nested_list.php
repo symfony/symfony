@@ -14,7 +14,7 @@ return static function (mixed $data, \Psr\Container\ContainerInterface $transfor
                 $buffer .= "{$prefix3}{\"dummies\":[";
                 $prefix5 = '';
                 foreach ($value2->dummies as $value3) {
-                    $buffer .= "{$prefix5}{\"id\":".\json_encode($value3->id, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 506).",\"name\":".\json_encode($value3->name, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 506)."}";
+                    $buffer .= "{$prefix5}{\"id\":".(\is_int($intValue = $value3->id) ? (string) $intValue : \json_encode($intValue, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 506)).",\"name\":".\json_encode($value3->name, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 506)."}";
                     $prefix5 = ',';
                     if (\strlen($buffer) >= 8192) {
                         yield $buffer;

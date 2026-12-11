@@ -200,6 +200,20 @@ class DateTimeNormalizerTest extends TestCase
         ];
 
         yield [
+            new \DateTimeImmutable('@-0.123456'),
+            'U.u',
+            'float',
+            -0.123456,
+        ];
+
+        yield [
+            new \DateTimeImmutable('@-0.250'),
+            'U.v',
+            'float',
+            -0.25,
+        ];
+
+        yield [
             \DateTimeImmutable::createFromFormat('U.v', '1703071202.388'),
             'U.v',
             'float',
@@ -243,6 +257,16 @@ class DateTimeNormalizerTest extends TestCase
         $this->assertEquals(new DateTimeChild('2016/01/01', new \DateTimeZone('UTC')), $this->normalizer->denormalize('  2016-01-01T00:00:00+00:00  ', DateTimeChild::class));
         $this->assertEquals(new \DateTimeImmutable('2023-05-06T17:35:34.000000+0000', new \DateTimeZone('UTC')), $this->normalizer->denormalize(1683394534, \DateTimeImmutable::class, null, [DateTimeNormalizer::FORMAT_KEY => 'U']));
         $this->assertEquals(new \DateTimeImmutable('2023-05-06T17:35:34.123400+0000', new \DateTimeZone('UTC')), $this->normalizer->denormalize(1683394534.1234, \DateTimeImmutable::class, null, [DateTimeNormalizer::FORMAT_KEY => 'U.u']));
+    }
+
+    public function testDenormalizeNegativeFractionalTimestamps()
+    {
+        $context = [DateTimeNormalizer::FORMAT_KEY => 'U.u'];
+
+        $this->assertEquals(new \DateTimeImmutable('@-0.25'), $this->normalizer->denormalize(-0.25, \DateTimeImmutable::class, null, $context));
+        $this->assertEquals(new \DateTime('@-1.1'), $this->normalizer->denormalize(-1.1, \DateTime::class, null, $context));
+        $this->assertEquals(new \DateTimeImmutable('@-2'), $this->normalizer->denormalize(-2.0, \DateTimeImmutable::class, null, $context));
+        $this->assertEquals(new \DateTimeImmutable('@-0.9'), $this->normalizer->denormalize('-1.100000', \DateTimeImmutable::class, null, $context));
     }
 
     public function testDenormalizeUsingTimezonePassedInConstructor()

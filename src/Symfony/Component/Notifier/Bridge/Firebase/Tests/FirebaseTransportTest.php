@@ -16,6 +16,8 @@ use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\Firebase\FirebaseOptions;
 use Symfony\Component\Notifier\Bridge\Firebase\FirebaseTransport;
+use Symfony\Component\Notifier\Bridge\Firebase\TargetType;
+use Symfony\Component\Notifier\Exception\InvalidArgumentException;
 use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
@@ -51,6 +53,47 @@ final class FirebaseTransportTest extends TransportTestCase
     {
         yield [new SmsMessage('0611223344', 'Hello!')];
         yield [new DummyMessage()];
+    }
+
+    #[DataProvider('targetTypeProvider')]
+    public function testSendUsesTargetTypeAsMessageKey(TargetType $targetType, string $target)
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options) use ($targetType, $target): ResponseInterface {
+            $this->assertSame('POST', $method);
+            $this->assertSame('https://fcm.googleapis.com/v1/projects/test_project_id/messages:send', $url);
+
+            $message = json_decode($options['body'], true, flags: \JSON_THROW_ON_ERROR)['message'];
+
+            $this->assertSame($target, $message[$targetType->value]);
+            foreach (TargetType::cases() as $otherTargetType) {
+                if ($otherTargetType !== $targetType) {
+                    $this->assertArrayNotHasKey($otherTargetType->value, $message);
+                }
+            }
+            $this->assertSame('Hello!', $message['notification']['body']);
+
+            return new MockResponse(json_encode(['name' => 'projects/test_project_id/messages/0:1500415314455276%31bd1c9631bd1c96']), ['response_headers' => ['content-type' => ['application/json']], 'http_code' => 200]);
+        });
+
+        $sentMessage = self::createTransport($client)->send(new ChatMessage('Hello!', new FirebaseOptions($target, [], [], $targetType)));
+
+        $this->assertSame('projects/test_project_id/messages/0:1500415314455276%31bd1c9631bd1c96', $sentMessage->getMessageId());
+    }
+
+    public static function targetTypeProvider(): iterable
+    {
+        yield 'topic' => [TargetType::Topic, 'news'];
+        yield 'token' => [TargetType::Token, 'registration-token'];
+        yield 'fid' => [TargetType::Fid, 'installation-id'];
+        yield 'condition' => [TargetType::Condition, "'news' in topics"];
+    }
+
+    public function testSendWithoutTargetThrows()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('requires the "token", "fid", "topic" or "condition" option to be set');
+
+        self::createTransport()->send(new ChatMessage('Hello!'));
     }
 
     #[DataProvider('sendWithErrorThrowsExceptionProvider')]

@@ -260,11 +260,16 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
             if (is_iterable($value)) {
                 $this->flatten($value, $result, $keySeparator, $parentKey.$key.$keySeparator, $escapeFormulas);
             } else {
+                $column = $parentKey.$key;
+                if (\array_key_exists($column, $result)) {
+                    throw new NotEncodableValueException(\sprintf('Multiple values map to the CSV column "%s".', $column));
+                }
+
                 if ($escapeFormulas && \in_array(substr((string) $value, 0, 1), self::FORMULAS_START_CHARACTERS, true)) {
-                    $result[$parentKey.$key] = "'".$value;
+                    $result[$column] = "'".$value;
                 } else {
                     // Ensures an actual value is used when dealing with true and false
-                    $result[$parentKey.$key] = false === $value ? 0 : (true === $value ? 1 : $value);
+                    $result[$column] = false === $value ? 0 : (true === $value ? 1 : $value);
                 }
             }
         }

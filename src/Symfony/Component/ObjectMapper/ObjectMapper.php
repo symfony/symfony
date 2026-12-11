@@ -263,7 +263,11 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 }
 
                 $writable = $writeDirectly && $propertyMetadata['targetWritable'];
-                $implicitValues[$propertyName] = [$this->getSourceValue($source, $mappedTarget, $this->getRawValue($source, $propertyName, $propertyMetadata['sourceDeclared'], $propertyMetadata['readability']), $objectMap, $propertyMetadata['sameNameMapping'], $propertyMetadata['targetPropertyClass'], $declaredTarget, $propertyName, $ctorArguments, $writable), $writable, $propertyMetadata['targetSetter']];
+                $value = $this->getRawValue($source, $propertyName, $propertyMetadata['sourceDeclared'], $propertyMetadata['readability']);
+                if (\is_object($value) || $propertyMetadata['sameNameMapping']?->transform) {
+                    $value = $this->getSourceValue($source, $mappedTarget, $value, $objectMap, $propertyMetadata['sameNameMapping'], $propertyMetadata['targetPropertyClass'], $declaredTarget, $propertyName, $ctorArguments, $writable);
+                }
+                $implicitValues[$propertyName] = [$value, $writable, $propertyMetadata['targetSetter']];
 
                 continue;
             }

@@ -2054,6 +2054,25 @@ final class ObjectMapperTest extends TestCase
         $mapper->map(new SelfTypedPropertyChildSource('child', new SelfTypedPropertyRelatedSource('related')), SelfTypedPropertyParentlessTarget::class);
     }
 
+    public function testImplicitCopyPreservesNonObjectValues()
+    {
+        $source = new class {
+            public bool $enabled = false;
+            public ?string $label = null;
+            public array $tags = ['priority' => 0];
+        };
+        $target = new class {
+            public bool $enabled = true;
+            public ?string $label = 'default';
+            public array $tags = [];
+        };
+
+        $this->assertSame($target, new ObjectMapper()->map($source, $target));
+        $this->assertFalse($target->enabled);
+        $this->assertNull($target->label);
+        $this->assertSame(['priority' => 0], $target->tags);
+    }
+
     public function testExplicitMappingTakesPriorityOverImplicitSameNameProperty()
     {
         $mapper = new ObjectMapper();

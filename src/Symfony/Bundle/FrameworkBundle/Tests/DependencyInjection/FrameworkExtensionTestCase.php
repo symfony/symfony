@@ -20,6 +20,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LogLevel;
 use Symfony\Bundle\FrameworkBundle\DependencyInjection\Compiler\DefaultMessageBusPass;
+use Symfony\Bundle\FrameworkBundle\DependencyInjection\Compiler\RemoveUnusedSessionMarshallingHandlerPass;
 use Symfony\Bundle\FrameworkBundle\DependencyInjection\Compiler\ReportMissingDependenciesPass;
 use Symfony\Bundle\FrameworkBundle\DependencyInjection\FrameworkExtension;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
@@ -48,7 +49,9 @@ use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\Compiler\AddBehaviorDescribingTagsPass;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
+use Symfony\Component\DependencyInjection\Compiler\DecoratorServicePass;
 use Symfony\Component\DependencyInjection\Compiler\MergeExtensionConfigurationPass;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\Compiler\RemoveMissingDependenciesPass as ContainerRemoveMissingDependenciesPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -78,6 +81,7 @@ use Symfony\Component\HttpClient\RetryableHttpClient;
 use Symfony\Component\HttpClient\ThrottlingHttpClient;
 use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Session\Storage\Handler\SigningSessionHandler;
 use Symfony\Component\HttpKernel\Attribute\Lock;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\LockValueResolver;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver\RateLimitValueResolver;
@@ -959,6 +963,82 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $expected = ['session_factory', 'logger', 'session_collector', 'request_stack'];
         $this->assertEquals($expected, array_keys($container->getDefinition('session_listener')->getArgument(0)->getValues()));
         $this->assertFalse($container->getDefinition('session.storage.factory.native')->getArgument(3));
+    }
+
+    public function testSessionIsNotSignedByDefault()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('framework', ['session' => true]);
+        });
+
+        $this->assertFalse($container->hasDefinition('session.signing_handler'));
+        $this->assertFalse($container->hasDefinition('.session.signing_keys'));
+    }
+
+    public function testSessionSigningSecret()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('framework', [
+                'session' => ['handler_id' => null, 'signing_secret' => ['new', 'old']],
+            ]);
+        });
+
+        $definition = $container->getDefinition('session.signing_handler');
+        $this->assertSame(SigningSessionHandler::class, $definition->getClass());
+        $this->assertSame(['session.handler', null, -1], $definition->getDecoratedService());
+        $this->assertEquals([new Reference('session.signing_handler.inner'), new ServiceClosureArgument(new Reference('.session.signing_keys'))], $definition->getArguments());
+
+        $keys = $container->getDefinition('.session.signing_keys');
+        $this->assertSame([FrameworkBundle::class, 'deriveSessionSigningKeys'], $keys->getFactory());
+        $this->assertSame(['new', 'old'], $keys->getArguments());
+    }
+
+    public function testSessionSigningSecretResolvesEnvVarsAtRuntime()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('framework', [
+                'session' => ['signing_secret' => '%env(SESSION_SIGNING_SECRET)%'],
+            ]);
+        }, ['env(SESSION_SIGNING_SECRET)' => 's3cr3t']);
+
+        $arguments = $container->getDefinition('.session.signing_keys')->getArguments();
+        $this->assertNotSame(['s3cr3t'], $arguments);
+        $this->assertSame(['s3cr3t'], $container->resolveEnvPlaceholders($arguments, true));
+    }
+
+    public function testSessionSigningHandlerDecoratesTheMarshallingHandler()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->loadFromExtension('framework', [
+                'session' => ['handler_id' => null, 'signing_secret' => 's3cr3t'],
+            ]);
+            $container->register('session.encrypting_marshaller', \stdClass::class)
+                ->setDecoratedService('session.marshaller');
+        }, [], false);
+        $container->addCompilerPass(new RemoveUnusedSessionMarshallingHandlerPass());
+        $container->addCompilerPass(new DecoratorServicePass(), PassConfig::TYPE_OPTIMIZE);
+        $container->compile();
+
+        $this->assertSame('session.signing_handler', (string) $container->getAlias('session.handler'));
+        $this->assertSame('session.marshalling_handler', (string) $container->getAlias('session.signing_handler.inner'));
+        $this->assertSame('session.handler.native', (string) $container->getAlias('session.marshalling_handler.inner'));
+    }
+
+    public function testSessionSigningKeysAreDerivedFromTheSecrets()
+    {
+        $this->assertSame([
+            hash_hkdf('sha256', 'new', 32, 'symfony.session'),
+            hash_hkdf('sha256', 'old', 32, 'symfony.session'),
+        ], FrameworkBundle::deriveSessionSigningKeys('new', 'old'));
+        $this->assertSame([hash_hkdf('sha256', 'new', 32, 'symfony.session'), null], FrameworkBundle::deriveSessionSigningKeys('new', null));
+    }
+
+    public function testSessionSigningSecretCannotResolveToAnEmptyString()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The "framework.session.signing_secret" option must not resolve to an empty string.');
+
+        FrameworkBundle::deriveSessionSigningKeys('new', '');
     }
 
     public function testSessionStorageFactoryFollowsTestByDefault()

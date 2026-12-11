@@ -196,6 +196,44 @@ class ConfigurationTest extends TestCase
         $this->assertSame(['new', 'old'], $config['uri_signer']['secret']);
     }
 
+    public function testSessionSigningSecretAcceptsASingleSecret()
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [[
+            'session' => ['signing_secret' => 's3cr3t'],
+        ]]);
+
+        $this->assertSame(['s3cr3t'], $config['session']['signing_secret']);
+    }
+
+    public function testSessionSigningSecretIsOverriddenAcrossFiles()
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [
+            ['session' => ['signing_secret' => 'old']],
+            ['session' => ['signing_secret' => ['new', 'old']]],
+        ]);
+
+        $this->assertSame(['new', 'old'], $config['session']['signing_secret']);
+    }
+
+    public function testSessionSigningSecretAcceptsNull()
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [[
+            'session' => ['signing_secret' => ['s3cr3t', null]],
+        ]]);
+
+        $this->assertSame(['s3cr3t', null], $config['session']['signing_secret']);
+    }
+
+    public function testSessionSigningSecretCannotBeEmpty()
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Signing secrets cannot be empty strings, use null to accept unsigned data');
+
+        (new Processor())->processConfiguration(new Configuration(), [[
+            'session' => ['signing_secret' => ''],
+        ]]);
+    }
+
     #[DataProvider('getTestInvalidSessionName')]
     public function testInvalidSessionName($sessionName)
     {
@@ -347,6 +385,7 @@ class ConfigurationTest extends TestCase
                 'cookie_secure' => 'auto',
                 'metadata_update_threshold' => 0,
                 'isolate_attributes' => false,
+                'signing_secret' => [],
             ],
             'request' => [
                 'enabled' => false,

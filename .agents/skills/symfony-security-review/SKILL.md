@@ -205,7 +205,7 @@ This follows the house conventions:
 - **Component-scoped tests only**: `./phpunit src/Symfony/Component/<Name>` (never the whole suite).
 - Add the regression test at the boundary so the convention gate covers it; for a
   durable implementation-shape check, see the `hardening-rule` skill.
-- No em-dashes, no `Co-Authored-By`, no Claude/Anthropic credit. Comments sparingly,
+- No em-dashes, no `Co-Authored-By`, no credit to AI tools. Comments sparingly,
   and do not reference issue numbers in code or tests.
 
 ## Gotchas

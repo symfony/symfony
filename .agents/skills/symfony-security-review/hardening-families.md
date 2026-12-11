@@ -30,7 +30,13 @@ Families are grouped by how they are best checked.
 - **Invariant**: before assigning `$data[k]` to a string-typed property, reject
   object values (`instanceof \Stringable` / `is_object`), so a crafted payload cannot
   fire `__toString` during `unserialize()`.
+- **Preferred fix**: no `__unserialize()` at all. Implement `__serialize()` alone and
+  return an array with the property names as keys. PHP then restores the properties
+  natively, with the strict type check, and old payloads stay readable. Adding a `__unserialize()` for
+  another reason, such as a BC layer, turns a safe class into a trampoline.
 - **Automated coverage**: `UnserializeToStringTrampolineRule`; `check-hardening-tests.php` part B.
+  The rule looks for a type check anywhere in the method, not per slot. So a guard on
+  one slot hides an unguarded other slot. Check each string slot by hand.
 - **Decision boundary**: int/float/bool slots do not trampoline (coercion throws first).
   A `__unserialize()` that blanket-throws is exempt.
 
@@ -40,7 +46,10 @@ Families are grouped by how they are best checked.
   pass `['allowed_classes' => false]` or an explicit allowlist.
 - **Automated coverage**: `UnserializeMissingAllowedClassesRule`.
 - **Decision boundary**: a literal `allowed_classes` on a first-party cache/container
-  file is acceptable; the risk is untrusted bytes.
+  file is acceptable; the risk is untrusted bytes. `allowed_classes` does not apply to
+  enum (`E:`) payloads. PHP autoloads the class name of such a payload before checking
+  that the class is an enum. Code that must not autoload classes from a payload
+  needs its own check (#66433).
 - **See also**: B15 (the Serializer/denormalize analogue), B2/B3 (nested `unserialize`,
   destructor gadgets).
 
@@ -56,6 +65,10 @@ Families are grouped by how they are best checked.
   verifying turns a signed transport into an unauthenticated deserialization sink.
 - **Automated coverage**: none (verify-order is best asserted by a per-serializer
   regression test, not a static rule).
+- **Decision boundary**: Messenger trusts its transport, since whoever can write to the
+  queue is already trusted. `SigningSerializer` and the type checks of the serializers
+  are defense in depth. A way to get a forged message past them is fixed publicly, as
+  hardening (#66885). Do not assume the same model for other components.
 
 ### B2. Nested `unserialize()` inside `__unserialize()`
 - **Anchor**: in a `__unserialize` body, any raw `unserialize(` that is not `parent::__unserialize(`.
@@ -72,6 +85,11 @@ Families are grouped by how they are best checked.
   exists elsewhere. The accepted fix throws from `__sleep()`/`__serialize()`/`__wakeup()`.
   `Cache\Adapter\AbstractAdapter` and `TagAwareAdapter` are the canonical exemplars
   (they forbid serialization).
+- **Which guard**: a throwing `__wakeup()` stops PHP from calling the object's own
+  `__destruct()`. It does not protect a method such as `close()` that the destructor of
+  another object calls, because the properties are already restored when `__wakeup()`
+  runs. Use a throwing `__unserialize()` there, which replaces the restoring of the
+  properties, or a type guard inside the method.
 - **Automated coverage**: none yet (candidate easy AST rule: a non-trivial
   `__destruct`/`__wakeup` with a side-effecting call and no throwing serialization guard).
   Complements A3, which blocks instantiating arbitrary gadget classes, by hardening the

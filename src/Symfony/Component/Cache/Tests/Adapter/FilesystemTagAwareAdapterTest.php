@@ -14,7 +14,7 @@ namespace Symfony\Component\Cache\Tests\Adapter;
 use PHPUnit\Framework\Attributes\Group;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\FilesystemTagAwareAdapter;
-use Symfony\Component\Cache\Marshaller\DefaultMarshaller;
+use Symfony\Component\Cache\Marshaller\SigningMarshaller;
 use Symfony\Component\Cache\Tests\Fixtures\FailingTagFilesystemAdapter;
 
 #[Group('time-sensitive')]
@@ -30,7 +30,7 @@ class FilesystemTagAwareAdapterTest extends FilesystemAdapterTest
     public function testSignedItemsLoseTheirTagLinksWhenDeleted()
     {
         $directory = sys_get_temp_dir().'/symfony-cache/'.__FUNCTION__;
-        $cache = new FilesystemTagAwareAdapter('', 0, $directory, new DefaultMarshaller(null, false, str_repeat('k', 32)));
+        $cache = new FilesystemTagAwareAdapter('', 0, $directory, new SigningMarshaller(str_repeat('k', 32)));
         $links = static fn () => array_filter(iterator_to_array(new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS))), static fn (\SplFileInfo $f) => $f->isLink());
 
         $cache->save($cache->getItem('foo')->set('foo')->tag(['tag']));

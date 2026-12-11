@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Symfony\Component\Cache\Marshaller\DefaultMarshaller;
+use Symfony\Component\Cache\Marshaller\SigningMarshaller;
 use Symfony\Component\Filesystem\Filesystem;
 
 #[Group('time-sensitive')]
@@ -36,19 +37,19 @@ class FilesystemAdapterTest extends AdapterTestCase
         $cache = new FilesystemAdapter('', 0, $directory, new DefaultMarshaller(false));
         $this->assertTrue($cache->save($cache->getItem('foo')->set('unsigned')));
 
-        $cache = new FilesystemAdapter('', 0, $directory, new DefaultMarshaller(null, false, str_repeat('k', 32)));
+        $cache = new FilesystemAdapter('', 0, $directory, new SigningMarshaller(str_repeat('k', 32)));
         $this->assertFalse($cache->getItem('foo')->isHit());
         $this->assertTrue($cache->save($cache->getItem('foo')->set('signed')));
         $this->assertSame('signed', $cache->getItem('foo')->get());
 
-        $cache = new FilesystemAdapter('', 0, $directory, new DefaultMarshaller(null, false, str_repeat('x', 32)));
+        $cache = new FilesystemAdapter('', 0, $directory, new SigningMarshaller(str_repeat('x', 32)));
         $this->assertFalse($cache->getItem('foo')->isHit());
     }
 
     public function testSignaturesAreBoundToTheKey()
     {
         $directory = sys_get_temp_dir().'/symfony-cache/'.__FUNCTION__;
-        $cache = new FilesystemAdapter('', 0, $directory, new DefaultMarshaller(null, false, str_repeat('k', 32)));
+        $cache = new FilesystemAdapter('', 0, $directory, new SigningMarshaller(str_repeat('k', 32)));
         $files = static fn () => iterator_to_array(new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS)));
 
         $cache->save($cache->getItem('foo')->set('foo'));

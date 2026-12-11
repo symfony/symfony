@@ -29,6 +29,7 @@ use Symfony\Component\Cache\Adapter\RedisTagAwareAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\Cache\CacheBundle;
 use Symfony\Component\Cache\Marshaller\DefaultMarshaller;
+use Symfony\Component\Cache\Marshaller\SigningMarshaller;
 use Symfony\Component\Cache\Messenger\EarlyExpirationHandler;
 use Symfony\Component\HttpKernel\CacheClearer\Psr6CacheClearer;
 use Symfony\Contracts\Cache\CacheInterface;
@@ -269,8 +270,15 @@ return static function (ContainerConfigurator $container) {
             ->args([
                 null, // use igbinary_serialize() when available
                 '%kernel.debug%',
-                // removed when "kernel.secret" is not defined, called on first use so that the secret can come from an env var
+            ])
+
+        // removed when "kernel.secret" is not defined; decorates the decorators of the app so that values are verified first
+        ->set('.cache.default_marshaller.signing', SigningMarshaller::class)
+            ->decorate('cache.default_marshaller', null, -1)
+            ->args([
+                // called on first use so that the secret can come from an env var
                 service_closure('.cache.default_marshaller.signing_key'),
+                service('.inner'),
             ])
 
         ->set('.cache.default_marshaller.signing_key', 'array')

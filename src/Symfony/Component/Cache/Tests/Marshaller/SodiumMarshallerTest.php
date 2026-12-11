@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Marshaller\DefaultMarshaller;
 use Symfony\Component\Cache\Marshaller\MarshallerInterface;
+use Symfony\Component\Cache\Marshaller\SigningMarshaller;
 use Symfony\Component\Cache\Marshaller\SodiumMarshaller;
 
 #[RequiresPhpExtension('sodium')]
@@ -112,7 +113,7 @@ class SodiumMarshallerTest extends TestCase
 
     public function testKeyIsPassedToTheDecoratedMarshaller()
     {
-        $marshaller = new SodiumMarshaller([$this->decryptionKey], new DefaultMarshaller(false, false, str_repeat('k', 32)));
+        $marshaller = new SodiumMarshaller([$this->decryptionKey], new SigningMarshaller(str_repeat('k', 32), new DefaultMarshaller(false)));
         $serialized = $marshaller->marshall(['a' => 'value'], $failed);
 
         $this->assertSame('value', $marshaller->unmarshall($serialized['a'], 'a'));

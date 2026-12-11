@@ -14,6 +14,7 @@ namespace Symfony\Component\Cache\Tests\Marshaller;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Marshaller\DefaultMarshaller;
+use Symfony\Component\Cache\Marshaller\SigningMarshaller;
 use Symfony\Component\Cache\Marshaller\TagAwareMarshaller;
 
 class TagAwareMarshallerTest extends TestCase
@@ -22,7 +23,7 @@ class TagAwareMarshallerTest extends TestCase
     #[TestWith([[]])]
     public function testSignaturesAreBoundToTheKeyOfTheItem(array $tags)
     {
-        $marshaller = new TagAwareMarshaller(new DefaultMarshaller(false, false, str_repeat('k', 32)));
+        $marshaller = new TagAwareMarshaller(new SigningMarshaller(str_repeat('k', 32), new DefaultMarshaller(false)));
         $item = ['value' => 'foo', 'tags' => $tags, 'meta' => pack('VN', 1, 2)];
         $serialized = $marshaller->marshall(['a' => $item, 'b' => 'bar'], $failed);
 

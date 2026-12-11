@@ -26,6 +26,7 @@ use Symfony\Component\Validator\Mapping\TraversalStrategy;
 use Symfony\Component\Validator\Tests\Fixtures\CascadingEntity;
 use Symfony\Component\Validator\Tests\Fixtures\CascadingEntityIntersection;
 use Symfony\Component\Validator\Tests\Fixtures\CascadingEntityUnion;
+use Symfony\Component\Validator\Tests\Fixtures\CascadingEntityWithInterfaces;
 use Symfony\Component\Validator\Tests\Fixtures\ClassConstraint;
 use Symfony\Component\Validator\Tests\Fixtures\ConstraintA;
 use Symfony\Component\Validator\Tests\Fixtures\ConstraintB;
@@ -462,6 +463,19 @@ class ClassMetadataTest extends TestCase
         $this->assertSame(CascadingStrategy::CASCADE, $metadata->getCascadingStrategy());
         $this->assertSame([
             'classes',
+        ], $metadata->getConstrainedProperties());
+    }
+
+    public function testCascadeConstraintWithInterfaceTypeProperties()
+    {
+        $metadata = new ClassMetadata(CascadingEntityWithInterfaces::class);
+        $metadata->addConstraint(new Cascade());
+
+        $this->assertSame(CascadingStrategy::CASCADE, $metadata->getCascadingStrategy());
+        $this->assertSame([
+            'interface',
+            'nullableInterface',
+            'interfaces',
         ], $metadata->getConstrainedProperties());
     }
 

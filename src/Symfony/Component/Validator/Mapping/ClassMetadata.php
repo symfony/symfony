@@ -541,6 +541,6 @@ class ClassMetadata extends GenericMetadata implements ClassMetadataInterface
             return true;
         }
 
-        return $type instanceof \ReflectionNamedType && (\in_array($type->getName(), ['array', 'null'], true) || class_exists($type->getName()));
+        return $type instanceof \ReflectionNamedType && (\in_array($type->getName(), ['array', 'null'], true) || class_exists($type->getName()) || interface_exists($type->getName()));
     }
 }

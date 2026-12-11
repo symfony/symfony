@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-11T16:04:44Z
+
+Thanks @JoppeDC. To answer your question: I'd keep the deprecation in a patch release. All chatter transports are created together, so throwing for a legacy Firebase DSN would also break Slack or Telegram in the same app. We did the same for LineNotify.
+
+I pushed a version that keeps the fallback only for the legacy DSN, which is the DSN with a password. The deprecation message now says that this DSN cannot send. A service account DSN that misses an option throws, as you proposed.

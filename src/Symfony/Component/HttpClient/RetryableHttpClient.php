@@ -179,7 +179,11 @@ class RetryableHttpClient implements HttpClientInterface, ResetInterface
     {
         if (null !== $after = $headers['retry-after'][0] ?? null) {
             if (is_numeric($after)) {
-                return (int) ($after * 1000);
+                if (0 > $delay = $after * 1000) {
+                    return null;
+                }
+
+                return $delay < \PHP_INT_MAX ? (int) $delay : \PHP_INT_MAX;
             }
 
             if (null !== $time = self::parseHttpDate($after)) {

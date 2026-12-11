@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Suggest matching services when a service subscriber requests a type without an alias
+ * Check callable adapter signatures during container compilation
 
 8.2
 ---

@@ -30,6 +30,11 @@ Cache
    Tables on MySQL, Oracle and SQLite can be kept as they are, since their columns can store timestamps until 2106 at least.
  * Deprecate nesting `DeflateMarshaller` decorators. Use a single decorator and clear the affected cache pool.
 
+DependencyInjection
+-------------------
+
+ * [BC BREAK] Callable adapters now report incompatible argument counts and disjoint parameter or return types during container compilation. Check that the target method accepts the arguments declared by the interface and returns a compatible value
+
 DoctrineBridge
 --------------
 

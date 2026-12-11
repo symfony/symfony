@@ -154,9 +154,19 @@ class JsonResponse extends Response
      * Sets options used while encoding data to JSON.
      *
      * @return $this
+     *
+     * @throws \InvalidArgumentException If re-encoding would convert an integer to a float
      */
     public function setEncodingOptions(int $encodingOptions): static
     {
+        // A JSON integer outside the PHP range would be silently converted to a float.
+        // Leave quoted numbers and floating-point values to the JSON decoder.
+        if (preg_match(8 === \PHP_INT_SIZE ? '/\d{19}/' : '/\d{10}/', $this->data)
+            && json_decode($this->data, true) !== json_decode($this->data, true, 512, \JSON_BIGINT_AS_STRING)
+        ) {
+            throw new \InvalidArgumentException('Cannot re-encode JSON containing integers outside the PHP integer range.');
+        }
+
         $this->encodingOptions = $encodingOptions;
 
         return $this->setData(json_decode($this->data));

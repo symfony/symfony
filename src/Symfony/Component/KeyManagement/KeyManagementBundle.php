@@ -107,6 +107,12 @@ class KeyManagementBundle extends AbstractBundle
                     ->info('Name of the default client (must match an entry of "clients"); inferred when only one client is registered.')
                     ->defaultNull()
                 ->end()
+                ->arrayNode('allowed_key_ids')
+                    ->info('Exact master key IDs that self-contained envelopes may use. When empty, any key the KMS credentials can use is accepted.')
+                    ->acceptAndWrap(['string'])
+                    ->scalarPrototype()->cannotBeEmpty()->end()
+                    ->defaultValue([])
+                ->end()
                 ->arrayNode('clients', 'client')
                     ->info('Map of client name to DSN, or to the members of a composite client; "service://<id>" takes the client the application registered under that service id instead of building one from a DSN.')
                     ->beforeNormalization()
@@ -341,8 +347,12 @@ class KeyManagementBundle extends AbstractBundle
             }
 
             $envelopeId = 'key_management.envelope_encrypter.'.$name;
-            $container->register($envelopeId, EnvelopeEncrypter::class)
+            $envelope = $container->register($envelopeId, EnvelopeEncrypter::class)
                 ->setArguments([new Reference($serviceId)]);
+
+            if ([] !== $config['allowed_key_ids']) {
+                $envelope->setArgument(1, $config['allowed_key_ids']);
+            }
 
             foreach ([EncrypterInterface::class, DecrypterInterface::class, DataKeyGeneratorInterface::class] as $type) {
                 $container->registerAliasForArgument($serviceId, $type, $name.'.kms', $name);

@@ -73,6 +73,7 @@ final class StringTypeResolver implements TypeResolverInterface
 
     private readonly Lexer $lexer;
     private readonly TypeParser $parser;
+    private readonly bool $canResolveBuiltinNames;
 
     /**
      * @param array<string, string> $extraTypeAliases
@@ -82,6 +83,8 @@ final class StringTypeResolver implements TypeResolverInterface
         ?TypeParser $parser = null,
         private readonly array $extraTypeAliases = [],
     ) {
+        $this->canResolveBuiltinNames = null === $lexer && null === $parser;
+
         if (class_exists(ParserConfig::class)) {
             $this->lexer = $lexer ?? new Lexer(new ParserConfig([]));
             $this->parser = $parser ?? new TypeParser($config = new ParserConfig([]), new ConstExprParser($config));
@@ -97,6 +100,10 @@ final class StringTypeResolver implements TypeResolverInterface
             $subject = (string) $subject;
         } elseif (!\is_string($subject)) {
             throw new UnsupportedException(\sprintf('Expected subject to be a "string", "%s" given.', get_debug_type($subject)), $subject);
+        }
+
+        if ($this->canResolveBuiltinNames && !\in_array($subject, ['self', 'static', 'parent'], true) && null !== $type = $this->resolveBuiltinIdentifier($subject, $typeContext)) {
+            return $type;
         }
 
         try {

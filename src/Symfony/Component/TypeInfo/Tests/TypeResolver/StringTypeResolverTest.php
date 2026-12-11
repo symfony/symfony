@@ -12,6 +12,10 @@
 namespace Symfony\Component\TypeInfo\Tests\TypeResolver;
 
 use PHPStan\PhpDocParser\Ast\Type\ArrayShapeNode;
+use PHPStan\PhpDocParser\Ast\Type\IdentifierTypeNode;
+use PHPStan\PhpDocParser\Lexer\Lexer;
+use PHPStan\PhpDocParser\Parser\TypeParser;
+use PHPStan\PhpDocParser\ParserConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\TypeInfo\Exception\InvalidArgumentException;
@@ -41,6 +45,35 @@ class StringTypeResolverTest extends TestCase
     protected function setUp(): void
     {
         $this->resolver = new StringTypeResolver();
+    }
+
+    public function testContextualNameCanResolveToACollection()
+    {
+        $context = new TypeContext(\ArrayObject::class, \ArrayObject::class);
+
+        $this->assertEquals(Type::collection(Type::object(\ArrayObject::class)), $this->resolver->resolve('self', $context));
+        $this->assertEquals(Type::collection(Type::object(\ArrayObject::class)), $this->resolver->resolve('static', $context));
+
+        $child = new class extends \ArrayObject {};
+        $context = new TypeContext($child::class, $child::class);
+        $this->assertEquals(Type::collection(Type::object(\ArrayObject::class)), $this->resolver->resolve('parent', $context));
+    }
+
+    public function testScalarNameWithCustomLexer()
+    {
+        $defaultLexer = class_exists(ParserConfig::class) ? new Lexer(new ParserConfig([])) : new Lexer();
+        $lexer = $this->createMock(Lexer::class);
+        $lexer->expects($this->once())->method('tokenize')->with('int')->willReturn($defaultLexer->tokenize('bool'));
+
+        $this->assertEquals(Type::bool(), new StringTypeResolver($lexer)->resolve('int'));
+    }
+
+    public function testScalarNameWithCustomParser()
+    {
+        $parser = $this->createMock(TypeParser::class);
+        $parser->expects($this->once())->method('parse')->willReturn(new IdentifierTypeNode('string'));
+
+        $this->assertEquals(Type::string(), new StringTypeResolver(null, $parser)->resolve('int'));
     }
 
     #[DataProvider('resolveDataProvider')]

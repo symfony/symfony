@@ -1613,6 +1613,77 @@ class SerializerTest extends TestCase
         }
         yield [RecursiveVariadicConstructorDummy::class, '{"name":"leaf","children":[]}', '{"name":[],"children":[%s]}', $paths];
     }
+
+    public function testPartialDenormalizationStopsOnceEnoughErrorsAreCollectedForVariadicParameter()
+    {
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, new ReflectionExtractor())]);
+
+        try {
+            $serializer->denormalize(['items' => array_fill(0, 10, [])], DummyWithVariadicNestedObjects::class, null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+                '_max_collected_denormalization_errors' => 3,
+            ]);
+            $this->fail(sprintf('Expected "%s" to be thrown.', PartialDenormalizationException::class));
+        } catch (PartialDenormalizationException $e) {
+            $this->assertCount(3, $e->getData()->items);
+        }
+    }
+
+    public function testPartialDenormalizationStopsOnceEnoughErrorsAreCollectedForNestedObjects()
+    {
+        $data = ['value' => 'a'];
+        for ($i = 0; $i < 10; ++$i) {
+            $data = ['value' => 'a', 'child' => $data];
+        }
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, new ReflectionExtractor())]);
+
+        try {
+            $serializer->denormalize($data, NestedObjectDummy::class, null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+                '_max_collected_denormalization_errors' => 3,
+            ]);
+            $this->fail(sprintf('Expected "%s" to be thrown.', PartialDenormalizationException::class));
+        } catch (PartialDenormalizationException $e) {
+            $this->assertSame(['value', 'child.value', 'child.child.value'], array_map(static function ($error) { return $error->getPath(); }, $e->getErrors()));
+        }
+    }
+
+    public function testPartialDenormalizationStopsAfter50ErrorsByDefault()
+    {
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(null, null, null, new ReflectionExtractor())]);
+
+        try {
+            $serializer->denormalize(array_fill(0, 100, []), NestedObjectDummy::class.'[]', null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+            ]);
+            $this->fail(sprintf('Expected "%s" to be thrown.', PartialDenormalizationException::class));
+        } catch (PartialDenormalizationException $e) {
+            $this->assertCount(50, $e->getErrors());
+            $this->assertSame('[49].value', $e->getErrors()[49]->getPath());
+        }
+    }
+}
+
+class NestedObjectDummy
+{
+    public $value;
+    public $child;
+
+    public function __construct(int $value, ?NestedObjectDummy $child = null)
+    {
+        $this->value = $value;
+        $this->child = $child;
+    }
+}
+
+class DummyWithVariadicNestedObjects
+{
+    public $items;
+
+    public function __construct(NestedObjectDummy ...$items)
+    {
+        $this->items = $items;
+    }
 }
 
 class Model

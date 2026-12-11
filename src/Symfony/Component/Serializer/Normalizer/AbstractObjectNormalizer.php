@@ -465,6 +465,10 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         unset($context['_denormalized_constructor_arguments']);
 
         foreach ($normalizedData as $attribute => $value) {
+            if (isset($context['_max_collected_denormalization_errors']) && \count($context['not_normalizable_value_exceptions'] ?? []) >= $context['_max_collected_denormalization_errors']) {
+                break;
+            }
+
             $isDenormalized = \array_key_exists($attribute, $denormalizedArguments);
             if ($isDenormalized) {
                 $value = $denormalizedArguments[$attribute];

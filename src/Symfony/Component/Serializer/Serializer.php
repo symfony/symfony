@@ -227,6 +227,7 @@ class Serializer implements SerializerInterface, ContextAwareNormalizerInterface
         if (isset($context[DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS])) {
             unset($context[DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS]);
             $context['not_normalizable_value_exceptions'] = [];
+            $context['_max_collected_denormalization_errors'] = $context['_max_collected_denormalization_errors'] ?? 50;
             $errors = &$context['not_normalizable_value_exceptions'];
             $denormalized = $normalizer->denormalize($data, $type, $format, $context);
 

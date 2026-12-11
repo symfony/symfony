@@ -47,6 +47,10 @@ class Configuration implements ConfigurationInterface
                 ->end()
                 ->booleanNode('intercept_redirects')->resolvesAtCompileTime()->defaultFalse()->end()
                 ->scalarNode('excluded_ajax_paths')->defaultValue('^/((index|app(_[\w]+)?)\.php/)?_wdt')->end()
+                ->booleanNode('csp_unsafe_inline_fallback')
+                    ->defaultTrue()
+                    ->info('Whether to add \'unsafe-inline\' next to the nonces the profiler adds to the Content-Security-Policy header of the responses, for the browsers that do not support nonces; the browsers that support them ignore it')
+                ->end()
             ->end()
         ;
 

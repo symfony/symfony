@@ -25,8 +25,12 @@ class ContentSecurityPolicyHandler
 {
     private bool $cspDisabled = false;
 
+    /**
+     * @param bool $unsafeInlineFallback Whether to add 'unsafe-inline' next to the nonces, for the browsers that do not support nonces (CSP Level 1)
+     */
     public function __construct(
         private NonceGenerator $nonceGenerator,
+        private bool $unsafeInlineFallback = true,
     ) {
     }
 
@@ -153,7 +157,8 @@ class ContentSecurityPolicyHandler
                     $headers[$header][$type] = $fallback;
                 }
                 $ruleIsSet = true;
-                if (!\in_array('\'unsafe-inline\'', $headers[$header][$type], true)) {
+                // Browsers that support nonces ignore 'unsafe-inline' when a nonce is present
+                if ($this->unsafeInlineFallback && !\in_array('\'unsafe-inline\'', $headers[$header][$type], true)) {
                     $headers[$header][$type][] = '\'unsafe-inline\'';
                 }
                 $headers[$header][$type][] = \sprintf('\'nonce-%s\'', $nonces[$tokenName]);

@@ -45,6 +45,7 @@ class WebProfilerExtension extends Extension
 
         $loader = new PhpFileLoader($container, new FileLocator(__DIR__.'/../Resources/config'));
         $loader->load('profiler.php');
+        $container->getDefinition('web_profiler.csp.handler')->replaceArgument(1, $config['csp_unsafe_inline_fallback']);
 
         if ($config['toolbar']['enabled'] || $config['intercept_redirects']) {
             $loader->load('toolbar.php');

@@ -55,7 +55,8 @@ class Gitignore
 
     private static function buildRegex(string $gitignoreFileContent, bool $inverted): string
     {
-        $gitignoreLines = preg_split('~\r\n?|\n~', $gitignoreFileContent);
+        // git skips a UTF-8 BOM at the start of the file
+        $gitignoreLines = preg_split('~^\xEF\xBB\xBF|\r\n?|\n~', $gitignoreFileContent);
 
         $res = self::lineToRegex('');
         $alternatives = [];

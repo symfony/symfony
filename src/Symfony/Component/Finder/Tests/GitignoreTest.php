@@ -67,6 +67,12 @@ class GitignoreTest extends TestCase
         $this->assertDoesNotMatchRegularExpression($negatedRegex, 'other/file.txt');
     }
 
+    public function testBomIsSkipped()
+    {
+        $this->assertSame(Gitignore::toRegex("a\nb"), Gitignore::toRegex("\xEF\xBB\xBFa\nb"));
+        $this->assertSame(Gitignore::toRegexMatchingNegatedPatterns("!a\n!b"), Gitignore::toRegexMatchingNegatedPatterns("\xEF\xBB\xBF!a\n!b"));
+    }
+
     public static function provider(): array
     {
         $cases = [

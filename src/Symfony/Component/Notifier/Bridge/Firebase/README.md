@@ -117,10 +117,14 @@ $chatMessage->options($androidOptions);
 $chatter->send($chatMessage);
 ```
 
-Firebase offers 3 different types of targets to send the message to:
+Firebase offers 4 different types of targets to send the message to:
  * token
+ * fid (Firebase installation ID)
  * topic
  * condition
+
+Firebase deprecated the token target in favor of the Firebase installation ID (FID).
+Use `TargetType::Fid` when your app registers with Firebase Cloud Messaging using its installation ID.
 
 How to specify different targets for firebase messages:
 
@@ -131,8 +135,11 @@ use Symfony\Component\Notifier\Bridge\Firebase\TargetType;
 // Use a topic as a target
 $topicOptions = new FirebaseOptions('/topics/news', targetType: TargetType::Topic);
 
-// Use a token as a target
+// Use a token as a target (deprecated by Firebase, use an installation ID instead)
 $tokenOptions = new FirebaseOptions('dU5e3nFJf9bE:APA91bH3Kd/exampleToken', targetType: TargetType::Token);
+
+// Use a Firebase installation ID as a target
+$fidOptions = new FirebaseOptions('dU5e3nFJf9bEexampleFid', targetType: TargetType::Fid);
 
 // Use a condition as a target
 $conditionOptions = new FirebaseOptions('\'news\' in topics', targetType: TargetType::Condition);

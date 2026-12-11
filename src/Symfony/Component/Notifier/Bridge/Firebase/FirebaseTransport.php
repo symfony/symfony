@@ -79,8 +79,8 @@ final class FirebaseTransport extends AbstractTransport
         $options['notification']['body'] = $message->getSubject();
         $options['data'] ??= [];
 
-        if (!isset($options['token']) && !isset($options['topic']) && !isset($options['condition'])) {
-            throw new InvalidArgumentException(\sprintf('The "%s" transport requires the "token", "topic" or "condition" option to be set.', self::class));
+        if (!isset($options['token']) && !isset($options['fid']) && !isset($options['topic']) && !isset($options['condition'])) {
+            throw new InvalidArgumentException(\sprintf('The "%s" transport requires the "token", "fid", "topic" or "condition" option to be set.', self::class));
         }
 
         // Send

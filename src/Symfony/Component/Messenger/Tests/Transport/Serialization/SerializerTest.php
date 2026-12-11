@@ -12,6 +12,7 @@
 namespace Symfony\Component\Messenger\Tests\Transport\Serialization;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\Constraint\Constraint;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Messenger\Envelope;
@@ -106,6 +107,25 @@ class SerializerTest extends TestCase
         $this->assertCount(1, $flattenException->getPrevious()->getTrace());
         $this->assertNull($flattenException->getPrevious()->getPrevious());
         $this->assertTrue($stamp->equals(ErrorDetailsStamp::create($exception)));
+    }
+
+    #[TestWith(['json'])]
+    #[TestWith(['xml'])]
+    public function testEncodedWithErrorDetailsStampOfAnInvalidUtf8ErrorIsDecodable(string $format)
+    {
+        $serializer = new Serializer(null, $format);
+
+        $exception = new \RuntimeException("Unexpected character (\xC3) at position 0", 3, new \LogicException("Previous (\xC3) failure"));
+        $envelope = new Envelope(new DummyMessage('Héllo'), [ErrorDetailsStamp::create($exception)]);
+
+        $decodedEnvelope = $serializer->decode($serializer->encode($envelope));
+        $stamp = $decodedEnvelope->last(ErrorDetailsStamp::class);
+
+        $this->assertEquals(new DummyMessage('Héllo'), $decodedEnvelope->getMessage());
+        $this->assertSame(\RuntimeException::class, $stamp->getExceptionClass());
+        $this->assertSame("Unexpected character (\u{FFFD}) at position 0", $stamp->getExceptionMessage());
+        $this->assertSame("Unexpected character (\u{FFFD}) at position 0", $stamp->getFlattenException()->getMessage());
+        $this->assertSame("Previous (\u{FFFD}) failure", $stamp->getFlattenException()->getPrevious()->getMessage());
     }
 
     public function testEncodedWithErrorDetailsStampWithoutFlattenExceptionIsDecodableInXml()

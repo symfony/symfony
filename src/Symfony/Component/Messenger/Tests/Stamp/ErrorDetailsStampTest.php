@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Messenger\Tests\Stamp;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\ErrorHandler\Exception\FlattenException;
 use Symfony\Component\Messenger\Envelope;
@@ -78,6 +79,44 @@ class ErrorDetailsStampTest extends TestCase
         $this->assertNotSame('', $deepest->getTraceAsString());
     }
 
+    public function testInvalidUtf8IsReplacedInMessages()
+    {
+        $deepestException = new \DomainException("I am the d\xE9epest", 3);
+        $nestedException = new \LogicException('I am nésted', 2, $deepestException);
+        $exception = new \RuntimeException("I am on t\xF6p", 1, $nestedException);
+
+        $stamp = ErrorDetailsStamp::create($exception);
+
+        $this->assertSame(\RuntimeException::class, $stamp->getExceptionClass());
+        $this->assertSame(1, $stamp->getExceptionCode());
+        $this->assertSame("I am on t\u{FFFD}p", $stamp->getExceptionMessage());
+
+        $flattenException = $stamp->getFlattenException();
+        $this->assertSame("I am on t\u{FFFD}p", $flattenException->getMessage());
+        $this->assertSame('I am nésted', $flattenException->getPrevious()->getMessage());
+        $this->assertSame(\DomainException::class, $flattenException->getPrevious()->getPrevious()->getClass());
+        $this->assertSame(3, $flattenException->getPrevious()->getPrevious()->getCode());
+        $this->assertSame("I am the d\u{FFFD}epest", $flattenException->getPrevious()->getPrevious()->getMessage());
+    }
+
+    #[DataProvider('provideValidMessages')]
+    public function testValidMessagesAreLeftUntouched(string $message)
+    {
+        $stamp = ErrorDetailsStamp::create(new \RuntimeException($message, 0, new \LogicException($message)));
+
+        $this->assertSame($message, $stamp->getExceptionMessage());
+        $this->assertSame($message, $stamp->getFlattenException()->getMessage());
+        $this->assertSame($message, $stamp->getFlattenException()->getPrevious()->getMessage());
+    }
+
+    public static function provideValidMessages(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'ASCII' => ["A \"quoted\" path: C:\\tmp/file.txt\n\tand a control character \x00"];
+        yield 'multibyte' => ["Échec : привет, 你好, \u{1F600}, \u{2028}"];
+        yield 'JSON literal' => ['null'];
+    }
+
     public function testDeserialization()
     {
         $exception = new \Exception('exception message');
@@ -139,6 +178,16 @@ class ErrorDetailsStampTest extends TestCase
         $stampB = ErrorDetailsStamp::create($exceptionB);
 
         $this->assertTrue($stampA->equals($stampB));
+    }
+
+    public function testEqualsAfterRoundTripOfAnInvalidUtf8Message()
+    {
+        $serializer = new Serializer();
+        $exception = new RecoverableTestException("recover\xE9", 123);
+
+        $decoded = $serializer->decode($serializer->encode(new Envelope(new DummyMessage('Hello'), [ErrorDetailsStamp::create($exception)])))->last(ErrorDetailsStamp::class);
+
+        $this->assertTrue($decoded->equals(ErrorDetailsStamp::create($exception)));
     }
 
     public function testEqualsAfterXmlRoundTrip()

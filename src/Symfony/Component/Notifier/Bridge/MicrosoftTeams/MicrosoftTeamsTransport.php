@@ -44,7 +44,7 @@ final class MicrosoftTeamsTransport extends AbstractTransport
 
     public function supports(MessageInterface $message): bool
     {
-        return $message instanceof ChatMessage && (null === $message->getOptions() || $message->getOptions() instanceof MicrosoftTeamsOptions);
+        return $message instanceof ChatMessage && (null === $message->getOptions() || $message->getOptions() instanceof MicrosoftTeamsOptions || $message->getOptions() instanceof MicrosoftTeamsAdaptiveCardOptions);
     }
 
     /**

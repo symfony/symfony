@@ -185,6 +185,14 @@ final class PhpGenerator
         $isCheckedList = $context['is_checked_list'] ?? false;
         unset($context['union_of_collections'], $context['is_checked_list']);
 
+        if ($dataModelNode instanceof ScalarNode && $dataModelNode->getType()->isIdentifiedBy(TypeIdentifier::INT)) {
+            if ($context['is_checked_scalar'] ?? false) {
+                return $this->append("(string) $accessor", $context);
+            }
+
+            return $this->append("(\\is_int(\$intValue = $accessor) ? (string) \$intValue : ".$this->encode('$intValue', $context).')', $context);
+        }
+
         if ($this->canBeEncodedWithJsonEncode($dataModelNode)) {
             return $this->appendEncoded($castToObject ? "\\array_is_list(\$dict = $accessor) ? (object) \$dict : \$dict" : $accessor, $context, $this->shouldForceObject($dataModelNode), !$this->isPlainScalar($dataModelNode));
         }
@@ -225,7 +233,11 @@ final class PhpGenerator
                 $php .= $this->line((0 === $i ? 'if' : '} elseif').' ('.$condition.') {', $context);
 
                 ++$context['indentation_level'];
-                $php .= $this->generateYields($node, $options, ['union_of_collections' => $isUnionOfCollections, 'is_checked_list' => $checkList] + $context)
+                $php .= $this->generateYields($node, $options, [
+                    'union_of_collections' => $isUnionOfCollections,
+                    'is_checked_list' => $checkList,
+                    'is_checked_scalar' => $node instanceof ScalarNode,
+                ] + $context)
                     .$this->flushBuffer($context);
                 --$context['indentation_level'];
             }

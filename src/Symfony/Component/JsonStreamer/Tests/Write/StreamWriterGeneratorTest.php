@@ -111,6 +111,7 @@ class StreamWriterGeneratorTest extends TestCase
     public static function generatedStreamWriterDataProvider(): iterable
     {
         yield ['scalar', Type::int()];
+        yield ['nullable_int', Type::nullable(Type::int())];
         yield ['null', Type::null()];
         yield ['bool', Type::bool()];
         yield ['mixed', Type::mixed()];

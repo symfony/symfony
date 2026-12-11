@@ -73,23 +73,91 @@ EOF;
     {
         yield 'simple/simple' => [
             1591597074, DkimSigner::CANON_SIMPLE, DkimSigner::CANON_SIMPLE,
-            'v=1; q=dns/txt; a=rsa-sha256; bh=JC6qmm3afMaxL3Rm1YHxrzIpqiUuB7aAarWMcZfuca4=; d=testdkim.symfony.net; h=From: To: Subject: Date: MIME-Version; i=@testdkim.symfony.net; s=sf; t=1591597074; c=simple/simple; b=Z+KvV7QwQ7gdTy49sOzT1c+UDZbT8nFUClbiW8cCKtj4HVuIxGUgWMSN46CX8GoYd0rIsoutF +Cgc4rcp/AU9tgLswliYh66Gk5gR6tA0h13FBVFuWeWz7PiMK5s8nLymMmiKDM0GNjshy4cdD VnQdREINJOD7yycmRDPT0Q828=',
+            'v=1; q=dns/txt; a=rsa-sha256; bh=JC6qmm3afMaxL3Rm1YHxrzIpqiUuB7aAarWMcZfuca4=; d=testdkim.symfony.net; h=From: To: Subject: Date: MIME-Version: Content-Type: Content-Transfer-Encoding: Content-Type: Content-Transfer-Encoding; i=@testdkim.symfony.net; s=sf; t=1591597074; c=simple/simple; b=XCIqHw49/65DYpQFcZEPuZg+wLnZXCM1coa42GTy3VQcwmBUU0+bG2yZf6VwvN7zW3rv8FK1I QPx3LBqkoNYrPcVoqTQyXZW77IdWRO63X31YeTfAVydUp1bNVp9DR+yAAAfv6g5Mkv4hTvIyB yxQfLBBbWul+uOVEAvJYUcty8=',
         ];
 
         yield 'relaxed/simple' => [
             1591597424, DkimSigner::CANON_RELAXED, DkimSigner::CANON_SIMPLE,
-            'v=1; q=dns/txt; a=rsa-sha256; bh=JC6qmm3afMaxL3Rm1YHxrzIpqiUuB7aAarWMcZfuca4=; d=testdkim.symfony.net; h=From: To: Subject: Date: MIME-Version; i=@testdkim.symfony.net; s=sf; t=1591597424; c=simple/relaxed; b=F52zm1Pg6VKb0g6ySZ6KcFxC2jlnUVkXb2OjptChUXsJBM83n1Gk48D2ipbP2L+UkKXvKl6YI BdMxkde0Tpw0hTxDJdM5xekacqWZbyC0y8wE5Ks635aDagdV+WfJ3m6l3grb+Ng+qqetEWZpP 3vRRBd8qDn9IUgoPxDJ6MpIMs=',
+            'v=1; q=dns/txt; a=rsa-sha256; bh=JC6qmm3afMaxL3Rm1YHxrzIpqiUuB7aAarWMcZfuca4=; d=testdkim.symfony.net; h=From: To: Subject: Date: MIME-Version: Content-Type: Content-Transfer-Encoding: Content-Type: Content-Transfer-Encoding; i=@testdkim.symfony.net; s=sf; t=1591597424; c=simple/relaxed; b=JjnOoA/d/35gr8ZTTs+aVEjuez/2q3DTg+f6WbwRm2WlwVk9Vz3VzcyziR6i89zZoZ4pasyQS qJIzOq73ABj7AYZwTkJ/sj4XhyurSUsS8+jMns1hbxnZVVqFikrOYs26pBPgVIRM6BQBjH3Bd qhS148t2hHok1kpKx1nU6RpYY=',
         ];
 
         yield 'relaxed/relaxed' => [
             1591597493, DkimSigner::CANON_RELAXED, DkimSigner::CANON_RELAXED,
-            'v=1; q=dns/txt; a=rsa-sha256; bh=JC6qmm3afMaxL3Rm1YHxrzIpqiUuB7aAarWMcZfuca4=; d=testdkim.symfony.net; h=From: To: Subject: Date: MIME-Version; i=@testdkim.symfony.net; s=sf; t=1591597493; c=relaxed/relaxed; b=sINllavShGfnMXymubjBflrAlRlv3zGTP/ZbI2XlFqu5G7Bvb0jFReKkgUo/Swezt50w4WqxP 3zNv4W1uilomtgqjihf4WJRi/wMnVjCt8KZ8z3AXrDK+udcXln6OCLw63CrV4FpdOfYyQUQBq NaizUh+k7y1dvqxMJTaAp2POY=',
+            'v=1; q=dns/txt; a=rsa-sha256; bh=JC6qmm3afMaxL3Rm1YHxrzIpqiUuB7aAarWMcZfuca4=; d=testdkim.symfony.net; h=From: To: Subject: Date: MIME-Version: Content-Type: Content-Transfer-Encoding: Content-Type: Content-Transfer-Encoding; i=@testdkim.symfony.net; s=sf; t=1591597493; c=relaxed/relaxed; b=Q85Q49voK8LrOhgqOFMKmdFQKTczlNkJXqWAiOaVg43Ht4jnsaMtLPYUPUKhp6+mAxJCtcML8 p4CLgM2r2xmL134R08Guj67F9ce+pfHggyHMlq0XJfij0B0KxgNXezr/D88IacuDWsr5Fc1gH DcR1S7GUxTI720ceEW1H57gSA=',
         ];
 
         yield 'simple/relaxed' => [
             1591597612, DkimSigner::CANON_SIMPLE, DkimSigner::CANON_RELAXED,
-            'v=1; q=dns/txt; a=rsa-sha256; bh=JC6qmm3afMaxL3Rm1YHxrzIpqiUuB7aAarWMcZfuca4=; d=testdkim.symfony.net; h=From: To: Subject: Date: MIME-Version; i=@testdkim.symfony.net; s=sf; t=1591597612; c=relaxed/simple; b=E+BszWWfYJfrWXk5uggwZJmLlh+4IeVScnJhqAj0G4h0dhqRZ0Qs1XNPSS0IZtPSTUgNxAeTi mc8jjVCnrROPnYnaomvgTdkxwRU5ZcA4felmGjcXODrdy9GUAokES6qjy4bVwBvaHxMgr00eP J3sJqBBwcg/HsO52ppJma/1HM=',
+            'v=1; q=dns/txt; a=rsa-sha256; bh=JC6qmm3afMaxL3Rm1YHxrzIpqiUuB7aAarWMcZfuca4=; d=testdkim.symfony.net; h=From: To: Subject: Date: MIME-Version: Content-Type: Content-Transfer-Encoding: Content-Type: Content-Transfer-Encoding; i=@testdkim.symfony.net; s=sf; t=1591597612; c=relaxed/simple; b=pu2QXY9LiVrvhTo9ICk+PM4Ta0L9hxMpK3ouR9z4TJADnTvhovX+JeV12aSeHORpHZAT7hk2m 9hf3ieg1cHRwYiYqmT0Wz0cIYeeLAu4a60Uerurc/zPS6D6HDyk0APZmuyrvz5YVgZmpytdxr eRGJATGJJdHl1nLUZ7maXGqBs=',
         ];
+    }
+
+    /**
+     * @dataProvider getForgedContentHeaders
+     */
+    public function testSignHeadersOfTheBody(\Closure $forge)
+    {
+        $message = (new Email())
+            ->from('fabien@testdkim.symfony.net')
+            ->to('fabien.potencier@gmail.com')
+            ->subject('New comment')
+            ->text("Someone wrote:\r\n\r\n--x\r\nContent-Type: text/html\r\n\r\n<h1>Hello</h1>\r\n--x--\r\n");
+        $signer = new DkimSigner(self::$pk, 'testdkim.symfony.net', 'sf');
+
+        $email = $signer->sign($message)->toString();
+        $forgedEmail = $forge($email);
+
+        $this->assertNotSame($email, $forgedEmail);
+        $this->assertTrue(self::isSignatureValid($email));
+        $this->assertFalse(self::isSignatureValid($forgedEmail));
+    }
+
+    public static function getForgedContentHeaders()
+    {
+        yield 'Content-Type replaced' => [static function (string $email): string {
+            return str_replace("Content-Type: text/plain; charset=utf-8\r\n", "Content-Type: multipart/mixed; boundary=x\r\n", $email);
+        }];
+
+        yield 'Content-Transfer-Encoding removed' => [static function (string $email): string {
+            return str_replace("Content-Transfer-Encoding: quoted-printable\r\n", '', $email);
+        }];
+
+        yield 'Content-Type prepended' => [static function (string $email): string {
+            return "Content-Type: multipart/mixed; boundary=x\r\n".$email;
+        }];
+
+        yield 'Content-Transfer-Encoding prepended' => [static function (string $email): string {
+            return "Content-Transfer-Encoding: base64\r\n".$email;
+        }];
+    }
+
+    public function testSignHeadersOfAMultipartBody()
+    {
+        $message = (new Email())
+            ->from('fabien@testdkim.symfony.net')
+            ->to('fabien.potencier@gmail.com')
+            ->text('Some body')
+            ->html('<p>Some body</p>');
+        $signer = new DkimSigner(self::$pk, 'testdkim.symfony.net', 'sf');
+
+        $email = $signer->sign($message)->toString();
+
+        $this->assertTrue(self::isSignatureValid($email));
+        $this->assertFalse(self::isSignatureValid(str_replace('Content-Type: multipart/alternative;', 'Content-Type: multipart/mixed;', $email)));
+        $this->assertFalse(self::isSignatureValid("Content-Transfer-Encoding: base64\r\n".$email));
+    }
+
+    public function testIgnoreHeadersOfTheBody()
+    {
+        $message = (new Email())
+            ->from('fabien@testdkim.symfony.net')
+            ->to('fabien.potencier@gmail.com')
+            ->text('Some body');
+        $signer = new DkimSigner(self::$pk, 'testdkim.symfony.net', 'sf');
+
+        $signedMessage = $signer->sign($message, ['headers_to_ignore' => ['Content-Type', 'Content-Transfer-Encoding']]);
+
+        $this->assertStringContainsString(' h=From: To: MIME-Version: Date: Message-ID;', $signedMessage->getHeaders()->get('DKIM-Signature')->getBody());
     }
 
     public function testSignWithUnsupportedAlgorithm()
@@ -177,5 +245,52 @@ EOF;
         yield 'relaxed_basic_with_length' => [
             DkimSigner::CANON_RELAXED, 'Some b', "Some body\r\n", 6,
         ];
+    }
+
+    /**
+     * Verifies a relaxed/relaxed signature like a receiver does (RFC 6376, section 6.1).
+     */
+    private static function isSignatureValid(string $email): bool
+    {
+        [$head, $body] = explode("\r\n\r\n", $email, 2);
+        $fields = preg_split('/\r\n(?![ \t])/', $head);
+        $canonicalize = static function (string $field): string {
+            [$name, $value] = explode(':', $field, 2);
+
+            return strtolower(trim($name)).':'.trim(preg_replace('/[ \t]+/', ' ', str_replace("\r\n", '', $value)));
+        };
+
+        foreach ($fields as $i => $field) {
+            if (0 === stripos($field, 'DKIM-Signature:')) {
+                $signature = $canonicalize($field);
+                unset($fields[$i]);
+                break;
+            }
+        }
+        preg_match('/ bh=([^;]+);.* h=([^;]+);.* b=(.+)$/', $signature, $tags);
+
+        $lines = array_map(static function (string $line): string {
+            return rtrim(preg_replace('/[ \t]+/', ' ', $line), ' ');
+        }, explode("\r\n", $body));
+        $body = rtrim(implode("\r\n", $lines), "\r\n");
+        if (base64_encode(hash('sha256', '' === $body ? '' : $body."\r\n", true)) !== $tags[1]) {
+            return false;
+        }
+
+        $data = '';
+        foreach (explode(':', $tags[2]) as $name) {
+            // each name takes the last field that is not taken yet (RFC 6376, section 5.4.2)
+            foreach (array_reverse($fields, true) as $i => $field) {
+                if (0 === strcasecmp(trim($name), strstr($field, ':', true))) {
+                    $data .= $canonicalize($field)."\r\n";
+                    unset($fields[$i]);
+                    break;
+                }
+            }
+        }
+        $data .= substr($signature, 0, -\strlen($tags[3]));
+        $publicKey = openssl_pkey_get_details(openssl_pkey_get_private(self::$pk))['key'];
+
+        return 1 === openssl_verify($data, base64_decode(str_replace(' ', '', $tags[3])), $publicKey, \OPENSSL_ALGO_SHA256);
     }
 }

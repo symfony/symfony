@@ -75,13 +75,13 @@ class HttpHeaderParser
 
             $attributes = [];
             $rels = null;
-            if (preg_match_all(self::PARAM_PATTERN, $attributesString, $attributeMatches, \PREG_SET_ORDER)) {
+            if (preg_match_all(self::PARAM_PATTERN, $attributesString, $attributeMatches, \PREG_SET_ORDER | \PREG_UNMATCHED_AS_NULL)) {
                 foreach ($attributeMatches as $pm) {
                     $key = $pm[1];
                     $value = match (true) {
-                        // Quoted value, unescape quotes
-                        ($pm[2] ?? '') !== '' => stripcslashes($pm[2]),
-                        ($pm[3] ?? '') !== '' => $pm[3],
+                        // Quoted value, unescape quoted pairs
+                        null !== $pm[2] => preg_replace('/\\\\(.)/s', '$1', $pm[2]),
+                        null !== $pm[3] => $pm[3],
                         // No value
                         default => true,
                     };

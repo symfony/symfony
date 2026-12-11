@@ -128,7 +128,7 @@ class StreamedJsonResponse extends StreamedResponse
     private function streamIterable(iterable $iterable, int $jsonEncodingOptions, int $keyEncodingOptions): void
     {
         $isFirstItem = true;
-        $startTag = '[';
+        $startTag = $jsonEncodingOptions & \JSON_FORCE_OBJECT ? '{' : '[';
 
         foreach ($iterable as $key => $item) {
             if ($isFirstItem) {
@@ -154,7 +154,7 @@ class StreamedJsonResponse extends StreamedResponse
         }
 
         if ($isFirstItem) { // indicates that the generator was empty
-            echo '[';
+            echo $startTag;
         }
 
         echo '[' === $startTag ? ']' : '}';

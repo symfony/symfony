@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add the `consumable` option of transports to leave a transport that another application consumes out of `messenger:consume`
+
 8.2
 ---
 

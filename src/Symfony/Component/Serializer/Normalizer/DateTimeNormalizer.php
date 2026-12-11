@@ -72,10 +72,20 @@ final class DateTimeNormalizer implements NormalizerInterface, DenormalizerInter
             $data = $data->setTimezone($timezone);
         }
 
-        return match ($context[self::CAST_KEY] ?? $this->defaultContext[self::CAST_KEY] ?? false) {
-            'int' => (int) $data->format($dateTimeFormat),
-            'float' => (float) $data->format($dateTimeFormat),
-            default => $data->format($dateTimeFormat),
+        $cast = $context[self::CAST_KEY] ?? $this->defaultContext[self::CAST_KEY];
+        $value = $data->format($dateTimeFormat);
+
+        // Before the epoch, negative whole seconds and positive fractions must be added.
+        if ('float' === $cast && ('U.u' === $dateTimeFormat || 'U.v' === $dateTimeFormat) && '-' === $value[0]) {
+            [$seconds, $fraction] = explode('.', $value);
+
+            return round($seconds + (float) ('0.'.$fraction), \strlen($fraction));
+        }
+
+        return match ($cast) {
+            'int' => (int) $value,
+            'float' => (float) $value,
+            default => $value,
         };
     }
 
@@ -96,6 +106,10 @@ final class DateTimeNormalizer implements NormalizerInterface, DenormalizerInter
                     break;
                 case 'U.u':
                     $data = \sprintf('%.6F', $data);
+                    // PHP reads "-1.250000" as -1 + 0.25, so -1.25 must be written "-2.750000".
+                    if ('-' === $data[0] && is_numeric($data) && '000000' !== $us = substr($data, -6)) {
+                        $data = \sprintf('%.0F.%06d', substr($data, 0, -7) - 1, 1000000 - $us);
+                    }
                     break;
             }
         }

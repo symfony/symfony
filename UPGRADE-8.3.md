@@ -22,6 +22,15 @@ BrowserKit
 
  * `AbstractBrowser::setMaxRedirects()` now allows the given number of redirects. Before, `setMaxRedirects(1)` followed two redirects.
    If a test fails with "The maximum number (1) of redirections was reached.", increase the limit by one.
+ * `CookieJar::updateFromSetCookie()` and `CookieJar::updateFromResponse()` no longer split comma-separated cookies. Send each cookie in a separate `Set-Cookie` header.
+ * `Cookie::fromString()` converts cookie domains to lowercase and removes their leading dot. `CookieJar` handles these spellings as the same domain.
+   If you store serialized `CookieJar` objects, discard them when you upgrade. They can contain domains with a leading dot, and responses don't update these cookies anymore.
+ * `Cookie::fromString()` treats a header without `=` as a nameless cookie, and `HttpBrowser` sends nameless cookies as their value only. Cookies whose name and value are both empty are rejected.
+ * `Cookie::fromString()` rejects control bytes other than tabs, and cookies whose name and value exceed 4096 bytes. Attribute values longer than 1024 bytes are ignored.
+ * `Cookie::fromString()` reads the `Expires` attribute as browsers do. Dates are always in UTC, even when they have another time zone.
+   Dates with a numeric month like `31-07-2020`, dates without a time and relative dates like `tomorrow` are ignored.
+ * `Cookie::fromString()` limits the lifetime of cookies to 400 days.
+   If a test checks that a cookie expires later than that, check the `Set-Cookie` header of the response instead of the cookie jar.
 
 Cache
 -----

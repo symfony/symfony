@@ -46,6 +46,21 @@ class HttpBrowserTest extends AbstractBrowserTest
         $browser->request('GET', 'https://example.com/');
     }
 
+    public function testSendsNamelessCookiesAsTheirValue()
+    {
+        $client = new MockHttpClient([
+            new MockResponse('', ['response_headers' => ['Set-Cookie: token', 'Set-Cookie: sid=value']]),
+            function ($method, $url, $options) {
+                $this->assertSame(['cookie: token; sid=value'], $options['normalized_headers']['cookie'] ?? []);
+
+                return new MockResponse();
+            },
+        ]);
+        $browser = new HttpBrowser($client);
+        $browser->request('GET', 'https://example.com/');
+        $browser->request('GET', 'https://example.com/');
+    }
+
     public function testCookieDomainsWithNullBytesDoNotThrow()
     {
         $client = new MockHttpClient([

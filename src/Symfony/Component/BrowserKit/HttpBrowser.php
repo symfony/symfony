@@ -141,7 +141,7 @@ class HttpBrowser extends AbstractBrowser
         }
         $cookies = [];
         foreach ($this->getCookieJar()->allRawValues($request->getUri()) as $name => $value) {
-            $cookies[] = $name.'='.$value;
+            $cookies[] = '' === $name ? $value : $name.'='.$value;
         }
         if ($cookies) {
             $headers['cookie'] = implode('; ', $cookies);

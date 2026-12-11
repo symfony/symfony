@@ -22,18 +22,9 @@ use Symfony\Component\BrowserKit\Exception\UnexpectedValueException;
 class Cookie
 {
     /**
-     * Handles dates as defined by RFC 2616 section 3.3.1, and also some other
-     * non-standard, but common formats.
+     * The longest lifetime of the cookies received from a server: 400 days, as in browsers.
      */
-    private const DATE_FORMATS = [
-        'D, d M Y H:i:s T',
-        'D, d-M-y H:i:s T',
-        'D, d-M-Y H:i:s T',
-        'D, d-m-y H:i:s T',
-        'D, d-m-Y H:i:s T',
-        'D M j G:i:s Y',
-        'D M d H:i:s Y T',
-    ];
+    private const MAX_LIFETIME = 34560000;
 
     protected string $value;
     protected ?string $expires = null;
@@ -93,7 +84,7 @@ class Cookie
 
         if (null !== $this->expires) {
             $dateTime = \PHP_INT_SIZE >= 8 ? \DateTimeImmutable::createFromTimestamp((int) $this->expires) : \DateTimeImmutable::createFromFormat('U', $this->expires, new \DateTimeZone('GMT'));
-            $cookie .= '; expires='.str_replace('+0000', '', $dateTime->format(self::DATE_FORMATS[0]));
+            $cookie .= '; expires='.str_replace('+0000', '', $dateTime->format('D, d M Y H:i:s T'));
         }
 
         if ('' !== $this->domain) {
@@ -126,17 +117,27 @@ class Cookie
      */
     public static function fromString(string $cookie, ?string $url = null): static
     {
-        $parts = explode(';', $cookie);
-
-        if (!str_contains($parts[0], '=')) {
-            throw new InvalidArgumentException(\sprintf('The cookie string "%s" is not valid.', $parts[0]));
+        if (preg_match('/[\x00-\x08\x0A-\x1F\x7F]/', $cookie)) {
+            throw new InvalidArgumentException('The cookie string contains invalid control characters.');
         }
 
-        [$name, $value] = explode('=', array_shift($parts), 2);
+        $parts = explode(';', $cookie);
+        $pair = array_shift($parts);
+        [$name, $value] = str_contains($pair, '=') ? explode('=', $pair, 2) : ['', $pair];
+        $name = trim($name, " \t");
+        $value = trim($value, " \t");
+
+        if ('' === $name && '' === $value) {
+            throw new InvalidArgumentException('The cookie name and value cannot both be empty.');
+        }
+
+        if (\strlen($name) + \strlen($value) > 4096) {
+            throw new InvalidArgumentException('The cookie name and value exceed 4096 bytes.');
+        }
 
         $values = [
-            'name' => trim($name),
-            'value' => trim($value),
+            'name' => $name,
+            'value' => $value,
             'expires' => null,
             'path' => '/',
             'domain' => '',
@@ -151,16 +152,23 @@ class Cookie
                 throw new InvalidArgumentException(\sprintf('The URL "%s" is not valid.', $url));
             }
 
-            $values['domain'] = $urlParts['host'];
+            $values['domain'] = strtolower($urlParts['host']);
             $values['path'] = isset($urlParts['path']) ? substr($urlParts['path'], 0, strrpos($urlParts['path'], '/')) : '';
         }
 
+        $defaultDomain = $values['domain'];
+        $defaultPath = $values['path'];
         $maxAge = null;
         $hostOnly = null !== $url;
 
         foreach ($parts as $part) {
-            $elements = explode('=', $part, 2);
-            $attribute = strtolower(trim($elements[0]));
+            [$attribute, $attributeValue] = explode('=', $part, 2) + [1 => ''];
+            $attribute = strtolower(trim($attribute));
+            $attributeValue = trim($attributeValue, " \t");
+
+            if (\strlen($attributeValue) > 1024) {
+                continue;
+            }
 
             if ('secure' === $attribute) {
                 // Ignore the secure flag if the original URI is not given or is not HTTPS
@@ -169,54 +177,36 @@ class Cookie
                 }
 
                 $values['secure'] = true;
-
-                continue;
-            }
-
-            if ('httponly' === $attribute) {
+            } elseif ('httponly' === $attribute) {
                 $values['httponly'] = true;
-
-                continue;
-            }
-
-            if (2 === \count($elements)) {
-                $attributeValue = trim($elements[1]);
-
-                if ('expires' === $attribute) {
-                    if (null === $attributeValue = self::parseDate($attributeValue)) {
-                        continue;
-                    }
-                } elseif ('max-age' === $attribute) {
-                    if (preg_match('/^-?\d+$/D', $attributeValue)) {
-                        $maxAge = (int) $attributeValue;
-                    }
-
-                    continue;
-                } elseif ('path' === $attribute && !str_starts_with($attributeValue, '/')) {
-                    continue;
-                } elseif ('domain' === $attribute && '' === $attributeValue) {
-                    continue;
-                } elseif (!\in_array($attribute, ['domain', 'path', 'samesite'], true)) {
-                    continue;
+            } elseif ('expires' === $attribute) {
+                $values['expires'] = self::parseDate($attributeValue) ?? $values['expires'];
+            } elseif ('max-age' === $attribute) {
+                if (preg_match('/^-?\d+$/D', $attributeValue)) {
+                    $maxAge = (int) $attributeValue;
                 }
-
-                $hostOnly = $hostOnly && 'domain' !== $attribute;
-                $values[$attribute] = $attributeValue;
+            } elseif ('path' === $attribute) {
+                $values['path'] = str_starts_with($attributeValue, '/') ? $attributeValue : $defaultPath;
+            } elseif ('domain' === $attribute) {
+                $attributeValue = strtolower(str_starts_with($attributeValue, '.') ? substr($attributeValue, 1) : $attributeValue);
+                $hostOnly = null !== $url && '' === $attributeValue;
+                $values['domain'] = '' === $attributeValue ? $defaultDomain : $attributeValue;
+            } elseif ('samesite' === $attribute) {
+                $values['samesite'] = $attributeValue;
             }
         }
 
         // a host can set a cookie for a public suffix that is its own name, but only for itself (RFC 6265 section 5.3)
         if (!$hostOnly && null !== $url && !str_contains($domain = strtolower(trim($values['domain'], '.')), '.') && strtolower(rtrim($urlParts['host'], '.')) === $domain) {
             $hostOnly = true;
-            $values['domain'] = $urlParts['host'];
+            $values['domain'] = strtolower($urlParts['host']);
         }
 
+        // 1 is the earliest expiration time, 0 means a session cookie
         if (null !== $maxAge) {
-            $now = time();
-            // 1 is the earliest expiration time, 0 means a session cookie
-            $values['expires'] = 0 < $maxAge ? (\PHP_INT_MAX - $now > $maxAge ? $now + $maxAge : \PHP_INT_MAX) : 1;
-        } elseif ('0' === $values['expires']) {
-            $values['expires'] = 1;
+            $values['expires'] = 0 < $maxAge ? time() + min($maxAge, self::MAX_LIFETIME) : 1;
+        } elseif (null !== $values['expires']) {
+            $values['expires'] = max(1, min($values['expires'], time() + self::MAX_LIFETIME));
         }
 
         $cookie = new static(
@@ -233,31 +223,6 @@ class Cookie
         $cookie->hostOnly = $hostOnly;
 
         return $cookie;
-    }
-
-    private static function parseDate(string $dateValue): ?string
-    {
-        // trim single quotes around date if present
-        if (($length = \strlen($dateValue)) > 1 && "'" === $dateValue[0] && "'" === $dateValue[$length - 1]) {
-            $dateValue = substr($dateValue, 1, -1);
-        }
-
-        if ('' === $dateValue) {
-            return null;
-        }
-
-        foreach (self::DATE_FORMATS as $dateFormat) {
-            if (false !== $date = \DateTimeImmutable::createFromFormat($dateFormat, $dateValue, new \DateTimeZone('GMT'))) {
-                return $date->format('U');
-            }
-        }
-
-        // attempt a fallback for unusual formatting
-        if (false !== $date = date_create_immutable($dateValue, new \DateTimeZone('GMT'))) {
-            return $date->format('U');
-        }
-
-        return null;
     }
 
     /**
@@ -346,5 +311,41 @@ class Cookie
     public function getSameSite(): ?string
     {
         return $this->samesite;
+    }
+
+    /**
+     * Parses a date like browsers do: the parts can be in any order, and the day of the week and the time zone are ignored.
+     *
+     * @see https://www.rfc-editor.org/rfc/rfc10025.html#section-5.1.1
+     */
+    private static function parseDate(string $date): ?string
+    {
+        $time = $day = $month = $year = null;
+
+        foreach (preg_split('/[\x09\x20-\x2F\x3B-\x40\x5B-\x60\x7B-\x7E]+/', $date) as $token) {
+            if (null === $time && preg_match('/^(\d{1,2}):(\d{1,2}):(\d{1,2})(?!\d)/', $token, $matches)) {
+                $time = $matches;
+            } elseif (null === $day && preg_match('/^\d{1,2}(?!\d)/', $token, $matches)) {
+                $day = (int) $matches[0];
+            } elseif (null === $month && preg_match('/^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i', $token, $matches)) {
+                $month = date_parse($matches[0])['month'];
+            } elseif (null === $year && preg_match('/^\d{2,4}(?!\d)/', $token, $matches)) {
+                $year = (int) $matches[0];
+            }
+        }
+
+        if (null === $time || null === $day || null === $month || null === $year) {
+            return null;
+        }
+
+        if ($year < 100) {
+            $year += $year < 70 ? 2000 : 1900;
+        }
+
+        if ($year < 1601 || !checkdate($month, $day, $year) || $time[1] > 23 || $time[2] > 59 || $time[3] > 59) {
+            return null;
+        }
+
+        return (new \DateTimeImmutable('@0'))->setDate($year, $month, $day)->setTime((int) $time[1], (int) $time[2], (int) $time[3])->format('U');
     }
 }

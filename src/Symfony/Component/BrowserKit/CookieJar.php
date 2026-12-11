@@ -59,7 +59,7 @@ class CookieJar
                 if (!self::pathMatches($cookiePath, $path) || !isset($namedCookies[$name])) {
                     continue;
                 }
-                if ($domain && $namedCookies[$name]->isHostOnly() && ltrim($domain, '.') !== self::normalizeDomain($namedCookies[$name]->getDomain())) {
+                if ($domain && $namedCookies[$name]->isHostOnly() && $domain !== self::normalizeDomain($namedCookies[$name]->getDomain())) {
                     continue;
                 }
                 if (null === $match || self::isMoreSpecific($namedCookies[$name], $match)) {
@@ -118,21 +118,9 @@ class CookieJar
      */
     public function updateFromSetCookie(array $setCookies, ?string $uri = null): void
     {
-        $cookies = [];
-
-        foreach ($setCookies as $cookie) {
-            foreach (explode(',', $cookie) as $i => $part) {
-                if (0 === $i || preg_match('/^(?P<token>\s*[0-9A-Za-z!#\$%\&\'\*\+\-\.^_`\|~]+)=/', $part)) {
-                    $cookies[] = ltrim($part);
-                } else {
-                    $cookies[\count($cookies) - 1] .= ','.$part;
-                }
-            }
-        }
-
         $host = null !== $uri ? parse_url($uri, \PHP_URL_HOST) : null;
 
-        foreach ($cookies as $cookie) {
+        foreach ($setCookies as $cookie) {
             try {
                 $cookie = Cookie::fromString($cookie, $uri);
             } catch (InvalidArgumentException) {
@@ -285,19 +273,17 @@ class CookieJar
 
     private static function normalizeDomain(string $domain): string
     {
-        // domain names are case-insensitive (RFC 6265 section 5.2.3)
-        $domain = strtolower($domain);
+        // domain names are case-insensitive and cookie domains ignore their leading dot (RFC 10025 section 5.6.3)
+        $domain = strtolower(ltrim($domain, '.'));
 
         if (!str_contains($domain, ':') || str_contains($domain, "\0")) {
             return $domain;
         }
 
-        $ip = ltrim($domain, '.');
-        $prefix = substr($domain, 0, \strlen($domain) - \strlen($ip));
-        $bracketed = str_starts_with($ip, '[') && str_ends_with($ip, ']');
-        if (false !== $address = @inet_pton($bracketed ? substr($ip, 1, -1) : $ip)) {
+        $bracketed = str_starts_with($domain, '[') && str_ends_with($domain, ']');
+        if (false !== $address = @inet_pton($bracketed ? substr($domain, 1, -1) : $domain)) {
             if (false !== $address = inet_ntop($address)) {
-                return $prefix.($bracketed ? '['.$address.']' : $address);
+                return $bracketed ? '['.$address.']' : $address;
             }
         }
 

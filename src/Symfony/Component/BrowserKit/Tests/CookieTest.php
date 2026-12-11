@@ -76,13 +76,34 @@ class CookieTest extends TestCase
         return [
             ['foo=bar; expires=Fri, 31-Jul-2020 08:49:37 GMT'],
             ['foo=bar; expires=Fri, 31 Jul 2020 08:49:37 GMT'],
-            ['foo=bar; expires=Fri, 31-07-2020 08:49:37 GMT'],
-            ['foo=bar; expires=Fri, 31-07-20 08:49:37 GMT'],
             ['foo=bar; expires=Friday, 31-Jul-20 08:49:37 GMT'],
             ['foo=bar; expires=Fri Jul 31 08:49:37 2020'],
             ['foo=bar; expires=\'Fri Jul 31 08:49:37 2020\''],
             ['foo=bar; expires=Friday July 31st 2020, 08:49:37 GMT'],
+            ['foo=bar; expires=Flursday July 31st 2020, 08:49:37 GMT'],
+            ['foo=bar; expires=Mon, 31 Jul 2020 08:49:37 GMT'],
+            ['foo=bar; expires=Fri, 31 Jul 2020 08:49:37 +0200'],
+            ['foo=bar; expires=Fri, 31 Jul 2020 08:49:37 CEST'],
+            ['foo=bar; expires="Fri, 31 Jul 2020 08:49:37"'],
+            ['foo=bar; expires=31 JULY 2020 8:49:37'],
+            ['foo=bar; expires=2020 31 Jul 08:49:37'],
+            ['foo=bar; expires=08:49:37 31 Jul 20 Aug 30'],
+            ['foo=bar; expires=31/Jul/20 08:49:37 and the rest is ignored'],
         ];
+    }
+
+    #[DataProvider('provideTwoDigitYears')]
+    public function testFromStringReadsTwoDigitYears(string $year, string $expected)
+    {
+        $this->assertSame($expected, gmdate('Y-m-d', Cookie::fromString("foo=bar; expires=Fri, 31-Jul-$year 08:49:37 GMT")->getExpiresTime()));
+    }
+
+    public static function provideTwoDigitYears(): iterable
+    {
+        yield ['00', '2000-07-31'];
+        yield ['20', '2020-07-31'];
+        yield ['70', '1970-07-31'];
+        yield ['99', '1999-07-31'];
     }
 
     public function testFromStringWithCapitalization()
@@ -102,11 +123,134 @@ class CookieTest extends TestCase
         $this->assertSame('foo=bar; domain=www.myotherexample.com; path=/', (string) Cookie::fromString('foo=bar; domain=www.myotherexample.com', 'http://www.example.com/'));
     }
 
+    public function testFromStringNormalizesDomains()
+    {
+        $this->assertSame('www.example.com', Cookie::fromString('foo=bar', 'http://WWW.Example.COM/')->getDomain());
+        $this->assertSame('example.com', Cookie::fromString('foo=bar; Domain=.Example.COM')->getDomain());
+        $this->assertSame('example.com', Cookie::fromString('foo=bar; Domain=.; Domain=example.com')->getDomain());
+        $this->assertSame('localhost', Cookie::fromString('foo=bar; Domain=.LocalHost', 'http://LOCALHOST/')->getDomain());
+    }
+
+    #[TestWith(['Domain='])]
+    #[TestWith(['Domain=.'])]
+    #[TestWith(['Domain'])]
+    #[TestWith(['Domain=example.com; Domain='])]
+    #[TestWith(['Domain=example.com; Domain=.'])]
+    #[TestWith(['Domain=example.com; Domain'])]
+    public function testFromStringUsesTheHostWhenTheLastDomainIsEmpty(string $attributes)
+    {
+        $cookie = Cookie::fromString('foo=bar; '.$attributes, 'https://www.example.com/');
+
+        $this->assertTrue($cookie->isHostOnly());
+        $this->assertSame('www.example.com', $cookie->getDomain());
+
+        $cookie = Cookie::fromString('foo=bar; '.$attributes);
+
+        $this->assertFalse($cookie->isHostOnly());
+        $this->assertSame('', $cookie->getDomain());
+    }
+
+    public function testFromStringRejectsAnEmptyNameAndValue()
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        Cookie::fromString("\t = \t");
+    }
+
+    #[DataProvider('provideNamelessCookies')]
+    public function testFromStringParsesNamelessCookies(string $header)
+    {
+        $cookie = Cookie::fromString($header);
+
+        $this->assertSame('', $cookie->getName());
+        $this->assertSame('token', $cookie->getRawValue());
+        $this->assertEquals($cookie, Cookie::fromString((string) $cookie));
+    }
+
+    public static function provideNamelessCookies(): iterable
+    {
+        yield ['token'];
+        yield ['=token'];
+        yield ["\t token \t"];
+        yield ["\t = token \t"];
+    }
+
+    #[DataProvider('provideCookiesWithControlCharacters')]
+    public function testFromStringRejectsControlCharacters(string $cookie)
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        Cookie::fromString($cookie);
+    }
+
+    public static function provideCookiesWithControlCharacters(): iterable
+    {
+        foreach (array_merge(range(0, 8), range(10, 31), [127]) as $byte) {
+            foreach (['fo%so=bar', 'foo=ba%sr', 'foo=bar; Path=/fo%so', 'foo=bar; unknown=ba%sr'] as $format) {
+                yield [\sprintf($format, \chr($byte))];
+            }
+        }
+    }
+
+    #[DataProvider('provideOversizedCookies')]
+    public function testFromStringRejectsOversizedCookies(string $cookie)
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        Cookie::fromString($cookie);
+    }
+
+    public static function provideOversizedCookies(): iterable
+    {
+        yield ['f='.str_repeat('a', 4096)];
+        yield [str_repeat('a', 4096).'=v'];
+    }
+
+    public function testFromStringAcceptsCookiesAtTheSizeLimit()
+    {
+        $value = str_repeat('a', 4095);
+        $cookie = Cookie::fromString("\tf = $value\t");
+
+        $this->assertSame('f', $cookie->getName());
+        $this->assertSame($value, $cookie->getRawValue());
+    }
+
+    public function testFromStringPreservesTabsAndNonAsciiBytes()
+    {
+        $this->assertSame("bar\tbaz\x80", Cookie::fromString("foo=bar\tbaz\x80")->getRawValue());
+    }
+
+    #[DataProvider('provideOversizedAttributes')]
+    public function testFromStringIgnoresOversizedAttributes(string $attributes, string $getter, mixed $expected)
+    {
+        $cookie = Cookie::fromString('foo=bar; '.$attributes, 'https://example.com/account/login');
+
+        $this->assertSame($expected, $cookie->$getter());
+    }
+
+    public static function provideOversizedAttributes(): iterable
+    {
+        yield ['Path=/account; Path=/'.str_repeat('a', 1024), 'getPath', '/account'];
+        yield ['Domain=example.com; Domain='.str_repeat('a', 1025), 'getDomain', 'example.com'];
+        yield ['SameSite=Lax; SameSite='.str_repeat('a', 1025), 'getSameSite', 'Lax'];
+        yield ['Expires=Fri, 20 May 2011 15:25:52 GMT; Expires='.str_repeat('a', 1025), 'getExpiresTime', '1305905152'];
+        yield ['Max-Age=0; Max-Age='.str_repeat('0', 1024).'1', 'isExpired', true];
+        yield ['Secure='.str_repeat('a', 1025), 'isSecure', false];
+        yield ['HttpOnly='.str_repeat('a', 1025), 'isHttpOnly', false];
+    }
+
+    public function testFromStringAcceptsAttributesAtTheSizeLimit()
+    {
+        $path = '/'.str_repeat('a', 1023);
+
+        $this->assertSame($path, Cookie::fromString('foo=bar; Path='.$path)->getPath());
+    }
+
     public function testFromStringTrimsAttributeNamesAndValues()
     {
         $cookie = Cookie::fromString('foo=bar; Domain = .example.com; Path = /account; Expires = Fri, 20 May 2011 15:25:52 GMT; SameSite = Lax', 'http://www.example.com/');
 
-        $this->assertSame('.example.com', $cookie->getDomain());
+        $this->assertSame('example.com', $cookie->getDomain());
         $this->assertSame('/account', $cookie->getPath());
         $this->assertSame('1305905152', $cookie->getExpiresTime());
         $this->assertSame('Lax', $cookie->getSameSite());
@@ -119,6 +263,9 @@ class CookieTest extends TestCase
         $this->assertSame('/foo', Cookie::fromString('foo=bar; Path=relative', 'http://example.com/foo/bar')->getPath());
         $this->assertSame('/foo', Cookie::fromString('foo=bar; Path=', 'http://example.com/foo/bar')->getPath());
         $this->assertSame('/', Cookie::fromString('foo=bar; Path=relative')->getPath());
+        $this->assertSame('/foo', Cookie::fromString('foo=bar; Path=/; Path=relative', 'http://example.com/foo/bar')->getPath());
+        $this->assertSame('/foo', Cookie::fromString('foo=bar; Path=/; Path', 'http://example.com/foo/bar')->getPath());
+        $this->assertSame('/', Cookie::fromString('foo=bar; Path=relative; Path=/', 'http://example.com/foo/bar')->getPath());
     }
 
     public function testFromStringIgnoresUnknownAttributes()
@@ -152,8 +299,19 @@ class CookieTest extends TestCase
         $this->assertGreaterThanOrEqual($before + 60, $cookie->getExpiresTime());
         $this->assertLessThanOrEqual(time() + 60, $cookie->getExpiresTime());
         $this->assertFalse($cookie->isExpired());
+    }
 
-        $this->assertSame((string) \PHP_INT_MAX, Cookie::fromString('foo=bar; Max-Age=99999999999999999999')->getExpiresTime());
+    #[TestWith(['Max-Age=34560001'])]
+    #[TestWith(['Max-Age=99999999999999999999'])]
+    #[TestWith(['Expires=Fri, 31 Dec 9999 23:59:59 GMT'])]
+    #[TestWith(['Expires=Fri, 20 May 2011 15:25:52 GMT; Max-Age=34560001'])]
+    public function testFromStringLimitsTheLifetimeTo400Days(string $attributes)
+    {
+        $before = time();
+        $expires = Cookie::fromString('foo=bar; '.$attributes)->getExpiresTime();
+
+        $this->assertGreaterThanOrEqual($before + 34560000, $expires);
+        $this->assertLessThanOrEqual(time() + 34560000, $expires);
     }
 
     public function testFromStringExpiresCookiesAtTheUnixEpoch()
@@ -188,19 +346,29 @@ class CookieTest extends TestCase
     public function testFromStringThrowsAnExceptionIfCookieIsNotValid()
     {
         $this->expectException(InvalidArgumentException::class);
-        Cookie::fromString('foo');
+        Cookie::fromString('');
     }
 
-    public function testFromStringIgnoresInvalidExpiresDate()
-    {
-        $cookie = Cookie::fromString('foo=bar; expires=Flursday July 31st 2020, 08:49:37 GMT');
-
-        $this->assertFalse($cookie->isExpired());
-    }
-
-    #[TestWith(['Flursday July 31st 2020, 08:49:37 GMT'])]
     #[TestWith([''])]
     #[TestWith(["''"])]
+    #[TestWith(['tomorrow'])]
+    #[TestWith(['1 year ago'])]
+    #[TestWith(['1305905152'])]
+    #[TestWith(['2020-07-31T08:49:37Z'])]
+    #[TestWith(['Fri, 31-07-2020 08:49:37 GMT'])]
+    #[TestWith(['Fri, 31 Jul 2020 08:49 GMT'])]
+    #[TestWith(['Fri, 31 Jul 2020 24:00:00 GMT'])]
+    #[TestWith(['Fri, 31 Jul 2020 08:60:00 GMT'])]
+    #[TestWith(['Fri, 31 Jul 2020 08:49:60 GMT'])]
+    #[TestWith(['Fri, 31 Jul 2020 008:49:37 GMT'])]
+    #[TestWith(['Fri, 31 Jul 1600 08:49:37 GMT'])]
+    #[TestWith(['Fri, 31 Jul 20200 08:49:37 GMT'])]
+    #[TestWith(['Fri, 31 Jul 120 08:49:37 GMT'])]
+    #[TestWith(['08:49:37.123 31 Jul 2020'])]
+    #[TestWith(['Fri, 00 Jul 2020 08:49:37 GMT'])]
+    #[TestWith(['Fri, 32 Jul 2020 08:49:37 GMT'])]
+    #[TestWith(['Mon, 31 Feb 2020 08:49:37 GMT'])]
+    #[TestWith(['Mon, 29 Feb 2021 08:49:37 GMT'])]
     public function testFromStringIgnoresInvalidExpiresAttributes(string $expires)
     {
         $this->assertNull(Cookie::fromString('foo=bar; Expires='.$expires)->getExpiresTime());

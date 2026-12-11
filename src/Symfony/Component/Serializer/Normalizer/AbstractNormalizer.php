@@ -340,6 +340,11 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
         // clean up even if no match
         unset($context[static::OBJECT_TO_POPULATE]);
 
+        if (is_a($class, \SplFileInfo::class, true)) {
+            // data would choose the file the object points at
+            throw NotNormalizableValueException::createForUnexpectedDataType(sprintf('Data expected to be an instance of "%s" ("%s" given).', $class, get_debug_type($data)), $data, [$class], $context['deserialization_path'] ?? null, true);
+        }
+
         $constructor = $this->getConstructor($data, $class, $context, $reflectionClass, $allowedAttributes);
         if ($constructor) {
             $context['has_constructor'] = true;

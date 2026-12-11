@@ -13,6 +13,8 @@ namespace Symfony\Component\Serializer\Tests\Normalizer;
 
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\File\File;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\PropertyInfo\Extractor\PhpDocExtractor;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
@@ -23,12 +25,14 @@ use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactoryInterface;
 use Symfony\Component\Serializer\Mapping\Loader\LoaderChain;
 use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
+use Symfony\Component\Serializer\Normalizer\GetSetMethodNormalizer;
 use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
 use Symfony\Component\Serializer\Normalizer\PropertyNormalizer;
 use Symfony\Component\Serializer\Serializer;
 use Symfony\Component\Serializer\Tests\Fixtures\AbstractNormalizerDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\Annotations\IgnoreDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\Dummy;
+use Symfony\Component\Serializer\Tests\Fixtures\DummyWithUploadedFile;
 use Symfony\Component\Serializer\Tests\Fixtures\DummyWithWithVariadicParameterConstructor;
 use Symfony\Component\Serializer\Tests\Fixtures\NullableConstructorArgumentDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\NullableOptionalConstructorArgumentDummy;
@@ -312,5 +316,63 @@ class AbstractNormalizerTest extends TestCase
         $normalizer = new ObjectNormalizer();
 
         $normalizer->denormalize('{}', UnitEnumDummy::class);
+    }
+
+    /**
+     * @dataProvider provideFileObjectsFromData
+     */
+    public function testDenormalizeFileObjectFromData(AbstractNormalizer $normalizer, string $type, array $data)
+    {
+        $serializer = new Serializer([$normalizer]);
+
+        try {
+            $serializer->denormalize($data, $type, null, ['deserialization_path' => 'file']);
+            $this->fail('A file object must not be built from data.');
+        } catch (NotNormalizableValueException $e) {
+            $this->assertSame([$type], $e->getExpectedTypes());
+            $this->assertSame('file', $e->getPath());
+            $this->assertTrue($e->canUseMessageForUser());
+        }
+    }
+
+    public static function provideFileObjectsFromData(): iterable
+    {
+        $uploadedFile = ['path' => __FILE__, 'originalName' => 'test.gif', 'test' => true];
+
+        foreach ([new ObjectNormalizer(), new GetSetMethodNormalizer()] as $normalizer) {
+            $name = \get_class($normalizer);
+            yield $name.' UploadedFile' => [$normalizer, UploadedFile::class, $uploadedFile];
+            yield $name.' File' => [$normalizer, File::class, ['path' => __FILE__]];
+            yield $name.' SplFileInfo' => [$normalizer, \SplFileInfo::class, ['filename' => __FILE__]];
+            yield $name.' SplFileObject' => [$normalizer, \SplFileObject::class, ['filename' => __FILE__]];
+        }
+
+        // the other file classes have no properties, so PropertyNormalizer doesn't support them
+        yield PropertyNormalizer::class.' UploadedFile' => [new PropertyNormalizer(), UploadedFile::class, $uploadedFile];
+    }
+
+    public function testDenormalizeNestedFileObjectFromData()
+    {
+        $serializer = new Serializer([new ObjectNormalizer()]);
+
+        $this->expectException(NotNormalizableValueException::class);
+        $this->expectExceptionMessage(sprintf('Data expected to be an instance of "%s" ("array" given).', UploadedFile::class));
+
+        $serializer->denormalize(['file' => ['path' => __FILE__, 'originalName' => 'test.gif', 'test' => true]], DummyWithUploadedFile::class);
+    }
+
+    public function testDenormalizeSplFileObjectFromDataDoesNotOpenTheFile()
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sf_serializer_');
+        file_put_contents($file, 'content');
+
+        try {
+            (new Serializer([new ObjectNormalizer()]))->denormalize(['filename' => $file, 'mode' => 'w'], \SplFileObject::class);
+            $this->fail('A file object must not be built from data.');
+        } catch (NotNormalizableValueException $e) {
+            $this->assertStringEqualsFile($file, 'content');
+        } finally {
+            unlink($file);
+        }
     }
 }

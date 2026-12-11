@@ -257,6 +257,55 @@ class PdoSessionHandlerTest extends TestCase
         $this->assertSame('other_data', $otherData);
     }
 
+    /**
+     * @dataProvider provideLockModes
+     */
+    public function testWriteSessionThatWasRead(int $lockMode)
+    {
+        $pdo = $this->getMemorySqlitePdo();
+        $storage = new PdoSessionHandler($pdo, ['lock_mode' => $lockMode]);
+        $storage->open('', 'sid');
+        $storage->read('id');
+        $storage->write('id', 'data');
+        $storage->close();
+
+        $storage->open('', 'sid');
+        $this->assertSame('data', $storage->read('id'));
+        $this->assertTrue($storage->write('id', 'new data'));
+        $storage->close();
+
+        $storage->open('', 'sid');
+        $this->assertSame('new data', $storage->read('id'));
+        $storage->close();
+    }
+
+    /**
+     * @dataProvider provideLockModes
+     */
+    public function testWriteDoesNotRecreateSessionDestroyedSinceRead(int $lockMode)
+    {
+        $pdo = $this->getMemorySqlitePdo();
+        $storage = new PdoSessionHandler($pdo, ['lock_mode' => $lockMode]);
+        $storage->open('', 'sid');
+        $storage->read('id');
+        $storage->write('id', 'data');
+        $storage->close();
+
+        $storage->open('', 'sid');
+        $this->assertSame('data', $storage->read('id'));
+        $pdo->exec('DELETE FROM sessions');
+        $this->assertTrue($storage->write('id', 'new data'));
+        $storage->close();
+
+        $this->assertEquals(0, $pdo->query('SELECT COUNT(*) FROM sessions')->fetchColumn());
+    }
+
+    public static function provideLockModes(): iterable
+    {
+        yield [PdoSessionHandler::LOCK_NONE];
+        yield [PdoSessionHandler::LOCK_TRANSACTIONAL];
+    }
+
     public function testSessionDestroy()
     {
         $pdo = $this->getMemorySqlitePdo();

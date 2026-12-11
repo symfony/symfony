@@ -39,6 +39,11 @@ class MongoDbSessionHandler extends AbstractSessionHandler
     private $options;
 
     /**
+     * @var string|null The id of the session that existed when it was read
+     */
+    private $existingSessionId;
+
+    /**
      * Constructor.
      *
      * List of available options:
@@ -98,6 +103,10 @@ class MongoDbSessionHandler extends AbstractSessionHandler
      */
     protected function doDestroy(string $sessionId)
     {
+        if ($sessionId === $this->existingSessionId) {
+            $this->existingSessionId = null;
+        }
+
         $this->getCollection()->deleteOne([
             $this->options['id_field'] => $sessionId,
         ]);
@@ -129,10 +138,11 @@ class MongoDbSessionHandler extends AbstractSessionHandler
             $this->options['data_field'] => new Binary($data, Binary::TYPE_OLD_BINARY),
         ];
 
+        // A session destroyed after it was read, for example by a concurrent logout, must not be recreated
         $this->getCollection()->updateOne(
             [$this->options['id_field'] => $sessionId],
             ['$set' => $fields],
-            ['upsert' => true]
+            ['upsert' => $sessionId !== $this->existingSessionId]
         );
 
         return true;
@@ -167,11 +177,10 @@ class MongoDbSessionHandler extends AbstractSessionHandler
             $this->options['expiry_field'] => ['$gte' => new UTCDateTime()],
         ]);
 
-        if (null === $dbData) {
-            return '';
-        }
+        $data = null === $dbData ? '' : $dbData[$this->options['data_field']]->getData();
+        $this->existingSessionId = '' !== $data ? $sessionId : null;
 
-        return $dbData[$this->options['data_field']]->getData();
+        return $data;
     }
 
     private function getCollection(): Collection

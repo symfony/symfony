@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\Extension\Core\Type\DateType;
+use Symfony\Component\Form\Extension\Core\Type\FileType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\NumberType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
@@ -24,8 +25,11 @@ use Symfony\Component\Form\Guess\Guess;
 use Symfony\Component\Form\Guess\TypeGuess;
 use Symfony\Component\Form\Guess\ValueGuess;
 use Symfony\Component\Validator\Constraint;
+use Symfony\Component\Validator\Constraints\All;
+use Symfony\Component\Validator\Constraints\Count;
 use Symfony\Component\Validator\Constraints\Email;
 use Symfony\Component\Validator\Constraints\File;
+use Symfony\Component\Validator\Constraints\Image;
 use Symfony\Component\Validator\Constraints\IsTrue;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -187,6 +191,64 @@ class ValidatorTypeGuesserTest extends TestCase
         $typeGuess = $this->guesser->guessTypeForConstraint($constraint);
         $this->assertInstanceOf(TypeGuess::class, $typeGuess);
         $this->assertArrayNotHasKey('attr', $typeGuess->getOptions());
+    }
+
+    #[DataProvider('guessAcceptProvider')]
+    public function testGuessAcceptForConstraint(File $constraint, string $accept)
+    {
+        $typeGuess = $this->guesser->guessTypeForConstraint($constraint);
+
+        $this->assertInstanceOf(TypeGuess::class, $typeGuess);
+        $this->assertSame(FileType::class, $typeGuess->getType());
+        $this->assertSame(['attr' => ['accept' => $accept]], $typeGuess->getOptions());
+        $this->assertSame(Guess::HIGH_CONFIDENCE, $typeGuess->getConfidence());
+    }
+
+    public static function guessAcceptProvider(): iterable
+    {
+        yield 'extensions' => [new File(extensions: ['pdf', 'docx']), '.pdf,.docx'];
+        yield 'extension as a string' => [new File(extensions: 'pdf'), '.pdf'];
+        yield 'extensions with their media types' => [new File(extensions: ['csv' => ['text/csv', 'text/plain'], 'txt' => 'text/plain', 'pdf']), '.csv,.txt,.pdf'];
+        yield 'extensions and media types' => [new File(extensions: ['pdf'], mimeTypes: ['application/pdf', 'application/x-pdf']), '.pdf,application/pdf,application/x-pdf'];
+        yield 'extensions and media type as a string' => [new File(extensions: ['pdf'], mimeTypes: 'application/pdf'), '.pdf,application/pdf'];
+        yield 'image' => [new Image(), 'image/*'];
+        yield 'image with extensions' => [new Image(extensions: ['jpg', 'png']), '.jpg,.png'];
+        yield 'image with media types' => [new Image(mimeTypes: ['image/png']), 'image/png'];
+    }
+
+    public function testGuessAcceptForConstraintWithEmptyExtensions()
+    {
+        $this->assertSame([], $this->guesser->guessTypeForConstraint(new File(extensions: ''))->getOptions());
+        $this->assertSame([], $this->guesser->guessTypeForConstraint(new File(extensions: []))->getOptions());
+    }
+
+    #[DataProvider('guessMultipleFileTypeProvider')]
+    public function testGuessMultipleFileTypeForAllConstraint(All $constraint, array $options)
+    {
+        $this->assertEquals(new TypeGuess(FileType::class, $options, Guess::HIGH_CONFIDENCE), $this->guesser->guessTypeForConstraint($constraint));
+    }
+
+    public static function guessMultipleFileTypeProvider(): iterable
+    {
+        yield 'file' => [new All([new File()]), ['multiple' => true]];
+        yield 'file with extensions' => [new All([new File(extensions: ['pdf'])]), ['multiple' => true, 'attr' => ['accept' => '.pdf']]];
+        yield 'file with media types' => [new All([new File(mimeTypes: ['application/pdf'])]), ['multiple' => true, 'attr' => ['accept' => 'application/pdf']]];
+        yield 'image' => [new All([new Image()]), ['multiple' => true, 'attr' => ['accept' => 'image/*']]];
+        yield 'file after another constraint' => [new All([new NotNull(), new File(extensions: ['pdf'])]), ['multiple' => true, 'attr' => ['accept' => '.pdf']]];
+        yield 'single constraint' => [new All(new File(extensions: ['pdf'])), ['multiple' => true, 'attr' => ['accept' => '.pdf']]];
+    }
+
+    public function testGuessTypeForAllConstraintWithoutFile()
+    {
+        $this->assertNull($this->guesser->guessTypeForConstraint(new All([new NotBlank(), new Length(max: 10)])));
+    }
+
+    public function testGuessMultipleFileTypeOverCollectionType()
+    {
+        $this->metadata->addPropertyConstraint(self::TEST_PROPERTY, new Count(max: 3));
+        $this->metadata->addPropertyConstraint(self::TEST_PROPERTY, new All([new File(extensions: ['pdf'])]));
+
+        $this->assertEquals(new TypeGuess(FileType::class, ['multiple' => true, 'attr' => ['accept' => '.pdf']], Guess::HIGH_CONFIDENCE), $this->guesser->guessType(self::TEST_CLASS, self::TEST_PROPERTY));
     }
 
     public static function maxLengthTypeProvider()

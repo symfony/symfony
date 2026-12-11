@@ -2304,6 +2304,8 @@ class Configuration implements ConfigurationInterface
                                         } else {
                                             $list[] = ['code' => $key, 'methods' => $val];
                                         }
+                                    } elseif (\is_string($val)) {
+                                        $list[] = ['code' => $key, 'methods' => $val];
                                     } elseif (true === $val || null === $val) {
                                         $list[] = ['code' => $key];
                                     }

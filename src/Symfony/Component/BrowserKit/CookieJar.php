@@ -21,10 +21,14 @@ use Symfony\Component\BrowserKit\Exception\InvalidArgumentException;
 class CookieJar
 {
     protected array $cookieJar = [];
+    private array $creationOrder = [];
+    private int $nextCreationOrder = 0;
 
     public function set(Cookie $cookie): void
     {
-        $this->cookieJar[self::normalizeDomain($cookie->getDomain())][$cookie->getPath()][$cookie->getName()] = $cookie;
+        $domain = self::normalizeDomain($cookie->getDomain());
+        $this->creationOrder[$domain][$cookie->getPath()][$cookie->getName()] ??= $this->nextCreationOrder++;
+        $this->cookieJar[$domain][$cookie->getPath()][$cookie->getName()] = $cookie;
     }
 
     /**
@@ -91,12 +95,12 @@ class CookieJar
         }
 
         foreach ($domains as $domain) {
-            unset($this->cookieJar[$domain][$path][$name]);
+            unset($this->creationOrder[$domain][$path][$name], $this->cookieJar[$domain][$path][$name]);
 
-            if (empty($this->cookieJar[$domain][$path])) {
+            if ([] === ($this->cookieJar[$domain][$path] ?? [])) {
                 unset($this->cookieJar[$domain][$path]);
 
-                if (empty($this->cookieJar[$domain])) {
+                if ([] === ($this->cookieJar[$domain] ?? [])) {
                     unset($this->cookieJar[$domain]);
                 }
             }
@@ -109,6 +113,8 @@ class CookieJar
     public function clear(): void
     {
         $this->cookieJar = [];
+        $this->creationOrder = [];
+        $this->nextCreationOrder = 0;
     }
 
     /**
@@ -180,41 +186,11 @@ class CookieJar
      */
     public function allValues(string $uri, bool $returnsRawValue = false): array
     {
-        $this->flushExpiredCookies();
-
-        $parts = array_replace(['path' => '/'], parse_url($uri));
-        if (isset($parts['host'])) {
-            $parts['host'] = self::normalizeDomain($parts['host']);
-        }
         $cookies = [];
-        foreach ($this->cookieJar as $domain => $pathCookies) {
-            if ($domain) {
-                $domain = '.'.ltrim($domain, '.');
-                if (!str_ends_with('.'.$parts['host'], $domain)) {
-                    continue;
-                }
-            }
-
-            foreach ($pathCookies as $path => $namedCookies) {
-                if (!self::pathMatches($path, $parts['path'])) {
-                    continue;
-                }
-
-                foreach ($namedCookies as $cookie) {
-                    if ($cookie->isSecure() && 'https' !== strtolower($parts['scheme'] ?? '')) {
-                        continue;
-                    }
-
-                    if ($cookie->isHostOnly() && $parts['host'] !== self::normalizeDomain($cookie->getDomain())) {
-                        continue;
-                    }
-
-                    $name = $cookie->getName();
-
-                    if (!isset($cookies[$name]) || self::isMoreSpecific($cookie, $cookies[$name])) {
-                        $cookies[$name] = $cookie;
-                    }
-                }
+        foreach ($this->getCookiesForUri($uri) as $cookie) {
+            $name = $cookie->getName();
+            if (!isset($cookies[$name]) || self::isMoreSpecific($cookie, $cookies[$name])) {
+                $cookies[$name] = $cookie;
             }
         }
 
@@ -230,6 +206,19 @@ class CookieJar
     }
 
     /**
+     * Returns not yet expired cookies for the given URI, longest paths first, then oldest first.
+     *
+     * @return list<Cookie>
+     */
+    public function allForUri(string $uri): array
+    {
+        $cookies = $this->getCookiesForUri($uri);
+        usort($cookies, fn (Cookie $left, Cookie $right) => \strlen($right->getPath()) <=> \strlen($left->getPath()) ?: $this->getCreationOrder($left) <=> $this->getCreationOrder($right));
+
+        return $cookies;
+    }
+
+    /**
      * Removes all expired cookies.
      */
     public function flushExpiredCookies(): void
@@ -238,7 +227,7 @@ class CookieJar
             foreach ($pathCookies as $path => $namedCookies) {
                 foreach ($namedCookies as $name => $cookie) {
                     if ($cookie->isExpired()) {
-                        unset($this->cookieJar[$domain][$path][$name]);
+                        unset($this->creationOrder[$domain][$path][$name], $this->cookieJar[$domain][$path][$name]);
                     }
                 }
             }
@@ -302,5 +291,46 @@ class CookieJar
         }
 
         return $domain;
+    }
+
+    private function getCookiesForUri(string $uri): array
+    {
+        $this->flushExpiredCookies();
+
+        $parts = array_replace(['path' => '/'], parse_url($uri));
+        if (isset($parts['host'])) {
+            $parts['host'] = self::normalizeDomain($parts['host']);
+        }
+        $cookies = [];
+        foreach ($this->cookieJar as $domain => $pathCookies) {
+            if ($domain && !str_ends_with('.'.$parts['host'], '.'.ltrim($domain, '.'))) {
+                continue;
+            }
+
+            foreach ($pathCookies as $path => $namedCookies) {
+                if (!self::pathMatches($path, $parts['path'])) {
+                    continue;
+                }
+
+                foreach ($namedCookies as $cookie) {
+                    if ($cookie->isSecure() && 'https' !== strtolower($parts['scheme'] ?? '')) {
+                        continue;
+                    }
+
+                    if ($cookie->isHostOnly() && $parts['host'] !== self::normalizeDomain($cookie->getDomain())) {
+                        continue;
+                    }
+
+                    $cookies[] = $cookie;
+                }
+            }
+        }
+
+        return $cookies;
+    }
+
+    private function getCreationOrder(Cookie $cookie): int
+    {
+        return $this->creationOrder[self::normalizeDomain($cookie->getDomain())][$cookie->getPath()][$cookie->getName()] ?? -1;
     }
 }

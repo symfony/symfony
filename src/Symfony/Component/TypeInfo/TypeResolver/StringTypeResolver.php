@@ -99,6 +99,17 @@ final class StringTypeResolver implements TypeResolverInterface
             throw new UnsupportedException(\sprintf('Expected subject to be a "string", "%s" given.', get_debug_type($subject)), $subject);
         }
 
+        if (Lexer::class === $this->lexer::class && TypeParser::class === $this->parser::class) {
+            $type = match ($subject) {
+                'self', 'static', 'parent' => null,
+                default => $this->resolveBuiltinIdentifier($subject, $typeContext),
+            };
+
+            if (null !== $type) {
+                return $type;
+            }
+        }
+
         try {
             return $this->getTypeFromNode($this->parse($subject), $typeContext);
         } catch (\DomainException|ParserException $e) {

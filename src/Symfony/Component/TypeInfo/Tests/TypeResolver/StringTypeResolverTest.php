@@ -12,6 +12,10 @@
 namespace Symfony\Component\TypeInfo\Tests\TypeResolver;
 
 use PHPStan\PhpDocParser\Ast\Type\ArrayShapeNode;
+use PHPStan\PhpDocParser\Ast\Type\IdentifierTypeNode;
+use PHPStan\PhpDocParser\Lexer\Lexer;
+use PHPStan\PhpDocParser\Parser\TypeParser;
+use PHPStan\PhpDocParser\ParserConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\TypeInfo\Exception\InvalidArgumentException;
@@ -41,6 +45,40 @@ class StringTypeResolverTest extends TestCase
     protected function setUp(): void
     {
         $this->resolver = new StringTypeResolver();
+    }
+
+    public function testPlainBuiltinNamesPreserveTheirTypes()
+    {
+        $this->assertEquals(Type::array(), $this->resolver->resolve('array'));
+        $this->assertEquals(Type::list(), $this->resolver->resolve('list'));
+        $this->assertEquals(Type::iterable(), $this->resolver->resolve('iterable'));
+        $this->assertEquals(Type::object(), $this->resolver->resolve('object'));
+        $this->assertEquals(Type::true(), $this->resolver->resolve('true'));
+        $this->assertEquals(Type::int(), $this->resolver->resolve('positive-int'));
+    }
+
+    public function testContextualNameCanResolveToACollection()
+    {
+        $context = new TypeContext(\ArrayObject::class, \ArrayObject::class);
+
+        $this->assertEquals(Type::collection(Type::object(\ArrayObject::class)), $this->resolver->resolve('self', $context));
+    }
+
+    public function testScalarNameWithCustomLexer()
+    {
+        $defaultLexer = class_exists(ParserConfig::class) ? new Lexer(new ParserConfig([])) : new Lexer();
+        $lexer = $this->createMock(Lexer::class);
+        $lexer->expects($this->once())->method('tokenize')->with('int')->willReturn($defaultLexer->tokenize('bool'));
+
+        $this->assertEquals(Type::bool(), new StringTypeResolver($lexer)->resolve('int'));
+    }
+
+    public function testScalarNameWithCustomParser()
+    {
+        $parser = $this->createMock(TypeParser::class);
+        $parser->expects($this->once())->method('parse')->willReturn(new IdentifierTypeNode('string'));
+
+        $this->assertEquals(Type::string(), new StringTypeResolver(null, $parser)->resolve('int'));
     }
 
     #[DataProvider('resolveDataProvider')]

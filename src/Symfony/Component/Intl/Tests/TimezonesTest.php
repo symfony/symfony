@@ -957,4 +957,10 @@ class TimezonesTest extends ResourceBundleTestCase
             date_default_timezone_set($defaultTimezone);
         }
     }
+
+    public function testGetGmtOffsetWithSecondsInTheOffset()
+    {
+        // America/New_York was at -04:56:02 (LMT) in 1880
+        $this->assertSame('GMT-04:56', Timezones::getGmtOffset('America/New_York', (new \DateTimeImmutable('1880-01-01 00:00:00+00:00'))->getTimestamp()));
+    }
 }

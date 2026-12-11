@@ -71,6 +71,7 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithN
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithOptionalPlaceholderController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithOptionsController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithoutRouteController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithPlaceholderMappedToRouteController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithPreviouslyUsedNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithPriorityController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRequirementController;
@@ -635,6 +636,14 @@ class AttributeClassLoaderTest extends TestCase
 
         $this->assertSame('api', $route->getDefault('_firewall'));
         $this->assertTrue($route->getDefault('_stateless'));
+    }
+
+    public function testRedirectFromIgnoresTheMappingOfItsPath()
+    {
+        $route = $this->loader->load(RedirectFromWithPlaceholderMappedToRouteController::class)->get('route_show_redirect');
+
+        $this->assertSame('/old-routes/{slug}', $route->getPath());
+        $this->assertArrayNotHasKey('_route_mapping', $route->getDefaults());
     }
 
     public function testRedirectFromAcceptsTheLocalesOfItsRoute()

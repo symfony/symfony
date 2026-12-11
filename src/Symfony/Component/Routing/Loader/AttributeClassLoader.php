@@ -428,6 +428,7 @@ abstract class AttributeClassLoader implements LoaderInterface
         $target = (string) key($targets);
         $targetRoutes = current($targets);
         $targetRoute = array_find($targetRoutes, static fn (Route $route) => null === $route->getDefault('_canonical_route')) ?? $targetRoutes[0];
+
         $requirements = [];
         $ignoredAttributes = [];
 
@@ -456,8 +457,9 @@ abstract class AttributeClassLoader implements LoaderInterface
             ]) + array_intersect_key($targetRoute->getDefaults(), ['_firewall' => true, '_stateless' => true]);
 
             $route = (clone $targetRoute)->setDefaults($defaults)->addRequirements($requirements)->setOption('redirect_from', true)->setPath($redirect->path);
+            $route->setDefaults(array_diff_key($route->getDefaults(), ['_route_mapping' => true]) + self::filterVariables($variableDefaults, $route));
 
-            $redirectRoutes[] = [$name, $route->setDefaults($route->getDefaults() + self::filterVariables($variableDefaults, $route)), $context, $priority];
+            $redirectRoutes[] = [$name, $route, $context, $priority];
         }
     }
 

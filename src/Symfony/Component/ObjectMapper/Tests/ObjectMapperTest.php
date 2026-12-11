@@ -13,6 +13,7 @@ namespace Symfony\Component\ObjectMapper\Tests;
 
 use Doctrine\Persistence\Proxy;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\ObjectMapper\Attribute\Map;
@@ -77,6 +78,8 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassRule\A as ClassRuleA;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassRule\B as ClassRuleB;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassRule\C as ClassRuleC;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassWithoutTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClosureCallable\Source as ClosureCallableSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClosureCallable\Target as ClosureCallableTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ConditionalConstructorArgument\InputSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ConditionalSourceMap\Address as ConditionalSourceMapAddress;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ConditionalSourceMap\User as ConditionalSourceMapUser;
@@ -163,12 +166,12 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedCollectionMapping\OrderT
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedConstructedTarget\Inner;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedConstructedTarget\InnerMapped;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedConstructedTarget\Outer;
-use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMapping\NestedBankDataDto;
-use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMapping\NestedBankDataResource;
-use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMapping\NestedBankDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedLazyGhost\ArrayObjectTarget as NestedLazyGhostArrayObjectTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedLazyGhost\ParentSource as NestedLazyGhostParentSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedLazyGhost\StdClassTarget as NestedLazyGhostStdClassTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMapping\NestedBankDataDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMapping\NestedBankDataResource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMapping\NestedBankDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ChildWithClassTransformTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ChildWithoutClassTransformerTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ParentSource;
@@ -678,6 +681,32 @@ final class ObjectMapperTest extends TestCase
         $this->expectExceptionMessage('"wrongMethod" is not a valid callable. If you use a class, make sure it implements "Symfony\Component\ObjectMapper\TransformCallableInterface".');
 
         (new ObjectMapper())->map(new InvalidConfiguration('foo', 'bar'));
+    }
+
+    public function testInvokableWithoutTransformCallableInterfaceIsRejected()
+    {
+        $metadata = $this->createStub(ObjectMapperMetadataFactoryInterface::class);
+        $metadata->method('create')->willReturn([new Mapping(\stdClass::class, null, null, new class {
+            public function __invoke(mixed $value): mixed
+            {
+                return $value;
+            }
+        })]);
+
+        $this->expectException(NoSuchCallableException::class);
+        $this->expectExceptionMessage('"class@anonymous" is not a valid callable. Make sure it implements "Symfony\Component\ObjectMapper\TransformCallableInterface".');
+
+        (new ObjectMapper($metadata))->map(new \stdClass());
+    }
+
+    #[RequiresPhp('>=8.5.0')]
+    public function testClosuresCanBeUsedAsConditionsAndTransforms()
+    {
+        $target = (new ObjectMapper())->map(new ClosureCallableSource());
+
+        $this->assertInstanceOf(ClosureCallableTarget::class, $target);
+        $this->assertSame('ALICE', $target->name);
+        $this->assertSame('unchanged', $target->nickname);
     }
 
     public function testTransformToWrongObject()

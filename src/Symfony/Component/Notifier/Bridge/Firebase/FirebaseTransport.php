@@ -76,7 +76,7 @@ final class FirebaseTransport extends AbstractTransport
 
         $options = $message->getOptions()?->toArray() ?? [];
         $options['notification'] ??= [];
-        $options['notification']['body'] = $message->getSubject();
+        $options['notification']['body'] ??= $message->getSubject();
         $options['data'] ??= [];
 
         if (!isset($options['token']) && !isset($options['topic']) && !isset($options['condition'])) {

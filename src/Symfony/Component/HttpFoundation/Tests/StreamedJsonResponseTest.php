@@ -217,6 +217,19 @@ class StreamedJsonResponseTest extends TestCase
         $this->assertSame('application/json+stream', $response->headers->get('Content-Type'));
     }
 
+    public function testForceObjectAppliesToGenerators()
+    {
+        $response = new StreamedJsonResponse([
+            'list' => $this->generatorSimple('Item', 2),
+            'empty' => $this->generatorSimple('Item', 0),
+        ], encodingOptions: \JSON_FORCE_OBJECT);
+
+        ob_start();
+        $response->sendContent();
+
+        $this->assertSame('{"list":{"0":"Item 1","1":"Item 2"},"empty":{}}', ob_get_clean());
+    }
+
     public function testEncodingOptions()
     {
         $response = new StreamedJsonResponse([

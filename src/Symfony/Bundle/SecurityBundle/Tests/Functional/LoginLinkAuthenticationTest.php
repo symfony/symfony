@@ -11,6 +11,7 @@
 
 namespace Symfony\Bundle\SecurityBundle\Tests\Functional;
 
+use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Security\Core\User\InMemoryUser;
@@ -54,5 +55,41 @@ class LoginLinkAuthenticationTest extends AbstractWebTestCase
         $client->request('GET', $loginLink->getUrl());
         $response = $client->getResponse();
         $this->assertSame(302, $response->getStatusCode(), 'Should redirect with an error because max uses are only 2');
+    }
+
+    public function testLoginLinkIsNotAcceptedAsRememberMeCookie()
+    {
+        $client = $this->createClient(['test_case' => 'LoginLink', 'root_config' => 'remember_me.yml']);
+
+        parse_str(parse_url($this->createLoginLink(), \PHP_URL_QUERY), $query);
+        $client->getCookieJar()->set(new Cookie('REMEMBERME', ':'.base64_encode($query['user']).':'.$query['expires'].':'.$query['hash']));
+        $client->request('GET', '/profile');
+
+        $this->assertSame(401, $client->getResponse()->getStatusCode());
+    }
+
+    public function testRememberMeCookieIsNotAcceptedAsLoginLink()
+    {
+        $client = $this->createClient(['test_case' => 'LoginLink', 'root_config' => 'remember_me.yml']);
+
+        $client->request('GET', $this->createLoginLink());
+        $this->assertNotNull($cookie = $client->getCookieJar()->get('REMEMBERME'));
+
+        [, $user, $expires, $hash] = explode(':', $cookie->getValue(), 4);
+        $client->getCookieJar()->clear();
+        $client->request('GET', '/login-link-check?'.http_build_query(['user' => base64_decode($user), 'expires' => $expires, 'hash' => $hash]));
+        $client->request('GET', '/account');
+
+        $this->assertSame(401, $client->getResponse()->getStatusCode());
+    }
+
+    private function createLoginLink(): string
+    {
+        $requestStack = self::getContainer()->get(RequestStack::class);
+        $requestStack->push(Request::create('/get-login-link'));
+        $loginLink = self::getContainer()->get(LoginLinkHandlerInterface::class)->createLoginLink(new InMemoryUser('weaverryan', 'foo'));
+        $requestStack->pop();
+
+        return $loginLink->getUrl();
     }
 }

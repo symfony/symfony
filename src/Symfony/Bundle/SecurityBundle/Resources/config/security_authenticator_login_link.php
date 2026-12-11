@@ -46,6 +46,7 @@ return static function (ContainerConfigurator $container) {
                 '%kernel.secret%',
                 abstract_arg('expired signature storage'),
                 abstract_arg('max signature uses'),
+                'login_link',
             ])
 
         ->set('security.authenticator.expired_login_link_storage', ExpiredSignatureStorage::class)

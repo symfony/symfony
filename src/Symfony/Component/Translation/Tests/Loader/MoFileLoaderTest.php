@@ -80,6 +80,23 @@ class MoFileLoaderTest extends TestCase
         }
     }
 
+    public function testLoadBackslashes()
+    {
+        $catalogue = new MessageCatalogue('en', ['messages' => [
+            'path' => 'C:\\new\\table',
+            'newline' => "a\nb",
+        ]]);
+        $resource = tempnam(sys_get_temp_dir(), 'translation');
+
+        try {
+            file_put_contents($resource, (new MoFileDumper())->formatCatalogue($catalogue, 'messages'));
+
+            $this->assertSame(['path' => 'C:\\new\\table', 'newline' => "a\nb"], (new MoFileLoader())->load($resource, 'en')->all('messages'));
+        } finally {
+            unlink($resource);
+        }
+    }
+
     public function testLoadEmptyTranslation()
     {
         $loader = new MoFileLoader();

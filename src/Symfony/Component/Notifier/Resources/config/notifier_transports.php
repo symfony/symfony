@@ -47,6 +47,7 @@ return static function (ContainerConfigurator $container) {
         'slack' => Bridge\Slack\SlackTransportFactory::class,
         'telegram' => Bridge\Telegram\TelegramTransportFactory::class,
         'threads' => Bridge\Threads\ThreadsTransportFactory::class,
+        'trello' => Bridge\Trello\TrelloTransportFactory::class,
         'twitter' => Bridge\Twitter\TwitterTransportFactory::class,
         'whats-app' => Bridge\WhatsApp\WhatsAppTransportFactory::class,
         'zendesk' => Bridge\Zendesk\ZendeskTransportFactory::class,

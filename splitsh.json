@@ -173,6 +173,7 @@
         "telnyx-notifier": "src/Symfony/Component/Notifier/Bridge/Telnyx",
         "termii-notifier": "src/Symfony/Component/Notifier/Bridge/Termii",
         "threads-notifier": "src/Symfony/Component/Notifier/Bridge/Threads",
+        "trello-notifier": "src/Symfony/Component/Notifier/Bridge/Trello",
         "turbo-sms-notifier": "src/Symfony/Component/Notifier/Bridge/TurboSms",
         "twilio-notifier": "src/Symfony/Component/Notifier/Bridge/Twilio",
         "twitter-notifier": "src/Symfony/Component/Notifier/Bridge/Twitter",

@@ -1,0 +1,30 @@
+{
+  "name": "symfony/trello-notifier",
+  "type": "symfony-notifier-bridge",
+  "description": "Symfony Trello Notifier Bridge",
+  "keywords": ["trello", "card", "notifier"],
+  "homepage": "https://symfony.com",
+  "license": "MIT",
+  "authors": [
+    {
+      "name": "Kévin",
+      "homepage": "https://github.com/kevinonthebit"
+    },
+    {
+      "name": "Symfony Community",
+      "homepage": "https://symfony.com/contributors"
+    }
+  ],
+  "require": {
+    "php": ">=8.4.1",
+    "symfony/http-client": "^7.4|^8.0",
+    "symfony/notifier": "^8.2"
+  },
+  "autoload": {
+    "psr-4": { "Symfony\\Component\\Notifier\\Bridge\\Trello\\": "" },
+    "exclude-from-classmap": [
+      "/Tests/"
+    ]
+  },
+  "minimum-stability": "dev"
+}

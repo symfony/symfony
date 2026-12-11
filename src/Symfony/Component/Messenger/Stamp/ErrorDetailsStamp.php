@@ -38,12 +38,14 @@ final class ErrorDetailsStamp implements StampInterface
         if (!$throwable instanceof RecoverableExceptionInterface && class_exists(FlattenException::class)) {
             $flattenException = FlattenException::createFromThrowable($throwable);
             $flattenException->setTrace([], $throwable->getFile(), $throwable->getLine());
+            $flattenException->setMessage(self::replaceInvalidUtf8($flattenException->getMessage()));
             foreach ($flattenException->getAllPrevious() as $previous) {
                 $previous->setTrace([], $previous->getFile(), $previous->getLine());
+                $previous->setMessage(self::replaceInvalidUtf8($previous->getMessage()));
             }
         }
 
-        return new self($throwable::class, $throwable->getCode(), $throwable->getMessage(), $flattenException);
+        return new self($throwable::class, $throwable->getCode(), self::replaceInvalidUtf8($throwable->getMessage()), $flattenException);
     }
 
     public function getExceptionClass(): string
@@ -83,5 +85,13 @@ final class ErrorDetailsStamp implements StampInterface
         return $this->exceptionClass === $that->exceptionClass
             && (string) $this->exceptionCode === (string) $that->exceptionCode
             && $this->exceptionMessage === $that->exceptionMessage;
+    }
+
+    /**
+     * Exception messages can hold any bytes, but not all formats can encode them.
+     */
+    private static function replaceInvalidUtf8(string $message): string
+    {
+        return preg_match('//u', $message) ? $message : json_decode(json_encode($message, \JSON_INVALID_UTF8_SUBSTITUTE));
     }
 }

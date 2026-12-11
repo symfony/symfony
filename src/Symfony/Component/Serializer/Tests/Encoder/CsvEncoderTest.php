@@ -685,6 +685,20 @@ class CsvEncoderTest extends TestCase
         ));
     }
 
+    #[DataProvider('provideConflictingHeaders')]
+    public function testDecodeRejectsConflictingHeaders(string $headers)
+    {
+        $this->expectException(NotEncodableValueException::class);
+
+        $this->encoder->decode($headers."\na,b\n", 'csv');
+    }
+
+    public static function provideConflictingHeaders(): iterable
+    {
+        yield ['user,user.id'];
+        yield ['user.id,user'];
+    }
+
     public function testDecodeHeadersNestedUpToTheMaximumDepth()
     {
         $item = 'a';

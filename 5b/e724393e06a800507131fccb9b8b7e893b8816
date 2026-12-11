@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-11T16:09:56Z
+
+Thanks @hemreduru, I pushed a simpler version. `SendMessageMiddleware` removes the `RedispatchStamp` from the messages it sends. So when the stamp is still there, the scheduler worker handled the message and the lock can be released.
+
+I removed the fresh `Key` too. Dispatching the same `DeduplicateStamp` twice skips deduplication since 7.4, for any message, so I opened #69252 to fix it there.

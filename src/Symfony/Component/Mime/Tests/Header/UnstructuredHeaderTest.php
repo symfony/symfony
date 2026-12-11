@@ -276,4 +276,16 @@ class UnstructuredHeaderTest extends TestCase
             $this->assertSame($name, (new UnstructuredHeader($name, 'value'))->getName());
         }
     }
+
+    public function testManyEncodedWordsSeparatedByWhitespaceAreMerged()
+    {
+        $header = new UnstructuredHeader('Subject', 'é'.str_repeat('  é', 32767));
+        $encodedWord = '=?utf-8?Q?=C3=A9__=C3=A9?=';
+
+        $start = microtime(true);
+        $body = $header->getBodyAsString();
+
+        $this->assertLessThan(1, microtime(true) - $start);
+        $this->assertSame($encodedWord.str_repeat('  '.$encodedWord, 16383), $body);
+    }
 }

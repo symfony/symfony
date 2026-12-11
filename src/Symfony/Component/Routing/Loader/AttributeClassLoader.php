@@ -57,6 +57,8 @@ use Symfony\Component\Routing\RouteCollection;
  */
 abstract class AttributeClassLoader implements LoaderInterface
 {
+    private const ROUTE_PLACEHOLDER = '#\{!?route[}<?:]#';
+
     private string $routeAttributeClass = RouteAttribute::class;
     protected int $defaultRouteIndex = 0;
 
@@ -410,7 +412,7 @@ abstract class AttributeClassLoader implements LoaderInterface
         foreach ($attributes as $attribute) {
             $redirects[] = $redirect = $attribute->newInstance();
 
-            if (preg_match('#\{!?route[}<?:]#', $redirect->path)) {
+            if (preg_match(self::ROUTE_PLACEHOLDER, $redirect->path)) {
                 throw new InvalidArgumentException(\sprintf('The path "%s" of the #[RedirectFrom] attribute on "%s" must not contain a "{route}" placeholder.', $redirect->path, $context));
             }
         }
@@ -428,6 +430,10 @@ abstract class AttributeClassLoader implements LoaderInterface
         $target = (string) key($targets);
         $targetRoutes = current($targets);
         $targetRoute = array_find($targetRoutes, static fn (Route $route) => null === $route->getDefault('_canonical_route')) ?? $targetRoutes[0];
+
+        if (preg_match(self::ROUTE_PLACEHOLDER, $targetRoute->getHost())) {
+            throw new InvalidArgumentException(\sprintf('The #[RedirectFrom] attribute on "%s" cannot redirect to a route whose host "%s" contains a "{route}" placeholder.', $context, $targetRoute->getHost()));
+        }
 
         $requirements = [];
         $ignoredAttributes = [];

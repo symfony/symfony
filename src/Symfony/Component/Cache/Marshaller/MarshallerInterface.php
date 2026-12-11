@@ -32,7 +32,9 @@ interface MarshallerInterface
     /**
      * Unserializes a single value and throws an exception if anything goes wrong.
      *
+     * @param string|null $key The key the value was stored under, as passed to marshall()
+     *
      * @throws \Exception Whenever unserialization fails
      */
-    public function unmarshall(string $value): mixed;
+    public function unmarshall(string $value/* , ?string $key = null */): mixed;
 }

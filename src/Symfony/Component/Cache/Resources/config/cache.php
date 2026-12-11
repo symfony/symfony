@@ -27,6 +27,7 @@ use Symfony\Component\Cache\Adapter\ProxyAdapter;
 use Symfony\Component\Cache\Adapter\RedisAdapter;
 use Symfony\Component\Cache\Adapter\RedisTagAwareAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
+use Symfony\Component\Cache\CacheBundle;
 use Symfony\Component\Cache\Marshaller\DefaultMarshaller;
 use Symfony\Component\Cache\Messenger\EarlyExpirationHandler;
 use Symfony\Component\HttpKernel\CacheClearer\Psr6CacheClearer;
@@ -268,7 +269,13 @@ return static function (ContainerConfigurator $container) {
             ->args([
                 null, // use igbinary_serialize() when available
                 '%kernel.debug%',
+                // removed when "kernel.secret" is not defined, called on first use so that the secret can come from an env var
+                service_closure('.cache.default_marshaller.signing_key'),
             ])
+
+        ->set('.cache.default_marshaller.signing_key', 'array')
+            ->factory([CacheBundle::class, 'deriveSigningKeys'])
+            ->args([param('kernel.secret')])
 
         ->set('cache.early_expiration_handler', EarlyExpirationHandler::class)
             ->args([

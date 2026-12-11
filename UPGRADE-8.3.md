@@ -29,6 +29,14 @@ Cache
    Since the table only contains cached data, you can also drop it: the adapter creates it again on the next save.
    Tables on MySQL, Oracle and SQLite can be kept as they are, since their columns can store timestamps until 2106 at least.
  * Deprecate nesting `DeflateMarshaller` decorators. Use a single decorator and clear the affected cache pool.
+ * Add argument `$key` to `MarshallerInterface::unmarshall()`.
+   Adapters must pass the key that they gave to `marshall()` for the value, and decorators must forward it.
+   When an adapter doesn't pass it, the signed values of `cache.default_marshaller` are cache misses.
+ * `cache.default_marshaller` now signs cache values when `kernel.secret` is not empty, using a key derived from that secret.
+   Existing unsigned cache entries become cache misses.
+   During a rolling deploy, processes that sign can't read the entries of processes that don't, and the other way around.
+   These entries are cache misses until all processes run the same code.
+   Several apps that use the same cache pool must set the same `cache.signing_secret`.
 
 DoctrineBridge
 --------------

@@ -29,7 +29,10 @@ class IdentityMarshaller implements MarshallerInterface
         return $values;
     }
 
-    public function unmarshall(string $value): string
+    /**
+     * @param string|null $key
+     */
+    public function unmarshall(string $value/* , ?string $key = null */): string
     {
         return $value;
     }

@@ -14,6 +14,7 @@ namespace Symfony\Component\Cache\Tests\Adapter;
 use PHPUnit\Framework\Attributes\Group;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
+use Symfony\Component\Cache\Marshaller\DefaultMarshaller;
 use Symfony\Component\Filesystem\Filesystem;
 
 #[Group('time-sensitive')]
@@ -27,6 +28,40 @@ class FilesystemAdapterTest extends AdapterTestCase
     public static function tearDownAfterClass(): void
     {
         (new Filesystem())->remove(sys_get_temp_dir().'/symfony-cache');
+    }
+
+    public function testSignatures()
+    {
+        $directory = sys_get_temp_dir().'/symfony-cache/'.__FUNCTION__;
+        $cache = new FilesystemAdapter('', 0, $directory, new DefaultMarshaller(false));
+        $this->assertTrue($cache->save($cache->getItem('foo')->set('unsigned')));
+
+        $cache = new FilesystemAdapter('', 0, $directory, new DefaultMarshaller(null, false, str_repeat('k', 32)));
+        $this->assertFalse($cache->getItem('foo')->isHit());
+        $this->assertTrue($cache->save($cache->getItem('foo')->set('signed')));
+        $this->assertSame('signed', $cache->getItem('foo')->get());
+
+        $cache = new FilesystemAdapter('', 0, $directory, new DefaultMarshaller(null, false, str_repeat('x', 32)));
+        $this->assertFalse($cache->getItem('foo')->isHit());
+    }
+
+    public function testSignaturesAreBoundToTheKey()
+    {
+        $directory = sys_get_temp_dir().'/symfony-cache/'.__FUNCTION__;
+        $cache = new FilesystemAdapter('', 0, $directory, new DefaultMarshaller(null, false, str_repeat('k', 32)));
+        $files = static fn () => iterator_to_array(new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS)));
+
+        $cache->save($cache->getItem('foo')->set('foo'));
+        $fooFile = array_key_first($files());
+        $cache->save($cache->getItem('bar')->set('bar'));
+        $barFile = array_key_first(array_diff_key($files(), [$fooFile => true]));
+
+        // keep the header of "bar", which contains its key, and copy the signed value of "foo"
+        [$expiresAt, $id] = explode("\n", file_get_contents($barFile), 3);
+        file_put_contents($barFile, $expiresAt."\n".$id."\n".explode("\n", file_get_contents($fooFile), 3)[2]);
+
+        $this->assertFalse($cache->getItem('bar')->isHit());
+        $this->assertSame('foo', $cache->getItem('foo')->get());
     }
 
     public function testConstructorCreatesTheDirectory()

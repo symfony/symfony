@@ -168,4 +168,15 @@ class DeflateMarshallerTest extends TestCase
         $this->assertSame([23 => serialize('cache value')], $result);
         $this->assertSame(['failed'], $failed);
     }
+
+    public function testKeyIsPassedToTheDecoratedMarshaller()
+    {
+        $marshaller = new DeflateMarshaller(new DefaultMarshaller(false, false, str_repeat('k', 32)));
+        $serialized = $marshaller->marshall(['a' => str_repeat('x', 100)], $failed);
+
+        $this->assertSame(str_repeat('x', 100), $marshaller->unmarshall($serialized['a'], 'a'));
+
+        $this->expectException(\DomainException::class);
+        $marshaller->unmarshall($serialized['a'], 'b');
+    }
 }

@@ -109,4 +109,15 @@ class SodiumMarshallerTest extends TestCase
 
         $this->assertSame('', $sodiumMarshaller->unmarshall(''));
     }
+
+    public function testKeyIsPassedToTheDecoratedMarshaller()
+    {
+        $marshaller = new SodiumMarshaller([$this->decryptionKey], new DefaultMarshaller(false, false, str_repeat('k', 32)));
+        $serialized = $marshaller->marshall(['a' => 'value'], $failed);
+
+        $this->assertSame('value', $marshaller->unmarshall($serialized['a'], 'a'));
+
+        $this->expectException(\DomainException::class);
+        $marshaller->unmarshall($serialized['a'], 'b');
+    }
 }

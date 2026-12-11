@@ -19,7 +19,10 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\Cache\CacheBundle;
+use Symfony\Component\Cache\DependencyInjection\RemoveDefaultMarshallerSigningKeyPass;
+use Symfony\Component\Cache\Marshaller\DefaultMarshaller;
 use Symfony\Component\Config\FileLocator;
+use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\Compiler\ResolveChildDefinitionsPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -43,6 +46,94 @@ class CacheBundleExtensionTest extends TestCase
         $this->assertTrue($container->hasDefinition('cache.default_clearer'));
         $this->assertTrue($container->hasDefinition('cache.system_clearer'));
         $this->assertTrue($container->hasDefinition('cache.global_clearer'));
+    }
+
+    #[TestWith(['secret'])]
+    #[TestWith(['01234567890123456789012345678901'])]
+    public function testTheDefaultMarshallerSignsWithTheKernelSecret(string $secret)
+    {
+        $container = $this->createContainerFromFile('cache', static function (ContainerBuilder $container) use ($secret) {
+            $container->setParameter('kernel.secret', $secret);
+        });
+        $marshaller = $container->get('test.default_marshaller');
+        $values = $marshaller->marshall(['a' => ['foo' => 'bar']], $failed);
+
+        $this->assertSame([], $failed);
+        $this->assertSame(new DefaultMarshaller(null, false, hash_hkdf('sha256', $secret, 32, 'symfony.cache'))->marshall(['a' => ['foo' => 'bar']], $failed), $values);
+        $this->assertSame(['foo' => 'bar'], $marshaller->unmarshall($values['a'], 'a'));
+
+        $this->expectException(\DomainException::class);
+        $marshaller->unmarshall(serialize(['foo' => 'bar']), 'a');
+    }
+
+    #[TestWith(['cache-signing-secret'])]
+    #[TestWith([''])]
+    public function testTheDefaultMarshallerResolvesTheSecretFromAnEnvVar(string $secret)
+    {
+        $previousSecret = $_ENV['CACHE_SIGNING_SECRET'] ?? null;
+        $_ENV['CACHE_SIGNING_SECRET'] = $secret;
+
+        try {
+            $container = $this->createContainerFromFile('cache', static function (ContainerBuilder $container) {
+                $container->setParameter('kernel.secret', '%env(CACHE_SIGNING_SECRET)%');
+            }, true);
+            $marshaller = $container->get('test.default_marshaller');
+            $values = $marshaller->marshall(['a' => 'value'], $failed);
+            $expected = '' === $secret ? new DefaultMarshaller() : new DefaultMarshaller(null, false, hash_hkdf('sha256', $secret, 32, 'symfony.cache'));
+
+            $this->assertSame($expected->marshall(['a' => 'value'], $failed), $values);
+        } finally {
+            if (null === $previousSecret) {
+                unset($_ENV['CACHE_SIGNING_SECRET']);
+            } else {
+                $_ENV['CACHE_SIGNING_SECRET'] = $previousSecret;
+            }
+        }
+    }
+
+    public function testTheDefaultMarshallerSignsWithTheConfiguredSecrets()
+    {
+        $container = $this->createContainerFromFile('cache', static function (ContainerBuilder $container) {
+            $container->setParameter('kernel.secret', 'kernel-secret');
+            $container->loadFromExtension('cache', ['signing_secret' => ['new-secret', 'old-secret']]);
+        });
+        $marshaller = $container->get('test.default_marshaller');
+        $sign = static fn (string $secret) => new DefaultMarshaller(null, false, hash_hkdf('sha256', $secret, 32, 'symfony.cache'))->marshall(['a' => 'value'], $failed)['a'];
+
+        $this->assertSame($sign('new-secret'), $marshaller->marshall(['a' => 'value'], $failed)['a']);
+        $this->assertSame('value', $marshaller->unmarshall($sign('old-secret'), 'a'));
+
+        $this->expectException(\DomainException::class);
+        $marshaller->unmarshall($sign('kernel-secret'), 'a');
+    }
+
+    #[TestWith([null])]
+    #[TestWith([''])]
+    public function testTheConfiguredSecretsDoNotNeedAKernelSecret(?string $kernelSecret)
+    {
+        $container = $this->createContainerFromFile('cache', static function (ContainerBuilder $container) use ($kernelSecret) {
+            if (null !== $kernelSecret) {
+                $container->setParameter('kernel.secret', $kernelSecret);
+            }
+            $container->loadFromExtension('cache', ['signing_secret' => 'cache-secret']);
+        });
+        $signingKeys = $container->getDefinition('cache.default_marshaller')->getArgument(2);
+
+        $this->assertInstanceOf(ServiceClosureArgument::class, $signingKeys);
+        $this->assertSame([hash_hkdf('sha256', 'cache-secret', 32, 'symfony.cache')], $container->resolveServices($signingKeys)());
+    }
+
+    #[TestWith([null])]
+    #[TestWith([''])]
+    public function testTheDefaultMarshallerDoesNotNeedASecret(?string $secret)
+    {
+        $marshaller = $this->createContainerFromFile('cache', static function (ContainerBuilder $container) use ($secret) {
+            if (null !== $secret) {
+                $container->setParameter('kernel.secret', $secret);
+            }
+        })->get('test.default_marshaller');
+
+        $this->assertSame(new DefaultMarshaller()->marshall(['a' => 'value'], $failed), $marshaller->marshall(['a' => 'value'], $failed));
     }
 
     /**
@@ -133,7 +224,7 @@ class CacheBundleExtensionTest extends TestCase
         $this->assertSame('%env(APP_CACHE_DSN)%', $container->resolveEnvPlaceholders($connection->getArgument(0)));
     }
 
-    private function createContainerFromFile(string $file, ?\Closure $configure = null): ContainerBuilder
+    private function createContainerFromFile(string $file, ?\Closure $configure = null, bool $resolveEnvPlaceholders = false): ContainerBuilder
     {
         $container = new ContainerBuilder(new EnvPlaceholderParameterBag([
             'kernel.debug' => false,
@@ -145,14 +236,15 @@ class CacheBundleExtensionTest extends TestCase
         ]));
         $container->setResourceTracking(false);
         $container->registerExtension(new CacheBundle()->getContainerExtension());
+        $container->setAlias('test.default_marshaller', 'cache.default_marshaller')->setPublic(true);
         new PhpFileLoader($container, new FileLocator(__DIR__.'/Fixtures'))->load($file.'.php');
         $configure?->__invoke($container);
-        $container->getCompilerPassConfig()->setBeforeOptimizationPasses([]);
+        $container->getCompilerPassConfig()->setBeforeOptimizationPasses([new RemoveDefaultMarshallerSigningKeyPass()]);
         $container->getCompilerPassConfig()->setOptimizationPasses([new ResolveChildDefinitionsPass()]);
         $container->getCompilerPassConfig()->setBeforeRemovingPasses([]);
         $container->getCompilerPassConfig()->setRemovingPasses([]);
         $container->getCompilerPassConfig()->setAfterRemovingPasses([]);
-        $container->compile();
+        $container->compile($resolveEnvPlaceholders);
 
         return $container;
     }

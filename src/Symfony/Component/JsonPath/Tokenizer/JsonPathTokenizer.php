@@ -83,7 +83,11 @@ final class JsonPathTokenizer
                 }
 
                 $nextNonWhitespaceIndex = self::skipWhitespace($chars, $i, $length);
-                if ($nextNonWhitespaceIndex < $length && '[' !== $chars[$nextNonWhitespaceIndex] && '.' !== $chars[$nextNonWhitespaceIndex]) {
+                if ($nextNonWhitespaceIndex >= $length) {
+                    throw new InvalidJsonPathException('whitespace is not allowed at the end of the query.', $i);
+                }
+
+                if ('[' !== $chars[$nextNonWhitespaceIndex] && '.' !== $chars[$nextNonWhitespaceIndex]) {
                     throw new InvalidJsonPathException('whitespace is not allowed in property names.', $i);
                 }
 

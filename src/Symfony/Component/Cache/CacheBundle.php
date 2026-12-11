@@ -116,10 +116,14 @@ class CacheBundle extends AbstractBundle
                 ->scalarNode('default_pdo_provider')->defaultNull()->end()
                 ->scalarNode('default_mongodb_provider')->defaultValue('mongodb://localhost/app')->end()
                 ->arrayNode('signing_secret')
-                    ->info('Secret used to sign the values of "cache.default_marshaller", defaults to the "kernel.secret" parameter. List several to rotate it: the first one signs, all of them verify.')
+                    ->info('Secret used to sign the values of "cache.default_marshaller", defaults to the "kernel.secret" parameter. List several to rotate it: the first one signs, all of them verify, and null means no signature.')
                     ->acceptAndWrap(['string'])
                     ->performNoDeepMerging()
-                    ->scalarPrototype()->cannotBeEmpty()->end()
+                    ->scalarPrototype()->end()
+                    ->validate()
+                        ->ifTrue(static fn ($v) => \in_array('', $v, true))
+                        ->thenInvalid('Signing secrets cannot be empty strings, use null to accept unsigned values: %s.')
+                    ->end()
                 ->end()
                 ->arrayNode('pools', 'pool')
                     ->normalizeKeys(false)
@@ -340,11 +344,13 @@ class CacheBundle extends AbstractBundle
      *
      * @internal
      */
-    public static function deriveSigningKeys(#[\SensitiveParameter] string ...$secrets): ?array
+    public static function deriveSigningKeys(#[\SensitiveParameter] ?string ...$secrets): ?array
     {
         $signingKeys = [];
         foreach ($secrets as $secret) {
-            if ('' !== $secret) {
+            if (null === $secret) {
+                $signingKeys[] = null;
+            } elseif ('' !== $secret) {
                 $signingKeys[] = hash_hkdf('sha256', $secret, 32, 'symfony.cache');
             }
         }

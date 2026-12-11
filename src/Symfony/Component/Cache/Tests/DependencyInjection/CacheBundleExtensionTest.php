@@ -107,6 +107,19 @@ class CacheBundleExtensionTest extends TestCase
         $marshaller->unmarshall($sign('kernel-secret'), 'a');
     }
 
+    public function testANullSecretAcceptsUnsignedValues()
+    {
+        $container = $this->createContainerFromFile('cache', static function (ContainerBuilder $container) {
+            $container->setParameter('kernel.secret', 'kernel-secret');
+            $container->loadFromExtension('cache', ['signing_secret' => ['new-secret', null]]);
+        });
+        $signingKeys = $container->getDefinition('cache.default_marshaller')->getArgument(2);
+        $marshaller = $container->get('test.default_marshaller');
+
+        $this->assertSame([hash_hkdf('sha256', 'new-secret', 32, 'symfony.cache'), null], $container->resolveServices($signingKeys)());
+        $this->assertSame('value', $marshaller->unmarshall(serialize('value'), 'a'));
+    }
+
     #[TestWith([null])]
     #[TestWith([''])]
     public function testTheConfiguredSecretsDoNotNeedAKernelSecret(?string $kernelSecret)

@@ -34,8 +34,9 @@ Cache
    When an adapter doesn't pass it, the signed values of `cache.default_marshaller` are cache misses.
  * `cache.default_marshaller` now signs cache values when `kernel.secret` is not empty, using a key derived from that secret.
    Existing unsigned cache entries become cache misses.
-   During a rolling deploy, processes that sign can't read the entries of processes that don't, and the other way around.
-   These entries are cache misses until all processes run the same code.
+   To keep reading them until they expire, add `null` after the secret, as in `cache.signing_secret: ['%kernel.secret%', null]`.
+   Values are not protected while `null` is listed, so remove it once the old entries have expired.
+   For a rolling deploy, start with `[null, '%kernel.secret%']`. With it, processes read signed values but don't write them yet.
    Several apps that use the same cache pool must set the same `cache.signing_secret`.
 
 DoctrineBridge

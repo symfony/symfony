@@ -13,6 +13,8 @@ and implementations for [symfony/cache-contracts](https://github.com/symfony/cac
 `kernel.secret` is not empty. The signing key is derived from that secret. Use the
 `cache.signing_secret` option to sign with another secret. To rotate secrets, list the new
 secret first. The first secret signs new values, and all the listed secrets verify existing ones.
+List `null` to also accept unsigned values, for example while you enable signing. Values are not
+protected while `null` is listed.
 
 You can pass a key of at least 32 bytes to `DefaultMarshaller` to sign values:
 

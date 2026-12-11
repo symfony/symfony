@@ -26,7 +26,7 @@ class DefaultMarshaller implements MarshallerInterface
     private \Closure|array|null $signingKeys;
 
     /**
-     * @param string|non-empty-list<string>|(\Closure():(string|non-empty-list<string>|null))|null $signingKey A key of at least 32 bytes to sign values with HMAC-SHA256, a list of keys where the first key signs and all keys verify, or a closure that returns them or null to not sign
+     * @param string|non-empty-list<string|null>|(\Closure():(string|non-empty-list<string|null>|null))|null $signingKey A key of at least 32 bytes to sign values with HMAC-SHA256, a list of keys where the first key signs and all keys verify (null meaning no signature), or a closure that returns them or null to not sign
      */
     public function __construct(?bool $useIgbinarySerialize = null, bool $throwOnSerializationFailure = false, #[\SensitiveParameter] \Closure|string|array|null $signingKey = null)
     {
@@ -126,7 +126,7 @@ class DefaultMarshaller implements MarshallerInterface
             throw new InvalidArgumentException('At least one signing key is required.');
         }
         foreach ($signingKeys as $signingKey) {
-            if (32 > \strlen($signingKey)) {
+            if (null !== $signingKey && 32 > \strlen($signingKey)) {
                 throw new InvalidArgumentException('The signing key must be at least 32 bytes long.');
             }
         }
@@ -150,10 +150,14 @@ class DefaultMarshaller implements MarshallerInterface
             $signature = substr($value, -32);
 
             foreach ($signingKeys as $signingKey) {
-                if (hash_equals(self::sign($payload, $key, $signingKey), $signature)) {
+                if (null !== $signingKey && hash_equals(self::sign($payload, $key, $signingKey), $signature)) {
                     return $payload;
                 }
             }
+        }
+
+        if (\in_array(null, $signingKeys, true)) {
+            return $value;
         }
 
         throw new \DomainException('Failed to verify the signature of the value.');

@@ -41,6 +41,7 @@ class ConfigurationTest extends TestCase
     {
         $this->assertSame(['secret'], $this->process(['signing_secret' => 'secret'])['signing_secret']);
         $this->assertSame(['new', 'old'], $this->process(['signing_secret' => ['new', 'old']])['signing_secret']);
+        $this->assertSame(['new', null], $this->process(['signing_secret' => ['new', null]])['signing_secret']);
     }
 
     public function testSigningSecretCannotBeEmpty()

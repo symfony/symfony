@@ -106,6 +106,27 @@ class DefaultMarshallerTest extends TestCase
         $marshaller->unmarshall(self::sign(serialize(789), 'a', str_repeat('x', 32)), 'a');
     }
 
+    public function testNullKeyAcceptsUnsignedValues()
+    {
+        $signingKey = str_repeat('k', 32);
+        $marshaller = new DefaultMarshaller(false, false, [$signingKey, null]);
+
+        $this->assertSame(self::sign(serialize(123), 'a', $signingKey), $marshaller->marshall(['a' => 123], $failed)['a']);
+        $this->assertSame(123, $marshaller->unmarshall(self::sign(serialize(123), 'a', $signingKey), 'a'));
+        $this->assertSame(456, $marshaller->unmarshall(serialize(456), 'a'));
+        $this->assertFalse($marshaller->unmarshall('b:0;', 'a'));
+    }
+
+    public function testFirstNullKeyDoesNotSign()
+    {
+        $signingKey = str_repeat('k', 32);
+        $marshaller = new DefaultMarshaller(false, false, static fn () => [null, $signingKey]);
+
+        $this->assertSame(['a' => serialize(123)], $marshaller->marshall(['a' => 123], $failed));
+        $this->assertSame(123, $marshaller->unmarshall(serialize(123), 'a'));
+        $this->assertSame(456, $marshaller->unmarshall(self::sign(serialize(456), 'a', $signingKey), 'a'));
+    }
+
     public function testSigningKeyTooShort()
     {
         $this->expectException(InvalidArgumentException::class);
@@ -114,6 +135,7 @@ class DefaultMarshallerTest extends TestCase
 
     #[TestWith([[]])]
     #[TestWith([['01234567890123456789012345678901', 'short']])]
+    #[TestWith([[null, 'short']])]
     public function testInvalidListOfSigningKeys(array $signingKeys)
     {
         $this->expectException(InvalidArgumentException::class);

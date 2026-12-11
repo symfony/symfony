@@ -99,6 +99,7 @@ ErrorHandler
    Configure PHP's `zend.exception_ignore_args` setting to control argument collection by the engine.
    With `$debug` set to `false`, logged PHP errors omit trace arguments.
    Thrown errors keep the trace provided by PHP.
+   With `$debug` set to `false`, each deprecation message is logged only once.
    `configure()` keeps the default tracing policy.
    Remove old `scopeAt()`, `traceAt()` and `screamAt()` calls to use the diagnostic defaults.
    In 8.x, switching to production diagnostics preserves previously enabled silenced-error collection.

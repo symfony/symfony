@@ -91,6 +91,8 @@ class ErrorHandler
     private int $screamedErrors = 0x55; // E_ERROR + E_CORE_ERROR + E_COMPILE_ERROR + E_PARSE
     private int $loggedErrors = 0;
     private array $installedLoggers = [];
+    private bool $logDeprecationsOnce = false;
+    private array $loggedDeprecations = [];
     private \Closure $configureException;
 
     private bool $isRecursive = false;
@@ -209,6 +211,8 @@ class ErrorHandler
      *
      * Diagnostic collection is configured only when a logger is provided.
      * Previously enabled silenced-error collection is preserved in 8.x.
+     * When $debug is false, each deprecation message is logged only once.
+     * Up to 100 messages are remembered, then the list starts over.
      *
      * @param bool|null      $throwErrors Whether PHP errors throw exceptions
      * @param array|int|null $levels      An array map of E_* to LogLevel::* or an integer bit field of E_* constants
@@ -266,6 +270,8 @@ class ErrorHandler
             } else {
                 $this->scopedErrors = 0;
             }
+
+            $this->logDeprecationsOnce = !$debug;
         }
 
         if (null !== $throwErrors) {
@@ -460,6 +466,16 @@ class ErrorHandler
         }
 
         $logMessage = $this->levels[$type].': '.$message;
+
+        if ($this->logDeprecationsOnce && !$this->isRecursive && $type & (\E_DEPRECATED | \E_USER_DEPRECATED)) {
+            if (isset($this->loggedDeprecations[$logMessage])) {
+                return !$silenced;
+            }
+            if (100 <= \count($this->loggedDeprecations)) {
+                $this->loggedDeprecations = [];
+            }
+            $this->loggedDeprecations[$logMessage] = true;
+        }
 
         if (!$throw && !($type & $level)) {
             if (!isset(self::$silencedErrorCache[$id = $file.':'.$line])) {

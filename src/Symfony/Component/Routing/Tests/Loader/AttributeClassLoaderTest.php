@@ -75,6 +75,7 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithP
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithPreviouslyUsedNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithPriorityController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRequirementController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithReusedRouteNameController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRoutePlaceholderController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRoutePlaceholderInAnotherEnvController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\RedirectFromWithRoutePlaceholderInHostController;
@@ -699,6 +700,7 @@ class AttributeClassLoaderTest extends TestCase
         yield 'with a query parameter for a variable of its route' => [RedirectFromWithOptionalPlaceholderController::class, 'http://localhost/blog-archive?page=3', 'http://localhost/blog/3'];
         yield 'with the priority of its route' => [RedirectFromWithPriorityController::class, 'http://localhost/blog/all', 'http://localhost/blog/list'];
         yield 'with the firewall of its route' => [RedirectFromWithFirewallController::class, 'http://localhost/api/v1/orders', 'http://localhost/api/v2/orders'];
+        yield 'with a route that reuses the name of another one' => [RedirectFromWithReusedRouteNameController::class, 'http://localhost/old-items', 'http://localhost/v2/items'];
         yield 'with a locale of a route with a fallback path' => [RedirectFromWithFallbackPathController::class, 'http://localhost/nl/company', 'http://localhost/over-ons'];
         yield 'without its ignored attributes' => [RedirectFromWithFallbackPathController::class, 'http://localhost/nl/company-info?ref=newsletter&tab=team', 'http://localhost/over-ons?tab=team'];
         yield 'with another locale of a route with a fallback path' => [RedirectFromWithFallbackPathController::class, 'http://localhost/de/company', 'http://localhost/about-us'];

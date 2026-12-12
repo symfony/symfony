@@ -86,6 +86,11 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             throw new MappingException(\sprintf('Mapping target class "%s" does not exist for source "%s".', $target, get_debug_type($source)));
         }
 
+        // a transform can map an object that is already mapped, or that is being mapped
+        if (!$mappingToObject && $objectMap->offsetExists($source) && $objectMap[$source] instanceof $target) {
+            return $objectMap[$source];
+        }
+
         try {
             $targetRefl = new \ReflectionClass($target);
         } catch (\ReflectionException $e) {
@@ -373,7 +378,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
             if ($value === $source) {
                 $value = $target;
-            } elseif ($objectMap->offsetExists($value)) {
+            } elseif ($objectMap->offsetExists($value) && $objectMap[$value] instanceof $mapTo->target) {
                 $value = $objectMap[$value];
             } elseif (\PHP_VERSION_ID < 80400) {
                 return ($this->objectMapper ?? $this)->map($value, $mapTo->target);
@@ -385,7 +390,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                     return $mapper->map($value, $mapTo->target);
                 }
 
-                return $refl->newLazyGhost(function ($target) use ($mapper, $value, $objectMap) {
+                return $objectMap[$value] = $refl->newLazyGhost(function ($target) use ($mapper, $value, $objectMap) {
                     $previousMap = $this->objectMap;
                     $this->objectMap = $objectMap;
                     try {

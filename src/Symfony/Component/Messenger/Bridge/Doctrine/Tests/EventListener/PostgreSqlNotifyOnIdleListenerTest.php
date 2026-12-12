@@ -195,7 +195,7 @@ class PostgreSqlNotifyOnIdleListenerTest extends TestCase
         ], PostgreSqlNotifyOnIdleListener::getSubscribedEvents());
     }
 
-    private function createConnectionWithGetNotifyCapture(array $config, ?string $delayedAvailableAt = null): array
+    private function createConnectionWithGetNotifyCapture(array $config, ?string $delayedAvailableAt = null, array $notifications = []): array
     {
         $driverConnection = $this->createStub(Connection::class);
         $driverConnection->method('executeStatement')->willReturn(1);
@@ -216,16 +216,18 @@ class PostgreSqlNotifyOnIdleListenerTest extends TestCase
         // Use ArrayObject so object identity survives array destructuring
         // (plain array references are lost when using [$a, $b] = ...)
         $capturedTimeouts = new \ArrayObject();
-        $wrappedConnection = new class($capturedTimeouts) {
-            public function __construct(private \ArrayObject $captured)
-            {
+        $wrappedConnection = new class($capturedTimeouts, $notifications) {
+            public function __construct(
+                private \ArrayObject $captured,
+                private array $notifications,
+            ) {
             }
 
-            public function getNotify(int $fetchMode, int $timeout): false
+            public function getNotify(int $fetchMode, int $timeout): array|false
             {
                 $this->captured[] = $timeout;
 
-                return false;
+                return array_shift($this->notifications) ?? false;
             }
         };
 
@@ -234,6 +236,67 @@ class PostgreSqlNotifyOnIdleListenerTest extends TestCase
         $connection = new PostgreSqlConnection($config + ['table_name' => 'queue_table', 'queue_name' => 'default'], $driverConnection);
 
         return [$connection, $capturedTimeouts, $driverConnection];
+    }
+
+    public function testTheWorkerSleepsWhenNoNotificationArrivesBeforeTheTimeout()
+    {
+        [$connection, $capturedTimeouts] = $this->createConnectionWithGetNotifyCapture([
+            'get_notify_timeout' => 60000,
+        ]);
+
+        $listener = new PostgreSqlNotifyOnIdleListener();
+        $listener->addConnection('async', $connection);
+
+        $worker = $this->createWorkerWithTransports(['async']);
+        $listener->onWorkerStarted(new WorkerStartedEvent($worker));
+        $listener->onWorkerRunning($event = new WorkerRunningEvent($worker, true));
+
+        $this->assertCount(1, $capturedTimeouts);
+        $this->assertFalse($event->shouldSkipSleep());
+    }
+
+    public function testTheWorkerPollsAgainRightAwayWhenANotificationArrives()
+    {
+        [$connection, $capturedTimeouts] = $this->createConnectionWithGetNotifyCapture([
+            'get_notify_timeout' => 60000,
+        ], notifications: [['message' => 'queue_table', 'pid' => 42, 'payload' => '']]);
+
+        $listener = new PostgreSqlNotifyOnIdleListener();
+        $listener->addConnection('async', $connection);
+
+        $worker = $this->createWorkerWithTransports(['async']);
+        $listener->onWorkerStarted(new WorkerStartedEvent($worker));
+        $listener->onWorkerRunning($event = new WorkerRunningEvent($worker, true));
+
+        // the wait, then one non-blocking read that finds no further notification
+        $this->assertSame([60000, 0], $capturedTimeouts->getArrayCopy());
+        $this->assertTrue($event->shouldSkipSleep());
+    }
+
+    public function testABacklogOfNotificationsCostsASinglePoll()
+    {
+        $notification = ['message' => 'queue_table', 'pid' => 42, 'payload' => ''];
+        // one NOTIFY per message inserted while the worker was busy handling other messages
+        [$connection, $capturedTimeouts] = $this->createConnectionWithGetNotifyCapture([
+            'get_notify_timeout' => 60000,
+        ], notifications: [$notification, $notification, $notification]);
+
+        $listener = new PostgreSqlNotifyOnIdleListener();
+        $listener->addConnection('async', $connection);
+
+        $worker = $this->createWorkerWithTransports(['async']);
+        $listener->onWorkerStarted(new WorkerStartedEvent($worker));
+        $listener->onWorkerRunning($event = new WorkerRunningEvent($worker, true));
+
+        // the first notification ends the wait, the other two are drained without waiting
+        $this->assertSame([60000, 0, 0, 0], $capturedTimeouts->getArrayCopy());
+        $this->assertTrue($event->shouldSkipSleep());
+
+        // the poll found nothing: the worker is idle again and the listener waits for a new notification
+        $listener->onWorkerRunning($event = new WorkerRunningEvent($worker, true));
+
+        $this->assertSame([60000, 0, 0, 0, 60000], $capturedTimeouts->getArrayCopy());
+        $this->assertFalse($event->shouldSkipSleep());
     }
 
     public function testTimeoutCappedByDeadline()

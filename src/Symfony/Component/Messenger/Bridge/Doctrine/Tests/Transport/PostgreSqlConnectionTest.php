@@ -120,6 +120,44 @@ class PostgreSqlConnectionTest extends TestCase
         $this->assertSame([60000], $wrappedConnection->notifyTimeouts);
     }
 
+    public function testWaitForNotifyDrainsTheNotificationsThatQueuedUp()
+    {
+        $driverConnection = $this->createStub(Connection::class);
+        $driverConnection->method('executeStatement')->willReturn(1);
+
+        $wrappedConnection = new class {
+            public array $notifyTimeouts = [];
+            public int $pending = 3;
+
+            public function getNotify(int $fetchMode = \PDO::FETCH_ASSOC, int|float $timeoutMs = 0)
+            {
+                $this->notifyTimeouts[] = $timeoutMs;
+
+                if (0 === $this->pending) {
+                    return false;
+                }
+
+                --$this->pending;
+
+                return ['message' => 'queue_table', 'pid' => 42, 'payload' => ''];
+            }
+        };
+
+        $driverConnection
+            ->method('getNativeConnection')
+            ->willReturn($wrappedConnection);
+
+        $connection = new PostgreSqlConnection(['table_name' => 'queue_table'], $driverConnection);
+
+        $this->assertTrue($connection->waitForNotify(60000));
+        // the wait returns the first notification, the two others are read without waiting, the last read finds none
+        $this->assertSame([60000, 0, 0, 0], $wrappedConnection->notifyTimeouts);
+        $this->assertSame(0, $wrappedConnection->pending);
+
+        $this->assertFalse($connection->waitForNotify(60000));
+        $this->assertSame([60000, 0, 0, 0, 60000], $wrappedConnection->notifyTimeouts);
+    }
+
     public function testGetCollectsNotificationsWithoutWaitingWhenNoExternalListenerIsActive()
     {
         [$connection, $wrappedConnection] = $this->createConnectionWithNotifyTimeoutCapture([

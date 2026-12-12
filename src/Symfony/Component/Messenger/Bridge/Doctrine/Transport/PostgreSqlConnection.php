@@ -151,11 +151,25 @@ final class PostgreSqlConnection extends Connection
         /** @var \PDO|\PgSql\Connection $nativeConnection */
         $nativeConnection = $this->driverConnection->getNativeConnection();
 
+        // one NOTIFY is sent per inserted message: after the first one, drain the ones that queued up while the worker was busy, so that they don't end the next waits at once
         if ($nativeConnection instanceof \PgSql\Connection) {
-            return false !== $this->getPgSqlNotification($nativeConnection, $timeoutMs);
+            if (false === $this->getPgSqlNotification($nativeConnection, $timeoutMs)) {
+                return false;
+            }
+
+            while (false !== pg_get_notify($nativeConnection, \PGSQL_ASSOC)) {
+            }
+
+            return true;
         }
 
-        return false !== $nativeConnection->getNotify(\PDO::FETCH_ASSOC, $timeoutMs);
+        $notified = false;
+
+        while (false !== $nativeConnection->getNotify(\PDO::FETCH_ASSOC, $notified ? 0 : $timeoutMs)) {
+            $notified = true;
+        }
+
+        return $notified;
     }
 
     private function unlisten(): void

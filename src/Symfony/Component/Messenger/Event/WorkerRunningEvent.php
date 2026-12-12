@@ -20,6 +20,8 @@ use Symfony\Component\Messenger\Worker;
  */
 final class WorkerRunningEvent
 {
+    private bool $skipSleep = false;
+
     public function __construct(
         private Worker $worker,
         private bool $isWorkerIdle,
@@ -37,5 +39,20 @@ final class WorkerRunningEvent
     public function isWorkerIdle(): bool
     {
         return $this->isWorkerIdle;
+    }
+
+    /**
+     * Tells an idle worker to poll its receivers again right away instead of sleeping.
+     *
+     * Meant for listeners that block until a message is available, e.g. on a database notification.
+     */
+    public function skipSleep(): void
+    {
+        $this->skipSleep = true;
+    }
+
+    public function shouldSkipSleep(): bool
+    {
+        return $this->skipSleep;
     }
 }

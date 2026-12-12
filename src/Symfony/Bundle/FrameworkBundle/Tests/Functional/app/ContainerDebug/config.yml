@@ -6,6 +6,13 @@ parameters:
     env(APP_FOO): 'foo'
     env(FORM_ENABLED): 'true'
     percent: '50%%off%%'
+    env(DEBUG_CONTAINER_PERCENT): 'p%%40ss'
+    debug_env_scalar: '%env(key:1:json:JSON)%'
+    debug_env_array: '%env(json:JSON)%'
+    debug_env_nested: { value: '%env(int:key:2:json:JSON)%' }
+    debug_env_string: 'prefix_%env(key:1:json:JSON)%_suffix'
+    debug_env_missing: '%env(DEBUG_CONTAINER_MISSING)%'
+    debug_env_percent: ['%env(DEBUG_CONTAINER_PERCENT)%', '50%%off%%']
 
 framework:
     form:

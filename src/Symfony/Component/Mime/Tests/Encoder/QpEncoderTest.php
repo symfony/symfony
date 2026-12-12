@@ -204,6 +204,25 @@ class QpEncoderTest extends TestCase
         $this->assertEquals($output, $encoder->encodeString($input, 'utf-8', 22), 'First line should start at offset 22 so can only have max length 54');
     }
 
+    public function testLineBreakPreservesTheFourthUtf8Character()
+    {
+        $encoder = new QpEncoder();
+
+        $this->assertSame("abc=F0=9F=9A=9A=\r\n=C3=A9=E4=B8=ADxy", $encoder->encodeString('abc🚚é中xy', 'utf-8', 4, 20));
+    }
+
+    public function testInvalidUtf8IsReplacedAndIncompleteTrailingCharacterIsIgnored()
+    {
+        $this->assertSame('ab?cd', (new QpEncoder())->encodeString("ab\xFFcd\xE2\x82"));
+    }
+
+    public function testLineBreakUsesTheDeclaredCharsetWhenBytesAreAlsoValidUtf8()
+    {
+        $encoder = new QpEncoder();
+
+        $this->assertSame("abc=C3=\r\n=A9def", $encoder->encodeString("abc\xC3\xA9def", 'iso-8859-1', 0, 12));
+    }
+
     public function testTextIsPreWrapped()
     {
         $encoder = new QpEncoder();

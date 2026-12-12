@@ -32,7 +32,7 @@ final class NtfyTransportFactory extends AbstractTransportFactory
 
         $secureHttp = $dsn->getBooleanOption('secureHttp', true);
 
-        $transport = (new NtfyTransport($topic, $secureHttp))->setHost($host);
+        $transport = (new NtfyTransport($topic, $secureHttp, $this->client, $this->dispatcher))->setHost($host);
         if ($port = $dsn->getPort()) {
             $transport->setPort($port);
         }

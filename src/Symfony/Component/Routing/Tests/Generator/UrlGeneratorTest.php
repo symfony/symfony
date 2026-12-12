@@ -1387,6 +1387,34 @@ class UrlGeneratorTest extends TestCase
         $this->assertSame('/app.php/user/john?a=123&b=bar&c=baz&d=789', $url);
     }
 
+    public function testScalarQueryParametersWithFragment()
+    {
+        $generator = $this->getGenerator($this->getRoutes('shop', new Route('/shop')));
+        $url = $generator->generate('shop', [
+            'page' => 0,
+            'available' => false,
+            'brand' => null,
+            '_query' => ['sort' => 'price asc'],
+            '_fragment' => 'in stock',
+        ]);
+
+        $this->assertSame('/app.php/shop?page=0&available=0&sort=price%20asc#in%20stock', $url);
+    }
+
+    public function testQueryObjectsAfterScalarParameters()
+    {
+        $generator = $this->getGenerator($this->getRoutes('shop', new Route('/shop')));
+        $brand = new class implements \Stringable {
+            public function __toString(): string
+            {
+                return 'A&B';
+            }
+        };
+
+        $this->assertSame('/app.php/shop?page=2&brand=A%26B', $generator->generate('shop', ['page' => 2, 'brand' => $brand]));
+        $this->assertSame('/app.php/shop?page=2&filter%5Bbrand%5D=A%26B', $generator->generate('shop', ['page' => 2, 'filter' => ['brand' => $brand]]));
+    }
+
     public function testQueryParametersDefinedAsDefaultsAreAddedToTheUrl()
     {
         $routes = $this->getRoutes('user', new Route('/user', [

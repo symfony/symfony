@@ -333,7 +333,11 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
             $extra = array_replace($defaultQuery, $extra, $queryParameters);
         }
 
-        if ($extra) {
+        foreach ($extra as $value) {
+            if (!\is_array($value) && !\is_object($value)) {
+                continue;
+            }
+
             $seen = [];
             array_walk_recursive($extra, $caster = static function (&$v) use (&$caster, &$seen, $name) {
                 if (\is_object($v)) {
@@ -354,6 +358,8 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
             });
             // Break the reference cycle between the closure and $caster.
             $caster = null;
+
+            break;
         }
 
         // extract fragment

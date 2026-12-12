@@ -185,6 +185,46 @@ Process
    Commands that wait for data on their standard input with epoll can hang, for example Python scripts that use `loop.connect_read_pipe()` from `asyncio`.
    Call `setInput('')` to keep the pipe
 
+SecurityBundle
+--------------
+
+ * Deprecate the `roles` option of access control rules:
+   - a rule with a single role or attribute uses `is_granted` instead
+   - a rule with many roles, in a list or comma-separated, uses `allow_if` or role hierarchy instead
+   - a rule with both `roles` and `allow_if` checks its roles in the `allow_if` expression instead
+
+   ```yaml
+   # config/packages/security.yaml
+
+   # before
+   security:
+       access_control:
+           - { path: ^/admin, roles: ROLE_ADMIN }
+           - { path: ^/reports, roles: [ROLE_ACCOUNTANT, ROLE_AUDITOR] }
+
+   # after
+   security:
+       access_control:
+           - { path: ^/admin, is_granted: ROLE_ADMIN }
+           - { path: ^/reports, allow_if: "is_granted('ROLE_ACCOUNTANT') or is_granted('ROLE_AUDITOR')" }
+   ```
+
+ * Deprecate the `attributes` option of access control rules, use `request_attributes` instead
+
+   ```yaml
+   # config/packages/security.yaml
+
+   # before
+   security:
+       access_control:
+           - { route: export, attributes: { _format: csv }, is_granted: ROLE_EXPORT }
+
+   # after
+   security:
+       access_control:
+           - { route: export, request_attributes: { _format: csv }, is_granted: ROLE_EXPORT }
+   ```
+
 Validator
 ---------
 

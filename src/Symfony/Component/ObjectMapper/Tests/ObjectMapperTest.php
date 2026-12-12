@@ -112,7 +112,9 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransfor
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ChildWithoutClassTransformerTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ParentSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ParentTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\InnerSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\InnerTargetA;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\InnerTargetB;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\OuterSource as MultiTargetOuterSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\OuterSourceWithRenamedProperty;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\OuterTarget as MultiTargetOuterTarget;
@@ -172,6 +174,8 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ServiceLocator\A as ServiceLoc
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ServiceLocator\B as ServiceLocatorB;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ServiceLocator\ConditionCallable;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ServiceLocator\TransformCallable;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SharedReferences\MemberSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SharedReferences\TeamSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\MappedThenRejectedTarget as SkippedPromotedMapMappedThenRejectedTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\MappedThenSkippedTarget as SkippedPromotedMapMappedThenSkippedTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\ReadonlyTarget as SkippedPromotedMapReadonlyTarget;
@@ -1545,5 +1549,72 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame('array object', $target->arrayObject->name);
         $this->assertTrue((new \ReflectionClass(NestedLazyGhostStdClassTarget::class))->isUninitializedLazyObject($target->stdClass));
         $this->assertSame('std class', $target->stdClass->name);
+    }
+
+    public function testNestedObjectReferencedTwiceIsMappedOnce()
+    {
+        $source = new MemberSource('Ann');
+        $source->mainTeam = $source->otherTeam = new TeamSource('Admins');
+
+        $member = (new ObjectMapper())->map($source);
+
+        $this->assertSame($member->mainTeam, $member->otherTeam);
+        $this->assertSame('Admins', $member->mainTeam->name);
+    }
+
+    public function testNestedObjectIsNotReusedForAPropertyOfAnotherClass()
+    {
+        $source = new class {
+            public InnerSource $a;
+            public InnerSource $b;
+        };
+        $source->a = $source->b = new InnerSource();
+
+        $target = new class {
+            public InnerTargetA $a;
+            public InnerTargetB $b;
+        };
+
+        $mapped = (new ObjectMapper())->map($source, $target);
+
+        $this->assertSame('inner-value', $mapped->a->value);
+        $this->assertSame('inner-value', $mapped->b->value);
+    }
+
+    public function testCollectionReusesTheObjectsThatAreAlreadyMapped()
+    {
+        $source = new MemberSource('Ann');
+        $source->mainTeam = new TeamSource('Admins');
+        $source->teams = [$source->mainTeam, new TeamSource('Admins'), $source->mainTeam];
+
+        $member = (new ObjectMapper())->map($source);
+
+        $this->assertSame($member->mainTeam, $member->teams[0]);
+        $this->assertSame($member->mainTeam, $member->teams[2]);
+        $this->assertNotSame($member->mainTeam, $member->teams[1]);
+        $this->assertSame('Admins', $member->teams[1]->name);
+    }
+
+    public function testCollectionsCanReferenceEachOther()
+    {
+        $ann = new MemberSource('Ann');
+        $bob = new MemberSource('Bob');
+        $ann->teams = $bob->teams = [$team = new TeamSource('Admins')];
+        $team->members = [$ann, $bob];
+
+        $member = (new ObjectMapper())->map($ann);
+
+        $this->assertSame('Admins', $member->teams[0]->name);
+        $this->assertSame($member, $member->teams[0]->members[0]);
+        $this->assertSame('Bob', $member->teams[0]->members[1]->name);
+        $this->assertSame($member->teams[0], $member->teams[0]->members[1]->teams[0]);
+    }
+
+    public function testMappingTheSameSourceTwiceReturnsDifferentObjects()
+    {
+        $mapper = new ObjectMapper();
+        $source = new MemberSource('Ann');
+
+        $this->assertNotSame($mapper->map($source), $mapper->map($source));
     }
 }

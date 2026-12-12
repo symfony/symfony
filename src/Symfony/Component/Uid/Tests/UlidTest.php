@@ -138,6 +138,20 @@ class UlidTest extends TestCase
         $this->assertGreaterThan(0, $c->compare($b));
     }
 
+    public function testCompareNumericLookingUlids()
+    {
+        $a = new Ulid('00000000000000000000000100');
+        $b = new Ulid('000000000000000000000001E2');
+        $c = new Ulid('000000000000000000000002E1');
+
+        $this->assertFalse($a->equals($b));
+        $this->assertSame(-1, $a->compare($b));
+        $this->assertSame(1, $b->compare($a));
+        $this->assertSame(-1, $b->compare($c));
+        $this->assertSame(1, $c->compare($b));
+        $this->assertSame(0, $b->compare(new Ulid('000000000000000000000001E2')));
+    }
+
     public function testFromBinary()
     {
         $this->assertEquals(

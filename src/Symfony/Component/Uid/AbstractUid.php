@@ -163,7 +163,7 @@ abstract class AbstractUid implements \JsonSerializable, \Stringable
 
     public function compare(self $other): int
     {
-        return (\strlen($this->uid) - \strlen($other->uid)) ?: ($this->uid <=> $other->uid);
+        return (\strlen($this->uid) - \strlen($other->uid)) ?: (strcmp($this->uid, $other->uid) <=> 0);
     }
 
     public function __toString(): string

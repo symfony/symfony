@@ -1473,6 +1473,28 @@ class JsonCrawlerTest extends TestCase
         $this->assertSame([['a' => 1, 'b' => ['a' => 1]]], $crawler->find('$[?(count(@[*]) == 2)]'));
     }
 
+    #[DataProvider('provideRelativeQueriesWithBracketsInFilters')]
+    public function testRelativeQueryWithBracketsInFilter(string $path, array $expected)
+    {
+        $crawler = new JsonCrawler('{"o": [{"a": {"b": 1}}, {"a": {"b": 2}}], "l": [[[1, 2]], [[3, 4]], []]}');
+
+        $this->assertSame($expected, $crawler->find($path));
+    }
+
+    public static function provideRelativeQueriesWithBracketsInFilters(): iterable
+    {
+        yield 'several names' => ["\$.o[?@['a']['b']]", [['a' => ['b' => 1]], ['a' => ['b' => 2]]]];
+        yield 'several names in a comparison' => ["\$.o[?@['a']['b'] == 2]", [['a' => ['b' => 2]]]];
+        yield 'several names in a function argument' => ["\$.o[?count(@['a']['b']) == 1]", [['a' => ['b' => 1]], ['a' => ['b' => 2]]]];
+        yield 'brackets around a dotted name' => ["\$.o[?value(@['a'].*) == 1]", [['a' => ['b' => 1]]]];
+        yield 'several indexes' => ['$.l[?@[0][1]]', [[[1, 2]], [[3, 4]]]];
+        yield 'several indexes in a comparison' => ['$.l[?@[0][1] > 2]', [[[3, 4]]]];
+        yield 'negated' => ['$.l[?!@[0][1]]', [[]]];
+        yield 'whitespace before a bracket' => ['$.l[?@ [0]]', [[[1, 2]], [[3, 4]]]];
+        yield 'whitespace before a dot' => ['$.o[?@ .a]', [['a' => ['b' => 1]], ['a' => ['b' => 2]]]];
+        yield 'negated with whitespace' => ['$.l[?!@ [0]]', [[]]];
+    }
+
     #[DataProvider('provideAbsoluteQueriesInFilters')]
     public function testAbsoluteQueryInFilter(string $path, array $expected)
     {

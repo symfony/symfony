@@ -1116,6 +1116,23 @@ class JsonStreamReaderTest extends TestCase
         $this->assertSame([], $object->items['a']->items['b']->items);
     }
 
+    #[DataProvider('streamScalarCollectionItemsCrossingChunksDataProvider')]
+    public function testReadStreamScalarCollectionItemsCrossingChunks(array $items, Type $type)
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $this->assertSame($items, $reader->read($this->createStream(json_encode($items)), $type));
+    }
+
+    public static function streamScalarCollectionItemsCrossingChunksDataProvider(): iterable
+    {
+        // some items cross the boundaries of the 64 KiB chunks read from the stream
+        $items = [str_repeat('a', 65530), 'b"c', str_repeat('d', 70000), 'e'];
+
+        yield 'list' => [$items, Type::list(Type::string())];
+        yield 'dict' => [array_combine(['k', 'l', 'm', 'n'], $items), Type::dict(Type::string())];
+    }
+
     /**
      * @return resource
      */

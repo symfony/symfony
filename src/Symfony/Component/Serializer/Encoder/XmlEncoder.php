@@ -295,14 +295,20 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
         $typeCastAttributes = (bool) ($context[self::TYPE_CAST_ATTRIBUTES] ?? $this->defaultContext[self::TYPE_CAST_ATTRIBUTES]);
 
         foreach ($node->attributes as $attr) {
-            if (!is_numeric($attr->nodeValue) || !$typeCastAttributes || (isset($attr->nodeValue[1]) && '0' === $attr->nodeValue[0] && '.' !== $attr->nodeValue[1])) {
+            if (!$typeCastAttributes) {
                 $data['@'.$attr->nodeName] = $attr->nodeValue;
+                continue;
+            }
+
+            $value = $attr->nodeValue;
+            if (!is_numeric($value) || (isset($value[1]) && '0' === $value[0] && '.' !== $value[1])) {
+                $data['@'.$attr->nodeName] = $value;
 
                 continue;
             }
 
-            if (false !== $val = filter_var($attr->nodeValue, \FILTER_VALIDATE_INT)) {
-                $data['@'.$attr->nodeName] = $val;
+            if (false !== $value = filter_var($value, \FILTER_VALIDATE_INT)) {
+                $data['@'.$attr->nodeName] = $value;
 
                 continue;
             }
@@ -318,13 +324,14 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
      */
     private function parseXmlValue(\DOMNode $node, array $context = []): array|string
     {
-        if (!$node->hasChildNodes()) {
+        if (null === $child = $node->firstChild) {
             return $node->nodeValue;
         }
 
-        if (1 === $node->childNodes->length && \in_array($node->firstChild->nodeType, [\XML_TEXT_NODE, \XML_CDATA_SECTION_NODE], true)) {
-            return $node->firstChild->nodeValue;
+        if (\in_array($child->nodeType, [\XML_TEXT_NODE, \XML_CDATA_SECTION_NODE], true) && null === $child->nextSibling) {
+            return $child->nodeValue;
         }
+        unset($child);
 
         $value = [];
         $decoderIgnoredNodeTypes = $context[self::DECODER_IGNORED_NODE_TYPES] ?? $this->defaultContext[self::DECODER_IGNORED_NODE_TYPES];

@@ -188,8 +188,9 @@ final class JsonCrawler implements JsonCrawlerInterface
 
             try {
                 $data = json_decode($json, false, 512, \JSON_THROW_ON_ERROR);
-            } catch (\JsonException $e) {
-                throw new InvalidJsonStringInputException($e->getMessage(), $e);
+            } catch (\JsonException) {
+                // either the document is invalid, or JsonStreamer < 8.2 split an object as a list
+                return $this->evaluateTokensOnDecodedData(JsonPathTokenizer::tokenize($query), $this->getDocument());
             }
 
             $this->uncountedData[] = $data;

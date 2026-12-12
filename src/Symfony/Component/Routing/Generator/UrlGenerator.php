@@ -352,6 +352,8 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
                     }
                 }
             });
+            // Break the reference cycle between the closure and $caster.
+            $caster = null;
         }
 
         // extract fragment

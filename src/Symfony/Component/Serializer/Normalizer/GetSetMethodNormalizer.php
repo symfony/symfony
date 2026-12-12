@@ -38,7 +38,7 @@ use Symfony\Component\Serializer\Attribute\Ignore;
  */
 final class GetSetMethodNormalizer extends AbstractObjectNormalizer
 {
-    private static $reflectionCache = [];
+    private static array $reflectionCache = [];
     private static array $setterAccessibleCache = [];
 
     public function getSupportedTypes(?string $format): array

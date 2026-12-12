@@ -38,6 +38,7 @@ use League\CommonMark\Node\Block\Paragraph;
 use League\CommonMark\Node\Inline\Newline;
 use League\CommonMark\Node\Inline\Text;
 use League\CommonMark\Node\Node;
+use League\CommonMark\Node\StringContainerHelper;
 use League\CommonMark\Parser\MarkdownParser;
 use Symfony\Component\Tui\Ansi\AnsiUtils;
 use Symfony\Component\Tui\Ansi\TextWrapper;
@@ -628,10 +629,23 @@ class MarkdownWidget extends AbstractWidget
             $node instanceof Strikethrough => $this->resolveElement('strikethrough')->apply($this->renderInlineNodes($node)).$restore,
             $node instanceof Code => $this->resolveElement('code')->apply($node->getLiteral()).$restore,
             $node instanceof HtmlInline => $this->resolveElement('code')->apply($node->getLiteral()).$restore,
-            $node instanceof Link => $this->resolveElement('link')->apply($this->renderInlineNodes($node)).$restore.' '.$this->resolveElement('link-url')->apply('('.$node->getUrl().')').$restore,
+            $node instanceof Link => $this->renderLink($node, $restore),
             $node instanceof Newline => "\n",
             default => $this->renderInlineNodes($node), // For nested structures
         };
+    }
+
+    private function renderLink(Link $link, string $restore): string
+    {
+        $result = $this->resolveElement('link')->apply($this->renderInlineNodes($link)).$restore;
+
+        // The text of an autolink is already its URL, without "mailto:" for an email
+        $url = $link->getUrl();
+        if (\in_array(StringContainerHelper::getChildText($link), [$url, preg_replace('/^mailto:/i', '', $url)], true)) {
+            return $result;
+        }
+
+        return $result.' '.$this->resolveElement('link-url')->apply('('.$url.')').$restore;
     }
 
     /**

@@ -1417,6 +1417,55 @@ class JsonCrawlerTest extends TestCase
         yield 'value() of null' => ['$.store.book[?value(null) == null]', 'value() function requires a query argument, not a literal.'];
     }
 
+    #[DataProvider('provideFiltersCombiningComparisons')]
+    public function testFilterCombiningComparisons(string $path, array $expected)
+    {
+        $crawler = new JsonCrawler('{"l": [{"a": 1, "b": true}, {"a": 2, "c": [0]}], "x,y": 1}');
+
+        $this->assertSame($expected, $crawler->find($path));
+    }
+
+    public static function provideFiltersCombiningComparisons(): iterable
+    {
+        $first = ['a' => 1, 'b' => true];
+        $second = ['a' => 2, 'c' => [0]];
+
+        yield 'number on the left after a number on the right' => ['$.l[?@.a > 0 && 1 == @.a]', [$first]];
+        yield 'number on the left after a number on the right, or' => ['$.l[?@.a == 5 || 2 == @.a]', [$second]];
+        yield 'boolean on the left' => ['$.l[?@.a == 1 && true == @.b]', [$first]];
+        yield 'two literals' => ['$.l[?@.a == 1 && 1 < 2]', [$first]];
+        yield 'non-singular query next to a comparison' => ['$.l[?@.a == @.b || @.c[*]]', [$second]];
+        yield 'non-singular query in another filter' => ['$.l[?@.a == @.d, ?@.c[*]]', [$second]];
+        yield 'comma in a name' => ["\$.l[?@.a == \$['x,y']]", [$first]];
+        yield 'value() and a boolean' => ['$.l[?value(@.b) == true]', [$first]];
+        yield 'boolean and value()' => ['$.l[?false != value(@.b)]', [$first, $second]];
+        yield 'count() and a boolean' => ['$.l[?count(@.*) == true]', []];
+        yield 'length() and a boolean' => ['$.l[?length(@.c) != false]', [$first, $second]];
+    }
+
+    #[DataProvider('provideFiltersWithUnexpectedOperands')]
+    public function testFilterWithUnexpectedOperandThrows(string $path, string $message)
+    {
+        $crawler = new JsonCrawler('[{"a": 1}]');
+
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage($message);
+
+        $crawler->find($path);
+    }
+
+    public static function provideFiltersWithUnexpectedOperands(): iterable
+    {
+        yield 'number after a comparison' => ['$[?@.a == 1 && 1]', 'literals must be compared'];
+        yield 'negative number after a comparison' => ['$[?@.a == 1 || -1]', 'literals and function results must be compared'];
+        yield 'literal in parentheses' => ['$[?@.a == 1 || (true)]', 'literals must be compared'];
+        yield 'count() after a comparison' => ['$[?@.a == 1 && count(@.*)]', 'literals and function results must be compared'];
+        yield 'name without a query' => ['$[?.a]', 'literals and function results must be compared'];
+        yield 'single equals sign' => ['$[?1 = 1]', 'literals and function results must be compared'];
+        yield 'match() and a boolean' => ['$[?match(@.a, "a") == true]', 'the result of match() and search() is not comparable'];
+        yield 'number and search()' => ['$[?1 < search(@.a, "a")]', 'the result of match() and search() is not comparable'];
+    }
+
     #[DataProvider('provideNonSingularComparisonOperands')]
     public function testNonSingularQueryInComparisonThrows(string $jsonPath)
     {

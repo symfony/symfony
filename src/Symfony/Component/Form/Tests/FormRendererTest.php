@@ -83,13 +83,17 @@ class FormRendererTest extends TestCase
     {
         $engine = new class extends AbstractRendererEngine {
             public FormRenderer $renderer;
+            private array $renderedBlocks = [];
 
             public function renderBlock(FormView $view, mixed $resource, string $blockName, array $variables = []): string
             {
-                return match ($blockName) {
-                    'custom_entry_row', 'other_entry_row' => '['.$blockName.']'.$this->renderer->searchAndRenderBlock($view, 'row'),
-                    'form_row' => '[form_row]',
-                };
+                if ('form_row' === $blockName || isset($this->renderedBlocks[$blockName])) {
+                    return '['.$blockName.']';
+                }
+
+                $this->renderedBlocks[$blockName] = true;
+
+                return '['.$blockName.']'.$this->renderer->searchAndRenderBlock($view, 'row');
             }
 
             protected function loadResourceForBlockName(string $cacheKey, FormView $view, string $blockName): bool

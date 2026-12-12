@@ -346,9 +346,19 @@ class InvokableCommandTest extends TestCase
 
     public static function provideInvalidIntEnumValues(): \Generator
     {
+        $max = (string) \PHP_INT_MAX;
+        $min = (string) \PHP_INT_MIN;
+
         yield 'non-numeric' => ['abc'];
         yield 'empty' => [''];
-        yield 'overflow' => ['9223372036854775808'];
+        yield 'fractional float' => ['1.5'];
+        yield 'negative fractional float' => ['-1.5'];
+        yield 'fractional scientific notation' => ['1e-1'];
+        yield 'unbacked scientific notation' => ['1e1'];
+        yield 'float max overflow' => [$max.'.0'];
+        yield 'overflow' => [substr_replace($max, (string) ((int) substr($max, -1) + 1), -1)];
+        yield 'negative overflow' => [substr_replace($min, (string) ((int) substr($min, -1) + 1), -1)];
+        yield 'scientific notation overflow' => ['1e20'];
         yield 'unknown int' => ['99'];
     }
 
@@ -372,7 +382,7 @@ class InvokableCommandTest extends TestCase
         $tester->execute([], ['interactive' => true]);
         self::assertSame(IntEnum::One, $invokable->received);
 
-        foreach (['abc', '9223372036854775808'] as $invalid) {
+        foreach (['abc', '1.5', '1e1', '9223372036854775808'] as $invalid) {
             $tester = new CommandTester($command);
             $tester->setInputs([$invalid]);
             try {
@@ -406,12 +416,129 @@ class InvokableCommandTest extends TestCase
         $command->setCode($invokable);
 
         $tester = new CommandTester($command);
-        $tester->setInputs(['abc', '2']);
+        $tester->setInputs(['abc', '1.5', '1e1', '2']);
         $tester->execute([], ['interactive' => true]);
 
         self::assertSame(IntEnum::Two, $invokable->received);
         $display = preg_replace('/\s+/', ' ', $tester->getDisplay());
         self::assertStringContainsString('The value "abc" is not valid for the "enum" argument. Supported values are "1", "2".', $display);
+        self::assertStringContainsString('The value "1.5" is not valid for the "enum" argument. Supported values are "1", "2".', $display);
+        self::assertStringContainsString('The value "1e1" is not valid for the "enum" argument. Supported values are "1", "2".', $display);
+    }
+
+    public function testAskIntOnMapInputRepromptsOnInvalidInput()
+    {
+        $invokable = new class {
+            public ?int $received = null;
+
+            public function __invoke(#[MapInput] IntAskInputDto $input): int
+            {
+                $this->received = $input->count;
+
+                return Command::SUCCESS;
+            }
+        };
+        $command = new Command('foo');
+        $command->setCode($invokable);
+
+        $maxFloat = \PHP_INT_MAX.'.0';
+        $tester = new CommandTester($command);
+        $tester->setInputs(['1.5', $maxFloat, '42']);
+        $tester->execute([], ['interactive' => true]);
+
+        self::assertSame(42, $invokable->received);
+        $display = preg_replace('/\s+/', ' ', $tester->getDisplay());
+        self::assertStringContainsString('The value "1.5" is not valid for the "count" argument. Expected a value of type "int".', $display);
+        self::assertStringContainsString(\sprintf('The value "%s" is not valid for the "count" argument. Expected a value of type "int".', $maxFloat), $display);
+    }
+
+    #[DataProvider('provideValidIntValues')]
+    public function testIntInputsAcceptLosslessNumericStrings(string $value, int $expected)
+    {
+        $command = new Command('foo');
+        $command->setCode(static function (
+            #[Argument] int $count,
+            #[Option] int $limit = 0,
+            #[Option] bool|int $union = false,
+        ) use (&$received): int {
+            $received = [$count, $limit, $union];
+
+            return Command::SUCCESS;
+        });
+
+        $command->run(new ArrayInput(['count' => $value, '--limit' => $value, '--union' => $value]), new NullOutput());
+
+        self::assertSame([$expected, $expected, $expected], $received);
+    }
+
+    public static function provideValidIntValues(): iterable
+    {
+        yield 'zero' => ['0', 0];
+        yield 'positive' => ['42', 42];
+        yield 'negative' => ['-42', -42];
+        yield 'explicit plus' => ['+42', 42];
+        yield 'leading zeros' => ['007', 7];
+        yield 'exact float' => ['1.0', 1];
+        yield 'exact scientific notation' => ['1e3', 1000];
+        yield 'leading whitespace' => [' 1', 1];
+        yield 'trailing newline' => ["1\n", 1];
+        yield 'PHP_INT_MAX' => [(string) \PHP_INT_MAX, \PHP_INT_MAX];
+        yield 'PHP_INT_MIN' => [(string) \PHP_INT_MIN, \PHP_INT_MIN];
+    }
+
+    #[DataProvider('provideInvalidIntValues')]
+    public function testIntArgumentRejectsInvalidValue(string $value)
+    {
+        $command = new Command('foo');
+        $command->setCode(static fn (#[Argument] int $count): int => Command::SUCCESS);
+
+        self::expectException(InvalidArgumentException::class);
+        self::expectExceptionMessage(\sprintf('The value "%s" is not valid for the "count" argument. Expected a value of type "int".', $value));
+
+        $command->run(new ArrayInput(['count' => $value]), new NullOutput());
+    }
+
+    #[DataProvider('provideInvalidIntValues')]
+    public function testIntOptionRejectsInvalidValue(string $value)
+    {
+        $command = new Command('foo');
+        $command->setCode(static fn (#[Option] int $limit = 0): int => Command::SUCCESS);
+
+        self::expectException(InvalidOptionException::class);
+        self::expectExceptionMessage(\sprintf('The value "%s" is not valid for the "limit" option. Expected a value of type "int".', $value));
+
+        $command->run(new ArrayInput(['--limit' => $value]), new NullOutput());
+    }
+
+    #[DataProvider('provideInvalidIntValues')]
+    public function testBoolIntOptionRejectsInvalidValue(string $value)
+    {
+        $command = new Command('foo');
+        $command->setCode(static fn (#[Option] bool|int $limit = false): int => Command::SUCCESS);
+
+        self::expectException(InvalidOptionException::class);
+        self::expectExceptionMessage(\sprintf('The value "%s" is not valid for the "limit" option. Expected a value of type "int".', $value));
+
+        $command->run(new ArrayInput(['--limit' => $value]), new NullOutput());
+    }
+
+    public static function provideInvalidIntValues(): iterable
+    {
+        $max = (string) \PHP_INT_MAX;
+        $min = (string) \PHP_INT_MIN;
+
+        yield 'non-numeric' => ['abc'];
+        yield 'empty' => [''];
+        yield 'fractional float' => ['1.5'];
+        yield 'negative fractional float' => ['-1.5'];
+        yield 'fractional scientific notation' => ['1e-1'];
+        yield 'float max overflow' => [$max.'.0'];
+        yield 'overflow scientific notation' => ['1e20'];
+        yield 'infinite scientific notation' => ['1e309'];
+        yield 'PHP_INT_MAX + 1' => [substr_replace($max, (string) ((int) substr($max, -1) + 1), -1)];
+        yield 'PHP_INT_MIN - 1' => [substr_replace($min, (string) ((int) substr($min, -1) + 1), -1)];
+        yield 'large positive overflow' => ['999999999999999999999999999999'];
+        yield 'large negative overflow' => ['-999999999999999999999999999999'];
     }
 
     #[DataProvider('provideCodeWithoutObject')]
@@ -838,6 +965,13 @@ final class IntEnumAskInputDto
     #[Argument]
     #[Ask('Pick a value')]
     public IntEnum $enum;
+}
+
+final class IntAskInputDto
+{
+    #[Argument]
+    #[Ask('Enter a count')]
+    public int $count;
 }
 
 final class StaticAskWithInteractCommand

@@ -123,20 +123,52 @@ class Argument
         $value = $input->getArgument($this->name);
 
         if (is_subclass_of($this->typeName, \BackedEnum::class) && (\is_string($value) || \is_int($value))) {
-            try {
-                $enum = $this->typeName::tryFrom($value);
-            } catch (\TypeError) {
-                $enum = null;
-            }
-
-            return $enum ?? throw InvalidArgumentException::fromEnumValue($this->name, $value, $this->suggestedValues);
+            return self::resolveBackedEnum($this->typeName, $value) ?? throw InvalidArgumentException::fromEnumValue($this->name, $value, $this->suggestedValues);
         }
 
-        if (\is_string($value) && \in_array($this->typeName, ['int', 'float'], true) && !is_numeric($value)) {
+        if (\is_string($value) && (('int' === $this->typeName && null === self::toInt($value)) || ('float' === $this->typeName && !is_numeric($value)))) {
             throw InvalidArgumentException::fromInvalidType($this->name, $value, $this->typeName);
         }
 
         return $value;
+    }
+
+    /**
+     * @internal
+     */
+    public static function toInt(string $value): ?int
+    {
+        if (!is_numeric($value)) {
+            return null;
+        }
+
+        $number = $value + 0;
+
+        if (\is_int($number)) {
+            return $number;
+        }
+
+        return false !== strpbrk($value, '.eE') && \PHP_INT_MIN <= $number && $number < \PHP_INT_MAX && floor($number) === $number ? (int) $number : null;
+    }
+
+    /**
+     * @internal
+     *
+     * @param class-string<\BackedEnum> $typeName
+     */
+    public static function resolveBackedEnum(string $typeName, string|int $value): ?\BackedEnum
+    {
+        if (\is_string($value) && is_numeric($value) && 'int' === (new \ReflectionEnum($typeName))->getBackingType()->getName()) {
+            if (null === $value = self::toInt($value)) {
+                return null;
+            }
+        }
+
+        try {
+            return $typeName::tryFrom($value);
+        } catch (\TypeError) {
+            return null;
+        }
     }
 
     /**

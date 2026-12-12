@@ -42,9 +42,10 @@ class ContainerDebugCommand extends Command
     use BuildDebugContainerTrait;
 
     public function __construct(
+        ?string $name = null,
         private ?ContainerInterface $envVarProcessors = null,
     ) {
-        parent::__construct();
+        parent::__construct($name);
     }
 
     protected function configure(): void

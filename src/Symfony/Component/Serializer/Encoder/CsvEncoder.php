@@ -98,12 +98,23 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
 
         [$delimiter, $enclosure, $keySeparator, $headers, $escapeFormulas, $outputBom] = $this->getCsvOptions($context);
 
-        foreach ($data as &$value) {
-            $flattened = [];
-            $this->flatten($value, $flattened, $keySeparator, '', $escapeFormulas);
-            $value = $flattened;
+        $firstRowToFlatten = 0;
+        if (!$escapeFormulas) {
+            foreach ($data as $row) {
+                foreach ($row as $cell) {
+                    if (is_iterable($cell) || \is_bool($cell)) {
+                        break 2;
+                    }
+                }
+                ++$firstRowToFlatten;
+            }
         }
-        unset($value);
+
+        for ($i = $firstRowToFlatten, $count = \count($data); $i < $count; ++$i) {
+            $flattened = [];
+            $this->flatten($data[$i], $flattened, $keySeparator, '', $escapeFormulas);
+            $data[$i] = $flattened;
+        }
 
         if ($headers && !array_is_list($headers)) {
             // Associative HEADERS_KEY: keys are the CSV column labels, values are the paths into the

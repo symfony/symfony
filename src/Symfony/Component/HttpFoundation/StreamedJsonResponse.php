@@ -112,7 +112,7 @@ class StreamedJsonResponse extends StreamedResponse
     private function prepareArray(array $data, array &$generators, int $depth = 1): array
     {
         if (512 < $depth) {
-            throw new \JsonException('Maximum stack depth exceeded', \JSON_ERROR_DEPTH);
+            throw new \JsonException('Maximum stack depth exceeded.', \JSON_ERROR_DEPTH);
         }
 
         // Build a separate array so replacing an object never writes through a reference in the input.

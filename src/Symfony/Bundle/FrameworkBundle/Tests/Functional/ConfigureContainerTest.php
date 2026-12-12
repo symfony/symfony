@@ -100,6 +100,17 @@ class ConfigureContainerTest extends AbstractWebTestCase
         $this->assertSame(2, $calls);
     }
 
+    public function testTheServiceIsReplacedWhenTheKernelIsBootedOutsideTheClient()
+    {
+        $calls = 0;
+        $client = $this->createClient(['test_case' => 'ConfigureContainer', 'configure_container' => self::greeterConfigurator('fake', $calls)]);
+        $client->getKernel()->shutdown();
+        $client->getKernel()->boot();
+
+        $this->assertSame('fake', $client->request('GET', '/configure_container')->filter('p')->text());
+        $this->assertSame(2, $calls);
+    }
+
     public function testTheOptionIsNotForwardedToCreateKernel()
     {
         $calls = 0;

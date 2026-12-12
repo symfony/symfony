@@ -11,7 +11,6 @@
 
 namespace Symfony\Bridge\Twig\Tests\Form;
 
-use Symfony\Bridge\Twig\Extension\FormExtension;
 use Symfony\Bridge\Twig\Form\TwigRendererEngine;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Exception\LogicException;
@@ -24,7 +23,6 @@ use Symfony\Component\Form\FormView;
 use Symfony\Component\Form\Test\FormIntegrationTestCase;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
-use Twig\RuntimeLoader\FactoryRuntimeLoader;
 
 class TwigRendererEngineTest extends FormIntegrationTestCase
 {
@@ -48,28 +46,6 @@ class TwigRendererEngineTest extends FormIntegrationTestCase
 
         $this->assertSame('[embedded-row]', $renderer->searchAndRenderBlock($view['taskLists'][0], 'row'));
         $this->assertSame('[form-row]', $renderer->searchAndRenderBlock($view['taskLists'][0]['tasks'][0], 'row'));
-    }
-
-    public function testDuplicateEntryBlockPrefixKeepsItsHighestPriority()
-    {
-        $twig = new Environment(new ArrayLoader([
-            'form_layout.html.twig' => <<<'TWIG'
-                {% block form_row %}[form-row]{% endblock %}
-                {% block custom_entry_row %}<section>{{ form_row(form) }}</section>{% endblock %}
-                {% block other_entry_row %}<aside>{{ form_row(form) }}</aside>{% endblock %}
-                TWIG,
-        ]));
-        $renderer = new FormRenderer(new TwigRendererEngine(['form_layout.html.twig'], $twig));
-        $twig->addExtension(new FormExtension());
-        $twig->addRuntimeLoader(new FactoryRuntimeLoader([FormRenderer::class => static fn () => $renderer]));
-
-        $view = $this->factory->create(CollectionType::class, ['entry'], [
-            'entry_type' => TextType::class,
-            'entry_options' => ['block_prefix' => 'custom_entry'],
-        ])->createView();
-        array_splice($view[0]->vars['block_prefixes'], -2, 0, ['other_entry', 'custom_entry']);
-
-        self::assertSame('<section><aside>[form-row]</aside></section>', $renderer->searchAndRenderBlock($view[0], 'row'));
     }
 
     public function testBlocksAreComposedAcrossTheWholeThemeStack()

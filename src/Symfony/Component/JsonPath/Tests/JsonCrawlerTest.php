@@ -1600,6 +1600,24 @@ class JsonCrawlerTest extends TestCase
         $this->assertLessThanOrEqual(5 * \strlen($json), CountingStream::$bytesRead);
     }
 
+    #[DataProvider('provideStreamedValuesOfAnotherType')]
+    public function testSelectorOnAStreamedValueOfAnotherType(string $path, string $json)
+    {
+        $this->assertSame([], (new JsonCrawler($json))->find($path));
+        $this->assertSame([], (new JsonCrawler(self::createStream($json)))->find($path));
+    }
+
+    public static function provideStreamedValuesOfAnotherType(): iterable
+    {
+        yield 'name on null' => ['$.a.b', '{"a": null}'];
+        yield 'name on a null document' => ['$.a.b', 'null'];
+        yield 'index on null' => ['$.a[0][1]', '{"a": null}'];
+        yield 'name on a list that contains it' => ['$.a[*]', '["a", "b"]'];
+        yield 'name on a nested list that contains it' => ['$.l.a[*]', '{"l": [ "a", "b" ]}'];
+        yield 'index on an object' => ['$[0][*]', '{"a": {"b": 1}}'];
+        yield 'name on a string' => ['$.a.b.c', '{"a": "b"}'];
+    }
+
     public function testStreamIsNotScannedOnceForEachSegmentOfTheQuery()
     {
         CountingStream::$data = $json = str_repeat('{"a":', 200).json_encode(array_fill(0, 1000, [])).str_repeat('}', 200);

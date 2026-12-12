@@ -323,6 +323,26 @@ class XmlEncoderTest extends TestCase
         $this->assertSame('foo', $this->encoder->decode($source, 'xml'));
     }
 
+    public function testDecodeMixedAttributesWithAndWithoutTypeCasting()
+    {
+        $xml = '<product sku="0012" stock="0" price="0.50" currency="EUR"/>';
+
+        $this->assertSame([
+            '@sku' => '0012',
+            '@stock' => 0,
+            '@price' => 0.5,
+            '@currency' => 'EUR',
+            '#' => '',
+        ], $this->encoder->decode($xml, 'xml'));
+        $this->assertSame([
+            '@sku' => '0012',
+            '@stock' => '0',
+            '@price' => '0.50',
+            '@currency' => 'EUR',
+            '#' => '',
+        ], $this->encoder->decode($xml, 'xml', [XmlEncoder::TYPE_CAST_ATTRIBUTES => false]));
+    }
+
     public function testDecodeBigDigitAttributes()
     {
         $source = <<<XML
@@ -477,6 +497,16 @@ class XmlEncoderTest extends TestCase
                 '<![CDATA[Paul <or Me>]]></firstname></response>'."\n";
 
         $this->assertEquals($expected, $this->encoder->decode($xml, 'xml'));
+    }
+
+    public function testDecodeTextAndCdataWithElementSiblings()
+    {
+        $xml = '<root><title>one<b>two</b>three</title><body><![CDATA[one]]><b>two</b></body></root>';
+
+        $this->assertSame([
+            'title' => ['#text' => ['one', 'three'], 'b' => 'two'],
+            'body' => ['#cdata-section' => 'one', 'b' => 'two'],
+        ], $this->encoder->decode($xml, 'xml'));
     }
 
     public function testDecodeWithNamespace()

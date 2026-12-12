@@ -140,22 +140,27 @@ final class PostgreSqlConnection extends Connection
      *
      * Automatically registers a LISTEN before waiting to handle reconnections.
      *
-     * @param int $timeoutMs The maximum time to wait in milliseconds
+     * @param int               $timeoutMs  The maximum time to wait in milliseconds
+     * @param list<string>|null $queueNames The queues to wake up for, the queue of this connection by default
      *
-     * @return bool True if a notification was received, false on timeout
+     * @return bool True if a notification was received for one of the queues, false otherwise
      */
-    public function waitForNotify(int $timeoutMs): bool
+    public function waitForNotify(int $timeoutMs, ?array $queueNames = null): bool
     {
         $this->listen();
 
         /** @var \PDO|\PgSql\Connection $nativeConnection */
         $nativeConnection = $this->driverConnection->getNativeConnection();
+        $queueNames ??= [$this->configuration['queue_name']];
+        $notified = false;
 
-        if ($nativeConnection instanceof \PgSql\Connection) {
-            return false !== $this->getPgSqlNotification($nativeConnection, $timeoutMs);
+        // one NOTIFY is sent per inserted message: after the first one, drain the ones that queued up while the worker was busy, so that they don't end the next waits at once
+        while (false !== $notification = $nativeConnection instanceof \PgSql\Connection ? $this->getPgSqlNotification($nativeConnection, $timeoutMs) : $nativeConnection->getNotify(\PDO::FETCH_ASSOC, $timeoutMs)) {
+            $timeoutMs = 0;
+            $notified = $notified || ($notification['message'] === $this->configuration['table_name'] && \in_array($notification['payload'], $queueNames, true));
         }
 
-        return false !== $nativeConnection->getNotify(\PDO::FETCH_ASSOC, $timeoutMs);
+        return $notified;
     }
 
     private function unlisten(): void

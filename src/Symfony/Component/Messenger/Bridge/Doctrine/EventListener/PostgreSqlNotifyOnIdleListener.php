@@ -124,7 +124,9 @@ class PostgreSqlNotifyOnIdleListener implements EventSubscriberInterface
 
         $this->logger?->debug('Worker waiting for PostgreSQL LISTEN/NOTIFY wake-up.', ['timeout_ms' => $timeout]);
 
-        $this->activeConnection->waitForNotify($timeout);
+        if ($this->activeConnection->waitForNotify($timeout, $this->queueNames)) {
+            $event->skipSleep();
+        }
     }
 
     public static function getSubscribedEvents(): array

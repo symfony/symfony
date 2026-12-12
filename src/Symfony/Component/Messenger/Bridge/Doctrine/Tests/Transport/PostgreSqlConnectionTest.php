@@ -120,6 +120,84 @@ class PostgreSqlConnectionTest extends TestCase
         $this->assertSame([60000], $wrappedConnection->notifyTimeouts);
     }
 
+    public function testWaitForNotifyDrainsTheNotificationsThatQueuedUp()
+    {
+        $driverConnection = $this->createStub(Connection::class);
+        $driverConnection->method('executeStatement')->willReturn(1);
+
+        $wrappedConnection = new class {
+            public array $notifyTimeouts = [];
+            public int $pending = 3;
+
+            public function getNotify(int $fetchMode = \PDO::FETCH_ASSOC, int|float $timeoutMs = 0)
+            {
+                $this->notifyTimeouts[] = $timeoutMs;
+
+                if (0 === $this->pending) {
+                    return false;
+                }
+
+                --$this->pending;
+
+                return ['message' => 'queue_table', 'pid' => 42, 'payload' => 'default'];
+            }
+        };
+
+        $driverConnection
+            ->method('getNativeConnection')
+            ->willReturn($wrappedConnection);
+
+        $connection = new PostgreSqlConnection(['table_name' => 'queue_table'], $driverConnection);
+
+        $this->assertTrue($connection->waitForNotify(60000));
+        $this->assertSame([60000, 0, 0, 0], $wrappedConnection->notifyTimeouts);
+        $this->assertSame(0, $wrappedConnection->pending);
+
+        $this->assertFalse($connection->waitForNotify(60000));
+        $this->assertSame([60000, 0, 0, 0, 60000], $wrappedConnection->notifyTimeouts);
+    }
+
+    public function testWaitForNotifyIgnoresTheNotificationsOfOtherQueues()
+    {
+        $driverConnection = $this->createStub(Connection::class);
+        $driverConnection->method('executeStatement')->willReturn(1);
+
+        $wrappedConnection = new class {
+            public array $notifyTimeouts = [];
+            public array $notifications = [];
+
+            public function getNotify(int $fetchMode = \PDO::FETCH_ASSOC, int|float $timeoutMs = 0)
+            {
+                $this->notifyTimeouts[] = $timeoutMs;
+
+                return array_shift($this->notifications) ?? false;
+            }
+        };
+
+        $driverConnection
+            ->method('getNativeConnection')
+            ->willReturn($wrappedConnection);
+
+        $connection = new PostgreSqlConnection(['table_name' => 'queue_table', 'queue_name' => 'high'], $driverConnection);
+
+        $wrappedConnection->notifications = [
+            ['message' => 'queue_table', 'pid' => 42, 'payload' => 'low'],
+            ['message' => 'other_channel', 'pid' => 42, 'payload' => 'high'],
+        ];
+        $this->assertFalse($connection->waitForNotify(60000));
+        $this->assertSame([60000, 0, 0], $wrappedConnection->notifyTimeouts);
+
+        $wrappedConnection->notifications = [
+            ['message' => 'queue_table', 'pid' => 42, 'payload' => 'low'],
+            ['message' => 'queue_table', 'pid' => 42, 'payload' => 'high'],
+        ];
+        $this->assertTrue($connection->waitForNotify(60000));
+        $this->assertSame([], $wrappedConnection->notifications);
+
+        $wrappedConnection->notifications = [['message' => 'queue_table', 'pid' => 42, 'payload' => 'low']];
+        $this->assertTrue($connection->waitForNotify(60000, ['high', 'low']));
+    }
+
     public function testGetCollectsNotificationsWithoutWaitingWhenNoExternalListenerIsActive()
     {
         [$connection, $wrappedConnection] = $this->createConnectionWithNotifyTimeoutCapture([

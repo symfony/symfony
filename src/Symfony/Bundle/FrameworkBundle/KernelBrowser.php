@@ -208,7 +208,9 @@ class KernelBrowser extends HttpKernelBrowser
                 ? 'Review the "__serialize()" implementation to exclude any fields that cannot or should not be persisted there'
                 : 'Implement "__serialize()"/"__unserialize()" to control what is serialized into the session, and exclude any fields that should not be persisted there';
 
-            throw new \LogicException(\sprintf('Cannot store the security token in the session: the user object of class "%s" (or one of its referenced objects) is not serializable. %s (e.g. Doctrine relations). See https://symfony.com/doc/current/security.html#understanding-how-users-are-refreshed-from-the-session for details.', $user::class, $hint), 0, $e);
+            $message = \sprintf('Cannot store the security token in the session: the user object of class "%s" (or one of its referenced objects) is not serializable.', $user::class);
+
+            throw new \LogicException($message.' '.$hint.' (e.g. Doctrine relations). See https://symfony.com/doc/current/security.html#understanding-how-users-are-refreshed-from-the-session for details.', 0, $e);
         }
         $session->save();
 

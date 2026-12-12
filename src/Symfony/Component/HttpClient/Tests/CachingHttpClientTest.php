@@ -1873,6 +1873,25 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame('partial response two', $response->getContent(false));
     }
 
+    public function testRedirectsThatAreNotFollowedAreCachedSeparately()
+    {
+        $client = new CachingHttpClient(new MockHttpClient(static fn (string $method, string $url, array $options): MockResponse => $options['max_redirects']
+            ? new MockResponse('final', ['response_headers' => ['Cache-Control' => 'max-age=300']])
+            : new MockResponse('moved', ['http_code' => 301, 'response_headers' => ['Location' => '/final', 'Cache-Control' => 'max-age=300']])
+        ), $this->cacheAdapter);
+
+        foreach (['stored', 'cached'] as $state) {
+            $response = $client->request('GET', 'http://example.com/moved', ['max_redirects' => 0]);
+            $this->assertSame(301, $response->getStatusCode(), $state);
+            $this->assertSame('moved', $response->getContent(false), $state);
+
+            $response = $client->request('GET', 'http://example.com/moved');
+            $this->assertSame(200, $response->getStatusCode(), $state);
+            $this->assertSame('final', $response->getContent(), $state);
+            $this->assertSame('cached' === $state, isset($response->getHeaders()['age']), $state);
+        }
+    }
+
     public function testExplicitFreshnessStandaloneStatusCode304IsNotStored()
     {
         $mockClient = new MockHttpClient([

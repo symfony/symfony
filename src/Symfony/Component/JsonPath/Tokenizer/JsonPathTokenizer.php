@@ -324,6 +324,8 @@ final class JsonPathTokenizer
     private static function validateFilterExpression(string $expr, int $position): void
     {
         $expr = JsonPathUtils::maskStringLiterals($expr);
+        // nested filters are validated when the query they belong to is tokenized
+        $expr = preg_replace_callback('/\[(?:[^\[\]]|(?R))*+\]/', static fn (array $m): string => str_contains($m[0], '?') ? '['.str_repeat('_', \strlen($m[0]) - 2).']' : $m[0], $expr);
         self::validateBareLiterals($expr, $position);
 
         $filterExpr = ltrim($expr, '?');

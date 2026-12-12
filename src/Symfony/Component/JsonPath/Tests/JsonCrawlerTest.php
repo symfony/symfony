@@ -163,6 +163,14 @@ class JsonCrawlerTest extends TestCase
         $this->assertSame([], $crawler->find('$["0","1"]'));
     }
 
+    public function testNameSelectionPreservesNullsAndDuplicatesButSkipsMissingMembers()
+    {
+        $crawler = new JsonCrawler('[{}, {"item":{"price":null}}, {"item":{}}, {"item":{"price":0}}, null]');
+
+        $this->assertSame([0, null, 0], $crawler->find('$[0,3,1,2,3,4].item.price'));
+        $this->assertSame([], $crawler->find('$[*].missing.price'));
+    }
+
     public function testBasicNameSelector()
     {
         $result = self::getBookstoreCrawler()->find('$.store.book')[0];

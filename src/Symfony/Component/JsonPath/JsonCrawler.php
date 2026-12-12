@@ -266,6 +266,32 @@ final class JsonCrawler implements JsonCrawlerInterface
         $current = [$data];
 
         foreach ($tokens as $token) {
+            if (TokenType::Name === $token->type && '*' !== $token->value) {
+                // A name selects at most one node per input, so the write position never overtakes the read position.
+                $name = $token->value;
+                $cost = intdiv(\strlen($name), self::QUERY_BYTES_PER_NODE);
+                $write = 0;
+                for ($i = 0, $n = \count($current); $i < $n; ++$i) {
+                    $value = $current[$i];
+                    if ($value instanceof \stdClass && property_exists($value, $name)) {
+                        $current[$write++] = $value->$name;
+                    } elseif (\is_array($value) && \array_key_exists($name, $value)) {
+                        $current[$write++] = $value[$name];
+                    } else {
+                        $this->chargeNodeBudget($cost);
+                        continue;
+                    }
+
+                    $this->chargeNodeBudget(1 + $cost);
+                }
+
+                while ($n-- > $write) {
+                    array_pop($current);
+                }
+
+                continue;
+            }
+
             $next = [];
 
             foreach ($current as $value) {
@@ -273,6 +299,7 @@ final class JsonCrawler implements JsonCrawlerInterface
             }
 
             $current = $next;
+            unset($next); // Allow the next name selector to reuse the list without copying it.
         }
 
         return $current;
@@ -281,7 +308,7 @@ final class JsonCrawler implements JsonCrawlerInterface
     private function evaluateToken(JsonPathToken $token, mixed $value): array
     {
         $nodes = match ($token->type) {
-            TokenType::Name => $this->evaluateName($token->value, $value),
+            TokenType::Name => $this->isArrayOrObject($value) ? array_values((array) $value) : [], // wildcard
             TokenType::Bracket => $this->evaluateBracket($token->value, $value),
             TokenType::Recursive => $this->evaluateRecursive($value),
         };
@@ -289,19 +316,6 @@ final class JsonCrawler implements JsonCrawlerInterface
         $this->chargeNodeBudget(\count($nodes) + intdiv(\strlen($token->value), self::QUERY_BYTES_PER_NODE));
 
         return $nodes;
-    }
-
-    private function evaluateName(string $name, mixed $value): array
-    {
-        if (!$this->isArrayOrObject($value)) {
-            return [];
-        }
-
-        if ('*' === $name) {
-            return array_values((array) $value);
-        }
-
-        return $this->getValueIfKeyExists($value, $name);
     }
 
     private function evaluateBracket(string $expr, mixed $value): array

@@ -68,6 +68,30 @@ class MarkdownTest extends TestCase
         yield 'link' => ['[Click here](https://example.com)', 60, ['Click here', 'example.com']];
     }
 
+    #[DataProvider('linkProvider')]
+    public function testLinkUrlIsShownOnce(string $markdown, string $expected)
+    {
+        $lines = $this->createMarkdown($markdown)->render(new RenderContext(80, 24));
+
+        $this->assertSame([$expected], array_map(AnsiUtils::stripAnsiCodes(...), $lines));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function linkProvider(): iterable
+    {
+        yield 'bare URL' => ['See https://example.com for more', 'See https://example.com for more'];
+        yield 'URL in angle brackets' => ['See <https://example.com> for more', 'See https://example.com for more'];
+        yield 'bare email' => ['Ask me@example.com for more', 'Ask me@example.com for more'];
+        yield 'email in angle brackets' => ['Ask <me@example.com> for more', 'Ask me@example.com for more'];
+        yield 'text equal to the URL' => ['[https://example.com](https://example.com)', 'https://example.com'];
+        yield 'styled text equal to the URL' => ['[https://**example**.com](https://example.com)', 'https://example.com'];
+        yield 'other text' => ['[Click here](https://example.com)', 'Click here (https://example.com)'];
+        yield 'other URL as text' => ['[https://example.com](https://example.org)', 'https://example.com (https://example.org)'];
+        yield 'bare domain' => ['See www.example.com', 'See www.example.com (http://www.example.com)'];
+    }
+
     public function testRenderUnattachedUsesDefaultElementStyles()
     {
         $md = new MarkdownWidget("# Hello\n\nsome **bold** and *italic* text");

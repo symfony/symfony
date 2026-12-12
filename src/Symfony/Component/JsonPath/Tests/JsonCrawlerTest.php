@@ -732,6 +732,13 @@ class JsonCrawlerTest extends TestCase
         $this->assertSame('kilo', $result[0]['b']);
     }
 
+    public function testFilterComparisonIgnoresOperatorsInsideQuotedStrings()
+    {
+        $crawler = new JsonCrawler('[{"a==b":1,"label":"x>y"}, {"a==b":2,"label":"x>y"}, {"a==b":3,"label":"xyz"}]');
+
+        $this->assertSame([['a==b' => 2, 'label' => 'x>y']], $crawler->find('$[?(@["a==b"] >= 2 && @.label == "x>y")]'));
+    }
+
     public function testMultipleConditions()
     {
         $result = self::getBookstoreCrawler()->find("$..book[?(@.price < 10 && @.category == 'reference')]");

@@ -636,6 +636,12 @@ final class JsonCrawler implements JsonCrawlerInterface
             return ['type' => 'not', 'operand' => $this->parseFilterExpression(trim(substr($expr, 1)), $depth + 1)];
         }
 
+        foreach (self::COMPARISON_OPERATORS as $op => $_) {
+            if (str_contains($expr, $op) && false !== $opPos = $this->findOperatorPosition($expr, $op)) {
+                return ['type' => 'operand', 'operand' => $expr, 'operator' => $op, 'position' => $opPos];
+            }
+        }
+
         return ['type' => 'operand', 'operand' => $expr];
     }
 
@@ -650,32 +656,28 @@ final class JsonCrawler implements JsonCrawlerInterface
             'not' => !$this->evaluateFilterExpression($expr['operand'], $context),
             'too-complex' => throw new JsonCrawlerException($expr['operand'], 'filter expression is too long or too deeply nested'),
             default => str_contains($expr['operand'], '@')
-                ? $this->evaluateFilterOperand($expr['operand'], $context)
-                : ($this->operandResults[$expr['operand']] ??= $this->evaluateFilterOperand($expr['operand'], $context)),
+                ? $this->evaluateFilterOperand($expr, $context)
+                : ($this->operandResults[$expr['operand']] ??= $this->evaluateFilterOperand($expr, $context)),
         };
     }
 
-    private function evaluateFilterOperand(string $expr, mixed $context): bool
+    private function evaluateFilterOperand(array $operand, mixed $context): bool
     {
+        $expr = $operand['operand'];
         $this->chargeNodeBudget(1 + intdiv(\strlen($expr), self::QUERY_BYTES_PER_NODE));
 
-        foreach (self::COMPARISON_OPERATORS as $op => $len) {
-            if (str_contains($expr, $op)) {
-                if (false === $opPos = $this->findOperatorPosition($expr, $op)) {
-                    continue;
-                }
+        if (isset($operand['operator'])) {
+            $op = $operand['operator'];
+            $left = trim(substr($expr, 0, $operand['position']));
+            $right = trim(substr($expr, $operand['position'] + self::COMPARISON_OPERATORS[$op]));
+            $leftValue = $this->evaluateScalar($left, $context);
 
-                $left = trim(substr($expr, 0, $opPos));
-                $right = trim(substr($expr, $opPos + $len));
-                $leftValue = $this->evaluateScalar($left, $context);
-
-                // a value equals itself, however large it is
-                if ($left === $right && ('==' === $op || '!=' === $op)) {
-                    return '==' === $op;
-                }
-
-                return $this->compare($leftValue, $this->evaluateScalar($right, $context), $op);
+            // a value equals itself, however large it is
+            if ($left === $right && ('==' === $op || '!=' === $op)) {
+                return '==' === $op;
             }
+
+            return $this->compare($leftValue, $this->evaluateScalar($right, $context), $op);
         }
 
         if ('@' === $expr || '$' === $expr) {

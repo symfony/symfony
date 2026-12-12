@@ -79,6 +79,37 @@ class FormRendererTest extends TestCase
         $this->assertSame('[form_label][form_label]', $renderer->searchAndRenderBlock($view, 'label'));
     }
 
+    public function testDuplicateBlockPrefixKeepsItsHighestPriority()
+    {
+        $engine = new class extends AbstractRendererEngine {
+            public FormRenderer $renderer;
+            private array $renderedBlocks = [];
+
+            public function renderBlock(FormView $view, mixed $resource, string $blockName, array $variables = []): string
+            {
+                if ('form_row' === $blockName || isset($this->renderedBlocks[$blockName])) {
+                    return '['.$blockName.']';
+                }
+
+                $this->renderedBlocks[$blockName] = true;
+
+                return '['.$blockName.']'.$this->renderer->searchAndRenderBlock($view, 'row');
+            }
+
+            protected function loadResourceForBlockName(string $cacheKey, FormView $view, string $blockName): bool
+            {
+                return $this->resources[$cacheKey][$blockName] = '_entry_row' !== $blockName;
+            }
+        };
+        $engine->renderer = $renderer = new FormRenderer($engine);
+
+        $view = new FormView();
+        $view->vars['cache_key'] = '_entry';
+        $view->vars['block_prefixes'] = ['form', 'custom_entry', 'other_entry', 'custom_entry', '_entry'];
+
+        $this->assertSame('[custom_entry_row][other_entry_row][form_row]', $renderer->searchAndRenderBlock($view, 'row'));
+    }
+
     public function testRenderARenderedField()
     {
         $this->expectException(BadMethodCallException::class);

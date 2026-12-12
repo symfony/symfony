@@ -479,6 +479,42 @@ class EditorDocumentTest extends TestCase
         $this->assertFalse($doc->yank());
     }
 
+    public function testSetTextEndsTheCurrentKill()
+    {
+        $doc = new EditorDocument();
+        $doc->insertText('one two');
+        $doc->deleteWordBackward();
+
+        $doc->setText('first');
+        $doc->moveToLineEnd();
+        $doc->deleteWordBackward();
+        $doc->yank();
+
+        $this->assertSame('first', $doc->getText());
+    }
+
+    public function testSetTextEndsTheCurrentYank()
+    {
+        $doc = new EditorDocument();
+        $doc->insertText("first line\none two");
+        $doc->deleteWordBackward();
+        $doc->moveToLineStart();
+        $doc->deleteToLineEnd();
+        $doc->insertText('x');
+        $doc->deleteToLineStart();
+        $doc->yank();
+
+        $doc->setText('abcdef');
+
+        $this->assertFalse($doc->yankPop());
+        $this->assertSame('abcdef', $doc->getText());
+        $this->assertSame(0, $doc->getCursorLine());
+
+        // The killed text can still be yanked
+        $this->assertTrue($doc->yank());
+        $this->assertSame('xabcdef', $doc->getText());
+    }
+
     public function testYankPopWithNoYank()
     {
         $doc = new EditorDocument();

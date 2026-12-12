@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `ConfigLoaderIssueTriggerResolver` to attribute deprecations raised while loading a config file to that file, with PHPUnit 13.1+
+
 8.2
 ---
 

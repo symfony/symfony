@@ -2521,6 +2521,48 @@ class WorkerTest extends TestCase
             }
         };
     }
+
+    #[DataProvider('provideSkippedSleeps')]
+    public function testIdleWorkerPollsAgainInsteadOfSleepingWhenAListenerSkipsTheSleep(bool $skipSleep, float $expectedElapsed)
+    {
+        $clock = new MockClock();
+        $idleEvents = 0;
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) use (&$idleEvents, $clock, $skipSleep) {
+            if (!$event->isWorkerIdle()) {
+                return;
+            }
+
+            if (2 <= ++$idleEvents) {
+                $event->getWorker()->stop();
+
+                return;
+            }
+
+            // a listener that blocks until a message is available, like the PostgreSQL LISTEN/NOTIFY one, and returns early
+            $clock->sleep(0.2);
+
+            if ($skipSleep) {
+                $event->skipSleep();
+            }
+        });
+
+        $receiver = new DummyReceiver([]);
+        $worker = new Worker(['transport' => $receiver], new MessageBus(), $dispatcher, clock: $clock);
+        $now = $clock->now();
+        $start = $now->getTimestamp() + $now->getMicrosecond() / 1e6;
+        $worker->run(['sleep' => 1000000]);
+        $now = $clock->now();
+
+        $this->assertSame(2, $idleEvents);
+        $this->assertEqualsWithDelta($expectedElapsed, $now->getTimestamp() + $now->getMicrosecond() / 1e6 - $start, 0.001);
+    }
+
+    public static function provideSkippedSleeps(): iterable
+    {
+        yield 'the listener skips the sleep: the receivers are polled right away' => [true, 0.2];
+        yield 'the listener does not skip the sleep: the worker sleeps the rest of its idle timeout' => [false, 1.0];
+    }
 }
 
 class ThrowingKeepaliveReceiver extends DummyReceiver implements KeepaliveReceiverInterface

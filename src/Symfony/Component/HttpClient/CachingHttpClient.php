@@ -227,7 +227,9 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
         $credentials = array_filter(array_intersect_key($options, self::CREDENTIAL_OPTIONS));
         $requestHash = self::hash($method.$url.serialize(array_intersect_key($options['normalized_headers'], self::RESPONSE_INFLUENCING_HEADERS) + $credentials));
         $varyKey = "vary_{$requestHash}";
-        $varyFields = $this->cache->get($varyKey, static fn ($item, &$save): array => ($save = false) ?: [], 0);
+        $varyFields = $this->cache->get($varyKey, static fn ($item, &$save): ?array => ($save = false) ?: null, 0);
+        $hasVaryFields = null !== $varyFields;
+        $varyFields ??= [];
 
         $metadataKey = self::getMetadataKey($requestHash, $options['normalized_headers'], $varyFields);
         $cachedData = $this->cache->get($metadataKey, static fn ($item, &$save): array => ($save = false) ?: [], 0);
@@ -280,6 +282,7 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
             $requestHash,
             $varyKey,
             $varyFields,
+            $hasVaryFields,
             &$metadataKey,
             $cachedData,
             &$freshness,
@@ -428,7 +431,8 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
                 sort($newVaryFields);
 
                 if ($varyFields !== $newVaryFields) {
-                    $this->cache->invalidateTags([$fullUrlTag]);
+                    // on the first request, there is nothing to replace yet, and the tag would evict the other variants of the URL
+                    $hasVaryFields && $this->cache->invalidateTags([$fullUrlTag]);
 
                     $metadataKey = self::getMetadataKey($requestHash, $options['normalized_headers'], $newVaryFields);
                 }

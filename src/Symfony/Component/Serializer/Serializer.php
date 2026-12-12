@@ -303,7 +303,7 @@ class Serializer implements SerializerInterface, NormalizerInterface, Denormaliz
             $genericType = '*';
         }
 
-        if (!isset($this->normalizerCache[$format ?? ''][$type])) {
+        if (null === $candidates = $this->normalizerCache[$format ?? ''][$type] ?? null) {
             if (null !== $this->sharedCacheKey && isset(self::$sharedNormalizerCache[$this->sharedCacheKey][$format ?? ''][$type])) {
                 $this->normalizerCache[$format ?? ''][$type] = self::$sharedNormalizerCache[$this->sharedCacheKey][$format ?? ''][$type];
             } else {
@@ -347,7 +347,7 @@ class Serializer implements SerializerInterface, NormalizerInterface, Denormaliz
             }
         }
 
-        foreach ($this->normalizerCache[$format ?? ''][$type] as $k => $cached) {
+        foreach ($candidates ?? $this->normalizerCache[$format ?? ''][$type] as $k => $cached) {
             $normalizer = $this->normalizers[$k];
             if ($cached || $normalizer->supportsNormalization($data, $format, $context)) {
                 return $normalizer;

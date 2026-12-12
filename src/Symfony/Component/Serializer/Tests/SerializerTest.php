@@ -207,6 +207,21 @@ class SerializerTest extends TestCase
         $this->assertNull($serializer->normalize('test'));
     }
 
+    public function testCachedNormalizerCandidatesAreSpecificToTheFormat()
+    {
+        $normalizer = $this->createStub(NormalizerInterface::class);
+        $normalizer->method('getSupportedTypes')->willReturnCallback(static fn ($format) => 'json' === $format ? ['native-string' => false] : []);
+        $normalizer->method('supportsNormalization')->willReturnCallback(static fn ($data) => 'special' === $data);
+        $normalizer->method('normalize')->willReturn('normalized');
+
+        $serializer = new Serializer([$normalizer]);
+
+        $this->assertSame('special', $serializer->normalize('special', 'xml'));
+        $this->assertSame('ordinary', $serializer->normalize('ordinary', 'json'));
+        $this->assertSame('normalized', $serializer->normalize('special', 'json'));
+        $this->assertSame('special', $serializer->normalize('special', 'xml'));
+    }
+
     public function testNormalizeWithSupportOnData()
     {
         $normalizer1 = $this->createStub(NormalizerInterface::class);

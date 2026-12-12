@@ -450,6 +450,31 @@ class ObjectNormalizerTest extends TestCase
         $this->assertSame('foo', $obj->items[0]->name);
     }
 
+    public function testDenormalizeMatchingScalarTypes()
+    {
+        $normalizer = new ObjectNormalizer(propertyTypeExtractor: new ReflectionExtractor());
+        $data = ['quantity' => 0, 'price' => 2.5, 'code' => '0012', 'available' => false];
+
+        $item = $normalizer->denormalize($data, ScalarPropertiesDummy::class, 'json');
+
+        $this->assertSame($data, get_object_vars($item));
+    }
+
+    public function testDenormalizeMismatchedScalarReportsCollectionPath()
+    {
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(propertyTypeExtractor: new ReflectionExtractor())]);
+
+        $this->expectException(NotNormalizableValueException::class);
+
+        try {
+            $serializer->denormalize([['quantity' => 1], ['quantity' => '2']], ScalarPropertiesDummy::class.'[]', 'json');
+        } catch (NotNormalizableValueException $e) {
+            $this->assertSame('[1].quantity', $e->getPath());
+
+            throw $e;
+        }
+    }
+
     public function testConstructorWithObjectTypeHintDenormalize()
     {
         $data = [
@@ -2579,6 +2604,14 @@ class ObjectNormalizerTest extends TestCase
 class ProxyObjectDummy extends ObjectDummy
 {
     public $unwantedProperty;
+}
+
+class ScalarPropertiesDummy
+{
+    public int $quantity;
+    public float $price;
+    public string $code;
+    public bool $available;
 }
 
 class ObjectConstructorDummy

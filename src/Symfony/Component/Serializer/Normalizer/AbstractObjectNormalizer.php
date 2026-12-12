@@ -627,6 +627,16 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
      */
     private function validateAndDenormalize(Type $type, string $currentClass, string $attribute, mixed $data, ?string $format, array $context): mixed
     {
+        if ($type instanceof BuiltinType && match ($type->getTypeIdentifier()) {
+            TypeIdentifier::INT => \is_int($data),
+            TypeIdentifier::FLOAT => \is_float($data),
+            TypeIdentifier::STRING => \is_string($data),
+            TypeIdentifier::BOOL => \is_bool($data),
+            default => false,
+        }) {
+            return $data;
+        }
+
         $expectedTypes = [];
 
         while ($type instanceof TemplateType) {

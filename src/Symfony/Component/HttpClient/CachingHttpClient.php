@@ -225,7 +225,9 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
         }
 
         $credentials = array_filter(array_intersect_key($options, self::CREDENTIAL_OPTIONS));
-        $requestHash = self::hash($method.$url.serialize(array_intersect_key($options['normalized_headers'], self::RESPONSE_INFLUENCING_HEADERS) + $credentials));
+        // a redirect that isn't followed is not the response that other requests to the same URL expect, and vice versa
+        $redirects = 0 < $options['max_redirects'] ? [] : ['max_redirects' => 0];
+        $requestHash = self::hash($method.$url.serialize(array_intersect_key($options['normalized_headers'], self::RESPONSE_INFLUENCING_HEADERS) + $credentials + $redirects));
         $varyKey = "vary_{$requestHash}";
         $varyFields = $this->cache->get($varyKey, static fn ($item, &$save): array => ($save = false) ?: [], 0);
 

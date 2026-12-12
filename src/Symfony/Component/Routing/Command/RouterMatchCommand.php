@@ -51,6 +51,7 @@ class RouterMatchCommand extends Command
                 new InputOption('method', null, InputOption::VALUE_REQUIRED, 'Set the HTTP method'),
                 new InputOption('scheme', null, InputOption::VALUE_REQUIRED, 'Set the URI scheme (usually http or https)'),
                 new InputOption('host', null, InputOption::VALUE_REQUIRED, 'Set the URI host'),
+                new InputOption('query', null, InputOption::VALUE_REQUIRED, 'Set the query string'),
             ])
             ->setHelp(<<<'EOF'
                 The <info>%command.name%</info> shows which routes match a given request and which don't and for what reason:
@@ -60,6 +61,10 @@ class RouterMatchCommand extends Command
                 or
 
                   <info>%command.invocation% /foo --method POST --scheme https --host symfony.com --verbose</info>
+
+                Use the <comment>--query</comment> option to simulate the query string of the request:
+
+                  <info>%command.invocation% /foo --query "page=products"</info>
 
                 EOF
             )
@@ -79,6 +84,9 @@ class RouterMatchCommand extends Command
         }
         if (null !== $host = $input->getOption('host')) {
             $context->setHost($host);
+        }
+        if (null !== $query = $input->getOption('query')) {
+            $context->setQueryString(ltrim($query, '?'));
         }
 
         $matcher = new TraceableUrlMatcher($this->router->getRouteCollection(), $context);

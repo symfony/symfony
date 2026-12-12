@@ -671,6 +671,19 @@ class UrlMatcherTest extends TestCase
         $this->assertEquals(['bar' => 'bar', '_route' => 'foo'], $matcher->match('/foo/bar'));
     }
 
+    public function testRequestConditionSeesContextQueryString()
+    {
+        $coll = new RouteCollection();
+        $route = new Route('/products');
+        $route->setCondition('request.query.get("page") == "products"');
+        $coll->add('products', $route);
+        $context = new RequestContext();
+        $context->setQueryString('sort=asc&page=products');
+        $matcher = $this->getUrlMatcher($coll, $context);
+
+        $this->assertEquals(['_route' => 'products'], $matcher->match('/products'));
+    }
+
     public function testRouteParametersCondition()
     {
         $coll = new RouteCollection();

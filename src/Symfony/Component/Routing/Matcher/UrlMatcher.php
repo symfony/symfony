@@ -279,7 +279,12 @@ class UrlMatcher implements UrlMatcherInterface, RequestMatcherInterface
             return null;
         }
 
-        return Request::create($this->context->getScheme().'://'.$this->context->getHost().$this->context->getBaseUrl().$pathinfo, $this->context->getMethod(), $this->context->getParameters(), [], [], [
+        $uri = $this->context->getScheme().'://'.$this->context->getHost().$this->context->getBaseUrl().$pathinfo;
+        if ('' !== $queryString = $this->context->getQueryString()) {
+            $uri .= '?'.$queryString;
+        }
+
+        return Request::create($uri, $this->context->getMethod(), $this->context->getParameters(), [], [], [
             'SCRIPT_FILENAME' => $this->context->getBaseUrl(),
             'SCRIPT_NAME' => $this->context->getBaseUrl(),
         ]);

@@ -2263,6 +2263,32 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame('foo', $response->getContent());
     }
 
+    #[DataProvider('provideContentLengthsOfNotModifiedResponses')]
+    public function testRevalidationKeepsTheContentLengthOfTheStoredResponse(string $contentLength)
+    {
+        $client = new CachingHttpClient(new MockHttpClient([
+            new MockResponse('foo', ['response_headers' => ['ETag' => '"abc"', 'Cache-Control' => 'max-age=1', 'Content-Length' => '3']]),
+            new MockResponse('', ['http_code' => 304, 'response_headers' => ['ETag' => '"abc"', 'Cache-Control' => 'max-age=60', 'Content-Length' => $contentLength]]),
+        ]), $this->cacheAdapter);
+
+        $this->assertSame('foo', $client->request('GET', 'http://example.com/')->getContent());
+
+        sleep(2);
+
+        foreach (['revalidated', 'cached'] as $state) {
+            $response = $client->request('GET', 'http://example.com/');
+            $this->assertSame('foo', $response->getContent(), $state);
+            $this->assertSame(['3'], $response->getHeaders()['content-length'], $state);
+        }
+    }
+
+    public static function provideContentLengthsOfNotModifiedResponses(): iterable
+    {
+        yield 'zero' => ['0'];
+        yield 'shorter' => ['1'];
+        yield 'longer' => ['1000'];
+    }
+
     public function testRevalidationRetainsStoredFreshnessWhen304OmitsCacheDirectives()
     {
         $mockClient = new MockHttpClient((static function () {

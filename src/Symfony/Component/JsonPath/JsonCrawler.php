@@ -816,10 +816,6 @@ final class JsonCrawler implements JsonCrawlerInterface
 
         // absolute path references
         if (str_starts_with($expr, '$')) {
-            if ($this->isNonSingularQuery($expr)) {
-                throw new JsonCrawlerException($expr, 'non-singular query is not comparable');
-            }
-
             [$node, $nodelistSize] = $this->evaluateAbsoluteQuery($expr);
 
             return $nodelistSize ? $node : Nothing::Nothing;
@@ -1041,35 +1037,6 @@ final class JsonCrawler implements JsonCrawlerInterface
         return false;
     }
 
-    private function isNonSingularQuery(string $expr): bool
-    {
-        try {
-            $tokens = JsonPathTokenizer::tokenize(new JsonPath($expr));
-
-            foreach ($tokens as $token) {
-                if (TokenType::Bracket === $token->type) {
-                    $trimmedValue = trim($token->value);
-
-                    if (
-                        str_contains($token->value, ',')
-                        || '*' === $trimmedValue
-                        || preg_match('/^(-?\d*+)\s*+:\s*+(-?\d*+)(?:\s*+:\s*+(-?\d*+))?$/', $trimmedValue)
-                    ) {
-                        return true;
-                    }
-                }
-
-                if (TokenType::Name === $token->type && '*' === $token->value || TokenType::Recursive === $token->type) {
-                    return true;
-                }
-            }
-
-            return false;
-        } catch (InvalidJsonPathException) {
-            return true;
-        }
-    }
-
     /**
      * A singular query is made of a leading "@" or "$" followed by name and index selectors only.
      *
@@ -1276,6 +1243,10 @@ final class JsonCrawler implements JsonCrawlerInterface
                         throw new JsonCrawlerException($operand, 'non-singular query is not comparable');
                     }
 
+                    if (preg_match('/^(?:match|search)\(/', $operand)) {
+                        throw new JsonCrawlerException($operand, 'the result of match() and search() is not comparable');
+                    }
+
                     $this->validateOperand($operand);
                 }
 
@@ -1284,6 +1255,10 @@ final class JsonCrawler implements JsonCrawlerInterface
         }
 
         $this->validateOperand($expr);
+
+        if (!str_starts_with($expr, '@') && !str_starts_with($expr, '$') && !preg_match('/^(?!(?:length|count|value)\()\w+\(.*\)$/s', $expr)) {
+            throw new JsonCrawlerException($expr, 'literals and function results must be compared');
+        }
     }
 
     /**

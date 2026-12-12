@@ -63,6 +63,8 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\PaymentView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\PreMappedSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\PreMappedTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\PrivateMappedChildView;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Profile;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\ProfileInput;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Quote;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\QuoteRequestView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\RefundPayment;
@@ -163,12 +165,12 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedCollectionMapping\OrderT
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedConstructedTarget\Inner;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedConstructedTarget\InnerMapped;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedConstructedTarget\Outer;
-use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMapping\NestedBankDataDto;
-use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMapping\NestedBankDataResource;
-use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMapping\NestedBankDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedLazyGhost\ArrayObjectTarget as NestedLazyGhostArrayObjectTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedLazyGhost\ParentSource as NestedLazyGhostParentSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedLazyGhost\StdClassTarget as NestedLazyGhostStdClassTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMapping\NestedBankDataDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMapping\NestedBankDataResource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMapping\NestedBankDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ChildWithClassTransformTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ChildWithoutClassTransformerTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ParentSource;
@@ -1512,6 +1514,16 @@ final class ObjectMapperTest extends TestCase
     {
         yield 'metadata read from the target' => [new ObjectMapper()];
         yield 'class map' => [new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [Talk::class => TalkView::class]))];
+    }
+
+    public function testTargetPropertyMapThatRenamesThePropertyIsNotAppliedWhenMappingToItsClass()
+    {
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [ProfileInput::class => Profile::class]));
+
+        $profile = $mapper->map(new ProfileInput('john'));
+
+        $this->assertInstanceOf(Profile::class, $profile);
+        $this->assertSame('john', $profile->firstName);
     }
 
     public function testMissingSourcePropertiesAreIgnored()

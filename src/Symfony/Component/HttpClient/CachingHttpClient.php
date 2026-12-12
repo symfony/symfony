@@ -294,6 +294,7 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
             static $attemptTag = null;
             static $firstChunkKey = null;
             static $chunkKey = null;
+            static $redirectsMaxAge = null;
             static $buffer = '';
 
             if (null !== $chunk->getError() || $chunk->isTimeout()) {
@@ -327,6 +328,7 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
                 $headers = $context->getHeaders();
 
                 $attemptTag = self::generateChunkKey();
+                $redirectsMaxAge = $this->determineRedirectsMaxAge($context, $options, $requestTime);
 
                 if (304 === $statusCode && null !== $freshness) {
                     $shouldUpdateCachedMetadata = ($sentCacheValidator || $hasClientConditionalValidator) && self::notModifiedResponseMatchesCachedResponse($headers, $cachedData);
@@ -349,10 +351,12 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
                     ]);
 
                     $updatedCacheControl = self::parseCacheControlHeader($updatedCachedData['headers']['cache-control'] ?? []);
-                    $updatedCachedData['expires_at'] = self::calculateExpiresAt($this->determineMaxAge($updatedCachedData['headers'], $updatedCacheControl, $correctedInitialAge, $requestTime, $responseTime));
+                    $maxAge = $this->determineMaxAge($updatedCachedData['headers'], $updatedCacheControl, $correctedInitialAge, $requestTime, $responseTime);
+                    $updatedCachedData['expires_at'] = self::calculateExpiresAt(null === $redirectsMaxAge || null === $maxAge ? $maxAge : min($maxAge, $redirectsMaxAge));
 
                     $newVaryFields = $this->parseVaryFields($updatedCachedData['headers']['vary'] ?? []);
-                    $updatedMetadataIsCacheable = !\in_array('*', $newVaryFields, true)
+                    $updatedMetadataIsCacheable = 0 !== $redirectsMaxAge
+                        && !\in_array('*', $newVaryFields, true)
                         && $varyFields === $newVaryFields
                         && $this->isServerResponseCacheable($cachedData['status_code'], $options, $updatedCachedData['headers'], $updatedCacheControl);
 
@@ -406,7 +410,7 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
 
                 $cacheControl = self::parseCacheControlHeader($headers['cache-control'] ?? []);
 
-                if (!$this->isServerResponseCacheable($statusCode, $options, $headers, $cacheControl)) {
+                if (0 === $redirectsMaxAge || !$this->isServerResponseCacheable($statusCode, $options, $headers, $cacheControl)) {
                     $context->passthru();
 
                     yield $chunk;
@@ -481,6 +485,7 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
                 $responseTime = time();
                 $correctedInitialAge = self::getCorrectedInitialAge($headers, $requestTime, $responseTime);
                 $maxAge = $this->determineMaxAge($headers, self::parseCacheControlHeader($headers['cache-control'] ?? []), $correctedInitialAge, $requestTime, $responseTime);
+                $maxAge = null === $redirectsMaxAge || null === $maxAge ? $maxAge : min($maxAge, $redirectsMaxAge);
                 $this->cache->get($metadataKey, static function (ItemInterface $item) use ($context, $headers, $maxAge, $expiresAt, $fullUrlTag, $metadataKey, $attemptTag, $firstChunkKey, $responseTime, $correctedInitialAge): array {
                     $item->tag([$fullUrlTag, $metadataKey, $attemptTag])->expiresAt($expiresAt);
 
@@ -706,7 +711,7 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
      * Parse the Cache-Control header and return an array of directive names as keys
      * and their values as values, or true if the directive has no value.
      *
-     * @param array<string, string|string[]> $header The Cache-Control header as an array of strings
+     * @param string[] $header The Cache-Control header as an array of strings
      *
      * @return array<string, string|true> The parsed Cache-Control directives
      */
@@ -1008,6 +1013,56 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
         }
 
         return null;
+    }
+
+    /**
+     * Determines for how long the redirects that led to the response can be skipped by reusing it.
+     *
+     * The response is stored for the requested URL, so it must not be reused for longer than the
+     * redirects themselves. Temporary ones can point to another URL on the next request.
+     *
+     * @return int|null The number of seconds, 0 when the redirects must be followed each time, or null when they don't set any limit
+     */
+    private function determineRedirectsMaxAge(AsyncContext $context, array $options, int $requestTime): ?int
+    {
+        $redirects = [];
+
+        foreach ([...$context->getInfo('previous_info') ?? [], $context->getInfo()] as $info) {
+            foreach ($info['response_headers'] ?? [] as $header) {
+                if (preg_match('#^HTTP/\d+(?:\.\d+)? (\d{3})(?: |$)#', $header, $m)) {
+                    $redirects[] = [(int) $m[1], []];
+                } elseif ($redirects && str_contains($header, ':')) {
+                    [$name, $value] = explode(':', $header, 2);
+                    $redirects[array_key_last($redirects)][1][strtolower($name)][] = ltrim($value);
+                }
+            }
+        }
+
+        // the last one is the response itself
+        array_pop($redirects);
+        $redirectsMaxAge = null;
+
+        foreach ($redirects as [$statusCode, $headers]) {
+            if (!\in_array($statusCode, [301, 302, 303, 307, 308], true)) {
+                continue;
+            }
+
+            $cacheControl = self::parseCacheControlHeader($headers['cache-control'] ?? []);
+
+            if (!\in_array($statusCode, [301, 308], true) || isset($cacheControl['no-cache']) || !$this->isServerResponseCacheable($statusCode, $options, $headers, $cacheControl)) {
+                return 0;
+            }
+
+            // these redirects are permanent, so only an explicit lifetime limits them
+            unset($headers['last-modified']);
+            $maxAge = $this->determineMaxAge($headers, $cacheControl, self::getCorrectedInitialAge($headers, $requestTime, time()), $requestTime, time());
+
+            if (null !== $maxAge) {
+                $redirectsMaxAge = min($maxAge, $redirectsMaxAge ?? $maxAge);
+            }
+        }
+
+        return $redirectsMaxAge;
     }
 
     /**

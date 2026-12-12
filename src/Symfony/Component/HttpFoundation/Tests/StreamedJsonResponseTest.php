@@ -178,6 +178,37 @@ class StreamedJsonResponseTest extends TestCase
         $this->assertSame('{"__symfony_json__":"__symfony_json__","articles":[{"title":"Article 1"},{"title":"Article 2"},{"title":"Article 3"}]}', $content);
     }
 
+    public function testPlaceholderAsKeyOfNestedArray()
+    {
+        $content = $this->createSendResponse([
+            '__symfony_json__' => ['title' => 'Example'],
+            'items' => $this->generatorSimple('Item', 1),
+        ]);
+
+        $this->assertSame('{"__symfony_json__":{"title":"Example"},"items":["Item 1"]}', $content);
+    }
+
+    public function testStreamingDoesNotReplaceReferencedObjects()
+    {
+        $item = (object) ['title' => 'Example'];
+        $original = $item;
+
+        $this->assertSame('{"items":[{"title":"Example"}]}', $this->createSendResponse(['items' => [&$item]]));
+        $this->assertSame($original, $item);
+    }
+
+    public function testNestedArraysRespectTheJsonDepthLimit()
+    {
+        $data = [];
+        for ($i = 0; $i < 512; ++$i) {
+            $data = [$data];
+        }
+        $this->expectException(\JsonException::class);
+        $this->expectExceptionCode(\JSON_ERROR_DEPTH);
+
+        (new StreamedJsonResponse($data))->sendContent();
+    }
+
     public function testResponseStatusCode()
     {
         $response = new StreamedJsonResponse([], 201);

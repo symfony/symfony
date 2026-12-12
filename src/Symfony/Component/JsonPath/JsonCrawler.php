@@ -252,6 +252,18 @@ final class JsonCrawler implements JsonCrawlerInterface
     }
 
     /**
+     * @param string $expr A query starting with "@"
+     */
+    private function evaluateRelativeQuery(string $expr, mixed $context): array
+    {
+        if (!$this->isArrayOrObject($context)) {
+            return [];
+        }
+
+        return $this->evaluateTokensOnDecodedData(JsonPathTokenizer::tokenize(new JsonPath('$'.substr($expr, 1))), $context);
+    }
+
+    /**
      * Counts the values in a decoded container and in its descendants, like count() does with COUNT_RECURSIVE.
      */
     private function countNestedValues(array|\stdClass $container): int
@@ -684,12 +696,8 @@ final class JsonCrawler implements JsonCrawlerInterface
             }
         }
 
-        if (str_starts_with($expr, '@.')) {
-            return $this->isArrayOrObject($context) && $this->evaluateTokensOnDecodedData(JsonPathTokenizer::tokenize(new JsonPath('$'.substr($expr, 1))), $context);
-        }
-
-        if (str_starts_with($expr, '@[') && str_ends_with($expr, ']')) {
-            return $this->isArrayOrObject($context) && $this->evaluateBracket(substr($expr, 2, -1), $context);
+        if (str_starts_with($expr, '@')) {
+            return (bool) $this->evaluateRelativeQuery($expr, $context);
         }
 
         // function calls
@@ -827,20 +835,7 @@ final class JsonCrawler implements JsonCrawlerInterface
 
         // current node references
         if (str_starts_with($expr, '@')) {
-            if (!$this->isArrayOrObject($context)) {
-                return Nothing::Nothing;
-            }
-
-            $path = substr($expr, 1);
-
-            if (str_starts_with($path, '[') && str_ends_with($path, ']')) {
-                $bracketContent = substr($path, 1, -1);
-                $result = $this->evaluateBracket($bracketContent, $context);
-
-                return $result ? $result[0] : Nothing::Nothing;
-            }
-
-            $results = $this->evaluateTokensOnDecodedData(JsonPathTokenizer::tokenize(new JsonPath('$'.$path)), $context);
+            $results = $this->evaluateRelativeQuery($expr, $context);
 
             return $results ? $results[0] : Nothing::Nothing;
         }
@@ -872,17 +867,8 @@ final class JsonCrawler implements JsonCrawlerInterface
                 } elseif ('@' === $arg) {
                     $argList[] = $context;
                     $nodelistSizes[] = 1;
-                } elseif (!$this->isArrayOrObject($context)) {
-                    $argList[] = null;
-                    $nodelistSizes[] = 0;
-                } elseif (str_starts_with($pathPart = substr($arg, 1), '[')) {
-                    // handle bracket expressions like @['a','d']
-                    $results = $this->evaluateBracket(substr($pathPart, 1, -1), $context);
-                    $argList[] = $results[0] ?? null;
-                    $nodelistSizes[] = \count($results);
                 } else {
-                    // handle dot notation like @.a
-                    $results = $this->evaluateTokensOnDecodedData(JsonPathTokenizer::tokenize(new JsonPath('$'.$pathPart)), $context);
+                    $results = $this->evaluateRelativeQuery($arg, $context);
                     $argList[] = $results[0] ?? null;
                     $nodelistSizes[] = \count($results);
                 }

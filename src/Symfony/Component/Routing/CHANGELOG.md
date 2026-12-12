@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `--query` option to `router:match`
+
 8.2
 ---
 

@@ -327,6 +327,42 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame('bar', $response->getContent());
     }
 
+    public function testVariantsOfTheSameUrlAreCachedSideBySide()
+    {
+        $requestCount = 0;
+        $client = new CachingHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestCount): MockResponse {
+            ++$requestCount;
+
+            return new MockResponse($options['normalized_headers']['accept'][0], ['response_headers' => ['Cache-Control' => 'max-age=300', 'Vary' => 'Accept']]);
+        }), $this->cacheAdapter);
+
+        foreach (['first', 'second'] as $round) {
+            foreach (['application/json', 'application/xml'] as $type) {
+                $response = $client->request('GET', 'http://example.com/', ['headers' => ['Accept' => $type]]);
+                $this->assertSame('Accept: '.$type, $response->getContent(), $round);
+            }
+        }
+
+        $this->assertSame(2, $requestCount);
+    }
+
+    public function testResponseStoredBeforeTheVaryHeaderChangedIsEvicted()
+    {
+        $client = new CachingHttpClient(new MockHttpClient([
+            new MockResponse('for foo', ['response_headers' => ['Cache-Control' => 'max-age=300', 'Vary' => 'Foo']]),
+            new MockResponse('without vary', ['response_headers' => ['Cache-Control' => 'max-age=1']]),
+            new MockResponse('for bar', ['response_headers' => ['Cache-Control' => 'max-age=300', 'Vary' => 'Foo']]),
+            new MockResponse('for foo again', ['response_headers' => ['Cache-Control' => 'max-age=300', 'Vary' => 'Foo']]),
+        ]), $this->cacheAdapter);
+
+        $this->assertSame('for foo', $client->request('GET', 'http://example.com/', ['headers' => ['Foo' => 'foo']])->getContent());
+        $this->assertSame('for foo', $client->request('GET', 'http://example.com/', ['headers' => ['Foo' => 'foo']])->getContent());
+        $this->assertSame('without vary', $client->request('GET', 'http://example.com/', ['headers' => ['Foo' => 'bar']])->getContent());
+        sleep(2);
+        $this->assertSame('for bar', $client->request('GET', 'http://example.com/', ['headers' => ['Foo' => 'bar']])->getContent());
+        $this->assertSame('for foo again', $client->request('GET', 'http://example.com/', ['headers' => ['Foo' => 'foo']])->getContent());
+    }
+
     public function testItDoesNotStoreConnectionNominatedHopByHopHeaders()
     {
         $mockClient = new MockHttpClient([

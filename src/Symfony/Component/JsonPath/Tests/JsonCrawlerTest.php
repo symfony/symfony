@@ -1391,6 +1391,28 @@ class JsonCrawlerTest extends TestCase
         $this->assertSame([42], $result[0]['extra']);
     }
 
+    #[DataProvider('provideNestedFiltersCombiningConditions')]
+    public function testNestedFilterCombiningConditions(string $path, array $expected)
+    {
+        $crawler = new JsonCrawler('{"l": [{"t": [{"a": 1}, {"b": 2}]}, {"t": [{"a": 3}]}]}');
+
+        $this->assertSame($expected, $crawler->find($path));
+    }
+
+    public static function provideNestedFiltersCombiningConditions(): iterable
+    {
+        $first = ['t' => [['a' => 1], ['b' => 2]]];
+        $second = ['t' => [['a' => 3]]];
+
+        yield 'or' => ['$.l[?@.t[?@.a == 3 || @.b]]', [$first, $second]];
+        yield 'and' => ['$.l[?@.t[?@.a && @.a > 2]]', [$second]];
+        yield 'negated' => ['$.l[?!@.t[?@.a && @.a > 2]]', [$first]];
+        yield 'next to another condition' => ['$.l[?@.t[?@.a == 3 || @.b] && @.t[1]]', [$first]];
+        yield 'in a function argument' => ['$.l[?count(@.t[?@.a || @.b]) == 2]', [$first]];
+        yield 'followed by a wildcard' => ['$.l[?@.t[?3 == @.a].*]', [$second]];
+        yield 'followed by descendants' => ['$.l[?@.t[?@.a == @.a]..a]', [$first, $second]];
+    }
+
     public function testUnknownFunction()
     {
         $this->expectException(JsonCrawlerException::class);

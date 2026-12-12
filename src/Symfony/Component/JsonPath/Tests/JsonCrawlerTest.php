@@ -163,6 +163,14 @@ class JsonCrawlerTest extends TestCase
         $this->assertSame([], $crawler->find('$["0","1"]'));
     }
 
+    public function testNameSelectionPreservesNullsAndDuplicatesButSkipsMissingMembers()
+    {
+        $crawler = new JsonCrawler('[{}, {"item":{"price":null}}, {"item":{}}, {"item":{"price":0}}, null]');
+
+        $this->assertSame([0, null, 0], $crawler->find('$[0,3,1,2,3,4].item.price'));
+        $this->assertSame([], $crawler->find('$[*].missing.price'));
+    }
+
     public function testBasicNameSelector()
     {
         $result = self::getBookstoreCrawler()->find('$.store.book')[0];
@@ -722,6 +730,13 @@ class JsonCrawlerTest extends TestCase
 
         $this->assertCount(1, $result);
         $this->assertSame('kilo', $result[0]['b']);
+    }
+
+    public function testFilterComparisonIgnoresOperatorsInsideQuotedStrings()
+    {
+        $crawler = new JsonCrawler('[{"a==b":1,"label":"x>y"}, {"a==b":2,"label":"x>y"}, {"a==b":3,"label":"xyz"}]');
+
+        $this->assertSame([['a==b' => 2, 'label' => 'x>y']], $crawler->find('$[?(@["a==b"] >= 2 && @.label == "x>y")]'));
     }
 
     public function testMultipleConditions()

@@ -622,7 +622,9 @@ final class PhpGenerator
 
     private function generateUnexpectedNullThrow(string $subject): string
     {
-        return 'throw new \\'.UnexpectedValueException::class.'('.var_export(\sprintf('Unexpected "null" value for "%s".', $subject), true).')';
+        $message = \sprintf('Unexpected "null" value for "%s".', $subject);
+
+        return 'throw new \\'.UnexpectedValueException::class.'('.var_export($message, true).')';
     }
 
     /**

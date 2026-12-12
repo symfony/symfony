@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpFoundation\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\StreamedJsonResponse;
 
@@ -186,6 +187,42 @@ class StreamedJsonResponseTest extends TestCase
         ]);
 
         $this->assertSame('{"__symfony_json__":{"title":"Example"},"items":["Item 1"]}', $content);
+    }
+
+    #[DataProvider('provideStringsContainingThePlaceholder')]
+    public function testStringsContainingThePlaceholderAreNotSplit(array $data, int $encodingOptions)
+    {
+        $expected = json_encode($data + ['items' => ['Item 1']], $encodingOptions);
+
+        $response = new StreamedJsonResponse($data + ['items' => $this->generatorSimple('Item', 1)], 200, [], $encodingOptions);
+
+        ob_start();
+        try {
+            $response->sendContent();
+        } finally {
+            $content = ob_get_clean();
+        }
+
+        // streamed generators are not pretty printed, so compare the decoded data
+        $this->assertJsonStringEqualsJsonString($expected, $content);
+    }
+
+    public static function provideStringsContainingThePlaceholder(): iterable
+    {
+        $options = [
+            'default' => 0,
+            'JSON_HEX_QUOT' => \JSON_HEX_QUOT,
+            'JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE' => \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE,
+            'JSON_PRETTY_PRINT' => \JSON_PRETTY_PRINT,
+        ];
+
+        foreach ($options as $name => $option) {
+            yield $name.', value ends with a quote and the placeholder' => [['say "__symfony_json__'], $option];
+            yield $name.', quoted placeholder inside a value' => [['a"__symfony_json__"b'], $option];
+            yield $name.', key ends with a quote and the placeholder' => [['a"__symfony_json__' => 1], $option];
+            yield $name.', backslash, quote and placeholder' => [['say \\"__symfony_json__'], $option];
+            yield $name.', value ends with a backslash before a real placeholder' => [['path\\'], $option];
+        }
     }
 
     public function testStreamingDoesNotReplaceReferencedObjects()

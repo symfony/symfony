@@ -96,7 +96,8 @@ class StreamedJsonResponse extends StreamedResponse
 
         $data = $this->prepareArray($data, $generators);
 
-        $jsonParts = explode('"'.self::PLACEHOLDER.'"', json_encode($data, $jsonEncodingOptions));
+        // a quote after a backslash belongs to a string that contains the placeholder text, not to a placeholder
+        $jsonParts = preg_split('/(?<!\\\\)"'.self::PLACEHOLDER.'"/', json_encode($data, $jsonEncodingOptions));
 
         foreach ($generators as $index => $generator) {
             // send first and between parts of the structure

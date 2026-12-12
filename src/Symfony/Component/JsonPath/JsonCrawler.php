@@ -731,9 +731,9 @@ final class JsonCrawler implements JsonCrawlerInterface
         for ($i = 0; $i < $exprLen; ++$i) {
             $char = $expr[$i];
 
-            if ('(' === $char) {
+            if ('(' === $char || '[' === $char) {
                 ++$depth;
-            } elseif (')' === $char) {
+            } elseif (')' === $char || ']' === $char) {
                 --$depth;
             } elseif (0 === $depth && '||' === substr($expr, $i, 2)) {
                 $rightmostPos = $i;
@@ -747,9 +747,9 @@ final class JsonCrawler implements JsonCrawlerInterface
             for ($i = 0; $i < $exprLen; ++$i) {
                 $char = $expr[$i];
 
-                if ('(' === $char) {
+                if ('(' === $char || '[' === $char) {
                     ++$depth;
-                } elseif (')' === $char) {
+                } elseif (')' === $char || ']' === $char) {
                     --$depth;
                 } elseif (0 === $depth && '&&' === substr($expr, $i, 2)) {
                     $rightmostPos = $i;

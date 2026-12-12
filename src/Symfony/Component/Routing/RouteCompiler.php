@@ -55,7 +55,7 @@ class RouteCompiler implements RouteCompilerInterface
     /**
      * @throws \InvalidArgumentException if a path variable is named _fragment, or if a host or path variable is named or mapped to _firewall or _firewall_context,
      *                                   or if a host or path variable is named like the default that holds the target of a redirection
-     * @throws \LogicException           if a variable is referenced more than once
+     * @throws \LogicException           if a variable is referenced more than once, or if a query requirement is not a valid regex
      * @throws \DomainException          if a variable name starts with a digit or if it is too long to be successfully used as
      *                                   a PCRE subpattern
      */
@@ -122,6 +122,14 @@ class RouteCompiler implements RouteCompilerInterface
         }
 
         $variables = array_merge($variables, $pathVariables);
+
+        foreach (Route::getQueryRequirements($route->getRequirements()) as $parameter => $regex) {
+            @Route::matchesQueryRequirement($regex, '');
+
+            if (\PREG_NO_ERROR !== preg_last_error()) {
+                throw new \LogicException(\sprintf('The requirement "%s" of the query parameter "%s" of route "%s" is not a valid regular expression.', $regex, $parameter, $route->getPath()));
+            }
+        }
 
         $tokens = $result['tokens'];
         $regex = $result['regex'];

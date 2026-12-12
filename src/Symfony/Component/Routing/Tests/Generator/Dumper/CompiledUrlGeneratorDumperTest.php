@@ -13,6 +13,7 @@ namespace Symfony\Component\Routing\Tests\Generator\Dumper;
 
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Routing\Exception\InvalidParameterException;
 use Symfony\Component\Routing\Exception\RouteCircularReferenceException;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Symfony\Component\Routing\Generator\CompiledUrlGenerator;
@@ -66,6 +67,29 @@ class CompiledUrlGeneratorDumperTest extends TestCase
         $this->assertEquals('http://localhost/app.php/testing2', $absoluteUrlWithoutParameter);
         $this->assertEquals('/app.php/testing/bar', $relativeUrlWithParameter);
         $this->assertEquals('/app.php/testing2', $relativeUrlWithoutParameter);
+    }
+
+    public function testDumpWithQueryRequirement()
+    {
+        $this->routeCollection->add('products', new Route('/index.php', ['_query' => ['page' => 'products']], ['_query' => ['page' => 'products|categories']]));
+
+        file_put_contents($this->testTmpFilepath, $this->generatorDumper->dump());
+
+        $projectUrlGenerator = new CompiledUrlGenerator(require $this->testTmpFilepath, new RequestContext('/app.php'));
+
+        $this->assertSame('/app.php/index.php?page=products', $projectUrlGenerator->generate('products'));
+        $this->assertSame('/app.php/index.php?page=categories', $projectUrlGenerator->generate('products', ['page' => 'categories']));
+
+        $this->expectException(InvalidParameterException::class);
+
+        $projectUrlGenerator->generate('products', ['page' => 'cart']);
+    }
+
+    public function testGenerateIgnoresMalformedQueryRequirementKey()
+    {
+        $projectUrlGenerator = new CompiledUrlGenerator(['products' => [[], [], ['_query[page' => 'products'], [['text', '/index.php']], [], [], []]], new RequestContext('/app.php'));
+
+        $this->assertSame('/app.php/index.php', $projectUrlGenerator->generate('products'));
     }
 
     public function testDumpWithUnsupportedCharactersInRouteNames()

@@ -31,6 +31,8 @@ class RequestContext
     private int $httpPort;
     private int $httpsPort;
     private string $queryString;
+    private array $queryParameters = [];
+    private ?string $parsedQueryString = null;
     private array $parameters = [];
 
     public function __construct(string $baseUrl = '', string $method = 'GET', string $host = 'localhost', string $scheme = 'http', int $httpPort = 80, int $httpsPort = 443, string $path = '/', string $queryString = '', ?array $parameters = null)
@@ -252,6 +254,18 @@ class RequestContext
         $this->queryString = (string) $queryString;
 
         return $this;
+    }
+
+    /**
+     * Gets the query string parsed the way PHP fills $_GET.
+     */
+    public function getQueryParameters(): array
+    {
+        if ($this->parsedQueryString !== ($queryString = $this->getQueryString())) {
+            @parse_str($this->parsedQueryString = $queryString, $this->queryParameters);
+        }
+
+        return $this->queryParameters;
     }
 
     /**

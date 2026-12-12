@@ -451,6 +451,21 @@ class CompiledUrlMatcherDumper extends MatcherDumper
 
         if ('' !== $condition = $route->getCondition()) {
             $condition = $this->getExpressionLanguage()->compile($condition, ['context', 'request', 'params']);
+        }
+
+        $checks = [];
+        foreach (Route::getQueryRequirements($route->getRequirements()) as $parameter => $regex) {
+            $checks[] = \sprintf('\\%s::matchesQueryRequirement(%s, $context->getQueryParameters()[%s] ?? null)', Route::class, self::export($regex), self::export($parameter));
+        }
+
+        if ($checks) {
+            if ('' !== $condition) {
+                $checks[] = '('.$condition.')';
+            }
+            $condition = implode(' && ', $checks);
+        }
+
+        if ('' !== $condition) {
             $condition = $conditions[$condition] ??= (str_contains($condition, '$request') ? 1 : -1) * \count($conditions);
         } else {
             $condition = null;

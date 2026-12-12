@@ -504,6 +504,22 @@ class RouteCompilerTest extends TestCase
         yield ['{^/(?P<foo>(?:(?:b)))$}sD', '(?<x>(b))'];
         yield ['{^/(?P<foo>(?<=a)b(?<!c))$}sD', '(?<=a)b(?<!c)'];
     }
+
+    #[DataProvider('provideInvalidQueryRequirements')]
+    public function testQueryRequirementMustBeAValidRegularExpression(string $regex)
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(\sprintf('The requirement "%s" of the query parameter "page" of route "/index.php" is not a valid regular expression.', $regex));
+
+        RouteCompiler::compile(new Route('/index.php', [], ['_query' => ['page' => $regex]]));
+    }
+
+    public static function provideInvalidQueryRequirements(): iterable
+    {
+        yield 'unbalanced parenthesis' => ['('];
+        yield 'closing delimiter' => ['a}'];
+        yield 'invalid UTF-8' => ["\xFF"];
+    }
 }
 
 class Utf8RouteCompiler extends RouteCompiler

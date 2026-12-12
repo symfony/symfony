@@ -37,14 +37,14 @@ class Route
      *  * compiler_class: A class name able to compile this route instance (RouteCompiler by default)
      *  * utf8:           Whether UTF-8 matching is enforced or not
      *
-     * @param string                    $path         The path pattern to match
-     * @param array                     $defaults     An array of default parameter values
-     * @param array<string|\Stringable> $requirements An array of requirements for parameters (regexes)
-     * @param array                     $options      An array of options
-     * @param string|null               $host         The host pattern to match
-     * @param string|string[]           $schemes      A required URI scheme or an array of restricted schemes
-     * @param string|string[]           $methods      A required HTTP method or an array of restricted methods
-     * @param string|null               $condition    A condition that should evaluate to true for the route to match
+     * @param string                                                      $path         The path pattern to match
+     * @param array                                                       $defaults     An array of default parameter values
+     * @param array<string|\Stringable|array<string, string|\Stringable>> $requirements An array of requirements for parameters (regexes), the ones of query parameters under "_query"
+     * @param array                                                       $options      An array of options
+     * @param string|null                                                 $host         The host pattern to match
+     * @param string|string[]                                             $schemes      A required URI scheme or an array of restricted schemes
+     * @param string|string[]                                             $methods      A required HTTP method or an array of restricted methods
+     * @param string|null                                                 $condition    A condition that should evaluate to true for the route to match
      */
     public function __construct(string $path, array $defaults = [], array $requirements = [], array $options = [], ?string $host = '', string|array $schemes = [], string|array $methods = [], ?string $condition = '')
     {
@@ -334,7 +334,19 @@ class Route
         }
 
         foreach ($requirements as $key => $regex) {
-            $this->requirements[$key] = $this->sanitizeRequirement($key, $regex);
+            if ('_query' !== $key || !\is_array($regex)) {
+                $this->requirements[$key] = $this->sanitizeRequirement($key, $regex);
+                continue;
+            }
+
+            // query parameters get keys no path variable can have, so that requirements stay a flat list of regexes
+            foreach ($regex as $parameter => $parameterRegex) {
+                if (\is_int($parameter)) {
+                    throw new \InvalidArgumentException(\sprintf('A query parameter name must be a string (%d given). Did you forget to specify the parameter name for the requirement "%s"?', $parameter, $parameterRegex));
+                }
+
+                $this->requirements['_query['.$parameter.']'] = $this->sanitizeRequirement('_query['.$parameter.']', $parameterRegex);
+            }
         }
         $this->compiled = null;
 
@@ -415,6 +427,38 @@ class Route
         return $this->compiled = $class::compile($this);
     }
 
+    /**
+     * Returns the requirements of query parameters, keyed by parameter name.
+     *
+     * @param array<string, string> $requirements
+     *
+     * @return array<string, string>
+     *
+     * @internal
+     */
+    public static function getQueryRequirements(array $requirements): array
+    {
+        $queryRequirements = [];
+        foreach ($requirements as $key => $regex) {
+            if (null !== $parameter = self::getQueryParameterName($key)) {
+                $queryRequirements[$parameter] = $regex;
+            }
+        }
+
+        return $queryRequirements;
+    }
+
+    /**
+     * Checks the value of a query parameter against its requirement, as UTF-8.
+     *
+     * @internal
+     */
+    public static function matchesQueryRequirement(string $regex, mixed $value): bool
+    {
+        // a boolean is checked as http_build_query() writes it
+        return \is_scalar($value) && preg_match('{^(?:'.$regex.')$}sDu', (string) (\is_bool($value) ? (int) $value : $value));
+    }
+
     private function extractInlineDefaultsAndRequirements(string $pattern): string
     {
         if (false === strpbrk($pattern, '?<:')) {
@@ -459,6 +503,23 @@ class Route
 
     private function sanitizeRequirement(string $key, string $regex): string
     {
+        if (str_starts_with($key, '_query[')) {
+            if (null === $parameter = self::getQueryParameterName($key)) {
+                throw new \InvalidArgumentException(\sprintf('The requirement "%s" must name a query parameter, as in "_query[page]".', $key));
+            }
+
+            if ('_fragment' === $parameter) {
+                throw new \InvalidArgumentException('The query parameter "_fragment" cannot have a requirement: the generator turns it into the fragment of the URL.');
+            }
+
+            // the name must reach $_GET unchanged, and parse_str() applies the very rules PHP uses to fill it
+            parse_str(rawurlencode($parameter).'=', $query);
+
+            if ($parameter !== (string) array_key_first($query)) {
+                throw new \InvalidArgumentException(\sprintf('The query parameter "%s" cannot have a requirement: PHP parses it as "%s".', $parameter, array_key_first($query)));
+            }
+        }
+
         if ('' !== $regex) {
             if ('^' === $regex[0]) {
                 $regex = substr($regex, 1);
@@ -483,5 +544,13 @@ class Route
     private function isLocalized(): bool
     {
         return isset($this->defaults['_locale']) && isset($this->defaults['_canonical_route']) && ($this->requirements['_locale'] ?? null) === preg_quote($this->defaults['_locale']);
+    }
+
+    /**
+     * Returns the query parameter named by a "_query[...]" requirement key, null for any other key.
+     */
+    private static function getQueryParameterName(string $key): ?string
+    {
+        return str_starts_with($key, '_query[') && ']' === $key[-1] && '_query[]' !== $key ? substr($key, 7, -1) : null;
     }
 }

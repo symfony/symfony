@@ -364,6 +364,13 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
 
                             return $updatedCachedData;
                         }, \INF);
+
+                        // the metadata can't be found without the vary fields, so they must not expire before it
+                        $this->cache->get($varyKey, static function (ItemInterface $item) use ($newVaryFields, $expiresAt, $fullUrlTag): array {
+                            $item->expiresAt($expiresAt)->tag([$fullUrlTag]);
+
+                            return $newVaryFields;
+                        }, \INF);
                     }
 
                     if ($hasClientConditionalValidator) {

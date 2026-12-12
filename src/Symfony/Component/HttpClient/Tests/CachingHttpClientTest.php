@@ -3138,6 +3138,26 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame('first second', $client->request('GET', $url)->getContent());
     }
 
+    #[DataProvider('provideRevalidationValidators')]
+    public function testConditional304ExtendsTheLifetimeOfVaryFields(array $options, int $status)
+    {
+        $mockClient = new MockHttpClient([
+            new MockResponse('body', ['response_headers' => ['ETag' => '"abc"', 'Cache-Control' => 'max-age=1', 'Vary' => 'Foo']]),
+            new MockResponse('', ['http_code' => 304, 'response_headers' => ['ETag' => '"abc"', 'Cache-Control' => 'max-age=60']]),
+            new MockResponse('should not be requested'),
+        ]);
+        $client = new CachingHttpClient($mockClient, $this->cacheAdapter, [], true, 3);
+        $url = 'https://example.com/resource';
+
+        $this->assertSame('body', $client->request('GET', $url)->getContent());
+
+        sleep(2);
+        $this->assertSame($status, $client->request('GET', $url, $options)->getStatusCode());
+
+        sleep(2);
+        $this->assertSame('body', $client->request('GET', $url)->getContent());
+    }
+
     public static function provideRevalidationValidators(): iterable
     {
         yield 'cache validators' => [[], 200];

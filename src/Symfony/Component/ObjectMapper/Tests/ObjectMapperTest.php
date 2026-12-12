@@ -91,6 +91,10 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\MapStruct\Target;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\MapTargetToSource\A as MapTargetToSourceA;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\MapTargetToSource\B as MapTargetToSourceB;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\MapTargetToSource\C as MapTargetToSourceC;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\MultipleSourcesWithTransform\ApiSource as MultipleSourcesWithTransformApiSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\MultipleSourcesWithTransform\FormSource as MultipleSourcesWithTransformFormSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\MultipleSourcesWithTransform\LegacyApiSource as MultipleSourcesWithTransformLegacyApiSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\MultipleSourcesWithTransform\Target as MultipleSourcesWithTransformTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\MultipleTargetProperty\A as MultipleTargetPropertyA;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\MultipleTargetProperty\B as MultipleTargetPropertyB;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\MultipleTargetProperty\C as MultipleTargetPropertyC;
@@ -122,6 +126,10 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\OuterTargetW
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\OuterTargetWithUntypedProperty;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedValueOfPropertyType\OuterSource as PropertyTypeOuterSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedValueOfPropertyType\OuterTarget as PropertyTypeOuterTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\OutgoingRename\Source as OutgoingRenameSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\OutgoingRename\Target as OutgoingRenameTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\OutgoingTransform\Source as OutgoingTransformSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\OutgoingTransform\Target as OutgoingTransformTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PartialInput\FinalInput;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PartialInput\PartialInput;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\ChildEntity;
@@ -1066,6 +1074,24 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame('test', $target->name);
     }
 
+    public function testTargetIsNotMappedWithTheTransformOfAnotherSource()
+    {
+        $mapper = new ObjectMapper();
+
+        $this->assertSame('api', $mapper->map(new MultipleSourcesWithTransformApiSource(), MultipleSourcesWithTransformTarget::class)->origin);
+        $this->assertSame('api', $mapper->map(new MultipleSourcesWithTransformLegacyApiSource(), MultipleSourcesWithTransformTarget::class)->origin);
+        $this->assertSame('form', $mapper->map(new MultipleSourcesWithTransformFormSource(), MultipleSourcesWithTransformTarget::class)->origin);
+    }
+
+    public function testTargetIsNotMappedWithTheTransformOfItsOwnMappingToAnotherClass()
+    {
+        $target = (new ObjectMapper())->map(new OutgoingTransformSource(), OutgoingTransformTarget::class);
+
+        $this->assertInstanceOf(OutgoingTransformTarget::class, $target);
+        $this->assertSame('test', $target->name);
+        $this->assertSame('constructed', $target->label);
+    }
+
     public function testNestedPropertyWithSeveralMapTargetsIsResolvedByItsDeclaredType()
     {
         $mapper = new ObjectMapper();
@@ -1485,6 +1511,16 @@ final class ObjectMapperTest extends TestCase
         $input = (new ObjectMapper())->map(new DirectionlessTransformProduct(), DirectionlessTransformProductInput::class);
 
         $this->assertSame('SF-1', $input->reference);
+    }
+
+    public function testTargetPropertyMapThatRenamesThePropertyDoesNotDropTheValueMappedToIt()
+    {
+        $mapper = new ObjectMapper();
+
+        $target = $mapper->map(new OutgoingRenameSource(), OutgoingRenameTarget::class);
+
+        $this->assertSame('john', $target->firstName);
+        $this->assertSame('john', $mapper->map($target)->name);
     }
 
     public function testPropertyMetadataDoesNotLeakIntoAClassWhoseNameStartsWithTheSameClass()

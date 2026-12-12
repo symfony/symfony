@@ -30,6 +30,11 @@ final class ReverseClassObjectMapperMetadataFactory implements ObjectMapperMetad
     private array $attributesCache = [];
 
     /**
+     * @var array<class-string, bool>
+     */
+    private array $declaresMappings = [];
+
+    /**
      * @param array<class-string, class-string|list<class-string>> $classMap Targets for a given source must be unique
      */
     public function __construct(
@@ -95,6 +100,10 @@ final class ReverseClassObjectMapperMetadataFactory implements ObjectMapperMetad
                         if ($hasSourceMappings || $reflProperty->getName() !== $property) {
                             continue;
                         }
+
+                        if ($this->declaresMappings($object)) {
+                            continue;
+                        }
                     } elseif (isset($sourceMappedTargets[$reflProperty->getName()]) || substr($map->source, 0, strcspn($map->source, '.[?')) !== $property) {
                         continue;
                     }
@@ -105,5 +114,29 @@ final class ReverseClassObjectMapperMetadataFactory implements ObjectMapperMetad
         }
 
         return $this->attributesCache[$key] = $mappings;
+    }
+
+    private function declaresMappings(object $object): bool
+    {
+        if (isset($this->declaresMappings[$object::class])) {
+            return $this->declaresMappings[$object::class];
+        }
+
+        if (array_any($this->objectMapperMetadataFactory->create($object), self::describesASource(...))) {
+            return $this->declaresMappings[$object::class] = true;
+        }
+
+        foreach ($this->getAllProperties(new \ReflectionClass($object)) as $property) {
+            if (array_any($this->objectMapperMetadataFactory->create($object, $property->getName()), self::describesASource(...))) {
+                return $this->declaresMappings[$object::class] = true;
+            }
+        }
+
+        return $this->declaresMappings[$object::class] = false;
+    }
+
+    private static function describesASource(Mapping $mapping): bool
+    {
+        return null !== $mapping->target || null === $mapping->source;
     }
 }

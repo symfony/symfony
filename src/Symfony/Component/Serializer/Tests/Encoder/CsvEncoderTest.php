@@ -29,6 +29,24 @@ class CsvEncoderTest extends TestCase
         $this->encoder = new CsvEncoder();
     }
 
+    public function testDecodeFlatRowsWithMissingAndExtraColumns()
+    {
+        $csv = "id,,price\n1,red,12\n2,blue\n3,green,15,extra\n";
+
+        $this->assertSame([
+            ['id' => '1', 1 => 'red', 'price' => '12'],
+            ['id' => '2', 1 => 'blue'],
+            ['id' => '3', 1 => 'green', 'price' => '15'],
+        ], $this->encoder->decode($csv, 'csv'));
+    }
+
+    public function testDecodeEmptyNestedHeaderSegments()
+    {
+        $this->assertSame([
+            ['id' => '1', 'item' => [1 => 'red', 'price' => '12']],
+        ], $this->encoder->decode("id,item.,item.price\n1,red,12\n", 'csv', [CsvEncoder::AS_COLLECTION_KEY => true]));
+    }
+
     public function testTrueFalseValues()
     {
         $data = [

@@ -101,6 +101,18 @@ class InputTest extends TestCase
         $this->assertSame('x42', $input->getValue());
     }
 
+    public function testTypeKeysInTheXtermFormat()
+    {
+        $input = new InputWidget();
+
+        // Shift+E, ", Shift+A, Shift+Backspace, then Ctrl+A before typing Shift+X
+        foreach (["\x1b[27;2;69~", "\x1b[27;2;34~", "\x1b[27;2;65~", "\x1b[27;2;127~", "\x1b[27;5;97~", "\x1b[27;2;88~"] as $data) {
+            $input->handleInput($data);
+        }
+
+        $this->assertSame('XE"', $input->getValue());
+    }
+
     public function testTypeCharacter()
     {
         $input = new InputWidget();

@@ -179,6 +179,14 @@ class KeyParserTest extends TestCase
         yield 'escape' => ["\x1b[27u", null];
         yield 'C1 control' => ["\x1b[155u", null];
         yield 'not a kitty sequence' => ['1', null];
+        yield 'shifted letter in the xterm format' => ["\x1b[27;2;69~", 'E'];
+        yield 'shifted symbol in the xterm format' => ["\x1b[27;2;34~", '"'];
+        yield 'non-ASCII letter in the xterm format' => ["\x1b[27;2;201~", 'É'];
+        yield 'ctrl+letter in the xterm format' => ["\x1b[27;5;101~", null];
+        yield 'alt+letter in the xterm format' => ["\x1b[27;3;101~", null];
+        yield 'shift+enter in the xterm format' => ["\x1b[27;2;13~", null];
+        yield 'shift+backspace in the xterm format' => ["\x1b[27;2;127~", null];
+        yield 'C1 control in the xterm format' => ["\x1b[27;2;155~", null];
     }
 
     public function testMatchesLegacyAltSymbols()
@@ -413,6 +421,31 @@ class KeyParserTest extends TestCase
         yield 'ctrl+alt+enter' => ["\x1b[27;7;13~", 'ctrl+alt+enter'];
     }
 
+    #[DataProvider('modifyOtherKeysProvider')]
+    public function testModifyOtherKeys(string $sequence, string $keyId)
+    {
+        $this->assertTrue($this->parser->matches($sequence, $keyId));
+        $this->assertSame($keyId, $this->parser->parse($sequence)['key']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function modifyOtherKeysProvider(): iterable
+    {
+        yield 'ctrl+c' => ["\x1b[27;5;99~", 'ctrl+c'];
+        yield 'alt+b' => ["\x1b[27;3;98~", 'alt+b'];
+        yield 'alt+.' => ["\x1b[27;3;46~", 'alt+.'];
+        yield 'ctrl+-' => ["\x1b[27;5;45~", 'ctrl+-'];
+        yield 'shift+tab' => ["\x1b[27;2;9~", 'shift+tab'];
+        yield 'shift+space' => ["\x1b[27;2;32~", 'shift+space'];
+        yield 'shift+backspace' => ["\x1b[27;2;127~", 'shift+backspace'];
+        yield 'ctrl+escape' => ["\x1b[27;5;27~", 'ctrl+escape'];
+        yield 'shifted letter' => ["\x1b[27;2;69~", 'shift+e'];
+        yield 'shifted letter with ctrl' => ["\x1b[27;6;75~", 'shift+ctrl+k'];
+        yield 'shifted letter in the CSI u format' => ["\x1b[75;6u", 'shift+ctrl+k'];
+    }
+
     public function testModifyOtherKeysEnterDoesNotMatchAnotherModifier()
     {
         $this->assertFalse($this->parser->matches("\x1b[27;5;13~", 'shift+enter'));
@@ -538,6 +571,6 @@ class KeyParserTest extends TestCase
 
     public function testModifyOtherKeysIsNotParsedAsAFunctionKey()
     {
-        $this->assertNull($this->parser->parse("\x1b[27;5;13~"));
+        $this->assertSame('ctrl+enter', $this->parser->parse("\x1b[27;5;13~")['key']);
     }
 }

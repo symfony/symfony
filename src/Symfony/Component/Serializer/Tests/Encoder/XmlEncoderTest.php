@@ -479,6 +479,16 @@ class XmlEncoderTest extends TestCase
         $this->assertEquals($expected, $this->encoder->decode($xml, 'xml'));
     }
 
+    public function testDecodeTextAndCdataWithElementSiblings()
+    {
+        $xml = '<root><title>one<b>two</b>three</title><body><![CDATA[one]]><b>two</b></body></root>';
+
+        $this->assertSame([
+            'title' => ['#text' => ['one', 'three'], 'b' => 'two'],
+            'body' => ['#cdata-section' => 'one', 'b' => 'two'],
+        ], $this->encoder->decode($xml, 'xml'));
+    }
+
     public function testDecodeWithNamespace()
     {
         $source = $this->getNamespacedXmlSource();

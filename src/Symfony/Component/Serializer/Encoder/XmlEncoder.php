@@ -318,13 +318,14 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
      */
     private function parseXmlValue(\DOMNode $node, array $context = []): array|string
     {
-        if (!$node->hasChildNodes()) {
+        if (null === $child = $node->firstChild) {
             return $node->nodeValue;
         }
 
-        if (1 === $node->childNodes->length && \in_array($node->firstChild->nodeType, [\XML_TEXT_NODE, \XML_CDATA_SECTION_NODE], true)) {
-            return $node->firstChild->nodeValue;
+        if (\in_array($child->nodeType, [\XML_TEXT_NODE, \XML_CDATA_SECTION_NODE], true) && null === $child->nextSibling) {
+            return $child->nodeValue;
         }
+        unset($child);
 
         $value = [];
         $decoderIgnoredNodeTypes = $context[self::DECODER_IGNORED_NODE_TYPES] ?? $this->defaultContext[self::DECODER_IGNORED_NODE_TYPES];

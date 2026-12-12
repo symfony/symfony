@@ -234,12 +234,11 @@ class StreamedJsonResponseTest extends TestCase
         $this->assertSame($original, $item);
     }
 
-    public function testNestedArraysRespectTheJsonDepthLimit()
+    public function testSelfReferencingArrayRespectsTheJsonDepthLimit()
     {
-        $data = [];
-        for ($i = 0; $i < 512; ++$i) {
-            $data = [$data];
-        }
+        $data = ['title' => 'Example'];
+        $data['self'] = &$data;
+
         $this->expectException(\JsonException::class);
         $this->expectExceptionCode(\JSON_ERROR_DEPTH);
 

@@ -236,7 +236,10 @@ class Connection
      */
     private static function initializeRedisCluster(?\RedisCluster $redis, array $hosts, #[\SensitiveParameter] string|array|null $auth, #[\SensitiveParameter] array $params): \RedisCluster
     {
-        $redis ??= new \RedisCluster(null, $hosts, $params['timeout'], $params['read_timeout'], (bool) ($params['persistent'] ?? false), $auth, ...\defined('Redis::SCAN_PREFIX') ? [$params['ssl'] ?? null] : []);
+        // phpredis connects over TLS to the nodes it discovers only when it is given a stream context
+        $ssl = $params['ssl'] ?? (\is_string($host = reset($hosts)) && str_starts_with($host, 'tls://') ? [] : null);
+
+        $redis ??= new \RedisCluster(null, $hosts, $params['timeout'], $params['read_timeout'], (bool) ($params['persistent'] ?? false), $auth, ...\defined('Redis::SCAN_PREFIX') ? [$ssl] : []);
         $redis->setOption(\Redis::OPT_SERIALIZER, $params['serializer']);
 
         return $redis;

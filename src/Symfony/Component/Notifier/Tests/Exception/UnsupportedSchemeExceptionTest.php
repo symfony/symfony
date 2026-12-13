@@ -49,6 +49,7 @@ final class UnsupportedSchemeExceptionTest extends TestCase
             Bridge\GatewayApi\GatewayApiTransportFactory::class => false,
             Bridge\GoIp\GoIpTransportFactory::class => false,
             Bridge\GoogleChat\GoogleChatTransportFactory::class => false,
+            Bridge\GoSms\GoSmsTransportFactory::class => false,
             Bridge\Infobip\InfobipTransportFactory::class => false,
             Bridge\Iqsms\IqsmsTransportFactory::class => false,
             Bridge\Isendpro\IsendproTransportFactory::class => false,
@@ -254,6 +255,7 @@ final class UnsupportedSchemeExceptionTest extends TestCase
         yield ['zendesk', 'symfony/zendesk-notifier'];
         yield ['zulip', 'symfony/zulip-notifier'];
         yield ['goip', 'symfony/go-ip-notifier'];
+        yield ['gosms', 'symfony/go-sms-notifier'];
     }
 
     #[DataProvider('messageWhereSchemeIsNotPartOfSchemeToPackageMapProvider')]

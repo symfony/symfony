@@ -265,8 +265,23 @@ final class JsonCrawler implements JsonCrawlerInterface
     {
         $current = [$data];
 
-        foreach ($tokens as $token) {
+        for ($i = 0, $n = \count($tokens); $i < $n; ++$i) {
+            $token = $tokens[$i];
             $next = [];
+
+            if (TokenType::Recursive === $token->type && TokenType::Name === ($tokens[$i + 1]->type ?? null) && '*' !== $tokens[$i + 1]->value) {
+                // Select the member during descent instead of materializing every container.
+                $name = $tokens[++$i]->value;
+                // Charge one visit per container plus the name selector's cost, even on a miss.
+                $cost = 1 + intdiv(\strlen($name), self::QUERY_BYTES_PER_NODE);
+                foreach ($current as $value) {
+                    $this->evaluateRecursive($value, $next, $name, $cost);
+                }
+
+                $current = $next;
+
+                continue;
+            }
 
             foreach ($current as $value) {
                 array_push($next, ...$this->evaluateToken($token, $value));
@@ -934,18 +949,26 @@ final class JsonCrawler implements JsonCrawlerInterface
         };
     }
 
-    private function evaluateRecursive(mixed $value, array &$result = []): array
+    private function evaluateRecursive(mixed $value, array &$result = [], ?string $name = null, int $cost = 0): array
     {
         if (!$this->isArrayOrObject($value)) {
             return $result;
         }
 
-        $result[] = $value;
-        $this->chargeNodeBudget(\count((array) $value));
+        $this->chargeNodeBudget(\count((array) $value) + $cost);
+        if (null === $name) {
+            $result[] = $value;
+        } elseif ($value instanceof \stdClass && property_exists($value, $name)) {
+            $result[] = $value->$name;
+            $this->chargeNodeBudget(1);
+        } elseif (\is_array($value) && \array_key_exists($name, $value)) {
+            $result[] = $value[$name];
+            $this->chargeNodeBudget(1);
+        }
 
         foreach ($value as $item) {
             if ($this->isArrayOrObject($item)) {
-                $this->evaluateRecursive($item, $result);
+                $this->evaluateRecursive($item, $result, $name, $cost);
             }
         }
 

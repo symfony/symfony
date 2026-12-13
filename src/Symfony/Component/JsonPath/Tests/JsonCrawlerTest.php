@@ -265,6 +265,35 @@ class JsonCrawlerTest extends TestCase
         $this->assertSame([], $crawler->find('$..missing'));
     }
 
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testRecursiveNameSelectsParentsBeforeChildrenAndPreservesRepeatedRoots(bool $stream)
+    {
+        $json = '{"rows":[{"child":{"id":null},"id":0},{"id":false,"children":[{"id":"a"},{"id":"b"}]}]}';
+        $crawler = new JsonCrawler($stream ? self::createStream($json) : $json);
+
+        $this->assertSame([false, 'a', 'b', 0, null, false, 'a', 'b'], $crawler->find('$.rows[1,0,1]..id'));
+    }
+
+    public function testRecursiveNameContinuesIntoMatchingMembers()
+    {
+        $crawler = new JsonCrawler('{"item":{"name":"outer","item":{"name":"inner"}},"other":[{"item":{"name":"last"}}]}');
+
+        $this->assertSame(['outer', 'inner', 'last'], $crawler->find('$..item.name'));
+        $this->assertSame(['inner'], $crawler->find('$..item..item.name'));
+    }
+
+    public function testRecursiveNameChargesMissesToTheNodeBudget()
+    {
+        $crawler = new JsonCrawler(json_encode([array_fill(0, 100, new \stdClass())]));
+        $query = '$['.implode(',', array_fill(0, 400, '0')).']..missing';
+
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage('the query visits more nodes than allowed');
+
+        $crawler->find($query);
+    }
+
     public function testRecursiveWildcard()
     {
         $result = self::getBookstoreCrawler()->find('$..*');

@@ -120,6 +120,10 @@ class UnsupportedSchemeException extends LogicException
             'class' => Bridge\Gotify\GotifyTransportFactory::class,
             'package' => 'symfony/gotify-notifier',
         ],
+        'gosms' => [
+            'class' => Bridge\GoSms\GoSmsTransportFactory::class,
+            'package' => 'symfony/go-sms-notifier',
+        ],
         'infobip' => [
             'class' => Bridge\Infobip\InfobipTransportFactory::class,
             'package' => 'symfony/infobip-notifier',

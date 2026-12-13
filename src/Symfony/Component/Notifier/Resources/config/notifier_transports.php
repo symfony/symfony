@@ -80,6 +80,7 @@ return static function (ContainerConfigurator $container) {
         'free-mobile' => Bridge\FreeMobile\FreeMobileTransportFactory::class,
         'gateway-api' => Bridge\GatewayApi\GatewayApiTransportFactory::class,
         'go-ip' => Bridge\GoIp\GoIpTransportFactory::class,
+        'go-sms' => Bridge\GoSms\GoSmsTransportFactory::class,
         'gotify' => Bridge\Gotify\GotifyTransportFactory::class,
         'infobip' => Bridge\Infobip\InfobipTransportFactory::class,
         'iqsms' => Bridge\Iqsms\IqsmsTransportFactory::class,

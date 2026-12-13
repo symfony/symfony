@@ -140,6 +140,10 @@ class EnumNode extends ScalarNode
             throw new InvalidConfigurationException(\sprintf('Only strings and integers can be cast to a case of the "%s" enum, got value of type "%s".', $this->enumFqcn, get_debug_type($value)));
         }
 
+        if (\is_string($value) && is_numeric($value) && 0.0 !== fmod((float) $value, 1) && 'int' === (new \ReflectionEnum($this->enumFqcn))->getBackingType()?->getName()) {
+            throw $this->createInvalidValueException($value);
+        }
+
         try {
             return $this->enumFqcn::from($value);
         } catch (\TypeError|\ValueError) {

@@ -95,6 +95,12 @@ class MailboxListHeaderTest extends TestCase
         $this->assertEquals('Chris =?'.$header->getCharset().'?Q?C=8Frbyn?= <chris@swiftmailer.org>', array_shift($addresses));
     }
 
+    public function testBackslashIsEncodedInNonAsciiName()
+    {
+        $header = new MailboxListHeader('To', [new Address('jorg@example.com', 'Jörg CORP\schmidt'), new Address('fabien@example.com', 'Fabïen \\')]);
+        $this->assertSame(['=?utf-8?Q?J=C3=B6rg_CORP=5Cschmidt?= <jorg@example.com>', '=?utf-8?Q?Fab=C3=AFen_=5C?= <fabien@example.com>'], $header->getAddressStrings());
+    }
+
     public function testEncodingLineLengthCalculations()
     {
         /* -- RFC 2047, 2.

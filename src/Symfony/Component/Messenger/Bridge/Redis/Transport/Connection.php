@@ -68,6 +68,14 @@ class Connection
         return message
         LUA;
 
+    // claims a pending message again with the given options, only if the consumer still holds it: another consumer may have claimed it after the redeliver timeout
+    private const CLAIM_HELD_MESSAGE_SCRIPT = <<<'LUA'
+        if redis.call('XPENDING', KEYS[1], ARGV[1], ARGV[3], ARGV[3], 1, ARGV[2])[1] then
+            return redis.call('XCLAIM', KEYS[1], ARGV[1], ARGV[2], 0, ARGV[3], unpack(ARGV, 4))
+        end
+        return {}
+        LUA;
+
     private \Redis|Relay|\RedisCluster|null $redis = null;
     private \Closure $redisInitializer;
     private string $stream;
@@ -699,6 +707,31 @@ class Connection
         unset($this->inflightIds[$id]);
     }
 
+    /**
+     * Makes a message that get() returned available again, unless another consumer claimed it since.
+     *
+     * The message stays in the pending list of the consumer and looks abandoned since long:
+     * this connection reads it again, and the other consumers claim it as soon as they look for abandoned messages.
+     */
+    public function release(string $id): void
+    {
+        if (!isset($this->inflightIds[$id])) {
+            return;
+        }
+
+        unset($this->inflightIds[$id]);
+        $this->lastPendingMessageId = '0';
+        $redis = $this->getRedis();
+
+        // a message that was delivered at the Unix epoch is older than any redeliver timeout
+        if (false === $this->claimHeldMessage($id, 'TIME', '0', 'JUSTID')) {
+            if ($error = $redis->getLastError() ?: null) {
+                $redis->clearLastError();
+            }
+            throw new TransportException($error ?? \sprintf('Could not release redis message "%s".', $id));
+        }
+    }
+
     public function add(string $body, array $headers, int $delayInMs = 0): string
     {
         if ($this->autoSetup) {
@@ -856,15 +889,14 @@ class Connection
             throw new TransportException(\sprintf('Redis redeliver_timeout (%ds) cannot be smaller than the keepalive interval (%ds).', $this->redeliverTimeout / 1000, $seconds));
         }
 
+        // a late keepalive must not take back a message that another consumer claimed after the redeliver timeout
+        $this->claimHeldMessage($id, 'JUSTID');
+    }
+
+    private function claimHeldMessage(string $id, string ...$options): mixed
+    {
         try {
-            $this->getRedis()->xclaim(
-                $this->stream,
-                $this->group,
-                $this->consumer,
-                0,
-                [$id],
-                ['JUSTID']
-            );
+            return $this->getRedis()->eval(self::CLAIM_HELD_MESSAGE_SCRIPT, [$this->stream, $this->group, $this->consumer, $id, ...$options], 1);
         } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
             $this->redis = null;
 

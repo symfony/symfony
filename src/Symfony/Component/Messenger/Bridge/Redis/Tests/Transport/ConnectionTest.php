@@ -412,7 +412,7 @@ class ConnectionTest extends TestCase
     {
         $exception = new \RedisClusterException('Unable to send command to the specified node');
         $redis = $this->createStub(\RedisCluster::class);
-        foreach (['xgroup', 'xreadgroup', 'xack', 'xclaim', 'xadd', 'xRange', 'xRevRange', 'rawCommand'] as $method) {
+        foreach (['xgroup', 'xreadgroup', 'xack', 'xclaim', 'eval', 'xadd', 'xRange', 'xRevRange', 'rawCommand'] as $method) {
             $redis->method($method)->willThrowException($exception);
         }
 
@@ -1271,8 +1271,8 @@ class ConnectionTest extends TestCase
     {
         $redis = $this->createRedisMock();
 
-        $redis->expects($this->exactly(1))->method('xclaim')
-            ->with('queue', 'symfony', 'consumer', 0, [$id = 'redisid-123'], ['JUSTID'])
+        $redis->expects($this->once())->method('eval')
+            ->with($this->stringContains('XCLAIM'), ['queue', 'symfony', 'consumer', $id = 'redisid-123', 'JUSTID'], 1)
             ->willReturn([]);
 
         $connection = Connection::fromDsn('redis://localhost/queue', [], $redis);
@@ -1283,8 +1283,8 @@ class ConnectionTest extends TestCase
     {
         $redis = $this->createRedisMock();
 
-        $redis->expects($this->exactly(1))->method('xclaim')
-            ->with('queue', 'symfony', 'consumer', 0, [$id = 'redisid-123'], ['JUSTID'])
+        $redis->expects($this->once())->method('eval')
+            ->with($this->stringContains('XCLAIM'), ['queue', 'symfony', 'consumer', $id = 'redisid-123', 'JUSTID'], 1)
             ->willThrowException($exception = new \RedisException('Something went wrong '.time()));
 
         $connection = Connection::fromDsn('redis://localhost/queue', [], $redis);
@@ -1297,7 +1297,7 @@ class ConnectionTest extends TestCase
     {
         $redis = $this->createRedisMock();
 
-        $redis->expects($this->never())->method('xclaim');
+        $redis->expects($this->never())->method('eval');
 
         $connection = Connection::fromDsn('redis://localhost/queue?redeliver_timeout=1', [], $redis);
 
@@ -1310,12 +1310,64 @@ class ConnectionTest extends TestCase
     {
         $redis = $this->createRedisMock();
 
-        $redis->expects($this->once())->method('xclaim')
-            ->with('queue', 'symfony', 'consumer', 0, [$id = 'redisid-123'], ['JUSTID'])
+        $redis->expects($this->once())->method('eval')
+            ->with($this->stringContains('XCLAIM'), ['queue', 'symfony', 'consumer', $id = 'redisid-123', 'JUSTID'], 1)
             ->willReturn([]);
 
         $connection = Connection::fromDsn('redis://localhost/queue?redeliver_timeout=5', [], $redis);
         $connection->keepalive($id, 5);
+    }
+
+    public function testReleaseOnlyReleasesTheMessagesThisConnectionDelivered()
+    {
+        $redis = $this->createRedisMock();
+
+        $redis->expects($this->once())->method('xreadgroup')
+            ->with('symfony', 'consumer', ['queue' => '0'], 1, 1)
+            ->willReturn(['queue' => ['redisid-123' => ['message' => '{"body":"1","headers":[]}']]]);
+        $redis->expects($this->once())->method('eval')
+            ->with($this->stringContains('XCLAIM'), ['queue', 'symfony', 'consumer', 'redisid-123', 'TIME', '0', 'JUSTID'], 1)
+            ->willReturn(['redisid-123']);
+
+        $connection = Connection::fromDsn('redis://localhost/queue', [], $redis);
+        $connection->get();
+
+        $connection->release('redisid-123');
+        $connection->release('redisid-123');
+        $connection->release('redisid-456');
+    }
+
+    public function testReleaseWhenARedisExceptionOccurs()
+    {
+        $redis = $this->createRedisMock();
+
+        $redis->expects($this->once())->method('xreadgroup')
+            ->willReturn(['queue' => ['redisid-123' => ['message' => '{"body":"1","headers":[]}']]]);
+        $redis->expects($this->once())->method('eval')
+            ->willThrowException($exception = new \RedisException('Something went wrong '.time()));
+
+        $connection = Connection::fromDsn('redis://localhost/queue', [], $redis);
+        $connection->get();
+
+        $this->expectExceptionObject(new TransportException($exception->getMessage(), 0, $exception));
+        $connection->release('redisid-123');
+    }
+
+    public function testReleaseWhenTheScriptFails()
+    {
+        $redis = $this->createRedisMock();
+
+        $redis->expects($this->once())->method('xreadgroup')
+            ->willReturn(['queue' => ['redisid-123' => ['message' => '{"body":"1","headers":[]}']]]);
+        $redis->expects($this->once())->method('eval')->willReturn(false);
+        $redis->method('getLastError')->willReturn('ERR Error running script');
+
+        $connection = Connection::fromDsn('redis://localhost/queue', [], $redis);
+        $connection->get();
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('ERR Error running script');
+        $connection->release('redisid-123');
     }
 
     public function testSkipAlreadyInflightPendingMessage()

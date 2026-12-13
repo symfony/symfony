@@ -17,17 +17,21 @@ use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Relay\Relay;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Messenger\Bridge\Redis\Tests\Fixtures\DummyMessage;
 use Symfony\Component\Messenger\Bridge\Redis\Transport\Connection;
 use Symfony\Component\Messenger\Bridge\Redis\Transport\RedisReceivedStamp;
 use Symfony\Component\Messenger\Bridge\Redis\Transport\RedisReceiver;
 use Symfony\Component\Messenger\Bridge\Redis\Transport\RedisTransport;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\EventListener\StopWorkerOnMessageLimitListener;
 use Symfony\Component\Messenger\Exception\BatchSendFailedException;
 use Symfony\Component\Messenger\Exception\TransportException;
+use Symfony\Component\Messenger\MessageBus;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Serialization\Serializer;
+use Symfony\Component\Messenger\Worker;
 
 #[RequiresPhpExtension('redis')]
 #[Group('time-sensitive')]
@@ -793,6 +797,128 @@ class RedisExtIntegrationTest extends TestCase
 
         $received = iterator_to_array($transport->get());
         $this->assertEquals(new DummyMessage('Hi'), $received[0]->getMessage());
+    }
+
+    public function testReleasedMessageIsClaimedAtOnceByAnotherConsumer()
+    {
+        $this->connection->add('{"message": "1"}', ['type' => DummyMessage::class]);
+        $this->connection->add('{"message": "2"}', ['type' => DummyMessage::class]);
+        [$first, $second] = $this->connection->get(2);
+        $this->connection->ack($first['id']);
+
+        $this->assertNull($this->createConsumer('other-consumer')->get(), 'The message is hidden until it is released');
+
+        $this->connection->release($second['id']);
+
+        $message = $this->createConsumer('other-consumer')->get();
+        $this->assertSame($second['id'], $message[0]['id']);
+        $this->assertSame($second['data'], $message[0]['data']);
+        $this->assertSame([[$second['id'], 'other-consumer']], array_map(static fn (array $pending) => [$pending[0], $pending[1]], $this->redis->xpending($this->getConnectionStream($this->connection), $this->getConnectionGroup($this->connection), '-', '+', 10)));
+    }
+
+    public function testReleasedMessageIsDeliveredOnce()
+    {
+        $this->connection->add('{"message": "1"}', ['type' => DummyMessage::class]);
+        $id = $this->connection->get()[0]['id'];
+
+        $this->connection->release($id);
+
+        $this->assertSame($id, $this->createConsumer('consumer-1')->get()[0]['id']);
+        $this->assertNull($this->createConsumer('consumer-2')->get());
+        $this->assertNull($this->connection->get(), 'The released message is not read again from the pending list of the consumer that released it');
+    }
+
+    public function testReleasedMessageIsReadAgainByTheConsumerThatReleasedIt()
+    {
+        $this->connection->add('{"message": "1"}', ['type' => DummyMessage::class]);
+        $id = $this->connection->get()[0]['id'];
+
+        $this->connection->release($id);
+
+        $this->assertSame($id, $this->connection->get()[0]['id']);
+        $this->assertNull($this->createConsumer('other-consumer')->get(), 'Another consumer does not claim a message that was delivered again');
+    }
+
+    public function testReleaseDoesNotUndoTheClaimOfAnotherConsumer()
+    {
+        $this->connection->add('{"message": "1"}', ['type' => DummyMessage::class]);
+        $id = $this->connection->get()[0]['id'];
+        // after the redeliver timeout, another consumer claims the message
+        $this->assertSame($id, $this->createConsumer('claiming-consumer', ['redeliver_timeout' => 0])->get()[0]['id']);
+
+        $this->connection->release($id);
+
+        $this->assertNull($this->createConsumer('other-consumer')->get());
+        $pending = $this->redis->xpending($this->getConnectionStream($this->connection), $this->getConnectionGroup($this->connection), '-', '+', 10);
+        $this->assertSame([$id, 'claiming-consumer'], [$pending[0][0], $pending[0][1]]);
+        $this->assertLessThan(60000, $pending[0][2]);
+    }
+
+    public function testALateKeepaliveDoesNotTakeBackAMessageThatAnotherConsumerClaimed()
+    {
+        $this->connection->add('{"message": "1"}', ['type' => DummyMessage::class]);
+        $id = $this->connection->get()[0]['id'];
+        // after the redeliver timeout, another consumer claims the message
+        $this->assertSame($id, $this->createConsumer('claiming-consumer', ['redeliver_timeout' => 0])->get()[0]['id']);
+
+        $this->connection->keepalive($id);
+        $this->connection->release($id);
+
+        $pending = $this->redis->xpending($this->getConnectionStream($this->connection), $this->getConnectionGroup($this->connection), '-', '+', 10);
+        $this->assertSame([$id, 'claiming-consumer'], [$pending[0][0], $pending[0][1]]);
+        $this->assertNull($this->createConsumer('other-consumer')->get());
+    }
+
+    public function testKeepaliveRenewsTheMessagesOfTheConsumer()
+    {
+        $this->connection->add('{"message": "1"}', ['type' => DummyMessage::class]);
+        $id = $this->connection->get()[0]['id'];
+        $this->redis->xclaim($this->getConnectionStream($this->connection), $this->getConnectionGroup($this->connection), 'consumer', 0, [$id], ['IDLE' => 1000000, 'JUSTID']);
+
+        $this->connection->keepalive($id);
+
+        $pending = $this->redis->xpending($this->getConnectionStream($this->connection), $this->getConnectionGroup($this->connection), '-', '+', 10);
+        $this->assertSame([$id, 'consumer', 1], [$pending[0][0], $pending[0][1], $pending[0][3]]);
+        $this->assertLessThan(60000, $pending[0][2]);
+    }
+
+    public function testReleaseIgnoresMessagesThatWereNotDeliveredByThisConnection()
+    {
+        $this->connection->add('{"message": "1"}', ['type' => DummyMessage::class]);
+        $id = $this->createConsumer('consumer')->get()[0]['id'];
+
+        // same consumer name, but this connection did not deliver the message
+        $this->connection->release($id);
+
+        $this->assertNull($this->createConsumer('other-consumer')->get());
+    }
+
+    public function testAWorkerThatStopsInTheMiddleOfABatchLeavesTheRestToTheOtherConsumers()
+    {
+        $transport = new RedisTransport($this->connection, new Serializer());
+        foreach (['first', 'second', 'third'] as $message) {
+            $transport->send(new Envelope(new DummyMessage($message)));
+        }
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
+
+        (new Worker(['redis' => $transport], new MessageBus(), $dispatcher))->run(['sleep' => 0, 'fetch_size' => 3]);
+
+        // a consumer looks for abandoned messages when its own pending list is empty, and claims the oldest pending message of the group
+        $received = [];
+        foreach (['consumer-1', 'consumer-2', 'consumer-3'] as $consumer) {
+            $other = new RedisTransport($this->createConsumer($consumer), new Serializer());
+            foreach ($other->get(3) as $envelope) {
+                $received[] = $envelope->getMessage()->getMessage();
+                $other->ack($envelope);
+            }
+        }
+        $this->assertSame(['second', 'third'], $received);
+    }
+
+    private function createConsumer(string $consumer, array $options = []): Connection
+    {
+        return Connection::fromDsn(getenv('MESSENGER_REDIS_DSN'), ['consumer' => $consumer] + $options, $this->createRedisClient());
     }
 
     private function getConnectionGroup(Connection $connection): string

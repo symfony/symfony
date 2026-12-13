@@ -16,6 +16,7 @@ use Symfony\Component\Messenger\Transport\CloseableTransportInterface;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
+use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Sender\BatchSenderInterface;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
@@ -26,7 +27,7 @@ use Symfony\Component\Messenger\Transport\TransportInterface;
  * @author Alexander Schranz <alexander@sulu.io>
  * @author Antoine Bluchet <soyuka@gmail.com>
  */
-class RedisTransport implements TransportInterface, BatchSenderInterface, KeepaliveReceiverInterface, SetupableTransportInterface, CloseableTransportInterface, MessageCountAwareInterface, ListableReceiverInterface
+class RedisTransport implements TransportInterface, BatchSenderInterface, KeepaliveReceiverInterface, SetupableTransportInterface, CloseableTransportInterface, MessageCountAwareInterface, ListableReceiverInterface, ReleasableReceiverInterface
 {
     private SerializerInterface $serializer;
     private RedisReceiver $receiver;
@@ -62,6 +63,11 @@ class RedisTransport implements TransportInterface, BatchSenderInterface, Keepal
     public function keepalive(Envelope $envelope, ?int $seconds = null): void
     {
         $this->getReceiver()->keepalive($envelope, $seconds);
+    }
+
+    public function release(Envelope $envelope): void
+    {
+        $this->getReceiver()->release($envelope);
     }
 
     public function send(Envelope $envelope): Envelope

@@ -84,7 +84,7 @@ final class GoSmsTransport extends AbstractTransport
         }
 
         if (201 !== $response->getStatusCode()) {
-            throw new TransportException(\sprintf('Unable to send the SMS: %s', $this->getErrorMessage($response)), $response);
+            throw new TransportException(\sprintf('Unable to send the SMS: "%s".', $this->getErrorMessage($response)), $response);
         }
 
         try {
@@ -151,7 +151,6 @@ final class GoSmsTransport extends AbstractTransport
      */
     private function requestAccessToken(): array
     {
-
         $response = $this->client->request('POST', \sprintf('%s://%s/oauth/v2/token', $this->getHttpScheme(), $this->getEndpoint()), [
             'body' => [
                 'client_id' => $this->clientId,
@@ -167,7 +166,7 @@ final class GoSmsTransport extends AbstractTransport
         }
 
         if (200 !== $statusCode) {
-            throw new TransportException(\sprintf('Unable to get the GoSMS access token: %s', $this->getErrorMessage($response)), $response);
+            throw new TransportException(\sprintf('Unable to get the GoSMS access token: "%s".', $this->getErrorMessage($response)), $response);
         }
 
         try {

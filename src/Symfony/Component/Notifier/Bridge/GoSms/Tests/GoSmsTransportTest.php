@@ -98,7 +98,7 @@ final class GoSmsTransportTest extends TransportTestCase
         $client = new MockHttpClient(new JsonMockResponse(['error' => 'invalid_client', 'error_description' => 'The client credentials are invalid'], ['http_code' => 400]));
 
         $this->expectException(TransportException::class);
-        $this->expectExceptionMessage('Unable to get the GoSMS access token: The client credentials are invalid');
+        $this->expectExceptionMessage('Unable to get the GoSMS access token: "The client credentials are invalid".');
 
         self::createTransport($client)->send(new SmsMessage('+420111222333', 'Hello!'));
     }
@@ -116,7 +116,7 @@ final class GoSmsTransportTest extends TransportTestCase
         ]);
 
         $this->expectException(TransportException::class);
-        $this->expectExceptionMessage('Unable to send the SMS: Non-existent channel (Channel \'123\' doesn\'t exist in your organization)');
+        $this->expectExceptionMessage('Unable to send the SMS: "Non-existent channel (Channel \'123\' doesn\'t exist in your organization)".');
 
         self::createTransport($client)->send(new SmsMessage('+420111222333', 'Hello!'));
     }
@@ -175,7 +175,7 @@ final class GoSmsTransportTest extends TransportTestCase
     public function testTokenServerError(MockResponse $response, string $message)
     {
         $this->expectException(TransportException::class);
-        $this->expectExceptionMessage('Unable to get the GoSMS access token: '.$message);
+        $this->expectExceptionMessage(\sprintf('Unable to get the GoSMS access token: "%s".', $message));
 
         self::createTransport(new MockHttpClient($response))->send(new SmsMessage('+420111222333', 'Hello!'));
     }
@@ -186,7 +186,7 @@ final class GoSmsTransportTest extends TransportTestCase
         $client = new MockHttpClient([new JsonMockResponse(['access_token' => 'token', 'expires_in' => 3600]), $response]);
 
         $this->expectException(TransportException::class);
-        $this->expectExceptionMessage('Unable to send the SMS: '.$message);
+        $this->expectExceptionMessage(\sprintf('Unable to send the SMS: "%s".', $message));
 
         self::createTransport($client)->send(new SmsMessage('+420111222333', 'Hello!'));
     }

@@ -90,7 +90,10 @@ final class UrlAttributeSanitizer implements AttributeSanitizerInterface
                 $descriptors = self::consumeSrcsetDescriptors($value, $position, $length);
             }
 
-            if (null === $url = UrlSanitizer::sanitize($url, $allowedSchemes, $forceHttps, $allowedHosts, $allowRelative)) {
+            $url = UrlSanitizer::sanitize($url, $allowedSchemes, $forceHttps, $allowedHosts, $allowRelative);
+
+            // The rebuilt URL can end with a comma, as when an empty port is dropped, which would turn the descriptors into another URL
+            if (null === $url || str_ends_with($url, ',')) {
                 continue;
             }
 

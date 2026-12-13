@@ -1663,6 +1663,53 @@ class JsonCrawlerTest extends TestCase
         $this->assertLessThanOrEqual(5 * \strlen($json), CountingStream::$bytesRead);
     }
 
+    #[TestWith(['{"data":"%s","id":42}', '$.id'])]
+    #[TestWith(['["%s",42]', '$[1]'])]
+    public function testSingleSelectorReadsTheStreamOnce(string $template, string $query)
+    {
+        CountingStream::$data = $json = \sprintf($template, str_repeat('x', 100000));
+        CountingStream::$bytesRead = 0;
+
+        stream_wrapper_register('jsonpath-counting', CountingStream::class);
+        try {
+            $result = (new JsonCrawler(fopen('jsonpath-counting://', 'r')))->find($query);
+        } finally {
+            stream_wrapper_unregister('jsonpath-counting');
+            CountingStream::$data = '';
+        }
+
+        $this->assertSame([42], $result);
+        $this->assertSame(\strlen($json), CountingStream::$bytesRead);
+    }
+
+    public function testLastSelectorOfAPathIsNotLookedUpInTheStream()
+    {
+        CountingStream::$data = $json = \sprintf('{"a":{"data":"%s","id":42}}', str_repeat('x', 100000));
+        CountingStream::$bytesRead = 0;
+
+        stream_wrapper_register('jsonpath-counting', CountingStream::class);
+        try {
+            $result = (new JsonCrawler(fopen('jsonpath-counting://', 'r')))->find('$.a.id');
+        } finally {
+            stream_wrapper_unregister('jsonpath-counting');
+            CountingStream::$data = '';
+        }
+
+        $this->assertSame([42], $result);
+        // one scan to locate "a" and one read of its value
+        $this->assertLessThan(3 * \strlen($json), CountingStream::$bytesRead);
+    }
+
+    public function testSingleSelectorStillValidatesTheWholeStream()
+    {
+        $stream = fopen('php://memory', 'w+');
+        fwrite($stream, '{"id":42,"bad":}');
+
+        $this->expectException(InvalidJsonStringInputException::class);
+
+        (new JsonCrawler($stream))->find('$.id');
+    }
+
     public function testStreamIsNotScannedOnceForEachSegmentOfTheQuery()
     {
         CountingStream::$data = $json = str_repeat('{"a":', 200).json_encode(array_fill(0, 1000, [])).str_repeat('}', 200);

@@ -49,7 +49,8 @@ final class JsonPathUtils
         $remainingTokens = $tokens;
         rewind($json);
 
-        foreach (\array_slice($tokens, 0, self::MAX_REDUCED_TOKENS) as $token) {
+        // the last token is left to the crawler, so looking it up in the stream would be wasted
+        foreach (\array_slice($tokens, 0, min(self::MAX_REDUCED_TOKENS, \count($tokens) - 1)) as $token) {
             $boundaries = [];
 
             if (TokenType::Name === $token->type) {
@@ -73,8 +74,8 @@ final class JsonPathUtils
                 break;
             }
 
-            if (!\array_key_exists($token->value, $boundaries) || \count($remainingTokens) <= 1) {
-                // the key given in the path is not found by the splitter or there is no remaining token to shift
+            if (!\array_key_exists($token->value, $boundaries)) {
+                // the key given in the path is not found by the splitter
                 break;
             }
 

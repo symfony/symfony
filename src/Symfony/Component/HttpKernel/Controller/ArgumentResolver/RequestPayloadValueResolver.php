@@ -45,6 +45,7 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
      */
     private const CONTEXT_DENORMALIZE = [
         'collect_denormalization_errors' => true,
+        '_max_collected_denormalization_errors' => 50,
     ];
 
     /**
@@ -52,6 +53,7 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
      */
     private const CONTEXT_DESERIALIZE = [
         'collect_denormalization_errors' => true,
+        '_max_collected_denormalization_errors' => 50,
     ];
 
     public function __construct(

@@ -16,6 +16,7 @@ use Http\Client\Exception\NetworkException;
 use Http\Client\Exception\RequestException;
 use Http\Promise\FulfilledPromise;
 use Http\Promise\Promise;
+use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Symfony\Component\HttpClient\Exception\TransportException;
@@ -23,6 +24,7 @@ use Symfony\Component\HttpClient\HttplugClient;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\NativeHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpClient\UriTemplateHttpClient;
 use Symfony\Contracts\HttpClient\Test\TestHttpServer;
 
 class HttplugClientTest extends TestCase
@@ -120,6 +122,21 @@ class HttplugClientTest extends TestCase
         $body = json_decode((string) $response->getBody(), true);
 
         $this->assertSame(['foo' => '0123456789', 'REQUEST_METHOD' => 'POST'], $body);
+    }
+
+    public function testUrisAreNotUriTemplates()
+    {
+        $urls = [];
+        $expander = static function (string $url) use (&$urls): string {
+            return $urls[] = $url;
+        };
+        $factory = new Psr17Factory();
+        $client = new HttplugClient(new UriTemplateHttpClient(new MockHttpClient(), $expander, ['secret' => 'secret-token']), $factory, $factory);
+
+        $client->sendRequest($factory->createRequest('GET', 'http://{secret}@example.com/'));
+        $client->sendAsyncRequest($factory->createRequest('GET', 'http://{secret}@example.com/'))->wait();
+
+        $this->assertSame(['http://%7Bsecret%7D@example.com/', 'http://%7Bsecret%7D@example.com/'], $urls);
     }
 
     public function testNetworkException()

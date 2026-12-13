@@ -174,6 +174,8 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
                 return;
             }
 
+            // Redirect targets are not URI templates
+            $url = strtr($url, ['{' => '%7B', '}' => '%7D']);
             $host = parse_url($url, \PHP_URL_HOST);
             $ip = self::dnsResolve($dnsCache, $host, $ipFlags, $options);
             self::ipCheck($ip, $subnets, $ipFlags, $host, $url);

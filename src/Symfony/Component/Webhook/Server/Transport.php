@@ -37,6 +37,7 @@ class Transport implements TransportInterface
         $this->body->configure($event, $subscriber->getSecret(), $options);
         $this->signer->configure($event, $subscriber->getSecret(), $options);
 
-        $this->client->request('POST', $subscriber->getUrl(), $options->toArray());
+        // Subscriber URLs are not URI templates
+        $this->client->request('POST', strtr($subscriber->getUrl(), ['{' => '%7B', '}' => '%7D']), $options->toArray());
     }
 }

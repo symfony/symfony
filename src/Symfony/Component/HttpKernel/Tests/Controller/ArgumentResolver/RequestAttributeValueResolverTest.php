@@ -105,6 +105,53 @@ class RequestAttributeValueResolverTest extends TestCase
         iterator_to_array($resolver->resolve($request, $metadata));
     }
 
+    #[DataProvider('provideLosslessInts')]
+    public function testLosslessIntIsAccepted(string|float $value, int $expected)
+    {
+        $resolver = new RequestAttributeValueResolver();
+        $request = new Request();
+        $request->attributes->set('id', $value);
+        $metadata = new ArgumentMetadata('id', 'int', false, false, null);
+
+        $this->assertSame([$expected], iterator_to_array($resolver->resolve($request, $metadata)));
+    }
+
+    public static function provideLosslessInts(): iterable
+    {
+        yield 'exact float string' => ['1.0', 1];
+        yield 'exact scientific notation' => ['1e3', 1000];
+        yield 'exact float' => [42.0, 42];
+        yield 'PHP_INT_MAX' => [(string) \PHP_INT_MAX, \PHP_INT_MAX];
+        yield 'PHP_INT_MIN' => [(string) \PHP_INT_MIN, \PHP_INT_MIN];
+    }
+
+    #[DataProvider('provideInvalidIntValues')]
+    public function testFractionalAndOutOfRangeIntBecomes404(string|float $value)
+    {
+        $resolver = new RequestAttributeValueResolver();
+        $request = new Request();
+        $request->attributes->set('id', $value);
+        $metadata = new ArgumentMetadata('id', 'int', false, false, null);
+
+        $this->expectException(NotFoundHttpException::class);
+        iterator_to_array($resolver->resolve($request, $metadata));
+    }
+
+    public static function provideInvalidIntValues(): iterable
+    {
+        $max = (string) \PHP_INT_MAX;
+
+        yield 'fractional float string' => ['1.5'];
+        yield 'negative fractional float string' => ['-1.5'];
+        yield 'fractional scientific notation' => ['1e-1'];
+        yield 'fractional float' => [1.5];
+        yield 'float overflow' => [1e20];
+        yield 'scientific notation overflow' => ['1e20'];
+        yield 'PHP_INT_MAX + 1' => [substr_replace($max, (string) ((int) substr($max, -1) + 1), -1)];
+        yield 'infinite float' => [\INF];
+        yield 'nan float' => [\NAN];
+    }
+
     #[DataProvider('provideFloats')]
     public function testFloatIsCoerced(string $value, float $expected)
     {

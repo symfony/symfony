@@ -95,7 +95,8 @@ final class GuzzleHttpHandler
         $symfonyOptions = $this->buildSymfonyOptions($request, $options);
 
         try {
-            $symfonyResponse = $this->client->request($request->getMethod(), (string) $request->getUri(), $symfonyOptions);
+            // PSR-7 URIs are not URI templates
+            $symfonyResponse = $this->client->request($request->getMethod(), strtr((string) $request->getUri(), ['{' => '%7B', '}' => '%7D']), $symfonyOptions);
         } catch (\Exception $e) {
             // Option validation errors surface here synchronously.
             $p = new Promise();

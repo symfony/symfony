@@ -1144,6 +1144,25 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->assertNotNull($this->response->headers->get('X-Content-Digest'));
     }
 
+    public function testQueryWithMorePairsThanMaxInputVarsIsNotStoredForAnotherQuery()
+    {
+        $this->setNextResponse(200, ['Cache-Control' => 'public, s-maxage=300'], '', function (Request $request, Response $response) {
+            $response->setContent('lang='.$request->query->get('lang'));
+        });
+
+        // PHP stops reading at max_input_vars pairs and counts the ones that declare no parameter
+        @$this->request('GET', '/?lang=xx'.str_repeat('&+', (int) \ini_get('max_input_vars') - 1).'&lang=fr');
+        $this->assertSame('lang=xx', $this->response->getContent());
+
+        $this->request('GET', '/?lang=fr');
+        $this->assertSame('lang=fr', $this->response->getContent());
+        $this->assertTraceContains('miss');
+
+        $this->request('GET', '/?lang=fr');
+        $this->assertSame('lang=fr', $this->response->getContent());
+        $this->assertTraceContains('fresh');
+    }
+
     public function testStoresMultipleResponsesWhenHeadersDiffer()
     {
         $count = 0;

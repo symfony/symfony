@@ -876,6 +876,33 @@ class RequestTest extends TestCase
         ];
     }
 
+    /**
+     * @dataProvider provideQueriesWithMorePairsThanMaxInputVars
+     */
+    public function testGetUriDescribesTheParametersPhpReads(string $pair, string $expectedQuery)
+    {
+        $query = 'lang=xx'.str_repeat('&'.$pair, (int) \ini_get('max_input_vars') - 1).'&lang=fr';
+
+        @parse_str($query, $parameters);
+        $request = new Request($parameters, [], [], [], [], ['HTTP_HOST' => 'localhost', 'QUERY_STRING' => $query]);
+
+        $this->assertSame($expectedQuery, http_build_query($parameters));
+        $this->assertSame($expectedQuery, @Request::normalizeQueryString($query));
+        $this->assertSame($expectedQuery, @$request->getQueryString());
+        $this->assertSame('http://localhost/?'.$expectedQuery, @$request->getUri());
+    }
+
+    public static function provideQueriesWithMorePairsThanMaxInputVars()
+    {
+        return [
+            'space' => ['+', 'lang=xx'],
+            'encoded space' => ['%20', 'lang=xx'],
+            'name after a NUL byte' => ['%00x', 'lang=xx'],
+            'spaces with a value' => ['+=x', 'lang=xx'],
+            'parameter' => ['x=1', 'lang=xx&x=1'],
+        ];
+    }
+
     public function testGetQueryStringReturnsNull()
     {
         $request = new Request();

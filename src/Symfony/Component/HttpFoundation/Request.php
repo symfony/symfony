@@ -2087,8 +2087,8 @@ class Request
      */
     private function getTrustedValues(int $type, ?string $ip = null): array
     {
-        $cacheKey = $type."\0".((self::$trustedHeaderSet & $type) ? $this->headers->get(self::TRUSTED_HEADERS[$type]) : '');
-        $cacheKey .= "\0".$ip."\0".$this->headers->get(self::TRUSTED_HEADERS[self::HEADER_FORWARDED]);
+        $cacheKey = $type."\0".((self::$trustedHeaderSet & $type) ? implode(',', $this->headers->all(self::TRUSTED_HEADERS[$type])) : '');
+        $cacheKey .= "\0".$ip."\0".implode(',', $this->headers->all(self::TRUSTED_HEADERS[self::HEADER_FORWARDED]));
 
         if (isset($this->trustedValuesCache[$cacheKey])) {
             return $this->trustedValuesCache[$cacheKey];
@@ -2099,13 +2099,14 @@ class Request
         $trustedHeaderSet = $this->getSubRequestTrustedHeaderSet() ?? self::$trustedHeaderSet;
 
         if (($trustedHeaderSet & $type) && $this->headers->has(self::TRUSTED_HEADERS[$type])) {
-            foreach (explode(',', $this->headers->get(self::TRUSTED_HEADERS[$type])) as $v) {
+            // the lines of a header make one comma-separated list, in which proxies append their values
+            foreach (explode(',', implode(',', $this->headers->all(self::TRUSTED_HEADERS[$type]))) as $v) {
                 $clientValues[] = (self::HEADER_X_FORWARDED_PORT === $type ? '0.0.0.0:' : '').trim($v);
             }
         }
 
         if (($trustedHeaderSet & self::HEADER_FORWARDED) && (isset(self::FORWARDED_PARAMS[$type])) && $this->headers->has(self::TRUSTED_HEADERS[self::HEADER_FORWARDED])) {
-            $forwarded = $this->headers->get(self::TRUSTED_HEADERS[self::HEADER_FORWARDED]);
+            $forwarded = implode(',', $this->headers->all(self::TRUSTED_HEADERS[self::HEADER_FORWARDED]));
             $parts = HeaderUtils::split($forwarded, ',;=');
             $param = self::FORWARDED_PARAMS[$type];
             foreach ($parts as $subParts) {

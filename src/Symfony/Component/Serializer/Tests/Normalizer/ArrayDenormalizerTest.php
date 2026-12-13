@@ -12,7 +12,10 @@
 namespace Symfony\Component\Serializer\Tests\Normalizer;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
 use Symfony\Component\Serializer\Normalizer\ArrayDenormalizer;
+use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
+use Symfony\Component\Serializer\Serializer;
 use Symfony\Component\Serializer\Tests\Fixtures\UpcomingDenormalizerInterface as DenormalizerInterface;
 
 class ArrayDenormalizerTest extends TestCase
@@ -179,6 +182,26 @@ class ArrayDenormalizerTest extends TestCase
         $this->assertTrue(
             $denormalizer->supportsDenormalization([], __NAMESPACE__.'\ArrayDummy[]')
         );
+    }
+
+    public function testDenormalizeStopsOnceEnoughErrorsAreCollected()
+    {
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer()]);
+
+        try {
+            $serializer->denormalize(array_fill(0, 10, array_fill(0, 10, [])), ArrayDummy::class.'[][]', null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+                '_max_collected_denormalization_errors' => 7,
+            ]);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', PartialDenormalizationException::class));
+        } catch (PartialDenormalizationException $e) {
+            $this->assertSame(
+                ['[0][0].foo', '[0][0].bar', '[0][1].foo', '[0][1].bar', '[0][2].foo', '[0][2].bar', '[0][3].foo'],
+                array_map(static fn ($error) => $error->getPath(), $e->getErrors())
+            );
+            $this->assertCount(1, $e->getData());
+            $this->assertCount(4, $e->getData()[0]);
+        }
     }
 }
 

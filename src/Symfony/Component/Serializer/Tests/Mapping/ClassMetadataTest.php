@@ -61,6 +61,30 @@ class ClassMetadataTest extends TestCase
         $this->assertEquals(['a1' => $ac1], $classMetadata1->getAttributesMetadata());
     }
 
+    public function testMergeLeavesTheMergedMetadataUntouched()
+    {
+        $parentAttribute = new AttributeMetadata('a1');
+        $parentAttribute->addGroup('a');
+        $parent = new ClassMetadata('parent');
+        $parent->addAttributeMetadata($parentAttribute);
+
+        $interfaceAttribute = new AttributeMetadata('a1');
+        $interfaceAttribute->addGroup('b');
+        $interface = new ClassMetadata('interface');
+        $interface->addAttributeMetadata($interfaceAttribute);
+
+        $child = new ClassMetadata('child');
+        $child->merge($parent);
+        $child->merge($interface);
+
+        $sibling = new ClassMetadata('sibling');
+        $sibling->merge($parent);
+
+        $this->assertSame(['a', 'b'], $child->getAttributesMetadata()['a1']->getGroups());
+        $this->assertSame(['a'], $parentAttribute->getGroups());
+        $this->assertSame(['a'], $sibling->getAttributesMetadata()['a1']->getGroups());
+    }
+
     public function testSerialize()
     {
         $classMetadata = new ClassMetadata('a');

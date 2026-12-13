@@ -27,7 +27,7 @@
         "symfony/http-kernel": "^6.2",
         "symfony/http-foundation": "^6.4.50|^7.4.23",
         "symfony/password-hasher": "^5.4|^6.0|^7.0",
-        "symfony/security-core": "^6.4.51|^7.4.22",
+        "symfony/security-core": "^6.4.53|^7.4.27",
         "symfony/security-csrf": "^5.4|^6.0|^7.0",
         "symfony/security-http": "^6.4.53|^7.4.26",
         "symfony/service-contracts": "^2.5|^3"

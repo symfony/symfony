@@ -14,7 +14,9 @@ namespace Symfony\Component\Security\Core\Tests\Authentication;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Security\Core\Authentication\AuthenticationTrustResolver;
 use Symfony\Component\Security\Core\Authentication\Token\RememberMeToken;
+use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
+use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\User\InMemoryUser;
 use Symfony\Component\Security\Core\User\UserInterface;
 
@@ -38,6 +40,22 @@ class AuthenticationTrustResolverTest extends TestCase
         $this->assertFalse($resolver->isFullFledged($this->getRememberMeToken()));
         $this->assertFalse($resolver->isFullFledged(new RealCustomRememberMeToken()));
         $this->assertTrue($resolver->isFullFledged(new FakeCustomToken()));
+    }
+
+    public function testImpersonationKeepsTheTrustOfTheImpersonator()
+    {
+        $resolver = new AuthenticationTrustResolver();
+        $user = new InMemoryUser('bob', '', ['ROLE_USER']);
+
+        $token = new SwitchUserToken($user, 'main', ['ROLE_USER'], $this->getRememberMeToken());
+        $this->assertTrue($resolver->isAuthenticated($token));
+        $this->assertTrue($resolver->isRememberMe($token));
+        $this->assertFalse($resolver->isFullFledged($token));
+
+        $token = new SwitchUserToken($user, 'main', ['ROLE_USER'], new UsernamePasswordToken(new InMemoryUser('wouter', '', ['ROLE_USER']), 'main', ['ROLE_USER']));
+        $this->assertTrue($resolver->isAuthenticated($token));
+        $this->assertFalse($resolver->isRememberMe($token));
+        $this->assertTrue($resolver->isFullFledged($token));
     }
 
     public function testIsAuthenticated()

@@ -149,4 +149,16 @@ class PredisAdapterTest extends AbstractRedisAdapterTestCase
 
         $this->assertFalse($cache->hasItem('foo'));
     }
+
+    public function testCreateSslSentinelConnection()
+    {
+        $redis = RedisAdapter::createConnection('rediss:?host[localhost:26379]&redis_sentinel=mymaster&ssl[verify_peer]=0', ['class' => \Predis\Client::class, 'timeout' => 3]);
+        $this->assertInstanceOf(\Predis\Client::class, $redis);
+
+        // Predis builds the connections to the master and the replicas returned by the sentinels with this factory
+        $master = $redis->getOptions()->connections->create(['host' => 'master', 'port' => 6380]);
+
+        $this->assertSame('tls', $master->getParameters()->scheme);
+        $this->assertSame(['verify_peer' => false], $master->getParameters()->ssl);
+    }
 }

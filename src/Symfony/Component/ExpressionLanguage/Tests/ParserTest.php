@@ -417,6 +417,27 @@ class ParserTest extends TestCase
         yield 'properties in nested parentheses' => [str_repeat('(', 20).'a'.str_repeat(str_repeat('.b', 20).')', 20)];
     }
 
+    /**
+     * @requires PHP 8.1
+     */
+    public function testTooDeepTreeIsRejectedWhileItIsBuilt()
+    {
+        $expression = 'a';
+        for ($level = 200; $level >= 1; --$level) {
+            $expression = '('.$expression.')'.str_repeat('+a', 255 - $level);
+        }
+
+        // Destroying a tree of 30000 levels overflows the stack of a fiber, which is 2M by default
+        $fiber = new \Fiber(static function () use ($expression) {
+            (new Parser([]))->lint((new Lexer())->tokenize($expression), null);
+        });
+
+        $this->expectException(SyntaxError::class);
+        $this->expectExceptionMessage('Expression is nested too deeply, the maximum nesting level is 256');
+
+        $fiber->start();
+    }
+
     public function testDeepButReasonableExpressionIsAccepted()
     {
         (new Parser([]))->lint((new Lexer())->tokenize(str_repeat('(', 100).'a'.str_repeat(' + 1)', 100)), ['a']);

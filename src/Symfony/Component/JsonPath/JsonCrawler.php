@@ -967,7 +967,7 @@ final class JsonCrawler implements JsonCrawlerInterface
         }
 
         foreach ($value as $item) {
-            if ($this->isArrayOrObject($item)) {
+            if (\is_array($item) || $item instanceof \stdClass) {
                 $this->evaluateRecursive($item, $result, $name, $cost);
             }
         }

@@ -294,6 +294,14 @@ class JsonCrawlerTest extends TestCase
         $crawler->find($query);
     }
 
+    public function testRecursiveDescentTraversesListsAndObjectsButSkipsScalars()
+    {
+        $crawler = new JsonCrawler('[null, 1, false, "text", [{"id":1}], {"children":{"id":2}}]');
+
+        $this->assertSame([1, 2], $crawler->find('$..id'));
+        $this->assertSame([1, 2], $crawler->find('$..["id"]'));
+    }
+
     public function testRecursiveWildcard()
     {
         $result = self::getBookstoreCrawler()->find('$..*');

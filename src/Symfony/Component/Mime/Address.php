@@ -100,6 +100,11 @@ final class Address
             return new self($address);
         }
 
+        // a quoted display name, as written by toString(), is unquoted and its \" and \\ escapes are removed
+        if (preg_match('~^\s*+"(?<displayName>(?:[^"\\\\]++|\\\\.)*+)"\s*+<(?<addrSpec>.*)>~', $address, $matches)) {
+            return new self($matches['addrSpec'], preg_replace('/\\\\(["\\\\])/', '$1', $matches['displayName']));
+        }
+
         if (!preg_match(self::FROM_STRING_PATTERN, $address, $matches)) {
             throw new InvalidArgumentException(\sprintf('Could not parse "%s" to a "%s" instance.', $address, self::class));
         }

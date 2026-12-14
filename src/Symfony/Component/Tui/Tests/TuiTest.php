@@ -207,6 +207,26 @@ class TuiTest extends TestCase
         $this->assertGreaterThan(0.0, $deltas[1]);
     }
 
+    public function testScheduledCallbacksRunAgainWhenAStoppedTuiStartsAgain()
+    {
+        $tui = new Tui(null, new VirtualTerminal(40, 10));
+        $calls = 0;
+        $tui->scheduleInterval(static function () use (&$calls): void {
+            ++$calls;
+        }, 0.001);
+        $tui->start();
+        $tui->stop();
+
+        usleep(2_000);
+        $tui->tick();
+        $this->assertSame(0, $calls);
+
+        $tui->start();
+        usleep(2_000);
+        $tui->tick();
+        $this->assertSame(1, $calls);
+    }
+
     public function testRenderAllLinesRespectWidth()
     {
         $renderer = new Renderer(new StyleSheet([':root' => new Style(gap: 1)]));

@@ -269,7 +269,9 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
         $revisionBeforeTick = $this->root->getRenderRevision();
 
         try {
-            $this->tickScheduler->runDue();
+            if (!$this->stopped) {
+                $this->tickScheduler->runDue();
+            }
             $this->processRender();
             $this->lastTickBusyHint = $this->invokeTickCallback($deltaTime);
 
@@ -289,7 +291,6 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
     {
         $this->running = false;
         $this->adaptativeTicker->stop();
-        $this->tickScheduler->clear();
         $this->lastTickAt = null;
         $this->lastTickBusyHint = null;
         $this->resumeRunSuspension();

@@ -1,0 +1,9 @@
+---------------------------------------------------------------------------
+
+by andreyserdjuk at 2026-10-31T13:21:18Z
+
+The failures look unrelated to this PR: `src/Symfony/Component/Messenger` passes in every job.
+
+- Cache: `RedisProxiesTest::testRelayProxy` and `testRelayClusterProxy` fail on PHP 8.4 and 8.5. The generated proxies expect a `reconnect()` method that the installed Relay extension now has.
+- PropertyAccess: two `PropertyAccessorTest` tests about uninitialized properties of anonymous classes fail on PHP 8.6 and 8.7 only.
+- Security/Http: `OAuth2TokenHandlerTest::testDoesNotCacheAResponseBeyondItsExpiration` and `testCachesTheMetadataKeysUntilTheirExpiresOnTheClock` fail with low deps; they fail on 8.2 as well (run 41089858067).

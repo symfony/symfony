@@ -99,7 +99,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
         $mappedTarget = $mappingToObject ? $target : $targetRefl->newInstanceWithoutConstructor();
 
-        if (!$metadata && $targetMetadata = $this->metadataFactory->create($mappedTarget)) {
+        if (!$metadata && $targetMetadata = $this->filterMetadataBySource($this->metadataFactory->create($mappedTarget), $source)) {
             $metadata = $targetMetadata;
             $map = $this->getMapTarget($metadata, null, $source, null, false);
         }
@@ -165,6 +165,9 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
             $propertyName = $property->getName();
             $mappings = $this->metadataFactory->create($readMetadataFrom, $propertyName);
+            if ($readMetadataFromTarget) {
+                $mappings = array_filter($mappings, static fn (Mapping $m): bool => null !== $m->source || ($m->target ?? $propertyName) === $propertyName);
+            }
             foreach ($mappings as $mapping) {
                 // when metadata is read from the source, $mapping->source describes the
                 // reverse mapping and must not be resolved against $source
@@ -487,6 +490,22 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         $targetClass = \is_object($target) ? $target::class : $target;
 
         return array_filter($metadata, static fn (Mapping $m): bool => null === $m->target || is_a($targetClass, $m->target, true) || is_a($m->target, $targetClass, true));
+    }
+
+    /**
+     * Narrows the class-level mappings of a target to the ones describing a mapping from the given source.
+     *
+     * A mapping declaring a source class applies when the given source is an instance of it.
+     * A mapping declaring only a target describes the mapping from the target class to that target, so it doesn't apply.
+     * A mapping declaring neither applies to any source.
+     *
+     * @param Mapping[] $metadata
+     *
+     * @return Mapping[]
+     */
+    private function filterMetadataBySource(array $metadata, object $source): array
+    {
+        return array_filter($metadata, static fn (Mapping $m): bool => null !== $m->source ? is_a($source, $m->source) : null === $m->target);
     }
 
     /**

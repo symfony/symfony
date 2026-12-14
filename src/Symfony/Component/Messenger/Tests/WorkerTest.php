@@ -88,6 +88,7 @@ use Symfony\Component\Messenger\Tests\Fixtures\ResettableDummyReceiver;
 use Symfony\Component\Messenger\Tests\Fixtures\ThirdMessage;
 use Symfony\Component\Messenger\TraceableMessageBus;
 use Symfony\Component\Messenger\Transport\CloseableTransportInterface;
+use Symfony\Component\Messenger\Transport\Receiver\ConnectionKeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
@@ -3529,6 +3530,46 @@ class WorkerTest extends TestCase
         $worker->keepalive(2);
 
         $this->assertSame([[$first, $second], [$second]], $keepalives);
+        $this->assertSame([], $receiver->keepaliveEnvelopes);
+        $this->assertSame(2, $receiver->getAcknowledgeCount());
+    }
+
+    public function testConnectionKeepaliveReceiverIsReadOnlyWhenTheWorkerIsReadyForTheNextMessage()
+    {
+        $first = new Envelope(new DummyMessage('Hey'));
+        $second = new Envelope(new DummyMessage('Bob'));
+        $fetched = [];
+        $batch = (static function () use ($first, $second, &$fetched) {
+            foreach ([$first, $second] as $envelope) {
+                $fetched[] = $envelope;
+                yield $envelope;
+            }
+        })();
+        $receiver = new class([$batch]) extends DummyKeepaliveReceiver implements ConnectionKeepaliveReceiverInterface {
+        };
+
+        $keepalives = [];
+        $worker = null;
+        $handler = static function () use ($receiver, &$fetched, &$keepalives, &$worker) {
+            $worker->keepalive(2);
+            $keepalives[] = [$fetched, $receiver->keepaliveEnvelopes];
+            $receiver->keepaliveEnvelopes = [];
+        };
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
+            DummyMessage::class => [new HandlerDescriptor($handler)],
+        ]))]);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(WorkerRunningEvent::class, static function (WorkerRunningEvent $event) {
+            if ($event->isWorkerIdle()) {
+                $event->getWorker()->stop();
+            }
+        });
+
+        $worker = new Worker([$receiver], $bus, $dispatcher, null, null, new MockClock());
+        $worker->run(['fetch_size' => 2]);
+        $worker->keepalive(2);
+
+        $this->assertSame([[[$first], [$first]], [[$first, $second], [$second]]], $keepalives);
         $this->assertSame([], $receiver->keepaliveEnvelopes);
         $this->assertSame(2, $receiver->getAcknowledgeCount());
     }

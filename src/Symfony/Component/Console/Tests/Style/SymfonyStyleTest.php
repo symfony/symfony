@@ -18,6 +18,7 @@ use Symfony\Component\Console\Exception\RuntimeException;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Helper\Helper;
 use Symfony\Component\Console\Helper\TreeHelper;
+use Symfony\Component\Console\Helper\TreeNode;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Input\Input;
 use Symfony\Component\Console\Input\InputInterface;
@@ -238,14 +239,13 @@ class SymfonyStyleTest extends TestCase
         $this->assertInstanceOf(TreeHelper::class, $tree);
     }
 
-    public function testTree()
+    public function testTreeWithExistingNode()
     {
         $input = $this->createStub(InputInterface::class);
         $output = new BufferedOutput();
         $style = new SymfonyStyle($input, $output);
 
-        $tree = $style->createTree(['A', 'B' => ['B1' => ['B11', 'B12'], 'B2'], 'C'], 'root');
-        $tree->render();
+        $style->tree(['A', 'B' => [new TreeNode('B1', ['B11', 'B12']), 'B2'], 'C'], 'root');
 
         $this->assertSame(<<<TREE
             root

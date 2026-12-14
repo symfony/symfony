@@ -251,6 +251,12 @@ final class KeyParser
         '|', '~', '{', '}', ':', '<', '>', '?',
     ];
 
+    // The symbols that Shift types on a US layout
+    private const SHIFTED_SYMBOL_KEYS = [
+        '~', '!', '@', '#', '$', '%', '^', '&', '*', '(', ')', '_', '+',
+        '|', '{', '}', ':', '<', '>', '?',
+    ];
+
     private bool $kittyProtocolActive = false;
 
     public function setKittyProtocolActive(bool $active): void
@@ -378,6 +384,10 @@ final class KeyParser
             || (str_starts_with($data, "\x1b[") && (str_ends_with($data, 'u') || str_contains($data, ':') || str_contains($data, ';')))
         ) {
             $kitty = $this->parseKittySequence($data);
+            if (isset($kitty['shifted_symbol'])) {
+                $kitty['codepoint'] = $kitty['shifted_symbol'];
+                $kitty['modifier'] &= ~self::MOD_SHIFT;
+            }
             if (null !== $kitty && null !== $keyName = $this->keyNameFromCodepoint($kitty['codepoint'])) {
                 if (null === $mods = $this->modsFromFlags($kitty['modifier'])) {
                     return null;
@@ -473,27 +483,31 @@ final class KeyParser
     }
 
     /**
-     * @return array{codepoint: int, modifier: int, event_type: int}|null
+     * @return array{codepoint: int, modifier: int, event_type: int, shifted_symbol?: int|null}|null
      */
     private function parseKittySequence(string $data): ?array
     {
         if (preg_match(self::MODIFY_OTHER_KEYS_PATTERN, $data, $match)) {
             $modifier = (int) $match[1] - 1;
+            $codepoint = (int) $match[2];
 
             return [
-                'codepoint' => $this->unshiftLetter((int) $match[2], $modifier),
+                'codepoint' => $this->unshiftLetter($codepoint, $modifier),
                 'modifier' => $modifier,
                 'event_type' => self::EVENT_PRESS,
+                // Some terminals report the unshifted key instead, so only symbols known to need Shift are taken for the typed one
+                'shifted_symbol' => ($modifier & self::MOD_SHIFT) && $codepoint < 128 && \in_array(\chr($codepoint), self::SHIFTED_SYMBOL_KEYS, true) ? $codepoint : null,
             ];
         }
 
         // Format: ESC [ codepoint[:shifted_key[:base_layout_key]] [;modifiers[:event_type]] u
-        // Keys are resolved from the codepoint (logical key), so that Ctrl+W means Ctrl+W on every Latin layout.
+        // Keys are resolved from the codepoint (logical key) and the symbol it types with Shift, so that Ctrl+W means Ctrl+W on every Latin layout.
         // Only a letter or a digit of another script, which no key id can name, is resolved from the base_layout_key (US QWERTY physical position).
         if (preg_match('/^\x1b\[(\d+)(?::(\d*))?(?::(\d+))?(?:;(\d+))?(?::(\d+))?u$/', $data, $match)) {
             $codepoint = self::KEYPAD_CODEPOINTS[(int) $match[1]] ?? (int) $match[1];
             $modifierValue = isset($match[4]) && '' !== $match[4] ? (int) $match[4] : 1;
             $eventType = $this->parseEventType($match[5] ?? null);
+            $shiftedKey = (int) ($match[2] ?? 0);
 
             // Without another modifier than Shift, the key types its own letter
             if ((($modifierValue - 1) & ~self::LOCK_MASK & ~self::MOD_SHIFT) && null !== $this->keyNameFromChar($baseLayoutKey = (int) ($match[3] ?? 0)) && $this->isNonLatinLetterOrDigit($codepoint)) {
@@ -504,6 +518,8 @@ final class KeyParser
                 'codepoint' => $this->unshiftLetter($codepoint, $modifierValue - 1),
                 'modifier' => $modifierValue - 1,
                 'event_type' => $eventType,
+                // Letters are named with Shift, as "shift+a"
+                'shifted_symbol' => (($modifierValue - 1) & self::MOD_SHIFT) && ($shiftedKey < 97 || $shiftedKey > 122) && null !== $this->keyNameFromChar($shiftedKey) ? $shiftedKey : null,
             ];
         }
 
@@ -1016,11 +1032,14 @@ final class KeyParser
         $actualMod = $parsed['modifier'] & ~self::LOCK_MASK;
         $expectedMod = $expectedModifier & ~self::LOCK_MASK;
 
-        if ($actualMod !== $expectedMod) {
-            return false;
+        if ($actualMod === $expectedMod && $parsed['codepoint'] === $expectedCodepoint) {
+            return true;
         }
 
-        return $parsed['codepoint'] === $expectedCodepoint;
+        // Shift is part of typing the symbol, so "ctrl++" is Ctrl+Shift+= on a US layout
+        return isset($parsed['shifted_symbol'])
+            && $parsed['shifted_symbol'] === $expectedCodepoint
+            && ($actualMod & ~self::MOD_SHIFT) === $expectedMod;
     }
 
     private function rawCtrlChar(string $key): ?string

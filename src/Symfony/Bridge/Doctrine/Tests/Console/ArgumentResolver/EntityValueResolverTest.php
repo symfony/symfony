@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Doctrine\ArgumentResolver\Console\EntityValueResolver;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
+use Symfony\Bridge\Doctrine\Attribute\MapEntityContext;
 use Symfony\Component\Console\ArgumentResolver\Exception\NearMissValueResolverException;
 use Symfony\Component\Console\ArgumentResolver\ValueResolver\ValueResolverInterface;
 use Symfony\Component\Console\Attribute\Argument;
@@ -426,6 +427,31 @@ class EntityValueResolverTest extends TestCase
         $member = $this->createMember('entity', \stdClass::class);
 
         $this->assertSame([$object], iterator_to_array($resolver->resolve('entity', $input, $member)));
+    }
+
+    public function testResolveWithClosureThrowsWhenReadingTheCurrentUser()
+    {
+        $manager = $this->createMock(ObjectManager::class);
+        $registry = $this->createRegistry($manager);
+        $resolver = new EntityValueResolver($registry, null, new MapEntity(expr: static fn (InputInterface $input, ObjectRepository $repository, MapEntityContext $context) => $repository->findOneBy(['owner' => $context->getUser()])));
+
+        $input = new ArrayInput(['entity' => 1], new InputDefinition([
+            new InputArgument('entity'),
+        ]));
+
+        $repository = $this->createMock(ObjectRepository::class);
+        $repository->expects($this->never())->method('findOneBy');
+
+        $manager->expects($this->once())
+            ->method('getRepository')
+            ->with(\stdClass::class)
+            ->willReturn($repository);
+
+        $member = $this->createMember('entity', \stdClass::class);
+
+        $this->expectException(\LogicException::class);
+
+        iterator_to_array($resolver->resolve('entity', $input, $member));
     }
 
     public function testResolveWithClosureFailureThrowsException()

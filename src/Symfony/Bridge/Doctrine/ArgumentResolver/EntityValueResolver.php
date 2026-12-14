@@ -14,12 +14,14 @@ namespace Symfony\Bridge\Doctrine\ArgumentResolver;
 use Doctrine\Persistence\ManagerRegistry;
 use Doctrine\Persistence\ObjectManager;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
+use Symfony\Bridge\Doctrine\Attribute\MapEntityContext;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Controller\ValueResolverInterface;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 use Symfony\Component\HttpKernel\Exception\NearMissValueResolverException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
 /**
  * Yields the entity matching the criteria provided in the route.
@@ -37,6 +39,7 @@ final class EntityValueResolver implements ValueResolverInterface
         private MapEntity $defaults = new MapEntity(),
         /** @var array<class-string, class-string> */
         private readonly array $typeAliases = [],
+        private readonly ?TokenStorageInterface $tokenStorage = null,
     ) {
     }
 
@@ -70,7 +73,7 @@ final class EntityValueResolver implements ValueResolverInterface
 
         $message = '';
         if ($options->expr instanceof \Closure) {
-            if (null === $object = $this->findViaClosure($manager, $options, $request)) {
+            if (null === $object = $this->findViaClosure($manager, $options, $request, new MapEntityContext($this->tokenStorage))) {
                 $message = ' The closure returned null.';
             }
         } elseif (null !== $options->expr) {

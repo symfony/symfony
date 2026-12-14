@@ -1,0 +1,31 @@
+---------------------------------------------------------------------------
+
+by prateekbhujel at 2026-12-12T07:29:44Z
+
+Thanks for the quick merges on the other four (and the `#69284` follow-up) @nicolas-grekas!
+
+Rebased this onto `7.4` in 473ba139718 and addressed everything from the review:
+- Moved the shared check into `@internal` `Argument::toInt()` and `Argument::resolveBackedEnum()`, used by `Argument`, `Option`, and `Ask`.
+- Switched to `< \PHP_INT_MAX` + `floor()` so `9223372036854775807.0` never reaches the `(int)` cast on PHP 8.5.
+- Kept the original `$value` untouched when formatting error messages so `1e1` reports `"1e1"` instead of `"10"`.
+- Dropped named arguments in the new tests and added coverage for `1e1` and `PHP_INT_MAX . '.0'`.
+
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-12T12:27:17Z
+
+Thanks for the fix. I tested it locally.
+
+**Environment:** macOS, PHP 8.6.0, PHPUnit 13.5.2 (standalone). Base `7.4` at `8bce7ccefa`, PR head `1d5e565`. `7.4` is the right branch: `#[Argument]` and `#[Option]` use the same `is_numeric()` check there.
+
+**What I ran**
+- Console component suite on the PR head: 1804 tests, 1 error, 24 skipped. The error is `DumperNativeFallbackTest` (`Symfony\Bridge\PhpUnit\ClassExistsMock` not found). It comes from my standalone PHPUnit setup, not from the PR.
+- `Tests/Command/InvokableCommandTest.php` on the PR head: 115 tests pass.
+- Same file with only `Attribute/*.php` reverted to `7.4`: 29 failures and 17 deprecations. The new tests fail without the fix.
+- `Argument::toInt()` with about 25 edge strings.
+  - Accepted: `"1"`, `"1.0"`, `"1e3"`, `" 1"`, `"1 "`, `"1\n"`, `"1."`, `"-0"`, `"+1.0"`, `"10e-1"`, `"1.0e18"`, `"-9223372036854775808"`, `"-9.2233720368547758E+18"`.
+  - Rejected (`null`): `".5"`, `"1e400"`, `"0x1A"`, `"1_000"`, `"-9223372036854775809"`, `"9.2233720368547758E+18"`, `"0.30000000000000004e1"`.
+
+All results match the rule in the description. I found no problem.
+
+Status: Reviewed

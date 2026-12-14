@@ -29,139 +29,104 @@ use Symfony\Component\Tui\Ansi\TextWrapper;
 final class EditorViewport
 {
     private int $scrollOffset = 0;
-    private ?int $pageSize = null;
+
+    /** Number of rows hidden at the top of the line at the scroll offset */
+    private int $scrollRow = 0;
 
     public function getScrollOffset(): int
     {
         return $this->scrollOffset;
     }
 
-    /**
-     * Number of rows to move by to show the next page, null before the first call to computeViewport().
-     */
-    public function getPageSize(): ?int
-    {
-        return $this->pageSize;
-    }
-
     public function reset(): void
     {
         $this->scrollOffset = 0;
+        $this->scrollRow = 0;
     }
 
     /**
-     * Adjust scroll offset so the cursor is visible, and return viewport parameters.
+     * Scroll by as few rows as needed to show the cursor, and return viewport parameters.
+     *
+     * A line that wraps can be shown in part: it is then counted as a visible line, and also as a line above or below.
      *
      * @param string[] $lines              Document lines
      * @param int      $cursorLine         Current cursor line
+     * @param int      $cursorCol          Current cursor column
      * @param int      $maxDisplayRows     Maximum display rows available
      * @param int      $columns            Terminal columns
      * @param bool     $verticallyExpanded Whether to fill all available rows
      * @param int      $minVisibleLines    Minimum visible lines
      *
-     * @return array{scroll_offset: int, visible_line_count: int, lines_above: int, lines_below: int}
+     * @return array{scroll_offset: int, scroll_row: int, visible_line_count: int, lines_above: int, lines_below: int}
      */
-    public function computeViewport(array $lines, int $cursorLine, int $maxDisplayRows, int $columns, bool $verticallyExpanded, int $minVisibleLines): array
+    public function computeViewport(array $lines, int $cursorLine, int $cursorCol, int $maxDisplayRows, int $columns, bool $verticallyExpanded, int $minVisibleLines): array
     {
         $totalLines = \count($lines);
+        $cursorChunks = TextWrapper::wrapLineIntoChunks($lines[$cursorLine], $columns);
 
-        $previousOffset = $this->scrollOffset;
+        // Wrapping a long line takes time: do it once per line
+        $rowCounts = [$cursorLine => \count($cursorChunks)];
+        $countRows = static function (int $line) use ($lines, $columns, &$rowCounts): int {
+            return $rowCounts[$line] ??= \count(TextWrapper::wrapLineIntoChunks($lines[$line], $columns));
+        };
 
-        // Calculate how many logical lines fit from the current scroll offset
-        $logicalLinesFitting = self::logicalLinesFitting($lines, $this->scrollOffset, $maxDisplayRows, $columns);
+        // The text or the width can have changed since the last call
+        $this->scrollOffset = max(0, min($this->scrollOffset, $totalLines - 1));
+        $this->scrollRow = min($this->scrollRow, $countRows($this->scrollOffset) - 1);
 
-        // Adjust scroll offset to keep cursor visible
-        if ($cursorLine < $this->scrollOffset) {
-            $this->scrollOffset = $cursorLine;
-        } elseif ($cursorLine >= $this->scrollOffset + $logicalLinesFitting) {
-            $this->scrollOffset = self::scrollOffsetForCursorLine($lines, $cursorLine, $maxDisplayRows, $columns);
+        $cursorRow = 0;
+        foreach ($cursorChunks as $row => $chunk) {
+            if ($cursorCol >= $chunk['start_index']) {
+                $cursorRow = $row;
+            }
         }
 
-        // Clamp scroll offset to valid range
-        $this->scrollOffset = max(0, min($this->scrollOffset, max(0, $totalLines - 1)));
+        // The first row can't be below the cursor, nor so far above that the cursor is past the last row
+        $highest = self::moveUp($cursorLine, $cursorRow, $maxDisplayRows - 1, $countRows);
+        [$this->scrollOffset, $this->scrollRow] = min([$cursorLine, $cursorRow], max($highest, [$this->scrollOffset, $this->scrollRow]));
 
-        // Recalculate after potential scroll offset change
-        if ($this->scrollOffset !== $previousOffset) {
-            $logicalLinesFitting = self::logicalLinesFitting($lines, $this->scrollOffset, $maxDisplayRows, $columns);
+        // Don't leave rows empty below the text while others are hidden above, e.g. after a deletion
+        $lastRow = $countRows($totalLines - 1) - 1;
+        $lowest = self::moveUp($totalLines - 1, $lastRow, $maxDisplayRows - 1, $countRows);
+        [$this->scrollOffset, $this->scrollRow] = min($lowest, [$this->scrollOffset, $this->scrollRow]);
+
+        $displayRows = -$this->scrollRow;
+        $visibleLineCount = 0;
+        for ($i = $this->scrollOffset; $i < $totalLines && $displayRows < $maxDisplayRows; ++$i) {
+            $displayRows += $countRows($i);
+            ++$visibleLineCount;
         }
+        $linesBelow = $totalLines - $this->scrollOffset - $visibleLineCount + ($displayRows > $maxDisplayRows ? 1 : 0);
 
         // Once the content is shown down to its end, empty rows make up the minimum lines, as far as there is room
-        $visibleLineCount = $logicalLinesFitting;
-        if (!$verticallyExpanded && $this->scrollOffset + $logicalLinesFitting >= $totalLines) {
-            $visibleLineCount += max(0, min($minVisibleLines, $maxDisplayRows) - self::displayRows($lines, $this->scrollOffset, $columns));
-        }
-
-        // A line that wraps is only shown when all its rows fit, so fewer rows than available can be shown: a page must not skip the hidden ones
-        $this->pageSize = $maxDisplayRows;
-        if (0 < $linesBelow = max(0, $totalLines - $this->scrollOffset - $visibleLineCount)) {
-            $this->pageSize = min($maxDisplayRows, self::displayRows(\array_slice($lines, $this->scrollOffset, $logicalLinesFitting), 0, $columns));
+        if (!$verticallyExpanded && !$linesBelow) {
+            $visibleLineCount += max(0, min($minVisibleLines, $maxDisplayRows) - $displayRows);
         }
 
         return [
             'scroll_offset' => $this->scrollOffset,
+            'scroll_row' => $this->scrollRow,
             'visible_line_count' => $visibleLineCount,
-            'lines_above' => $this->scrollOffset,
+            'lines_above' => $this->scrollOffset + ($this->scrollRow ? 1 : 0),
             'lines_below' => $linesBelow,
         ];
     }
 
     /**
-     * Calculate how many logical lines fit in a given number of display rows,
-     * starting from a given offset, accounting for wrapping.
+     * @param \Closure(int): int $countRows
      *
-     * @param string[] $lines
+     * @return array{int, int} The line, and the row in that line
      */
-    private static function logicalLinesFitting(array $lines, int $fromLine, int $maxDisplayRows, int $columns): int
+    private static function moveUp(int $line, int $row, int $rows, \Closure $countRows): array
     {
-        $displayRows = 0;
-        $count = 0;
-        $totalLines = \count($lines);
-
-        for ($i = $fromLine; $i < $totalLines; ++$i) {
-            $lineDisplayRows = \count(TextWrapper::wrapLineIntoChunks($lines[$i], $columns));
-            if ($displayRows + $lineDisplayRows > $maxDisplayRows) {
-                break;
+        while ($rows > $row) {
+            if (0 === $line) {
+                return [0, 0];
             }
-            $displayRows += $lineDisplayRows;
-            ++$count;
+            $rows -= $row + 1;
+            $row = $countRows(--$line) - 1;
         }
 
-        return max(1, $count);
-    }
-
-    /**
-     * Find the scroll offset that places cursorLine as the last visible
-     * logical line, accounting for wrapping.
-     *
-     * @param string[] $lines
-     */
-    private static function scrollOffsetForCursorLine(array $lines, int $cursorLine, int $maxDisplayRows, int $columns): int
-    {
-        $displayRows = 0;
-        $offset = $cursorLine;
-
-        for ($i = $cursorLine; $i >= 0; --$i) {
-            $lineDisplayRows = \count(TextWrapper::wrapLineIntoChunks($lines[$i], $columns));
-            if ($displayRows + $lineDisplayRows > $maxDisplayRows) {
-                break;
-            }
-            $displayRows += $lineDisplayRows;
-            $offset = $i;
-        }
-
-        return $offset;
-    }
-
-    /**
-     * @param string[] $lines
-     */
-    private static function displayRows(array $lines, int $fromLine, int $columns): int
-    {
-        $displayRows = 0;
-        for ($i = $fromLine, $totalLines = \count($lines); $i < $totalLines; ++$i) {
-            $displayRows += \count(TextWrapper::wrapLineIntoChunks($lines[$i], $columns));
-        }
-
-        return $displayRows;
+        return [$line, $row - $rows];
     }
 }

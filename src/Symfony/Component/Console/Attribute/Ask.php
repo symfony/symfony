@@ -102,6 +102,10 @@ class Ask implements InteractiveAttributeInterface
 
             if (!$validator && $reflection->isProperty() && 'array' !== $type->getName()) {
                 $validator = function (mixed $value) use ($reflection, $name, $type): mixed {
+                    if ('int' === $type->getName() && \is_string($value) && null === Argument::toInt($value)) {
+                        throw InvalidArgumentException::fromInvalidType($name, $value, 'int');
+                    }
+
                     try {
                         return $this->{$reflection->getName()} = $value;
                     } catch (\TypeError $e) {
@@ -127,13 +131,7 @@ class Ask implements InteractiveAttributeInterface
                         return null;
                     }
 
-                    try {
-                        $enum = $backedType::tryFrom($value);
-                    } catch (\TypeError) {
-                        $enum = null;
-                    }
-
-                    return $enum ?? throw InvalidArgumentException::fromEnumValue($reflection->getName(), $value, array_column($backedType::cases(), 'value'));
+                    return Argument::resolveBackedEnum($backedType, $value) ?? throw InvalidArgumentException::fromEnumValue($reflection->getName(), $value, array_column($backedType::cases(), 'value'));
                 });
             }
 

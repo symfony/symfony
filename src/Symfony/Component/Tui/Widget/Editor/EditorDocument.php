@@ -147,6 +147,7 @@ final class EditorDocument
         $this->undoStack = [];
         $this->undoStackBytes = 0;
         $this->redoStack = [];
+        $this->killRing->resetAll();
         $this->pasteMarkers = [];
         $this->pasteCount = 0;
 

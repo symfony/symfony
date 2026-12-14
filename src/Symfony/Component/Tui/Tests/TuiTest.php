@@ -20,12 +20,14 @@ use Symfony\Component\Tui\Event\TickEvent;
 use Symfony\Component\Tui\Exception\InvalidArgumentException;
 use Symfony\Component\Tui\Input\Key;
 use Symfony\Component\Tui\Input\Keybindings;
+use Symfony\Component\Tui\Render\RenderContext;
 use Symfony\Component\Tui\Render\Renderer;
 use Symfony\Component\Tui\Style\Style;
 use Symfony\Component\Tui\Style\StyleSheet;
 use Symfony\Component\Tui\Terminal\ScreenBuffer;
 use Symfony\Component\Tui\Terminal\VirtualTerminal;
 use Symfony\Component\Tui\Tui;
+use Symfony\Component\Tui\Widget\AbstractWidget;
 use Symfony\Component\Tui\Widget\ContainerWidget;
 use Symfony\Component\Tui\Widget\InputWidget;
 use Symfony\Component\Tui\Widget\TextWidget;
@@ -498,6 +500,117 @@ class TuiTest extends TestCase
         $terminal->simulateInput("\x1b[A");
 
         $this->assertFalse($tui->isRunning());
+    }
+
+    #[DataProvider('stopProvider')]
+    public function testNothingIsDrawnOnceStopped(\Closure $run)
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add($widget = new TextWidget('before'));
+        $tui->start();
+        $tui->processRender();
+        $terminal->clearOutput();
+
+        $run($tui, $terminal, static function () use ($tui, $widget): void {
+            $widget->setText('after');
+            $tui->requestRender();
+            $tui->stop();
+        });
+        $tui->tick();
+
+        $this->assertFalse($tui->isRunning());
+        $this->assertStringNotContainsString('after', $terminal->getOutput());
+        $this->assertStringEndsWith("\x1b[?25h", $terminal->getOutput(), 'The cursor is left visible.');
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(Tui, VirtualTerminal, \Closure(): void): void}>
+     */
+    public static function stopProvider(): iterable
+    {
+        yield 'from a scheduled callback' => [static function (Tui $tui, VirtualTerminal $terminal, \Closure $stop): void {
+            $tui->scheduleInterval($stop, 0.001);
+            usleep(2000);
+            $tui->tick();
+        }];
+        yield 'from a tick listener' => [static function (Tui $tui, VirtualTerminal $terminal, \Closure $stop): void {
+            $tui->onTick(static function () use ($stop): void { $stop(); });
+            $tui->tick();
+        }];
+        yield 'from an input listener' => [static function (Tui $tui, VirtualTerminal $terminal, \Closure $stop): void {
+            $tui->addListener(static function (InputEvent $event) use ($stop): void { $stop(); });
+            $terminal->simulateInput('q');
+        }];
+        yield 'between ticks' => [static function (Tui $tui, VirtualTerminal $terminal, \Closure $stop): void { $stop(); }];
+    }
+
+    public function testNothingIsDrawnWhenAWidgetStopsTheTuiWhileRendering()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add(new class extends AbstractWidget {
+            public function beforeRender(): void
+            {
+                $this->getContext()?->stop();
+            }
+
+            public function render(RenderContext $context): array
+            {
+                return ['drawn'];
+            }
+        });
+        $tui->start();
+        $tui->processRender();
+
+        $this->assertFalse($tui->isRunning());
+        $this->assertStringNotContainsString('drawn', $terminal->getOutput());
+        $this->assertStringEndsWith("\x1b[?25h", $terminal->getOutput(), 'The cursor is left visible.');
+    }
+
+    public function testWidgetsAreNotRenderedOnceStopped()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add($widget = new class extends AbstractWidget {
+            public int $renders = 0;
+
+            public function render(RenderContext $context): array
+            {
+                ++$this->renders;
+
+                return ['drawn'];
+            }
+        });
+        $tui->start();
+        $tui->processRender();
+        $renders = $widget->renders;
+        $tui->stop();
+
+        $widget->invalidate();
+        $tui->requestRender();
+        $tui->processRender();
+
+        $this->assertSame($renders, $widget->renders);
+    }
+
+    public function testARenderRequestedWhileStoppedIsDrawnOnStart()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add($widget = new TextWidget('before'));
+        $tui->start();
+        $tui->processRender();
+        $tui->stop();
+
+        $widget->setText('after');
+        $tui->requestRender();
+        $tui->processRender();
+        $this->assertStringNotContainsString('after', $terminal->getOutput());
+
+        $tui->start();
+        $tui->processRender();
+        $this->assertStringContainsString('after', $terminal->getOutput());
     }
 
     public function testGetById()

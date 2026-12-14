@@ -1,0 +1,24 @@
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-12T12:26:56Z
+
+Thanks for the fix. I checked it locally.
+
+**Environment:** macOS, PHP 8.6.0, PHPUnit 13.5.2 (standalone, no PhpUnit bridge). Base `8bce7ccefa`, head `1ffc2b6a32`.
+
+**What I ran**
+
+- Console test suite on the head: 1742 tests, 24 skipped, 1 error. The error is `DumperNativeFallbackTest`: `Symfony\Bridge\PhpUnit\ClassExistsMock` not found. This comes from the missing bridge, not from the PR. `--filter Tree`: 36 tests pass.
+- I reverted only `TreeNode.php` and kept the new test. `testTreeWithExistingNode` fails: `B1`, `B11`, `B12` print as `0`, `0`, `1`. With the fix it passes.
+- Probe with `TreeHelper::createTree()`:
+  - `[new TreeNode('Database', ['PostgreSQL'])]`: base prints `0` as the node and `0` as its child. Head prints `Database` and `PostgreSQL`.
+  - `['A' => [new TreeNode('x'), 'B' => new TreeNode('y', ['z'])]]`: head prints `x`, and `y` with child `z`.
+  - `['K' => new TreeNode('Real', ['c'])]`: head prints `Real` with child `c`. The key `K` is now ignored for a `TreeNode` value. Base printed `K` with child `0`. This looks right, because the node has its own label. It is a small behavior change.
+
+**Notes**
+
+- `TreeNode` was added in 7.3, so 7.4 is the right target branch.
+- The old `testTree` did the same as `testCreateTreeWithArray` (`createTree()` and `render()`). The new test calls `SymfonyStyle::tree()`, which no other test calls.
+- `fromValues()` has no caller outside `TreeNode` and `TreeHelper`. I found no other open PR for this bug.
+
+Status: Reviewed

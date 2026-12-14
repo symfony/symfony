@@ -1,0 +1,17 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-10T08:30:15Z
+
+Thanks for the PR. One question about commands: `getUser()` returns null there, but `current_user()` throws since #65821. Null silently changes the query: `findBy(['author' => $context->getUser()])` becomes `author IS NULL`. Commands have no current user, so I'd remove the `$tokenStorage` argument of the console resolver. `getUser()` would then throw a `LogicException` when the context has no token storage. WDYT?
+
+---------------------------------------------------------------------------
+
+by pawell67 at 2026-12-10T08:32:30Z
+
+Agreed, a silent `IS NULL` is worse than an error. Done: the console resolver no longer takes a token storage, and `getUser()` throws a `LogicException` when the context has none. Without a token, it still returns `null`, as `current_user()` does.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-10T08:55:14Z
+
+Thank you. I squashed and pushed a test that checks that the token storage is read only when `getUser()` is called.

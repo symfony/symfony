@@ -241,7 +241,7 @@ class SettingsListWidget extends AbstractWidget implements FocusableInterface, P
         }
 
         // Add hint
-        $hint = $this->applyElement('hint', '  ↑↓ Navigate  Enter/Space Activate  Esc Cancel');
+        $hint = $this->applyElement('hint', $this->getHint());
         $hint = AnsiUtils::truncateToWidth($hint, $columns);
         $lines[] = $hint;
 
@@ -327,6 +327,35 @@ class SettingsListWidget extends AbstractWidget implements FocusableInterface, P
         $line = $cursor.$label.str_repeat(' ', $spacing).$value;
 
         return AnsiUtils::truncateToWidth($line, $columns);
+    }
+
+    private function getHint(): string
+    {
+        $kb = $this->getKeybindings();
+        $name = static fn (string $action): ?string => match ($key = $kb->getBindings($action)[0] ?? null) {
+            null => null,
+            'up' => '↑',
+            'down' => '↓',
+            'escape', 'esc' => 'Esc',
+            default => ucwords(str_replace('_', ' ', $key), ' +'),
+        };
+
+        $up = $name('select_up');
+        $down = $name('select_down');
+
+        $hint = '';
+        foreach ([
+            'Navigate' => '↑' === $up && '↓' === $down ? ['↑↓'] : [$up, $down],
+            // Space always activates, see handleInput()
+            'Activate' => [$name('select_confirm'), 'Space'],
+            'Cancel' => [$name('select_cancel')],
+        ] as $action => $keys) {
+            if ($keys = array_unique(array_filter($keys, static fn ($key) => null !== $key))) {
+                $hint .= '  '.implode('/', $keys).' '.$action;
+            }
+        }
+
+        return $hint;
     }
 
     private function activateCurrentItem(): void

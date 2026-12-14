@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:40:24Z
+
+I rebased and added a note in UPGRADE-8.3.md. A class with `$id` followed by a `#[StreamedName('id')]` property works on 8.2, and it throws now.

@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T19:40:00Z
+
+Thanks for the fix. A line wrapped in a tag still loses the background of the cell. With `new TableCell("<info>a\nb</info>", ['style' => new TableCellStyle(['bg' => 'blue'])])`, no line gets the blue background. The same cell with `rowspan` gets it on both lines. With `"<info>a</info>\nb"`, only the second line is blue. I'd mark these lines like the lines of a cell that spans rows (#67533). The change in the markdown branch also needs a test case.
+
+I have a patch ready for both, but I can't push to your branch. Could you check "Allow edits from maintainers"?
+
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-14T20:14:04Z
+
+Thanks, @nicolas-grekas. I've enabled maintainer edits so you can push the patch for both cases.

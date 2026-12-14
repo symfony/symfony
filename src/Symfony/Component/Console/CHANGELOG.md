@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Degrade hexadecimal colors to the 4-bit color with the closest hue in `Ansi4` mode
+ * Allow customizing the displayed yes/no labels of `ConfirmationQuestion`
 
 8.2
 ---

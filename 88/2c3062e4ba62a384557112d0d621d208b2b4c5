@@ -1,0 +1,21 @@
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-12T12:27:39Z
+
+Thanks for the fix.
+
+**What I ran**
+
+- macOS, PHP 8.6.0, PHPUnit 13.5.2 (standalone), `Process` component.
+- Base `8bce7cce` (7.4), head `c2242a66`.
+- Full `Process` suite on the head: 224 tests, 11 skipped, no failures. The new test is not skipped. The PHPUnit warning about `SymfonyExtension` comes from my standalone PHPUnit, not from the PR.
+- New test with only `Pipes/UnixPipes.php` reverted to base: it fails (`Failed asserting that two variables reference the same object`, and "did not remove its own error handlers"). With the fix it passes. 10 runs on the head: 10 passes.
+- Own script: `Process::run()` interrupted by a `SIGUSR1` handler that throws, then `set_error_handler(null)` to read the active handler. Base: a leftover closure is still installed. Head: `NULL`, no handler left.
+
+**Review**
+
+- The `try`/`finally` restores the handler on every path. When `stream_select()` returns `false`, the handler is restored before `hasSystemCallBeenInterrupted()` is called, as before.
+- Skipping `set_error_handler()` when `$r` and `$w` are both empty changes nothing visible. No select ran in that case before.
+- I did not test the Swoole cancellation case. I tested only the signal handler case.
+
+Status: Reviewed

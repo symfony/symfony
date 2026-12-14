@@ -11,11 +11,13 @@
 
 namespace Symfony\Component\Serializer\Tests\Normalizer;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Serializer\Exception\InvalidArgumentException;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
 use Symfony\Component\Serializer\Normalizer\BackedEnumNormalizer;
 use Symfony\Component\Serializer\Tests\Fixtures\IntegerBackedEnumDummy;
+use Symfony\Component\Serializer\Tests\Fixtures\NumericStringBackedEnumDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\StringBackedEnumDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\UnitEnumDummy;
 
@@ -63,6 +65,50 @@ class BackedEnumNormalizerTest extends TestCase
     {
         $this->assertSame(StringBackedEnumDummy::GET, $this->normalizer->denormalize('GET', StringBackedEnumDummy::class));
         $this->assertSame(IntegerBackedEnumDummy::SUCCESS, $this->normalizer->denormalize(200, IntegerBackedEnumDummy::class));
+    }
+
+    #[DataProvider('provideLosslessIntEnumStrings')]
+    public function testDenormalizeLosslessIntEnumStrings(string $data)
+    {
+        $this->assertSame(IntegerBackedEnumDummy::SUCCESS, $this->normalizer->denormalize($data, IntegerBackedEnumDummy::class));
+    }
+
+    public static function provideLosslessIntEnumStrings(): iterable
+    {
+        yield 'int string' => ['200'];
+        yield 'signed int string' => ['+200'];
+        yield 'zero-padded int string' => ['0200'];
+        yield 'exact float string' => ['200.0'];
+        yield 'exact scientific notation' => ['2e2'];
+        yield 'whitespace padded' => [' 200 '];
+        yield 'trailing newline' => ["200\n"];
+    }
+
+    #[DataProvider('provideInvalidNumericIntEnumStrings')]
+    public function testDenormalizeRejectsFractionalAndOutOfRangeNumericStrings(string $data)
+    {
+        $this->assertNull($this->normalizer->denormalize($data, IntegerBackedEnumDummy::class, null, [BackedEnumNormalizer::ALLOW_INVALID_VALUES => true]));
+
+        $this->expectException(NotNormalizableValueException::class);
+
+        $this->normalizer->denormalize($data, IntegerBackedEnumDummy::class);
+    }
+
+    public static function provideInvalidNumericIntEnumStrings(): iterable
+    {
+        $max = (string) \PHP_INT_MAX;
+
+        yield 'fractional float string' => ['200.5'];
+        yield 'negative fractional float string' => ['-200.5'];
+        yield 'fractional scientific notation' => ['2005e-1'];
+        yield 'float max overflow' => [$max.'.0'];
+        yield 'scientific notation overflow' => ['1e20'];
+        yield 'PHP_INT_MAX + 1' => [substr_replace($max, (string) ((int) substr($max, -1) + 1), -1)];
+    }
+
+    public function testDenormalizeFractionalNumericStringIntoStringBackedEnum()
+    {
+        $this->assertSame(NumericStringBackedEnumDummy::V1_5, $this->normalizer->denormalize('1.5', NumericStringBackedEnumDummy::class));
     }
 
     public function testDenormalizeNullValueThrowsException()

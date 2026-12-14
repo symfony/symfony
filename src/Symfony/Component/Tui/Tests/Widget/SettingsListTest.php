@@ -40,6 +40,40 @@ class SettingsListTest extends TestCase
     }
 
     /**
+     * @param string[] $expected
+     */
+    #[DataProvider('descriptionProvider')]
+    public function testDescriptionIsWrapped(string $description, int $columns, array $expected)
+    {
+        $widget = new SettingsListWidget([new SettingItem('a', 'A', 'x', $description), new SettingItem('b', 'B', 'y')]);
+        $lines = $widget->render(new RenderContext($columns, 24));
+
+        // Without the setting above, and the other setting and the hint below
+        $this->assertSame($expected, array_map(AnsiUtils::stripAnsiCodes(...), \array_slice($lines, 1, -2)));
+        foreach ($lines as $line) {
+            $this->assertLessThanOrEqual($columns, AnsiUtils::visibleWidth($line));
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, int, string[]}>
+     */
+    public static function descriptionProvider(): iterable
+    {
+        yield 'fits' => ['Color theme', 20, ['  Color theme']];
+        yield 'longer than a row' => ['The color theme of the terminal', 20, ['  The color theme of', '  the terminal']];
+        yield 'line breaks' => ["one\ntwo\r\nthree", 20, ['  one', '  two', '  three']];
+        yield 'narrower than the indent' => [str_repeat('ab ', 20), 2, []];
+    }
+
+    public function testEachRowOfTheDescriptionIsStyled()
+    {
+        [$widget, $tui] = $this->createWithTui(new SettingsListWidget([new SettingItem('a', 'A', 'x', "one\ntwo")]));
+
+        $this->assertSame(["  \x1b[90mone\x1b[39m", "  \x1b[90mtwo\x1b[39m"], \array_slice($widget->render(new RenderContext(20, 24)), 1, 2));
+    }
+
+    /**
      * @param array<string, string[]> $keybindings
      */
     #[DataProvider('hintProvider')]

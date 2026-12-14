@@ -258,6 +258,56 @@ class HtmlDumperTest extends TestCase
         ];
     }
 
+    public function testDefaultDisplayOptions()
+    {
+        HtmlDumper::setDefaultDisplayOptions(['maxDepth' => 2, 'maxStringLength' => 5]);
+
+        try {
+            $dumper = new HtmlDumper();
+        } finally {
+            HtmlDumper::setDefaultDisplayOptions([]);
+        }
+
+        $out = $dumper->dump((new VarCloner())->cloneVar(['foo' => ['bar' => 'baz']]), true);
+
+        $this->assertStringContainsString('"maxDepth":2', $out);
+        $this->assertStringContainsString('"maxStringLength":5', $out);
+        $this->assertStringContainsString('<samp data-depth=2 class=sf-dump-expanded>', $out);
+    }
+
+    public function testDisplayOptionsOverrideDefaultDisplayOptions()
+    {
+        HtmlDumper::setDefaultDisplayOptions(['maxDepth' => 2, 'maxStringLength' => 5]);
+
+        try {
+            $dumper = new HtmlDumper();
+        } finally {
+            HtmlDumper::setDefaultDisplayOptions([]);
+        }
+
+        $dumper->setDisplayOptions(['maxDepth' => 1]);
+        $out = $dumper->dump((new VarCloner())->cloneVar(['foo' => ['bar' => 'baz']]), true);
+
+        $this->assertStringContainsString('"maxDepth":1', $out);
+        $this->assertStringContainsString('"maxStringLength":5', $out);
+        $this->assertStringContainsString('<samp data-depth=2 class=sf-dump-compact>', $out);
+    }
+
+    public function testDefaultDisplayOptionsDoNotChangeExistingDumpers()
+    {
+        $dumper = new HtmlDumper();
+        HtmlDumper::setDefaultDisplayOptions(['maxDepth' => 2]);
+
+        try {
+            $out = $dumper->dump((new VarCloner())->cloneVar(['foo' => ['bar' => 'baz']]), true);
+        } finally {
+            HtmlDumper::setDefaultDisplayOptions([]);
+        }
+
+        $this->assertStringContainsString('"maxDepth":1', $out);
+        $this->assertStringContainsString('<samp data-depth=2 class=sf-dump-compact>', $out);
+    }
+
     public function testNonce()
     {
         $dumper = new HtmlDumper('php://output');

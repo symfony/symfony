@@ -22,16 +22,14 @@ use Symfony\Component\Mailer\EventListener\MessageLoggerListener;
  */
 final class MessageDataCollector extends DataCollector
 {
-    private MessageEvents $events;
-
-    public function __construct(MessageLoggerListener $logger)
-    {
-        $this->events = $logger->getEvents();
+    public function __construct(
+        private MessageLoggerListener $logger,
+    ) {
     }
 
     public function collect(Request $request, Response $response, ?\Throwable $exception = null): void
     {
-        $this->data['events'] = $this->events;
+        $this->data['events'] = $this->logger->getEvents();
     }
 
     public function getEvents(): MessageEvents

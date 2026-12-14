@@ -27,6 +27,7 @@
     "require-dev": {
         "symfony/console": "^6.4|^7.0|^8.0",
         "symfony/http-client": "^6.4|^7.0|^8.0",
+        "symfony/http-kernel": "^6.4|^7.0|^8.0",
         "symfony/messenger": "^6.4|^7.0|^8.0",
         "symfony/twig-bridge": "^6.4|^7.0|^8.0"
     },

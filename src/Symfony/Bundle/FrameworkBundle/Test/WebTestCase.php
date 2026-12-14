@@ -27,12 +27,15 @@ abstract class WebTestCase extends KernelTestCase
 
     protected function tearDown(): void
     {
-        parent::tearDown();
-        self::getClient(null);
+        try {
+            parent::tearDown();
+        } finally {
+            self::getClient(null);
 
-        if (self::$runtimeModeSet) {
-            unset($_SERVER['APP_RUNTIME_MODE']);
-            self::$runtimeModeSet = false;
+            if (self::$runtimeModeSet) {
+                unset($_SERVER['APP_RUNTIME_MODE']);
+                self::$runtimeModeSet = false;
+            }
         }
     }
 

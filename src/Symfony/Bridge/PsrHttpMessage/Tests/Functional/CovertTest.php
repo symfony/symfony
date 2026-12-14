@@ -126,6 +126,7 @@ class CovertTest extends TestCase
                 'HTTP_X_SYMFONY' => '2.8',
                 'REQUEST_URI' => '/testCreateRequest?foo=1&bar%5Bbaz%5D=42',
                 'QUERY_STRING' => 'foo=1&bar%5Bbaz%5D=42',
+                'SERVER_PROTOCOL' => 'HTTP/2.0',
             ],
             'Content'
         );
@@ -134,6 +135,7 @@ class CovertTest extends TestCase
             (new Psr7Request('POST', 'http://tnyholm.se/foo/?bar=biz'))
                 ->withQueryParams(['bar' => 'biz']),
             new Psr7Request('GET', 'https://hey-octave.com/'),
+            (new Psr7Request('GET', 'https://hey-octave.com/'))->withProtocolVersion('2.0'),
             new Psr7Request('GET', 'https://hey-octave.com:443/'),
             new Psr7Request('GET', 'https://hey-octave.com:4242/'),
             new Psr7Request('GET', 'http://hey-octave.com:80/'),

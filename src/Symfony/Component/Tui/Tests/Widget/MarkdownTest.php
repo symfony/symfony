@@ -68,6 +68,30 @@ class MarkdownTest extends TestCase
         yield 'link' => ['[Click here](https://example.com)', 60, ['Click here', 'example.com']];
     }
 
+    #[DataProvider('linkProvider')]
+    public function testLinkUrlIsShownOnce(string $markdown, string $expected)
+    {
+        $lines = $this->createMarkdown($markdown)->render(new RenderContext(80, 24));
+
+        $this->assertSame([$expected], array_map(AnsiUtils::stripAnsiCodes(...), $lines));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function linkProvider(): iterable
+    {
+        yield 'bare URL' => ['See https://example.com for more', 'See https://example.com for more'];
+        yield 'URL in angle brackets' => ['See <https://example.com> for more', 'See https://example.com for more'];
+        yield 'bare email' => ['Ask me@example.com for more', 'Ask me@example.com for more'];
+        yield 'email in angle brackets' => ['Ask <me@example.com> for more', 'Ask me@example.com for more'];
+        yield 'text equal to the URL' => ['[https://example.com](https://example.com)', 'https://example.com'];
+        yield 'styled text equal to the URL' => ['[https://**example**.com](https://example.com)', 'https://example.com'];
+        yield 'other text' => ['[Click here](https://example.com)', 'Click here (https://example.com)'];
+        yield 'other URL as text' => ['[https://example.com](https://example.org)', 'https://example.com (https://example.org)'];
+        yield 'bare domain' => ['See www.example.com', 'See www.example.com (http://www.example.com)'];
+    }
+
     public function testRenderUnattachedUsesDefaultElementStyles()
     {
         $md = new MarkdownWidget("# Hello\n\nsome **bold** and *italic* text");
@@ -209,6 +233,34 @@ class MarkdownTest extends TestCase
                 \sprintf('Line %d exceeds width: %d > %d (code block with long line)', $i, $lineWidth, $width),
             );
         }
+    }
+
+    /**
+     * @param string[] $expected
+     */
+    #[DataProvider('longCodeLineProvider')]
+    public function testLongCodeLineIsWrapped(string $markdown, int $columns, array $expected)
+    {
+        $lines = $this->createMarkdown($markdown)->render(new RenderContext($columns, 24));
+
+        foreach ($lines as $line) {
+            $this->assertSame($columns, AnsiUtils::visibleWidth($line));
+        }
+
+        $this->assertSame($expected, array_map(static fn (string $line) => rtrim(AnsiUtils::stripAnsiCodes($line)), \array_slice($lines, 1, -1)));
+    }
+
+    /**
+     * @return iterable<string, array{string, int, string[]}>
+     */
+    public static function longCodeLineProvider(): iterable
+    {
+        yield 'fenced' => ["```\ncomposer require symfony/tui\n```", 20, ['  composer require', '  symfony/tui']];
+        yield 'highlighted' => ["```php\n\$total = \$price + \$shipping;\n```", 20, ['  $total = $price +', '  $shipping;']];
+        yield 'indented' => ['    composer require symfony/tui', 20, ['  composer require', '  symfony/tui']];
+        yield 'longer than the width' => ["```\nabcdefghijklmno\n```", 12, ['  abcdefghij', '  klmno']];
+        yield 'wide characters' => ["```\n日本語日本語\n```", 9, ['  日本語', '  日本語']];
+        yield 'indentation and empty lines' => ["```\na\n\n    b\n```", 20, ['  a', '', '      b']];
     }
 
     public function testRenderTaskListCheckboxes()

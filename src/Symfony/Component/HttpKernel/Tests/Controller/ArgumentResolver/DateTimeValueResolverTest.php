@@ -94,6 +94,36 @@ class DateTimeValueResolverTest extends TestCase
         $this->assertEquals('2001-05-11 00:42:00', $results[0]->format('Y-m-d H:i:s'));
     }
 
+    #[DataProvider('provideZeroValues')]
+    public function testZeroValue(string|int $value, bool $nullable, bool $withClock, ?string $format, string $expected, string $expectedTimezone)
+    {
+        date_default_timezone_set('UTC');
+        $resolver = new DateTimeValueResolver($withClock ? new MockClock('2022-02-20 22:20:02', 'Pacific/Honolulu') : null);
+
+        $attributes = null !== $format ? [new MapDateTime(format: $format)] : [];
+        $argument = new ArgumentMetadata('dummy', \DateTimeImmutable::class, false, false, null, $nullable, $attributes);
+        $request = self::requestWithAttributes(['dummy' => $value]);
+
+        $results = $resolver->resolve($request, $argument);
+
+        $this->assertCount(1, $results);
+        $this->assertInstanceOf(\DateTimeImmutable::class, $results[0]);
+        $this->assertSame($expectedTimezone, $results[0]->getTimezone()->getName());
+        $this->assertSame($expected, $results[0]->format('Y-m-d H:i:s'));
+    }
+
+    public static function provideZeroValues(): iterable
+    {
+        yield 'string zero' => ['0', false, false, null, '1970-01-01 00:00:00', '+00:00'];
+        yield 'int zero' => [0, false, false, null, '1970-01-01 00:00:00', '+00:00'];
+        yield 'nullable string zero' => ['0', true, false, null, '1970-01-01 00:00:00', '+00:00'];
+        yield 'nullable int zero' => [0, true, false, null, '1970-01-01 00:00:00', '+00:00'];
+        yield 'string zero with clock' => ['0', false, true, null, '1970-01-01 00:00:00', '+00:00'];
+        yield 'string zero with U format and clock' => ['0', false, true, 'U', '1970-01-01 00:00:00', '+00:00'];
+        yield 'int zero with U format and clock' => [0, false, true, 'U', '1970-01-01 00:00:00', '+00:00'];
+        yield 'string zero with G format and clock' => ['0', false, true, 'G', '2022-02-20 00:00:00', 'Pacific/Honolulu'];
+    }
+
     public function testNullableWithEmptyAttribute()
     {
         $resolver = new DateTimeValueResolver();

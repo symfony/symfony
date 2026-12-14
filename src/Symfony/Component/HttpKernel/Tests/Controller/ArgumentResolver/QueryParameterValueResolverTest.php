@@ -23,6 +23,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NearMissValueResolverException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Tests\Fixtures\IntEnum;
 use Symfony\Component\HttpKernel\Tests\Fixtures\Suit;
 use Symfony\Component\Uid\Ulid;
 
@@ -221,6 +222,24 @@ class QueryParameterValueResolverTest extends TestCase
             [Suit::Hearts],
         ];
 
+        yield 'parameter found and int backing value with custom filter' => [
+            Request::create('/', 'GET', ['status' => '2']),
+            new ArgumentMetadata('status', IntEnum::class, false, false, false, false, [new MapQueryParameter(null, \FILTER_DEFAULT)]),
+            [IntEnum::Two],
+        ];
+
+        yield 'parameter found and int backing value with custom filter falling back to null on non-numeric string' => [
+            Request::create('/', 'GET', ['status' => 'abc']),
+            new ArgumentMetadata('status', IntEnum::class, false, false, false, false, [new MapQueryParameter(null, \FILTER_DEFAULT, \FILTER_NULL_ON_FAILURE)]),
+            [null],
+        ];
+
+        yield 'parameter found and int backing value with custom filter falling back to null on fractional string' => [
+            Request::create('/', 'GET', ['status' => '1.5']),
+            new ArgumentMetadata('status', IntEnum::class, false, false, false, false, [new MapQueryParameter(null, \FILTER_DEFAULT, \FILTER_NULL_ON_FAILURE)]),
+            [null],
+        ];
+
         yield 'parameter found and backing value variadic' => [
             Request::create('/', 'GET', ['suits' => ['H', 'D']]),
             new ArgumentMetadata('suits', Suit::class, true, false, false, false, [new MapQueryParameter()]),
@@ -325,6 +344,30 @@ class QueryParameterValueResolverTest extends TestCase
             Request::create('/', 'GET', ['suit' => 'B']),
             new ArgumentMetadata('suit', Suit::class, false, false, false, false, [new MapQueryParameter()]),
             new NotFoundHttpException('Invalid query parameter "suit".'),
+        ];
+
+        yield 'parameter found and int backing enum with custom filter and non-numeric string' => [
+            Request::create('/', 'GET', ['status' => 'abc']),
+            new ArgumentMetadata('status', IntEnum::class, false, false, false, false, [new MapQueryParameter(null, \FILTER_DEFAULT)]),
+            new NotFoundHttpException('Invalid query parameter "status".'),
+        ];
+
+        yield 'parameter found and int backing enum with custom filter and fractional string' => [
+            Request::create('/', 'GET', ['status' => '1.5']),
+            new ArgumentMetadata('status', IntEnum::class, false, false, false, false, [new MapQueryParameter(null, \FILTER_DEFAULT)]),
+            new NotFoundHttpException('Invalid query parameter "status".'),
+        ];
+
+        yield 'parameter found and int backing enum with custom filter and float string' => [
+            Request::create('/', 'GET', ['status' => '1.0']),
+            new ArgumentMetadata('status', IntEnum::class, false, false, false, false, [new MapQueryParameter(null, \FILTER_DEFAULT)]),
+            new NotFoundHttpException('Invalid query parameter "status".'),
+        ];
+
+        yield 'parameter found and int backing enum with custom filter and overflow string' => [
+            Request::create('/', 'GET', ['status' => \PHP_INT_MAX.'.0']),
+            new ArgumentMetadata('status', IntEnum::class, false, false, false, false, [new MapQueryParameter(null, \FILTER_DEFAULT)]),
+            new NotFoundHttpException('Invalid query parameter "status".'),
         ];
 
         yield 'parameter found and backing type variadic and at least one backing value not int nor string' => [

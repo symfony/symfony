@@ -34,6 +34,24 @@ class DateComparatorTest extends TestCase
         }
     }
 
+    #[DataProvider('provideEmptyDateExpressions')]
+    public function testRejectEmptyDateExpressions(string $expression)
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new DateComparator($expression);
+    }
+
+    public static function provideEmptyDateExpressions(): iterable
+    {
+        yield [' '];
+        yield ["\t\n"];
+        yield ['after '];
+        yield ['since  '];
+        yield ['> '];
+        yield ['<= '];
+    }
+
     #[DataProvider('getTestData')]
     public function testTest($test, $match, $noMatch)
     {
@@ -63,6 +81,8 @@ class DateComparatorTest extends TestCase
             ['Since 2005-10-10', [strtotime('2005-10-15')], [strtotime('2005-10-09'), strtotime('2005-10-10')]],
             ['!= 2005-10-10', [strtotime('2005-10-11')], [strtotime('2005-10-10')]],
             ['2005-10-10', [strtotime('2005-10-10')], [strtotime('2005-10-11')]],
+            ['  2005-10-10  ', [strtotime('2005-10-10')], [strtotime('2005-10-11')]],
+            [' after 2005-10-10 ', [strtotime('2005-10-15')], [strtotime('2005-10-09')]],
         ];
     }
 }

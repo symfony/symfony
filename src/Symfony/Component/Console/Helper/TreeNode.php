@@ -36,12 +36,12 @@ final class TreeNode implements \Countable, \IteratorAggregate
     {
         $node ??= new self();
         foreach ($nodes as $key => $value) {
-            if (is_iterable($value)) {
+            if ($value instanceof self) {
+                $node->addChild($value);
+            } elseif (is_iterable($value)) {
                 $child = new self($key);
                 self::fromValues($value, $child);
                 $node->addChild($child);
-            } elseif ($value instanceof self) {
-                $node->addChild($value);
             } else {
                 $node->addChild(new self($value));
             }

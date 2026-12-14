@@ -614,6 +614,8 @@ class HttpClientBundle extends AbstractBundle
                                         } else {
                                             $list[] = ['code' => $key, 'methods' => $val];
                                         }
+                                    } elseif (\is_string($val)) {
+                                        $list[] = ['code' => $key, 'methods' => $val];
                                     } elseif (true === $val || null === $val) {
                                         $list[] = ['code' => $key];
                                     }
@@ -625,7 +627,7 @@ class HttpClientBundle extends AbstractBundle
                         ->useAttributeAsKey('code')
                         ->arrayPrototype()
                             // Internal hints for JSON-schema generation; they do not change processing.
-                            ->attribute('_json_schema_accepted_types', ['bool'])
+                            ->attribute('_json_schema_accepted_types', ['bool', 'string'])
                             ->attribute('_json_schema_wraps_arrays_into', 'methods')
                             ->children()
                                 ->integerNode('code')->end()

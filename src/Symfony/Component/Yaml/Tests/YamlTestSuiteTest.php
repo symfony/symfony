@@ -29,7 +29,6 @@ class YamlTestSuiteTest extends TestCase
         '2SXE',
         '2XXW',
         '35KP',
-        '36F6',
         '4ABK',
         '4FJ6',
         '4JVG',

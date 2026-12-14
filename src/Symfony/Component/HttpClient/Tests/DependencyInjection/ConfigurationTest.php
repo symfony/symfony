@@ -102,6 +102,7 @@ class ConfigurationTest extends TestCase
             502 => ['GET'],
             503 => true,
             504 => ['code' => 504, 'methods' => ['GET']],
+            507 => 'get',
         ];
 
         $config = $this->process([
@@ -117,6 +118,7 @@ class ConfigurationTest extends TestCase
             502 => ['methods' => ['GET']],
             503 => ['methods' => []],
             504 => ['methods' => ['GET']],
+            507 => ['methods' => ['GET']],
         ];
         $this->assertSame($expected, $config['default_options']['retry_failed']['http_codes']);
         $this->assertSame($expected, $config['scoped_clients']['foo']['retry_failed']['http_codes']);

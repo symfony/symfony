@@ -35,6 +35,9 @@ final class DeduplicateMiddleware implements MiddlewareInterface
         $isRedispatch = $isReceived && null !== $envelope->last(RedispatchStamp::class) && $envelope->last(TrustStamp::class)?->isTrusted();
 
         if (!$isReceived || $isRedispatch) {
+            // a Key keeps the token of the lock it acquired, so a stamp that is dispatched again needs a new Key
+            $stamp = new DeduplicateStamp((string) $stamp->getKey(), $stamp->getTtl(), $stamp->onlyDeduplicateInQueue());
+            $envelope = $envelope->withoutAll(DeduplicateStamp::class)->with($stamp);
             $lock = $this->lockFactory->createLockFromKey($stamp->getKey(), $stamp->getTtl(), false);
 
             if (!$lock->acquire()) {

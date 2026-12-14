@@ -94,25 +94,10 @@ class StreamedJsonResponse extends StreamedResponse
     {
         $generators = [];
 
-        array_walk_recursive($data, static function (&$item, $key) use (&$generators) {
-            if (self::PLACEHOLDER === $key) {
-                // if the placeholder is already in the structure it should be replaced with a new one that explode
-                // works like expected for the structure
-                $generators[] = $key;
-            }
+        $data = $this->prepareArray($data, $generators);
 
-            // generators should be used but for better DX all kind of Traversable and objects are supported
-            if (\is_object($item)) {
-                $generators[] = $item;
-                $item = self::PLACEHOLDER;
-            } elseif (self::PLACEHOLDER === $item) {
-                // if the placeholder is already in the structure it should be replaced with a new one that explode
-                // works like expected for the structure
-                $generators[] = $item;
-            }
-        });
-
-        $jsonParts = explode('"'.self::PLACEHOLDER.'"', json_encode($data, $jsonEncodingOptions));
+        // a quote after a backslash belongs to a string that contains the placeholder text, not to a placeholder
+        $jsonParts = preg_split('/(?<!\\\\)"'.self::PLACEHOLDER.'"/', json_encode($data, $jsonEncodingOptions));
 
         foreach ($generators as $index => $generator) {
             // send first and between parts of the structure
@@ -125,10 +110,36 @@ class StreamedJsonResponse extends StreamedResponse
         echo $jsonParts[array_key_last($jsonParts)];
     }
 
+    private function prepareArray(array $data, array &$generators, int $depth = 1): array
+    {
+        if (512 < $depth) {
+            throw new \JsonException('Maximum stack depth exceeded.', \JSON_ERROR_DEPTH);
+        }
+
+        // Build a separate array so replacing an object never writes through a reference in the input.
+        $result = [];
+        foreach ($data as $key => $item) {
+            if (self::PLACEHOLDER === $key) {
+                $generators[] = $key;
+            }
+
+            if (\is_array($item)) {
+                $item = $this->prepareArray($item, $generators, $depth + 1);
+            } elseif (\is_object($item) || self::PLACEHOLDER === $item) {
+                $generators[] = $item;
+                $item = self::PLACEHOLDER;
+            }
+
+            $result[$key] = $item;
+        }
+
+        return $result;
+    }
+
     private function streamIterable(iterable $iterable, int $jsonEncodingOptions, int $keyEncodingOptions): void
     {
         $isFirstItem = true;
-        $startTag = '[';
+        $startTag = $jsonEncodingOptions & \JSON_FORCE_OBJECT ? '{' : '[';
 
         foreach ($iterable as $key => $item) {
             if ($isFirstItem) {
@@ -154,7 +165,7 @@ class StreamedJsonResponse extends StreamedResponse
         }
 
         if ($isFirstItem) { // indicates that the generator was empty
-            echo '[';
+            echo $startTag;
         }
 
         echo '[' === $startTag ? ']' : '}';

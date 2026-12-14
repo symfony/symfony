@@ -44,7 +44,6 @@ final class JsonPathTokenizer
         $inBracket = false;
         $bracketDepth = 0;
         $inFilter = false;
-        $filterStart = 0;
         $inQuote = false;
         $quoteChar = '';
         $filterParenthesisDepth = 0;
@@ -91,7 +90,11 @@ final class JsonPathTokenizer
                 }
 
                 $nextNonWhitespaceIndex = self::skipWhitespace($chars, $i, $length);
-                if ($nextNonWhitespaceIndex < $length && '[' !== $chars[$nextNonWhitespaceIndex] && '.' !== $chars[$nextNonWhitespaceIndex]) {
+                if ($nextNonWhitespaceIndex >= $length) {
+                    throw new InvalidJsonPathException('whitespace is not allowed at the end of the query.', $i);
+                }
+
+                if ('[' !== $chars[$nextNonWhitespaceIndex] && '.' !== $chars[$nextNonWhitespaceIndex]) {
                     throw new InvalidJsonPathException('whitespace is not allowed in property names.', $i);
                 }
 
@@ -180,7 +183,9 @@ final class JsonPathTokenizer
 
                     // validate filter expressions
                     if ($inFilter) {
-                        if (\in_array('?', JsonPathUtils::parseCommaSeparatedValues($current), true)) {
+                        $selectors = JsonPathUtils::parseCommaSeparatedValues($current);
+
+                        if (\in_array('?', $selectors, true)) {
                             throw new InvalidJsonPathException('empty filter expressions are not allowed.', $position);
                         }
 
@@ -192,7 +197,11 @@ final class JsonPathTokenizer
                             throw new InvalidJsonPathException('unclosed bracket.', $position);
                         }
 
-                        self::validateFilterExpression(substr($current, $filterStart), $position);
+                        foreach ($selectors as $selector) {
+                            if (str_starts_with($selector, '?')) {
+                                self::validateFilterExpression($selector, $position);
+                            }
+                        }
                     }
 
                     $tokens[] = new JsonPathToken(TokenType::Bracket, $current);
@@ -206,12 +215,11 @@ final class JsonPathTokenizer
             }
 
             if ('?' === $char && $inBracket && !$inFilter) {
-                if ('' !== ($selectors = trim($current)) && !str_ends_with($selectors, ',')) {
+                if ('' !== ($current = trim($current)) && !str_ends_with($current, ',')) {
                     throw new InvalidJsonPathException('unexpected characters before filter expression.', $position);
                 }
 
-                $filterStart = \strlen($selectors);
-                $current = $selectors.'?';
+                $current .= '?';
                 $inFilter = true;
                 $filterParenthesisDepth = 0;
                 $filterBracketDepth = 0;
@@ -332,22 +340,26 @@ final class JsonPathTokenizer
     private static function validateFilterExpression(string $expr, int $position): void
     {
         $expr = JsonPathUtils::maskStringLiterals($expr);
+        // nested filters are validated when the query they belong to is tokenized
+        $expr = preg_replace_callback('/\[(?:[^\[\]]|(?R))*+\]/', static fn (array $m): string => str_contains($m[0], '?') ? '['.str_repeat('_', \strlen($m[0]) - 2).']' : $m[0], $expr);
         self::validateBareLiterals($expr, $position);
 
         $filterExpr = ltrim($expr, '?');
         $filterExpr = trim($filterExpr);
 
         $comparisonOps = ['==', '!=', '>=', '<=', '>', '<'];
-        foreach ($comparisonOps as $op) {
-            if (str_contains($filterExpr, $op)) {
-                [$left, $right] = array_map('trim', explode($op, $filterExpr, 2));
+        foreach (self::splitLogicalOperands($filterExpr) as $operand) {
+            foreach ($comparisonOps as $op) {
+                if (str_contains($operand, $op)) {
+                    [$left, $right] = array_map('trim', explode($op, $operand, 2));
 
-                // check if either side contains non-singular queries
-                if (self::containsNonSingularRelativeComparisonQuery($left) || self::containsNonSingularRelativeComparisonQuery($right)) {
-                    throw new InvalidJsonPathException('Non-singular query is not comparable.', $position);
+                    // check if either side contains non-singular queries
+                    if (self::containsNonSingularRelativeComparisonQuery($left) || self::containsNonSingularRelativeComparisonQuery($right)) {
+                        throw new InvalidJsonPathException('Non-singular query is not comparable.', $position);
+                    }
+
+                    break;
                 }
-
-                break;
             }
         }
 
@@ -406,24 +418,21 @@ final class JsonPathTokenizer
             throw new InvalidJsonPathException('Bare literal in filter expression - literals must be compared.', $position);
         }
 
-        if (preg_match('/\b'.self::BARE_LITERAL_REGEX.'\s*(&&|\|\|)\s*'.self::BARE_LITERAL_REGEX.'\b/', $filterExpr)) {
-            throw new InvalidJsonPathException('Bare literals in logical expression - literals must be compared.', $position);
-        }
-
-        if (preg_match('/\b(length|count|value|match|search)\s*\([^)]*\)\s*[=!]=\s*(true|false)\b/', $filterExpr)
-            || preg_match('/\b(true|false)\s*[=!]=\s*(length|count|value|match|search)\s*\([^)]*\)/', $filterExpr)) {
-            throw new InvalidJsonPathException('Function result cannot be compared to boolean literal.', $position);
-        }
-
-        if (preg_match('/\b'.self::BARE_LITERAL_REGEX.'\s*(&&|\|\|)/', $filterExpr)
-            || preg_match('/(&&|\|\|)\s*'.self::BARE_LITERAL_REGEX.'\b/', $filterExpr)) {
-            // check if the literal is not part of a comparison
-            if (!preg_match('/(@[^=<>!]*|[^=<>!@]+)\s*[=<>!]+\s*'.self::BARE_LITERAL_REGEX.'/', $filterExpr)
-                && !preg_match('/'.self::BARE_LITERAL_REGEX.'\s*[=<>!]+\s*(@[^=<>!]*|[^=<>!@]+)/', $filterExpr)
-            ) {
-                throw new InvalidJsonPathException('Bare literal in logical expression - literals must be compared.', $position);
+        foreach (self::splitLogicalOperands($filterExpr) as $operand) {
+            if (preg_match('/^[(!\s]*'.self::BARE_LITERAL_REGEX.'[)\s]*$/', $operand)) {
+                throw new InvalidJsonPathException('Bare literals in logical expression - literals must be compared.', $position);
             }
         }
+    }
+
+    /**
+     * @param string $expr An expression whose string literals are masked
+     *
+     * @return list<string>
+     */
+    private static function splitLogicalOperands(string $expr): array
+    {
+        return explode('||', str_replace('&&', '||', $expr));
     }
 
     public static function isNonSingularRelativeQuery(string $query): bool

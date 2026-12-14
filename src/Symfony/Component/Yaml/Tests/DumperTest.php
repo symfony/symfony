@@ -546,6 +546,15 @@ class DumperTest extends TestCase
         $this->assertSameData($data, $this->parser->parse($yaml, Yaml::PARSE_CUSTOM_TAGS));
     }
 
+    public function testDumpingTaggedValueTopLevelEmptyArrayRoundTrip()
+    {
+        $data = new TaggedValue('list', []);
+
+        $yaml = $this->dumper->dump($data, 2);
+
+        $this->assertSameData($data, $this->parser->parse($yaml, Yaml::PARSE_CUSTOM_TAGS));
+    }
+
     public function testDumpingTaggedValueSpecialCharsInTag()
     {
         // @todo Validate the tag name in the TaggedValue constructor.

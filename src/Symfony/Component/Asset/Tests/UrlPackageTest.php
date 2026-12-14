@@ -38,11 +38,13 @@ class UrlPackageTest extends TestCase
             ['http://example.net', '', '//example.com/foo', '//example.com/foo'],
             ['file:///example/net', '', 'file:///example/com/foo', 'file:///example/com/foo'],
             ['ftp://example.net', '', 'ftp://example.com', 'ftp://example.com'],
+            ['http://example.net', '', 'data:image/svg+xml;base64,PHN2Zy8+', 'data:image/svg+xml;base64,PHN2Zy8+'],
 
             ['http://example.com', '', '/foo', 'http://example.com/foo?v1'],
             ['http://example.com', '', 'foo', 'http://example.com/foo?v1'],
             ['http://example.com', '%s', '', 'http://example.com'],
             ['http://example.com', '%s', '0', 'http://example.com/0'],
+            ['https://cdn.example.com', '%2$s/%1$s', 'thumbnail?src=https://example.com/photo.jpg', 'https://cdn.example.com/v1/thumbnail?src=https://example.com/photo.jpg'],
             ['http://example.com/', '', 'foo', 'http://example.com/foo?v1'],
             ['http://example.com/foo', '', 'foo', 'http://example.com/foo/foo?v1'],
             ['http://example.com/foo/', '', 'foo', 'http://example.com/foo/foo?v1'],

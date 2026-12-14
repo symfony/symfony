@@ -92,16 +92,25 @@ final class FigletFont
             $font->characters[$codepoint] = $charLines;
         }
 
-        // Phase 2: Parse code-tagged characters (extended)
+        // Phase 2: Parse required Deutsch characters, which have no code tag
+        foreach ([196, 214, 220, 228, 246, 252, 223] as $codepoint) {
+            $charLines = $font->readCharacterLines($lines, $lineIndex);
+            if (null === $charLines) {
+                break;
+            }
+            $font->characters[$codepoint] = $charLines;
+        }
+
+        // Phase 3: Parse code-tagged characters (extended)
         while ($lineIndex < \count($lines)) {
             $tagLine = $lines[$lineIndex] ?? '';
 
-            // Code-tagged lines start with a number
-            if (!preg_match('/^(-?\d+)/', $tagLine, $matches)) {
+            // Code tags are decimal, octal (leading 0) or hexadecimal (leading 0x or 0X), and may be negative
+            if (!preg_match('/^-?(?:0[xX][0-9a-fA-F]+|\d+)/', $tagLine, $matches)) {
                 break;
             }
 
-            $codepoint = (int) $matches[1];
+            $codepoint = \intval($matches[0], 0);
             ++$lineIndex;
 
             $charLines = $font->readCharacterLines($lines, $lineIndex);

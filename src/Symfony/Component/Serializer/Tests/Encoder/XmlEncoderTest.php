@@ -466,6 +466,16 @@ class XmlEncoderTest extends TestCase
         $this->assertEquals($expected, $this->encoder->decode($xml, 'xml'));
     }
 
+    public function testCarriageReturnsAreKept()
+    {
+        $data = ['plain' => "Paul\r\nMartha", 'special' => "Paul &\r\n<Martha>\r"];
+
+        $xml = $this->encoder->encode($data, 'xml');
+
+        $this->assertSame('<?xml version="1.0"?>'."\n".'<response><plain>Paul&#13;'."\n".'Martha</plain><special>Paul &amp;&#13;'."\n".'&lt;Martha&gt;&#13;</special></response>'."\n", str_replace('&#xD;', '&#13;', $xml));
+        $this->assertSame($data, $this->encoder->decode($xml, 'xml'));
+    }
+
     public function testDecodeCdataWrappingAndWhitespace()
     {
         $expected = [

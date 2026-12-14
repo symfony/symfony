@@ -47,14 +47,11 @@ final class LockStore implements PersistingStoreInterface
      */
     public function save(Key $key, float $ttlInSecond): void
     {
-        $existingLocks = $this->getExistingLocks($key);
         if ($this->exists($key)) {
             $this->putOffExpiration($key, $ttlInSecond);
 
             return;
         }
-
-        $this->releaseLocks($existingLocks, $key);
 
         $locks = $this->createLocks($key, $ttlInSecond);
 
@@ -70,11 +67,9 @@ final class LockStore implements PersistingStoreInterface
     /**
      * Checks that at least `weight` slots are still acquired on the backend.
      *
-     * This implementation queries the underlying lock store once per slot held
-     * by the key (O(weight) backend round-trips) and mutates the key's state
-     * to drop references to slots whose lock instance reports as expired or
-     * no longer acquired. As a consequence, this method may transition the
-     * key from "acquired" to "lost" without a `delete()` call.
+     * This implementation queries the underlying lock store once per slot held by the key (O(weight) backend round-trips).
+     * When fewer than `weight` slots remain, all the key's locks are released and its state is cleared.
+     * As a consequence, this method may transition the key from "acquired" to "lost" without a `delete()` call.
      */
     public function exists(Key $key): bool
     {
@@ -86,13 +81,15 @@ final class LockStore implements PersistingStoreInterface
             }
         }
 
-        if ($acquired) {
-            $key->setState(__CLASS__, $acquired);
-        } elseif ($locks) {
-            $key->removeState(__CLASS__);
+        if (\count($acquired) < $key->getWeight()) {
+            $this->releaseLocks($locks, $key);
+
+            return false;
         }
 
-        return \count($acquired) >= $key->getWeight();
+        $key->setState(__CLASS__, $acquired);
+
+        return true;
     }
 
     public function putOffExpiration(Key $key, float $ttlInSecond): void

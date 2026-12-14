@@ -40,7 +40,7 @@ final class DateTimeValueResolver implements ValueResolverInterface
         $value = $request->attributes->get($argument->getName());
         $class = \DateTimeInterface::class === $argument->getType() ? \DateTimeImmutable::class : $argument->getType();
 
-        if (!$value) {
+        if (null === $value || '' === $value) {
             if ($argument->isNullable()) {
                 return [null];
             }

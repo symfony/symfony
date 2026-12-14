@@ -168,6 +168,26 @@ class HttpFoundationFactoryTest extends TestCase
         $this->assertEquals('/about/kevin', $this->factory->createRequest($serverRequest)->getPathInfo());
     }
 
+    public function testCreateRequestWithProtocolVersion()
+    {
+        $serverRequest = new ServerRequest(
+            '2.0',
+            [],
+            new Stream(),
+            '/',
+            'GET',
+            null,
+            ['SERVER_PROTOCOL' => 'HTTP/1.1'],
+            [],
+            [],
+            [],
+            null,
+            []
+        );
+
+        $this->assertSame('HTTP/2.0', $this->factory->createRequest($serverRequest)->getProtocolVersion());
+    }
+
     public function testCreateUploadedFile()
     {
         $uploadedFile = $this->createUploadedFile('An uploaded file.', \UPLOAD_ERR_OK, 'myfile.txt', 'text/plain');

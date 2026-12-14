@@ -63,9 +63,12 @@ final class RequestAttributeValueResolver implements ValueResolverInterface
             'float' => static fn (float $v): float => $v,
             default => null,
         }) {
-            // Coerce the value as PHP would when passing it to the typed controller
-            // argument, so a zero-padded "06" still resolves to 6 while a value that
-            // would raise a TypeError (overflow, "abc") becomes a 404.
+            // Coerce the value as PHP would when passing it to the typed controller argument:
+            // a zero-padded "06" still resolves to 6, while a value that would raise a TypeError (overflow, "abc") or lose its fractional part becomes a 404.
+            if ('int' === $type && is_numeric($value) && 0.0 !== fmod($value, 1)) {
+                throw new NotFoundHttpException(\sprintf('The value for the "%s" route parameter is invalid.', $name));
+            }
+
             try {
                 $value = $cast($value);
             } catch (\TypeError) {

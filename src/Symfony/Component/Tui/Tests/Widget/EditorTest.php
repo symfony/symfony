@@ -725,6 +725,45 @@ class EditorTest extends TestCase
         ];
     }
 
+    public function testUpAndDownMoveThroughTheRowsOfAWrappedLine()
+    {
+        $editor = (new EditorWidget())->setText("x\naaa bbb ccc");
+        $editor->render(new RenderContext(5, 24));
+
+        $editor->handleInput("\x1b[B"); // Down
+        $editor->handleInput("\x1b[B"); // Down
+        $editor->handleInput('1');
+        $this->assertSame("x\naaa 1bbb ccc", $editor->getText());
+
+        $editor->handleInput("\x1b[B"); // Down
+        $editor->handleInput("\x1b[B"); // Down, to the end of the line
+        $editor->handleInput('2');
+        $this->assertSame("x\naaa 1bbb ccc2", $editor->getText());
+
+        foreach (range(1, 4) as $_) {
+            $editor->handleInput("\x1b[A"); // Up, to the start of the first line in the end
+        }
+        $editor->handleInput('3');
+        $this->assertSame("3x\naaa 1bbb ccc2", $editor->getText());
+    }
+
+    public function testPageDownShowsEveryWrappedLine()
+    {
+        $editor = new EditorWidget();
+        $editor->setText(implode("\n", array_map(static fn (int $i) => "L$i ".str_repeat('word ', 12), range(1, 10))));
+        $context = new RenderContext(20, 24);
+
+        $seen = implode("\n", $editor->render($context));
+        foreach (range(1, 9) as $_) {
+            $editor->handleInput("\x1b[6~"); // Page Down
+            $seen .= implode("\n", $editor->render($context));
+        }
+
+        foreach (range(1, 10) as $i) {
+            $this->assertStringContainsString("L$i ", $seen);
+        }
+    }
+
     public function testPageScrollDown()
     {
         [$editor, $tui] = $this->createEditorWithTui();
@@ -1593,8 +1632,8 @@ class EditorTest extends TestCase
         $tui->start();
         $tui->processRender();
 
-        // Navigate down past the visible area
-        for ($i = 0; $i < 10; ++$i) {
+        // Navigate down past the visible area, over the 2 rows of each line
+        for ($i = 0; $i < 20; ++$i) {
             $terminal->simulateInput("\x1b[B"); // Down arrow
             $tui->processRender();
         }

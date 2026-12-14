@@ -48,7 +48,7 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
     private int $minVisibleLines = 0;
     private ?int $maxVisibleLines = null;
     private bool $verticallyExpanded = false;
-    private ?int $lastMaxVisibleLines = null;
+    private int $lastColumns = \PHP_INT_MAX;
 
     private bool $submitted = false;
 
@@ -290,10 +290,8 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
 
         // Navigation
         if ($kb->matches($data, 'cursor_up')) {
-            if ($this->document->isOnFirstLine()) {
+            if (!$this->document->moveCursorUp($this->lastColumns)) {
                 $this->document->moveToLineStart();
-            } else {
-                $this->document->moveCursorUp();
             }
             $this->invalidate();
 
@@ -301,10 +299,8 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
         }
 
         if ($kb->matches($data, 'cursor_down')) {
-            if ($this->document->isOnLastLine()) {
+            if (!$this->document->moveCursorDown($this->lastColumns)) {
                 $this->document->moveToLineEnd();
-            } else {
-                $this->document->moveCursorDown();
             }
             $this->invalidate();
 
@@ -361,10 +357,7 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
 
         // Page scroll
         if ($kb->matches($data, 'page_up')) {
-            $result = $this->viewport->pageScroll($this->document->getLines(), -1, $this->getPageSize(), $this->document->getCursorLine(), $this->document->getCursorCol());
-            if (null !== $result) {
-                $this->document->setCursorLine($result['cursor_line']);
-                $this->document->setCursorCol($result['cursor_col']);
+            if ($this->document->moveCursorByRows(-$this->getPageSize(), $this->lastColumns)) {
                 $this->invalidate();
             }
 
@@ -372,10 +365,7 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
         }
 
         if ($kb->matches($data, 'page_down')) {
-            $result = $this->viewport->pageScroll($this->document->getLines(), 1, $this->getPageSize(), $this->document->getCursorLine(), $this->document->getCursorCol());
-            if (null !== $result) {
-                $this->document->setCursorLine($result['cursor_line']);
-                $this->document->setCursorCol($result['cursor_col']);
+            if ($this->document->moveCursorByRows($this->getPageSize(), $this->lastColumns)) {
                 $this->invalidate();
             }
 
@@ -501,8 +491,6 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
             $maxDisplayRows = min($maxDisplayRows, $this->maxVisibleLines);
         }
 
-        $this->lastMaxVisibleLines = $maxDisplayRows;
-
         // Compute viewport (adjusts scroll offset, returns visible range)
         $viewport = $this->viewport->computeViewport(
             $this->document->getLines(),
@@ -512,6 +500,7 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
             $this->verticallyExpanded && $context->getRows() > 0,
             $minVisibleLines,
         );
+        $this->lastColumns = $columns;
 
         // Render content
         $cursorStyle = $this->resolveElement('cursor');
@@ -589,8 +578,8 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
 
     private function getPageSize(): int
     {
-        if (null !== $this->lastMaxVisibleLines) {
-            return $this->lastMaxVisibleLines;
+        if (null !== $pageSize = $this->viewport->getPageSize()) {
+            return $pageSize;
         }
 
         $terminalRows = $this->getContext()?->getTerminalRows() ?? 24;

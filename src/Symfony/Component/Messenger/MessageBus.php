@@ -13,6 +13,7 @@ namespace Symfony\Component\Messenger;
 
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
+use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackMiddleware;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
@@ -65,7 +66,7 @@ class MessageBus implements MessageBusInterface
         // a received message is left alone: a decoding failure reaches the bus as a placeholder, and the worker needs the HandlerFailedException
         $fromApplication = !$envelope->last(ReceivedStamp::class);
 
-        if ($fromApplication && $this->messageTypes && !$this->isDispatchable($envelope->getMessage())) {
+        if ($fromApplication && $this->messageTypes && !$envelope->getMessage() instanceof MessageDecodingFailedException && !$this->isDispatchable($envelope->getMessage())) {
             throw new InvalidArgumentException(\sprintf('This bus only dispatches messages of type "%s", "%s" given.', implode('" or "', $this->messageTypes), get_debug_type($envelope->getMessage())));
         }
 

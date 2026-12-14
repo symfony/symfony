@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:40:36Z
+
+I pushed two small changes. The pattern now allows at most 12 digits per number, because `\DateInterval` rejects longer numbers: `P0000000000001Y` passed the browser check but failed on the server. And `'attr' => ['pattern' => null]` now gets the default pattern, like the `min`/`max` defaults of `BirthdayType`. Use `false` to remove the attribute.

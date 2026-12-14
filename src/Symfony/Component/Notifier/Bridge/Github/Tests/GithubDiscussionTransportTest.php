@@ -12,6 +12,7 @@
 namespace Symfony\Component\Notifier\Bridge\Github\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpClient\Exception\TransportException as HttpClientTransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\Github\GithubDiscussionOptions;
@@ -211,6 +212,28 @@ final class GithubDiscussionTransportTest extends TransportTestCase
         yield [200, 'Unable to create the GitHub discussion: the response contains no discussion id.', '{}'];
         yield [400, 'Unable to create the GitHub discussion (status code: 400): "Boom".', '{"message":"Boom"}'];
         yield [403, 'Unable to create the GitHub discussion (status code: 403): "Boom".', '{"message":"Boom"}'];
+    }
+
+    public function testSendWithUnreachableServerThrowsTransportException()
+    {
+        $client = new MockHttpClient(new MockResponse('', ['error' => 'Connection refused']));
+        $transport = $this->createTransport($client, 'Foo', 'Bar');
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessageIs('Could not reach the remote GitHub server.');
+
+        $transport->send(new ChatMessage('Qux', new GithubDiscussionOptions()->body('Baz')));
+    }
+
+    public function testSendWithUnreadableBodyThrowsTransportException()
+    {
+        $client = new MockHttpClient(new MockResponse(['{"data":', new HttpClientTransportException('Connection reset')], ['http_code' => 200]));
+        $transport = $this->createTransport($client, 'Foo', 'Bar');
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessageIs('Could not reach the remote GitHub server.');
+
+        $transport->send(new ChatMessage('Qux', new GithubDiscussionOptions()->body('Baz')));
     }
 
     public function testSendWithForeignOptionsThrows()

@@ -12,6 +12,7 @@
 namespace Symfony\Component\Notifier\Bridge\Github\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpClient\Exception\TransportException as HttpClientTransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\Github\GithubIssueOptions;
@@ -55,17 +56,17 @@ final class GithubIssueTransportTest extends TransportTestCase
 
     public static function supportedMessagesProvider(): iterable
     {
-        yield [new ChatMessage('Foo')];
-        yield [new ChatMessage('Foo', new GithubIssueOptions())];
+        yield [new ChatMessage('Baz')];
+        yield [new ChatMessage('Baz', new GithubIssueOptions())];
     }
 
     public static function unsupportedMessagesProvider(): iterable
     {
-        yield [new DesktopMessage('Foo', 'Bar')];
+        yield [new DesktopMessage('Baz', 'Bar')];
         yield [new DummyMessage()];
         yield [new NullMessage(new DummyMessage())];
-        yield [new PushMessage('Foo', 'Bar')];
-        yield [new SmsMessage('Foo', 'Bar')];
+        yield [new PushMessage('Baz', 'Bar')];
+        yield [new SmsMessage('Baz', 'Bar')];
     }
 
     #[DataProvider('messageProvider')]
@@ -222,6 +223,28 @@ final class GithubIssueTransportTest extends TransportTestCase
             'Unable to create the GitHub issue: the response contains no issue id.',
             '{}',
         ];
+    }
+
+    public function testSendWithUnreachableServerThrowsTransportException()
+    {
+        $client = new MockHttpClient(new MockResponse('', ['error' => 'Connection refused']));
+        $transport = $this->createTransport($client, null, 'foo/bar');
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessageIs('Could not reach the remote GitHub server.');
+
+        $transport->send(new ChatMessage('Baz'));
+    }
+
+    public function testSendWithUnreadableBodyThrowsTransportException()
+    {
+        $client = new MockHttpClient(new MockResponse(['{"id":', new HttpClientTransportException('Connection reset')], ['http_code' => 201]));
+        $transport = $this->createTransport($client, null, 'foo/bar');
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessageIs('Could not reach the remote GitHub server.');
+
+        $transport->send(new ChatMessage('Baz'));
     }
 
     #[DataProvider('invalidRepositoryProvider')]

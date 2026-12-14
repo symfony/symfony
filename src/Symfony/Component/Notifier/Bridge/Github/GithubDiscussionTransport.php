@@ -12,7 +12,6 @@
 namespace Symfony\Component\Notifier\Bridge\Github;
 
 use Symfony\Component\Notifier\Exception\InvalidArgumentException;
-use Symfony\Component\Notifier\Exception\RuntimeException;
 use Symfony\Component\Notifier\Exception\TransportException;
 use Symfony\Component\Notifier\Exception\UnsupportedMessageTypeException;
 use Symfony\Component\Notifier\Exception\UnsupportedOptionsException;
@@ -21,7 +20,8 @@ use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
-use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
@@ -88,18 +88,20 @@ final class GithubDiscussionTransport extends AbstractTransport
         ];
 
         $this->validatePayload($payload);
-        $response = null;
+        $response = $this->request('POST', $payload);
 
         try {
-            $response = $this->request('POST', $payload);
             $statusCode = $response->getStatusCode();
-            $data = $response->toArray(false);
-        } catch (ExceptionInterface $e) {
-            if (null !== $response) {
-                throw new TransportException($e->getMessage(), $response, 0, $e);
-            }
+        } catch (TransportExceptionInterface $e) {
+            throw new TransportException('Could not reach the remote GitHub server.', $response, 0, $e);
+        }
 
-            throw new RuntimeException($e->getMessage(), 0, $e);
+        try {
+            $data = $response->toArray(false);
+        } catch (DecodingExceptionInterface) {
+            $data = [];
+        } catch (TransportExceptionInterface $e) {
+            throw new TransportException('Could not reach the remote GitHub server.', $response, 0, $e);
         }
 
         /*

@@ -242,8 +242,8 @@ class ProcessTest extends TestCase
     public function testIteratorEndsAfterWaitUntilTimedOut()
     {
         $p = $this->getProcessForCode('sleep(5);');
-        $p->setTimeout(0.5);
         $p->start();
+        $p->setTimeout(0.5);
 
         try {
             $p->waitUntil(static fn (): bool => false);
@@ -1371,7 +1371,14 @@ class ProcessTest extends TestCase
         $process->run();
 
         $this->assertCount(20, $writes);
-        $this->assertLessThan(1, end($writes) - $writes[0]);
+
+        $waits = 0;
+        for ($i = 1; $i < 20; ++$i) {
+            if ($writes[$i] - $writes[$i - 1] >= 0.75 * Process::TIMEOUT_PRECISION) {
+                ++$waits;
+            }
+        }
+        $this->assertLessThan(4, $waits);
     }
 
     public function testSimpleInputStream()

@@ -57,7 +57,10 @@ trait KeybindingsTrait
      */
     public function setKeybindings(?Keybindings $keybindings): static
     {
-        $this->keybindings = $keybindings;
+        if ($this->keybindings !== $keybindings) {
+            $this->keybindings = $keybindings;
+            $this->invalidate();
+        }
 
         return $this;
     }

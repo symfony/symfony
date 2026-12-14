@@ -1,0 +1,12 @@
+---------------------------------------------------------------------------
+
+by KalimeroMK at 2026-12-02T12:27:15Z
+
+The Fabbot failure is a false positive on an untouched line (`SerializeControllerResultAttributeListener.php:195`), where `%s` formats `$e->getMessage()` (a full sentence already covered by `SerializeControllerResultListenerTest::testStreamRequiresReturnTypeOrMapOption`).
+
+---------------------------------------------------------------------------
+
+by KalimeroMK at 2026-12-05T14:36:25Z
+
+- Tag check removed — af4adfb45da
+- Switched to `\InvalidArgumentException` in both places — af4adfb45da

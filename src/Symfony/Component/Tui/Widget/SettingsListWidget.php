@@ -312,12 +312,10 @@ class SettingsListWidget extends AbstractWidget implements FocusableInterface, P
     private function renderItem(SettingItem $item, bool $isSelected, int $columns): string
     {
         $cursor = $isSelected ? '→ ' : '  ';
-        $label = $isSelected
-            ? $this->applyElement('label-selected', $item->getLabel())
-            : $item->getLabel();
-        $value = $isSelected
-            ? $this->applyElement('value-selected', $item->getCurrentValue())
-            : $this->applyElement('value', $item->getCurrentValue());
+        // A line break would add a row that the widget does not count
+        [$label, $value] = preg_replace('/[\r\n]+/', ' ', [$item->getLabel(), $item->getCurrentValue()]);
+        $label = $isSelected ? $this->applyElement('label-selected', $label) : $label;
+        $value = $this->applyElement($isSelected ? 'value-selected' : 'value', $value);
 
         // Calculate spacing
         $labelWidth = AnsiUtils::visibleWidth($cursor.$label);

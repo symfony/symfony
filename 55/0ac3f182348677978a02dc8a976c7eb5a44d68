@@ -1,0 +1,54 @@
+---------------------------------------------------------------------------
+
+by DevHeaven at 2026-12-05T18:15:42Z
+
+Thanks for the review and for the fix.
+
+`mailclass`: no login needs it today. Every relay login has the form `mailclass-<name>@tlsrelay.teneo.be`, and that name is the mail class. I added the option only for the case where the two would ever differ. I can remove it if you prefer less surface.
+
+`X-Tag`: yes, it should. I pushed a limit of 986 bytes on the joined list, the same as for `X-Metadata`, with tests and a line in the README.
+
+#68079: noted. I will update the bridge if that one is merged first.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-05T19:10:16Z
+
+Let's remove the option then. We can add it back if a login ever needs a different mail class.
+
+---------------------------------------------------------------------------
+
+by DevHeaven at 2026-12-05T20:34:56Z
+
+Done, the option is removed. The mail class now always comes from the login.
+
+---------------------------------------------------------------------------
+
+by DevHeaven at 2026-12-09T06:29:44Z
+
+Thanks for the approval. While testing the bridge against the live Teneo API I found that in `mime` mode the API refuses `from_email`, and without a `return_path` the mail left with an empty envelope sender (`Return-Path: <>`).
+I pushed a small fix that sends the Envelope sender as `return_path` (so Sender/Return-Path/From resolve as usual), with the tests updated and a redirected envelope sender covered.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:40:32Z
+
+I pushed a few changes. Teneo's webhook docs now list `message.opened` and `message.clicked`, when tracking is switched on for the relay account. So I mapped them, with a fixture, and updated the README. I also removed the `$mailClass` argument of the HTTP transport. The `mailclass` option is gone, and the mail class always comes from the login now.
+
+One question: what does the webhook give for a non-ASCII tag? Symfony sends `café` as `=?utf-8?Q?caf=C3=A9?=` in the `X-Tag` header.
+
+---------------------------------------------------------------------------
+
+by DevHeaven at 2026-12-14T16:24:41Z
+
+I tested it with a real message: the relay stores the header as it was sent and the webhook passes it on unchanged, so `café` comes back as `=?utf-8?Q?caf=C3=A9?=`.
+
+I pushed a commit that decodes the `X-Tag` value in the payload converter, with tests, so the tags of the event are the ones that were set on the message. The commas of the list are encoded too (`=2C`), so it decodes before it splits. The length limit now counts the encoded header, because that is what the relay stores.
+
+Thanks for mapping the opens and clicks.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T18:14:07Z
+
+Thanks for checking. I pushed one more change: the converter now unfolds `X-Tag` and `X-Metadata` before reading them. Mime folds long headers at spaces, so a tag like `gift wrap` could come back as `gift\r\n wrap`. And a folded `X-Metadata` was no longer valid JSON.

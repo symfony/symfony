@@ -87,6 +87,11 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             throw new MappingException(\sprintf('Mapping target class "%s" does not exist for source "%s".', $target, get_debug_type($source)));
         }
 
+        // a transform can map an object that is already mapped, or that is being mapped
+        if (!$mappingToObject && $objectMap->offsetExists($source) && $objectMap[$source] instanceof $target) {
+            return $objectMap[$source];
+        }
+
         try {
             $targetRefl = new \ReflectionClass($target);
         } catch (\ReflectionException $e) {
@@ -95,7 +100,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
         $mappedTarget = $mappingToObject ? $target : $targetRefl->newInstanceWithoutConstructor();
 
-        if (!$metadata && $targetMetadata = $this->filterMetadataByTargetClass($this->metadataFactory->create($mappedTarget), $targetRefl->name)) {
+        if (!$metadata && $targetMetadata = $this->filterMetadataBySource($this->filterMetadataByTargetClass($this->metadataFactory->create($mappedTarget), $targetRefl->name), $source)) {
             $metadata = $targetMetadata;
             $map = $this->getMapTarget($metadata, null, $source, null, false);
         }
@@ -163,6 +168,9 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             $propertyName = $property->getName();
             $mappings = $this->metadataFactory->create($readMetadataFrom, $propertyName);
             $mappings = array_filter($mappings, static fn (Mapping $m): bool => !$m->targetClass || is_a($targetName, $m->targetClass, true));
+            if ($readMetadataFromTarget) {
+                $mappings = array_filter($mappings, static fn (Mapping $m): bool => null !== $m->source || ($m->target ?? $propertyName) === $propertyName);
+            }
             foreach ($mappings as $mapping) {
                 // when metadata is read from the source, $mapping->source describes the reverse mapping and must not be resolved against $source, unless the mapping comes from a target class
                 $sourcePropertyName = $readMetadataFromTarget || $mapping->targetClass ? $mapping->source ?? $propertyName : $propertyName;
@@ -442,7 +450,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                     return $mapper->map($value, $mapTo->target);
                 }
 
-                return $refl->newLazyGhost(function ($target) use ($mapper, $value, $objectMap) {
+                return $objectMap[$value] = $refl->newLazyGhost(function ($target) use ($mapper, $value, $objectMap) {
                     $previousMap = $this->objectMap;
                     $this->objectMap = $objectMap;
                     try {
@@ -541,6 +549,22 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         $targetClass = \is_object($target) ? $target::class : $target;
 
         return array_filter($metadata, static fn (Mapping $m): bool => null === $m->target || is_a($targetClass, $m->target, true) || is_a($m->target, $targetClass, true));
+    }
+
+    /**
+     * Narrows the class-level mappings of a target to the ones describing a mapping from the given source.
+     *
+     * A mapping declaring a source class applies when the given source is an instance of it.
+     * A mapping declaring only a target describes the mapping from the target class to that target, so it doesn't apply.
+     * A mapping declaring neither applies to any source.
+     *
+     * @param Mapping[] $metadata
+     *
+     * @return Mapping[]
+     */
+    private function filterMetadataBySource(array $metadata, object $source): array
+    {
+        return array_filter($metadata, static fn (Mapping $m): bool => null !== $m->source ? is_a($source, $m->source) : null === $m->target);
     }
 
     /**

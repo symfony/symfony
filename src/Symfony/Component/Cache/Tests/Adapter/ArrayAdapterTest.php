@@ -176,6 +176,32 @@ class ArrayAdapterTest extends AdapterTestCase
         $this->assertFalse($cache->hasItem('foo'));
     }
 
+    public function testExpiredItemDoesNotEvictOlderLiveItem()
+    {
+        $clock = new MockClock();
+        $cache = new ArrayAdapter(0, true, 0, 2, $clock);
+        $cache->save($cache->getItem('live'));
+        $cache->save($cache->getItem('short')->expiresAfter(1));
+        $clock->sleep(2);
+        $cache->save($cache->getItem('new'));
+
+        $this->assertTrue($cache->hasItem('live'));
+        $this->assertFalse($cache->hasItem('short'));
+        $this->assertTrue($cache->hasItem('new'));
+    }
+
+    public function testExpiredLeastRecentlyUsedItemsAreVacuumedBeforeThePoolIsFull()
+    {
+        $clock = new MockClock();
+        $cache = new ArrayAdapter(0, true, 0, 3, $clock);
+        $cache->save($cache->getItem('short')->expiresAfter(1));
+        $cache->save($cache->getItem('live'));
+        $clock->sleep(2);
+        $cache->save($cache->getItem('new'));
+
+        $this->assertSame(['live', 'new'], array_keys($cache->getValues()));
+    }
+
     public function testMaxItems()
     {
         $cache = new ArrayAdapter(0, false, 0, 2);

@@ -315,6 +315,42 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame('bar', $response->getContent());
     }
 
+    public function testVariantsOfTheSameUrlAreCachedSideBySide()
+    {
+        $requestCount = 0;
+        $client = new CachingHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestCount): MockResponse {
+            ++$requestCount;
+
+            return new MockResponse($options['normalized_headers']['accept'][0], ['response_headers' => ['Cache-Control' => 'max-age=300', 'Vary' => 'Accept']]);
+        }), $this->cacheAdapter);
+
+        foreach (['first', 'second'] as $round) {
+            foreach (['application/json', 'application/xml'] as $type) {
+                $response = $client->request('GET', 'http://example.com/', ['headers' => ['Accept' => $type]]);
+                $this->assertSame('Accept: '.$type, $response->getContent(), $round);
+            }
+        }
+
+        $this->assertSame(2, $requestCount);
+    }
+
+    public function testResponseStoredBeforeTheVaryHeaderChangedIsEvicted()
+    {
+        $client = new CachingHttpClient(new MockHttpClient([
+            new MockResponse('for foo', ['response_headers' => ['Cache-Control' => 'max-age=300', 'Vary' => 'Foo']]),
+            new MockResponse('without vary', ['response_headers' => ['Cache-Control' => 'max-age=1']]),
+            new MockResponse('for bar', ['response_headers' => ['Cache-Control' => 'max-age=300', 'Vary' => 'Foo']]),
+            new MockResponse('for foo again', ['response_headers' => ['Cache-Control' => 'max-age=300', 'Vary' => 'Foo']]),
+        ]), $this->cacheAdapter);
+
+        $this->assertSame('for foo', $client->request('GET', 'http://example.com/', ['headers' => ['Foo' => 'foo']])->getContent());
+        $this->assertSame('for foo', $client->request('GET', 'http://example.com/', ['headers' => ['Foo' => 'foo']])->getContent());
+        $this->assertSame('without vary', $client->request('GET', 'http://example.com/', ['headers' => ['Foo' => 'bar']])->getContent());
+        sleep(2);
+        $this->assertSame('for bar', $client->request('GET', 'http://example.com/', ['headers' => ['Foo' => 'bar']])->getContent());
+        $this->assertSame('for foo again', $client->request('GET', 'http://example.com/', ['headers' => ['Foo' => 'foo']])->getContent());
+    }
+
     public function testItDoesNotStoreConnectionNominatedHopByHopHeaders()
     {
         $mockClient = new MockHttpClient([
@@ -1766,6 +1802,26 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame('partial response two', $response->getContent(false));
     }
 
+    public function testRedirectsThatAreNotFollowedAreCachedSeparately()
+    {
+        $client = new CachingHttpClient(new MockHttpClient(static fn (string $method, string $url, array $options): MockResponse => $options['max_redirects']
+            ? new MockResponse('final', ['response_headers' => ['Cache-Control' => 'max-age=300']])
+            : new MockResponse('moved', ['http_code' => 301, 'response_headers' => ['Location' => '/final', 'Cache-Control' => 'max-age=300']])
+        ), $this->cacheAdapter);
+
+        foreach (['stored', 'cached'] as $state) {
+            $response = $client->request('GET', 'http://example.com/moved', ['max_redirects' => 0]);
+            $this->assertSame(301, $response->getStatusCode(), $state);
+            $this->assertSame('moved', $response->getContent(false), $state);
+            $this->assertSame('cached' === $state, isset($response->getHeaders(false)['age']), $state);
+
+            $response = $client->request('GET', 'http://example.com/moved');
+            $this->assertSame(200, $response->getStatusCode(), $state);
+            $this->assertSame('final', $response->getContent(), $state);
+            $this->assertSame('cached' === $state, isset($response->getHeaders()['age']), $state);
+        }
+    }
+
     public function testExplicitFreshnessStandaloneStatusCode304IsNotStored()
     {
         $mockClient = new MockHttpClient([
@@ -2152,6 +2208,32 @@ class CachingHttpClientTest extends TestCase
 
         $response = $client->request('GET', 'http://example.com/etag-updated-metadata');
         $this->assertSame('foo', $response->getContent());
+    }
+
+    #[DataProvider('provideContentLengthsOfNotModifiedResponses')]
+    public function testRevalidationKeepsTheContentLengthOfTheStoredResponse(string $contentLength)
+    {
+        $client = new CachingHttpClient(new MockHttpClient([
+            new MockResponse('foo', ['response_headers' => ['ETag' => '"abc"', 'Cache-Control' => 'max-age=1', 'Content-Length' => '3']]),
+            new MockResponse('', ['http_code' => 304, 'response_headers' => ['ETag' => '"abc"', 'Cache-Control' => 'max-age=60', 'Content-Length' => $contentLength]]),
+        ]), $this->cacheAdapter);
+
+        $this->assertSame('foo', $client->request('GET', 'http://example.com/')->getContent());
+
+        sleep(2);
+
+        foreach (['revalidated', 'cached'] as $state) {
+            $response = $client->request('GET', 'http://example.com/');
+            $this->assertSame('foo', $response->getContent(), $state);
+            $this->assertSame(['3'], $response->getHeaders()['content-length'], $state);
+        }
+    }
+
+    public static function provideContentLengthsOfNotModifiedResponses(): iterable
+    {
+        yield 'zero' => ['0'];
+        yield 'shorter' => ['1'];
+        yield 'longer' => ['1000'];
     }
 
     public function testRevalidationRetainsStoredFreshnessWhen304OmitsCacheDirectives()
@@ -3007,6 +3089,26 @@ class CachingHttpClientTest extends TestCase
 
         sleep(2);
         $this->assertSame('first second', $client->request('GET', $url)->getContent());
+    }
+
+    #[DataProvider('provideRevalidationValidators')]
+    public function testConditional304ExtendsTheLifetimeOfVaryFields(array $options, int $status)
+    {
+        $mockClient = new MockHttpClient([
+            new MockResponse('body', ['response_headers' => ['ETag' => '"abc"', 'Cache-Control' => 'max-age=1', 'Vary' => 'Foo']]),
+            new MockResponse('', ['http_code' => 304, 'response_headers' => ['ETag' => '"abc"', 'Cache-Control' => 'max-age=60']]),
+            new MockResponse('should not be requested'),
+        ]);
+        $client = new CachingHttpClient($mockClient, $this->cacheAdapter, [], true, 3);
+        $url = 'https://example.com/resource';
+
+        $this->assertSame('body', $client->request('GET', $url)->getContent());
+
+        sleep(2);
+        $this->assertSame($status, $client->request('GET', $url, $options)->getStatusCode());
+
+        sleep(2);
+        $this->assertSame('body', $client->request('GET', $url)->getContent());
     }
 
     public static function provideRevalidationValidators(): iterable

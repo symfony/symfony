@@ -183,6 +183,7 @@ class VarExporterTest extends TestCase
         yield ['bool', true, true];
         yield ['simple-array', [123, ['abc']], true];
         yield ['partially-indexed-array', [5 => true, 1 => true, 2 => true, 6 => true], true];
+        yield ['negative-keys', [[-3 => true, 0 => true, 1 => true], [-3 => true, -2 => true, 'a' => true, 0 => true], [-3 => true, -1 => true, 0 => true], [-1 => true, -4 => true, 0 => true, 1 => true]], true];
         yield ['datetime', [
             \DateTime::createFromFormat('U', 0),
             \DateTimeImmutable::createFromFormat('U', 0),

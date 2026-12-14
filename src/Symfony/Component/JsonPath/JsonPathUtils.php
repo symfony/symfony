@@ -53,14 +53,18 @@ final class JsonPathUtils
             $boundaries = [];
 
             if (TokenType::Name === $token->type) {
-                foreach (Splitter::splitDict($json, $currentOffset, $currentLength) as $key => $bound) {
+                foreach (Splitter::splitDict($json, $currentOffset, $currentLength) ?? [] as $key => $bound) {
                     if ($key === $token->value) {
-                        $boundaries[$key] = $bound;
+                        // JsonStreamer < 8.2 also splits a list as a dict, with values that start at the beginning of the stream
+                        if ($currentOffset < $bound[0]) {
+                            $boundaries[$key] = $bound;
+                        }
+
                         break;
                     }
                 }
             } elseif (TokenType::Bracket === $token->type && preg_match('/^\d+$/', $token->value)) {
-                foreach (Splitter::splitList($json, $currentOffset, $currentLength) as $key => $bound) {
+                foreach (Splitter::splitList($json, $currentOffset, $currentLength) ?? [] as $key => $bound) {
                     if ((string) $key === $token->value) {
                         $boundaries[$key] = $bound;
                         break;

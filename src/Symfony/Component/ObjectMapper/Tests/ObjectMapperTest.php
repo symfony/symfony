@@ -150,6 +150,10 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\MapTargetToSource\C as MapTarg
 use Symfony\Component\ObjectMapper\Tests\Fixtures\MultipleSourceProperty\A as MultipleSourcePropertyA;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\MultipleSourceProperty\B as MultipleSourcePropertyB;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\MultipleSourceProperty\C as MultipleSourcePropertyC;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\MultipleSourcesWithTransform\ApiSource as MultipleSourcesWithTransformApiSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\MultipleSourcesWithTransform\FormSource as MultipleSourcesWithTransformFormSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\MultipleSourcesWithTransform\LegacyApiSource as MultipleSourcesWithTransformLegacyApiSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\MultipleSourcesWithTransform\Target as MultipleSourcesWithTransformTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\MultipleTargetProperty\A as MultipleTargetPropertyA;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\MultipleTargetProperty\B as MultipleTargetPropertyB;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\MultipleTargetProperty\C as MultipleTargetPropertyC;
@@ -193,7 +197,10 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRead\Target as Nest
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRead\WithPrivateProperty;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRecursion\Source as NestedMergeRecursionSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRecursion\Target as NestedMergeRecursionTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\InnerSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\InnerTargetA;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\InnerTargetB;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\MapToInnerTargetB;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\OuterSource as MultiTargetOuterSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\OuterSourceWithRenamedProperty;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\OuterTarget as MultiTargetOuterTarget;
@@ -203,6 +210,10 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\OuterTargetW
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMultiTarget\OuterTargetWithUntypedProperty;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedValueOfPropertyType\OuterSource as PropertyTypeOuterSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedValueOfPropertyType\OuterTarget as PropertyTypeOuterTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\OutgoingRename\Source as OutgoingRenameSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\OutgoingRename\Target as OutgoingRenameTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\OutgoingTransform\Source as OutgoingTransformSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\OutgoingTransform\Target as OutgoingTransformTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PartialInput\FinalInput;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PartialInput\PartialInput;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\ChildEntity;
@@ -266,6 +277,8 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ServiceLocator\A as ServiceLoc
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ServiceLocator\B as ServiceLocatorB;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ServiceLocator\ConditionCallable;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ServiceLocator\TransformCallable;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SharedReferences\MemberSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\SharedReferences\TeamSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\MappedThenRejectedTarget as SkippedPromotedMapMappedThenRejectedTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\MappedThenSkippedTarget as SkippedPromotedMapMappedThenSkippedTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\ReadonlyTarget as SkippedPromotedMapReadonlyTarget;
@@ -1623,6 +1636,24 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame('test', $target->name);
     }
 
+    public function testTargetIsNotMappedWithTheTransformOfAnotherSource()
+    {
+        $mapper = new ObjectMapper();
+
+        $this->assertSame('api', $mapper->map(new MultipleSourcesWithTransformApiSource(), MultipleSourcesWithTransformTarget::class)->origin);
+        $this->assertSame('api', $mapper->map(new MultipleSourcesWithTransformLegacyApiSource(), MultipleSourcesWithTransformTarget::class)->origin);
+        $this->assertSame('form', $mapper->map(new MultipleSourcesWithTransformFormSource(), MultipleSourcesWithTransformTarget::class)->origin);
+    }
+
+    public function testTargetIsNotMappedWithTheTransformOfItsOwnMappingToAnotherClass()
+    {
+        $target = (new ObjectMapper())->map(new OutgoingTransformSource(), OutgoingTransformTarget::class);
+
+        $this->assertInstanceOf(OutgoingTransformTarget::class, $target);
+        $this->assertSame('test', $target->name);
+        $this->assertSame('constructed', $target->label);
+    }
+
     public function testNestedPropertyWithSeveralMapTargetsIsResolvedByItsDeclaredType()
     {
         $mapper = new ObjectMapper();
@@ -2475,6 +2506,16 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame('SF-1', $input->reference);
     }
 
+    public function testTargetPropertyMapThatRenamesThePropertyDoesNotDropTheValueMappedToIt()
+    {
+        $mapper = new ObjectMapper();
+
+        $target = $mapper->map(new OutgoingRenameSource(), OutgoingRenameTarget::class);
+
+        $this->assertSame('john', $target->firstName);
+        $this->assertSame('john', $mapper->map($target)->name);
+    }
+
     public function testPropertyMetadataDoesNotLeakIntoAClassWhoseNameStartsWithTheSameClass()
     {
         $mapper = new ObjectMapper();
@@ -2530,5 +2571,92 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame('array object', $target->arrayObject->name);
         $this->assertTrue((new \ReflectionClass(NestedLazyGhostStdClassTarget::class))->isUninitializedLazyObject($target->stdClass));
         $this->assertSame('std class', $target->stdClass->name);
+    }
+
+    public function testNestedObjectReferencedTwiceIsMappedOnce()
+    {
+        $source = new MemberSource('Ann');
+        $source->mainTeam = $source->otherTeam = new TeamSource('Admins');
+
+        $member = (new ObjectMapper())->map($source);
+
+        $this->assertSame($member->mainTeam, $member->otherTeam);
+        $this->assertSame('Admins', $member->mainTeam->name);
+    }
+
+    public function testNestedObjectIsNotReusedForAPropertyOfAnotherClass()
+    {
+        $source = new class {
+            public InnerSource $a;
+            public InnerSource $b;
+        };
+        $source->a = $source->b = new InnerSource();
+
+        $target = new class {
+            public InnerTargetA $a;
+            public InnerTargetB $b;
+        };
+
+        $mapped = (new ObjectMapper())->map($source, $target);
+
+        $this->assertSame('inner-value', $mapped->a->value);
+        $this->assertSame('inner-value', $mapped->b->value);
+    }
+
+    public function testTransformMappingAnAlreadyMappedObjectToAnotherClassGetsANewObject()
+    {
+        $source = new class {
+            public InnerSource $a;
+            #[Map(transform: new MapToInnerTargetB())]
+            public InnerSource $b;
+        };
+        $source->a = $source->b = new InnerSource();
+
+        $target = new class {
+            public InnerTargetA $a;
+            public InnerTargetB $b;
+        };
+
+        $mapped = (new ObjectMapper())->map($source, $target);
+
+        $this->assertSame('inner-value', $mapped->a->value);
+        $this->assertSame('inner-value', $mapped->b->value);
+    }
+
+    public function testCollectionReusesTheObjectsThatAreAlreadyMapped()
+    {
+        $source = new MemberSource('Ann');
+        $source->mainTeam = new TeamSource('Admins');
+        $source->teams = [$source->mainTeam, new TeamSource('Admins'), $source->mainTeam];
+
+        $member = (new ObjectMapper())->map($source);
+
+        $this->assertSame($member->mainTeam, $member->teams[0]);
+        $this->assertSame($member->mainTeam, $member->teams[2]);
+        $this->assertNotSame($member->mainTeam, $member->teams[1]);
+        $this->assertSame('Admins', $member->teams[1]->name);
+    }
+
+    public function testCollectionsCanReferenceEachOther()
+    {
+        $ann = new MemberSource('Ann');
+        $bob = new MemberSource('Bob');
+        $ann->teams = $bob->teams = [$team = new TeamSource('Admins')];
+        $team->members = [$ann, $bob];
+
+        $member = (new ObjectMapper())->map($ann);
+
+        $this->assertSame('Admins', $member->teams[0]->name);
+        $this->assertSame($member, $member->teams[0]->members[0]);
+        $this->assertSame('Bob', $member->teams[0]->members[1]->name);
+        $this->assertSame($member->teams[0], $member->teams[0]->members[1]->teams[0]);
+    }
+
+    public function testMappingTheSameSourceTwiceReturnsDifferentObjects()
+    {
+        $mapper = new ObjectMapper();
+        $source = new MemberSource('Ann');
+
+        $this->assertNotSame($mapper->map($source), $mapper->map($source));
     }
 }

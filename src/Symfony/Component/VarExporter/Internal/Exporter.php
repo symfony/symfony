@@ -63,17 +63,17 @@ class Exporter
         if (!\is_array($value)) {
             throw new \UnexpectedValueException(\sprintf('Cannot export value of type "%s".', get_debug_type($value)));
         }
-        $j = -1;
+        $j = null;
         $code = '';
         $isFlat = '' !== $indent;
         $size = 0;
         foreach ($value as $k => $v) {
             $code .= $subIndent;
-            if (!\is_int($k) || 1 !== $k - $j) {
+            if (!\is_int($k) || 0 > $k || 1 !== $k - ($j ?? -1)) {
                 $code .= self::export($k, $subIndent).' => ';
                 ++$size;
             }
-            if (\is_int($k) && $k > $j) {
+            if (\is_int($k) && (null === $j || $k > $j)) {
                 $j = $k;
             }
             if (\is_array($v)) {
@@ -97,16 +97,16 @@ class Exporter
 
     private static function exportSingleLine(array $value, string $indent): string
     {
-        $j = -1;
+        $j = null;
         $code = '[';
         foreach ($value as $k => $v) {
             if ('[' !== $code) {
                 $code .= ', ';
             }
-            if (!\is_int($k) || 1 !== $k - $j) {
+            if (!\is_int($k) || 0 > $k || 1 !== $k - ($j ?? -1)) {
                 $code .= self::export($k, $indent).' => ';
             }
-            if (\is_int($k) && $k > $j) {
+            if (\is_int($k) && (null === $j || $k > $j)) {
                 $j = $k;
             }
             $code .= self::export($v, $indent);
@@ -120,18 +120,18 @@ class Exporter
         // Pack values onto each line; before appending the next value,
         // check that the line would still hold <= 20 items.
         $subIndent = $indent.'    ';
-        $j = -1;
+        $j = null;
         $code = '';
         $line = '';
         $lineSize = 0;
         foreach ($value as $k => $v) {
             $part = '';
             $partSize = 1;
-            if (!\is_int($k) || 1 !== $k - $j) {
+            if (!\is_int($k) || 0 > $k || 1 !== $k - ($j ?? -1)) {
                 $part .= self::export($k, $subIndent).' => ';
                 ++$partSize;
             }
-            if (\is_int($k) && $k > $j) {
+            if (\is_int($k) && (null === $j || $k > $j)) {
                 $j = $k;
             }
             $part .= self::export($v, $subIndent).',';

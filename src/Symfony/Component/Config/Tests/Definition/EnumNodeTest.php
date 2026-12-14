@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Config\Tests\Definition;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\EnumNode;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
@@ -131,6 +132,49 @@ class EnumNodeTest extends TestCase
         $node = new EnumNode('foo', null, enumFqcn: IntegerBackedTestEnum::class);
 
         $this->assertSame(IntegerBackedTestEnum::One, $node->finalize(1));
+    }
+
+    #[DataProvider('provideLosslessIntEnumStrings')]
+    public function testFinalizeWithIntegerEnumFqcnAcceptsLosslessNumericString(string $value)
+    {
+        $node = new EnumNode('foo', null, [], '.', IntegerBackedTestEnum::class);
+
+        $this->assertSame(IntegerBackedTestEnum::One, $node->finalize($value));
+    }
+
+    public static function provideLosslessIntEnumStrings(): iterable
+    {
+        yield 'int string' => ['1'];
+        yield 'signed int string' => ['+1'];
+        yield 'zero-padded int string' => ['01'];
+        yield 'exact float string' => ['1.0'];
+        yield 'exact scientific notation' => ['1e0'];
+        yield 'whitespace padded' => [' 1 '];
+        yield 'trailing newline' => ["1\n"];
+    }
+
+    #[DataProvider('provideInvalidNumericIntEnumStrings')]
+    public function testFinalizeWithIntegerEnumFqcnRejectsFractionalOrOutOfRangeString(string $value)
+    {
+        $node = new EnumNode('foo', null, [], '.', IntegerBackedTestEnum::class);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage(\sprintf('The value "%s" is not allowed for path "foo". Permissible values: 1, 2 (cases of the "%s" enum).', $value, IntegerBackedTestEnum::class));
+
+        $node->finalize($value);
+    }
+
+    public static function provideInvalidNumericIntEnumStrings(): iterable
+    {
+        $max = (string) \PHP_INT_MAX;
+
+        yield 'fractional float string' => ['1.5'];
+        yield 'negative fractional float string' => ['-1.5'];
+        yield 'fractional scientific notation' => ['15e-1'];
+        yield 'unbacked scientific notation' => ['1e1'];
+        yield 'float max overflow' => [$max.'.0'];
+        yield 'scientific notation overflow' => ['1e20'];
+        yield 'PHP_INT_MAX + 1' => [substr_replace($max, (string) ((int) substr($max, -1) + 1), -1)];
     }
 
     public function testFinalizeWithStringEnumFqcnWithWrongCase()

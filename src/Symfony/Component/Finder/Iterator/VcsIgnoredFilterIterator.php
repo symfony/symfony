@@ -204,7 +204,8 @@ final class VcsIgnoredFilterIterator extends \FilterIterator
 
         $rules = [];
 
-        foreach (preg_split('~\r\n?|\n~', file_get_contents($path)) as $line) {
+        // git skips a UTF-8 BOM at the start of the file
+        foreach (preg_split('~^\xEF\xBB\xBF|\r\n?|\n~', file_get_contents($path)) as $line) {
             // only a line starting with "#" is a comment, and only trailing spaces are stripped
             if (str_starts_with($line, '#')) {
                 continue;
@@ -224,8 +225,8 @@ final class VcsIgnoredFilterIterator extends \FilterIterator
                 continue;
             }
 
-            if (str_starts_with($line, '#')) {
-                // the leading "!" is already stripped, so a "#" here starts a pattern, not a comment
+            if (str_starts_with($line, '#') || str_starts_with($line, "\xEF\xBB\xBF")) {
+                // the leading "!" and BOM are already stripped, so a "#" or a BOM here starts a pattern
                 $line = '\\'.$line;
             }
 

@@ -111,7 +111,7 @@ final class Transport
 
     public static function fromDsn(#[\SensitiveParameter] string $dsn, ?EventDispatcherInterface $dispatcher = null, ?HttpClientInterface $client = null): TransportInterface
     {
-        $factory = new self(self::getDefaultFactories($dispatcher, $client));
+        $factory = new self(iterator_to_array(self::getDefaultFactories($dispatcher, $client)));
 
         return $factory->fromString($dsn);
     }

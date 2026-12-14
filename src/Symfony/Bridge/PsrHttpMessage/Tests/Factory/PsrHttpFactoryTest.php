@@ -14,6 +14,8 @@ namespace Symfony\Bridge\PsrHttpMessage\Tests\Factory;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ServerRequestFactoryInterface;
+use Psr\Http\Message\ServerRequestInterface;
 use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -115,6 +117,32 @@ class PsrHttpFactoryTest extends TestCase
         $this->assertSame('2.8', $serverParams['HTTP_X_SYMFONY']);
         $this->assertSame('POST', $psrRequest->getMethod());
         $this->assertSame(['2.8'], $psrRequest->getHeader('X-Symfony'));
+    }
+
+    #[DataProvider('provideFactories')]
+    public function testCreateRequestWithProtocolVersion(PsrHttpFactory $factory)
+    {
+        $request = new Request([], [], [], [], [], ['HTTP_HOST' => 'dunglas.fr', 'SERVER_PROTOCOL' => 'HTTP/2.0']);
+
+        $this->assertSame('2.0', $factory->createRequest($request)->getProtocolVersion());
+    }
+
+    public function testCreateRequestWithUnsupportedProtocolVersion()
+    {
+        $psrRequest = $this->createStub(ServerRequestInterface::class);
+        $psrRequest->method('withProtocolVersion')->willThrowException(new \InvalidArgumentException('Unsupported HTTP protocol version "3.0" provided'));
+        foreach (['withHeader', 'withBody', 'withUploadedFiles', 'withCookieParams', 'withQueryParams', 'withParsedBody', 'withAttribute'] as $method) {
+            $psrRequest->method($method)->willReturnSelf();
+        }
+
+        $serverRequestFactory = $this->createStub(ServerRequestFactoryInterface::class);
+        $serverRequestFactory->method('createServerRequest')->willReturn($psrRequest);
+        $psr17Factory = new Psr17Factory();
+        $factory = new PsrHttpFactory($serverRequestFactory, $psr17Factory, $psr17Factory, $psr17Factory);
+
+        $request = new Request([], [], [], [], [], ['HTTP_HOST' => 'dunglas.fr', 'SERVER_PROTOCOL' => 'HTTP/3.0']);
+
+        $this->assertSame($psrRequest, $factory->createRequest($request));
     }
 
     public function testGetContentCanBeCalledAfterRequestCreation()

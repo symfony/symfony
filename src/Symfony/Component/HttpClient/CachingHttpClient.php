@@ -205,9 +205,13 @@ class CachingHttpClient implements HttpClientInterface, LoggerAwareInterface, Re
         }
 
         $credentials = array_filter(array_intersect_key($options, self::CREDENTIAL_OPTIONS));
-        $requestHash = self::hash($method.$url.serialize(array_intersect_key($options['normalized_headers'], self::RESPONSE_INFLUENCING_HEADERS) + $credentials));
+        // a redirect that isn't followed is not the response that other requests to the same URL expect, and vice versa
+        $redirects = 0 < $options['max_redirects'] ? [] : ['max_redirects' => 0];
+        $requestHash = self::hash($method.$url.serialize(array_intersect_key($options['normalized_headers'], self::RESPONSE_INFLUENCING_HEADERS) + $credentials + $redirects));
         $varyKey = "vary_{$requestHash}";
-        $varyFields = $this->cache->get($varyKey, static fn ($item, &$save): array => ($save = false) ?: [], 0);
+        $varyFields = $this->cache->get($varyKey, static fn ($item, &$save): ?array => ($save = false) ?: null, 0);
+        $hasVaryFields = null !== $varyFields;
+        $varyFields ??= [];
 
         $metadataKey = self::getMetadataKey($requestHash, $options['normalized_headers'], $varyFields);
         $cachedData = $this->cache->get($metadataKey, static fn ($item, &$save): array => ($save = false) ?: [], 0);
@@ -260,6 +264,7 @@ class CachingHttpClient implements HttpClientInterface, LoggerAwareInterface, Re
             $requestHash,
             $varyKey,
             $varyFields,
+            $hasVaryFields,
             &$metadataKey,
             $cachedData,
             &$freshness,
@@ -326,7 +331,8 @@ class CachingHttpClient implements HttpClientInterface, LoggerAwareInterface, Re
 
                     $responseTime = time();
                     $correctedInitialAge = self::getCorrectedInitialAge($headers, $requestTime, $responseTime);
-                    $updatedHeaders = self::filterStorableHeaders(array_merge($cachedData['headers'], $headers), self::getExcludedHeaders($headers));
+                    // RFC 9111 Section 3.2: the Content-Length of the stored response must not be updated
+                    $updatedHeaders = self::filterStorableHeaders(array_merge($cachedData['headers'], array_diff_key($headers, ['content-length' => true])), self::getExcludedHeaders($headers));
                     $updatedCachedData = array_replace($cachedData, [
                         'stored_at' => $responseTime,
                         'initial_age' => $correctedInitialAge,
@@ -348,6 +354,13 @@ class CachingHttpClient implements HttpClientInterface, LoggerAwareInterface, Re
                             $item->expiresAt($expiresAt)->tag([$fullUrlTag, $metadataKey]);
 
                             return $updatedCachedData;
+                        }, \INF);
+
+                        // the metadata can't be found without the vary fields, so they must not expire before it
+                        $this->cache->get($varyKey, static function (ItemInterface $item) use ($newVaryFields, $expiresAt, $fullUrlTag): array {
+                            $item->expiresAt($expiresAt)->tag([$fullUrlTag]);
+
+                            return $newVaryFields;
                         }, \INF);
                     }
 
@@ -418,7 +431,8 @@ class CachingHttpClient implements HttpClientInterface, LoggerAwareInterface, Re
                 sort($newVaryFields);
 
                 if ($varyFields !== $newVaryFields) {
-                    $this->cache->invalidateTags([$fullUrlTag]);
+                    // when no vary fields were stored for this request, there is nothing to replace, and the tag would evict the other variants of the URL
+                    $hasVaryFields && $this->cache->invalidateTags([$fullUrlTag]);
 
                     $metadataKey = self::getMetadataKey($requestHash, $options['normalized_headers'], $newVaryFields);
                 }

@@ -42,7 +42,7 @@ final class BuiltinTypeValueResolver implements ValueResolverInterface
 
             $value = $input->getArgument($argument->name);
 
-            if (\is_string($value) && \in_array($argument->typeName, ['int', 'float'], true) && !is_numeric($value)) {
+            if (\is_string($value) && (('int' === $argument->typeName && null === Argument::toInt($value)) || ('float' === $argument->typeName && !is_numeric($value)))) {
                 throw InvalidArgumentException::fromInvalidType($argument->name, $value, $argument->typeName);
             }
 
@@ -74,17 +74,12 @@ final class BuiltinTypeValueResolver implements ValueResolverInterface
             default => null,
         };
 
-        if (\is_string($value) && null !== $expectedType && !is_numeric($value)) {
+        if (\is_string($value) && (('int' === $expectedType && null === Argument::toInt($value)) || ('float' === $expectedType && !is_numeric($value)))) {
             throw InvalidOptionException::fromInvalidType($option->name, $value, $expectedType);
         }
 
         if ('array' === $option->typeName && $option->allowNull && [] === $value) {
             return null;
-        }
-
-        // PHP converts a numeric string out of the int range to true for a bool|int parameter
-        if ('bool|int' === $option->typeName && \is_string($value) && is_numeric($value) && \is_float($number = $value + 0) && ($number >= \PHP_INT_MAX || $number < \PHP_INT_MIN)) {
-            throw InvalidOptionException::fromInvalidType($option->name, $value, 'int');
         }
 
         if ('bool' === $option->typeName) {

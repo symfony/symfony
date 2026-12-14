@@ -11,7 +11,12 @@
 
 namespace Symfony\Component\Notifier\Bridge\Ntfy\Tests;
 
+use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Bridge\Ntfy\NtfyTransportFactory;
+use Symfony\Component\Notifier\Event\SentMessageEvent;
+use Symfony\Component\Notifier\Message\PushMessage;
 use Symfony\Component\Notifier\Test\AbstractTransportFactoryTestCase;
 use Symfony\Component\Notifier\Transport\Dsn;
 use Symfony\Component\Notifier\Transport\TransportFactoryInterface;
@@ -43,6 +48,23 @@ final class NtfyTransportFactoryTest extends AbstractTransportFactoryTestCase
             $transport = $this->createFactory()->create(new Dsn('ntfy://user:password@default/test?'.$query));
             $this->assertSame($secureHttp, (new \ReflectionProperty($transport, 'secureHttp'))->getValue($transport), $query);
         }
+    }
+
+    public function testCreateUsesGivenHttpClientAndDispatcher()
+    {
+        $client = new MockHttpClient(new MockResponse(json_encode(['id' => '2BYIwRmvBKcv'])));
+        $dispatcher = new EventDispatcher();
+        $sentMessages = [];
+        $dispatcher->addListener(SentMessageEvent::class, static function (SentMessageEvent $event) use (&$sentMessages) {
+            $sentMessages[] = $event->getMessage();
+        });
+
+        $transport = (new NtfyTransportFactory($dispatcher, $client))->create(new Dsn('ntfy://host.test/test'));
+        $sentMessage = $transport->send(new PushMessage('Hello', 'World'));
+
+        $this->assertSame(1, $client->getRequestsCount());
+        $this->assertSame('2BYIwRmvBKcv', $sentMessage->getMessageId());
+        $this->assertSame([$sentMessage], $sentMessages);
     }
 
     public static function createProvider(): iterable

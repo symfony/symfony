@@ -53,6 +53,7 @@ class HttpFoundationFactory implements HttpFoundationFactoryInterface
         }
 
         $server['REQUEST_METHOD'] = $psrRequest->getMethod();
+        $server['SERVER_PROTOCOL'] = 'HTTP/'.$psrRequest->getProtocolVersion();
 
         $server = array_replace($psrRequest->getServerParams(), $server);
 

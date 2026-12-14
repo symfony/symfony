@@ -68,6 +68,18 @@ final class DeduplicateMiddlewareTest extends MiddlewareTestCase
         $decorator->handle($envelope3, $this->getStackMock(true));
     }
 
+    public function testDeduplicateMiddlewareIfTheSameEnvelopeIsDispatchedTwice()
+    {
+        $store = SemaphoreStore::isSupported() ? new SemaphoreStore() : new FlockStore();
+        $decorator = new DeduplicateMiddleware(new LockFactory($store));
+        $envelope = new Envelope(new DummyMessage('Hello'), [new DeduplicateStamp('id')]);
+
+        $sent = $decorator->handle($envelope, $this->getStackMock(true));
+        $decorator->handle($envelope, $this->getStackMock(false));
+
+        $decorator->handle($sent->with(new ReceivedStamp('transport')), $this->getStackMock(true));
+    }
+
     public function testLockIsNotReleasedWhenHandlerThrows()
     {
         $store = SemaphoreStore::isSupported() ? new SemaphoreStore() : new FlockStore();

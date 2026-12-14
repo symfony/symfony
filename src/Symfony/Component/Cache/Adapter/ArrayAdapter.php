@@ -36,6 +36,7 @@ class ArrayAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
     private array $values = [];
     private array $tags = [];
     private array $expiries = [];
+    private float $nextExpiry = \INF;
     private array $subPools = [];
     private array $explicitExpiries = [];
 
@@ -218,14 +219,30 @@ class ArrayAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
         if ($this->maxItems) {
             unset($this->values[$key], $this->tags[$key]);
 
-            // Iterate items and vacuum expired ones while we are at it
-            foreach ($this->values as $k => $v) {
-                if ($this->expiries[$k] > $now && \count($this->values) < $this->maxItems) {
-                    break;
-                }
-
+            // Vacuum expired items while they come first in access order
+            while (null !== ($k = array_key_first($this->values)) && $this->expiries[$k] <= $now) {
                 unset($this->values[$k], $this->tags[$k], $this->expiries[$k], $this->explicitExpiries[$k]);
             }
+
+            // Access order and expiry order can differ. Only scan a full pool when an item could have expired.
+            if ($this->nextExpiry <= $now && \count($this->values) >= $this->maxItems) {
+                $nextExpiry = \INF;
+                foreach ($this->expiries as $k => $expiresAt) {
+                    if ($expiresAt <= $now) {
+                        unset($this->values[$k], $this->tags[$k], $this->expiries[$k], $this->explicitExpiries[$k]);
+                    } elseif ($expiresAt < $nextExpiry) {
+                        $nextExpiry = $expiresAt;
+                    }
+                }
+                $this->nextExpiry = $nextExpiry;
+            }
+
+            if (\count($this->values) >= $this->maxItems) {
+                $k = array_key_first($this->values);
+                unset($this->values[$k], $this->tags[$k], $this->expiries[$k], $this->explicitExpiries[$k]);
+            }
+
+            $this->nextExpiry = min($this->nextExpiry, $expiry ?? \INF);
         }
 
         $this->values[$key] = $value;
@@ -282,6 +299,7 @@ class ArrayAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
             }
         }
 
+        $this->nextExpiry = \INF;
         $this->values = $this->tags = $this->expiries = $this->explicitExpiries = [];
 
         return true;

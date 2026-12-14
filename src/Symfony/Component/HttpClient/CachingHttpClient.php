@@ -341,7 +341,8 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
 
                     $responseTime = time();
                     $correctedInitialAge = self::getCorrectedInitialAge($headers, $requestTime, $responseTime);
-                    $updatedHeaders = self::filterStorableHeaders(array_merge($cachedData['headers'], $headers), self::getExcludedHeaders($headers));
+                    // RFC 9111 Section 3.2: the Content-Length of the stored response must not be updated
+                    $updatedHeaders = self::filterStorableHeaders(array_merge($cachedData['headers'], array_diff_key($headers, ['content-length' => true])), self::getExcludedHeaders($headers));
                     $updatedCachedData = array_replace($cachedData, [
                         'stored_at' => $responseTime,
                         'initial_age' => $correctedInitialAge,

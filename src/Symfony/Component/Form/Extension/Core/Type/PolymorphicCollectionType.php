@@ -83,13 +83,15 @@ class PolymorphicCollectionType extends AbstractType
 
     public function finishView(FormView $view, FormInterface $form, array $options): void
     {
+        $entryPrefixes = array_unique(['collection_entry', ...array_map(static fn (string $prefix): string => $prefix.'_entry', \array_slice($view->vars['block_prefixes'], 1, -1))]);
+
         // entries do not share a type, so the offset is computed for each of them
         foreach ($view as $name => $entryView) {
             if (!isset($form[$name])) {
                 continue;
             }
 
-            array_splice($entryView->vars['block_prefixes'], self::prefixOffset($form[$name]), 0, 'collection_entry');
+            array_splice($entryView->vars['block_prefixes'], self::prefixOffset($form[$name]), 0, array_diff($entryPrefixes, $entryView->vars['block_prefixes']));
         }
 
         if (!$prototypes = $form->getConfig()->getAttribute('prototypes')) {
@@ -97,11 +99,12 @@ class PolymorphicCollectionType extends AbstractType
         }
 
         foreach ($prototypes as $name => $prototype) {
-            if ($view->vars['prototypes'][$name]->vars['multipart']) {
+            $prototypeView = $view->vars['prototypes'][$name];
+            if ($prototypeView->vars['multipart']) {
                 $view->vars['multipart'] = true;
             }
 
-            array_splice($view->vars['prototypes'][$name]->vars['block_prefixes'], self::prefixOffset($prototype), 0, 'collection_entry');
+            array_splice($prototypeView->vars['block_prefixes'], self::prefixOffset($prototype), 0, array_diff($entryPrefixes, $prototypeView->vars['block_prefixes']));
         }
     }
 

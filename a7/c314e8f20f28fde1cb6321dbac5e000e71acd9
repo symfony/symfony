@@ -1,0 +1,25 @@
+---------------------------------------------------------------------------
+
+by KalimeroMK at 2026-10-31T23:48:49Z
+
+The failing unit tests are unrelated to this PR — `RedisProxiesTest` fails the same way on the 8.1/8.2 branches: relay 0.61 added `reconnect()` and `RelayClusterProxy` doesn't proxy it. Fix in #67721; the `RelayProxy` half is already covered by the pending merge-up of #67681.
+
+---------------------------------------------------------------------------
+
+by KalimeroMK at 2026-11-28T23:36:07Z
+
+Done in 913c8b1: took your isRequired() suggestion, added the option to PolymorphicCollectionType too, and moved the CHANGELOG line to a new 8.3 section. Rebased on 8.3.
+
+---------------------------------------------------------------------------
+
+by KalimeroMK at 2026-12-05T14:41:50Z
+
+Rebased on 8.3 to fix the CHANGELOG conflict.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:08:01Z
+
+I rebased to fix the CHANGELOG conflict. I also updated the docblock of `FormInterface::isRequired()`, since it still said that a form is never required when its parent isn't.
+
+@yceruto your loop and the nested test are in, is it good for you?

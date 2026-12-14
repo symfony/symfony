@@ -12,12 +12,8 @@
 namespace Symfony\Component\Notifier\Bridge\GoSms\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use Symfony\Component\Cache\Adapter\ArrayAdapter;
-use Symfony\Component\HttpClient\MockHttpClient;
-use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Notifier\Bridge\GoSms\GoSmsTransportFactory;
 use Symfony\Component\Notifier\Exception\InvalidArgumentException;
-use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Test\AbstractTransportFactoryTestCase;
 use Symfony\Component\Notifier\Test\IncompleteDsnTestTrait;
 use Symfony\Component\Notifier\Test\MissingRequiredOptionTestTrait;
@@ -77,18 +73,5 @@ final class GoSmsTransportFactoryTest extends AbstractTransportFactoryTestCase
         yield 'zero' => ['0'];
         yield 'negative' => ['-1'];
         yield 'decimal' => ['1.5'];
-    }
-
-    public function testCreateWithCache()
-    {
-        $cache = new ArrayAdapter();
-        $client = new MockHttpClient([
-            new JsonMockResponse(['access_token' => 'token', 'expires_in' => 3600]),
-            new JsonMockResponse(['recipients' => ['invalid' => []], 'link' => 'api/v1/messages/42'], ['http_code' => 201]),
-        ]);
-
-        (new GoSmsTransportFactory(null, $client, $cache))->create(new Dsn('gosms://clientId:clientSecret@default?channel=123'))->send(new SmsMessage('+420111222333', 'Hello!'));
-
-        $this->assertCount(1, $cache->getValues());
     }
 }

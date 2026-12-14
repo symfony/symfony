@@ -12,7 +12,6 @@
 namespace Symfony\Component\Notifier\Bridge\GoSms\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -64,16 +63,15 @@ final class GoSmsTransportTest extends TransportTestCase
                 $this->assertSame('https://host.test/api/v1/messages', $url);
                 $this->assertContains('Authorization: Bearer token', $options['headers']);
                 $this->assertSame([
-                    'message' => 'Hello!',
-                    'recipients' => '+420111222333',
                     'channel' => 456,
                     'expectedSendStart' => '2026-12-13T09:30:00Z',
+                    'message' => 'Hello!',
+                    'recipients' => '+420111222333',
                 ], json_decode($options['body'], true));
 
                 return new JsonMockResponse(['recipients' => ['invalid' => []], 'link' => 'api/v1/messages/42'], ['http_code' => 201]);
             },
             function (string $method, string $url, array $options): JsonMockResponse {
-                // The access token is reused
                 $this->assertSame('https://host.test/api/v1/messages', $url);
                 $this->assertSame(123, json_decode($options['body'], true)['channel']);
 
@@ -125,13 +123,36 @@ final class GoSmsTransportTest extends TransportTestCase
     {
         $client = new MockHttpClient([
             new JsonMockResponse(['access_token' => 'token', 'expires_in' => 3600]),
-            new JsonMockResponse(['recipients' => ['invalid' => ['123']], 'link' => 'api/v1/messages/42'], ['http_code' => 201]),
+            new JsonMockResponse([
+                'type' => '',
+                'title' => 'Invalid Message',
+                'status' => '400',
+                'detail' => 'Message contains invalid fields and cannot be sent',
+                'errors' => ['Invalid Recipients: 123'],
+            ], ['http_code' => 400, 'response_headers' => ['content-type' => 'application/problem+json']]),
         ]);
 
         $this->expectException(TransportException::class);
-        $this->expectExceptionMessage('Unable to send the SMS: invalid recipients "123".');
+        $this->expectExceptionMessage('Unable to send the SMS: "Invalid Message (Message contains invalid fields and cannot be sent, Invalid Recipients: 123)".');
 
         self::createTransport($client)->send(new SmsMessage('123', 'Hello!'));
+    }
+
+    public function testOptionsDoNotOverrideMessageAndRecipients()
+    {
+        $client = new MockHttpClient([
+            new JsonMockResponse(['access_token' => 'token', 'expires_in' => 3600]),
+            function (string $method, string $url, array $options): JsonMockResponse {
+                $body = json_decode($options['body'], true);
+                $this->assertSame('Hello!', $body['message']);
+                $this->assertSame('+420111222333', $body['recipients']);
+
+                return new JsonMockResponse(['recipients' => ['invalid' => []], 'link' => 'api/v1/messages/42'], ['http_code' => 201]);
+            },
+        ]);
+        $options = new GoSmsOptions(['message' => 'Other', 'recipients' => ['+420111222333', '+420111333444']]);
+
+        self::createTransport($client)->send(new SmsMessage('+420111222333', 'Hello!', '', $options));
     }
 
     public function testAccessTokenIsRenewedAfterUnauthorizedResponse()
@@ -154,7 +175,6 @@ final class GoSmsTransportTest extends TransportTestCase
     public function testExpiredAccessTokenIsRenewed()
     {
         $client = new MockHttpClient([
-            // The token expiring in less than a minute is not reused
             new JsonMockResponse(['access_token' => 'expiring', 'expires_in' => 30]),
             new JsonMockResponse(['recipients' => ['invalid' => []], 'link' => 'api/v1/messages/42'], ['http_code' => 201]),
             new JsonMockResponse(['access_token' => 'token', 'expires_in' => 3600]),
@@ -208,51 +228,5 @@ final class GoSmsTransportTest extends TransportTestCase
         $this->expectExceptionMessage('Unable to send the SMS: invalid response.');
 
         self::createTransport($client)->send(new SmsMessage('+420111222333', 'Hello!'));
-    }
-
-    public function testAccessTokenIsCached()
-    {
-        $cache = new ArrayAdapter();
-        $client = new MockHttpClient([
-            new JsonMockResponse(['access_token' => 'token', 'expires_in' => 3600]),
-            new JsonMockResponse(['recipients' => ['invalid' => []], 'link' => 'api/v1/messages/42'], ['http_code' => 201]),
-            function (string $method, string $url, array $options): JsonMockResponse {
-                // The access token is reused by another transport instance
-                $this->assertSame('https://host.test/api/v1/messages', $url);
-                $this->assertContains('Authorization: Bearer token', $options['headers']);
-
-                return new JsonMockResponse(['recipients' => ['invalid' => []], 'link' => 'api/v1/messages/43'], ['http_code' => 201]);
-            },
-        ]);
-
-        (new GoSmsTransport('clientId', 'clientSecret', 123, $client, null, $cache))->setHost('host.test')->send(new SmsMessage('+420111222333', 'Hello!'));
-        $sentMessage = (new GoSmsTransport('clientId', 'clientSecret', 123, $client, null, $cache))->setHost('host.test')->send(new SmsMessage('+420111222333', 'Hello!'));
-
-        $this->assertSame('43', $sentMessage->getMessageId());
-        $this->assertSame(3, $client->getRequestsCount());
-    }
-
-    public function testCachedAccessTokenIsRemovedAfterUnauthorizedResponse()
-    {
-        $cache = new ArrayAdapter();
-        $client = new MockHttpClient([
-            new JsonMockResponse(['access_token' => 'revoked', 'expires_in' => 3600]),
-            new JsonMockResponse(['recipients' => ['invalid' => []], 'link' => 'api/v1/messages/42'], ['http_code' => 201]),
-            new JsonMockResponse(['error' => 'invalid_grant'], ['http_code' => 401]),
-            new JsonMockResponse(['access_token' => 'token', 'expires_in' => 3600]),
-            new JsonMockResponse(['recipients' => ['invalid' => []], 'link' => 'api/v1/messages/43'], ['http_code' => 201]),
-            function (string $method, string $url, array $options): JsonMockResponse {
-                $this->assertContains('Authorization: Bearer token', $options['headers']);
-
-                return new JsonMockResponse(['recipients' => ['invalid' => []], 'link' => 'api/v1/messages/44'], ['http_code' => 201]);
-            },
-        ]);
-        $transport = (new GoSmsTransport('clientId', 'clientSecret', 123, $client, null, $cache))->setHost('host.test');
-
-        $transport->send(new SmsMessage('+420111222333', 'Hello!'));
-        $this->assertSame('43', $transport->send(new SmsMessage('+420111222333', 'Hello!'))->getMessageId());
-        // The new access token is cached
-        $this->assertSame('44', (new GoSmsTransport('clientId', 'clientSecret', 123, $client, null, $cache))->setHost('host.test')->send(new SmsMessage('+420111222333', 'Hello!'))->getMessageId());
-        $this->assertSame(6, $client->getRequestsCount());
     }
 }

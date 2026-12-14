@@ -21,10 +21,8 @@ The client ID, the client secret and the IDs of the channels can be found in the
 Access Token
 ------------
 
-The OAuth access token is requested before sending the first message and it is
-renewed a minute before it expires. When the `cache.app` service is available,
-the token is stored in it and shared between requests and processes; otherwise
-it is kept only for the lifetime of the transport.
+The OAuth access token is requested before sending the first message, it is
+kept in memory and renewed a minute before it expires.
 
 Adding Options to a Message
 ---------------------------

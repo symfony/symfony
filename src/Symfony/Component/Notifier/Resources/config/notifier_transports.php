@@ -139,7 +139,6 @@ return static function (ContainerConfigurator $container) {
 
         ->set('notifier.transport_factory.go-sms', Bridge\GoSms\GoSmsTransportFactory::class)
             ->parent('notifier.transport_factory.abstract')
-            ->args([service('cache.app')->ignoreOnInvalid()])
             ->tag('texter.transport_factory')
 
         ->set('notifier.transport_factory.null', NullTransportFactory::class)

@@ -18,8 +18,6 @@ use Symfony\Component\Notifier\Message\MessageInterface;
 use Symfony\Component\Notifier\Message\SentMessage;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Symfony\Component\Notifier\Transport\AbstractTransport;
-use Symfony\Contracts\Cache\CacheInterface;
-use Symfony\Contracts\Cache\ItemInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
@@ -42,7 +40,6 @@ final class GoSmsTransport extends AbstractTransport
         private readonly int $channel,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
-        private readonly ?CacheInterface $cache = null,
     ) {
         parent::__construct($client, $dispatcher);
     }
@@ -68,10 +65,10 @@ final class GoSmsTransport extends AbstractTransport
         }
 
         $body = [
-            'message' => $message->getSubject(),
-            'recipients' => $message->getPhone(),
             'channel' => $this->channel,
             ...$options?->toArray() ?? [],
+            'message' => $message->getSubject(),
+            'recipients' => $message->getPhone(),
         ];
 
         $response = $this->sendMessage($body);
@@ -79,7 +76,6 @@ final class GoSmsTransport extends AbstractTransport
         if (401 === $response->getStatusCode()) {
             // The access token has been revoked, the message is sent again with a new one
             $this->accessToken = null;
-            $this->cache?->delete($this->getAccessTokenCacheKey());
             $response = $this->sendMessage($body);
         }
 
@@ -91,10 +87,6 @@ final class GoSmsTransport extends AbstractTransport
             $content = $response->toArray();
         } catch (DecodingExceptionInterface $e) {
             throw new TransportException('Unable to send the SMS: invalid response.', $response, 0, $e);
-        }
-
-        if ([] !== ($content['recipients']['invalid'] ?? [])) {
-            throw new TransportException(\sprintf('Unable to send the SMS: invalid recipients "%s".', implode('", "', $content['recipients']['invalid'])), $response);
         }
 
         $sentMessage = new SentMessage($message, (string) $this);
@@ -124,26 +116,12 @@ final class GoSmsTransport extends AbstractTransport
 
     private function getAccessToken(): string
     {
-        if (null !== $this->cache) {
-            return $this->cache->get($this->getAccessTokenCacheKey(), function (ItemInterface $item): string {
-                [$accessToken, $lifetime] = $this->requestAccessToken();
-                $item->expiresAfter($lifetime);
-
-                return $accessToken;
-            });
-        }
-
         if (null === $this->accessToken || time() >= $this->accessTokenExpiresAt) {
             [$this->accessToken, $lifetime] = $this->requestAccessToken();
             $this->accessTokenExpiresAt = time() + $lifetime;
         }
 
         return $this->accessToken;
-    }
-
-    private function getAccessTokenCacheKey(): string
-    {
-        return 'gosms.access_token.'.hash('xxh128', implode("\0", [$this->getEndpoint(), $this->clientId, $this->clientSecret]));
     }
 
     /**

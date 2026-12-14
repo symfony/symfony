@@ -15,23 +15,12 @@ use Symfony\Component\Notifier\Exception\InvalidArgumentException;
 use Symfony\Component\Notifier\Exception\UnsupportedSchemeException;
 use Symfony\Component\Notifier\Transport\AbstractTransportFactory;
 use Symfony\Component\Notifier\Transport\Dsn;
-use Symfony\Contracts\Cache\CacheInterface;
-use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
-use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * @author Roman Ondráček <mail@romanondracek.cz>
  */
 final class GoSmsTransportFactory extends AbstractTransportFactory
 {
-    public function __construct(
-        ?EventDispatcherInterface $dispatcher = null,
-        ?HttpClientInterface $client = null,
-        private readonly ?CacheInterface $cache = null,
-    ) {
-        parent::__construct($dispatcher, $client);
-    }
-
     public function create(Dsn $dsn): GoSmsTransport
     {
         if ('gosms' !== $dsn->getScheme()) {
@@ -43,7 +32,7 @@ final class GoSmsTransportFactory extends AbstractTransportFactory
 
         $host = 'default' === $dsn->getHost() ? null : $dsn->getHost();
 
-        return (new GoSmsTransport($this->getUser($dsn), $this->getPassword($dsn), $channel, $this->client, $this->dispatcher, $this->cache))
+        return (new GoSmsTransport($this->getUser($dsn), $this->getPassword($dsn), $channel, $this->client, $this->dispatcher))
             ->setHost($host)
             ->setPort($dsn->getPort())
             ->setSsl($this->getSsl($dsn));

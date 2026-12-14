@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-12-14T12:16:24Z
+
+@mtarld I applied both suggestions in 6164b1fc3. The constructor now checks whether the caller supplied either dependency. The resolver uses a single condition and keeps self, static and parent on the parser path. All 887 TypeInfo tests passed.

@@ -309,6 +309,19 @@ class SettingsListTest extends TestCase
         $this->assertCount(\count($cancelBefore), $dispatcher->getListeners(CancelEvent::class));
     }
 
+    public function testALabelOrValueWithLineBreaksStaysOnItsRow()
+    {
+        $widget = new SettingsListWidget([
+            new SettingItem('a', "one\r\ntwo", "three\nfour"),
+            new SettingItem('b', "five\nsix", 'seven'),
+        ]);
+        $lines = array_map(AnsiUtils::stripAnsiCodes(...), $widget->render(new RenderContext(30, 24)));
+
+        $this->assertCount(3, $lines);
+        $this->assertSame('→ one two         three four', $lines[0]);
+        $this->assertSame('  five six             seven', $lines[1]);
+    }
+
     public function testUpdateValue()
     {
         $widget = new SettingsListWidget($this->createItems());

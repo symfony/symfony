@@ -237,7 +237,7 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface
         // Compute max label width from visible items for alignment
         $maxLabelWidth = 0;
         for ($i = $startIndex; $i < $endIndex; ++$i) {
-            $maxLabelWidth = max($maxLabelWidth, AnsiUtils::visibleWidth($this->filteredItems[$i]['label']));
+            $maxLabelWidth = max($maxLabelWidth, AnsiUtils::visibleWidth($this->toSingleLine($this->filteredItems[$i]['label'])));
         }
         $labelColumnWidth = min(30, $maxLabelWidth);
 
@@ -245,7 +245,7 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface
         for ($i = $startIndex; $i < $endIndex; ++$i) {
             $item = $this->filteredItems[$i];
             $isSelected = $i === $this->selectedIndex;
-            $description = isset($item['description']) ? $this->normalizeDescription($item['description']) : null;
+            $description = isset($item['description']) ? trim($this->toSingleLine($item['description'])) : null;
             $line = $this->renderItem($item, $isSelected, $description, $columns, $labelColumnWidth);
             // renderItem() budgets the label against the columns left after
             // its prefix, but the prefix itself is emitted unconditionally
@@ -285,7 +285,7 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface
      */
     private function renderItem(array $item, bool $isSelected, ?string $description, int $columns, int $labelColumnWidth): string
     {
-        $displayValue = $item['label'];
+        $displayValue = $this->toSingleLine($item['label']);
         $alignedWidth = $labelColumnWidth + 2;
 
         if ($isSelected) {
@@ -345,10 +345,9 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface
         return AnsiUtils::visibleWidth($label) <= $columns ? $label : AnsiUtils::truncateToWidth($label, $columns - 2, '');
     }
 
-    private function normalizeDescription(string $description): string
+    private function toSingleLine(string $text): string
     {
-        // Convert multiline to single line
-        return trim(preg_replace('/[\r\n]+/', ' ', $description));
+        return preg_replace('/[\r\n]+/', ' ', $text) ?? $text;
     }
 
     private function confirmSelection(): void

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T11:36:00Z
+
+I reverted the named arguments: we don't use them when calling Symfony classes. The Fabbot report on these two lines is a false positive. Its regexp takes the empty path for the start of the message, and the patch it suggests isn't even valid PHP. It's fine to leave Fabbot red here.

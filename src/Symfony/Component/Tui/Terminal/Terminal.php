@@ -28,6 +28,8 @@ final class Terminal implements TerminalInterface
     // How long a lone ESC waits for the rest of an escape sequence, locally and over SSH, in seconds
     private const float ESCAPE_TIMEOUT = 0.01;
     private const float SSH_ESCAPE_TIMEOUT = 0.1;
+    // How long stop() waits for the reply that ends the input still on its way, in seconds
+    private const int DISCARD_INPUT_TIMEOUT = 1;
     // How often the timer that keeps the event loop alive without STDIN fires, in seconds: the loop sleeps until then with usleep(), which takes at most about 71 minutes on PHP 8.6
     private const float KEEP_ALIVE_INTERVAL = 60.0;
 
@@ -153,6 +155,7 @@ final class Terminal implements TerminalInterface
         if ($this->kittyProtocolActive) {
             $this->write("\x1b[<u");
             $this->kittyProtocolActive = false;
+            $this->discardPendingInput();
         }
 
         // Clear stdin buffer
@@ -377,6 +380,39 @@ final class Terminal implements TerminalInterface
         }
 
         return $available = (bool) shell_exec('stty 2>/dev/null');
+    }
+
+    /**
+     * Discard the input sent before the terminal stopped using the Kitty protocol.
+     *
+     * Over a slow connection, the release of the key that quits is still on its way, and the shell would read it as text.
+     * The terminal replies to the query after everything it sent before, so the reply tells when to stop reading.
+     */
+    private function discardPendingInput(): void
+    {
+        $this->write("\x1b[?u");
+
+        // Read byte by byte and unbuffered, as what follows the reply is for the shell
+        stream_set_read_buffer(\STDIN, 0);
+        $input = '';
+        $deadline = hrtime(true) + self::DISCARD_INPUT_TIMEOUT * 1_000_000_000;
+
+        while (!preg_match('/\x1b\[\?\d+u$/D', $input) && 0 < $timeout = intdiv($deadline - hrtime(true), 1000)) {
+            $read = [\STDIN];
+            $write = $except = null;
+            // Interrupted by a signal when false
+            if (!@stream_select($read, $write, $except, 0, $timeout)) {
+                continue;
+            }
+
+            $data = fread(\STDIN, 1);
+            if (false === $data || ('' === $data && feof(\STDIN))) {
+                return;
+            }
+
+            // The reply is much shorter than that
+            $input = substr($input, -16).$data;
+        }
     }
 
     private function stopReadingStdin(): void

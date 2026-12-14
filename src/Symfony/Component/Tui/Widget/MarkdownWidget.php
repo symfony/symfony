@@ -59,6 +59,9 @@ use Tempest\Highlight\Highlighter;
  */
 class MarkdownWidget extends AbstractWidget
 {
+    /** A longer word, like a URL, is cut rather than taking the width of the other columns of a table. */
+    private const int MAX_UNBROKEN_WORD_WIDTH = 30;
+
     private MarkdownParser $parser;
     private Highlighter $highlighter;
 
@@ -438,10 +441,28 @@ class MarkdownWidget extends AbstractWidget
             return [];
         }
 
-        $borderOverhead = 3 * $numCols + 1;
-        $minTableWidth = $borderOverhead + $numCols;
+        $availableForCells = $availableColumns - (3 * $numCols + 1);
 
-        if ($availableColumns < $minTableWidth) {
+        // What each column needs to show its content unwrapped
+        $naturalWidths = $wordWidths = $minWidths = array_fill(0, $numCols, 1);
+        foreach ([$headers, ...$rows] as $row) {
+            foreach ($row as $i => $cell) {
+                $naturalWidths[$i] = max($naturalWidths[$i], AnsiUtils::visibleWidth($cell));
+            }
+        }
+
+        // When it does not fit, what each column needs without cutting a word, and without losing a wide character
+        if (array_sum($naturalWidths) > $availableForCells) {
+            foreach ([$headers, ...$rows] as $row) {
+                foreach ($row as $i => $cell) {
+                    [$wordWidth, $characterWidth] = self::measureWords($cell);
+                    $wordWidths[$i] = max($wordWidths[$i], min($wordWidth, self::MAX_UNBROKEN_WORD_WIDTH));
+                    $minWidths[$i] = max($minWidths[$i], $characterWidth);
+                }
+            }
+        }
+
+        if ($availableForCells < array_sum($minWidths)) {
             // Fall back to simple text rendering
             $lines = [];
             if ($headers) {
@@ -454,57 +475,11 @@ class MarkdownWidget extends AbstractWidget
             return $lines;
         }
 
-        // Calculate natural widths
-        $naturalWidths = [];
-        for ($i = 0; $i < $numCols; ++$i) {
-            $naturalWidths[$i] = AnsiUtils::visibleWidth($headers[$i] ?? '');
-        }
-
-        foreach ($rows as $row) {
-            for ($i = 0; $i < $numCols; ++$i) {
-                $naturalWidths[$i] = max($naturalWidths[$i] ?? 0, AnsiUtils::visibleWidth($row[$i] ?? ''));
-            }
-        }
-
-        $totalNaturalWidth = array_sum($naturalWidths) + $borderOverhead;
-        $columnWidths = [];
-
-        if ($totalNaturalWidth <= $availableColumns) {
-            $columnWidths = $naturalWidths;
-        } else {
-            $availableForCells = $availableColumns - $borderOverhead;
-            $totalNatural = array_sum($naturalWidths);
-
-            foreach ($naturalWidths as $width) {
-                $proportion = $totalNatural > 0 ? $width / $totalNatural : 1 / $numCols;
-                $columnWidths[] = max(1, (int) floor($proportion * $availableForCells));
-            }
-
-            $remaining = $availableForCells - array_sum($columnWidths);
-            for ($i = 0; $remaining > 0 && $i < $numCols; ++$i) {
-                ++$columnWidths[$i];
-                --$remaining;
-            }
-
-            // Flooring each share and then lifting the empty ones back to a
-            // single column can spend more than the budget, and the borders
-            // are sized from these widths: the row would run past the widget
-            // and get wrapped, breaking the table apart. Take the excess off
-            // the widest columns, which have the most to spare.
-            while ($remaining < 0) {
-                $widest = null;
-                foreach ($columnWidths as $i => $width) {
-                    if ($width > 1 && (null === $widest || $width > $columnWidths[$widest])) {
-                        $widest = $i;
-                    }
-                }
-                if (null === $widest) {
-                    break;
-                }
-                --$columnWidths[$widest];
-                ++$remaining;
-            }
-        }
+        $columnWidths = match (true) {
+            array_sum($naturalWidths) <= $availableForCells => $naturalWidths,
+            array_sum($wordWidths) <= $availableForCells => self::growColumns($wordWidths, $naturalWidths, $availableForCells),
+            default => self::shrinkColumns($wordWidths, $minWidths, $availableForCells),
+        };
 
         $lines = [];
 
@@ -561,6 +536,81 @@ class MarkdownWidget extends AbstractWidget
         $lines[] = '└─'.implode('─┴─', $bottomBorderCells).'─┘';
 
         return $lines;
+    }
+
+    /**
+     * Share the available width between columns, in proportion to what each one misses to reach its wanted width.
+     *
+     * @param non-empty-list<int> $widths    The least width of each column, which fit in the available width together
+     * @param non-empty-list<int> $wanted    The wanted width of each column, which don't fit together
+     * @param int                 $available The width to fill
+     *
+     * @return non-empty-list<int>
+     */
+    private static function growColumns(array $widths, array $wanted, int $available): array
+    {
+        $extra = $available - array_sum($widths);
+        $missing = array_sum($wanted) - array_sum($widths);
+
+        foreach ($widths as $i => $width) {
+            $widths[$i] += intdiv(($wanted[$i] - $width) * $extra, $missing);
+        }
+
+        // Rounding down leaves less than one column of text per table column
+        $remaining = $available - array_sum($widths);
+        foreach ($widths as $i => $width) {
+            if (0 < $remaining && $width < $wanted[$i]) {
+                ++$widths[$i];
+                --$remaining;
+            }
+        }
+
+        return $widths;
+    }
+
+    /**
+     * Share the available width equally between columns whose words don't fit in it together.
+     *
+     * A column that needs less than its share leaves the rest to the others, so only the longest words are cut.
+     *
+     * @param non-empty-list<int> $widths    The width of the longest word of each column
+     * @param non-empty-list<int> $minWidths The least width of each column, which fit in the available width together
+     * @param int                 $available The width to fill
+     *
+     * @return non-empty-list<int>
+     */
+    private static function shrinkColumns(array $widths, array $minWidths, int $available): array
+    {
+        $order = array_keys($widths);
+        usort($order, static fn (int $a, int $b): int => $widths[$a] <=> $widths[$b]);
+
+        $left = \count($order);
+        foreach ($order as $i) {
+            $widths[$i] = max($minWidths[$i], min($widths[$i], intdiv($available, $left--)));
+            $available -= $widths[$i];
+        }
+
+        return $widths;
+    }
+
+    /**
+     * @return array{int, int} The width of the longest word, and the width of the widest character
+     */
+    private static function measureWords(string $text): array
+    {
+        $text = AnsiUtils::stripAnsiCodes($text);
+
+        if (!preg_match('/[^\x00-\x7F]/', $text)) {
+            return [max(array_map(\strlen(...), preg_split('/[ \t\n]+/', $text))), 1];
+        }
+
+        // A line can break next to any character of these scripts, as in TextWrapper
+        $words = preg_split('/[ \t\n]+|(?<=[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}\p{Bopomofo}])|(?=[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}\p{Bopomofo}])/u', $text) ?: [$text];
+
+        return [
+            max(array_map(AnsiUtils::visibleWidth(...), $words)),
+            max(1, ...array_map(AnsiUtils::graphemeWidth(...), grapheme_str_split(str_replace("\t", ' ', $text)) ?: [])),
+        ];
     }
 
     /**

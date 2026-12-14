@@ -44,10 +44,11 @@ final class TraceableHttpClient implements HttpClientInterface, ResetInterface, 
 
         $content = null;
         $traceInfo = [];
+        $tracedOptions = $options;
         $tracedRequest = [
             'method' => $method,
             'url' => $url,
-            'options' => $options,
+            'options' => &$tracedOptions,
             'info' => &$traceInfo,
             'content' => &$content,
         ];
@@ -56,7 +57,15 @@ final class TraceableHttpClient implements HttpClientInterface, ResetInterface, 
         if (false === ($options['extra']['trace_content'] ?? true)) {
             unset($content);
             $content = false;
-            unset($tracedRequest['options']['body'], $tracedRequest['options']['json']);
+            unset($tracedOptions['body'], $tracedOptions['json']);
+        } elseif (!isset($options['extra']['trace_content'])) {
+            // Called by the decorated clients when their default options set "trace_content"
+            $options['extra']['on_default_trace_content'] = static function (bool $traceContent) use (&$content, &$tracedOptions): void {
+                if (!$traceContent) {
+                    $content = false;
+                    unset($tracedOptions['body'], $tracedOptions['json']);
+                }
+            };
         }
         $this->tracedRequests[] = $tracedRequest;
 

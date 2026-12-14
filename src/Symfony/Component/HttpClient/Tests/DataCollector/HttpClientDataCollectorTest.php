@@ -372,6 +372,21 @@ class HttpClientDataCollectorTest extends TestCase
         self::assertStringContainsString("--data-raw 'it'\\''s `id` \$(id)'", $curlCommand);
     }
 
+    #[RequiresPhpExtension('curl')]
+    public function testItGeneratesCurlCommandsForPendingResponses()
+    {
+        $httpClient = new TraceableHttpClient(new CurlHttpClient());
+        $response = $httpClient->request('POST', 'http://localhost:'.self::port().'/timeout-body', ['json' => ['foo' => 'bar']]);
+        $response->getStatusCode();
+
+        $sut = new HttpClientDataCollector();
+        $sut->registerClient('http_client', $httpClient);
+        $sut->lateCollect();
+        $curlCommand = $sut->getClients()['http_client']['traces'][0]['curlCommand'];
+
+        self::assertStringContainsString("--data-raw '{\"foo\":\"bar\"}'", $curlCommand);
+    }
+
     public function testItDoesNotFollowRedirectionsWhenGeneratingCurlCommands()
     {
         $sut = new HttpClientDataCollector();

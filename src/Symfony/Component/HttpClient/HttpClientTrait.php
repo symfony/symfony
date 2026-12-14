@@ -245,6 +245,11 @@ trait HttpClientTrait
             $options['extra']['on_default_max_redirects']((int) $defaultOptions['max_redirects']);
         }
 
+        if (isset($options['extra']['on_default_trace_content'], $defaultOptions['extra']['trace_content']) && !isset($options['extra']['trace_content'])) {
+            // Set by TraceableHttpClient, to apply the "trace_content" option that the client it decorates sets by default
+            $options['extra']['on_default_trace_content']((bool) $defaultOptions['extra']['trace_content']);
+        }
+
         $options += $defaultOptions;
 
         if (isset(self::$emptyDefaults)) {

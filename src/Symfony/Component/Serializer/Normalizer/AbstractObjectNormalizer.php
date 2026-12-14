@@ -137,6 +137,11 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
      */
     public const PRESERVE_EMPTY_OBJECTS = 'preserve_empty_objects';
 
+    /**
+     * The next types of a union are skipped once the nested values that were denormalized again exceed this many times the size of the value.
+     */
+    private const MAX_UNION_REDO_RATIO = 16;
+
     protected ?ClassDiscriminatorResolverInterface $classDiscriminatorResolver;
 
     /**
@@ -419,6 +424,11 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         $normalizedData = $this->prepareForDenormalization($data);
         $extraAttributes = [];
 
+        if (isset($context['_union_work'])) {
+            ++$context['_union_work'][0];
+            $context['_union_work'][1] += 1 + \count($normalizedData);
+        }
+
         $mappedClass = $this->getMappedClass($normalizedData, $type, $format, $context);
 
         // the parent normalizer passes the generic type of this object so that its template types can be resolved
@@ -656,6 +666,15 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         $enforceTypes = !($context[self::DISABLE_TYPE_ENFORCEMENT] ?? $this->defaultContext[self::DISABLE_TYPE_ENFORCEMENT] ?? false);
 
         $originalData = $data;
+        $isUnionType = \count($types) > ($type instanceof NullableType ? 2 : 1);
+        $work = $start = null;
+        $redo = 0;
+        if ($isUnionType) {
+            // These counters are shared with the nested values. They count the denormalized objects, their size,
+            // the size that other types of a union denormalized again, and the types that were skipped.
+            $work = &$context['_union_work'];
+            $start = $work = $work ?? [0, 0, 0, 0];
+        }
         foreach ($types as $t) {
             // each type of a union gets the data as given, not as changed for the previous type
             $data = $originalData;
@@ -663,6 +682,10 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
             if (null === $data && $type->isNullable()) {
                 return null;
             }
+
+            $attempt = $work;
+            // A type is skipped when a nested union skipped one, or when too many nested values were denormalized again
+            $skip = $redo && ($work[3] > $start[3] || $work[2] - $start[2] > max(self::MAX_UNION_REDO_RATIO, \count($types)) * ($work[1] - $start[1] - $work[2] + $start[2]));
 
             $collectionKeyType = $collectionValueType = null;
             $isList = false;
@@ -808,6 +831,13 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                             throw NotNormalizableValueException::createForUnexpectedDataType(\sprintf('The type of the "%s" attribute for class "%s" must be one of "array" ("%s" given).', $attribute, $currentClass, get_debug_type($data)), $data, [Type::array()], $context['deserialization_path'] ?? null);
                         }
 
+                        if ($skip) {
+                            ++$work[3];
+                            $expectedTypes[$typeIdentifier->value] = true;
+
+                            continue;
+                        }
+
                         $keyTypeIdentifiers = array_map('strval', $collectionKeyType instanceof UnionType ? $collectionKeyType->getTypes() : [$collectionKeyType]);
 
                         $result = [];
@@ -829,6 +859,10 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                                 $format,
                                 $childContext
                             );
+                        }
+
+                        if ($redo) {
+                            $work[2] += min($redo, $work[1] - $attempt[1] - $work[2] + $attempt[2]);
                         }
 
                         return $this->buildCollection($collectionClass, $result, $attribute, $format, $context, $collectionKeyType, $collectionValueType);
@@ -947,8 +981,14 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                         // object normalizers leave a scalar to the other types of the union instead of building an empty object from it
                         $childContext['_union_member'] = true;
                     }
-                    if ($this->serializer->supportsDenormalization($data, $class, $format, $childContext)) {
+                    if ($skip) {
+                        ++$work[3];
+                    } elseif ($this->serializer->supportsDenormalization($data, $class, $format, $childContext)) {
                         $value = $this->serializer->denormalize($data, $class, $format, $childContext);
+
+                        if ($redo) {
+                            $work[2] += min($redo, $work[1] - $attempt[1] - $work[2] + $attempt[2]);
+                        }
 
                         return $this->buildCollection($collectionClass, $value, $attribute, $format, $context, $collectionKeyType, $collectionValueType);
                     }
@@ -1015,6 +1055,16 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 }
 
                 $missingConstructorArgumentsException ??= $e;
+            }
+
+            if ($isUnionType && $attempt !== $work) {
+                $size = $work[1] - $attempt[1] - $work[2] + $attempt[2];
+                $work[2] += min($redo, $size);
+
+                if (1 < $work[0] - $attempt[0]) {
+                    // This type failed after it denormalized nested objects, so the next types denormalize these objects again
+                    $redo = max($redo, $size);
+                }
             }
         }
 
@@ -1576,6 +1626,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         unset($context[self::EXCLUDE_FROM_CACHE_KEY]);
         unset($context[self::OBJECT_TO_POPULATE]);
         unset($context['cache_key']); // avoid artificially different keys
+        unset($context['_union_work']); // changes while the types of a union are tried
         unset($context['not_normalizable_value_exceptions']); // grows with every collected error
         unset($context['extra_attributes_exceptions']); // grows with every collected error
         unset($context['debug_trace_id']); // unique per call when the serializer is traced

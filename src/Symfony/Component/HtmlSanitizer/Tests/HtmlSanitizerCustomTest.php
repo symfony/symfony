@@ -1068,6 +1068,59 @@ class HtmlSanitizerCustomTest extends TestCase
     }
 
     /**
+     * @dataProvider provideSvgAnimationsOfLinks
+     */
+    public function testSvgAnimationsCannotSetLinks(string $input, string $expected)
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->allowElement('svg')
+            ->allowElement('a', ['href', 'id'])
+            ->allowElement('circle', ['r'])
+            ->allowElement('set', ['attributename', 'to', 'href'])
+            ->allowElement('animate', ['attributename', 'values', 'from', 'to', 'dur'])
+            ->allowRelativeMedias()
+        ;
+
+        $this->assertSame($expected, $this->sanitize($config, $input));
+    }
+
+    public static function provideSvgAnimationsOfLinks(): iterable
+    {
+        yield 'set' => [
+            '<svg><a><set attributeName="href" to="javascript:alert(1)"/><circle r="5"/></a></svg>',
+            '<svg><a><set to="javascript:alert(1)"></set><circle r="5"></circle></a></svg>',
+        ];
+        yield 'animate with values' => [
+            '<svg><a><animate attributeName="href" values="javascript:alert(1)" dur="1s"/><circle r="5"/></a></svg>',
+            '<svg><a><animate values="javascript:alert(1)" dur="1s"></animate><circle r="5"></circle></a></svg>',
+        ];
+        yield 'animate with from and to' => [
+            '<svg><a><animate attributeName="href" from="javascript:alert(1)" to="javascript:alert(2)" dur="1s"/><circle r="5"/></a></svg>',
+            '<svg><a><animate from="javascript:alert(1)" to="javascript:alert(2)" dur="1s"></animate><circle r="5"></circle></a></svg>',
+        ];
+        yield 'link of another element' => [
+            '<svg><a id="link"><circle r="5"/></a><set href="#link" attributeName="href" to="javascript:alert(1)"/></svg>',
+            '<svg><a id="link"><circle r="5"></circle></a><set href="#link" to="javascript:alert(1)"></set></svg>',
+        ];
+        yield 'xlink:href' => [
+            '<svg><a><set attributeName="xlink:href" to="javascript:alert(1)"/><circle r="5"/></a></svg>',
+            '<svg><a><set to="javascript:alert(1)"></set><circle r="5"></circle></a></svg>',
+        ];
+        yield 'character references' => [
+            '<svg><a><set attributeName="&#104;&#x72;ef" to="javascript:alert(1)"/><circle r="5"/></a></svg>',
+            '<svg><a><set to="javascript:alert(1)"></set><circle r="5"></circle></a></svg>',
+        ];
+        yield 'case and white space' => [
+            '<svg><a><set attributeName=" HREF " to="javascript:alert(1)"/><circle r="5"/></a></svg>',
+            '<svg><a><set to="javascript:alert(1)"></set><circle r="5"></circle></a></svg>',
+        ];
+        yield 'another attribute' => [
+            '<svg><circle r="5"><animate attributeName="r" values="5;9" dur="1s"/></circle></svg>',
+            '<svg><circle r="5"><animate attributename="r" values="5;9" dur="1s"></animate></circle></svg>',
+        ];
+    }
+
+    /**
      * @dataProvider provideUrlAttributesSanitizedAcrossEmbeddingElements
      */
     public function testUrlAttributesAreSanitizedAcrossEmbeddingElements(string $element, string $attribute, string $input, string $expected)

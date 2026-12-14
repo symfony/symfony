@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T16:11:18Z
+
+Thanks @phcorp. I put the check back inline: PHPStan reports a false positive there, and we prefer a red PHPStan to code shaped for static analysis.

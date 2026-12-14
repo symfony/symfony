@@ -496,11 +496,21 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
      */
     public function processRender(): void
     {
+        // stop() has handed the terminal back, and may have been called since this tick started
+        if ($this->stopped) {
+            return;
+        }
+
         if ($this->renderRequested) {
             $this->renderRequested = false;
             $columns = $this->terminal->getColumns();
             $rows = $this->terminal->getRows();
-            $this->screenWriter->writeLines($this->renderer->render($this->root, $columns, $rows));
+            $lines = $this->renderer->render($this->root, $columns, $rows);
+
+            // A widget can call stop() while it renders
+            if (!$this->stopped) {
+                $this->screenWriter->writeLines($lines);
+            }
         }
     }
 

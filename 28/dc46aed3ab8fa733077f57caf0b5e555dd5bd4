@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-12-14T12:16:21Z
+
+@mtarld I switched to a single loop in d642dbf8c. Lists skip the redundant key check and still validate every value. I also added coverage for getMismatches().

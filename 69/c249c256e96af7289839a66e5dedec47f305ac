@@ -1,0 +1,49 @@
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-12T17:08:48Z
+
+@kian0417 I added your `preg_split()` guard in 77d1d3d4 and a test for it. The test uses default options, `JSON_HEX_QUOT`, `JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE` and `JSON_PRETTY_PRINT`. It has a string value and an array key that end with a quote and the placeholder text, and it fails without the guard. Thank you for finding this case.
+
+---------------------------------------------------------------------------
+
+by kian0417 at 2026-12-12T17:34:32Z
+
+I re-tested at 77d1d3d on top of 7.4 (8bce7cc), PHP 8.4.28. The `preg_split()` line and its test do what you say, and I found no regression.
+
+- `StreamedJsonResponseTest` passes: 38 tests. With `StreamedJsonResponse.php` from e79fcdd, which still uses `explode()`, 9 of the 20 data sets of `testStringsContainingThePlaceholderAreNotSplit` fail. These are the three cases with a quote right before the placeholder text, each with the default options, `JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE` and `JSON_PRETTY_PRINT`. The other 11 pass with and without the new line, as expected: `JSON_HEX_QUOT` writes the quote as `\u0022`, and the two other cases never produced the searched text.
+- The same 20,000 random structures as before: with the six option sets that do not include `JSON_FORCE_OBJECT`, the output now equals `json_encode()` for all of them, and no variable of the caller is changed. At e79fcdd, 4,667 differed with options `0`.
+- #69296 still merges into this branch without conflict. The merged class passes its 39 tests, and all 20,000 structures match with seven option sets, `JSON_FORCE_OBJECT` included.
+- Timings, three rounds each, this head against e79fcdd: 1,000,000 integers 77 to 78 ms (77 ms), 200,000 rows in an array 273 to 292 ms (275 to 296 ms), 200,000 rows from a generator 263 to 272 ms (258 to 265 ms).
+- The rest of the HttpFoundation suite: the same 13 tests fail on 7.4 and on this head as before, all because of my setup.
+
+The depth guard is as in my first comment. The 38 tests still pass when I delete the `512 < $depth` check. The array that contains a reference to itself gives `Error` on 7.4, `JsonException` on this head, and a memory fatal error on this head without the check.
+
+I am not changing the status.
+
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-12T17:51:00Z
+
+@kian0417 I changed the depth test in ea687993 to use your self-referencing array. It now fails on 7.4 with `Error: Recursion detected`, passes on this branch, and runs out of memory when the `512 < $depth` check is removed.
+
+---------------------------------------------------------------------------
+
+by kian0417 at 2026-12-12T17:58:19Z
+
+I re-tested at ea68799 on top of 7.4 (8bce7cc), PHP 8.4.28. `StreamedJsonResponse.php` is the same file as at 77d1d3d, so only the depth test changed.
+
+`testSelfReferencingArrayRespectsTheJsonDepthLimit` now proves the guard. I ran it alone in three states:
+
+| state | result |
+| --- | --- |
+| 7.4 | fails: `Error`, "Recursion detected" |
+| this PR | passes |
+| this PR without the `512 < $depth` check | Fatal error: Allowed memory size exhausted (limit set to 256M) |
+
+The whole class passes: 38 tests. With the 7.4 file, 12 fail: the 11 from before and this one. The reverts of the other parts give the same results as before. #69296 still merges without conflict, and the merged class passes its 39 tests.
+
+Since the class itself did not change, I did not repeat the random structures, the timings and the rest of the suite.
+
+The guard now has a test that fails without it, which is what I raised. My note about the two spellings of the depth message still applies. I do not see it as a blocker.
+
+Status: Reviewed

@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by HypeMC at 2026-12-14T19:32:46Z
+
+@nicolas-grekas Thanks, your condition is better. It fixes the same cases and leaves the mappings that a target declares as they are. With mine, a target that declares `#[Map(source: Input::class)]` also lost a transform like a password hash as soon as `Input` had an unrelated `#[Map]`.
+
+I've applied it, rebased on 8.1 since it changes the line #69308 touched. The `Author` test now checks that the transform of `AuthorView` applies when `AuthorView` declares the mapping, with `Author` declaring a mapping to another class like `User` in your example. I removed the `Shipment` test, which only covered the filter that's gone.

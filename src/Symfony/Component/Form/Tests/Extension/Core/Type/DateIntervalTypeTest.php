@@ -20,6 +20,81 @@ class DateIntervalTypeTest extends BaseTypeTestCase
 {
     public const TESTED_TYPE = DateIntervalType::class;
 
+    #[DataProvider('provideSingleTextPatterns')]
+    public function testSingleTextPattern(array $options, string $pattern, string $valid, string $invalid)
+    {
+        $options = ['widget' => 'single_text'] + $options;
+        $form = $this->factory->create(static::TESTED_TYPE, null, $options);
+
+        $this->assertSame($pattern, $form->createView()->vars['attr']['pattern']);
+        $this->assertMatchesRegularExpression('/^'.$pattern.'$/D', $valid);
+        $this->assertDoesNotMatchRegularExpression('/^'.$pattern.'$/D', $invalid);
+        $form->submit($valid);
+        $this->assertTrue($form->isSynchronized());
+
+        $form = $this->factory->create(static::TESTED_TYPE, null, $options);
+        $form->submit($invalid);
+        $this->assertFalse($form->isSynchronized());
+    }
+
+    public static function provideSingleTextPatterns(): iterable
+    {
+        yield 'default' => [[], 'P[0-9]{1,12}Y[0-9]{1,12}M[0-9]{1,12}D', 'P1Y2M3D', 'P1Y3D'];
+        yield 'more than 12 digits' => [[], 'P[0-9]{1,12}Y[0-9]{1,12}M[0-9]{1,12}D', 'P999999999999Y0M0D', 'P0000000000001Y0M0D'];
+        yield 'weeks' => [
+            ['with_years' => false, 'with_months' => false, 'with_days' => false, 'with_weeks' => true],
+            'P[0-9]{1,12}W',
+            'P02W',
+            'P14D',
+        ];
+        yield 'time only' => [
+            ['with_years' => false, 'with_months' => false, 'with_days' => false, 'with_hours' => true, 'with_minutes' => true, 'with_seconds' => true],
+            'PT[0-9]{1,12}H[0-9]{1,12}M[0-9]{1,12}S',
+            'PT2H0M5S',
+            'P2H0M5S',
+        ];
+        yield 'date and time' => [
+            ['with_years' => false, 'with_months' => false, 'with_minutes' => true],
+            'P[0-9]{1,12}DT[0-9]{1,12}M',
+            'P3DT5M',
+            'P3D5M',
+        ];
+    }
+
+    #[DataProvider('provideCustomPatterns')]
+    public function testSingleTextPreservesCustomPattern(string|bool $pattern)
+    {
+        $form = $this->factory->create(static::TESTED_TYPE, null, [
+            'widget' => 'single_text',
+            'attr' => ['pattern' => $pattern],
+        ]);
+
+        $this->assertSame($pattern, $form->createView()->vars['attr']['pattern']);
+    }
+
+    public static function provideCustomPatterns(): iterable
+    {
+        yield ['P.*'];
+        yield [false];
+    }
+
+    public function testSingleTextNullPatternUsesDefault()
+    {
+        $form = $this->factory->create(static::TESTED_TYPE, null, [
+            'widget' => 'single_text',
+            'attr' => ['pattern' => null],
+        ]);
+
+        $this->assertSame('P[0-9]{1,12}Y[0-9]{1,12}M[0-9]{1,12}D', $form->createView()->vars['attr']['pattern']);
+    }
+
+    public function testCompoundWidgetHasNoPattern()
+    {
+        $form = $this->factory->create(static::TESTED_TYPE);
+
+        $this->assertArrayNotHasKey('pattern', $form->createView()->vars['attr']);
+    }
+
     public function testSubmitDateInterval()
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, ['input' => 'dateinterval']);

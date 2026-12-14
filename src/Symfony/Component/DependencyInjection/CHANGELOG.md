@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Suggest matching services when a service subscriber requests a type without an alias
+ * Add the `<alias>@optional` convention to the YAML and array-based PHP config formats, to load the configuration of an extension only when it is registered
 
 8.2
 ---

@@ -35,6 +35,9 @@ class TokenizerPatterns
     private string $hashPattern;
     private string $numberPattern;
     private string $quotedStringPattern;
+    private string $anchoredIdentifierPattern;
+    private string $anchoredHashPattern;
+    private string $anchoredNumberPattern;
 
     public function __construct()
     {
@@ -64,17 +67,17 @@ class TokenizerPatterns
 
     public function getIdentifierPattern(): string
     {
-        return '~^'.$this->identifierPattern.'~i';
+        return $this->anchoredIdentifierPattern ??= '~^'.$this->identifierPattern.'~i';
     }
 
     public function getHashPattern(): string
     {
-        return '~^'.$this->hashPattern.'~i';
+        return $this->anchoredHashPattern ??= '~^'.$this->hashPattern.'~i';
     }
 
     public function getNumberPattern(): string
     {
-        return '~^'.$this->numberPattern.'~';
+        return $this->anchoredNumberPattern ??= '~^'.$this->numberPattern.'~';
     }
 
     public function getQuotedStringPattern(string $quote): string

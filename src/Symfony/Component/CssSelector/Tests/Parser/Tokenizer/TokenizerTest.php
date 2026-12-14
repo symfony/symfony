@@ -68,6 +68,8 @@ class TokenizerTest extends TestCase
         yield 'positive number' => ['+5', [[Token::TYPE_NUMBER, '+5', 0], [Token::TYPE_FILE_END, null, 2]]];
         yield 'number starting with a dot' => ['.5', [[Token::TYPE_NUMBER, '.5', 0], [Token::TYPE_FILE_END, null, 2]]];
         yield 'dot before an identifier' => ['.a', [[Token::TYPE_DELIMITER, '.', 0], [Token::TYPE_IDENTIFIER, 'a', 1], [Token::TYPE_FILE_END, null, 2]]];
+        yield 'plus before an identifier' => ['+a', [[Token::TYPE_DELIMITER, '+', 0], [Token::TYPE_IDENTIFIER, 'a', 1], [Token::TYPE_FILE_END, null, 2]]];
+        yield 'plus and dot as delimiters' => ['a+.b', [[Token::TYPE_IDENTIFIER, 'a', 0], [Token::TYPE_DELIMITER, '+', 1], [Token::TYPE_DELIMITER, '.', 2], [Token::TYPE_IDENTIFIER, 'b', 3], [Token::TYPE_FILE_END, null, 4]]];
         yield 'lone dash' => ['- a', [[Token::TYPE_DELIMITER, '-', 0], [Token::TYPE_WHITESPACE, ' ', 1], [Token::TYPE_IDENTIFIER, 'a', 2], [Token::TYPE_FILE_END, null, 3]]];
         yield 'escaped identifier' => ['\31 23', [[Token::TYPE_IDENTIFIER, '123', 0], [Token::TYPE_FILE_END, null, 6]]];
         yield 'non-ASCII identifier' => ['é', [[Token::TYPE_IDENTIFIER, 'é', 0], [Token::TYPE_FILE_END, null, 2]]];

@@ -100,13 +100,13 @@ return static function (mixed $stream, \Psr\Container\ContainerInterface $transf
         return $denormalizers['Symfony\\Component\\JsonStreamer\\Tests\\Fixtures\\Model\\ClassicDummy|list<int>|null']($data);
     };
     $providers['list<int>'] = static function ($stream, $offset, $length) use ($options, $transformers, $instantiator, &$providers) {
-        $data = \Symfony\Component\JsonStreamer\Read\Splitter::splitList($stream, $offset, $length);
+        $data = \Symfony\Component\JsonStreamer\Read\Splitter::decodeCollection($stream, $offset, $length, false);
         if (null === $data) {
             throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value for "%s".', \get_debug_type($data), 'list<int>'));
         }
         $collection = [];
         foreach ($data as $k => $v) {
-            $collection[$k] = \Symfony\Component\JsonStreamer\Read\Decoder::decodeStream($stream, $v[0], $v[1]);
+            $collection[$k] = $v;
         }
         return $collection;
     };

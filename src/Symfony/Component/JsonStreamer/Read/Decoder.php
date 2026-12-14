@@ -45,7 +45,16 @@ final class Decoder
         try {
             return json_decode($contents, associative: $associative, flags: \JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
-            throw new InvalidStreamException('JSON is not valid: '.$e->getMessage(), 0, $e);
+            throw self::invalidJson($e);
+        }
+    }
+
+    public static function decodeStreamContents(string $contents): mixed
+    {
+        try {
+            return json_decode($contents, associative: true, flags: \JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw self::invalidJson($e);
         }
     }
 
@@ -99,6 +108,11 @@ final class Decoder
         }
 
         return self::containsDuplicateKeys($contents, $data);
+    }
+
+    private static function invalidJson(\JsonException $e): InvalidStreamException
+    {
+        return new InvalidStreamException('JSON is not valid: '.$e->getMessage(), 0, $e);
     }
 
     private static function countKeys(mixed $data): int

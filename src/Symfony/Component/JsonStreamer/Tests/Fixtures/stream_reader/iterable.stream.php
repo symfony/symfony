@@ -7,13 +7,13 @@ declare(strict_types=1);
  */
 return static function (mixed $stream, \Psr\Container\ContainerInterface $transformers, \Symfony\Component\JsonStreamer\Read\LazyInstantiator $instantiator, array $options): mixed {
     $providers['iterable'] = static function ($stream, $offset, $length) use ($options, $transformers, $instantiator, &$providers) {
-        $data = \Symfony\Component\JsonStreamer\Read\Splitter::splitCollection($stream, $offset, $length);
+        $data = \Symfony\Component\JsonStreamer\Read\Splitter::decodeCollection($stream, $offset, $length, null);
         if (null === $data) {
             throw new \Symfony\Component\JsonStreamer\Exception\UnexpectedValueException(\sprintf('Unexpected "%s" value for "%s".', \get_debug_type($data), 'iterable'));
         }
         $iterable = static function ($stream, $data) use ($options, $transformers, $instantiator, &$providers) {
             foreach ($data as $k => $v) {
-                yield $k => \Symfony\Component\JsonStreamer\Read\Decoder::decodeStream($stream, $v[0], $v[1]);
+                yield $k => $v;
             }
         };
         return $iterable($stream, $data);

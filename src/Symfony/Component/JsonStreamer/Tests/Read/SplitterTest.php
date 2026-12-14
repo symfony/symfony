@@ -141,21 +141,32 @@ class SplitterTest extends TestCase
         $this->assertSame([[1, 2], [4, 1]], iterator_to_array($boundaries));
     }
 
-    #[DataProvider('listAndCollectionMethodsProvider')]
-    public function testSplitThrowOnRootChangedBeforeIteration(string $method)
+    #[DataProvider('changedRootProvider')]
+    public function testSplitThrowsOnRootChangedBeforeIteration(string $method, string $initial, string $replacement)
     {
         $resource = fopen('php://temp', 'w+');
-        fwrite($resource, '[1,2]');
+        fwrite($resource, $initial);
 
         $boundaries = Splitter::$method($resource);
 
+        ftruncate($resource, 0);
         rewind($resource);
-        fwrite($resource, '{"a":1}');
+        fwrite($resource, $replacement);
 
         $this->expectException(UnexpectedValueException::class);
         $this->expectExceptionMessage('JSON is not valid.');
 
         iterator_to_array($boundaries);
+    }
+
+    public static function changedRootProvider(): iterable
+    {
+        yield 'list to dict' => ['splitList', '[1,2]', '{"a":1}'];
+        yield 'collection to dict' => ['splitCollection', '[1,2]', '{"a":1}'];
+        yield 'dict to list' => ['splitDict', '{"a":1}', '[1,2]'];
+        yield 'collection to list' => ['splitCollection', '{"a":1}', '[1,2]'];
+        yield 'list to null' => ['splitList', '[1,2]', 'null'];
+        yield 'dict to null' => ['splitDict', '{"a":1}', 'null'];
     }
 
     public static function listAndCollectionMethodsProvider(): iterable

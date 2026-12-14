@@ -14,6 +14,7 @@ namespace Symfony\Component\Form\Tests\Extension\Core\Type;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use Symfony\Component\Form\ChoiceList\View\ChoiceView;
 use Symfony\Component\Form\Extension\Core\Type\LocaleType;
+use Symfony\Component\Intl\Locales;
 use Symfony\Component\Intl\Util\IntlTestHelper;
 
 class LocaleTypeTest extends BaseTypeTestCase
@@ -35,6 +36,24 @@ class LocaleTypeTest extends BaseTypeTestCase
         $this->assertContainsEquals(new ChoiceView('en', 'en', 'English'), $choices);
         $this->assertContainsEquals(new ChoiceView('en_GB', 'en_GB', 'English (United Kingdom)'), $choices);
         $this->assertContainsEquals(new ChoiceView('zh_Hant_HK', 'zh_Hant_HK', 'Chinese (Traditional, Hong Kong SAR China)'), $choices);
+    }
+
+    #[RequiresPhpExtension('intl')]
+    public function testLocalesWithTheSameTranslatedName()
+    {
+        $form = $this->factory->create(static::TESTED_TYPE, null, [
+            'choice_translation_locale' => 'zh_TW',
+            'multiple' => true,
+        ]);
+        // Some versions of the locale data give gsw and de_CH the same name.
+        $codes = array_keys(Locales::getNames('zh_TW'));
+        $labels = array_column($form->createView()->vars['choices'], 'label');
+
+        $form->submit($codes);
+
+        $this->assertTrue($form->isValid());
+        $this->assertSame($codes, $form->getData());
+        $this->assertCount(\count($codes), array_unique($labels));
     }
 
     #[RequiresPhpExtension('intl')]

@@ -136,9 +136,8 @@ final class Splitter
         // non-seekable streams cannot be read twice, so their root is checked eagerly
         if (stream_get_meta_data($stream)['seekable']) {
             $opening = self::getFirstChar($stream, $offset, $length);
-            $dict ??= '{' === $opening;
 
-            if (($dict ? '{' : '[') === $opening) {
+            if ((($dict ?? '{' === $opening) ? '{' : '[') === $opening) {
                 return self::scan($stream, $offset, $length, $nested, $opening, $decode);
             }
         }
@@ -152,14 +151,30 @@ final class Splitter
             return null;
         }
 
-        $dict ??= '{' === $opening;
+        if ((($dict ?? '{' === $opening) ? '{' : '[') !== $opening) {
+            // scalars are not read entirely, so a malformed one is reported by its first char
+            $message = match ($opening[0]) {
+                '{' => 'Unexpected JSON object, expected a JSON array.',
+                '[' => 'Unexpected JSON array, expected a JSON object.',
+                '"' => match ($dict) {
+                    true => 'Unexpected JSON string, expected a JSON object.',
+                    false => 'Unexpected JSON string, expected a JSON array.',
+                    null => 'Unexpected JSON string, expected a JSON array or object.',
+                },
+                't', 'f' => match ($dict) {
+                    true => 'Unexpected JSON boolean, expected a JSON object.',
+                    false => 'Unexpected JSON boolean, expected a JSON array.',
+                    null => 'Unexpected JSON boolean, expected a JSON array or object.',
+                },
+                '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' => match ($dict) {
+                    true => 'Unexpected JSON number, expected a JSON object.',
+                    false => 'Unexpected JSON number, expected a JSON array.',
+                    null => 'Unexpected JSON number, expected a JSON array or object.',
+                },
+                default => 'JSON is not valid.',
+            };
 
-        if (($dict ? '{' : '[') !== $opening) {
-            if ('{' === $opening || '[' === $opening) {
-                throw new InvalidStreamException($dict ? 'Unexpected JSON array, expected a JSON object.' : 'Unexpected JSON object, expected a JSON array.');
-            }
-
-            throw new InvalidStreamException('JSON is not valid.');
+            throw new InvalidStreamException($message);
         }
 
         return self::createBoundaries($scan);
@@ -281,9 +296,11 @@ final class Splitter
                     $span = strcspn($chunk, self::DELIMITERS, $i);
                     $rootToken .= substr($chunk, $i, $span);
 
-                    // the only valid scalar root for a collection is "null"
+                    // the only valid scalar root for a collection is "null", so any other is yielded for "split()" to report it
                     if (\strlen($rootToken) > 4) {
-                        throw new InvalidStreamException('JSON is not valid.');
+                        yield $rootToken;
+
+                        return;
                     }
 
                     if (($i += $span) >= $chunkLength) {

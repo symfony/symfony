@@ -1492,6 +1492,24 @@ class JsonStreamReaderTest extends TestCase
         }, '{"nullable": {"@self": {}}, "nonNullable": {"@self": {}}}', Type::object(DummyWithSelfReferencingDummies::class));
     }
 
+    #[DataProvider('provideScalarRoots')]
+    public function testReadScalarRootAsObjectFromStream(string $json, string $message)
+    {
+        $reader = JsonStreamReader::create([], $this->streamReadersDir);
+
+        $this->expectException(InvalidStreamException::class);
+        $this->expectExceptionMessage($message);
+
+        $reader->read($this->createStream($json), Type::object(ClassicDummy::class));
+    }
+
+    public static function provideScalarRoots(): iterable
+    {
+        yield ['"foo"', 'Unexpected JSON string, expected a JSON object.'];
+        yield ['true', 'Unexpected JSON boolean, expected a JSON object.'];
+        yield ['12345', 'Unexpected JSON number, expected a JSON object.'];
+    }
+
     #[DataProvider('provideInvalidSelfReferencingObjects')]
     public function testReadInvalidSelfReferencingObjectFromStream(string $exception, string $message, string $json, Type $type)
     {

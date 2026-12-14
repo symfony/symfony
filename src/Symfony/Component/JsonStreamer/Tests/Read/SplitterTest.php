@@ -518,6 +518,17 @@ class SplitterTest extends TestCase
     {
         yield ['splitDict', '[1]', 'Unexpected JSON array, expected a JSON object.'];
         yield ['splitList', ' {"a": 1}', 'Unexpected JSON object, expected a JSON array.'];
+        yield ['splitDict', '"foo"', 'Unexpected JSON string, expected a JSON object.'];
+        yield ['splitDict', 'true', 'Unexpected JSON boolean, expected a JSON object.'];
+        yield ['splitDict', 'false', 'Unexpected JSON boolean, expected a JSON object.'];
+        yield ['splitDict', '12345', 'Unexpected JSON number, expected a JSON object.'];
+        yield ['splitList', '-1.5', 'Unexpected JSON number, expected a JSON array.'];
+        yield ['splitList', '1', 'Unexpected JSON number, expected a JSON array.'];
+        yield ['splitCollection', '"foo"', 'Unexpected JSON string, expected a JSON array or object.'];
+        yield ['splitCollection', 'false', 'Unexpected JSON boolean, expected a JSON array or object.'];
+        yield ['splitCollection', '12345', 'Unexpected JSON number, expected a JSON array or object.'];
+        yield ['splitList', 'nulll', 'JSON is not valid.'];
+        yield ['splitList', 'nul', 'JSON is not valid.'];
     }
 
     #[DataProvider('splitDictInvalidDataProvider')]

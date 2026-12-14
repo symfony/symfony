@@ -461,6 +461,11 @@ class MarkdownTest extends TestCase
         yield 'nested list in a loose list item' => ["- a\n\n  - b\n  - c", ['• a', '', '  • b', '  • c']];
         yield 'paragraphs in a tight list item' => ["- a\n  b", ['• a', '  b']];
         yield 'nested list in a tight list item' => ["- a\n  - b", ['• a', '  • b']];
+        yield 'empty list item' => ["1. a\n2.\n3. c", ['1. a', '2.', '3. c']];
+        yield 'empty first and last list items' => ["-\n- b\n-", ['•', '• b', '•']];
+        yield 'empty loose list item' => ["- a\n\n-\n\n- c", ['• a', '', '•', '', '• c']];
+        yield 'empty nested list item' => ["- a\n  - b\n  -\n  - c", ['• a', '  • b', '  •', '  • c']];
+        yield 'empty list item in a blockquote' => ["> - a\n> -", ['│ • a', '│ •']];
     }
 
     #[DataProvider('htmlCommentProvider')]

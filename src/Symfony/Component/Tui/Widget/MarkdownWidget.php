@@ -348,7 +348,7 @@ class MarkdownWidget extends AbstractWidget
                 $lines[] = '';
             }
 
-            $content = $this->renderListItemContent($item, max(1, $columns - $markerWidth), $list->isTight());
+            $content = $this->renderListItemContent($item, max(1, $columns - $markerWidth), $list->isTight()) ?: [''];
             foreach ($content as $i => $line) {
                 $lines[] = (0 === $i ? $bullet : $continuation).$line;
             }

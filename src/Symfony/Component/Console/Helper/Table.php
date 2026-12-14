@@ -53,7 +53,7 @@ class Table
     private array $columnMaxWidths = [];
     private array $renderedLines = [];
     private array $tagStyles = [];
-    private ?\WeakMap $rowspanLines = null;
+    private ?\WeakMap $cellLines = null;
     private string $displayOrientation = self::DISPLAY_ORIENTATION_DEFAULT;
 
     private static array $styles;
@@ -669,8 +669,8 @@ class Table
 
         $padType = $style->getPadType();
         if ($cell instanceof TableCell && $cell->getStyle() instanceof TableCellStyle) {
-            // the lines of a cell that spans rows get the style of the cell, even when a tag wraps them
-            $isNotStyledByTag = isset($this->rowspanLines[$cell]) || !preg_match('/^<(\w+|(\w+=[\w,]+;?)*)>.+<\/(\w+|(\w+=\w+;?)*)?>$/', $cell);
+            // the lines of a cell split into several rows get the style of the cell, even when a tag wraps them
+            $isNotStyledByTag = isset($this->cellLines[$cell]) || !preg_match('/^<(\w+|(\w+=[\w,]+;?)*)>.+<\/(\w+|(\w+=\w+;?)*)?>$/', $cell);
             if ($isNotStyledByTag) {
                 $cellFormat = $cell->getStyle()->getCellFormat();
                 if (!\is_string($cellFormat)) {
@@ -737,6 +737,7 @@ class Table
                     $minWrappedWidth += (\count($widthApplied) - 1) * $lengthColumnBorder;
                 }
 
+                $cellStyle = $cell instanceof TableCell ? $cell->getStyle() : null;
                 $cellWidth = Helper::width(Helper::removeDecoration($formatter, $cell));
                 if ($wrapped = $minWrappedWidth && $cellWidth > $minWrappedWidth) {
                     // the wrapped cell is already formatted and gets formatted again when rendered
@@ -769,7 +770,7 @@ class Table
                 if ($isMarkdown && !$cell instanceof TableSeparator) {
                     // double the backslashes before a <br> so that markdown does not escape it, and add one that the output formatter removes
                     $escaped = preg_replace(['/\\\\++(?=[\r\n])/', '/\r\n?|\n/'], ['$0$0\\\\', '<br>'], str_replace('|', '\|', $cell ?? ''));
-                    $rows[$rowKey][$column] = $cell instanceof TableCell || $colspan > 1 ? new TableCell($escaped, ['colspan' => $colspan, 'style' => $cell instanceof TableCell ? $cell->getStyle() : null]) : $escaped;
+                    $rows[$rowKey][$column] = $cell instanceof TableCell || $colspan > 1 || null !== $cellStyle ? new TableCell($escaped, ['colspan' => $colspan, 'style' => $cellStyle]) : $escaped;
 
                     continue;
                 }
@@ -777,11 +778,11 @@ class Table
                     continue;
                 }
                 $escaped = implode("\n", array_map(OutputFormatter::escapeTrailingBackslash(...), preg_split('/\r?\n/', $wrapped ? $cell : $this->closeStyles(str_replace("\r\n", "\n", $cell), "\n"))));
-                $cell = $cell instanceof TableCell ? new TableCell($escaped, ['colspan' => $cell->getColspan()]) : $escaped;
-                $lines = explode("\n", str_replace("\n", '<fg=default;bg=default></>'."\n", $cell));
+                $lines = explode("\n", str_replace("\n", '<fg=default;bg=default></>'."\n", $escaped));
                 foreach ($lines as $lineKey => $line) {
-                    if ($colspan > 1) {
-                        $line = new TableCell($line, ['colspan' => $colspan]);
+                    if ($colspan > 1 || null !== $cellStyle) {
+                        $line = new TableCell($line, ['colspan' => $colspan, 'style' => $cellStyle]);
+                        $this->cellLines[$line] = true;
                     }
                     if (0 === $lineKey) {
                         $rows[$rowKey][$column] = $line;
@@ -816,7 +817,7 @@ class Table
      */
     private function fillNextRows(array $rows, int $line): array
     {
-        $this->rowspanLines ??= new \WeakMap();
+        $this->cellLines ??= new \WeakMap();
         $unmergedRows = [];
         $column = 0;
         foreach ($rows[$line] as $cellKey => $cell) {
@@ -832,14 +833,14 @@ class Table
                     $nbLines = \count($lines) > $nbLines ? substr_count($cell, $eol) : $nbLines;
 
                     $rows[$line][$cellKey] = new TableCell($lines[0], ['colspan' => $cell->getColspan(), 'style' => $cell->getStyle()]);
-                    $this->rowspanLines[$rows[$line][$cellKey]] = true;
+                    $this->cellLines[$rows[$line][$cellKey]] = true;
                     unset($lines[0]);
                     $value = implode($eol, $lines);
                 }
 
                 // only fill the next row, the rows below are filled from that row after its own cells that span rows
                 $unmergedRows[$line + 1][$column] = new TableCell($value, ['rowspan' => $nbLines, 'colspan' => $cell->getColspan(), 'style' => $cell->getStyle()]);
-                $this->rowspanLines[$unmergedRows[$line + 1][$column]] = true;
+                $this->cellLines[$unmergedRows[$line + 1][$column]] = true;
             }
 
             $column += $cell instanceof TableCell ? $cell->getColspan() : 1;
@@ -1075,7 +1076,7 @@ class Table
     {
         $this->effectiveColumnWidths = [];
         $this->tagStyles = [];
-        $this->rowspanLines = null;
+        $this->cellLines = null;
         unset($this->numberOfColumns);
     }
 

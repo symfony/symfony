@@ -389,7 +389,7 @@ class ProgressBarWidget extends AbstractWidget
      */
     public function setMessage(string $message, string $name = 'message'): static
     {
-        $this->messages[$name] = StringUtils::stripControlBytes(StringUtils::sanitizeUtf8($message));
+        $this->messages[$name] = StringUtils::stripControlBytes($this->toSingleLine(StringUtils::sanitizeUtf8($message)));
         $this->invalidate();
         $this->getContext()?->requestRender();
 
@@ -646,5 +646,10 @@ class ProgressBarWidget extends AbstractWidget
         }
 
         return \sprintf('%d B', $memory);
+    }
+
+    private function toSingleLine(string $text): string
+    {
+        return preg_replace('/[\r\n]+/', ' ', $text) ?? $text;
     }
 }

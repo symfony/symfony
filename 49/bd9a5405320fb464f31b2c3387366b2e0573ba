@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------
+
+by DominicLuidold at 2026-12-09T08:05:11Z
+
+@nicolas-grekas Thank you! Is there anything else required from my side to get this change merged? :)
+
+The CI failures look unrelated to my change, as far as I can tell.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-09T08:09:37Z
+
+A second vote from a core-team member :)

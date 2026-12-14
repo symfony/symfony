@@ -256,7 +256,8 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 \is_object($rawValue)
                 // a self-referencing relation maps to the same target by definition, merging it would overwrite the target with the related object's values
                 && !$rawValue instanceof $source
-                && !$objectMap->offsetExists($rawValue)
+                // a lazy ghost created by another property doesn't map the object until it's initialized
+                && (!$objectMap->offsetExists($rawValue) || ($mapped = $objectMap[$rawValue]) !== $mappedTarget && (new \ReflectionClass($mapped))->isUninitializedLazyObject($mapped))
                 && ($innerMetadata = $this->metadataFactory->create($rawValue))
                 && array_any($innerMetadata, static fn (Mapping $m): bool => \is_string($m->target) && is_a($targetName, $m->target, true))
             ) {
@@ -450,7 +451,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                     return $mapper->map($value, $mapTo->target);
                 }
 
-                return $objectMap[$value] = $refl->newLazyGhost(function ($target) use ($mapper, $value, $objectMap) {
+                $ghost = $refl->newLazyGhost(function ($target) use ($mapper, $value, $objectMap) {
                     $previousMap = $this->objectMap;
                     $this->objectMap = $objectMap;
                     try {
@@ -468,6 +469,13 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                         $this->objectMap = $previousMap;
                     }
                 });
+
+                // the ghost doesn't replace the target of an object that is already mapped to another class
+                if (!$objectMap->offsetExists($value)) {
+                    $objectMap[$value] = $ghost;
+                }
+
+                return $ghost;
             }
         }
 

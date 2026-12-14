@@ -118,10 +118,15 @@ class Translator implements TranslatorInterface, TranslatorBagInterface, LocaleA
 
         $this->resources[$locale][] = [$format, $resource, $domain];
 
-        if (\in_array($locale, $this->fallbackLocales, true)) {
-            $this->catalogues = [];
-        } else {
-            unset($this->catalogues[$locale]);
+        $this->globalTranslatedParameters = [];
+        // Loaded catalogues hold their own copies of explicit and implicit fallbacks.
+        foreach ($this->catalogues as $loadedLocale => $catalogue) {
+            do {
+                if ($locale === $catalogue->getLocale()) {
+                    unset($this->catalogues[$loadedLocale]);
+                    break;
+                }
+            } while ($catalogue = $catalogue->getFallbackCatalogue());
         }
     }
 
@@ -147,6 +152,7 @@ class Translator implements TranslatorInterface, TranslatorBagInterface, LocaleA
     {
         // needed as the fallback locales are linked to the already loaded catalogues
         $this->catalogues = [];
+        $this->globalTranslatedParameters = [];
 
         foreach ($locales as $locale) {
             $this->assertValidLocale($locale);

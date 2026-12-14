@@ -105,18 +105,7 @@ final class EditorDocument
 
     public function getText(): string
     {
-        $text = implode("\n", $this->lines);
-
-        if (!$this->pasteMarkers) {
-            return $text;
-        }
-
-        $replacements = [];
-        foreach ($this->pasteMarkers as $pasteMarker) {
-            $replacements[$pasteMarker['marker']] = $pasteMarker['content'];
-        }
-
-        return strtr($text, $replacements);
+        return $this->expandPasteMarkers(implode("\n", $this->lines));
     }
 
     // --- Character Jump Mode ---
@@ -267,7 +256,7 @@ final class EditorDocument
         }
 
         $this->pushUndoSnapshot();
-        $this->killRing->add($deletedText, false);
+        $this->killRing->add($this->expandPasteMarkers($deletedText), false);
         $this->applyLine($line);
 
         return true;
@@ -281,7 +270,7 @@ final class EditorDocument
         }
 
         $this->pushUndoSnapshot();
-        $this->killRing->add($deletedText, true);
+        $this->killRing->add($this->expandPasteMarkers($deletedText), true);
         $this->applyLine($line);
 
         return true;
@@ -297,7 +286,8 @@ final class EditorDocument
 
         $line = $this->currentLine();
         $line->moveWordBackward();
-        $this->killRing->add($this->deleteUpTo($this->columnOutsidePasteMarkers($line->getCursor())), true);
+        $deletedText = $this->deleteUpTo($this->columnOutsidePasteMarkers($line->getCursor()));
+        $this->killRing->add($this->expandPasteMarkers($deletedText), true);
 
         return true;
     }
@@ -314,7 +304,8 @@ final class EditorDocument
 
         $line = $this->currentLine();
         $line->moveWordForward();
-        $this->killRing->add($this->deleteUpTo($this->columnOutsidePasteMarkers($line->getCursor())), false);
+        $deletedText = $this->deleteUpTo($this->columnOutsidePasteMarkers($line->getCursor()));
+        $this->killRing->add($this->expandPasteMarkers($deletedText), false);
 
         return true;
     }
@@ -841,5 +832,19 @@ final class EditorDocument
 
         $this->cursorLine = $startLine;
         $this->cursorCol = $startCol;
+    }
+
+    private function expandPasteMarkers(string $text): string
+    {
+        if (!$this->pasteMarkers) {
+            return $text;
+        }
+
+        $replacements = [];
+        foreach ($this->pasteMarkers as $pasteMarker) {
+            $replacements[$pasteMarker['marker']] = $pasteMarker['content'];
+        }
+
+        return strtr($text, $replacements);
     }
 }

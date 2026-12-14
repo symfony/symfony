@@ -1288,7 +1288,6 @@ class EditorTest extends TestCase
         yield 'Up into it' => ['', '', ["\x1b[13;2u", 'abcdefgh', "\x1b[A", 'Z'], "Z{paste}\nabcdefgh"];
         yield 'Backspace, then undo' => ['a', '', [$backspace, $undo], 'a{paste}'];
         yield 'Ctrl+W, then yank twice' => ['', '', [$deleteWordBackward, $yank, $yank], '{paste}{paste}'];
-        yield 'Backspace after its copy' => ['', '', [$deleteWordBackward, $yank, $yank, $backspace], '{paste}'];
         yield 'jump forward past it' => ['', 'p', [$home, "\x1d", 'p', 'Z'], '{paste}Zp'];
         yield 'jump backward past it' => ['p', '', ["\x1b\x1d", 'p', 'Z'], 'Zp{paste}'];
         yield 'jump without a match outside it' => ['', 'b', ["\x1b\x1d", 'p', 'Z'], '{paste}bZ'];

@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\HttpClient\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\CurlHttpClient;
@@ -19,6 +20,7 @@ use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\NativeHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpClient\Response\TraceableResponse;
+use Symfony\Component\HttpClient\ScopingHttpClient;
 use Symfony\Component\HttpClient\TraceableHttpClient;
 use Symfony\Component\Stopwatch\Stopwatch;
 use Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface;
@@ -291,5 +293,39 @@ class TraceableHttpClientTest extends TestCase
         $this->assertSame('http://localhost:'.self::port().'/', $response->getInfo('url'));
 
         $this->assertCount(1, $sut->getTracedRequests());
+    }
+
+    #[DataProvider('provideClientsThatDisableContentTracing')]
+    public function testDefaultOptionsCanDisableContentTracing(TraceableHttpClient $sut)
+    {
+        $this->assertSame('hello', $sut->request('POST', 'https://example.com/', ['body' => 'payload'])->getContent());
+
+        $tracedRequest = $sut->getTracedRequests()[0];
+        $this->assertFalse($tracedRequest['content']);
+        $this->assertArrayNotHasKey('body', $tracedRequest['options']);
+    }
+
+    public static function provideClientsThatDisableContentTracing(): iterable
+    {
+        yield 'withOptions()' => [(new TraceableHttpClient(new MockHttpClient(new MockResponse('hello'))))->withOptions(['extra' => ['trace_content' => false]])];
+        yield 'scoped client' => [new TraceableHttpClient(ScopingHttpClient::forBaseUri(new MockHttpClient(new MockResponse('hello')), 'https://example.com/', ['extra' => ['trace_content' => false]]))];
+    }
+
+    public function testRequestOptionOverridesTheDefaultContentTracing()
+    {
+        $sut = new TraceableHttpClient(ScopingHttpClient::forBaseUri(new MockHttpClient(new MockResponse('hello')), 'https://example.com/', ['extra' => ['trace_content' => false]]));
+
+        $sut->request('GET', '/', ['extra' => ['trace_content' => true]])->getContent();
+
+        $this->assertSame('hello', $sut->getTracedRequests()[0]['content']);
+    }
+
+    public function testDefaultOptionsOfTheOuterClientOverrideTheContentTracingOfTheInnerOne()
+    {
+        $sut = new TraceableHttpClient(ScopingHttpClient::forBaseUri((new MockHttpClient(new MockResponse('hello')))->withOptions(['extra' => ['trace_content' => false]]), 'https://example.com/', ['extra' => ['trace_content' => true]]));
+
+        $sut->request('GET', '/')->getContent();
+
+        $this->assertSame('hello', $sut->getTracedRequests()[0]['content']);
     }
 }

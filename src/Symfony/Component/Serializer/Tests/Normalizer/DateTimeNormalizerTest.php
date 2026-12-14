@@ -15,10 +15,13 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Serializer\Encoder\CsvEncoder;
+use Symfony\Component\Serializer\Encoder\XmlEncoder;
 use Symfony\Component\Serializer\Exception\InvalidArgumentException;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
 use Symfony\Component\Serializer\Exception\UnexpectedValueException;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
+use Symfony\Component\Serializer\Serializer;
 
 /**
  * @author Kévin Dunglas <dunglas@gmail.com>
@@ -202,6 +205,20 @@ class DateTimeNormalizerTest extends TestCase
         ];
 
         yield [
+            new \DateTimeImmutable('@-0.123456'),
+            'U.u',
+            'float',
+            -0.123456,
+        ];
+
+        yield [
+            new \DateTimeImmutable('@-0.250'),
+            'U.v',
+            'float',
+            -0.25,
+        ];
+
+        yield [
             \DateTimeImmutable::createFromFormat('U.v', '1703071202.388'),
             'U.v',
             'float',
@@ -271,6 +288,41 @@ class DateTimeNormalizerTest extends TestCase
     public function testDenormalizeWithExplicitNullFormatSuppressesDeprecation()
     {
         $this->assertEquals(new \DateTime('2016/01/01', new \DateTimeZone('UTC')), $this->normalizer->denormalize('  2016-01-01T00:00:00+00:00  ', \DateTime::class, null, [DateTimeNormalizer::FORMAT_KEY => null]));
+    }
+
+    public function testDenormalizeNegativeFractionalTimestamps()
+    {
+        $context = [DateTimeNormalizer::FORMAT_KEY => 'U.u'];
+
+        $this->assertEquals(new \DateTimeImmutable('@-0.25'), $this->normalizer->denormalize(-0.25, \DateTimeImmutable::class, null, $context));
+        $this->assertEquals(new \DateTime('@-1.1'), $this->normalizer->denormalize(-1.1, \DateTime::class, null, $context));
+        $this->assertEquals(new \DateTimeImmutable('@-2'), $this->normalizer->denormalize(-2.0, \DateTimeImmutable::class, null, $context));
+        $this->assertEquals(new \DateTimeImmutable('@-0.9'), $this->normalizer->denormalize('-1.100000', \DateTimeImmutable::class, null, $context));
+        $this->assertEquals(new \DateTimeImmutable('@-1.1'), $this->normalizer->denormalize('-1.100000', \DateTimeImmutable::class, null, $context + [DateTimeNormalizer::CAST_KEY => 'float']));
+        $this->assertEquals(new \DateTimeImmutable('@-0.25'), $this->normalizer->denormalize(-0.25, \DateTimeImmutable::class, null, [DateTimeNormalizer::FORMAT_KEY => 'U.v']));
+    }
+
+    #[DataProvider('provideFloatCastRoundTripCases')]
+    public function testFloatCastRoundTripThroughStringEncoders(string $format, string $dateTimeFormat, string $date)
+    {
+        $serializer = new Serializer([$this->normalizer], [new CsvEncoder(), new XmlEncoder()]);
+        $context = [DateTimeNormalizer::FORMAT_KEY => $dateTimeFormat, DateTimeNormalizer::CAST_KEY => 'float', CsvEncoder::AS_COLLECTION_KEY => false];
+        $date = new \DateTimeImmutable($date);
+
+        $data = $serializer->decode($serializer->serialize(['date' => $date], $format, $context), $format, $context);
+
+        $this->assertEquals($date, $serializer->denormalize($data['date'], \DateTimeImmutable::class, $format, $context));
+    }
+
+    public static function provideFloatCastRoundTripCases(): iterable
+    {
+        foreach (['csv', 'xml'] as $format) {
+            foreach (['U.u', 'U.v'] as $dateTimeFormat) {
+                foreach (['@-0.25', '@-2', '@1703071202', '@1703071202.388'] as $date) {
+                    yield "$format $dateTimeFormat $date" => [$format, $dateTimeFormat, $date];
+                }
+            }
+        }
     }
 
     public function testDenormalizeUsingTimezonePassedInConstructor()

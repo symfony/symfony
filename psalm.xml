@@ -11,6 +11,7 @@
     findUnusedCode="false"
     findUnusedIssueHandlerSuppression="false"
     ensureOverrideAttribute="false"
+    runTaintAnalysis="false"
 >
     <projectFiles>
         <directory name="src" />

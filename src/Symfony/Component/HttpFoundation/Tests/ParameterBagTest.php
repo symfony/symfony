@@ -496,4 +496,70 @@ class ParameterBagTest extends TestCase
 
         $this->assertNull($bag->getEnum('invalid-value', FooEnum::class));
     }
+
+    #[DataProvider('provideValidNumericEnumValues')]
+    public function testGetEnumAcceptsValidNumericValues(string|float $value)
+    {
+        $bag = new ParameterBag(['valid-value' => $value]);
+
+        $this->assertSame(FooEnum::Bar, $bag->getEnum('valid-value', FooEnum::class));
+    }
+
+    public static function provideValidNumericEnumValues(): iterable
+    {
+        yield 'int string' => ['1'];
+        yield 'signed int string' => ['+1'];
+        yield 'zero-padded int string' => ['01'];
+        yield 'exact float' => [1.0];
+    }
+
+    #[DataProvider('provideInvalidNumericEnumValues')]
+    public function testGetEnumThrowsExceptionOnNonIntegerNumericValue(string|float $value)
+    {
+        $bag = new ParameterBag(['invalid-value' => $value]);
+
+        $this->expectException(UnexpectedValueException::class);
+        $this->expectExceptionMessage(\sprintf('Parameter "invalid-value" cannot be converted to enum: "%s" is not a valid backing value for enum "%s".', $value, FooEnum::class));
+
+        $bag->getEnum('invalid-value', FooEnum::class);
+    }
+
+    public static function provideInvalidNumericEnumValues(): iterable
+    {
+        $max = (string) \PHP_INT_MAX;
+        $min = (string) \PHP_INT_MIN;
+
+        yield 'float with fraction' => ['1.5'];
+        yield 'negative float with fraction' => ['-1.5'];
+        yield 'float with zero fraction' => ['1.0'];
+        yield 'scientific notation' => ['1e0'];
+        yield 'fractional scientific notation' => ['15e-1'];
+        yield 'leading whitespace' => [' 1'];
+        yield 'trailing whitespace' => ['1 '];
+        yield 'trailing newline' => ["1\n"];
+        yield 'fractional float' => [1.5];
+        yield 'negative fractional float' => [-1.5];
+        yield 'float max overflow string' => [$max.'.0'];
+        yield 'scientific notation overflow' => ['1e20'];
+        yield 'PHP_INT_MAX + 1' => [substr_replace($max, (string) ((int) substr($max, -1) + 1), -1)];
+        yield 'PHP_INT_MIN - 1' => [substr_replace($min, (string) ((int) substr($min, -1) + 1), -1)];
+    }
+
+    #[DataProvider('provideOutOfRangeFloatEnumValues')]
+    public function testGetEnumThrowsExceptionOnOutOfRangeFloatValue(float $value)
+    {
+        $bag = new ParameterBag(['invalid-value' => $value]);
+
+        $this->expectException(UnexpectedValueException::class);
+        $this->expectExceptionMessage(\sprintf('Parameter "invalid-value" cannot be converted to enum: %s::from(): Argument #1 ($value) must be of type int, float given.', FooEnum::class));
+
+        $bag->getEnum('invalid-value', FooEnum::class);
+    }
+
+    public static function provideOutOfRangeFloatEnumValues(): iterable
+    {
+        yield 'float overflow' => [1e20];
+        yield 'infinite float' => [\INF];
+        yield 'nan float' => [\NAN];
+    }
 }

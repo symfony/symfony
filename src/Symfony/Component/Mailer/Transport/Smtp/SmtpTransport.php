@@ -23,6 +23,7 @@ use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\AbstractStream;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
+use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\RawMessage;
 
 /**
@@ -217,9 +218,10 @@ class SmtpTransport extends AbstractTransport
             }
 
             $envelope = $message->getEnvelope();
+            $recipients = array_map(static fn (Address $recipient) => $recipient->getEncodedAddress(), $envelope->getRecipients());
             $this->doMailFromCommand($envelope->getSender()->getEncodedAddress(), $envelope->anyAddressHasUnicodeLocalpart());
-            foreach ($envelope->getRecipients() as $recipient) {
-                $this->doRcptToCommand($recipient->getEncodedAddress());
+            foreach ($recipients as $recipient) {
+                $this->doRcptToCommand($recipient);
             }
 
             $this->executeCommand("DATA\r\n", [354]);

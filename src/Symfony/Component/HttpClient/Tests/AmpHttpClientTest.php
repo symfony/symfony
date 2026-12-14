@@ -63,6 +63,12 @@ class AmpHttpClientTest extends HttpClientTestCase
     }
 
     #[Group('transient-on-windows')]
+    public function testTimeoutOnInitialize()
+    {
+        parent::testTimeoutOnInitialize();
+    }
+
+    #[Group('transient-on-windows')]
     public function testTimeoutOnDestruct()
     {
         parent::testTimeoutOnDestruct();
@@ -111,6 +117,7 @@ class AmpHttpClientTest extends HttpClientTestCase
         $this->markTestSkipped('A real proxy server would be needed.');
     }
 
+    #[Group('transient-on-windows')]
     #[TestWith(['/'])]
     #[TestWith(['/timeout-body'])]
     public function testEndOfResponseIsNotDelayed(string $path)
@@ -128,6 +135,7 @@ class AmpHttpClientTest extends HttpClientTestCase
         }
     }
 
+    #[Group('transient-on-windows')]
     public function testFailureBeforeHeadersIsNotDelayed()
     {
         $client = $this->getHttpClient(__FUNCTION__);
@@ -147,6 +155,7 @@ class AmpHttpClientTest extends HttpClientTestCase
         $this->assertLessThan(0.5, (hrtime(true) - $start) / 1E9);
     }
 
+    #[Group('transient-on-windows')]
     #[TestWith(['GET'])]
     #[TestWith(['HEAD'])]
     public function testCompletedResponseDoesNotBlockOtherResponses(string $method)

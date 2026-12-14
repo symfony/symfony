@@ -35,6 +35,7 @@ final class PhpDocAwareReflectionTypeResolver implements TypeResolverInterface
 {
     private readonly PhpDocParser $phpDocParser;
     private readonly Lexer $lexer;
+    private readonly bool $isDefaultParser;
 
     public function __construct(
         private readonly TypeResolverInterface $reflectionTypeResolver,
@@ -57,6 +58,8 @@ final class PhpDocAwareReflectionTypeResolver implements TypeResolverInterface
                 $constExprParser,
             );
         }
+
+        $this->isDefaultParser = Lexer::class === $this->lexer::class && PhpDocParser::class === $this->phpDocParser::class;
     }
 
     public function resolve(mixed $subject, ?TypeContext $typeContext = null): Type
@@ -85,10 +88,11 @@ final class PhpDocAwareReflectionTypeResolver implements TypeResolverInterface
         };
 
         foreach ($docComments as $tagName => $docComment) {
-            if (!$docComment || (
-                Lexer::class === $this->lexer::class && PhpDocParser::class === $this->phpDocParser::class
-                && (!str_contains($docComment, $tagName) || ('@param' === $tagName && !str_contains($docComment, '$'.$subject->getName())))
-            )) {
+            if (!$docComment) {
+                continue;
+            }
+
+            if ($this->isDefaultParser && (!str_contains($docComment, $tagName) || ('@param' === $tagName && !str_contains($docComment, '$'.$subject->getName())))) {
                 continue;
             }
 

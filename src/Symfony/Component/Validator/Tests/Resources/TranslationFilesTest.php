@@ -115,4 +115,40 @@ class TranslationFilesTest extends TestCase
 
         $this->assertSame([], $invalidUnits);
     }
+
+    public function testPluralMessagesHaveAllTheFormsOfTheirLocale()
+    {
+        $invalidUnits = [];
+
+        foreach (glob(\dirname(__DIR__, 2).'/Resources/translations/*.xlf') as $filePath) {
+            $translator = new IdentityTranslator();
+            $translator->setLocale(substr(basename($filePath), \strlen('validators.'), -\strlen('.xlf')));
+
+            $countsByForm = [];
+            for ($count = 0; $count < 200; ++$count) {
+                $countsByForm[$translator->trans('0|1|2|3|4|5', ['%count%' => $count])] ??= $count;
+            }
+
+            $document = new \DOMDocument();
+            $document->load($filePath);
+
+            foreach ($document->getElementsByTagName('trans-unit') as $unit) {
+                if (!str_contains($unit->getElementsByTagName('source')->item(0)->textContent, '|')) {
+                    continue;
+                }
+
+                $target = $unit->getElementsByTagName('target')->item(0)->textContent;
+
+                try {
+                    foreach ($countsByForm as $count) {
+                        $translator->trans($target, ['%count%' => $count]);
+                    }
+                } catch (\InvalidArgumentException) {
+                    $invalidUnits[] = basename($filePath).' #'.$unit->getAttribute('id');
+                }
+            }
+        }
+
+        $this->assertSame([], $invalidUnits);
+    }
 }

@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:49:26Z
+
+I pushed a test for string-backed enums that have a case like `'1.5'`. Without the `int` check, such a case can't be denormalized anymore, and no test noticed it.
+
+---------------------------------------------------------------------------
+
+by prateekbhujel at 2026-12-14T15:06:55Z
+
+Makes total sense, thanks for adding that test @nicolas-grekas!

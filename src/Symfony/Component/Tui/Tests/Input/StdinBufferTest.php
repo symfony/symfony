@@ -97,6 +97,22 @@ class StdinBufferTest extends TestCase
                 "\x1b[1;5A",
                 ['1b5b313b3541'],
             ],
+            'linux console F1' => [
+                "\x1b[[A",
+                ['1b5b5b41'],
+            ],
+            'linux console F5 then a letter' => [
+                "\x1b[[Ea",
+                ['1b5b5b45', '61'],
+            ],
+            'page up after ESC [ [' => [
+                "\x1b[[5~",
+                ['1b5b5b357e'],
+            ],
+            'incomplete linux console sequence' => [
+                "\x1b[[",
+                [],
+            ],
             'double escape then letter' => [
                 "\x1b\x1ba",
                 ['1b1b', '61'], // Double-escape then 'a'

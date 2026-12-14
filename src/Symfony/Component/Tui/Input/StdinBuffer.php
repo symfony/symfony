@@ -341,7 +341,8 @@ final class StdinBuffer
             return $sequence;
         }
 
-        for ($i = 2; $i < $len; ++$i) {
+        // The Linux console sends F1 to F5 as ESC [ [ and a letter, so the second "[" is not a terminator
+        for ($i = $len > 2 && '[' === $this->buffer[2] ? 3 : 2; $i < $len; ++$i) {
             $char = $this->buffer[$i];
 
             // CSI terminators: @ through ~

@@ -1,0 +1,29 @@
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-12T12:25:50Z
+
+Thanks for the fix. The change is correct.
+
+**What I ran** (macOS, PHP 8.6.0, PHPUnit 13.5.2; head `a518a21baa`, 8.1 tip `ef1b83b66b`, PR parent `75050364d7`)
+
+- `ObjectMapper` tests on the PR head: 209 tests, no failure, 3 skipped (`doctrine/persistence` and the DependencyInjection component are not installed here).
+- With `ObjectMapper.php` taken from 8.1, `testClosuresCanBeUsedAsConditionsAndTransforms` fails with `"Closure" is not a valid callable. Make sure it implements "...ConditionCallableInterface"`. `testInvokableWithoutTransformCallableInterfaceIsRejected` passes on both, so it guards the existing behavior for non-closure invokables.
+- Own script with a stub metadata factory and `Mapping` objects, 8.1 vs head:
+  - closure `transform`: 8.1 throws, head returns `ALICE`
+  - closure `if` returning `true`: 8.1 throws, head maps
+  - array of two closures as `transform`: 8.1 throws, head works
+  - invokable object without the interface: rejected on both
+  - `Closure::fromCallable()` around such an invokable: rejected on 8.1, accepted on head (follows from accepting every `Closure`)
+  - a `Closure` returned by the container locator for a service id: rejected on both
+
+**Note (not blocking)**
+
+`testClosuresCanBeUsedAsConditionsAndTransforms` has `#[RequiresPhp('>=8.5.0')]`, so CI on PHP 8.4 skips the only test of the fix. A test that builds `Mapping` objects with closures and a stubbed metadata factory (like the test next to it) runs on every PHP version and needs no fixtures. The attribute-based test can stay.
+
+Status: Reviewed
+
+---------------------------------------------------------------------------
+
+by HypeMC at 2026-12-12T14:13:02Z
+
+Thanks for checking. Closures can be declared in `#[Map]` only since PHP 8.5, and that's the case this PR fixes, so the test declares them in the attribute and is skipped below 8.5.

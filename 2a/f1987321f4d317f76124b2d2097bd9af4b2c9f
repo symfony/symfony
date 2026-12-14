@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-23T13:30:58Z
+
+Let me move this to draft until amphp/sql-common#10 is released. The released sql-common completes `onClose()` inside `close()`, so waiting for it has no effect yet. Thanks for preparing it!

@@ -24,6 +24,7 @@ use Symfony\Component\Tui\Render\Renderer;
 use Symfony\Component\Tui\Style\Style;
 use Symfony\Component\Tui\Style\StyleSheet;
 use Symfony\Component\Tui\Terminal\ScreenBuffer;
+use Symfony\Component\Tui\Terminal\TerminalInterface;
 use Symfony\Component\Tui\Terminal\VirtualTerminal;
 use Symfony\Component\Tui\Tui;
 use Symfony\Component\Tui\Widget\ContainerWidget;
@@ -352,6 +353,139 @@ class TuiTest extends TestCase
         }
 
         $this->assertSame('PROMPT', $screenLines[$lines - $scrolled], 'The prompt should follow the frame without a blank line in between');
+    }
+
+    #[DataProvider('restartProvider')]
+    public function testStartAfterStopDrawsTheFrameBelowTheOutputPrintedInBetween(int $rows, int $lines)
+    {
+        $terminal = new VirtualTerminal(20, $rows);
+        $screen = new ScreenBuffer(20, $rows);
+        $tui = new Tui(null, $terminal);
+        $frame = [];
+        for ($i = 1; $i <= $lines; ++$i) {
+            $tui->add($widget = new TextWidget($frame[] = "line $i"));
+        }
+
+        $tui->start();
+        $tui->processRender();
+        $tui->stop();
+        $screen->write($terminal->consumeOutput());
+
+        // Stands in for the program that was given the terminal
+        $screen->write("output 1\r\noutput 2\r\n");
+
+        $tui->start();
+        $tui->processRender();
+        $output = $terminal->consumeOutput();
+        $screen->write($output);
+
+        $expected = \array_slice([...$frame, 'output 1', 'output 2', ...$frame], -$rows);
+        $this->assertSame($expected, \array_slice(array_map(rtrim(...), explode("\n", $screen->getScreen())), 0, \count($expected)));
+        $this->assertStringNotContainsString("\x1b[2J", $output, 'The screen is not cleared.');
+        $this->assertStringNotContainsString("\x1b[3J", $output, 'The scrollback is not cleared.');
+
+        $widget->setText('changed');
+        $tui->requestRender();
+        $tui->processRender();
+        $screen->write($terminal->consumeOutput());
+
+        $expected[\count($expected) - 1] = 'changed';
+        $this->assertSame($expected, \array_slice(array_map(rtrim(...), explode("\n", $screen->getScreen())), 0, \count($expected)));
+    }
+
+    /**
+     * @return iterable<string, array{int, int}>
+     */
+    public static function restartProvider(): iterable
+    {
+        yield 'room for everything' => [12, 3];
+        yield 'frame and output scroll' => [6, 3];
+        yield 'frame as tall as the screen' => [4, 4];
+    }
+
+    public function testStartWithAnotherSizeDoesNotClearTheScreen()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add(new TextWidget('Hello'));
+        $tui->start();
+        $tui->processRender();
+        $tui->stop();
+
+        $terminal->simulateResize(20, 10);
+        $terminal->clearOutput();
+
+        $tui->start();
+        $tui->processRender();
+
+        $this->assertStringContainsString('Hello', $terminal->getOutput());
+        $this->assertStringNotContainsString("\x1b[2J", $terminal->getOutput());
+    }
+
+    public function testStartStillClearsTheScreenWhenAForcedRenderWasPending()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add(new TextWidget('Hello'));
+        $tui->start();
+        $tui->processRender();
+        $tui->requestRender(true);
+        $tui->stop();
+        $terminal->clearOutput();
+
+        $tui->start();
+        $tui->processRender();
+
+        $this->assertStringContainsString("\x1b[2J", $terminal->getOutput());
+        $this->assertStringContainsString('Hello', $terminal->getOutput());
+    }
+
+    public function testStartReadsTheSizeOnceTheTerminalIsStarted()
+    {
+        $previous = [];
+        foreach (['TERMUX_VERSION', 'TMUX', 'STY', 'ZELLIJ'] as $name) {
+            $previous[$name] = getenv($name);
+            putenv($name);
+        }
+        putenv('TERMUX_VERSION=0.118');
+
+        try {
+            $started = false;
+            $rows = 20;
+            $onResize = null;
+            $output = '';
+            $terminal = $this->createStub(TerminalInterface::class);
+            $terminal->method('start')->willReturnCallback(static function (callable $onInput, callable $resize) use (&$started, &$onResize) {
+                $started = true;
+                $onResize = $resize;
+            });
+            // A size cached before start() and read again once the terminal is started
+            $terminal->method('getColumns')->willReturnCallback(static function () use (&$started) {
+                return $started ? 40 : 80;
+            });
+            $terminal->method('getRows')->willReturnCallback(static function () use (&$rows) {
+                return $rows;
+            });
+            $terminal->method('write')->willReturnCallback(static function (string $data) use (&$output) {
+                $output .= $data;
+            });
+
+            $tui = new Tui(null, $terminal);
+            $tui->add(new TextWidget(implode("\n", range(1, 30))));
+            $tui->start();
+            $tui->processRender();
+            $output = '';
+
+            $rows = 12;
+            $onResize();
+            $tui->processRender();
+
+            $this->assertStringNotContainsString("\x1b[2J", $output, 'Only the height changed since the terminal was started.');
+        } finally {
+            foreach ($previous as $name => $value) {
+                putenv(false === $value ? $name : $name.'='.$value);
+            }
+        }
     }
 
     public function testSimulateResizeTriggersRender()

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:12:00Z
+
+I removed the last commit. We don't change lines that a PR doesn't touch just to make fabbot green. The fabbot report on that line is a false positive (the suggested patch doesn't even parse), so leaving the check red is fine.

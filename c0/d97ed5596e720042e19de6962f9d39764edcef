@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by wfatih at 2026-12-14T08:45:35Z
+
+About the Psalm failure: I reproduced it locally with the same baseline steps as CI. All 13 reports come from the `SERVER_PROTOCOL` line in `HttpFoundationFactory`, but none of the traces go through the protocol version. The one that goes through the bridge starts at `UriInterface::getPath()` (a taint source in Psalm's PSR-7 stub), goes into `$server['REQUEST_URI']` (unchanged code), then into `ServerBag::$parameters`, and only reaches the HttpKernel/Session/Cache sinks because Psalm tracks `ParameterBag::$parameters` per class. The others start at `Exception::getMessage`, `$_ENV` and Messenger's `HandleMessageMiddleware`. Adding a key to `$server` seems to be enough for Psalm to report these existing paths, so I left the code as is.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T10:05:53Z
+
+Thanks @wfatih. I added a try/catch around `withProtocolVersion()`. laminas/diactoros before 3.9 rejects `3.0`, and FrankenPHP or Caddy send `HTTP/3.0` for HTTP/3 requests. Without the guard, converting such a request would throw instead of keeping 1.1 as before.

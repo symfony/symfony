@@ -437,6 +437,24 @@ class KeyParserTest extends TestCase
         $this->assertFalse($this->parser->matches("\x1b[97;5u", 'ctrl+alt+a'));
     }
 
+    public function testAltShiftLetterIsEscFollowedByTheUppercaseLetterWithoutTheKittyProtocol()
+    {
+        $this->assertSame('shift+alt+p', $this->parser->parse("\x1bP")['key']);
+        $this->assertTrue($this->parser->matches("\x1bP", 'alt+shift+p'));
+        $this->assertFalse($this->parser->matches("\x1bP", 'alt+p'));
+        $this->assertFalse($this->parser->matches("\x1bp", 'alt+shift+p'));
+        $this->assertFalse($this->parser->matches("\x1b1", 'alt+shift+1'));
+
+        // Some terminals send these two for Alt+Left and Alt+Right
+        $this->assertSame('alt+left', $this->parser->parse("\x1bB")['key']);
+        $this->assertTrue($this->parser->matches("\x1bB", 'alt+left'));
+        $this->assertTrue($this->parser->matches("\x1bB", 'alt+shift+b'));
+
+        $this->parser->setKittyProtocolActive(true);
+        $this->assertNull($this->parser->parse("\x1bP"));
+        $this->assertFalse($this->parser->matches("\x1bP", 'alt+shift+p'));
+    }
+
     public function testModifiedEscapeMatchesWhatParseNames()
     {
         $this->assertSame('ctrl+escape', $this->parser->parse("\x1b[27;5u")['key']);

@@ -1228,6 +1228,93 @@ class EditorTest extends TestCase
         $this->assertSame('new content', $editor->getText());
     }
 
+    /**
+     * @param list<string> $keys
+     */
+    #[DataProvider('editAroundPasteMarkerProvider')]
+    public function testPasteMarkerIsEditedAsAWhole(string $before, string $after, array $keys, string $expected)
+    {
+        $editor = new EditorWidget();
+        $content = $this->generateLargeContent(12);
+
+        if ('' !== $before) {
+            $editor->handleInput($before);
+        }
+        $this->simulatePaste($editor, $content);
+        if ('' !== $after) {
+            $editor->handleInput($after);
+        }
+
+        foreach ($keys as $key) {
+            $editor->handleInput($key);
+        }
+
+        $this->assertSame(str_replace('{paste}', $content, $expected), $editor->getText());
+    }
+
+    /**
+     * @return iterable<string, array{string, string, list<string>, string}>
+     */
+    public static function editAroundPasteMarkerProvider(): iterable
+    {
+        $left = "\x1b[D";
+        $right = "\x1b[C";
+        $wordLeft = "\x1b[1;3D";
+        $wordRight = "\x1b[1;3C";
+        $home = "\x01";
+        $backspace = "\x7f";
+        $delete = "\x1b[3~";
+        $deleteWordBackward = "\x17";
+        $deleteWordForward = "\x1bd";
+        $undo = "\x1f";
+        $yank = "\x19";
+
+        yield 'Backspace after it' => ['a', '', [$backspace], 'a'];
+        yield 'Delete before it' => ['', 'b', [$home, $delete], 'b'];
+        yield 'Ctrl+W after it' => ['a ', '', [$deleteWordBackward], 'a '];
+        yield 'Ctrl+W after it and a space' => ['a ', ' ', [$deleteWordBackward], 'a '];
+        yield 'Ctrl+W after punctuation that follows it' => ['', '...', [$deleteWordBackward], '{paste}'];
+        yield 'Alt+D before it' => ['', ' b', [$home, $deleteWordForward], ' b'];
+        yield 'Alt+D before a space and it' => [' ', 'b', [$home, $deleteWordForward], 'b'];
+        yield 'Alt+D before punctuation that precedes it' => ['...', '', [$home, $deleteWordForward], '{paste}'];
+        yield 'Left over it' => ['a', '', [$left, 'Z'], 'aZ{paste}'];
+        yield 'Right over it' => ['', 'b', [$home, $right, 'Z'], '{paste}Zb'];
+        yield 'Left over a combining character that follows it' => ['a', "\u{301}", [$left, 'Z'], "a{paste}Z\u{301}"];
+        yield 'Backspace after a combining character that follows it' => ['a', "\u{301}", [$backspace], 'a{paste}'];
+        yield 'Alt+Left over it' => ['a', '', [$wordLeft, 'Z'], 'aZ{paste}'];
+        yield 'Alt+Left to it' => ['a', '...', [$wordLeft, 'Z'], 'a{paste}Z...'];
+        yield 'Alt+Right over it' => ['', 'b', [$home, $wordRight, 'Z'], '{paste}Zb'];
+        yield 'Alt+Right to it' => ['...', '', [$home, $wordRight, 'Z'], '...Z{paste}'];
+        yield 'Up into it' => ['', '', ["\x1b[13;2u", 'abcdefgh', "\x1b[A", 'Z'], "Z{paste}\nabcdefgh"];
+        yield 'Backspace, then undo' => ['a', '', [$backspace, $undo], 'a{paste}'];
+        yield 'Ctrl+W, then yank twice' => ['', '', [$deleteWordBackward, $yank, $yank], '{paste}{paste}'];
+        yield 'Backspace after its copy' => ['', '', [$deleteWordBackward, $yank, $yank, $backspace], '{paste}'];
+        yield 'jump forward past it' => ['', 'p', [$home, "\x1d", 'p', 'Z'], '{paste}Zp'];
+        yield 'jump backward past it' => ['p', '', ["\x1b\x1d", 'p', 'Z'], 'Zp{paste}'];
+        yield 'jump without a match outside it' => ['', 'b', ["\x1b\x1d", 'p', 'Z'], '{paste}bZ'];
+    }
+
+    public function testDeletingOneOfTwoAdjacentPasteMarkersKeepsTheOther()
+    {
+        $editor = new EditorWidget();
+        $this->simulatePaste($editor, $this->generateLargeContent(12, 'alpha'));
+        $this->simulatePaste($editor, $beta = $this->generateLargeContent(12, 'beta'));
+
+        $editor->handleInput("\x1b[D");
+        $editor->handleInput("\x7f");
+
+        $this->assertSame($beta, $editor->getText());
+    }
+
+    public function testTextThatLooksLikeAPasteMarkerIsEditedByCharacter()
+    {
+        $editor = new EditorWidget();
+        $editor->handleInput('[paste #1 +12 lines <0123456789abcdef>]');
+        $editor->handleInput("\x7f");
+
+        $this->assertSame('[paste #1 +12 lines <0123456789abcdef>', $editor->getText());
+    }
+
     public function testMultipleLargePastesExpandCorrectly()
     {
         $editor = new EditorWidget();

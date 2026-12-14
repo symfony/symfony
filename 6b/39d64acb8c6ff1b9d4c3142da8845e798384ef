@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T10:11:39Z
+
+Could you switch to the strict rule of #69280, `/^[+-]?\d+$/D`? Then `getEnum()` accepts the same values as the route enum resolver, and `?status=1.0` and `/{status}` with `1.0` behave the same.
+
+---------------------------------------------------------------------------
+
+by prateekbhujel at 2026-12-14T10:22:14Z
+
+Switched to `/^[+-]?\d+$/D` (matching #69280) in 387f2bbf313 so `?status=1.0` and `/{status}` behave the same, while still rejecting fractional floats without triggering PHP's deprecation. Also simplified #69353 and #69355 to the `0.0 !== fmod(..., 1)` check from #69351.

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:40:27Z
+
+I pushed one more fix. Dicts in a union with a backed enum are written as JSON objects again. For example, with `array<string, string>|Suit`, an empty array was written as `[]` instead of `{}`.

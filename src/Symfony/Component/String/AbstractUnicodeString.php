@@ -164,11 +164,18 @@ abstract class AbstractUnicodeString extends AbstractString
     public function camel(): static
     {
         $str = clone $this;
-        $str->string = str_replace(' ', '', preg_replace_callback('/\b.(?!\p{Lu})/u', static function ($m) {
-            static $i = 0;
+        $parts = explode(' ', trim(preg_replace('/[^\pL0-9]++/u', ' ', $this->string)));
 
-            return 1 === ++$i ? ('İ' === $m[0] ? 'i̇' : mb_strtolower($m[0], 'UTF-8')) : mb_convert_case($m[0], \MB_CASE_TITLE, 'UTF-8');
-        }, preg_replace('/[^\pL0-9]++/u', ' ', $this->string)));
+        // the first word starts lowercased unless an uppercase letter follows (XMLHttpRequest, iPhone), the other ones start uppercased
+        if (!preg_match('/^.\p{Lu}/u', $parts[0])) {
+            $parts[0] = preg_replace_callback('/^./u', static fn ($m) => 'İ' === $m[0] ? 'i̇' : mb_strtolower($m[0], 'UTF-8'), $parts[0]);
+        }
+
+        for ($i = 1, $count = \count($parts); $i < $count; ++$i) {
+            $parts[$i] = preg_replace_callback('/^./u', static fn ($m) => mb_convert_case($m[0], \MB_CASE_TITLE, 'UTF-8'), $parts[$i]);
+        }
+
+        $str->string = implode('', $parts);
 
         return $str;
     }

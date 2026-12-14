@@ -305,6 +305,59 @@ class KeyParserTest extends TestCase
         $this->assertSame('ctrl+z', $result['key']);
     }
 
+    #[DataProvider('nonLatinLayoutProvider')]
+    public function testKeyOfANonLatinLayoutStandsForItsPhysicalPosition(string $sequence, string $keyId)
+    {
+        $this->assertSame($keyId, $this->parser->parse($sequence)['key']);
+        $this->assertTrue($this->parser->matches($sequence, $keyId));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function nonLatinLayoutProvider(): iterable
+    {
+        yield 'Russian ctrl+c' => ["\x1b[1089::99;5u", 'ctrl+c'];
+        yield 'Russian alt+b' => ["\x1b[1080::98;3u", 'alt+b'];
+        yield 'Russian shift+ctrl+k' => ["\x1b[1083:1051:107;6u", 'shift+ctrl+k'];
+        yield 'Russian ctrl+]' => ["\x1b[1098::93;5u", 'ctrl+]'];
+        yield 'Greek ctrl+c with caps lock' => ["\x1b[968::99;69u", 'ctrl+c'];
+        yield 'Hebrew ctrl+c' => ["\x1b[1489::99;5u", 'ctrl+c'];
+        yield 'Thai ctrl+n, typed with a vowel sign' => ["\x1b[3639::110;5u", 'ctrl+n'];
+        yield 'Persian ctrl+1' => ["\x1b[1777::49;5u", 'ctrl+1'];
+    }
+
+    #[DataProvider('logicalLayoutProvider')]
+    public function testKeyOfALatinLayoutDoesNotStandForItsPhysicalPosition(string $sequence, string $physicalKeyId)
+    {
+        $this->assertFalse($this->parser->matches($sequence, $physicalKeyId));
+        $this->assertNotSame($physicalKeyId, $this->parser->parse($sequence)['key'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function logicalLayoutProvider(): iterable
+    {
+        yield 'Dvorak ctrl+k' => ["\x1b[107::118;5u", 'ctrl+v'];
+        yield 'Dvorak ctrl+/' => ["\x1b[47::91;5u", 'ctrl+['];
+        yield 'AZERTY ctrl+é' => ["\x1b[233::50;5u", 'ctrl+2'];
+        yield 'QWERTZ ctrl+ö' => ["\x1b[246::59;5u", 'ctrl+;'];
+        yield 'AZERTY ctrl+²' => ["\x1b[178::96;5u", 'ctrl+`'];
+        yield 'dead acute accent' => ["\x1b[769::39;5u", "ctrl+'"];
+        yield 'F13' => ["\x1b[57376::99;5u", 'ctrl+c'];
+    }
+
+    public function testLetterOfANonLatinLayoutStillTypesItself()
+    {
+        $this->assertSame('с', $this->parser->decodePrintable("\x1b[1089::99u"));
+        $this->assertSame('С', $this->parser->decodePrintable("\x1b[1089:1057:99;2u"));
+        $this->assertNull($this->parser->decodePrintable("\x1b[1089::99;5u"));
+
+        $this->assertFalse($this->parser->matches("\x1b[1089::99u", 'c'));
+        $this->assertFalse($this->parser->matches("\x1b[1089:1057:99;2u", 'shift+c'));
+    }
+
     public function testShiftedDigitsAndSymbolsDoNotMatchTheUnshiftedKey()
     {
         $this->assertFalse($this->parser->matches('1', 'shift+1'));

@@ -488,14 +488,17 @@ final class KeyParser
         }
 
         // Format: ESC [ codepoint[:shifted_key[:base_layout_key]] [;modifiers[:event_type]] u
-        // We parse the full syntax but only use the codepoint (logical key)
-        // for key resolution. The base_layout_key (US QWERTY physical position)
-        // is intentionally ignored; keybindings must follow the logical layout
-        // so that e.g. Ctrl+W means Ctrl+W on every keyboard layout.
+        // Keys are resolved from the codepoint (logical key), so that Ctrl+W means Ctrl+W on every Latin layout.
+        // Only a letter or a digit of another script, which no key id can name, is resolved from the base_layout_key (US QWERTY physical position).
         if (preg_match('/^\x1b\[(\d+)(?::(\d*))?(?::(\d+))?(?:;(\d+))?(?::(\d+))?u$/', $data, $match)) {
             $codepoint = self::KEYPAD_CODEPOINTS[(int) $match[1]] ?? (int) $match[1];
             $modifierValue = isset($match[4]) && '' !== $match[4] ? (int) $match[4] : 1;
             $eventType = $this->parseEventType($match[5] ?? null);
+
+            // Without another modifier than Shift, the key types its own letter
+            if ((($modifierValue - 1) & ~self::LOCK_MASK & ~self::MOD_SHIFT) && null !== $this->keyNameFromChar($baseLayoutKey = (int) ($match[3] ?? 0)) && $this->isNonLatinLetterOrDigit($codepoint)) {
+                $codepoint = $baseLayoutKey;
+            }
 
             return [
                 'codepoint' => $this->unshiftLetter($codepoint, $modifierValue - 1),
@@ -580,6 +583,14 @@ final class KeyParser
     private function unshiftLetter(int $codepoint, int $modifier): int
     {
         return ($modifier & self::MOD_SHIFT) && $codepoint >= 65 && $codepoint <= 90 ? $codepoint + 32 : $codepoint;
+    }
+
+    /**
+     * Some scripts, like Thai, also have keys for vowel signs, which are marks.
+     */
+    private function isNonLatinLetterOrDigit(int $codepoint): bool
+    {
+        return $codepoint > 127 && false !== ($char = mb_chr($codepoint, 'UTF-8')) && preg_match('/^(?![\p{Latin}\p{Common}\p{Inherited}])[\p{L}\p{M}\p{N}]$/u', $char);
     }
 
     private function parseEventType(?string $eventTypeStr): int

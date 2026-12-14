@@ -472,6 +472,50 @@ class StdinBufferTest extends TestCase
         $this->assertSame(['a', '€'], $sequences);
     }
 
+    /**
+     * @param string[] $reads
+     * @param string[] $expectedSequences
+     */
+    #[DataProvider('provideUtf8CharactersSplitAcrossReads')]
+    public function testUtf8CharacterSplitAcrossReadsIsNotReadAsHighByteMeta(array $reads, array $expectedSequences)
+    {
+        $buffer = new StdinBuffer();
+        $sequences = [];
+
+        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = bin2hex($data); });
+
+        foreach ($reads as $read) {
+            $buffer->process($read);
+        }
+
+        $this->assertSame($expectedSequences, $sequences);
+    }
+
+    public static function provideUtf8CharactersSplitAcrossReads(): iterable
+    {
+        yield 'last byte alone' => [["\xE2\x82", "\xAC"], ['e282ac']];
+        yield 'one byte per read after the first one' => [["a\xF0", "\x9F", "\x8E", "\x89"], ['61', 'f09f8e89']];
+        yield 'high-byte meta after a complete character' => [["\xC3\xA9", "\xE4"], ['c3a9', '1b64']];
+        yield 'high-byte meta after a pending escape' => [["\x1b", "\xA0"], ['1b1b', '20']];
+    }
+
+    public function testHighByteInAPasteIsPastedAsIs()
+    {
+        $buffer = new StdinBuffer();
+        $sequences = [];
+        $pastes = [];
+
+        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+        $buffer->onPaste(static function (string $data) use (&$pastes) { $pastes[] = $data; });
+
+        $buffer->process("\x1b[200~ab\xC3");
+        $buffer->process("\xA9");
+        $buffer->process("\x1b[201~");
+
+        $this->assertSame([], $sequences);
+        $this->assertSame(['abé'], $pastes);
+    }
+
     public function testIncompleteCsiWaitsForTerminator()
     {
         $buffer = new StdinBuffer();

@@ -33,6 +33,7 @@ use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\GlobalDefaultsCla
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\InvokableController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\InvokableLocalizedController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\InvokableMethodController;
+use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\InvokableMethodWithEnvController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\LocalizedActionPathController;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\LocalizedMethodActionControllers;
 use Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\LocalizedPrefixLocalizedActionController;
@@ -139,6 +140,16 @@ class AttributeClassLoaderTest extends TestCase
         $this->assertEquals(['https'], $routes->get('lol')->getSchemes());
         $this->assertEquals(new Alias('lol'), $routes->getAlias(InvokableMethodController::class));
         $this->assertEquals(new Alias('lol'), $routes->getAlias('Symfony\Component\Routing\Tests\Fixtures\AttributeFixtures\InvokableMethodController::__invoke'));
+    }
+
+    public function testInvokableMethodControllerExcludedByEnv()
+    {
+        $routes = $this->loader->load(InvokableMethodWithEnvController::class);
+        $this->assertCount(1, $routes);
+        $this->assertSame('/show', $routes->get('show')->getPath());
+        $this->assertEquals(new Alias('show'), $routes->getAlias(InvokableMethodWithEnvController::class.'::show'));
+        $this->assertNull($routes->getAlias(InvokableMethodWithEnvController::class));
+        $this->assertNull($routes->getAlias(InvokableMethodWithEnvController::class.'::__invoke'));
     }
 
     public function testInvokableLocalizedControllerLoading()

@@ -120,10 +120,11 @@ abstract class AttributeClassLoader implements LoaderInterface
 
         foreach ($class->getMethods() as $method) {
             $this->defaultRouteIndex = 0;
-            $routeNamesBefore = array_keys($collection->all());
+            $routesBefore = $collection->all();
+            $routeNamesBefore = array_keys($routesBefore);
             foreach ($this->getAttributes($method) as $attr) {
                 $this->addRoute($collection, $attr, $globals, $class, $method);
-                if ('__invoke' === $method->name) {
+                if ('__invoke' === $method->name && $collection->all() !== $routesBefore) {
                     $fqcnAlias = true;
                 }
             }

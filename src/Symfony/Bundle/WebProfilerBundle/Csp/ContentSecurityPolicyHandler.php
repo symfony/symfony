@@ -195,12 +195,11 @@ class ContentSecurityPolicyHandler
         $directives = [];
 
         foreach (explode(';', $header) as $directive) {
-            $parts = explode(' ', trim($directive));
-            if (\count($parts) < 1) {
+            if (!$parts = preg_split('/[\t\n\f\r ]++/', $directive, -1, \PREG_SPLIT_NO_EMPTY)) {
                 continue;
             }
-            $name = array_shift($parts);
-            $directives[$name] = $parts;
+            $name = strtolower(array_shift($parts));
+            $directives[$name] ??= $parts;
         }
 
         return $directives;

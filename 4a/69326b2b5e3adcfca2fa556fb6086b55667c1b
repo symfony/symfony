@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T11:10:51Z
+
+Thanks for the fix! Once the first object moves after its children, the key 0 can follow keys below -1, and the exporter then dropped that key. #69347 fixed that part and is now merged, so I rebased on 7.4 and removed the overlapping changes. Without #69347, exporting `new \ArrayObject([new \stdClass(), new \DateTimeImmutable()])` failed with "Call to undefined method stdClass::__unserialize()".

@@ -149,6 +149,22 @@ class MoneyToLocalizedStringTransformerTest extends TestCase
         $this->assertSame(123456789012345, (new MoneyToLocalizedStringTransformer(null, null, null, 100, null, 'integer'))->reverseTransform('1234567890123.45'));
     }
 
+    public function testIntegerAmountDoesNotLoseAMinorUnit()
+    {
+        if (4 === \PHP_INT_SIZE) {
+            $this->markTestSkipped('This test requires a 64bit PHP.');
+        }
+
+        $transformer = new MoneyToLocalizedStringTransformer(2, false, null, 100, 'en', 'integer');
+        foreach ([999999999999999, 1000000000000000, 1000000000000001, 1000000000000003, -1000000000000003] as $amount) {
+            $this->assertSame($amount, $transformer->reverseTransform($transformer->transform($amount)));
+        }
+
+        // A genuine fraction of a minor unit must still be truncated.
+        $transformer = new MoneyToLocalizedStringTransformer(3, false, null, 100, 'en', 'integer');
+        $this->assertSame(1000000000000003, $transformer->reverseTransform('10000000000000.037'));
+    }
+
     public function testReverseTransformDisallowsIntegerOverflow()
     {
         $transformer = new MoneyToLocalizedStringTransformer(null, null, null, 100, null, 'integer');

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:49:23Z
+
+I pushed a change to read numeric strings like floats when the `float` cast is set. CSV and XML return numbers as strings, so dates before 1970 came back wrong after decoding. Numeric `U.v` input works too now, since the `float` cast can write it.

@@ -64,6 +64,8 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\PaymentView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\PreMappedSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\PreMappedTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\PrivateMappedChildView;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Profile;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\ProfileInput;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Quote;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\QuoteRequestView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\RefundPayment;
@@ -1541,6 +1543,16 @@ final class ObjectMapperTest extends TestCase
     {
         yield 'metadata read from the target' => [new ObjectMapper()];
         yield 'class map' => [new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [Talk::class => TalkView::class]))];
+    }
+
+    public function testTargetPropertyMapThatRenamesThePropertyIsNotAppliedWhenMappingToItsClass()
+    {
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [ProfileInput::class => Profile::class]));
+
+        $profile = $mapper->map(new ProfileInput('john'));
+
+        $this->assertInstanceOf(Profile::class, $profile);
+        $this->assertSame('john', $profile->firstName);
     }
 
     public function testMissingSourcePropertiesAreIgnored()

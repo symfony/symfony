@@ -92,7 +92,7 @@ final class ReverseClassObjectMapperMetadataFactory implements ObjectMapperMetad
                 foreach ($reflProperty->getAttributes(Map::class, \ReflectionAttribute::IS_INSTANCEOF) as $attribute) {
                     $map = $attribute->newInstance();
                     if (null === $map->source) {
-                        if ($hasSourceMappings || $reflProperty->getName() !== $property) {
+                        if ($hasSourceMappings || $reflProperty->getName() !== $property || ($map->target ?? $property) !== $property) {
                             continue;
                         }
                     } elseif (isset($sourceMappedTargets[$reflProperty->getName()]) || substr($map->source, 0, strcspn($map->source, '.[?')) !== $property) {

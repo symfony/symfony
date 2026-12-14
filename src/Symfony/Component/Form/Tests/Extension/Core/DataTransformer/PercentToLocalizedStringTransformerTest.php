@@ -260,6 +260,44 @@ class PercentToLocalizedStringTransformerTest extends TestCase
         ];
     }
 
+    #[DataProvider('nanRepresentationProvider')]
+    public function testReverseTransformDisallowsNaN(string $value)
+    {
+        $transformer = new PercentToLocalizedStringTransformer();
+
+        $this->expectException(TransformationFailedException::class);
+
+        $transformer->reverseTransform($value);
+    }
+
+    public static function nanRepresentationProvider(): array
+    {
+        return [
+            ['NaN'],
+            ['nan'],
+            ['NAN'],
+            ['-NaN'],
+        ];
+    }
+
+    #[DataProvider('infinityProvider')]
+    public function testReverseTransformDisallowsInfinity(?int $scale, ?string $type, string $value)
+    {
+        $transformer = new PercentToLocalizedStringTransformer($scale, $type);
+
+        $this->expectException(TransformationFailedException::class);
+
+        $transformer->reverseTransform($value);
+    }
+
+    public static function infinityProvider(): array
+    {
+        return [
+            [null, null, '1.0e400'],
+            [2, 'integer', '-1.0e400'],
+        ];
+    }
+
     public function testReverseTransformWithScale()
     {
         // Since we test against "de_AT", we need the full implementation

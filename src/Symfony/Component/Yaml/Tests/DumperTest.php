@@ -523,6 +523,15 @@ class DumperTest extends TestCase
         $this->assertSame("!text |\n    a\n    b\n", $this->dumper->dump($data, 2, 0, Yaml::DUMP_MULTI_LINE_LITERAL_BLOCK));
     }
 
+    public function testDumpingTaggedValueTopLevelEmptyArrayRoundTrip()
+    {
+        $data = new TaggedValue('list', []);
+
+        $yaml = $this->dumper->dump($data, 2);
+
+        $this->assertSameData($data, $this->parser->parse($yaml, Yaml::PARSE_CUSTOM_TAGS));
+    }
+
     public function testDumpingTaggedValueSpecialCharsInTag()
     {
         // @todo Validate the tag name in the TaggedValue constructor.

@@ -77,7 +77,13 @@ final class FirebaseTransport extends AbstractTransport
         $options = $message->getOptions()?->toArray() ?? [];
         $options['notification'] ??= [];
         $options['notification']['body'] ??= $message->getSubject();
-        $options['data'] ??= [];
+
+        // data is a map: an empty array or keys 0, 1, 2... would be encoded as a JSON list, which Firebase rejects
+        if ($options['data'] ?? []) {
+            $options['data'] = (object) $options['data'];
+        } else {
+            unset($options['data']);
+        }
 
         if (!isset($options['token']) && !isset($options['topic']) && !isset($options['condition'])) {
             throw new InvalidArgumentException(\sprintf('The "%s" transport requires the "token", "topic" or "condition" option to be set.', self::class));

@@ -84,6 +84,35 @@ final class FirebaseTransportTest extends TransportTestCase
         yield 'body option' => ['body option', (new FirebaseOptions('recipient-id'))->body('body option')];
     }
 
+    public function testSendOmitsEmptyData()
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options): ResponseInterface {
+            $this->assertObjectNotHasProperty('data', json_decode($options['body'])->message);
+
+            return new MockResponse('{"name":"projects/test_project_id/messages/1"}', ['response_headers' => ['content-type' => ['application/json']]]);
+        });
+
+        self::createTransport($client)->send(new ChatMessage('Hello!', new FirebaseOptions('recipient-id')));
+    }
+
+    #[DataProvider('messageDataProvider')]
+    public function testSendKeepsData(array $data)
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options) use ($data): ResponseInterface {
+            $this->assertEquals((object) $data, json_decode($options['body'])->message->data);
+
+            return new MockResponse('{"name":"projects/test_project_id/messages/1"}', ['response_headers' => ['content-type' => ['application/json']]]);
+        });
+
+        self::createTransport($client)->send(new ChatMessage('Hello!', new FirebaseOptions('recipient-id', [], $data)));
+    }
+
+    public static function messageDataProvider(): iterable
+    {
+        yield 'string keys' => [['key' => 'value']];
+        yield 'integer-like keys' => [['0' => 'zero', '1' => 'one']];
+    }
+
     public static function sendWithErrorThrowsExceptionProvider(): iterable
     {
         yield [new MockResponse(

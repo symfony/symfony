@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-12-14T12:16:26Z
+
+@mtarld The union branch now passes the type check result to the scalar generator, so the generated writer for `?int` checks `is_int()` once. I kept the runtime guard for properties whose type comes from PHPDoc. I added a generated fixture and tests for nullable properties and an iterator containing integers and nulls. The iterator case took another 9.7% less time compared with the previous revision.

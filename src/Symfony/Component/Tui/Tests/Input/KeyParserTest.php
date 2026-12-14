@@ -446,6 +446,46 @@ class KeyParserTest extends TestCase
         yield 'shifted letter in the CSI u format' => ["\x1b[75;6u", 'shift+ctrl+k'];
     }
 
+    #[DataProvider('shiftedSymbolProvider')]
+    public function testShiftedSymbolIsNamedByTheSymbol(string $sequence, string $keyId, string $physicalKeyId)
+    {
+        $this->assertSame($keyId, $this->parser->parse($sequence)['key']);
+        $this->assertTrue($this->parser->matches($sequence, $keyId));
+        $this->assertTrue($this->parser->matches($sequence, $physicalKeyId));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function shiftedSymbolProvider(): iterable
+    {
+        yield '+' => ["\x1b[61:43;2u", '+', 'shift+='];
+        yield 'ctrl++' => ["\x1b[61:43;6u", 'ctrl++', 'ctrl+shift+='];
+        yield 'ctrl+? with caps lock' => ["\x1b[47:63;70u", 'ctrl+?', 'ctrl+shift+/'];
+        yield 'alt+> repeated' => ["\x1b[46:62;4:2u", 'alt+>', 'shift+alt+.'];
+        yield 'ctrl+/ on an AZERTY layout' => ["\x1b[58:47:46;6u", 'ctrl+/', 'ctrl+shift+:'];
+        yield 'ctrl+1 on an AZERTY layout' => ["\x1b[38:49:49;6u", 'ctrl+1', 'ctrl+shift+&'];
+        yield 'ctrl++ in the modifyOtherKeys format' => ["\x1b[27;6;43~", 'ctrl++', 'ctrl+shift++'];
+        yield '? in the modifyOtherKeys format' => ["\x1b[27;2;63~", '?', 'shift+?'];
+    }
+
+    public function testShiftedSymbolKeepsTheOtherModifiers()
+    {
+        $this->assertFalse($this->parser->matches("\x1b[61:43;6u", '+'));
+        $this->assertFalse($this->parser->matches("\x1b[61:43;6u", 'ctrl+='));
+        $this->assertFalse($this->parser->matches("\x1b[61:43;6u", 'alt++'));
+        $this->assertFalse($this->parser->matches("\x1b[61:43;6:3u", 'ctrl++'));
+        $this->assertFalse($this->parser->matches("\x1b[61:43;5u", 'ctrl++'));
+        $this->assertFalse($this->parser->matches("\x1b[61:43;10u", '+'));
+
+        $this->assertSame('shift+ctrl+k', $this->parser->parse("\x1b[107:75;6u")['key']);
+        $this->assertFalse($this->parser->matches("\x1b[107:75;6u", 'ctrl+k'));
+
+        // Not a symbol that Shift types on its own: the terminal may have reported the unshifted key
+        $this->assertSame('shift+ctrl+=', $this->parser->parse("\x1b[27;6;61~")['key']);
+        $this->assertFalse($this->parser->matches("\x1b[27;6;61~", 'ctrl+='));
+    }
+
     public function testModifyOtherKeysEnterDoesNotMatchAnotherModifier()
     {
         $this->assertFalse($this->parser->matches("\x1b[27;5;13~", 'shift+enter'));

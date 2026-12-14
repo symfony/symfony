@@ -16,7 +16,7 @@ return static function (mixed $data, \Psr\Container\ContainerInterface $transfor
                 $prefix5 = '';
                 foreach ($value2->dummies as $key3 => $value3) {
                     $key3 = is_int($key3) ? $key3 : \substr(\json_encode($key3, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE), 1, -1);
-                    $buffer .= "{$prefix5}\"{$key3}\":{\"id\":".\json_encode($value3->id, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 506).",\"name\":".\json_encode($value3->name, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 506)."}";
+                    $buffer .= "{$prefix5}\"{$key3}\":{\"id\":".(\is_int($intValue = $value3->id) ? (string) $intValue : \json_encode($intValue, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 506)).",\"name\":".\json_encode($value3->name, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE, 506)."}";
                     $prefix5 = ',';
                     if (\strlen($buffer) >= 8192) {
                         yield $buffer;

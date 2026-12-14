@@ -133,6 +133,49 @@ class JsonStreamWriterTest extends TestCase
         $this->assertWritten('1', DummyBackedEnum::ONE, Type::enum(DummyBackedEnum::class));
     }
 
+    public function testWriteNullableInteger()
+    {
+        $type = Type::nullable(Type::int());
+        $this->assertWritten('null', null, $type);
+        $this->assertWritten((string) \PHP_INT_MIN, \PHP_INT_MIN, $type);
+        $this->assertWritten('[0,null,-1]', new \ArrayIterator([0, null, -1]), Type::iterable($type, Type::int()));
+
+        $row = new class {
+            public ?int $quantity = 0;
+        };
+        $type = Type::object($row::class);
+        $this->assertWritten('{"quantity":0}', $row, $type);
+        $row->quantity = null;
+        $this->assertWritten('{}', $row, $type);
+        $this->assertWritten('{"quantity":null}', $row, $type, ['include_null_properties' => true]);
+    }
+
+    public function testWriteIntegerReadsThePropertyOnceAndPreservesRuntimeType()
+    {
+        $row = new class {
+            private int $reads = 0;
+
+            public int $id {
+                get {
+                    ++$this->reads;
+
+                    return \PHP_INT_MIN;
+                }
+            }
+
+            /** @var int */
+            public mixed $numericString = '42';
+
+            public function getReads(): int
+            {
+                return $this->reads;
+            }
+        };
+
+        $this->assertWritten('{"id":'.\PHP_INT_MIN.',"numericString":"42"}', $row, Type::object($row::class));
+        $this->assertSame(1, $row->getReads());
+    }
+
     public function testWriteReadableJsonByDefault()
     {
         $this->assertWritten('{"url":"https://symfony.com/école","ratio":1.0}', ['url' => 'https://symfony.com/école', 'ratio' => 1.0], Type::dict());

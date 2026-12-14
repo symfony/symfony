@@ -192,6 +192,9 @@ class VarExporterTest extends TestCase
             new \DatePeriod($start, $interval, 4),
         ]];
 
+        yield ['date-period', new \DatePeriod(new \DateTimeImmutable('2009-10-11', new \DateTimeZone('Europe/Paris')), new \DateInterval('P1D'), 4)];
+        yield ['array-object-with-date', new \ArrayObject([new \stdClass(), new \DateTimeImmutable('2009-10-11', new \DateTimeZone('Europe/Paris'))])];
+
         $value = new ArrayObject();
         $value[0] = 1;
         $value->foo = new \ArrayObject();

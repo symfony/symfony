@@ -21,12 +21,15 @@ use Symfony\Component\Tui\Event\TickEvent;
 use Symfony\Component\Tui\Exception\InvalidArgumentException;
 use Symfony\Component\Tui\Input\Key;
 use Symfony\Component\Tui\Input\Keybindings;
+use Symfony\Component\Tui\Render\RenderContext;
 use Symfony\Component\Tui\Render\Renderer;
 use Symfony\Component\Tui\Style\Style;
 use Symfony\Component\Tui\Style\StyleSheet;
 use Symfony\Component\Tui\Terminal\ScreenBuffer;
+use Symfony\Component\Tui\Terminal\TerminalInterface;
 use Symfony\Component\Tui\Terminal\VirtualTerminal;
 use Symfony\Component\Tui\Tui;
+use Symfony\Component\Tui\Widget\AbstractWidget;
 use Symfony\Component\Tui\Widget\ContainerWidget;
 use Symfony\Component\Tui\Widget\InputWidget;
 use Symfony\Component\Tui\Widget\SelectListWidget;
@@ -273,6 +276,26 @@ class TuiTest extends TestCase
         $this->assertGreaterThan(0.0, $deltas[1]);
     }
 
+    public function testScheduledCallbacksRunAgainWhenAStoppedTuiStartsAgain()
+    {
+        $tui = new Tui(null, new VirtualTerminal(40, 10));
+        $calls = 0;
+        $tui->scheduleInterval(static function () use (&$calls): void {
+            ++$calls;
+        }, 0.001);
+        $tui->start();
+        $tui->stop();
+
+        usleep(2_000);
+        $tui->tick();
+        $this->assertSame(0, $calls);
+
+        $tui->start();
+        usleep(2_000);
+        $tui->tick();
+        $this->assertSame(1, $calls);
+    }
+
     public function testRenderAllLinesRespectWidth()
     {
         $renderer = new Renderer(new StyleSheet([':root' => new Style(gap: 1)]));
@@ -421,6 +444,140 @@ class TuiTest extends TestCase
         $this->assertSame('PROMPT', $screenLines[$lines - $scrolled], 'The prompt should follow the frame without a blank line in between');
     }
 
+    #[DataProvider('restartProvider')]
+    public function testStartAfterStopDrawsTheFrameBelowTheOutputPrintedInBetween(int $rows, int $lines)
+    {
+        $terminal = new VirtualTerminal(20, $rows);
+        $screen = new ScreenBuffer(20, $rows);
+        $tui = new Tui(null, $terminal);
+        $frame = [];
+        for ($i = 1; $i <= $lines; ++$i) {
+            $tui->add($widget = new TextWidget($frame[] = "line $i"));
+        }
+
+        $tui->start();
+        $tui->processRender();
+        $tui->stop();
+        $screen->write($terminal->consumeOutput());
+
+        // Stands in for the program that was given the terminal
+        $screen->write("output 1\r\noutput 2\r\n");
+
+        $tui->start();
+        $tui->processRender();
+        $output = $terminal->consumeOutput();
+        $screen->write($output);
+
+        $expected = \array_slice([...$frame, 'output 1', 'output 2', ...$frame], -$rows);
+        $this->assertSame($expected, \array_slice(array_map(rtrim(...), explode("\n", $screen->getScreen())), 0, \count($expected)));
+        $this->assertStringNotContainsString("\x1b[2J", $output, 'The screen is not cleared.');
+        $this->assertStringNotContainsString("\x1b[3J", $output, 'The scrollback is not cleared.');
+
+        $widget->setText('changed');
+        $tui->requestRender();
+        $tui->processRender();
+        $screen->write($terminal->consumeOutput());
+
+        $expected[\count($expected) - 1] = 'changed';
+        $this->assertSame($expected, \array_slice(array_map(rtrim(...), explode("\n", $screen->getScreen())), 0, \count($expected)));
+    }
+
+    /**
+     * @return iterable<string, array{int, int}>
+     */
+    public static function restartProvider(): iterable
+    {
+        yield 'room for everything' => [12, 3];
+        yield 'frame and output scroll' => [6, 3];
+        yield 'frame as tall as the screen' => [4, 4];
+    }
+
+    public function testStartWithAnotherSizeDoesNotClearTheScreen()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add(new TextWidget('Hello'));
+        $tui->start();
+        $tui->processRender();
+        $tui->stop();
+
+        $terminal->simulateResize(20, 10);
+        $terminal->clearOutput();
+
+        $tui->start();
+        $tui->processRender();
+
+        $this->assertStringContainsString('Hello', $terminal->getOutput());
+        $this->assertStringNotContainsString("\x1b[2J", $terminal->getOutput());
+    }
+
+    public function testStartStillClearsTheScreenWhenAForcedRenderWasPending()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add(new TextWidget('Hello'));
+        $tui->start();
+        $tui->processRender();
+        $tui->requestRender(true);
+        $tui->stop();
+        $terminal->clearOutput();
+
+        $tui->start();
+        $tui->processRender();
+
+        $this->assertStringContainsString("\x1b[2J", $terminal->getOutput());
+        $this->assertStringContainsString('Hello', $terminal->getOutput());
+    }
+
+    public function testStartReadsTheSizeOnceTheTerminalIsStarted()
+    {
+        $previous = [];
+        foreach (['TERMUX_VERSION', 'TMUX', 'STY', 'ZELLIJ'] as $name) {
+            $previous[$name] = getenv($name);
+            putenv($name);
+        }
+        putenv('TERMUX_VERSION=0.118');
+
+        try {
+            $started = false;
+            $rows = 20;
+            $onResize = null;
+            $output = '';
+            $terminal = $this->createStub(TerminalInterface::class);
+            $terminal->method('getEventDispatcher')->willReturn(new EventDispatcher());
+            $terminal->method('start')->willReturnCallback(static function (callable $onInput, callable $resize) use (&$started, &$onResize) {
+                $started = true;
+                $onResize = $resize;
+            });
+            // A size cached before start() and read again once the terminal is started
+            $terminal->method('getColumns')->willReturnCallback(static function () use (&$started) {
+                return $started ? 40 : 80;
+            });
+            $terminal->method('getRows')->willReturnCallback(static function () use (&$rows) {
+                return $rows;
+            });
+            $terminal->method('write')->willReturnCallback(static function (string $data) use (&$output) {
+                $output .= $data;
+            });
+
+            $tui = new Tui(null, $terminal);
+            $tui->add(new TextWidget(implode("\n", range(1, 30))));
+            $tui->start();
+            $tui->processRender();
+            $output = '';
+
+            $rows = 12;
+            $onResize();
+            $tui->processRender();
+
+            $this->assertStringNotContainsString("\x1b[2J", $output, 'Only the height changed since the terminal was started.');
+        } finally {
+            foreach ($previous as $name => $value) {
+                putenv(false === $value ? $name : $name.'='.$value);
+            }
+        }
+    }
+
     public function testSimulateResizeTriggersRender()
     {
         $terminal = new VirtualTerminal(40, 10);
@@ -457,6 +614,57 @@ class TuiTest extends TestCase
         $tui->processRender();
 
         $this->assertStringContainsString('Hello', $terminal->getOutput());
+    }
+
+    #[DataProvider('pendingRepaintProvider')]
+    public function testStopLeavesCursorOnTheLineBelowTheFrameWhenARepaintIsPending(\Closure $requestRepaint)
+    {
+        $terminal = new VirtualTerminal(20, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add(new TextWidget('one'));
+        $tui->add(new InputWidget());
+        $tui->add(new TextWidget('three'));
+
+        $tui->start();
+        $tui->processRender();
+        $requestRepaint($tui, $terminal);
+        $tui->stop();
+
+        $screen = new ScreenBuffer(20, 10);
+        $screen->write($terminal->getOutput());
+        $screen->write('PROMPT');
+
+        $this->assertSame(['one', '>', 'three', 'PROMPT'], \array_slice(array_map(rtrim(...), explode("\n", $screen->getScreen())), 0, 4));
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(Tui, VirtualTerminal): void}>
+     */
+    public static function pendingRepaintProvider(): iterable
+    {
+        yield 'forced render' => [static fn (Tui $tui) => $tui->requestRender(true)];
+        yield 'scroll offset' => [static fn (Tui $tui) => $tui->setScrollOffset(1)];
+        yield 'resize' => [static fn (Tui $tui, VirtualTerminal $terminal) => $terminal->simulateResize(20, 10)];
+    }
+
+    #[DataProvider('pendingRepaintProvider')]
+    public function testStopRightAfterARestartDoesNotMoveTheCursor(\Closure $requestRepaint)
+    {
+        $terminal = new VirtualTerminal(20, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add(new TextWidget('one'));
+        $tui->add(new InputWidget());
+        $tui->add(new TextWidget('three'));
+
+        $tui->start();
+        $tui->processRender();
+        $requestRepaint($tui, $terminal);
+        $tui->stop();
+        $tui->start();
+        $terminal->clearOutput();
+        $tui->stop();
+
+        $this->assertSame("\x1b[0 q\x1b[?25h", $terminal->getOutput());
     }
 
     public function testInputEventCanConsumeGlobalInputBeforeFocusedWidget()
@@ -565,6 +773,117 @@ class TuiTest extends TestCase
         $terminal->simulateInput("\x1b[A");
 
         $this->assertFalse($tui->isRunning());
+    }
+
+    #[DataProvider('stopProvider')]
+    public function testNothingIsDrawnOnceStopped(\Closure $run)
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add($widget = new TextWidget('before'));
+        $tui->start();
+        $tui->processRender();
+        $terminal->clearOutput();
+
+        $run($tui, $terminal, static function () use ($tui, $widget): void {
+            $widget->setText('after');
+            $tui->requestRender();
+            $tui->stop();
+        });
+        $tui->tick();
+
+        $this->assertFalse($tui->isRunning());
+        $this->assertStringNotContainsString('after', $terminal->getOutput());
+        $this->assertStringEndsWith("\x1b[?25h", $terminal->getOutput(), 'The cursor is left visible.');
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(Tui, VirtualTerminal, \Closure(): void): void}>
+     */
+    public static function stopProvider(): iterable
+    {
+        yield 'from a scheduled callback' => [static function (Tui $tui, VirtualTerminal $terminal, \Closure $stop): void {
+            $tui->scheduleInterval($stop, 0.001);
+            usleep(2000);
+            $tui->tick();
+        }];
+        yield 'from a tick listener' => [static function (Tui $tui, VirtualTerminal $terminal, \Closure $stop): void {
+            $tui->onTick(static function () use ($stop): void { $stop(); });
+            $tui->tick();
+        }];
+        yield 'from an input listener' => [static function (Tui $tui, VirtualTerminal $terminal, \Closure $stop): void {
+            $tui->addListener(static function (InputEvent $event) use ($stop): void { $stop(); });
+            $terminal->simulateInput('q');
+        }];
+        yield 'between ticks' => [static function (Tui $tui, VirtualTerminal $terminal, \Closure $stop): void { $stop(); }];
+    }
+
+    public function testNothingIsDrawnWhenAWidgetStopsTheTuiWhileRendering()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add(new class extends AbstractWidget {
+            public function beforeRender(): void
+            {
+                $this->getContext()?->stop();
+            }
+
+            public function render(RenderContext $context): array
+            {
+                return ['drawn'];
+            }
+        });
+        $tui->start();
+        $tui->processRender();
+
+        $this->assertFalse($tui->isRunning());
+        $this->assertStringNotContainsString('drawn', $terminal->getOutput());
+        $this->assertStringEndsWith("\x1b[?25h", $terminal->getOutput(), 'The cursor is left visible.');
+    }
+
+    public function testWidgetsAreNotRenderedOnceStopped()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add($widget = new class extends AbstractWidget {
+            public int $renders = 0;
+
+            public function render(RenderContext $context): array
+            {
+                ++$this->renders;
+
+                return ['drawn'];
+            }
+        });
+        $tui->start();
+        $tui->processRender();
+        $renders = $widget->renders;
+        $tui->stop();
+
+        $widget->invalidate();
+        $tui->requestRender();
+        $tui->processRender();
+
+        $this->assertSame($renders, $widget->renders);
+    }
+
+    public function testARenderRequestedWhileStoppedIsDrawnOnStart()
+    {
+        $terminal = new VirtualTerminal(40, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add($widget = new TextWidget('before'));
+        $tui->start();
+        $tui->processRender();
+        $tui->stop();
+
+        $widget->setText('after');
+        $tui->requestRender();
+        $tui->processRender();
+        $this->assertStringNotContainsString('after', $terminal->getOutput());
+
+        $tui->start();
+        $tui->processRender();
+        $this->assertStringContainsString('after', $terminal->getOutput());
     }
 
     public function testGetById()

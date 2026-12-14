@@ -11,11 +11,13 @@
 
 namespace Symfony\Component\Tui\Tests\Widget;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Tui\Ansi\AnsiUtils;
 use Symfony\Component\Tui\Event\CancelEvent;
 use Symfony\Component\Tui\Event\SelectEvent;
 use Symfony\Component\Tui\Event\SettingChangeEvent;
+use Symfony\Component\Tui\Input\Keybindings;
 use Symfony\Component\Tui\Render\RenderContext;
 use Symfony\Component\Tui\Render\Renderer;
 use Symfony\Component\Tui\Style\Border;
@@ -35,6 +37,45 @@ class SettingsListTest extends TestCase
         $lines = $widget->render(new RenderContext(80, 24));
 
         $this->assertStringContainsString('Theme', $lines[0]);
+    }
+
+    /**
+     * @param array<string, string[]> $keybindings
+     */
+    #[DataProvider('hintProvider')]
+    public function testHintNamesTheConfiguredKeys(array $keybindings, string $expectedHint)
+    {
+        $widget = new SettingsListWidget($this->createItems());
+        $widget->setKeybindings(new Keybindings($keybindings));
+        $lines = $widget->render(new RenderContext(80, 24));
+
+        $this->assertSame($expectedHint, AnsiUtils::stripAnsiCodes(end($lines)));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string[]>, string}>
+     */
+    public static function hintProvider(): iterable
+    {
+        yield 'default keys' => [[], '  ↑↓ Navigate  Enter/Space Activate  Esc Cancel'];
+        yield 'other keys' => [
+            ['select_up' => ['k', 'up'], 'select_down' => ['j', 'down'], 'select_confirm' => ['ctrl+y'], 'select_cancel' => ['f10']],
+            '  K/J Navigate  Ctrl+Y/Space Activate  F10 Cancel',
+        ];
+        yield 'space to confirm' => [['select_confirm' => ['space']], '  ↑↓ Navigate  Space Activate  Esc Cancel'];
+        yield 'actions without a key' => [['select_confirm' => [], 'select_cancel' => []], '  ↑↓ Navigate  Space Activate'];
+    }
+
+    public function testChangingTheKeysRendersTheHintAgain()
+    {
+        $widget = new SettingsListWidget($this->createItems());
+        $renderer = new Renderer();
+        $renderer->renderWidgetLines($widget, new RenderContext(80, 24));
+
+        $widget->setKeybindings(new Keybindings(['select_cancel' => ['f10']]));
+        $lines = $renderer->renderWidgetLines($widget, new RenderContext(80, 24))->toArray();
+
+        $this->assertSame('  ↑↓ Navigate  Enter/Space Activate  F10 Cancel', AnsiUtils::stripAnsiCodes(end($lines)));
     }
 
     public function testCycleValueRight()

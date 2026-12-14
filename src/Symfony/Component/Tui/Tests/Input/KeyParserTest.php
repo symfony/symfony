@@ -54,6 +54,7 @@ class KeyParserTest extends TestCase
         yield 'alt+. legacy' => ["\x1b.", 'alt+.'];
         yield 'alt+, legacy' => ["\x1b,", 'alt+,'];
         yield 'alt++ legacy' => ["\x1b+", 'alt++'];
+        yield 'alt+" legacy' => ["\x1b\"", 'alt+"'];
     }
 
     #[DataProvider('matchesKeyProvider')]
@@ -108,6 +109,8 @@ class KeyParserTest extends TestCase
         yield 'alt+, legacy' => ["\x1b,", 'alt+,'];
         yield 'alt+/ legacy' => ["\x1b/", 'alt+/'];
         yield 'alt+= legacy' => ["\x1b=", 'alt+='];
+        yield 'double quote' => ['"', '"'];
+        yield 'alt+" legacy' => ["\x1b\"", 'alt+"'];
         // ModifyOtherKeys
         yield 'shift+enter' => ["\x1b[27;2;13~", 'shift+enter'];
     }
@@ -130,6 +133,7 @@ class KeyParserTest extends TestCase
         yield 'ctrl+a' => ["\x1b[97;5u", 'ctrl+a'];
         yield 'digit 1' => ["\x1b[49u", '1'];
         yield 'ctrl+1' => ["\x1b[49;5u", 'ctrl+1'];
+        yield 'ctrl+"' => ["\x1b[34;5u", 'ctrl+"'];
         yield 'newline as shift+enter' => ["\n", 'shift+enter'];
         yield 'keypad 0' => ["\x1b[57399u", '0'];
         yield 'keypad 9' => ["\x1b[57408u", '9'];
@@ -200,6 +204,7 @@ class KeyParserTest extends TestCase
         $this->parser->setKittyProtocolActive(true);
         $this->assertFalse($this->parser->matches("\x1b.", 'alt+.'));
         $this->assertTrue($this->parser->matches("\x1b[46;3u", 'alt+.'));
+        $this->assertTrue($this->parser->matches("\x1b[34;3u", 'alt+"'));
     }
 
     public function testMatchesNormalizesModifierOrder()
@@ -305,6 +310,59 @@ class KeyParserTest extends TestCase
         $this->assertSame('ctrl+z', $result['key']);
     }
 
+    #[DataProvider('nonLatinLayoutProvider')]
+    public function testKeyOfANonLatinLayoutStandsForItsPhysicalPosition(string $sequence, string $keyId)
+    {
+        $this->assertSame($keyId, $this->parser->parse($sequence)['key']);
+        $this->assertTrue($this->parser->matches($sequence, $keyId));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function nonLatinLayoutProvider(): iterable
+    {
+        yield 'Russian ctrl+c' => ["\x1b[1089::99;5u", 'ctrl+c'];
+        yield 'Russian alt+b' => ["\x1b[1080::98;3u", 'alt+b'];
+        yield 'Russian shift+ctrl+k' => ["\x1b[1083:1051:107;6u", 'shift+ctrl+k'];
+        yield 'Russian ctrl+]' => ["\x1b[1098::93;5u", 'ctrl+]'];
+        yield 'Greek ctrl+c with caps lock' => ["\x1b[968::99;69u", 'ctrl+c'];
+        yield 'Hebrew ctrl+c' => ["\x1b[1489::99;5u", 'ctrl+c'];
+        yield 'Thai ctrl+n, typed with a vowel sign' => ["\x1b[3639::110;5u", 'ctrl+n'];
+        yield 'Persian ctrl+1' => ["\x1b[1777::49;5u", 'ctrl+1'];
+    }
+
+    #[DataProvider('logicalLayoutProvider')]
+    public function testKeyOfALatinLayoutDoesNotStandForItsPhysicalPosition(string $sequence, string $physicalKeyId)
+    {
+        $this->assertFalse($this->parser->matches($sequence, $physicalKeyId));
+        $this->assertNotSame($physicalKeyId, $this->parser->parse($sequence)['key'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function logicalLayoutProvider(): iterable
+    {
+        yield 'Dvorak ctrl+k' => ["\x1b[107::118;5u", 'ctrl+v'];
+        yield 'Dvorak ctrl+/' => ["\x1b[47::91;5u", 'ctrl+['];
+        yield 'AZERTY ctrl+é' => ["\x1b[233::50;5u", 'ctrl+2'];
+        yield 'QWERTZ ctrl+ö' => ["\x1b[246::59;5u", 'ctrl+;'];
+        yield 'AZERTY ctrl+²' => ["\x1b[178::96;5u", 'ctrl+`'];
+        yield 'dead acute accent' => ["\x1b[769::39;5u", "ctrl+'"];
+        yield 'F13' => ["\x1b[57376::99;5u", 'ctrl+c'];
+    }
+
+    public function testLetterOfANonLatinLayoutStillTypesItself()
+    {
+        $this->assertSame('с', $this->parser->decodePrintable("\x1b[1089::99u"));
+        $this->assertSame('С', $this->parser->decodePrintable("\x1b[1089:1057:99;2u"));
+        $this->assertNull($this->parser->decodePrintable("\x1b[1089::99;5u"));
+
+        $this->assertFalse($this->parser->matches("\x1b[1089::99u", 'c'));
+        $this->assertFalse($this->parser->matches("\x1b[1089:1057:99;2u", 'shift+c'));
+    }
+
     public function testShiftedDigitsAndSymbolsDoNotMatchTheUnshiftedKey()
     {
         $this->assertFalse($this->parser->matches('1', 'shift+1'));
@@ -352,6 +410,7 @@ class KeyParserTest extends TestCase
         yield 'super+delete' => ["\x1b[3;9~", 'super+delete', ['super']];
         yield 'super+/' => ["\x1b[47;9u", 'super+/', ['super']];
         yield 'super++' => ["\x1b[43;9u", 'super++', ['super']];
+        yield 'super+"' => ["\x1b[34;9u", 'super+"', ['super']];
         // As Ghostty sends them on an AZERTY layout, with the base layout key
         yield 'super+z with a base layout key' => ["\x1b[122::119;9u", 'super+z', ['super']];
         yield 'shift+super+z with shifted and base layout keys' => ["\x1b[122:90:119;10u", 'shift+super+z', ['shift', 'super']];
@@ -403,7 +462,6 @@ class KeyParserTest extends TestCase
 
         $this->assertFalse($this->parser->matches("\x1b[57414;9u", 'super+kp_enter'));
         $this->assertFalse($this->parser->matches("\x1b[32;9u", 'super+ '));
-        $this->assertFalse($this->parser->matches("\x1b[34;9u", 'super+"'));
     }
 
     public function testLockModifiersAreStillIgnored()
@@ -523,6 +581,48 @@ class KeyParserTest extends TestCase
         yield 'shifted letter' => ["\x1b[27;2;69~", 'shift+e'];
         yield 'shifted letter with ctrl' => ["\x1b[27;6;75~", 'shift+ctrl+k'];
         yield 'shifted letter in the CSI u format' => ["\x1b[75;6u", 'shift+ctrl+k'];
+    }
+
+    #[DataProvider('shiftedSymbolProvider')]
+    public function testShiftedSymbolIsNamedByTheSymbol(string $sequence, string $keyId, string $physicalKeyId)
+    {
+        $this->assertSame($keyId, $this->parser->parse($sequence)['key']);
+        $this->assertTrue($this->parser->matches($sequence, $keyId));
+        $this->assertTrue($this->parser->matches($sequence, $physicalKeyId));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function shiftedSymbolProvider(): iterable
+    {
+        yield '+' => ["\x1b[61:43;2u", '+', 'shift+='];
+        yield 'ctrl++' => ["\x1b[61:43;6u", 'ctrl++', 'ctrl+shift+='];
+        yield 'ctrl+? with caps lock' => ["\x1b[47:63;70u", 'ctrl+?', 'ctrl+shift+/'];
+        yield 'alt+> repeated' => ["\x1b[46:62;4:2u", 'alt+>', 'shift+alt+.'];
+        yield 'ctrl+/ on an AZERTY layout' => ["\x1b[58:47:46;6u", 'ctrl+/', 'ctrl+shift+:'];
+        yield 'ctrl+1 on an AZERTY layout' => ["\x1b[38:49:49;6u", 'ctrl+1', 'ctrl+shift+&'];
+        yield 'ctrl++ in the modifyOtherKeys format' => ["\x1b[27;6;43~", 'ctrl++', 'ctrl+shift++'];
+        yield '? in the modifyOtherKeys format' => ["\x1b[27;2;63~", '?', 'shift+?'];
+        yield 'ctrl+"' => ["\x1b[39:34;6u", 'ctrl+"', "ctrl+shift+'"];
+        yield 'ctrl+" in the modifyOtherKeys format' => ["\x1b[27;6;34~", 'ctrl+"', 'ctrl+shift+"'];
+    }
+
+    public function testShiftedSymbolKeepsTheOtherModifiers()
+    {
+        $this->assertFalse($this->parser->matches("\x1b[61:43;6u", '+'));
+        $this->assertFalse($this->parser->matches("\x1b[61:43;6u", 'ctrl+='));
+        $this->assertFalse($this->parser->matches("\x1b[61:43;6u", 'alt++'));
+        $this->assertFalse($this->parser->matches("\x1b[61:43;6:3u", 'ctrl++'));
+        $this->assertFalse($this->parser->matches("\x1b[61:43;5u", 'ctrl++'));
+        $this->assertFalse($this->parser->matches("\x1b[61:43;10u", '+'));
+
+        $this->assertSame('shift+ctrl+k', $this->parser->parse("\x1b[107:75;6u")['key']);
+        $this->assertFalse($this->parser->matches("\x1b[107:75;6u", 'ctrl+k'));
+
+        // Not a symbol that Shift types on its own: the terminal may have reported the unshifted key
+        $this->assertSame('shift+ctrl+=', $this->parser->parse("\x1b[27;6;61~")['key']);
+        $this->assertFalse($this->parser->matches("\x1b[27;6;61~", 'ctrl+='));
     }
 
     public function testModifyOtherKeysEnterDoesNotMatchAnotherModifier()

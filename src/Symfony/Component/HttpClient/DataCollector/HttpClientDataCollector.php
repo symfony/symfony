@@ -193,7 +193,7 @@ final class HttpClientDataCollector extends DataCollector implements LateDataCol
 
             $debugInfo = array_diff_key($info, $baseInfo);
             $info = ['info' => $debugInfo] + array_diff_key($info, $debugInfo) + $content;
-            unset($traces[$i]['info']); // break PHP reference used by TraceableHttpClient
+            unset($traces[$i]['info'], $traces[$i]['options']); // break PHP references used by TraceableHttpClient
             $traces[$i]['info'] = $this->cloneVar($info);
             $traces[$i]['options'] = $this->cloneVar($trace['options']);
             $traces[$i]['curlCommand'] = $this->getCurlCommand($trace);

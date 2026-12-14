@@ -64,7 +64,7 @@ return static function (ContainerConfigurator $container) {
         ->set('translation.provider_factory.loco.http_client', HttpClientInterface::class)
             ->factory([HttpClient::class, 'create'])
             ->args([
-                [], // default options
+                ['http_version' => '1.1'], // default options: HTTP/2 multiplexing would bypass the max host connections limit
                 10, // max host connections
             ])
             ->call('setLogger', [service('logger')])

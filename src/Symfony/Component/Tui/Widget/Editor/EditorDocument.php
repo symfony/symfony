@@ -105,18 +105,7 @@ final class EditorDocument
 
     public function getText(): string
     {
-        $text = implode("\n", $this->lines);
-
-        if (!$this->pasteMarkers) {
-            return $text;
-        }
-
-        $replacements = [];
-        foreach ($this->pasteMarkers as $pasteMarker) {
-            $replacements[$pasteMarker['marker']] = $pasteMarker['content'];
-        }
-
-        return strtr($text, $replacements);
+        return $this->expandPasteMarkers(implode("\n", $this->lines));
     }
 
     // --- Character Jump Mode ---
@@ -194,8 +183,8 @@ final class EditorDocument
 
         if ($this->cursorCol > 0) {
             $line = $this->currentLine();
-            $line->deleteCharBackward();
-            $this->applyLine($line);
+            $line->moveCursorLeft();
+            $this->deleteUpTo($this->columnOutsidePasteMarkers($line->getCursor()));
         } elseif ($this->cursorLine > 0) {
             // Merge with previous line
             $currentLine = $this->lines[$this->cursorLine];
@@ -224,8 +213,8 @@ final class EditorDocument
 
         if ($this->cursorCol < \strlen($currentLine)) {
             $line = $this->currentLine();
-            $line->deleteCharForward();
-            $this->applyLine($line);
+            $line->moveCursorRight();
+            $this->deleteUpTo($this->columnOutsidePasteMarkers($line->getCursor()));
         } elseif ($this->cursorLine < \count($this->lines) - 1) {
             // Merge with next line
             $nextLine = $this->lines[$this->cursorLine + 1];
@@ -267,7 +256,7 @@ final class EditorDocument
         }
 
         $this->pushUndoSnapshot();
-        $this->killRing->add($deletedText, false);
+        $this->killRing->add($this->expandPasteMarkers($deletedText), false);
         $this->applyLine($line);
 
         return true;
@@ -281,7 +270,7 @@ final class EditorDocument
         }
 
         $this->pushUndoSnapshot();
-        $this->killRing->add($deletedText, true);
+        $this->killRing->add($this->expandPasteMarkers($deletedText), true);
         $this->applyLine($line);
 
         return true;
@@ -296,9 +285,9 @@ final class EditorDocument
         $this->pushUndoSnapshot();
 
         $line = $this->currentLine();
-        $deletedText = $line->deleteWordBackward();
-        $this->killRing->add($deletedText, true);
-        $this->applyLine($line);
+        $line->moveWordBackward();
+        $deletedText = $this->deleteUpTo($this->columnOutsidePasteMarkers($line->getCursor()));
+        $this->killRing->add($this->expandPasteMarkers($deletedText), true);
 
         return true;
     }
@@ -314,9 +303,9 @@ final class EditorDocument
         $this->pushUndoSnapshot();
 
         $line = $this->currentLine();
-        $deletedText = $line->deleteWordForward();
-        $this->killRing->add($deletedText, false);
-        $this->applyLine($line);
+        $line->moveWordForward();
+        $deletedText = $this->deleteUpTo($this->columnOutsidePasteMarkers($line->getCursor()));
+        $this->killRing->add($this->expandPasteMarkers($deletedText), false);
 
         return true;
     }
@@ -383,7 +372,7 @@ final class EditorDocument
     {
         $line = $this->currentLine();
         if ($line->moveCursorLeft()) {
-            $this->cursorCol = $line->getCursor();
+            $this->cursorCol = $this->columnOutsidePasteMarkers($line->getCursor());
 
             return true;
         }
@@ -402,7 +391,7 @@ final class EditorDocument
     {
         $line = $this->currentLine();
         if ($line->moveCursorRight()) {
-            $this->cursorCol = $line->getCursor();
+            $this->cursorCol = $this->columnOutsidePasteMarkers($line->getCursor());
 
             return true;
         }
@@ -434,7 +423,7 @@ final class EditorDocument
 
         $line = $this->currentLine();
         $line->moveWordBackward();
-        $this->cursorCol = $line->getCursor();
+        $this->cursorCol = $this->columnOutsidePasteMarkers($line->getCursor());
 
         return $this->cursorLine !== $oldLine || $this->cursorCol !== $oldCol;
     }
@@ -456,7 +445,7 @@ final class EditorDocument
 
         $line = $this->currentLine();
         $line->moveWordForward();
-        $this->cursorCol = $line->getCursor();
+        $this->cursorCol = $this->columnOutsidePasteMarkers($line->getCursor());
 
         return $this->cursorLine !== $oldLine || $this->cursorCol !== $oldCol;
     }
@@ -489,6 +478,11 @@ final class EditorDocument
                 }
             } else {
                 $idx = $isForward ? strpos($line, $char) : strrpos($line, $char);
+            }
+
+            // The text of a paste marker is not part of the document
+            while (false !== $idx && null !== $range = $this->pasteMarkerRange($line, $idx)) {
+                $idx = $isForward ? strpos($line, $char, $range[1]) : strrpos(substr($line, 0, $range[0]), $char);
             }
 
             if (false !== $idx) {
@@ -687,12 +681,66 @@ final class EditorDocument
         $offset = 0;
         foreach (grapheme_str_split($line) ?: [] as $grapheme) {
             if ($offset + \strlen($grapheme) > $col) {
-                return $offset;
+                break;
             }
             $offset += \strlen($grapheme);
         }
 
-        return $offset;
+        return $this->pasteMarkerRange($line, $offset)[0] ?? $offset;
+    }
+
+    /**
+     * Keep a move from the cursor to the given column, on the current line, from ending inside a paste marker.
+     *
+     * The marker stands for the pasted content only as long as it is whole. The move goes over it when it starts next to it
+     * or when only whitespace lies in between, and stops at its nearest edge otherwise.
+     */
+    private function columnOutsidePasteMarkers(int $col): int
+    {
+        $line = $this->lines[$this->cursorLine];
+        if (null === $range = $this->pasteMarkerRange($line, $col)) {
+            return $col;
+        }
+
+        [$start, $end] = $range;
+
+        if ($col < $this->cursorCol) {
+            return preg_match('/\S/u', substr($line, $end, $this->cursorCol - $end)) ? $end : $start;
+        }
+
+        return preg_match('/\S/u', substr($line, $this->cursorCol, $start - $this->cursorCol)) ? $start : $end;
+    }
+
+    /**
+     * @return array{int, int}|null The start and end offsets of the paste marker that has the given offset strictly inside it
+     */
+    private function pasteMarkerRange(string $line, int $offset): ?array
+    {
+        foreach ($this->pasteMarkers as ['marker' => $marker]) {
+            $length = \strlen($marker);
+            $start = strpos($line, $marker, min(\strlen($line), max(0, $offset - $length + 1)));
+
+            if (false !== $start && $start < $offset) {
+                return [$start, $start + $length];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Delete the text between the cursor and the given column of the current line, and return it.
+     */
+    private function deleteUpTo(int $col): string
+    {
+        $line = $this->lines[$this->cursorLine];
+        $start = min($this->cursorCol, $col);
+        $end = max($this->cursorCol, $col);
+
+        $this->lines[$this->cursorLine] = substr($line, 0, $start).substr($line, $end);
+        $this->cursorCol = $start;
+
+        return substr($line, $start, $end - $start);
     }
 
     private function currentLine(): Line
@@ -784,5 +832,19 @@ final class EditorDocument
 
         $this->cursorLine = $startLine;
         $this->cursorCol = $startCol;
+    }
+
+    private function expandPasteMarkers(string $text): string
+    {
+        if (!$this->pasteMarkers) {
+            return $text;
+        }
+
+        $replacements = [];
+        foreach ($this->pasteMarkers as $pasteMarker) {
+            $replacements[$pasteMarker['marker']] = $pasteMarker['content'];
+        }
+
+        return strtr($text, $replacements);
     }
 }

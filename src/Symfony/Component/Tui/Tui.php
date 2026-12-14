@@ -217,15 +217,20 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
      */
     public function start(): void
     {
+        if ($this->stopped) {
+            // The terminal was handed back, so what it shows is unknown
+            $this->screenWriter->restart();
+        }
+
         $this->running = true;
         $this->stopped = false;
         $this->lastTickAt = null;
         $this->lastTickBusyHint = null;
-        $this->resizeColumns = $this->terminal->getColumns();
-        $this->resizeRows = $this->terminal->getRows();
         $this->terminal->start($this->handleInput(...), $this->handleResize(...), function (): void {
             $this->keybindings->setKittyProtocolActive(true);
         });
+        $this->resizeColumns = $this->terminal->getColumns();
+        $this->resizeRows = $this->terminal->getRows();
         $this->terminal->hideCursor();
         $this->requestRender();
 
@@ -272,7 +277,9 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
         $revisionBeforeTick = $this->root->getRenderRevision();
 
         try {
-            $this->tickScheduler->runDue();
+            if (!$this->stopped) {
+                $this->tickScheduler->runDue();
+            }
             $this->processRender();
             $this->lastTickBusyHint = $this->invokeTickCallback($deltaTime);
 
@@ -292,7 +299,6 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
     {
         $this->running = false;
         $this->adaptativeTicker->stop();
-        $this->tickScheduler->clear();
         $this->lastTickAt = null;
         $this->lastTickBusyHint = null;
         $this->resumeRunSuspension();
@@ -509,11 +515,21 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
      */
     public function processRender(): void
     {
+        // stop() has handed the terminal back, and may have been called since this tick started
+        if ($this->stopped) {
+            return;
+        }
+
         if ($this->renderRequested) {
             $this->renderRequested = false;
             $columns = $this->terminal->getColumns();
             $rows = $this->terminal->getRows();
-            $this->screenWriter->writeFrame($this->renderer->renderFrame($this->root, $columns, $rows));
+            $frame = $this->renderer->renderFrame($this->root, $columns, $rows);
+
+            // A widget can call stop() while it renders
+            if (!$this->stopped) {
+                $this->screenWriter->writeFrame($frame);
+            }
         }
     }
 

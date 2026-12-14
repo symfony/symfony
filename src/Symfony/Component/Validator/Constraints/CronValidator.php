@@ -86,7 +86,8 @@ class CronValidator extends ConstraintValidator
             $expression = self::ALIAS_MAP[$expression] ?? $expression;
         }
 
-        if (str_contains($expression, '#')) {
+        // a hashed part starts a field ("#", "#(0-2)", "#daily"...); "1#2" is the standard "nth weekday" syntax
+        if (preg_match('/(?:^|\s)#/', $expression)) {
             if (Cron::MODE_HASHED !== $mode) {
                 return false;
             }
@@ -109,7 +110,7 @@ class CronValidator extends ConstraintValidator
         static $fieldMin = [0, 0, 1, 1, 0];
 
         $expression = self::HASH_ALIAS_MAP[$expression] ?? $expression;
-        $parts = explode(' ', $expression);
+        $parts = preg_split('/\s+/', $expression);
 
         if (5 !== \count($parts)) {
             return $expression;

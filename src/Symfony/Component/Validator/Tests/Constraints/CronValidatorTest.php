@@ -80,6 +80,8 @@ class CronValidatorTest extends ConstraintValidatorTestCase
             ['0 0 * * 7'],
             ['  * * * * *  '],
             ['*	*	*	*	*'],
+            ['0 0 * * 1#2'],
+            ['0 0 * * MON#1'],
         ];
     }
 
@@ -178,6 +180,8 @@ class CronValidatorTest extends ConstraintValidatorTestCase
             ['#midnight'],
             ['# # * * *'],
             ['# #(0-2) * * #'],
+            ['#  #(0-2)	* * *'],
+            ['# # * * 1#2'],
         ];
     }
 

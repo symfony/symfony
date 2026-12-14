@@ -1402,6 +1402,34 @@ class TableTest extends TestCase
         $table->render();
     }
 
+    public function testStyledCellKeepsItsAlignmentAcrossLines()
+    {
+        $table = new Table($output = $this->getOutputStream());
+        $style = new TableCellStyle(['align' => 'right']);
+        $table
+            ->setHeaders(['Name', 'Amount'])
+            ->setColumnMaxWidth(1, 6)
+            ->addRow(['A', new TableCell("42\n7", ['style' => $style])])
+            ->addRow(['B', new TableCell('12 34 56', ['style' => $style])])
+        ;
+        $table->render();
+
+        $expected =
+            <<<'TABLE'
+                +------+--------+
+                | Name | Amount |
+                +------+--------+
+                | A    |     42 |
+                |      |      7 |
+                | B    |  12 34 |
+                |      |     56 |
+                +------+--------+
+
+                TABLE;
+
+        $this->assertSame($expected, $this->getOutputContent($output));
+    }
+
     public function testRenderWithNamedRows()
     {
         $table = new Table($output = $this->getOutputStream());
@@ -2415,7 +2443,7 @@ class TableTest extends TestCase
             ->setStyle('markdown')
             ->setHeaders(['Name', 'Value'])
             ->setColumnMaxWidth(1, 5)
-            ->setRows([['pipe', 'abcd|efgh'], ['newline', "abc\ndefgh"]])
+            ->setRows([['pipe', 'abcd|efgh'], ['newline', "abc\ndefgh"], ['styled', new TableCell('ab cdefg', ['style' => new TableCellStyle(['align' => 'right'])])]])
             ->render()
         ;
 
@@ -2425,6 +2453,7 @@ class TableTest extends TestCase
                 |---------|----------------|
                 | pipe    | abcd\|<br>efgh |
                 | newline | abc<br>defgh   |
+                | styled  |    ab<br>cdefg |
 
                 TABLE;
 
@@ -3414,6 +3443,19 @@ class TableTest extends TestCase
                 TABLE,
             [],
             [[new TableCell("<info>a\nb</info>", ['rowspan' => 2, 'style' => new TableCellStyle(['bg' => 'blue'])]), 'x'], ['y']],
+            true,
+        ];
+
+        yield 'cell with a style and a tag on several lines, decorated' => [
+            <<<TABLE
+                +---+---+
+                |\033[39;44m \033[39;49m\033[32ma\033[39m\033[39;44m \033[39;49m| x |
+                |\033[39;44m \033[39;49m\033[32mb\033[39m\033[39;44m \033[39;49m|   |
+                +---+---+
+
+                TABLE,
+            [],
+            [[new TableCell("<info>a\nb</info>", ['style' => new TableCellStyle(['bg' => 'blue'])]), 'x']],
             true,
         ];
 

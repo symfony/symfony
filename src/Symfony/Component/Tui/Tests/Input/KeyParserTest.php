@@ -54,6 +54,7 @@ class KeyParserTest extends TestCase
         yield 'alt+. legacy' => ["\x1b.", 'alt+.'];
         yield 'alt+, legacy' => ["\x1b,", 'alt+,'];
         yield 'alt++ legacy' => ["\x1b+", 'alt++'];
+        yield 'alt+" legacy' => ["\x1b\"", 'alt+"'];
     }
 
     #[DataProvider('matchesKeyProvider')]
@@ -108,6 +109,8 @@ class KeyParserTest extends TestCase
         yield 'alt+, legacy' => ["\x1b,", 'alt+,'];
         yield 'alt+/ legacy' => ["\x1b/", 'alt+/'];
         yield 'alt+= legacy' => ["\x1b=", 'alt+='];
+        yield 'double quote' => ['"', '"'];
+        yield 'alt+" legacy' => ["\x1b\"", 'alt+"'];
         // ModifyOtherKeys
         yield 'shift+enter' => ["\x1b[27;2;13~", 'shift+enter'];
     }
@@ -130,6 +133,7 @@ class KeyParserTest extends TestCase
         yield 'ctrl+a' => ["\x1b[97;5u", 'ctrl+a'];
         yield 'digit 1' => ["\x1b[49u", '1'];
         yield 'ctrl+1' => ["\x1b[49;5u", 'ctrl+1'];
+        yield 'ctrl+"' => ["\x1b[34;5u", 'ctrl+"'];
         yield 'newline as shift+enter' => ["\n", 'shift+enter'];
         yield 'keypad 0' => ["\x1b[57399u", '0'];
         yield 'keypad 9' => ["\x1b[57408u", '9'];
@@ -200,6 +204,7 @@ class KeyParserTest extends TestCase
         $this->parser->setKittyProtocolActive(true);
         $this->assertFalse($this->parser->matches("\x1b.", 'alt+.'));
         $this->assertTrue($this->parser->matches("\x1b[46;3u", 'alt+.'));
+        $this->assertTrue($this->parser->matches("\x1b[34;3u", 'alt+"'));
     }
 
     public function testMatchesNormalizesModifierOrder()
@@ -520,6 +525,8 @@ class KeyParserTest extends TestCase
         yield 'ctrl+1 on an AZERTY layout' => ["\x1b[38:49:49;6u", 'ctrl+1', 'ctrl+shift+&'];
         yield 'ctrl++ in the modifyOtherKeys format' => ["\x1b[27;6;43~", 'ctrl++', 'ctrl+shift++'];
         yield '? in the modifyOtherKeys format' => ["\x1b[27;2;63~", '?', 'shift+?'];
+        yield 'ctrl+"' => ["\x1b[39:34;6u", 'ctrl+"', "ctrl+shift+'"];
+        yield 'ctrl+" in the modifyOtherKeys format' => ["\x1b[27;6;34~", 'ctrl+"', 'ctrl+shift+"'];
     }
 
     public function testShiftedSymbolKeepsTheOtherModifiers()

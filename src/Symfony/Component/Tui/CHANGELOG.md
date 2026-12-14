@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Add `Tui::all()` to get the widgets added to the root container
+ * Make `EditorWidget` keep the column of the cursor when it moves up or down through shorter rows
 
 8.2
 ---

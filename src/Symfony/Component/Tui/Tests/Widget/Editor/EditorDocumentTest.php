@@ -376,7 +376,81 @@ class EditorDocumentTest extends TestCase
         yield 'wide characters are two columns wide' => ["中文字\n0123456789", 0, 9, 20, [[1, 1, 6], [-1, 0, 9]]];
         yield 'accented letters are one column wide' => ["éééé\n0123456789", 0, 8, 20, [[1, 1, 4], [-1, 0, 8]]];
         yield 'wrapped wide characters' => ['中文字中文字', 0, 3, 6, [[1, 0, 12], [-1, 0, 3]]];
-        yield 'empty line' => ["ab\n\nab", 0, 2, 20, [[1, 1, 0], [1, 2, 0]]];
+        yield 'the column is remembered over a shorter line' => ["0123456789\nab\n0123456789", 0, 8, 20, [[1, 1, 2], [1, 2, 8], [-1, 1, 2], [-1, 0, 8]]];
+        yield 'the column is remembered over a shorter row' => ['aaaaaaaaa bb cccccccc dddddddddd', 0, 7, 10, [[1, 0, 12], [1, 0, 20], [1, 0, 29], [-3, 0, 7]]];
+        yield 'empty line' => ["ab\n\nab", 0, 2, 20, [[1, 1, 0], [1, 2, 2]]];
+    }
+
+    public function testTheColumnIsMeasuredAgainAfterAResize()
+    {
+        $doc = new EditorDocument();
+        $doc->setText(implode("\n", array_fill(0, 3, str_repeat('a', 80))));
+        $doc->setCursorCol(60);
+        $doc->moveCursorDown(80);
+        $doc->moveCursorDown(40);
+
+        $this->assertSame([2, 20], [$doc->getCursorLine(), $doc->getCursorCol()]);
+    }
+
+    #[DataProvider('forgetColumnProvider')]
+    public function testTheColumnIsForgottenWhenTheCursorMovesOtherwise(\Closure $action, int $expectedCol)
+    {
+        $doc = new EditorDocument();
+        $doc->setText("0123456789\nab\n0123456789\n0123456789");
+        $doc->setCursorCol(8);
+        $doc->moveCursorDown();
+
+        $action($doc);
+        $doc->moveCursorDown();
+
+        $this->assertSame($expectedCol, $doc->getCursorCol());
+    }
+
+    public static function forgetColumnProvider(): iterable
+    {
+        yield 'left' => [static fn (EditorDocument $doc) => $doc->moveCursorLeft(), 1];
+        yield 'right' => [static fn (EditorDocument $doc) => $doc->moveCursorRight(), 0];
+        yield 'word left' => [static fn (EditorDocument $doc) => $doc->moveWordBackwards(), 0];
+        yield 'word right' => [static fn (EditorDocument $doc) => $doc->moveWordForwards(), 0];
+        yield 'jump to a character' => [static fn (EditorDocument $doc) => $doc->jumpToChar('a', 'backward'), 0];
+        yield 'line start' => [static fn (EditorDocument $doc) => $doc->moveToLineStart(), 0];
+        yield 'left and back' => [static function (EditorDocument $doc) {
+            $doc->moveCursorLeft();
+            $doc->moveCursorRight();
+        }, 2];
+        yield 'line end, already there' => [static fn (EditorDocument $doc) => $doc->moveToLineEnd(), 2];
+        yield 'typing and back' => [static function (EditorDocument $doc) {
+            $doc->insertText('c');
+            $doc->deleteCharBackward();
+        }, 2];
+        yield 'undo' => [static function (EditorDocument $doc) {
+            $doc->insertText('c');
+            $doc->moveCursorUp();
+            $doc->moveCursorDown();
+            $doc->undo();
+        }, 2];
+        yield 'redo' => [static function (EditorDocument $doc) {
+            $doc->insertText('c');
+            $doc->undo();
+            $doc->moveCursorUp();
+            $doc->moveCursorDown();
+            $doc->redo();
+        }, 3];
+        yield 'typing' => [static fn (EditorDocument $doc) => $doc->insertText('c'), 3];
+        yield 'pasting' => [static fn (EditorDocument $doc) => $doc->handlePaste('c'), 3];
+        yield 'new line' => [static fn (EditorDocument $doc) => $doc->insertNewLine(), 0];
+        yield 'backspace' => [static fn (EditorDocument $doc) => $doc->deleteCharBackward(), 1];
+        yield 'delete' => [static fn (EditorDocument $doc) => $doc->deleteCharForward(), 2];
+        yield 'delete the line' => [static fn (EditorDocument $doc) => $doc->deleteLine(), 2];
+        yield 'kill to the line start' => [static fn (EditorDocument $doc) => $doc->deleteToLineStart(), 0];
+        yield 'kill a word backward' => [static fn (EditorDocument $doc) => $doc->deleteWordBackward(), 0];
+        yield 'yank' => [static function (EditorDocument $doc) {
+            $doc->getKillRing()->add('c', false);
+            $doc->yank();
+        }, 3];
+        yield 'new text' => [static fn (EditorDocument $doc) => $doc->setText("ab\n0123456789"), 0];
+        yield 'cursor set' => [static fn (EditorDocument $doc) => $doc->setCursorCol(2), 2];
+        yield 'cursor line set' => [static fn (EditorDocument $doc) => $doc->setCursorLine(2), 2];
     }
 
     #[DataProvider('moveOverWrappedPasteMarkerProvider')]

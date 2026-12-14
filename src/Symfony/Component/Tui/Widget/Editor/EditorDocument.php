@@ -40,6 +40,9 @@ final class EditorDocument
 
     private KillRing $killRing;
 
+    /** @var array{int, int}|null The column on screen that moves by rows aim at, and the width it was measured for; any other move or edit resets it */
+    private ?array $rowMove = null;
+
     // Undo/Redo
     /** @var array<int, array{lines: string[], cursor_line: int, cursor_col: int}> */
     private array $undoStack = [];
@@ -82,11 +85,13 @@ final class EditorDocument
 
     public function setCursorLine(int $line): void
     {
+        $this->rowMove = null;
         $this->cursorLine = $line;
     }
 
     public function setCursorCol(int $col): void
     {
+        $this->rowMove = null;
         $this->cursorCol = $this->columnOnCurrentLine($col);
     }
 
@@ -126,6 +131,7 @@ final class EditorDocument
 
     public function setText(string $text): bool
     {
+        $this->rowMove = null;
         $text = StringUtils::sanitizeUtf8($text);
         $text = str_replace(["\r\n", "\r"], "\n", $text);
         $text = StringUtils::stripControlBytes($text);
@@ -147,6 +153,7 @@ final class EditorDocument
 
     public function insertText(string $text): void
     {
+        $this->rowMove = null;
         $text = StringUtils::stripControlBytes(StringUtils::sanitizeUtf8($text));
         if ('' === $text) {
             return;
@@ -160,6 +167,7 @@ final class EditorDocument
 
     public function insertNewLine(): void
     {
+        $this->rowMove = null;
         $this->pushUndoSnapshot();
         $this->killRing->resetAction();
 
@@ -176,6 +184,7 @@ final class EditorDocument
 
     public function deleteCharBackward(): bool
     {
+        $this->rowMove = null;
         if (0 === $this->cursorCol && 0 === $this->cursorLine) {
             return false;
         }
@@ -204,6 +213,7 @@ final class EditorDocument
 
     public function deleteCharForward(): bool
     {
+        $this->rowMove = null;
         $currentLine = $this->lines[$this->cursorLine];
 
         if ($this->cursorCol >= \strlen($currentLine) && $this->cursorLine >= \count($this->lines) - 1) {
@@ -229,6 +239,7 @@ final class EditorDocument
 
     public function deleteLine(): bool
     {
+        $this->rowMove = null;
         if (1 === \count($this->lines) && '' === $this->lines[0]) {
             return false;
         }
@@ -252,6 +263,7 @@ final class EditorDocument
 
     public function deleteToLineEnd(): bool
     {
+        $this->rowMove = null;
         $line = $this->currentLine();
         if ('' === $deletedText = $line->deleteToEnd()) {
             return false;
@@ -266,6 +278,7 @@ final class EditorDocument
 
     public function deleteToLineStart(): bool
     {
+        $this->rowMove = null;
         $line = $this->currentLine();
         if ('' === $deletedText = $line->deleteToStart()) {
             return false;
@@ -280,6 +293,7 @@ final class EditorDocument
 
     public function deleteWordBackward(): bool
     {
+        $this->rowMove = null;
         if (0 === $this->cursorCol) {
             return $this->deleteCharBackward();
         }
@@ -296,6 +310,7 @@ final class EditorDocument
 
     public function deleteWordForward(): bool
     {
+        $this->rowMove = null;
         $currentLine = $this->lines[$this->cursorLine];
 
         if ($this->cursorCol >= \strlen($currentLine)) {
@@ -317,6 +332,7 @@ final class EditorDocument
     public function moveToLineStart(): bool
     {
         $this->killRing->resetAction();
+        $this->rowMove = null;
         if (0 !== $this->cursorCol) {
             $this->cursorCol = 0;
 
@@ -329,6 +345,7 @@ final class EditorDocument
     public function moveToLineEnd(): bool
     {
         $this->killRing->resetAction();
+        $this->rowMove = null;
         if ($this->cursorCol !== $lineLength = \strlen($this->lines[$this->cursorLine])) {
             $this->cursorCol = $lineLength;
 
@@ -349,7 +366,7 @@ final class EditorDocument
     }
 
     /**
-     * Move the cursor over the rows that the lines take once wrapped, and keep its column on screen.
+     * Move the cursor over the rows that the lines take once wrapped, and keep its column on screen, also over shorter rows.
      *
      * @param int $rows    Number of rows, negative to move up
      * @param int $columns Width the lines are wrapped to
@@ -363,7 +380,11 @@ final class EditorDocument
         while (isset($chunks[$row + 1]) && $this->cursorCol >= $chunks[$row]['end_index']) {
             ++$row;
         }
-        $column = AnsiUtils::visibleWidth(substr($chunks[$row]['text'], 0, $this->cursorCol - $chunks[$row]['start_index']));
+        if ($columns !== ($this->rowMove[1] ?? null)) {
+            $this->rowMove = [AnsiUtils::visibleWidth(substr($chunks[$row]['text'], 0, $this->cursorCol - $chunks[$row]['start_index'])), $columns];
+        }
+        // The row of the cursor can be shorter than this column: go back to it on the next row that reaches it
+        $column = $this->rowMove[0];
 
         $startRow = $row;
         $row += $rows;
@@ -409,6 +430,7 @@ final class EditorDocument
     public function moveCursorLeft(): bool
     {
         $this->killRing->resetAction();
+        $this->rowMove = null;
         $line = $this->currentLine();
         if ($line->moveCursorLeft()) {
             $this->cursorCol = $this->columnOutsidePasteMarkers($line->getCursor());
@@ -429,6 +451,7 @@ final class EditorDocument
     public function moveCursorRight(): bool
     {
         $this->killRing->resetAction();
+        $this->rowMove = null;
         $line = $this->currentLine();
         if ($line->moveCursorRight()) {
             $this->cursorCol = $this->columnOutsidePasteMarkers($line->getCursor());
@@ -448,6 +471,7 @@ final class EditorDocument
 
     public function moveWordBackwards(): bool
     {
+        $this->rowMove = null;
         $this->killRing->resetAction();
         $oldLine = $this->cursorLine;
         $oldCol = $this->cursorCol;
@@ -470,6 +494,7 @@ final class EditorDocument
 
     public function moveWordForwards(): bool
     {
+        $this->rowMove = null;
         $this->killRing->resetAction();
         $oldLine = $this->cursorLine;
         $oldCol = $this->cursorCol;
@@ -496,6 +521,7 @@ final class EditorDocument
      */
     public function jumpToChar(string $char, string $direction): bool
     {
+        $this->rowMove = null;
         $this->killRing->resetAction();
         $isForward = 'forward' === $direction;
         $lineCount = \count($this->lines);
@@ -540,6 +566,7 @@ final class EditorDocument
 
     public function undo(): bool
     {
+        $this->rowMove = null;
         if (!$this->undoStack) {
             return false;
         }
@@ -556,6 +583,7 @@ final class EditorDocument
 
     public function redo(): bool
     {
+        $this->rowMove = null;
         if (!$this->redoStack) {
             return false;
         }
@@ -575,6 +603,7 @@ final class EditorDocument
 
     public function yank(): bool
     {
+        $this->rowMove = null;
         if (null === $text = $this->killRing->peek()) {
             return false;
         }
@@ -598,6 +627,7 @@ final class EditorDocument
 
     public function yankPop(): bool
     {
+        $this->rowMove = null;
         if (!$this->killRing->canYankPop()) {
             return false;
         }
@@ -634,6 +664,7 @@ final class EditorDocument
      */
     public function handlePaste(string $content): void
     {
+        $this->rowMove = null;
         $content = str_replace(["\r\n", "\r"], "\n", StringUtils::decodeCtrlLetterKeys(StringUtils::sanitizeUtf8($content)));
         $content = StringUtils::stripControlBytes($content);
 

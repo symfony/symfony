@@ -1,0 +1,79 @@
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-12T12:26:12Z
+
+Thanks for the PR.
+
+**Environment:** macOS, PHP 8.6.0, PHPUnit 13.5.2. Base `5be7243` (8.2), head `92c0e27`.
+
+**What I ran**
+
+- Messenger, whole suite on the PR head: 1997 tests, OK (48 skipped).
+- Doctrine bridge, `Tests/`: 196 tests, OK (16 skipped). The bridge lock file installs the released `symfony/messenger`, which has no `skipSleep()`. I mapped `Symfony\Component\Messenger\` to the PR checkout.
+- `Worker.php` reverted to base, tests kept: `WorkerTest::testIdleWorkerPollsAgainInsteadOfSleepingWhenAListenerSkipsTheSleep` fails (`0.9999990463256836 matches expected 0.2`). It is the only failure in `WorkerTest` (119 tests).
+- Listener reverted to base, tests kept: `PostgreSqlNotifyOnIdleListenerTest::testTheWorkerPollsAgainRightAwayWhenANotificationArrives` fails. The other 21 tests in that folder pass.
+
+**Not run:** the real PostgreSQL path. `postgres` and `psql` are not installed here. I did not check the timings in the description.
+
+**What I read**
+
+- In `Worker::run()`, the new `continue` follows the existing `shouldStop` `continue`. The next pass polls the receivers, then dispatches the idle event again, so the listener blocks on `LISTEN` again. I see no busy loop. A NOTIFY for a delayed message, or one that another worker already took, costs one empty poll.
+- `waitForNotify()` returns `false !== ...` on both the `PDO` and the `PgSql` paths. `true` means a notification arrived. A timeout returns `false`, so the sleep does not change.
+- `Kernel::VERSION` is `8.2.2-DEV`, so `^8.2.2` in the bridge `composer.json` matches the release that will carry the new method.
+
+**Questions, not blockers**
+
+1. Branch: `PostgreSqlNotifyOnIdleListener` exists since v8.1.0, so 8.1 has the same lost wake-up. #63402 (the precedent in the description) targeted 8.1. This PR adds two public methods to `WorkerRunningEvent` and v8.2.1 is tagged. Please ask the maintainers if 8.2 is the right base.
+2. `src/Symfony/Component/Messenger/CHANGELOG.md` has no line for `WorkerRunningEvent::skipSleep()` and `shouldSkipSleep()`.
+
+Status: Reviewed
+
+---------------------------------------------------------------------------
+
+by mattleads at 2026-12-12T12:40:15Z
+
+Thanks for running it.
+
+1. Branch: agreed. The listener has been in 8.1 since v8.1.0 and 8.1 is maintained until January 2027, so it is the oldest maintained branch with the bug. I rebased the PR on 8.1 and changed the base. The bridge constraint is now `~8.1.15|^8.2.2`, the pattern used elsewhere in the monorepo (`^7.4.26|~8.1.14|^8.2.1`); the change itself is the same.
+
+3. CHANGELOG: the component CHANGELOG lists the changes of each minor version and bug fixes do not get an entry. #63402 added `getDeadline()` and `getIdleTimeout()` to `WorkerStartedEvent` on 8.1 the same way, without one. I will add a line if the maintainers prefer one.
+
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-12T12:45:51Z
+
+Follow-up after the force-push (head `e461bcf`, base 8.1 `ef1b83b`).
+
+**Rerun on the new head** (same environment)
+
+- Messenger: 829 tests, OK. Doctrine bridge: 145 tests, OK (14 skipped).
+- `Worker.php` from the parent commit: the same `WorkerTest` case fails (1 of 76). Listener from the parent commit: `testTheWorkerPollsAgainRightAwayWhenANotificationArrives` fails (1 of 19).
+- `~8.1.15|^8.2.2` matches `Kernel::VERSION` on 8.1 (`8.1.15-DEV`) and on 8.2 (`8.2.2-DEV`).
+
+**Correction to my branch question**
+
+#63402 was merged on 2026-02-17 and v8.1.0 was released on 2026-05-29. 8.1 was the feature branch at that time, so #63402 does not show that new public methods are accepted in a patch release. This PR now adds `skipSleep()` and `shouldSkipSleep()` in 8.1.15. The maintainers decide if that is acceptable on 8.1 or if the PR must target 8.3. My CHANGELOG remark applies only to 8.3.
+
+**A case I did not cover: a backlog of notifications**
+
+I wrote "I see no busy loop". That is not complete. `waitForNotify()` reads one notification for each call, and `Connection::send()` sends one `pg_notify` for each message. Notifications that arrive while the worker handles messages stay in the queue of its connection. When the table is empty, each idle pass reads one of them and, with this PR, polls again without sleep.
+
+With a stub connection that holds 50 notifications, a real `Worker` and the listener: 50 receiver polls and 50 `SELECT MIN(available_at)` queries in 0 s on the PR head. The same 50 passes take 49 s with `Worker.php` from the parent commit. I did not run this on a real PostgreSQL server.
+
+A possible fix: after the first notification, read the remaining ones with timeout 0, then call `skipSleep()`. A backlog then costs one poll.
+
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-12T12:51:00Z
+
+Sorry, I posted my follow-up before I saw your reply. Agreed on both points: 8.1 is the right base for the fix, and a bug fix needs no CHANGELOG line. My open question is only the new public methods in a patch release; the maintainers can decide that. The notification backlog case in my follow-up still applies to the new head.
+
+---------------------------------------------------------------------------
+
+by mattleads at 2026-12-12T14:05:11Z
+
+Thanks for the second pass and for the backlog case: you are right, and it shows on a real server. PostgreSQL 17, one worker idle on LISTEN, 50 pings inserted in a tight loop, statement log on. Queue polls after the last ping was handled: the stock code polls once a second for as long as the backlog lasts (8 polls in the 8 s before I stopped the worker, one per stale notification); the previous head polled 50 times within 49 ms; the new head polls twice (the usual poll after the last message, then one for the drained backlog) and blocks on LISTEN again.
+
+The fix is the one you suggested, in `PostgreSqlConnection::waitForNotify()`: after the first notification it reads the queued ones with timeout 0, then returns true. Tests: `PostgreSqlConnectionTest::testWaitForNotifyDrainsTheNotificationsThatQueuedUp` and `PostgreSqlNotifyOnIdleListenerTest::testABacklogOfNotificationsCostsASinglePoll`, both fail on the previous head. Description updated.
+
+On #63402: correct, it was merged while 8.1 was the feature branch, so it says nothing about a patch release, and I removed it from the description. The two methods are the smallest hook I found for a listener to tell the worker that it has already waited. The maintainers decide whether that is fine on 8.1; I will retarget to 8.3 if they prefer.

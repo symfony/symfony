@@ -263,6 +263,33 @@ class MarkdownTest extends TestCase
         yield 'indentation and empty lines' => ["```\na\n\n    b\n```", 20, ['  a', '', '      b']];
     }
 
+    #[DataProvider('multiLineTokenProvider')]
+    public function testHighlightedTokenKeepsItsColorOnItsNextLines(string $code, int $nextRow, string $nextRowChar)
+    {
+        $lines = (new MarkdownWidget("```php\n".$code."\n```"))->render(new RenderContext(40, 24));
+
+        $styles = [];
+        foreach ([1 => '/', $nextRow => $nextRowChar] as $row => $char) {
+            $screen = new ScreenBuffer(40, 1);
+            $screen->write($lines[$row]);
+            $cells = $screen->getCells()[0];
+            $styles[] = $cells[array_search($char, array_column($cells, 'char'), true)]['style'];
+        }
+
+        $this->assertNotSame('', $styles[0]);
+        $this->assertSame($styles[0], $styles[1]);
+    }
+
+    public static function multiLineTokenProvider(): iterable
+    {
+        yield 'docblock' => ["/**\n * Docblock line two\n */", 2, 'D'];
+        yield 'block comment' => ["/* one\n   two */", 2, 't'];
+
+        $docblock = "/**\n * Summary\n *\n * @param int \$x the x value\n * more text\n */";
+        yield 'docblock after a tag' => [$docblock, 4, 'v'];
+        yield 'docblock on the line after a tag' => [$docblock, 5, 'm'];
+    }
+
     public function testRenderTaskListCheckboxes()
     {
         $md = $this->createMarkdown("- [x] done\n- [ ] todo that wraps onto a second line\n1. [x] first");

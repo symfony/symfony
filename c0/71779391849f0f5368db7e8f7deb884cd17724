@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T12:17:41Z
+
+(rebase needed)
+
+---------------------------------------------------------------------------
+
+by andreybolonin at 2026-12-14T12:23:25Z
+
+@nicolas-grekas I replaced the per-query shortcuts with a shared path through the token evaluator and rebased the four commits on 4adfb2f4b. #69329 already caches relative queries during evaluation, so the second commit now only shares that cache with validation. Its separate timing impact is small.
+
+With decoding included, the revised PR takes 22.4% less time on 10,000 products and 21.4% less on the orders workload against the new base. I updated the cumulative results in the description. All 2,033 tests passed, and the outputs, exceptions and remaining node budgets matched 8.3 across 28,380 generated cases.

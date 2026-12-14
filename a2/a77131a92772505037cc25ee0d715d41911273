@@ -1,0 +1,45 @@
+---------------------------------------------------------------------------
+
+by skybleak333 at 2026-12-12T17:03:06Z
+
+Thanks for testing this so thoroughly. I added `testNestedObjectIsNotReusedForAPropertyOfAnotherClass()`, which fails when either of the two checks is removed (the one in `doMap()` with the eager branch forced).
+
+About the unread ghosts: the ghost has to be in the map when the second property is read, so I do not see a way to avoid the cycle. The garbage collector frees it, as your numbers show.
+
+The `$value === $source` case is a separate bug, so feel free to send it.
+
+---------------------------------------------------------------------------
+
+by kian0417 at 2026-12-12T17:33:15Z
+
+I re-tested at 073d9d8 on top of 7.4 (8bce7cc), PHP 8.4.28. `ObjectMapper.php` is the same file as at a713256, so only the test changed. The component passes: 128 tests (123 on 7.4).
+
+The new test does what you say. I ran it alone in each state:
+
+| state | `testNestedObjectIsNotReusedForAPropertyOfAnotherClass` |
+| --- | --- |
+| this PR | passes |
+| this PR, eager branch forced | passes |
+| without the check in `getSourceValue()` | `TypeError` |
+| without the check in `doMap()` | passes |
+| without the check in `doMap()`, eager branch forced | `TypeError` |
+| 7.4 | passes |
+| 7.4, eager branch forced | `TypeError` |
+
+I only have PHP 8.4 here, so "eager branch forced" means I edited the `PHP_VERSION_ID < 80400` condition. The real runs of that branch are the 8.2 and 8.3 jobs. The other reverts give the same results as in my first comment.
+
+Merge up: `ObjectMapper.php` is as before (clean on 8.1, the one conflict in `doMap()` on 8.2 and 8.3). The new `use` line for `InnerSource` now conflicts with the imports that 8.1 added at the same place. Keeping both sides resolves it. With that, the component passes on 8.1 (212 tests) and `ObjectMapperTest` passes on 8.2 (255) and 8.3 (272), the five new tests included.
+
+Since `ObjectMapper.php` did not change, I did not repeat the random graphs and the memory runs.
+
+About the ghosts: agreed. I have no better idea, and the collector frees them.
+
+I will send the `$value === $source` check as a separate PR. That line merges with this branch without conflict, in both orders.
+
+Status: Reviewed
+
+---------------------------------------------------------------------------
+
+by kian0417 at 2026-12-12T17:39:17Z
+
+One correction to my last comment. The `$value === $source` check only works on top of this PR. On 7.4 alone, the next branch finds the source in the object map and returns the same object, so the `TypeError` stays. With this branch, the property gets an object of the other target class, on the lazy path and on the forced eager path. So I will send it after this PR is merged.

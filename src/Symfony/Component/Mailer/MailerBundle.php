@@ -92,7 +92,7 @@ class MailerBundle extends AbstractBundle
                                 ->ifArray()
                                 ->then(static fn ($v) => array_values(array_filter($v)))
                             ->end()
-                            ->prototype('scalar')->end()
+                            ->variablePrototype()->end()
                         ->end()
                         ->arrayNode('allowed_recipients', 'allowed_recipient')
                             ->info('A list of regular expressions that allow recipients when "recipients" option is defined.')

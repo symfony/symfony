@@ -78,6 +78,11 @@ final class StdinBuffer
         $this->buffer .= $data;
 
         while ('' !== $this->buffer) {
+            // Drop a CSI sequence that has parameters, other than a key of rxvt, when a byte that cannot be part of it comes next: its end got lost, and this byte starts another input
+            if (!$this->inPaste && preg_match('/^\x1b\[(?!\d++\$)[0-?][ -?]*+(?=[^ -~])/', $this->buffer, $m)) {
+                $this->buffer = substr($this->buffer, \strlen($m[0]));
+            }
+
             // Check for bracketed paste start. While a paste is running the
             // marker is content, not a new paste: the end marker is the only
             // thing that closes it.
@@ -218,10 +223,16 @@ final class StdinBuffer
      *
      * A legacy terminal sends Alt+key as ESC followed by the key, so Alt+], Alt+Shift+P and Alt+_ look like the start of an OSC, DCS or APC sequence that never gets its terminator.
      * The ESC and the byte after it are emitted as the bytes of that Alt key, and the bytes behind them are processed as input again.
+     *
+     * A CSI sequence that has parameters is no Alt key: it was split on its way, and is kept for the rest of it, until dropPending().
      */
     public function flushPending(): void
     {
         if ($this->inPaste || null === $this->onData || !str_starts_with($this->buffer, "\x1b")) {
+            return;
+        }
+
+        if (preg_match('/^\x1b\[[0-?]/', $this->buffer)) {
             return;
         }
 
@@ -231,6 +242,16 @@ final class StdinBuffer
 
         $this->process('');
         $this->flushPending();
+    }
+
+    /**
+     * Drop an escape sequence that flushPending() kept, once the rest of it is not coming anymore.
+     */
+    public function dropPending(): void
+    {
+        if (!$this->inPaste && str_starts_with($this->buffer, "\x1b")) {
+            $this->buffer = '';
+        }
     }
 
     /**
@@ -344,8 +365,8 @@ final class StdinBuffer
         for ($i = 2; $i < $len; ++$i) {
             $char = $this->buffer[$i];
 
-            // CSI terminators: @ through ~
-            if ($char >= '@' && $char <= '~') {
+            // CSI terminators: @ through ~, and the "$" that rxvt sends after a number for Shift with a key like Delete
+            if (($char >= '@' && $char <= '~') || ('$' === $char && 2 < $i && strspn($this->buffer, '0123456789', 2) === $i - 2)) {
                 $sequence = substr($this->buffer, 0, $i + 1);
                 $this->buffer = substr($this->buffer, $i + 1);
 

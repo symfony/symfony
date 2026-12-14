@@ -16,6 +16,8 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\Exception\InvalidArgumentException;
+use Symfony\Component\Messenger\Exception\MessageDecodingFailedException;
+use Symfony\Component\Messenger\Failure\FailedMessageRepository;
 use Symfony\Component\Messenger\Handler\HandlerDescriptor;
 use Symfony\Component\Messenger\Handler\HandlersLocator;
 use Symfony\Component\Messenger\MessageBus;
@@ -195,6 +197,14 @@ class MessageBusTest extends TestCase
     {
         $bus = new MessageBus([], [DummyMessageInterface::class]);
         $envelope = new Envelope(new \stdClass(), [new ReceivedStamp('transport')]);
+
+        $this->assertSame($envelope->getMessage(), $bus->dispatch($envelope)->getMessage());
+    }
+
+    public function testItDispatchesRedispatchedDecodingFailuresOfAnyType()
+    {
+        $bus = new MessageBus([], [DummyMessageInterface::class]);
+        $envelope = FailedMessageRepository::prepareForRedispatch(MessageDecodingFailedException::wrap(['body' => 'body', 'headers' => []], 'Could not decode.'));
 
         $this->assertSame($envelope->getMessage(), $bus->dispatch($envelope)->getMessage());
     }

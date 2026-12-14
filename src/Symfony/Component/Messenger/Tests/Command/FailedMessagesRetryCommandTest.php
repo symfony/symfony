@@ -45,6 +45,7 @@ use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Stamp\TrustStamp;
 use Symfony\Component\Messenger\Tests\Fixtures\DummyMessage;
+use Symfony\Component\Messenger\Tests\Fixtures\DummyMessageInterface;
 use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 use Symfony\Component\Messenger\Transport\Receiver\ListableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
@@ -444,6 +445,34 @@ class FailedMessagesRetryCommandTest extends TestCase
         $this->assertCount(1, $sent = $async->getSent());
         $this->assertEquals(new DummyMessage('a'), $sent[0]->getMessage());
         $this->assertSame([], $sent[0]->all(SentToFailureTransportStamp::class));
+    }
+
+    public function testRedispatchDecodesADecodingFailureOnARestrictedBus()
+    {
+        $serializer = new PhpSerializer();
+        $envelope = MessageDecodingFailedException::wrap($serializer->encode(new Envelope(new DummyMessage('a'))), 'Could not decode.')
+            ->with(new SentToFailureTransportStamp('async'), new TransportMessageIdStamp('failed-id'));
+
+        $receiver = $this->createMock(ListableReceiverInterface::class);
+        $receiver->method('find')->willReturn($envelope);
+        $receiver->expects($this->once())->method('ack');
+        $receiver->expects($this->never())->method('reject');
+
+        $async = new InMemoryTransport();
+        $bus = new MessageBus([
+            new DecodeFailedMessageMiddleware(new ServiceLocator(['async' => static fn () => $serializer]), ['failure_receiver']),
+            new FailedMessageProcessingMiddleware(['failure_receiver']),
+            new SendMessageMiddleware(new SendersLocator([DummyMessage::class => ['async']], new ServiceLocator(['async' => static fn () => $async]))),
+        ], [DummyMessageInterface::class]);
+
+        $command = new FailedMessagesRetryCommand('failure_receiver', new ServiceLocator(['failure_receiver' => static fn () => $receiver]), $bus, new EventDispatcher());
+
+        $tester = new CommandTester($command);
+        $tester->execute(['id' => ['failed-id'], '--force' => true, '--redispatch' => true]);
+
+        $this->assertStringContainsString('[OK]', $tester->getDisplay());
+        $this->assertCount(1, $sent = $async->getSent());
+        $this->assertEquals(new DummyMessage('a'), $sent[0]->getMessage());
     }
 
     #[TestWith([null])]

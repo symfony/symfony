@@ -1,0 +1,29 @@
+{
+    "id": "bat_01JDK8Z7Q4M9A1B2C3D4E5F6G5",
+    "version": "2026-11-01",
+    "account": "ACME",
+    "sent_at": "2026-12-02T07:52:31Z",
+    "events": [
+        {
+            "id": "evt_01JDK8Z7Q4M9A1B2C3D4E5F6GC",
+            "type": "message.complained",
+            "timestamp": "2026-12-02T07:52:30Z",
+            "data": {
+                "message": {
+                    "message_id": "<956486994.5289.1795539476308@app.example.com>",
+                    "headers": {
+                        "X-Order-Id": "4822",
+                        "x-tag": "order",
+                        "x-metadata": "{\"customer\":\"c-1043\"}"
+                    }
+                },
+                "complaint": {
+                    "source": "JMRP",
+                    "feedback_type": "abuse",
+                    "reported_at": "2026-12-02T07:52:30Z",
+                    "recipient_domain": "example.net"
+                }
+            }
+        }
+    ]
+}

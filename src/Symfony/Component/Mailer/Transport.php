@@ -38,6 +38,7 @@ use Symfony\Component\Mailer\Bridge\Resend\Transport\ResendTransportFactory;
 use Symfony\Component\Mailer\Bridge\Scaleway\Transport\ScalewayTransportFactory;
 use Symfony\Component\Mailer\Bridge\Sendgrid\Transport\SendgridTransportFactory;
 use Symfony\Component\Mailer\Bridge\Sweego\Transport\SweegoTransportFactory;
+use Symfony\Component\Mailer\Bridge\Teneo\Transport\TeneoTransportFactory;
 use Symfony\Component\Mailer\Bridge\TurboSmtp\Transport\TurboSmtpTransportFactory;
 use Symfony\Component\Mailer\Bridge\ZohoCpaas\Transport\ZohoCpaasTransportFactory;
 use Symfony\Component\Mailer\Exception\InvalidArgumentException;
@@ -86,6 +87,7 @@ final class Transport
         SendgridTransportFactory::class,
         SesTransportFactory::class,
         SweegoTransportFactory::class,
+        TeneoTransportFactory::class,
         TurboSmtpTransportFactory::class,
         ZohoCpaasTransportFactory::class,
     ];

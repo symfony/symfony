@@ -1,0 +1,153 @@
+{
+    "id": "bat_01JDK8Z7Q4M9A1B2C3D4E5F6G7",
+    "version": "2026-11-01",
+    "account": "ACME",
+    "sent_at": "2026-12-02T07:52:31Z",
+    "events": [
+        {
+            "id": "evt_01JDK8Z7Q4M9A1B2C3D4E5F6G8",
+            "type": "message.delivered",
+            "timestamp": "2026-12-02T07:52:26Z",
+            "data": {
+                "message": {
+                    "message_id": "<956486994.5286.1795539476304@app.example.com>",
+                    "from": "billing@example.com",
+                    "to": "anna@example.net",
+                    "relay_account": "orders",
+                    "mail_class": "orders",
+                    "queued_at": "2026-12-02T07:52:20Z",
+                    "headers": {
+                        "X-Order-Id": "4821",
+                        "X-Tag": "order,shipping",
+                        "X-Metadata": "{\"customer\":\"c-1042\",\"order\":4821}"
+                    }
+                },
+                "delivery": {
+                    "sending_ip": "203.0.113.24",
+                    "smtp_response": "198.51.100.26 accepted message./Remote host said: 250 2.0.0 OK queued as 1A2B3C/",
+                    "smtp_code": 250,
+                    "enhanced_code": "2.0.0"
+                }
+            }
+        },
+        {
+            "id": "evt_01JDK8Z7Q4M9A1B2C3D4E5F6G9",
+            "type": "message.bounced",
+            "timestamp": "2026-12-02T07:52:27Z",
+            "data": {
+                "message": {
+                    "message_id": "<956486994.5286.1795539476305@app.example.com>",
+                    "from": "billing@example.com",
+                    "to": "bob@example.net",
+                    "relay_account": "orders",
+                    "mail_class": "orders",
+                    "queued_at": "2026-12-02T07:52:20Z",
+                    "headers": {}
+                },
+                "delivery": {
+                    "sending_ip": "203.0.113.24",
+                    "smtp_response": "550 5.1.1 <bob@example.net>: Recipient address rejected: User unknown",
+                    "smtp_code": 550,
+                    "enhanced_code": "5.1.1"
+                },
+                "bounce": {
+                    "category": "bad-mailbox",
+                    "permanent": true,
+                    "suppress": true
+                }
+            }
+        },
+        {
+            "id": "evt_01JDK8Z7Q4M9A1B2C3D4E5F6GA",
+            "type": "message.expired",
+            "timestamp": "2026-12-02T07:52:28Z",
+            "data": {
+                "message": {
+                    "message_id": "<956486994.5287.1795539476306@app.example.com>",
+                    "from": "billing@example.com",
+                    "to": "carol@example.net",
+                    "relay_account": "orders",
+                    "mail_class": "orders",
+                    "queued_at": "2026-11-30T07:52:20Z",
+                    "headers": {}
+                },
+                "delivery": {
+                    "sending_ip": "203.0.113.24",
+                    "smtp_response": "451 4.7.1 Try again later",
+                    "smtp_code": 451,
+                    "enhanced_code": "4.7.1"
+                },
+                "bounce": {
+                    "category": "other",
+                    "permanent": false,
+                    "suppress": false
+                }
+            }
+        },
+        {
+            "id": "evt_01JDK8Z7Q4M9A1B2C3D4E5F6GB",
+            "type": "message.dropped",
+            "timestamp": "2026-12-02T07:52:29Z",
+            "data": {
+                "message": {
+                    "message_id": "<956486994.5288.1795539476307@app.example.com>",
+                    "from": "billing@example.com",
+                    "to": "dave@example.net",
+                    "relay_account": "orders",
+                    "mail_class": "orders",
+                    "queued_at": "2026-12-02T07:52:20Z",
+                    "headers": {}
+                },
+                "drop": {
+                    "reason": "recipient_blocked",
+                    "detail": "Recipient blocked by the ACME list (#5.7.1)"
+                }
+            }
+        },
+        {
+            "id": "evt_01JDK8Z7Q4M9A1B2C3D4E5F6GC",
+            "type": "message.complained",
+            "timestamp": "2026-12-02T07:52:30Z",
+            "data": {
+                "message": {
+                    "message_id": "<956486994.5289.1795539476308@app.example.com>",
+                    "headers": {
+                        "X-Order-Id": "4822",
+                        "x-tag": "order",
+                        "x-metadata": "{\"customer\":\"c-1043\"}"
+                    }
+                },
+                "complaint": {
+                    "source": "JMRP",
+                    "feedback_type": "abuse",
+                    "reported_at": "2026-12-02T07:52:30Z",
+                    "recipient_domain": "example.net"
+                }
+            }
+        },
+        {
+            "id": "evt_01JDK8Z7Q4M9A1B2C3D4E5F6GD",
+            "type": "webhook.test",
+            "timestamp": "2026-12-02T07:52:22Z",
+            "data": {
+                "endpoint_id": "we_01JDK8Z7Q4M9A1B2C3D4E5F6GE"
+            }
+        },
+        {
+            "id": "evt_01JDK8Z7Q4M9A1B2C3D4E5F6GF",
+            "type": "message.deferred",
+            "timestamp": "2026-12-02T07:52:31Z",
+            "data": {
+                "message": {
+                    "message_id": "<956486994.5290.1795539476309@app.example.com>",
+                    "from": "billing@example.com",
+                    "to": "erin@example.net",
+                    "relay_account": "orders",
+                    "mail_class": "orders",
+                    "queued_at": "2026-12-02T07:52:20Z",
+                    "headers": {}
+                }
+            }
+        }
+    ]
+}

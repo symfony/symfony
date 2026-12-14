@@ -397,6 +397,7 @@ class MailerBundle extends AbstractBundle
             Bridge\Sendgrid\Transport\SendgridTransportFactory::class => ['symfony/sendgrid-mailer', 'mailer.transport_factory.sendgrid'],
             Bridge\Amazon\Transport\SesTransportFactory::class => ['symfony/amazon-mailer', 'mailer.transport_factory.amazon'],
             Bridge\Sweego\Transport\SweegoTransportFactory::class => ['symfony/sweego-mailer', 'mailer.transport_factory.sweego'],
+            Bridge\Teneo\Transport\TeneoTransportFactory::class => ['symfony/teneo-mailer', 'mailer.transport_factory.teneo'],
             Bridge\TurboSmtp\Transport\TurboSmtpTransportFactory::class => ['symfony/turbo-smtp-mailer', 'mailer.transport_factory.turbosmtp'],
             Bridge\ZohoCpaas\Transport\ZohoCpaasTransportFactory::class => ['symfony/zoho-cpaas-mailer', 'mailer.transport_factory.zohocpaas'],
         ];
@@ -531,6 +532,7 @@ class MailerBundle extends AbstractBundle
                 Bridge\Scaleway\Webhook\ScalewayRequestParser::class => ['symfony/scaleway-mailer', 'mailer.webhook.request_parser.scaleway'],
                 Bridge\Sendgrid\Webhook\SendgridRequestParser::class => ['symfony/sendgrid-mailer', 'mailer.webhook.request_parser.sendgrid'],
                 Bridge\Sweego\Webhook\SweegoRequestParser::class => ['symfony/sweego-mailer', 'mailer.webhook.request_parser.sweego'],
+                Bridge\Teneo\Webhook\TeneoRequestParser::class => ['symfony/teneo-mailer', 'mailer.webhook.request_parser.teneo'],
                 Bridge\TurboSmtp\Webhook\TurboSmtpRequestParser::class => ['symfony/turbo-smtp-mailer', 'mailer.webhook.request_parser.turbosmtp'],
             ];
 

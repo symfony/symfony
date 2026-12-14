@@ -66,7 +66,7 @@ class Translator implements TranslatorInterface, TranslatorBagInterface, LocaleA
     private array $globalParameters = [];
 
     /**
-     * @var array<string, string|int|float>
+     * @var array<string, array<string, string|int|float>>
      */
     private array $globalTranslatedParameters = [];
 
@@ -202,12 +202,39 @@ class Translator implements TranslatorInterface, TranslatorBagInterface, LocaleA
         }
 
         if (null === $globalParameters = &$this->globalTranslatedParameters[$locale]) {
-            $globalParameters = $this->globalParameters;
-            foreach ($globalParameters as $key => $value) {
+            $globalParameters = $translatables = $changed = [];
+            foreach ($this->globalParameters as $key => $value) {
                 if ($value instanceof TranslatableInterface) {
-                    $globalParameters[$key] = $value->trans($this, $locale);
+                    $translatables[$key] = $value;
+                } else {
+                    $globalParameters[$key] = $value;
                 }
             }
+
+            try {
+                // Nested translations see the values of the previous pass, so the registration order does not matter
+                for ($i = 0; $translatables && $i <= \count($translatables); ++$i) {
+                    $translated = $globalParameters;
+                    $changed = [];
+                    foreach ($translatables as $key => $value) {
+                        if (($globalParameters[$key] ?? null) !== $translated[$key] = $value->trans($this, $locale)) {
+                            $changed[$key] = $key;
+                        }
+                    }
+                    $globalParameters = $translated;
+
+                    if (!$changed) {
+                        break;
+                    }
+                }
+            } catch (\Throwable $e) {
+                unset($this->globalTranslatedParameters[$locale]);
+
+                throw $e;
+            }
+
+            // Values that still change after one pass per global come from circular references
+            $globalParameters = $changed + $globalParameters;
         }
 
         if ($globalParameters) {

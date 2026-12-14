@@ -147,7 +147,7 @@ class DoctrineDbalMysqlStoreTest extends AbstractStoreTestCase
         $storeA = $this->getStore();
         $storeB = $this->getStore();
 
-        $key = new Key('foo');
+        $key = new Key(__METHOD__);
         $storeA->save($key);
 
         $this->assertFalse($storeB->exists($key));
@@ -164,7 +164,7 @@ class DoctrineDbalMysqlStoreTest extends AbstractStoreTestCase
     {
         $store = $this->getStore();
 
-        $key = new Key('foo');
+        $key = new Key(__METHOD__);
         $store->save($key);
 
         $this->assertTrue($store->exists($key));
@@ -175,8 +175,8 @@ class DoctrineDbalMysqlStoreTest extends AbstractStoreTestCase
     {
         $store = $this->getStore();
 
-        $keyA = new Key('foo');
-        $keyB = new Key('foo');
+        $keyA = new Key(__METHOD__);
+        $keyB = new Key(__METHOD__);
 
         $store->save($keyA); // OK
         try {
@@ -196,7 +196,7 @@ class DoctrineDbalMysqlStoreTest extends AbstractStoreTestCase
 
         $storeA = new DoctrineDbalMysqlStore($conn);
         $storeB = new DoctrineDbalMysqlStore($conn);
-        $key = new Key('foo');
+        $key = new Key(__METHOD__);
 
         $storeA->save($key);
         $this->assertTrue($storeA->exists($key));
@@ -212,7 +212,7 @@ class DoctrineDbalMysqlStoreTest extends AbstractStoreTestCase
         $this->expectNotToPerformAssertions();
 
         $store = new DoctrineDbalMysqlStore(self::getMysqlDsn('mysql+advisory'));
-        $store->save(new Key('foo'));
+        $store->save(new Key(__METHOD__));
     }
 
     public function testStringifiedFetches()
@@ -220,7 +220,7 @@ class DoctrineDbalMysqlStoreTest extends AbstractStoreTestCase
         $conn = $this->createMysqlConnection([\PDO::ATTR_STRINGIFY_FETCHES => true]);
         $store = new DoctrineDbalMysqlStore($conn);
 
-        $key = new Key('foo');
+        $key = new Key(__METHOD__);
         $store->save($key);
         $this->assertTrue($store->exists($key));
         $store->delete($key);
@@ -232,7 +232,7 @@ class DoctrineDbalMysqlStoreTest extends AbstractStoreTestCase
         $conn = $this->createMysqlConnection([\PDO::ATTR_EMULATE_PREPARES => false]);
         $store = new DoctrineDbalMysqlStore($conn);
 
-        $key = new Key('foo');
+        $key = new Key(__METHOD__);
         $store->save($key);
         $this->assertTrue($store->exists($key));
         $store->delete($key);
@@ -244,7 +244,7 @@ class DoctrineDbalMysqlStoreTest extends AbstractStoreTestCase
         $conn = $this->createMysqlConnection();
         $store = new DoctrineDbalMysqlStore($conn);
 
-        $key = new Key('foo');
+        $key = new Key(__METHOD__);
         $store->save($key);
 
         $conn->executeStatement(\sprintf("DO RELEASE_LOCK('%s')", hash('sha256', (string) $key)));
@@ -258,13 +258,13 @@ class DoctrineDbalMysqlStoreTest extends AbstractStoreTestCase
         $conn = $this->createMysqlConnection();
         $store = new DoctrineDbalMysqlStore($conn);
 
-        $key = new Key('foo');
+        $key = new Key(__METHOD__);
         $store->save($key);
 
         $conn->executeStatement(\sprintf("DO RELEASE_LOCK('%s')", hash('sha256', (string) $key)));
         $store->delete($key);
 
-        $newKey = new Key('foo');
+        $newKey = new Key(__METHOD__);
         $store->save($newKey);
 
         $this->assertTrue($store->exists($newKey));
@@ -274,8 +274,10 @@ class DoctrineDbalMysqlStoreTest extends AbstractStoreTestCase
     {
         $store = $this->getStore();
 
-        $keyLower = new Key('foo');
-        $keyUpper = new Key('FOO');
+        // short enough to be a valid MySQL lock name (64 chars) as is
+        $resource = 'DoctrineDbalMysqlStoreTest::'.__FUNCTION__;
+        $keyLower = new Key(strtolower($resource));
+        $keyUpper = new Key(strtoupper($resource));
 
         $store->save($keyLower);
 
@@ -288,7 +290,7 @@ class DoctrineDbalMysqlStoreTest extends AbstractStoreTestCase
 
         $storeB = $this->getStore();
         try {
-            $storeB->save(new Key('foo'));
+            $storeB->save(new Key(strtolower($resource)));
             $this->fail('The lock held by $keyLower was released by another key');
         } catch (LockConflictedException) {
             $this->addToAssertionCount(1);

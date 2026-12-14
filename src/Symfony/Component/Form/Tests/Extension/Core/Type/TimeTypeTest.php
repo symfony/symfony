@@ -386,6 +386,48 @@ class TimeTypeTest extends BaseTypeTestCase
         $this->assertSame('17:09:10', $form->getViewData());
     }
 
+    #[DataProvider('provideTimesAcrossMidnight')]
+    public function testSubmitAcrossMidnight(string $widget, string $time, string $viewTimezone)
+    {
+        $date = new \DateTimeImmutable($time, new \DateTimeZone('UTC'));
+        $form = $this->factory->create(static::TESTED_TYPE, $date, [
+            'input' => 'datetime_immutable',
+            'model_timezone' => 'UTC',
+            'view_timezone' => $viewTimezone,
+            'reference_date' => $date,
+            'widget' => $widget,
+        ]);
+
+        $form->submit($form->getViewData());
+
+        $this->assertEquals($date, $form->getData());
+    }
+
+    public static function provideTimesAcrossMidnight(): iterable
+    {
+        foreach (['single_text', 'choice', 'text'] as $widget) {
+            yield [$widget, '2026-03-29 23:30', 'Europe/Warsaw'];
+            yield [$widget, '2026-10-04 15:30', 'Australia/Sydney'];
+            yield [$widget, '2026-07-14 01:30', 'America/New_York'];
+        }
+    }
+
+    public function testTimeWithMidnightReferenceKeepsTheDayOfTheDisplayedValue()
+    {
+        $date = new \DateTimeImmutable('2026-07-14 16:00', new \DateTimeZone('UTC'));
+        $form = $this->factory->create(static::TESTED_TYPE, $date, [
+            'input' => 'datetime_immutable',
+            'model_timezone' => 'UTC',
+            'view_timezone' => 'America/New_York',
+            'reference_date' => $date->setTime(0, 0),
+            'widget' => 'single_text',
+        ]);
+
+        $form->submit('12:15');
+
+        $this->assertEquals($date->modify('+15 minutes'), $form->getData());
+    }
+
     public function testSubmitDifferentTimezones()
     {
         $form = $this->factory->create(static::TESTED_TYPE, null, [

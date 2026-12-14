@@ -103,7 +103,8 @@ class TimeType extends AbstractType
                     $data = $event->getData();
 
                     if (preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $data)) {
-                        $event->setData($options['reference_date']->format('Y-m-d ').$data);
+                        $date = self::getShiftedViewDate($event->getForm(), $options) ?? $options['reference_date'];
+                        $event->setData($date->format('Y-m-d ').$data);
                     }
                 });
             }
@@ -210,7 +211,25 @@ class TimeType extends AbstractType
                 $builder->add('second', self::WIDGETS[$options['widget']], $secondOptions);
             }
 
-            $builder->addViewTransformer(new DateTimeToArrayTransformer($options['model_timezone'], $options['view_timezone'], $parts, 'text' === $options['widget'], $options['reference_date']));
+            $transformer = new DateTimeToArrayTransformer($options['model_timezone'], $options['view_timezone'], $parts, 'text' === $options['widget'], $options['reference_date']);
+            $builder->addViewTransformer($transformer);
+
+            if (null !== $options['reference_date'] && $options['model_timezone'] !== $options['view_timezone']) {
+                $builder->addEventListener(FormEvents::SUBMIT, static function (FormEvent $event) use ($options, $parts, $transformer) {
+                    $form = $event->getForm();
+                    if (null === $event->getData() || null === $date = self::getShiftedViewDate($form, $options)) {
+                        return;
+                    }
+
+                    // Use the original fields as a DST gap on the model day may have shifted the parsed time.
+                    $values = ['year' => $date->format('Y'), 'month' => $date->format('m'), 'day' => $date->format('d')];
+                    foreach ($parts as $part) {
+                        $values[$part] = $form->get($part)->getViewData();
+                    }
+
+                    $event->setData($transformer->reverseTransform($values));
+                });
+            }
         }
 
         if ('date_point' === $options['input']) {
@@ -402,6 +421,23 @@ class TimeType extends AbstractType
         $resolver->setAllowedTypes('model_timezone', ['null', 'string']);
         $resolver->setAllowedTypes('view_timezone', ['null', 'string']);
         $resolver->setAllowedTypes('reference_date', ['null', \DateTimeInterface::class]);
+    }
+
+    private static function getShiftedViewDate(FormInterface $form, array $options): ?\DateTimeImmutable
+    {
+        $date = $form->getNormData();
+        if (!$date instanceof \DateTimeInterface || $options['model_timezone'] === $options['view_timezone']) {
+            return null;
+        }
+
+        $modelDay = $date->format('Y-m-d');
+        if ($modelDay !== $options['reference_date']->format('Y-m-d')) {
+            return null;
+        }
+
+        $viewDate = \DateTimeImmutable::createFromInterface($date)->setTimezone(new \DateTimeZone($options['view_timezone'] ?: date_default_timezone_get()));
+
+        return $modelDay === $viewDate->format('Y-m-d') ? null : $viewDate;
     }
 
     public function getBlockPrefix(): string

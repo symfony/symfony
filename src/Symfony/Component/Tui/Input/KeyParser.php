@@ -462,6 +462,9 @@ final class KeyParser
                 if (($code >= 48 && $code <= 57) || ($code >= 97 && $code <= 122) || \in_array($data[1], self::SYMBOL_KEYS, true)) {
                     return $press('alt+'.$data[1]);
                 }
+                if ($code >= 65 && $code <= 90) {
+                    return $press('shift+alt+'.strtolower($data[1]));
+                }
             }
         }
 
@@ -971,6 +974,10 @@ final class KeyParser
                 if ("\x1b".$key === $data) {
                     return true;
                 }
+            }
+
+            if ($alt && $shift && !$ctrl && !$this->kittyProtocolActive && $key >= 'a' && $key <= 'z' && "\x1b".strtoupper($key) === $data) {
+                return true;
             }
 
             if ($ctrl && !$shift && !$alt) {

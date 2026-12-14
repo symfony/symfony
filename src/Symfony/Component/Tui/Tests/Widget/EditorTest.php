@@ -208,6 +208,22 @@ class EditorTest extends TestCase
         $tui->stop();
     }
 
+    public function testTypeKeysInTheXtermFormat()
+    {
+        [$editor, $tui] = $this->createEditorWithTui();
+        $tui->start();
+        $tui->setFocus($editor);
+
+        // Shift+E, Shift+Enter, Shift+A, Shift+B, then Shift+Backspace
+        foreach (["\x1b[27;2;69~", "\x1b[27;2;13~", "\x1b[27;2;65~", "\x1b[27;2;66~", "\x1b[27;2;127~"] as $data) {
+            $tui->handleInput($data);
+        }
+
+        $this->assertSame("E\nA", $editor->getText());
+
+        $tui->stop();
+    }
+
     #[DataProvider('ctrlJProvider')]
     public function testCtrlJInsertsANewLine(bool $kitty, string $ctrlJ)
     {

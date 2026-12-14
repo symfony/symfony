@@ -27,6 +27,9 @@ final class KeyParser
     private const MOD_CTRL = 4;
     private const LOCK_MASK = 192; // Caps Lock + Num Lock
 
+    // xterm's modifyOtherKeys format: CSI 27 ; modifiers ; codepoint ~
+    private const MODIFY_OTHER_KEYS_PATTERN = '/^\x1b\[27;(\d+);(\d+)~$/';
+
     private const EVENT_PRESS = 1;
     private const EVENT_REPEAT = 2;
     private const EVENT_RELEASE = 3;
@@ -304,15 +307,18 @@ final class KeyParser
     }
 
     /**
-     * Return the text a Kitty protocol key event types, if any.
+     * Return the text typed by a key event in the Kitty protocol or in xterm's modifyOtherKeys format, if any.
      *
-     * Some terminals report keys that type text as escape sequences, like the digits and operators of the keypad.
+     * Some terminals report keys that type text as escape sequences, like the digits and operators of the keypad or shifted letters.
      *
      * @internal
      */
     public function decodePrintable(string $data): ?string
     {
-        if (!preg_match('/^\x1b\[(\d+)(?::(\d*))?(?::(\d+))?(?:;(\d+))?(?::(\d+))?u$/', $data, $match)) {
+        if (preg_match(self::MODIFY_OTHER_KEYS_PATTERN, $data, $match)) {
+            // Same fields as in the Kitty format, without a shifted key as the code point is already the shifted one
+            $match = [1 => $match[2], 4 => $match[1]];
+        } elseif (!preg_match('/^\x1b\[(\d+)(?::(\d*))?(?::(\d+))?(?:;(\d+))?(?::(\d+))?u$/', $data, $match)) {
             return null;
         }
 
@@ -471,6 +477,16 @@ final class KeyParser
      */
     private function parseKittySequence(string $data): ?array
     {
+        if (preg_match(self::MODIFY_OTHER_KEYS_PATTERN, $data, $match)) {
+            $modifier = (int) $match[1] - 1;
+
+            return [
+                'codepoint' => $this->unshiftLetter((int) $match[2], $modifier),
+                'modifier' => $modifier,
+                'event_type' => self::EVENT_PRESS,
+            ];
+        }
+
         // Format: ESC [ codepoint[:shifted_key[:base_layout_key]] [;modifiers[:event_type]] u
         // We parse the full syntax but only use the codepoint (logical key)
         // for key resolution. The base_layout_key (US QWERTY physical position)
@@ -482,7 +498,7 @@ final class KeyParser
             $eventType = $this->parseEventType($match[5] ?? null);
 
             return [
-                'codepoint' => $codepoint,
+                'codepoint' => $this->unshiftLetter($codepoint, $modifierValue - 1),
                 'modifier' => $modifierValue - 1,
                 'event_type' => $eventType,
             ];
@@ -556,6 +572,14 @@ final class KeyParser
             'modifier' => $modifierValue - 1,
             'event_type' => $eventType,
         ];
+    }
+
+    /**
+     * Key ids name letters in lowercase, while xterm reports the uppercase letter that Shift types.
+     */
+    private function unshiftLetter(int $codepoint, int $modifier): int
+    {
+        return ($modifier & self::MOD_SHIFT) && $codepoint >= 65 && $codepoint <= 90 ? $codepoint + 32 : $codepoint;
     }
 
     private function parseEventType(?string $eventTypeStr): int
@@ -698,9 +722,6 @@ final class KeyParser
                     ) {
                         return true;
                     }
-                    if ($this->matchesModifyOtherKeys($data, self::CODEPOINTS['enter'], self::MOD_SHIFT)) {
-                        return true;
-                    }
                     if ($this->kittyProtocolActive) {
                         return "\x1b\r" === $data || "\n" === $data;
                     }
@@ -714,9 +735,6 @@ final class KeyParser
                     ) {
                         return true;
                     }
-                    if ($this->matchesModifyOtherKeys($data, self::CODEPOINTS['enter'], self::MOD_ALT)) {
-                        return true;
-                    }
                     if (!$this->kittyProtocolActive) {
                         return "\x1b\r" === $data;
                     }
@@ -728,13 +746,11 @@ final class KeyParser
                         || (!$this->kittyProtocolActive && "\n" === $data)
                         || "\x1bOM" === $data
                         || $this->matchesKittySequence($data, self::CODEPOINTS['enter'], 0)
-                        || $this->matchesKittySequence($data, self::CODEPOINTS['kp_enter'], 0)
-                        || $this->matchesModifyOtherKeys($data, self::CODEPOINTS['enter'], 0);
+                        || $this->matchesKittySequence($data, self::CODEPOINTS['kp_enter'], 0);
                 }
 
                 return $this->matchesKittySequence($data, self::CODEPOINTS['enter'], $modifier)
-                    || $this->matchesKittySequence($data, self::CODEPOINTS['kp_enter'], $modifier)
-                    || $this->matchesModifyOtherKeys($data, self::CODEPOINTS['enter'], $modifier);
+                    || $this->matchesKittySequence($data, self::CODEPOINTS['kp_enter'], $modifier);
 
             case 'backspace':
                 if ($alt && !$ctrl && !$shift) {
@@ -994,19 +1010,6 @@ final class KeyParser
         }
 
         return $parsed['codepoint'] === $expectedCodepoint;
-    }
-
-    private function matchesModifyOtherKeys(string $data, int $expectedKeycode, int $expectedModifier): bool
-    {
-        if (!preg_match('/^\x1b\[27;(\d+);(\d+)~$/', $data, $match)) {
-            return false;
-        }
-
-        $modValue = (int) $match[1];
-        $keycode = (int) $match[2];
-        $actualMod = $modValue - 1;
-
-        return $keycode === $expectedKeycode && $actualMod === $expectedModifier;
     }
 
     private function rawCtrlChar(string $key): ?string

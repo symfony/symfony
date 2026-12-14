@@ -1,0 +1,9 @@
+---------------------------------------------------------------------------
+
+by phcorp at 2026-12-14T13:23:11Z
+
+Good idea, that works better than my change. On 8.1 with Psalm 7.39.0, `runTaintAnalysis="false"` gives the same 1964 errors in 6 runs out of 6 with 4 threads, and the same list with a single thread. Only the taint errors varied in my runs. It's also faster: about 25 s per run instead of 44 s.
+
+I also found where the variation comes from: the Symfony plugin bundled in Psalm's phar stores the types of console options by name only, so `getOption('format')` can get the type defined by another command analysed in the same thread. With that fixed locally, the taint errors are the same in all my runs too, so taint analysis could be enabled again later if you want it.
+
+I'll update the PR to disable it.

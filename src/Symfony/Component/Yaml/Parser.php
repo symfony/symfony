@@ -1162,8 +1162,16 @@ class Parser
                     return $parsedValue;
                 default:
                     $lines = [];
+                    $emptyLines = 0;
 
                     while ($this->moveToNextLine()) {
+                        // empty lines only belong to the string when it continues on a following indented line
+                        if ('' === $this->currentLine) {
+                            ++$emptyLines;
+
+                            continue;
+                        }
+
                         // unquoted strings end before the first unindented line
                         if (0 === $this->getCurrentLineIndentation()) {
                             $this->moveToPreviousLine();
@@ -1172,6 +1180,10 @@ class Parser
                         }
 
                         if ($this->isCurrentLineComment()) {
+                            if ($emptyLines > 0) {
+                                $this->moveToPreviousLine();
+                            }
+
                             break;
                         }
 
@@ -1179,7 +1191,16 @@ class Parser
                             throw new ParseException('A colon cannot be used in an unquoted mapping value.', $this->getRealCurrentLineNb() + 1, $this->currentLine, $this->filename);
                         }
 
+                        for (; $emptyLines > 0; --$emptyLines) {
+                            $lines[] = '';
+                        }
+
                         $lines[] = trim($this->currentLine);
+                    }
+
+                    // trailing empty lines are not part of the string
+                    for (; $emptyLines > 0; --$emptyLines) {
+                        $this->moveToPreviousLine();
                     }
 
                     for ($i = 0, $linesCount = \count($lines), $previousLineBlank = false; $i < $linesCount; ++$i) {

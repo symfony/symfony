@@ -1,0 +1,22 @@
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-12T11:18:20Z
+
+Thanks for testing this so thoroughly. I agree that a fix on 7.4 should not change values that work today. I applied your line, so now only `\"` and `\\` are unescaped, and I added assertions for `"ACME\Sales"` and `"O\'Brien"`. Both fail without this change. I also added one for `"Fabien 'Boss'"`, which used to lose its closing quote.
+
+---------------------------------------------------------------------------
+
+by kian0417 at 2026-12-12T11:30:33Z
+
+Thanks for the quick update. I ran the same checks again on d51a116 (PHP 8.4.28 on Windows, PHPUnit 12.5, base 8bce7cc).
+
+- `AddressTest` passes: 53 tests, 107 assertions.
+- With `Address.php` put back to its 7.4 version, the same 8 tests fail as before. Taken one by one, the `"Fab\"ien"` and `"Fabien 'Boss'"` assertions of `testCreateWithQuotedDisplayName` fail on 7.4. The second one gives `Fabien 'Boss`.
+- With `Address.php` from the previous head (ecefec4), only `testCreateWithQuotedDisplayName` fails. Taken one by one, the `"ACME\Sales"` and `"O\'Brien"` assertions fail there (`ACMESales` and `O'Brien`). They pass on 7.4 and on the new head, so they protect the 7.4 result.
+- The random round trip over 200,000 names still has no failure. On 7.4 it has 121,388.
+- For the 19 hand-written inputs of my first comment, the only results that differ from 7.4 are the ones the round trip needs: `"Fab\"ien"`, `"Fabien\\"`, `"Fabien <Potencier"` and `"'Fabien'"`.
+- The whole Mime suite runs 606 tests. The same 10 tests as in my first comment fail on 7.4 and on this head.
+
+The branch sits on the current tip of 7.4, and there is no changelog entry, which is right for a bug fix.
+
+Status: Reviewed

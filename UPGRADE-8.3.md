@@ -154,6 +154,14 @@ HttpKernel
    Values that throw all errors or none, like `E_ALL & ~E_DEPRECATED` or a mask of fatal errors, keep working.
    Use the `framework.php_errors.throw` option to turn the conversion of PHP errors into exceptions on or off.
 
+JsonStreamer
+------------
+
+ * Reading or writing an object now throws an `InvalidArgumentException` when two of its properties have the same streamed name.
+   This happens for example with a `$id` property next to a `#[StreamedName('id')]` property.
+   Before, one of the two properties was ignored.
+   Give each property its own streamed name, or make the property that must not be streamed non-public
+
 Lock
 ----
 

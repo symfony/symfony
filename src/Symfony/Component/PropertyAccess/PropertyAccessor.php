@@ -684,6 +684,9 @@ class PropertyAccessor implements PropertyAccessorInterface
             if (\is_object($collection)) {
                 $collection = iterator_to_array($collection);
             }
+            if (\count($collection) === \count($previousValue) && array_all($collection, static fn (mixed $item): bool => \is_object($item)) && $previousValue === $collection) {
+                return;
+            }
             foreach ($previousValue as $key => $item) {
                 if (!\in_array($item, $collection, true)) {
                     unset($previousValue[$key]);

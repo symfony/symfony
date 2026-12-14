@@ -72,10 +72,20 @@ final class DateTimeNormalizer implements NormalizerInterface, DenormalizerInter
             $data = $data->setTimezone($timezone);
         }
 
-        return match ($context[self::CAST_KEY] ?? $this->defaultContext[self::CAST_KEY] ?? false) {
-            'int' => (int) $data->format($dateTimeFormat),
-            'float' => (float) $data->format($dateTimeFormat),
-            default => $data->format($dateTimeFormat),
+        $cast = $context[self::CAST_KEY] ?? $this->defaultContext[self::CAST_KEY];
+        $value = $data->format($dateTimeFormat);
+
+        // Before the epoch, negative whole seconds and positive fractions must be added.
+        if ('float' === $cast && ('U.u' === $dateTimeFormat || 'U.v' === $dateTimeFormat) && '-' === $value[0]) {
+            [$seconds, $fraction] = explode('.', $value);
+
+            return round((float) $seconds + (float) ('0.'.$fraction), \strlen($fraction));
+        }
+
+        return match ($cast) {
+            'int' => (int) $value,
+            'float' => (float) $value,
+            default => $value,
         };
     }
 
@@ -89,13 +99,26 @@ final class DateTimeNormalizer implements NormalizerInterface, DenormalizerInter
      */
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): \DateTimeInterface
     {
+        $dateTimeFormat = $context[self::FORMAT_KEY] ?? $this->defaultContext[self::FORMAT_KEY] ?? null;
+
+        // Encoders like CSV and XML return the numbers written with the "float" cast as strings
+        if (\is_string($data) && ('U.u' === $dateTimeFormat || 'U.v' === $dateTimeFormat) && 'float' === ($context[self::CAST_KEY] ?? $this->defaultContext[self::CAST_KEY]) && is_numeric($data)) {
+            $data = (float) $data;
+        }
+
         if (\is_int($data) || \is_float($data)) {
-            switch ($context[self::FORMAT_KEY] ?? $this->defaultContext[self::FORMAT_KEY] ?? null) {
+            switch ($dateTimeFormat) {
                 case 'U':
                     $data = \sprintf('%d', $data);
                     break;
                 case 'U.u':
-                    $data = \sprintf('%.6F', $data);
+                case 'U.v':
+                    $digits = 'U.u' === $dateTimeFormat ? 6 : 3;
+                    $data = \sprintf('%.'.$digits.'F', $data);
+                    // PHP reads "-1.250000" as -1 + 0.25, so -1.25 must be written "-2.750000".
+                    if ('-' === $data[0] && is_numeric($data) && str_repeat('0', $digits) !== $fraction = substr($data, -$digits)) {
+                        $data = \sprintf('%.0F.%0'.$digits.'d', (float) substr($data, 0, -$digits - 1) - 1, 10 ** $digits - (int) $fraction);
+                    }
                     break;
             }
         }

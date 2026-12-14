@@ -162,6 +162,10 @@ class ErrorListener implements EventSubscriberInterface
     protected function logException(\Throwable $exception, string $message, ?string $logLevel = null, ?string $logChannel = null): void
     {
         $logChannel ??= $this->resolveLogChannel($exception);
+
+        // Keep placeholders in the message literal when logging the exception context.
+        $message = str_replace('{exception}', '{ exception }', $message);
+
         $logLevel ??= $this->resolveLogLevel($exception);
 
         if (!$logger = $this->getLogger($logChannel)) {

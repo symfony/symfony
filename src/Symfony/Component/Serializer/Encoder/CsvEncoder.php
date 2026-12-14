@@ -211,8 +211,12 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
                         $headerName = $i;
                     }
 
-                    // Handle nested arrays
-                    if ($j === ($depth - 1)) {
+                    $isLeaf = $j === $depth - 1;
+                    if (isset($arr[$headerName]) && $isLeaf === \is_array($arr[$headerName])) {
+                        throw new NotEncodableValueException(\sprintf('CSV header "%s" cannot be both a value and a nested array.', $headerName));
+                    }
+
+                    if ($isLeaf) {
                         $arr[$headerName] = $cols[$i];
 
                         continue;

@@ -572,6 +572,44 @@ class TranslatorTest extends TestCase
         $translator->getCatalogue('en');
     }
 
+    public function testAddingAResourceRefreshesTranslatedGlobalParameters()
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['welcome' => 'Hello {team}', 'team' => 'Blue'], 'en');
+        $translator->addGlobalParameter('{team}', new TranslatableMessage('team'));
+
+        $this->assertSame('Hello Blue', $translator->trans('welcome'));
+        $translator->addResource('array', ['team' => 'Green'], 'en');
+        $this->assertSame('Hello Green', $translator->trans('welcome'));
+    }
+
+    public function testAddingAResourceRefreshesImplicitFallbacks()
+    {
+        $translator = new Translator('fr_CA');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['tea' => 'thé'], 'fr');
+
+        $this->assertSame('thé', $translator->trans('tea'));
+        $translator->addResource('array', ['tea' => 'thé vert'], 'fr');
+        $this->assertSame('thé vert', $translator->trans('tea'));
+    }
+
+    public function testChangingFallbacksRefreshesTranslatedGlobalParameters()
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['welcome' => 'Hello {team}'], 'en');
+        $translator->addResource('array', ['team' => 'Bleu'], 'fr');
+        $translator->addResource('array', ['team' => 'Blau'], 'de');
+        $translator->addGlobalParameter('{team}', new TranslatableMessage('team'));
+
+        $translator->setFallbackLocales(['fr']);
+        $this->assertSame('Hello Bleu', $translator->trans('welcome'));
+        $translator->setFallbackLocales(['de']);
+        $this->assertSame('Hello Blau', $translator->trans('welcome'));
+    }
+
     public function testTransWithGlobalParameters()
     {
         $translator = new Translator('en');

@@ -548,6 +548,57 @@ class TuiTest extends TestCase
         $this->assertStringContainsString('Hello', $terminal->getOutput());
     }
 
+    #[DataProvider('pendingRepaintProvider')]
+    public function testStopLeavesCursorOnTheLineBelowTheFrameWhenARepaintIsPending(\Closure $requestRepaint)
+    {
+        $terminal = new VirtualTerminal(20, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add(new TextWidget('one'));
+        $tui->add(new InputWidget());
+        $tui->add(new TextWidget('three'));
+
+        $tui->start();
+        $tui->processRender();
+        $requestRepaint($tui, $terminal);
+        $tui->stop();
+
+        $screen = new ScreenBuffer(20, 10);
+        $screen->write($terminal->getOutput());
+        $screen->write('PROMPT');
+
+        $this->assertSame(['one', '>', 'three', 'PROMPT'], \array_slice(array_map(rtrim(...), explode("\n", $screen->getScreen())), 0, 4));
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(Tui, VirtualTerminal): void}>
+     */
+    public static function pendingRepaintProvider(): iterable
+    {
+        yield 'forced render' => [static fn (Tui $tui) => $tui->requestRender(true)];
+        yield 'scroll offset' => [static fn (Tui $tui) => $tui->setScrollOffset(1)];
+        yield 'resize' => [static fn (Tui $tui, VirtualTerminal $terminal) => $terminal->simulateResize(20, 10)];
+    }
+
+    #[DataProvider('pendingRepaintProvider')]
+    public function testStopRightAfterARestartDoesNotMoveTheCursor(\Closure $requestRepaint)
+    {
+        $terminal = new VirtualTerminal(20, 10);
+        $tui = new Tui(null, $terminal);
+        $tui->add(new TextWidget('one'));
+        $tui->add(new InputWidget());
+        $tui->add(new TextWidget('three'));
+
+        $tui->start();
+        $tui->processRender();
+        $requestRepaint($tui, $terminal);
+        $tui->stop();
+        $tui->start();
+        $terminal->clearOutput();
+        $tui->stop();
+
+        $this->assertSame("\x1b[0 q\x1b[?25h", $terminal->getOutput());
+    }
+
     public function testInputEventCanConsumeGlobalInputBeforeFocusedWidget()
     {
         $terminal = new VirtualTerminal(40, 10);

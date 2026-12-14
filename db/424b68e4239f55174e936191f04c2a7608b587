@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------
+
+by KalimeroMK at 2026-12-05T16:51:45Z
+
+On a cold cache the first boot runs the cache warmers before the callback, so if a warmer already built the service, `set()` throws "already initialized" even though the rebooted kernel would accept it. Could the wrapper skip the callback when `$container->initialized('cache_warmer')`, since that kernel is thrown away anyway?
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:11:58Z
+
+I pushed one more fix. When the kernel was shut down between two requests, the client called the closure once more, for a container that it throws away right after. A mock created in the closure with `expects($this->once())` then failed.
+
+I also removed your last commit. Fabbot is wrong about that exception message, and we don't change lines that the PR doesn't touch just to make a check green.

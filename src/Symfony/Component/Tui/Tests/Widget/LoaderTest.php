@@ -228,6 +228,23 @@ class LoaderTest extends TestCase
         $this->assertNotSame($firstId, $secondId);
     }
 
+    public function testAnimationResumesWhenAStoppedTuiStartsAgain()
+    {
+        $tui = new Tui(null, new VirtualTerminal(80, 24));
+        $tui->add($loader = new LoaderWidget());
+        $loader->setIntervalMs(1);
+        $loader->start();
+        $tui->start();
+        $tui->stop();
+        $tui->start();
+        $frame = $loader->getSpinnerFrame();
+
+        usleep(2_000);
+        $tui->tick();
+
+        $this->assertNotSame($frame, $loader->getSpinnerFrame());
+    }
+
     public function testSetMessageStripsControlBytes()
     {
         $loader = new LoaderWidget(message: 'init');

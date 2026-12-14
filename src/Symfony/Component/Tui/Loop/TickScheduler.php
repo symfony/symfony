@@ -59,11 +59,6 @@ final class TickScheduler
         unset($this->intervals[$id]);
     }
 
-    public function clear(): void
-    {
-        $this->intervals = [];
-    }
-
     public function runDue(?float $now = null): void
     {
         if (!$this->intervals) {

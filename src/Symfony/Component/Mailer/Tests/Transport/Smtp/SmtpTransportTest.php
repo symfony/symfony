@@ -24,6 +24,7 @@ use Symfony\Component\Mailer\Transport\Smtp\Stream\AbstractStream;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Exception\AddressEncoderException;
 use Symfony\Component\Mime\Exception\InvalidArgumentException;
 use Symfony\Component\Mime\Part\DataPart;
 use Symfony\Component\Mime\Part\File;
@@ -295,6 +296,31 @@ class SmtpTransportTest extends TestCase
         $this->assertContains("MAIL FROM:<sender@xn--exmple-cua.org>\r\n", $stream->getCommands());
         $this->assertContains("RCPT TO:<recipient@xn--exmple-cua.org>\r\n", $stream->getCommands());
         $this->assertContains("RCPT TO:<recipient2@example.org>\r\n", $stream->getCommands());
+    }
+
+    public function testRecipientThatCannotBeEncodedIsRejectedBeforeMailFrom()
+    {
+        try {
+            (new Address("recipient@example.org\u{A0}"))->getEncodedAddress();
+            $this->markTestSkipped('This version of symfony/mime does not reject domains that cannot be converted to ASCII.');
+        } catch (AddressEncoderException) {
+        }
+
+        $stream = new DummyStream();
+        $transport = new SmtpTransport($stream);
+
+        $message = new Email();
+        $message->from('sender@example.org');
+        $message->to('recipient@example.org', "recipient@example.org\u{A0}");
+        $message->text('.');
+
+        try {
+            $transport->send($message);
+            $this->fail('Expected Symfony\Component\Mime\Exception\AddressEncoderException to be thrown');
+        } catch (AddressEncoderException) {
+        }
+
+        $this->assertNotContains("MAIL FROM:<sender@example.org>\r\n", $stream->getCommands());
     }
 
     #[DataProvider('provideLocalDomainsWithControlCharacters')]

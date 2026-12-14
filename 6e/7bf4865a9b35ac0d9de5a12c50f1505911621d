@@ -1,0 +1,23 @@
+---------------------------------------------------------------------------
+
+by OskarStark at 2026-12-07T14:14:41Z
+
+Same change applied here: the handler accepts a PSR-14 dispatcher, the events are plain objects and `symfony/event-dispatcher-contracts` is not required anymore.
+
+---------------------------------------------------------------------------
+
+by stof at 2026-12-07T14:22:04Z
+
+@OskarStark I think you could rebase this branch to split it from #68878. AFAICT, the changes in this PR don't depend on the changes in the other PR, so they don't need to wait for the other PR to be merged.
+
+---------------------------------------------------------------------------
+
+by OskarStark at 2026-12-07T14:34:11Z
+
+@stof done: the branch is rebased on 8.3 and only contains the RemoteEvent changes now, so this PR no longer depends on #68878. Only the profiler panel (#68882) still builds on both.
+
+---------------------------------------------------------------------------
+
+by OskarStark at 2026-12-10T11:12:03Z
+
+Ready to merge @nicolas-grekas ?

@@ -209,6 +209,20 @@ class CsvEncoderTest extends TestCase
         );
     }
 
+    #[DataProvider('provideConflictingColumns')]
+    public function testEncodeRejectsConflictingColumns(array $row, string $separator)
+    {
+        $this->expectException(NotEncodableValueException::class);
+
+        $this->encoder->encode([$row], 'csv', [CsvEncoder::KEY_SEPARATOR_KEY => $separator]);
+    }
+
+    public static function provideConflictingColumns(): iterable
+    {
+        yield [['user.name' => 'Alice', 'user' => ['name' => 'Bob']], '.'];
+        yield [['user' => ['name' => null], 'user/name' => 'Bob'], '/'];
+    }
+
     public function testEncodeEmptyArray()
     {
         $this->assertEquals("\n\n", $this->encoder->encode([], 'csv'));

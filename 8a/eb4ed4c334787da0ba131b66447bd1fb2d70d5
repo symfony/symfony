@@ -1,0 +1,17 @@
+---------------------------------------------------------------------------
+
+by vasikmansuri at 2026-11-26T06:15:38Z
+
+The failing Unit Tests jobs are unrelated to this change: they're all the same 8 `HtmlSanitizer` `UrlSanitizerTest::testParse` cases, caused by a league/uri dev-branch change. The fix is in #68441.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-11-28T19:52:03Z
+
+I renamed the constant to `POSITIVE_INT32`, so that it sits next to `POSITIVE_INT`, and added test cases for the upper bound of each branch of the regexp. Thanks @dmitryuk.
+
+---------------------------------------------------------------------------
+
+by dmitryuk at 2026-12-07T04:10:31Z
+
+Rebased to fresh 8.3

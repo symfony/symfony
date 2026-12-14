@@ -40,6 +40,9 @@ class DateTimeToHtml5LocalDateTimeTransformerTest extends BaseDateTimeTransforme
     public static function reverseTransformProvider(): array
     {
         return [
+            ['UTC', 'Europe/Warsaw', '2026-03-29 00:59:00 UTC', '2026-03-29T01:59'],
+            ['UTC', 'Europe/Warsaw', '2026-03-29 01:00:00 UTC', '2026-03-29T03:00'],
+            ['UTC', 'Europe/Warsaw', '2026-03-29 01:30:00 UTC', '2026-03-29T02:30:00+01:00'],
             // format without seconds, as appears in some browsers
             ['UTC', 'UTC', '2010-02-03 04:05:06 UTC', '2010-02-03T04:05:06'],
             ['UTC', 'UTC', null, ''],
@@ -100,6 +103,14 @@ class DateTimeToHtml5LocalDateTimeTransformerTest extends BaseDateTimeTransforme
         $transformer->reverseTransform(12345);
     }
 
+    public function testReverseTransformRejectsTimeInDaylightSavingGap()
+    {
+        $transformer = new DateTimeToHtml5LocalDateTimeTransformer('UTC', 'Europe/Warsaw');
+
+        $this->expectException(TransformationFailedException::class);
+        $transformer->reverseTransform('2026-03-29T02:30');
+    }
+
     public function testReverseTransformWithNonExistingDate()
     {
         $this->expectException(TransformationFailedException::class);
@@ -121,6 +132,10 @@ class DateTimeToHtml5LocalDateTimeTransformerTest extends BaseDateTimeTransforme
     {
         return [
             ['2010-2010-2010'],
+            ['2026-11-18T24:00'],
+            ['2026-11-18T24:15'],
+            ['2026-11-18T10:00:60'],
+            ['2026-11-18T10:00:60Z'],
             ['2026-05-14T09:00 +99999999 years'],
             ['2026-05-14T09:00:00 next monday'],
             ['2026-05-14T09:00:00Z +1 day'],

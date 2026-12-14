@@ -1,0 +1,64 @@
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-12T12:28:01Z
+
+Thanks for the fix. I checked the change and it works as described.
+
+**What I ran** (macOS, PHP 8.6.0, PHPUnit 13.5.2, base `7505036`, head `e826cb3`)
+
+- Full ObjectMapper component suite on the PR head: 209 tests, 467 assertions, OK, 3 skipped. One runner warning: `SymfonyExtension` is not installed in my standalone PHPUnit setup.
+- I reverted only `ReverseClassObjectMapperMetadataFactory.php` and kept the tests. `testTargetPropertyMapThatRenamesThePropertyIsNotAppliedWhenMappingToItsClass` then fails for the `class map` data set (`'JOHN'` instead of `'john'`). The `metadata read from the source` data set passes without the fix.
+- Own probe: a target class with `#[Map(target: 'a', transform: 'strtoupper')]` on `$a`, `#[Map(target: 'b.c', transform: 'strtoupper')]` on `$b` and `#[Map(transform: 'strtoupper')]` on `$c`, mapped from a source class through the class map.
+  - `$a` (same-name target) and `$c` (no target): transformed on base and on the PR head.
+  - `$b` (target `b.c`): transformed on base, not transformed on the PR head. This matches the PR goal.
+
+**Branch:** `ReverseClassObjectMapperMetadataFactory` does not exist in 8.0 or 7.4, so 8.1 is the lowest branch with the bug.
+
+**Duplicates:** I found no other open PR for this factory.
+
+Status: Reviewed
+
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-12T12:46:24Z
+
+One related case that this PR does not change (same result on base and on the PR head):
+
+```php
+#[Map(target: View::class)]
+#[Map(source: Input::class)]
+class Profile
+{
+    #[Map(transform: 'strtoupper', if: new TargetClass(View::class))]
+    public string $firstName = '';
+}
+
+#[Map(target: Profile::class)]
+class Input
+{
+    public string $firstName = 'john';
+}
+
+class View
+{
+    public string $firstName = '';
+}
+```
+
+`$mapper->map(new Input())->firstName` is `'john'` with `new ObjectMapper()` and `''` with the class map `[Input::class => Profile::class]`. The `#[Map]` has no `target`, so the factory applies it to `Input::$firstName`. The `TargetClass(View::class)` condition is then false, and the property is not mapped.
+
+This is not a blocker for this PR.
+
+---------------------------------------------------------------------------
+
+by HypeMC at 2026-12-12T14:11:00Z
+
+Thanks for checking. I've updated the test: `ProfileInput` no longer declares `#[Map(target: Profile::class)]`, so only `Profile` declares the pair, and the test only uses the class map. With the declaration on `ProfileInput`, the test would also pass without this change once a fix I'm preparing for another case is merged.
+
+The `TargetClass` case is a separate issue. When `Input` is mapped to `Profile`, the condition is checked against `Profile`, it's false, and the property is dropped instead of being copied by name. This PR only changes the `#[Map]`s whose `target` names another property, so that case stays as on 8.1. I'll look at it separately.
+
+---------------------------------------------------------------------------
+
+by HypeMC at 2026-12-12T20:54:31Z
+
+@kremnyi  The fix I mentioned is #69333. It also covers your `TargetClass` example: since `Input` declares `#[Map(target: Profile::class)]`, the reverse class map no longer applies the `#[Map]` of `Profile::$firstName`, like `new ObjectMapper()`, so `firstName` is `'john'` with both.

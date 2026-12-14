@@ -279,14 +279,14 @@ class Exporter
         }
 
         if (\is_array($value)) {
-            $j = -1;
+            $j = null;
             $code = '';
             foreach ($value as $k => $v) {
                 $code .= $subIndent;
-                if (!\is_int($k) || 1 !== $k - $j) {
+                if (!\is_int($k) || 0 > $k || 1 !== $k - ($j ?? -1)) {
                     $code .= self::export($k, $subIndent).' => ';
                 }
-                if (\is_int($k) && $k > $j) {
+                if (\is_int($k) && (null === $j || $k > $j)) {
                     $j = $k;
                 }
                 $code .= self::export($v, $subIndent).",\n";

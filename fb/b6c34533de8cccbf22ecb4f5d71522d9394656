@@ -1,0 +1,17 @@
+---------------------------------------------------------------------------
+
+by malekkadri at 2026-12-06T20:23:05Z
+
+Thanks @nicolas-grekas !
+I've kept `SymfonyStyle::confirm()` unchanged and made the default regex follow the custom affirmative label when no explicit regex is provided, while preserving the existing English behavior.
+I've also moved the changelog entry to 8.3.
+The Windows fix is now in #68861, targeting 7.4, with a regression test outside the `tty` group as suggested.
+Thanks for the review!
+
+---------------------------------------------------------------------------
+
+by malekkadri at 2026-12-07T10:05:17Z
+
+Good catch! I've updated the default regex to accept both `y` and `yes` alongside the localized label.
+I've kept `/^y/i` for the default English label to preserve its existing behavior, and added test cases for English answers with localized labels.
+Thanks @nicolas-grekas !

@@ -712,6 +712,144 @@ class JsonCrawlerTest extends TestCase
         $this->assertSame([1], $result);
     }
 
+    public function testFilterComparisonIgnoresOperatorsInsideQuotedStrings()
+    {
+        $crawler = new JsonCrawler('[{"a==b":1,"label":"x>y"}, {"a==b":2,"label":"x>y"}, {"a==b":3,"label":"xyz"}]');
+
+        $this->assertSame([['a==b' => 2, 'label' => 'x>y']], $crawler->find('$[?(@["a==b"] >= 2 && @.label == "x>y")]'));
+    }
+
+    public function testNestedMemberFilterDistinguishesMissingPathsFromNullAndFalse()
+    {
+        $crawler = new JsonCrawler(<<<JSON
+            [
+                {"id":1,"vendor":{"address":{"city":null}}},
+                {"id":2,"vendor":{"address":{"city":false}}},
+                {"id":3,"vendor":{"address":{"city":"Rome"}}},
+                {"id":4,"vendor":{"address":{}}},
+                {"id":5,"vendor":{"address":null}},
+                {"id":6,"vendor":[]},
+                {"id":7,"vendor.address.city":"Rome"}
+            ]
+            JSON);
+
+        $this->assertSame([1, 2, 3], $crawler->find('$[?(@.vendor.address.city)].id'));
+        $this->assertSame([1], $crawler->find('$[?(@.vendor.address.city == null)].id'));
+        $this->assertSame([3], $crawler->find('$[?(@.vendor.address.city == "Rome")].id'));
+    }
+
+    public function testNestedMemberFilterWithArrayIndex()
+    {
+        $crawler = new JsonCrawler('[{"id":1,"a":{"b":[{"c":42}]}}, {"id":2,"a":{"b":[]}}]');
+
+        $this->assertSame([1], $crawler->find('$[?(@.a.b[0].c == 42)].id'));
+    }
+
+    public function testFunctionArgumentDistinguishesMissingMembersFromNull()
+    {
+        $crawler = new JsonCrawler('[{"id":1,"item":{"price":null}}, {"id":2,"item":{}}, {"id":3,"item":{"price":0}}, {"id":4,"item":null}]');
+
+        $this->assertSame([1, 3], $crawler->find('$[?count(@.item.price) == 1].id'));
+        $this->assertSame([1], $crawler->find('$[?value(@.item.price) == null].id'));
+        $this->assertSame([2, 4], $crawler->find('$[?count(@.item.price) == 0].id'));
+    }
+
+    public function testFilterByIndexedMemberChargesTheContainer()
+    {
+        $crawler = new JsonCrawler(json_encode([[['prices' => range(1, 1000)]]]));
+        $query = '$['.implode(',', array_fill(0, 150, '0')).'][?(@.prices[0] == 0)]';
+
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage('the query visits more nodes than allowed');
+
+        $crawler->find($query);
+    }
+
+    public function testCountWildcardChargesBothVisitsAndMatches()
+    {
+        $crawler = new JsonCrawler(json_encode([[['items' => range(1, 1000)]]]));
+        $query = '$['.implode(',', array_fill(0, 80, '0')).'][?count(@.items[*]) == 0]';
+
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage('the query visits more nodes than allowed');
+
+        $crawler->find($query);
+    }
+
+    public function testNameSelectionPreservesNullsAndDuplicatesButSkipsMissingMembers()
+    {
+        $crawler = new JsonCrawler('[{}, {"item":{"price":null}}, {"item":{}}, {"item":{"price":0}}, null]');
+
+        $this->assertSame([0, null, 0], $crawler->find('$[0,3,1,2,3,4].item.price'));
+        $this->assertSame([], $crawler->find('$[*].missing.price'));
+    }
+
+    public function testFilterAcrossMultipleContainersPreservesOrderAndDuplicates()
+    {
+        $crawler = new JsonCrawler(<<<JSON
+            [
+                [{"sku":"a","unit-count":2}, {"sku":"b","unit-count":1}],
+                [],
+                null,
+                {"first":{"sku":"c","unit-count":3}},
+                [{"sku":"d","unit-count":4}]
+            ]
+            JSON);
+
+        $this->assertSame(['d', 'a', 'c', 'a'], $crawler->find('$[4,0,1,2,3,0][?(@["unit-count"] > 1)].sku'));
+        $this->assertSame(['a', 'b', 'c', 'd'], $crawler->find('$[*][?length(@.sku) == 1].sku'));
+    }
+
+    public function testQuotedFilterMemberDistinguishesNullFalseAndMissingValues()
+    {
+        $crawler = new JsonCrawler('[{"id":1,"unit-price":null}, {"id":2,"unit-price":false}, {"id":3}, {"id":4,"unit-price":12}]');
+
+        $this->assertSame([1, 2, 4], $crawler->find('$[?(@["unit-price"])].id'));
+        $this->assertSame([1], $crawler->find("$[?(@['unit-price'] == null)].id"));
+        $this->assertSame([4], $crawler->find('$[?(@["unit-price"] > 10)].id'));
+    }
+
+    public function testQuotedFilterMemberPreservesLiteralDotsAndEscapedNames()
+    {
+        $crawler = new JsonCrawler('[{"id":1,"a.b":42}, {"id":2,"a":{"b":42}}, {"id":3,"a.b":0}]');
+
+        $this->assertSame([1], $crawler->find('$[?(@["a.b"] == 42)].id'));
+        $this->assertSame([1], $crawler->find('$[?(@["a\u002eb"] == 42)].id'));
+    }
+
+    public function testFilterByNegativeIndexUsesEachNestedListLength()
+    {
+        $crawler = new JsonCrawler('[{"id":1,"offer":{"prices":[1, 2, 3]}}, {"id":2,"offer":{"prices":[2]}}, {"id":3,"offer":{"prices":[]}}]');
+
+        $this->assertSame([2], $crawler->find('$[?(@.offer.prices[-1] == 2)].id'));
+        $this->assertSame([1], $crawler->find('$[?(@.offer.prices[-2] == 2)].id'));
+    }
+
+    public function testFilterByIndexedMemberPreservesNullAndSkipsMissingIndexes()
+    {
+        $crawler = new JsonCrawler(<<<JSON
+            [
+                {"id":1,"prices":[null, 5]},
+                {"id":2,"prices":[]},
+                {"id":3,"prices":{"0":null}},
+                {"id":4,"prices":null},
+                {"id":5},
+                {"id":6,"prices":[0]}
+            ]
+            JSON);
+
+        $this->assertSame([1], $crawler->find('$[?(@.prices[0] == null)].id'));
+        $this->assertSame([6], $crawler->find('$[?(@.prices[0] == 0)].id'));
+        $this->assertSame([], $crawler->find('$[?(@.prices[2] == null)].id'));
+    }
+
+    public function testQuotedNumericMemberDoesNotSelectArrayIndexes()
+    {
+        $crawler = new JsonCrawler('[["array value"], {"0":"object value"}, {"0":null}]');
+
+        $this->assertSame(['object value', null], $crawler->find('$[*]["0"]'));
+    }
+
     public function testFilterByValue()
     {
         $crawler = new JsonCrawler(<<<JSON

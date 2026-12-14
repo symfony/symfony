@@ -76,6 +76,14 @@ class PsrHttpFactory implements HttpMessageFactoryInterface
             $symfonyRequest->server->all()
         );
 
+        if (preg_match('{^HTTP/(\d++(?:\.\d++)?)$}D', $symfonyRequest->getProtocolVersion() ?? '', $m)) {
+            try {
+                $request = $request->withProtocolVersion($m[1]);
+            } catch (\InvalidArgumentException) {
+                // keep the default version of implementations that reject this one
+            }
+        }
+
         foreach ($symfonyRequest->headers->all() as $name => $value) {
             try {
                 $request = $request->withHeader($name, $value);

@@ -30,7 +30,7 @@ class LocaleType extends AbstractType
                     throw new LogicException(\sprintf('The "symfony/intl" component is required to use "%s". Try running "composer require symfony/intl".', static::class));
                 }
 
-                $choiceTranslationLocale = $options['choice_translation_locale'];
+                $choiceTranslationLocale = $options['choice_translation_locale'] ?? \Locale::getDefault();
 
                 return ChoiceList::loader($this, new IntlCallbackChoiceLoader(static fn () => array_flip(Locales::getNames($choiceTranslationLocale))), $choiceTranslationLocale);
             },

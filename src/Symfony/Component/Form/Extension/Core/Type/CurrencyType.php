@@ -31,7 +31,7 @@ class CurrencyType extends AbstractType
                     throw new LogicException(\sprintf('The "symfony/intl" component is required to use "%s". Try running "composer require symfony/intl".', static::class));
                 }
 
-                $choiceTranslationLocale = $options['choice_translation_locale'];
+                $choiceTranslationLocale = $options['choice_translation_locale'] ?? \Locale::getDefault();
                 $activeAt = $options['active_at'];
                 $notActiveAt = $options['not_active_at'];
                 $legalTender = $options['legal_tender'];

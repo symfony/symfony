@@ -1,6 +1,12 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `UnhandledRemoteEventException` for consumers to report a remote event they do not handle
+ * Add `RemoteEventConsumedEvent` and `RemoteEventUnhandledEvent`, dispatched by `ConsumeRemoteEventHandler` after a consumer ran
+
 8.2
 ---
 

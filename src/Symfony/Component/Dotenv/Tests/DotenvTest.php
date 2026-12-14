@@ -62,6 +62,8 @@ class DotenvTest extends TestCase
             ["FOO='foo'\$((1+(", "Missing closing parenthesis. in \".env\" at line 1.\n...FOO='foo'\$((1+(...\n                 ^ line 1 offset 15"],
             ["FOO=\nBAR=\${FOO:-\'a{a}a}", "Unsupported character \"'\" found in the default value of variable \"\$FOO\". in \".env\" at line 2.\n...\\nBAR=\${FOO:-\'a{a}a}...\n                       ^ line 2 offset 24"],
             ["FOO=\nBAR=\${FOO:-a\$a}", "Unsupported character \"\$\" found in the default value of variable \"\$FOO\". in \".env\" at line 2.\n...FOO=\\nBAR=\${FOO:-a\$a}...\n                       ^ line 2 offset 20"],
+            ["FOO=\nBAR=\${FOO:-\${A}}", "Unsupported character \"\$\" found in the default value of variable \"\$FOO\". in \".env\" at line 2.\n...OO=\\nBAR=\${FOO:-\${A}}...\n                       ^ line 2 offset 21"],
+            ['FOO=${FOO:-'.str_repeat('${', 30), "Unclosed braces on variable expansion in \".env\" at line 1.\n...\${\${\${\${\${\${\${\${\${\${...\n                      ^ line 1 offset 71"],
             ["FOO=\nBAR=\${FOO:-a\"a}", "Missing quote to end the value in \".env\" at line 2.\n...FOO=\\nBAR=\${FOO:-a\"a}...\n                       ^ line 2 offset 20"],
             ['_=FOO', "Invalid character in variable name in \".env\" at line 1.\n..._=FOO...\n  ^ line 1 offset 0"],
         ];
@@ -187,6 +189,9 @@ class DotenvTest extends TestCase
             ["FOO=BAR\nBAR=\${NOTDEFINED:-}", ['FOO' => 'BAR', 'BAR' => '']],
             ["FOO=\nBAR=\${FOO:-}", ['FOO' => '', 'BAR' => '']],
             ["FOO=\nBAR=\$FOO:-}", ['FOO' => '', 'BAR' => '}']],
+            ["FOO=BAR\nBAR=\${FOO:-\${NOTDEFINED}}", ['FOO' => 'BAR', 'BAR' => 'BAR']],
+            ["FOO=BAR\nBAR=\"\${FOO:-\${NOTDEFINED:-\${NOTDEFINED}}} \${FOO:-TEST}}\"", ['FOO' => 'BAR', 'BAR' => 'BAR BAR}']],
+            ["FOO=BAR\nBAR=\${FOO:=\${NOTDEFINED}}", ['FOO' => 'BAR', 'BAR' => 'BAR']],
             ["FOO=BAR\nBAR=\${FOO:=}", ['FOO' => 'BAR', 'BAR' => 'BAR']],
             ["FOO=BAR\nBAR=\${NOTDEFINED:=}", ['FOO' => 'BAR', 'NOTDEFINED' => '', 'BAR' => '']],
             ["FOO=\nBAR=\${FOO:=}", ['FOO' => '', 'BAR' => '']],

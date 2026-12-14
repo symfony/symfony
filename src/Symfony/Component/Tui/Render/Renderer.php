@@ -164,7 +164,7 @@ final class Renderer implements WidgetRendererInterface
             $lines = $this->renderContainer($widget, $styledContext, $resolvedStyle);
         } else {
             $innerContext = $this->chromeApplier->computeInnerContext($styledContext, $resolvedStyle);
-            $lines = $this->chromeApplier->apply(new ArrayLineBuffer($widget->render($innerContext)), $context->getColumns(), $resolvedStyle, $widget);
+            $lines = $this->chromeApplier->apply(new ArrayLineBuffer(array_values($widget->render($innerContext))), $context->getColumns(), $resolvedStyle, $widget);
         }
 
         // Reflection once per class: the hook costs nothing to widgets that

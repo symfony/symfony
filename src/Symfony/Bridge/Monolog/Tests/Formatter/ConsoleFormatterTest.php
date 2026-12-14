@@ -11,6 +11,7 @@
 
 namespace Symfony\Bridge\Monolog\Tests\Formatter;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Monolog\Formatter\ConsoleFormatter;
 use Symfony\Bridge\Monolog\Tests\RecordFactory;
@@ -57,6 +58,20 @@ class ConsoleFormatterTest extends TestCase
         $record = RecordFactory::create(message: 'Hello {user}', context: ['user' => '<fg=red>alice</>']);
 
         $this->assertStringContainsString('Hello <comment>'.OutputFormatter::escape('<fg=red>alice</>').'</>', $formatter->format($record));
+    }
+
+    #[TestWith(['say "hi"', 'say "hi"'])]
+    #[TestWith(['"alice"', '"alice"'])]
+    #[TestWith(['"', '"'])]
+    #[TestWith(["\"a\nb\"", '"a\nb"'])]
+    #[TestWith(["a\nb", 'a\nb'])]
+    public function testPlaceholderKeepsTheQuotesOfTheValue(string $value, string $expected)
+    {
+        $formatter = new ConsoleFormatter(['colors' => false]);
+
+        $record = RecordFactory::create('warning', 'Hello {user}', 'test', ['user' => $value]);
+
+        $this->assertStringContainsString('Hello <comment>'.$expected.'</>', $formatter->format($record));
     }
 
     public function testPlaceholderInMessageWithDataContext()

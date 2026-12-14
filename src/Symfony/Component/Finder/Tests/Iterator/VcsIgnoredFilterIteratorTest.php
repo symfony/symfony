@@ -85,6 +85,36 @@ class VcsIgnoredFilterIteratorTest extends IteratorTestCase
             ],
         ];
 
+        yield 'a BOM at the start of the file' => [
+            [
+                '.gitignore' => "\xEF\xBB\xBF*.txt\n",
+                'nested/.gitignore' => "\xEF\xBB\xBF!a.txt\n",
+            ],
+            [
+                'a.txt',
+                'nested/',
+                'nested/a.txt',
+                'nested/b.txt',
+            ],
+            [
+                'nested',
+                'nested/a.txt',
+            ],
+        ];
+
+        yield 'a BOM after the start of the file' => [
+            [
+                '.gitignore' => "a.txt\n\xEF\xBB\xBFb.txt\n",
+            ],
+            [
+                'a.txt',
+                'b.txt',
+            ],
+            [
+                'b.txt',
+            ],
+        ];
+
         yield 'simple file' => [
             [
                 '.gitignore' => 'a.txt',

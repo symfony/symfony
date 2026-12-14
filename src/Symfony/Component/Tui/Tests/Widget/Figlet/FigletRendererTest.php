@@ -43,6 +43,20 @@ class FigletRendererTest extends TestCase
         $this->assertStringContainsString('/\\', $joined);
     }
 
+    public function testRenderNonAsciiCharacter()
+    {
+        $font = FigletFont::load(self::FONTS_DIR.'/standard.flf');
+        $renderer = new FigletRenderer($font);
+
+        $this->assertSame([
+            '  _   _',
+            ' (_)_(_)',
+            '   /_\\',
+            '  / _ \\',
+            ' /_/ \\_\\',
+        ], $renderer->render('Ä'));
+    }
+
     public function testRenderMultipleCharacters()
     {
         $font = FigletFont::load(self::FONTS_DIR.'/big.flf');

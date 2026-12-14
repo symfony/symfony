@@ -91,13 +91,7 @@ final class BackedEnumValueResolver implements ValueResolverInterface
             throw InvalidArgumentException::fromEnumValue($argument->name, get_debug_type($value), $argument->suggestedValues);
         }
 
-        try {
-            $enum = $class::tryFrom($value);
-        } catch (\TypeError) {
-            $enum = null;
-        }
-
-        return $enum ?? throw InvalidArgumentException::fromEnumValue($argument->name, $value, $argument->suggestedValues);
+        return Argument::resolveBackedEnum($class, $value) ?? throw InvalidArgumentException::fromEnumValue($argument->name, $value, $argument->suggestedValues);
     }
 
     private function resolveOption(Option $option, string $class, mixed $value): ?\BackedEnum
@@ -114,12 +108,6 @@ final class BackedEnumValueResolver implements ValueResolverInterface
             throw InvalidOptionException::fromEnumValue($option->name, get_debug_type($value), $option->suggestedValues);
         }
 
-        try {
-            $enum = $class::tryFrom($value);
-        } catch (\TypeError) {
-            $enum = null;
-        }
-
-        return $enum ?? throw InvalidOptionException::fromEnumValue($option->name, $value, $option->suggestedValues);
+        return Argument::resolveBackedEnum($class, $value) ?? throw InvalidOptionException::fromEnumValue($option->name, $value, $option->suggestedValues);
     }
 }

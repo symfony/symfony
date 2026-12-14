@@ -66,6 +66,24 @@ final class FirebaseTransportTest extends TransportTestCase
         $transport->send(new ChatMessage('Hello!', $options));
     }
 
+    #[DataProvider('notificationBodyProvider')]
+    public function testSendSetsTheNotificationBody(string $expectedBody, FirebaseOptions $options)
+    {
+        $client = new MockHttpClient(function (string $method, string $url, array $options) use ($expectedBody): ResponseInterface {
+            $this->assertSame($expectedBody, json_decode($options['body'], true)['message']['notification']['body']);
+
+            return new MockResponse('{"name":"projects/test_project_id/messages/1"}', ['response_headers' => ['content-type' => ['application/json']]]);
+        });
+
+        self::createTransport($client)->send(new ChatMessage('Hello!', $options));
+    }
+
+    public static function notificationBodyProvider(): iterable
+    {
+        yield 'subject' => ['Hello!', new FirebaseOptions('recipient-id')];
+        yield 'body option' => ['body option', (new FirebaseOptions('recipient-id'))->body('body option')];
+    }
+
     public static function sendWithErrorThrowsExceptionProvider(): iterable
     {
         yield [new MockResponse(

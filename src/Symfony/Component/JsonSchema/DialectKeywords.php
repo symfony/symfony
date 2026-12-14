@@ -36,13 +36,14 @@ final class DialectKeywords
     }
 
     /**
-     * Tells whether a schema allows null, with a type union, the nullable flag or an anyOf branch.
+     * Tells whether a schema allows null, either because no keyword applies to null or with a type union, the nullable flag or an anyOf branch.
      *
      * @param array<string, mixed> $schema
      */
     public static function allowsNull(array $schema): bool
     {
-        return true === ($schema['nullable'] ?? false)
+        return !self::constrainsNull($schema)
+            || true === ($schema['nullable'] ?? false)
             || \in_array('null', (array) ($schema['type'] ?? []), true)
             || array_any($schema['anyOf'] ?? [], static fn (array|bool $branch): bool => \is_bool($branch) ? $branch : self::allowsNull($branch));
     }
@@ -57,6 +58,10 @@ final class DialectKeywords
     public static function withoutNull(array $schema): array
     {
         unset($schema['nullable']);
+
+        if (!self::constrainsNull($schema)) {
+            return [...$schema, 'not' => ['enum' => [null]]];
+        }
 
         if (isset($schema['type'])) {
             $types = array_values(array_filter((array) $schema['type'], static fn (mixed $type): bool => 'null' !== $type));
@@ -85,7 +90,7 @@ final class DialectKeywords
 
             foreach ($schema['anyOf'] as $branch) {
                 if (true === $branch) {
-                    $branches[] = ['not' => ['type' => 'null']];
+                    $branches[] = self::withoutNull([]);
 
                     continue;
                 }
@@ -109,5 +114,17 @@ final class DialectKeywords
         }
 
         return $schema;
+    }
+
+    /**
+     * Tells whether a schema has a keyword that applies to values of any type, null included.
+     *
+     * Other keywords are annotations or apply to some types only, so they accept null.
+     *
+     * @param array<string, mixed> $schema
+     */
+    private static function constrainsNull(array $schema): bool
+    {
+        return (bool) array_intersect_key($schema, array_flip(['type', 'enum', 'const', 'not', 'allOf', 'anyOf', 'oneOf', 'if', '$ref', '$dynamicRef']));
     }
 }

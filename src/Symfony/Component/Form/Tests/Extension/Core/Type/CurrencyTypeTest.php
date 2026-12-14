@@ -25,7 +25,7 @@ class CurrencyTypeTest extends BaseTypeTestCase
 
     protected function setUp(): void
     {
-        IntlTestHelper::requireIntl($this);
+        IntlTestHelper::requireIntl($this, '');
 
         parent::setUp();
     }

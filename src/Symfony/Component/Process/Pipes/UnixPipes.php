@@ -119,19 +119,25 @@ class UnixPipes extends AbstractPipes
         $r = $this->pipes;
         unset($r[0]);
 
-        // let's have a look if something changed in streams
-        set_error_handler($this->handleError(...));
-        if (($r || $w) && !$this->select($r, $w, $blocking ? (int) (Process::TIMEOUT_PRECISION * 1E6) : 0)) {
-            restore_error_handler();
-            // if a system call has been interrupted, forget about it, let's try again
-            // otherwise, an error occurred, let's reset pipes
-            if (!$this->hasSystemCallBeenInterrupted()) {
-                $this->close();
+        if ($r || $w) {
+            // let's have a look if something changed in streams
+            set_error_handler($this->handleError(...));
+            try {
+                $selected = $this->select($r, $w, $blocking ? (int) (Process::TIMEOUT_PRECISION * 1E6) : 0);
+            } finally {
+                restore_error_handler();
             }
 
-            return $read;
+            if (!$selected) {
+                // if a system call has been interrupted, forget about it, let's try again
+                // otherwise, an error occurred, let's reset pipes
+                if (!$this->hasSystemCallBeenInterrupted()) {
+                    $this->close();
+                }
+
+                return $read;
+            }
         }
-        restore_error_handler();
 
         foreach ($r as $pipe) {
             // prior PHP 5.4 the array passed to stream_select is modified and

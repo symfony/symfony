@@ -86,6 +86,10 @@ final class ReflectionPropertyMetadataFactory implements PropertyMetadataFactory
                 continue;
             }
 
+            if ($readMetadataFromTarget && null === $mapping->source && ($mapping->target ?? $property) !== $property) {
+                continue;
+            }
+
             // when metadata is read from the source, $mapping->source describes the reverse mapping and must not be resolved against $source, unless the mapping comes from a target class
             $sourceProperty = $readMetadataFromTarget || $mapping->targetClass ? $mapping->source ?? $property : $property;
             $targetProperty = $mapping->target ?? $property;

@@ -99,6 +99,55 @@ class BackedEnumValueResolverTest extends TestCase
             self::createArgumentMetadata('suit', Suit::class),
             [Suit::Hearts],
         ];
+
+        yield 'int enum from int' => [
+            self::createRequest(['suit' => 1]),
+            self::createArgumentMetadata('suit', IntEnum::class),
+            [IntEnum::One],
+        ];
+
+        yield 'int enum from int string' => [
+            self::createRequest(['suit' => '1']),
+            self::createArgumentMetadata('suit', IntEnum::class),
+            [IntEnum::One],
+        ];
+
+        yield 'int enum from signed int string' => [
+            self::createRequest(['suit' => '+1']),
+            self::createArgumentMetadata('suit', IntEnum::class),
+            [IntEnum::One],
+        ];
+
+        yield 'int enum from zero-padded int string' => [
+            self::createRequest(['suit' => '01']),
+            self::createArgumentMetadata('suit', IntEnum::class),
+            [IntEnum::One],
+        ];
+    }
+
+    #[DataProvider('provideInvalidIntBackedEnumValues')]
+    public function testResolveThrowsNotFoundOnNonIntegerNumericValue(string $value)
+    {
+        $resolver = new BackedEnumValueResolver();
+        $request = self::createRequest(['suit' => $value]);
+        $metadata = self::createArgumentMetadata('suit', IntEnum::class);
+
+        $this->expectException(NotFoundHttpException::class);
+        $this->expectExceptionMessage(\sprintf('Could not resolve the "%s $suit" controller argument: "%s" is not a valid backing value for enum "%s".', IntEnum::class, $value, IntEnum::class));
+
+        $resolver->resolve($request, $metadata);
+    }
+
+    public static function provideInvalidIntBackedEnumValues(): iterable
+    {
+        yield 'float with fraction' => ['1.5'];
+        yield 'float with zero fraction' => ['1.0'];
+        yield 'scientific notation' => ['1e0'];
+        yield 'leading whitespace' => [' 1'];
+        yield 'trailing whitespace' => ['1 '];
+        yield 'trailing newline' => ["1\n"];
+        yield 'positive overflow' => ['999999999999999999999999999999'];
+        yield 'negative overflow' => ['-999999999999999999999999999999'];
     }
 
     public function testResolveThrowsNotFoundOnInvalidValue()

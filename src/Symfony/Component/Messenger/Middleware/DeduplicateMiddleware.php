@@ -15,6 +15,8 @@ use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Stamp\DeduplicateStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
+use Symfony\Component\Messenger\Stamp\RedispatchStamp;
+use Symfony\Component\Messenger\Stamp\TrustStamp;
 
 final class DeduplicateMiddleware implements MiddlewareInterface
 {
@@ -29,8 +31,13 @@ final class DeduplicateMiddleware implements MiddlewareInterface
         }
 
         $lock = null;
+        $isReceived = null !== $envelope->last(ReceivedStamp::class);
+        $isRedispatch = $isReceived && null !== $envelope->last(RedispatchStamp::class) && $envelope->last(TrustStamp::class)?->isTrusted();
 
-        if (!$envelope->last(ReceivedStamp::class)) {
+        if (!$isReceived || $isRedispatch) {
+            // a Key keeps the token of the lock it acquired, so a stamp that is dispatched again needs a new Key
+            $stamp = new DeduplicateStamp((string) $stamp->getKey(), $stamp->getTtl(), $stamp->onlyDeduplicateInQueue());
+            $envelope = $envelope->withoutAll(DeduplicateStamp::class)->with($stamp);
             $lock = $this->lockFactory->createLockFromKey($stamp->getKey(), $stamp->getTtl(), false);
 
             if (!$lock->acquire()) {
@@ -52,7 +59,12 @@ final class DeduplicateMiddleware implements MiddlewareInterface
             throw $e;
         }
 
-        if ($envelope->last(ReceivedStamp::class) && !$stamp->onlyDeduplicateInQueue()) {
+        if ($isRedispatch) {
+            // SendMessageMiddleware removes this stamp from the messages it sends, so a message that keeps it was handled in this process
+            if ($envelope->last(RedispatchStamp::class)) {
+                $lock->release();
+            }
+        } elseif ($envelope->last(ReceivedStamp::class) && !$stamp->onlyDeduplicateInQueue()) {
             $this->lockFactory->createLockFromKey($stamp->getKey())->release();
         }
 

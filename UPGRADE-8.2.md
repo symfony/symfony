@@ -437,7 +437,7 @@ Notifier
  * Deprecate reading a value that is not a boolean with `Dsn::getBooleanOption()`; it will throw in 9.0. The
    boolean values it accepts are `1`/`0`, `true`/`false`, `on`/`off`, `yes`/`no` and the empty string, which reads as `false`
  * Deprecate the `LineNotify` transport as LINE Notify was shut down, use `LineBot` instead
- * Deprecate the Firebase `firebase://USERNAME:PASSWORD@default` DSN and the `$token` argument of `FirebaseTransport::__construct()`, use `firebase://PROJECT_ID?client_email=...&private_key_id=...&private_key=...` with the credentials of a service account instead
+ * Deprecate the Firebase `firebase://USERNAME:PASSWORD@default` DSN and the `$token` argument of `FirebaseTransport::__construct()`, use `firebase://CLIENT_EMAIL@default?project_id=...&private_key_id=...&private_key=...` with the credentials of a service account instead
  * Deprecate the Firebase `AndroidNotification`, `IOSNotification` and `WebNotification` classes, use `FirebaseOptions` instead
  * Deprecate the autowiring aliases named after the webhook request parsers of the bridges, type `Symfony\Component\Webhook\Client\RequestParserInterface` and select the parser with `#[Target('notifier.twilio')]` for instance
 

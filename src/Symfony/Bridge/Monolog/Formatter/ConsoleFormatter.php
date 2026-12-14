@@ -165,8 +165,13 @@ final class ConsoleFormatter implements FormatterInterface
 
         $replacements = [];
         foreach ($context as $k => $v) {
+            $v = $this->dumpData($v, false);
+
             // Remove quotes added by the dumper around string.
-            $v = trim($this->dumpData($v, false), '"');
+            if (preg_match('/^("""|")(.*)\1$/sD', $v, $m)) {
+                $v = $m[2];
+            }
+
             $v = OutputFormatter::escape($v);
             $replacements['{'.$k.'}'] = \sprintf('<comment>%s</>', $v);
         }

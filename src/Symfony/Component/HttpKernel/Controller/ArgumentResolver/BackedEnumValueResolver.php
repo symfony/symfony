@@ -59,6 +59,14 @@ final class BackedEnumValueResolver implements ValueResolverInterface
             throw new NotFoundHttpException(\sprintf('Could not resolve the "%s $%s" controller argument: expecting an int or string, got "%s".', $type, $name, get_debug_type($value)));
         }
 
+        if (\is_string($value) && is_numeric($value) && 'int' === (new \ReflectionEnum($type))->getBackingType()->getName()) {
+            if (!\is_int($intValue = $value + 0) || !preg_match('/^[+-]?\d+$/D', $value)) {
+                throw new NotFoundHttpException(\sprintf('Could not resolve the "%s $%s" controller argument: "%s" is not a valid backing value for enum "%s".', $type, $name, $value, $type));
+            }
+
+            $value = $intValue;
+        }
+
         try {
             return [$type::from($value)];
         } catch (\ValueError|\TypeError $e) {

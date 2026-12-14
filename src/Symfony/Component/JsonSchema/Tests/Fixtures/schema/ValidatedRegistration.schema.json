@@ -47,7 +47,7 @@
                         "string",
                         "null"
                     ],
-                    "pattern": "^([A-Z]{2})$"
+                    "pattern": "^([A-Z]{2})?$"
                 },
                 "plan": {
                     "type": [

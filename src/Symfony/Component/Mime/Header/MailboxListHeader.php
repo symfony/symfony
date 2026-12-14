@@ -197,6 +197,6 @@ final class MailboxListHeader extends AbstractHeader
      */
     protected function tokenNeedsEncoding(string $token): bool
     {
-        return preg_match('/[()<>\[\]:;@\,."]/', $token) || parent::tokenNeedsEncoding($token);
+        return preg_match('/[()<>\[\]:;@\\\\\,."]/', $token) || parent::tokenNeedsEncoding($token);
     }
 }

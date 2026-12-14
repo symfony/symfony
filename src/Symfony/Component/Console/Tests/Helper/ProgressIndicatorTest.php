@@ -13,6 +13,7 @@ namespace Symfony\Component\Console\Tests\Helper;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Helper\ProgressIndicator;
@@ -84,6 +85,35 @@ class ProgressIndicatorTest extends TestCase
             ' Starting...'.\PHP_EOL.
             ' Midway...'.\PHP_EOL.
             ' Done...'.\PHP_EOL.\PHP_EOL,
+            stream_get_contents($output->getStream())
+        );
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testSetMessageDoesNotDisplayInactiveIndicator(bool $decorated)
+    {
+        $bar = new ProgressIndicator($output = $this->getOutputStream($decorated));
+        $bar->setMessage('Before starting');
+
+        rewind($output->getStream());
+        $this->assertSame('', stream_get_contents($output->getStream()));
+
+        $bar->start('Starting...');
+        $bar->setMessage('Working...');
+        $bar->finish('Done...');
+        $bar->setMessage('After finishing');
+
+        rewind($output->getStream());
+
+        $this->assertSame(
+            $decorated
+                ? $this->generateOutput(' - Starting...').
+                    $this->generateOutput(' - Working...').
+                    $this->generateOutput(' ✔ Done...').\PHP_EOL
+                : ' Starting...'.\PHP_EOL.
+                    ' Working...'.\PHP_EOL.
+                    ' Done...'.\PHP_EOL.\PHP_EOL,
             stream_get_contents($output->getStream())
         );
     }

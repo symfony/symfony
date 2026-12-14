@@ -130,6 +130,31 @@ class ParserTest extends TestCase
         $this->assertSameData($expected, $data);
     }
 
+    #[DataProvider('provideTaggedValueTopLevelOnNextLine')]
+    public function testTaggedValueTopLevelOnNextLine(string $yml, mixed $value)
+    {
+        $data = $this->parser->parse($yml, Yaml::PARSE_CUSTOM_TAGS);
+
+        $this->assertSameData(new TaggedValue('tag', $value), $data);
+    }
+
+    public static function provideTaggedValueTopLevelOnNextLine(): iterable
+    {
+        yield 'empty mapping' => ["!tag\n{  }", []];
+        yield 'empty sequence' => ["!tag\n[]", []];
+        yield 'inline mapping' => ["!tag\n{ a: 1 }", ['a' => 1]];
+        yield 'inline sequence' => ["!tag\n[1, 2]", [1, 2]];
+        yield 'double-quoted string' => ["!tag\n\"a\"", 'a'];
+        yield 'single-quoted string' => ["!tag\n'a'", 'a'];
+    }
+
+    public function testTaggedValueNestedOnNextLine()
+    {
+        $data = $this->parser->parse("a:\n  !tag\n  [1]", Yaml::PARSE_CUSTOM_TAGS);
+
+        $this->assertSameData(['a' => new TaggedValue('tag', [1])], $data);
+    }
+
     public function testTaggedValueWithoutValue()
     {
         $this->assertSameData(['foo' => new TaggedValue('custom', ''), 'bar' => 1], $this->parser->parse("foo: !custom\nbar: 1", Yaml::PARSE_CUSTOM_TAGS));
@@ -2291,6 +2316,40 @@ class ParserTest extends TestCase
         $this->assertSame(['foo' => "line 1\nline 2"], $this->parser->parse($yaml));
     }
 
+    #[DataProvider('provideUnquotedMultilineScalarsStartingOnTheKeyLineWithEmptyLines')]
+    public function testUnquotedMultilineScalarStartingOnTheKeyLineWithEmptyLines(array $expected, string $yaml)
+    {
+        $this->assertSame($expected, $this->parser->parse($yaml));
+    }
+
+    public static function provideUnquotedMultilineScalarsStartingOnTheKeyLineWithEmptyLines(): iterable
+    {
+        yield 'mapping value' => [
+            ['foo' => "line 1\nline 2", 'bar' => 1],
+            "foo: line 1\n\n  line 2\nbar: 1",
+        ];
+
+        yield 'sequence item' => [
+            ["line 1\nline 2", 'x'],
+            "- line 1\n\n  line 2\n- x",
+        ];
+
+        yield 'nested mapping value' => [
+            ['foo' => ['bar' => "line 1\nline 2", 'baz' => 1]],
+            "foo:\n  bar: line 1\n\n    line 2\n  baz: 1",
+        ];
+
+        yield 'two empty lines' => [
+            ['foo' => "line 1\n\nline 2"],
+            "foo: line 1\n\n\n  line 2",
+        ];
+
+        yield 'empty lines after the scalar' => [
+            ['foo' => 'line 1 line 2', 'bar' => 1],
+            "foo: line 1\n  line 2\n\n\nbar: 1",
+        ];
+    }
+
     #[DataProvider('provideInvalidYamlFiles')]
     public function testLineNumberInException(int $expectedLine, string $yaml, string $message)
     {
@@ -2372,6 +2431,29 @@ class ParserTest extends TestCase
                        - y: 2
                 YAML,
             'Unable to parse',
+        ];
+
+        yield 'colon_in_unquoted_value_followed_by_empty_lines' => [
+            1,
+            <<<YAML
+                foo: bar: baz
+
+
+                qux: 1
+                YAML,
+            'A colon cannot be used in an unquoted mapping value',
+        ];
+
+        yield 'duplicate_key_followed_by_an_empty_line_and_a_comment' => [
+            2,
+            <<<YAML
+                foo: bar
+                foo: baz
+
+                  # comment
+                qux: 1
+                YAML,
+            'Duplicate key "foo" detected',
         ];
     }
 

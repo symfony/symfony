@@ -61,6 +61,7 @@ use Symfony\Component\JsonSchema\Tests\Fixtures\NativeObjectProperties;
 use Symfony\Component\JsonSchema\Tests\Fixtures\NestedAttributesBook;
 use Symfony\Component\JsonSchema\Tests\Fixtures\NestedCompoundItem;
 use Symfony\Component\JsonSchema\Tests\Fixtures\NonSerializableProperties;
+use Symfony\Component\JsonSchema\Tests\Fixtures\NormalizedNotBlank;
 use Symfony\Component\JsonSchema\Tests\Fixtures\NullableConstraints;
 use Symfony\Component\JsonSchema\Tests\Fixtures\NullableUnionChoice;
 use Symfony\Component\JsonSchema\Tests\Fixtures\PrivatelyConstructedSnapshot;
@@ -84,6 +85,7 @@ use Symfony\Component\JsonSchema\Tests\Fixtures\Shelf;
 use Symfony\Component\JsonSchema\Tests\Fixtures\StrictInput;
 use Symfony\Component\JsonSchema\Tests\Fixtures\Ticket;
 use Symfony\Component\JsonSchema\Tests\Fixtures\UnboundedDistance;
+use Symfony\Component\JsonSchema\Tests\Fixtures\UnconstrainedConstraints;
 use Symfony\Component\JsonSchema\Tests\Fixtures\UnionProperties;
 use Symfony\Component\JsonSchema\Tests\Fixtures\ValidatedRegistration;
 use Symfony\Component\JsonSchema\Tests\Fixtures\Vehicle;
@@ -733,6 +735,30 @@ class SchemaGeneratorTest extends TestCase
         $this->assertSameSchema(['type' => 'boolean', 'nullable' => true, 'not' => ['enum' => [false]]], $properties['giftWrapped']);
     }
 
+    #[DataProvider('provideNotBlankNormalizerDialects')]
+    public function testNotBlankNormalizersDoNotRestrictTheRawStringLength(Dialect $dialect, array $nullableString)
+    {
+        $definition = SchemaGenerator::create()->generate(Type::object(NormalizedNotBlank::class), new Configuration($dialect))->getDefinitions()['NormalizedNotBlank'];
+
+        $this->assertSameSchema([
+            'label' => ['type' => 'string'],
+            'requiredLabel' => ['type' => 'string'],
+            'optionalLabel' => $nullableString,
+            'confirmed' => ['type' => 'boolean', 'not' => $dialect->const(false)],
+            'tags' => ['type' => 'array', 'items' => ['type' => 'string'], 'minItems' => 1],
+            'reference' => ['type' => 'string', 'minLength' => 1],
+            'code' => ['type' => 'string', 'minLength' => 2],
+        ], $definition['properties']);
+        $this->assertSame(['label', 'requiredLabel', 'confirmed', 'tags', 'reference', 'code'], $definition['required']);
+    }
+
+    public static function provideNotBlankNormalizerDialects(): iterable
+    {
+        yield 'JSON Schema 2020-12' => [Dialect::jsonSchema202012(), ['type' => ['string', 'null']]];
+        yield 'OpenAPI 3.1' => [Dialect::openApi31(), ['type' => ['string', 'null']]];
+        yield 'OpenAPI 3.0' => [Dialect::openApi30(), ['type' => 'string', 'nullable' => true]];
+    }
+
     public function testRepeatedBoundsKeepTheTightestWithTheDialectSyntax()
     {
         $properties = SchemaGenerator::create()->generate(Type::object(RepeatedConstraints::class), new Configuration(Dialect::openApi30()))->getDefinitions()['RepeatedConstraints']['properties'];
@@ -742,13 +768,47 @@ class SchemaGeneratorTest extends TestCase
         $this->assertSameSchema(['type' => 'integer', 'default' => 1, 'minimum' => 1, 'maximum' => 5, 'exclusiveMaximum' => true], $properties['stars']);
     }
 
+    #[DataProvider('provideUnconstrainedConstraintDialects')]
+    public function testUnconstrainedPropertiesKeepTheirNullConstraints(Dialect $dialect)
+    {
+        $definition = SchemaGenerator::create()->generate(Type::object(UnconstrainedConstraints::class), new Configuration($dialect))->getDefinitions()['UnconstrainedConstraints'];
+
+        $this->assertSameSchema([
+            'required' => ['not' => ['enum' => [null]]],
+            'untypedRequired' => ['not' => ['enum' => [null]]],
+            'choice' => ['enum' => ['a', 'b', null]],
+            'untypedChoice' => ['enum' => ['a', 'b', null]],
+            'requiredWithDefault' => ['default' => 'a', 'not' => ['enum' => [null]]],
+            'choiceWithDefault' => ['default' => 'a', 'enum' => ['a', 'b', null]],
+            'requiredChoice' => ['not' => ['enum' => [null]], 'enum' => ['a', 'b']],
+        ], $definition['properties']);
+        $this->assertSame(['required', 'untypedRequired', 'requiredWithDefault', 'requiredChoice'], $definition['required']);
+    }
+
+    public static function provideUnconstrainedConstraintDialects(): iterable
+    {
+        yield 'JSON Schema 2020-12' => [Dialect::jsonSchema202012()];
+        yield 'OpenAPI 3.1' => [Dialect::openApi31()];
+        yield 'OpenAPI 3.0' => [Dialect::openApi30()];
+    }
+
+    public function testProvidedSchemasWithKeywordsForOtherTypesKeepTheirNullConstraints()
+    {
+        $generator = SchemaGenerator::create(null, [], [new FixedPropertySchemaProvider(UnconstrainedConstraints::class, 'required', ['format' => 'uuid']), new FixedPropertySchemaProvider(UnconstrainedConstraints::class, 'choice', ['x-kind' => 'code'])]);
+
+        $properties = $generator->generate(Type::object(UnconstrainedConstraints::class))->getDefinitions()['UnconstrainedConstraints']['properties'];
+
+        $this->assertSameSchema(['format' => 'uuid', 'not' => ['enum' => [null]]], $properties['required']);
+        $this->assertSameSchema(['x-kind' => 'code', 'enum' => ['a', 'b', null]], $properties['choice']);
+    }
+
     public function testRepeatedConstraintsKeepThePatternsOfTheProvidedSchema()
     {
         $generator = SchemaGenerator::create(null, [], [new FixedPropertySchemaProvider(RepeatedConstraints::class, 'openingTime', ['type' => 'string', 'pattern' => '^[0-2]', 'allOf' => [['maxLength' => 8]]])]);
 
         $definition = $generator->generate(Type::object(RepeatedConstraints::class))->getDefinitions()['RepeatedConstraints'];
 
-        $this->assertSameSchema(['type' => 'string', 'pattern' => '^[0-2]', 'allOf' => [['maxLength' => 8], ['pattern' => '^\\d{2}:\\d{2}:\\d{2}$'], ['pattern' => '^(0.*)$']], 'default' => ''], $definition['properties']['openingTime']);
+        $this->assertSameSchema(['type' => 'string', 'pattern' => '^[0-2]', 'allOf' => [['maxLength' => 8], ['pattern' => '^(\\d{2}:\\d{2}:\\d{2})?$'], ['pattern' => '^(0.*)?$']], 'default' => ''], $definition['properties']['openingTime']);
     }
 
     public function testUnsupportedNullSyntaxDropsNullability()
@@ -1105,7 +1165,7 @@ class SchemaGeneratorTest extends TestCase
         $strictDefinition = SchemaGenerator::create()->generate(Type::object(NestedCompoundItem::class), new Configuration(validationGroups: ['strict']))->getDefinitions()['NestedCompoundItem-validation.strict'];
 
         $this->assertArrayNotHasKey('required', $strictDefinition);
-        $this->assertSameSchema(['type' => 'string', 'default' => '', 'pattern' => '^([a-z]+)$'], $strictDefinition['properties']['code']);
+        $this->assertSameSchema(['type' => 'string', 'default' => '', 'pattern' => '^([a-z]+)?$'], $strictDefinition['properties']['code']);
     }
 
     public function testSequentiallyWithValidConstraint()

@@ -1,0 +1,40 @@
+imports:
+    - { resource: ./../config/framework.yml }
+
+framework:
+    http_client:
+        mock_response_factory: Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\AccessTokenBundle\Security\Http\OidcDiscoveryResponseFactory
+
+security:
+    providers:
+        in_memory:
+            memory:
+                users:
+                    dunglas: { roles: [ROLE_USER] }
+
+    firewalls:
+        main:
+            pattern: ^/
+            access_token:
+                token_handler:
+                    oidc:
+                        claim: 'username'
+                        audience: 'Symfony OIDC'
+                        issuers: [ 'https://www.example.com' ]
+                        algorithms: ['ES256']
+                        enforce_at_jwt_type: true
+                        discovery:
+                            base_uri: 'https://www.example.com/'
+                            cache: { id: cache.app }
+                token_extractors: 'header'
+                realm: 'My API'
+
+    access_control:
+        - { path: ^/foo, roles: ROLE_USER }
+
+services:
+    Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\AccessTokenBundle\Security\Http\OidcDiscoveryResponseFactory: ~
+
+    Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\AccessTokenBundle\Security\Handler\DecoratingAccessTokenHandler:
+        decorates: security.access_token_handler.main
+        arguments: ['@.inner']

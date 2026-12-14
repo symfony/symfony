@@ -21,6 +21,9 @@
         "symfony/http-client": "^7.4|^8.0",
         "symfony/notifier": "^8.2"
     },
+    "require-dev": {
+        "symfony/event-dispatcher": "^7.4|^8.0"
+    },
     "autoload": {
         "psr-4": { "Symfony\\Component\\Notifier\\Bridge\\Ntfy\\": "" },
         "exclude-from-classmap": [

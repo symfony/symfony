@@ -33,7 +33,7 @@ final class NtfyTransportFactory extends AbstractTransportFactory
         // "secureHttp" is the legacy spelling of the "ssl" option
         $ssl = $this->getSsl($dsn) ?? $dsn->getBooleanOption('secureHttp', true);
 
-        $transport = (new NtfyTransport($topic, $ssl))->setHost($host);
+        $transport = (new NtfyTransport($topic, $ssl, $this->client, $this->dispatcher))->setHost($host);
         if ($port = $dsn->getPort()) {
             $transport->setPort($port);
         }

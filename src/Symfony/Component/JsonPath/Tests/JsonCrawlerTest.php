@@ -859,6 +859,9 @@ class JsonCrawlerTest extends TestCase
         yield 'dash sign' => ['$.a-b.c', 'invalid character in property name "a-b"'];
         yield 'relative query' => ['$.x[?@.a-b.c]', 'invalid character in property name "a-b"'];
         yield 'whitespace after dot' => ['$.a. .b', 'whitespace is not allowed after a dot.'];
+        yield 'trailing whitespace after a name' => ['$.a ', 'whitespace is not allowed at the end of the query.'];
+        yield 'trailing whitespace after a bracket' => ["\$['a']\n", 'whitespace is not allowed at the end of the query.'];
+        yield 'trailing whitespace after the root' => ['$ ', 'whitespace is not allowed at the end of the query.'];
         yield 'bracket after dot in relative query' => ['$.x[?@.[0]]', 'a dot must be followed by a member name or a wildcard.'];
         yield 'trailing descendant in relative query' => ['$.x[?@.a..]', 'descendant segment must be followed by a selector.'];
     }
@@ -1307,7 +1310,7 @@ class JsonCrawlerTest extends TestCase
 
     public function testLongestQueryIsAccepted()
     {
-        $this->assertSame([1], (new JsonCrawler('{"a":1}'))->find('$.a'.str_repeat(' ', 99997)));
+        $this->assertSame([1], (new JsonCrawler('{"a":1}'))->find('$'.str_repeat(' ', 99997).'.a'));
     }
 
     #[DataProvider('provideLongFilterExpressions')]
@@ -1454,6 +1457,28 @@ class JsonCrawlerTest extends TestCase
         ];
     }
 
+    #[DataProvider('provideNestedFiltersCombiningConditions')]
+    public function testNestedFilterCombiningConditions(string $path, array $expected)
+    {
+        $crawler = new JsonCrawler('{"l": [{"t": [{"a": 1}, {"b": 2}]}, {"t": [{"a": 3}]}]}');
+
+        $this->assertSame($expected, $crawler->find($path));
+    }
+
+    public static function provideNestedFiltersCombiningConditions(): iterable
+    {
+        $first = ['t' => [['a' => 1], ['b' => 2]]];
+        $second = ['t' => [['a' => 3]]];
+
+        yield 'or' => ['$.l[?@.t[?@.a == 3 || @.b]]', [$first, $second]];
+        yield 'and' => ['$.l[?@.t[?@.a && @.a > 2]]', [$second]];
+        yield 'negated' => ['$.l[?!@.t[?@.a && @.a > 2]]', [$first]];
+        yield 'next to another condition' => ['$.l[?@.t[?@.a == 3 || @.b] && @.t[1]]', [$first]];
+        yield 'in a function argument' => ['$.l[?count(@.t[?@.a || @.b]) == 2]', [$first]];
+        yield 'followed by a wildcard' => ['$.l[?@.t[?3 == @.a].*]', [$second]];
+        yield 'followed by descendants' => ['$.l[?@.t[?@.a == @.a]..a]', [$first, $second]];
+    }
+
     public function testUnknownFunction()
     {
         $this->expectException(JsonCrawlerException::class);
@@ -1478,6 +1503,55 @@ class JsonCrawlerTest extends TestCase
         yield 'value() of zero' => ['$.store.book[?value(0) == 0]', 'the JsonPath function "value" requires a query argument, not a literal.'];
         yield 'value() of a string' => ['$.store.book[?value("a") == "a"]', 'the JsonPath function "value" requires a query argument, not a literal.'];
         yield 'value() of null' => ['$.store.book[?value(null) == null]', 'the JsonPath function "value" requires a query argument, not a literal.'];
+    }
+
+    #[DataProvider('provideFiltersCombiningComparisons')]
+    public function testFilterCombiningComparisons(string $path, array $expected)
+    {
+        $crawler = new JsonCrawler('{"l": [{"a": 1, "b": true}, {"a": 2, "c": [0]}], "x,y": 1}');
+
+        $this->assertSame($expected, $crawler->find($path));
+    }
+
+    public static function provideFiltersCombiningComparisons(): iterable
+    {
+        $first = ['a' => 1, 'b' => true];
+        $second = ['a' => 2, 'c' => [0]];
+
+        yield 'number on the left after a number on the right' => ['$.l[?@.a > 0 && 1 == @.a]', [$first]];
+        yield 'number on the left after a number on the right, or' => ['$.l[?@.a == 5 || 2 == @.a]', [$second]];
+        yield 'boolean on the left' => ['$.l[?@.a == 1 && true == @.b]', [$first]];
+        yield 'two literals' => ['$.l[?@.a == 1 && 1 < 2]', [$first]];
+        yield 'non-singular query next to a comparison' => ['$.l[?@.a == @.b || @.c[*]]', [$second]];
+        yield 'non-singular query in another filter' => ['$.l[?@.a == @.d, ?@.c[*]]', [$second]];
+        yield 'comma in a name' => ["\$.l[?@.a == \$['x,y']]", [$first]];
+        yield 'value() and a boolean' => ['$.l[?value(@.b) == true]', [$first]];
+        yield 'boolean and value()' => ['$.l[?false != value(@.b)]', [$first, $second]];
+        yield 'count() and a boolean' => ['$.l[?count(@.*) == true]', []];
+        yield 'length() and a boolean' => ['$.l[?length(@.c) != false]', [$first, $second]];
+    }
+
+    #[DataProvider('provideFiltersWithUnexpectedOperands')]
+    public function testFilterWithUnexpectedOperandThrows(string $path, string $message)
+    {
+        $crawler = new JsonCrawler('[{"a": 1}]');
+
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage($message);
+
+        $crawler->find($path);
+    }
+
+    public static function provideFiltersWithUnexpectedOperands(): iterable
+    {
+        yield 'number after a comparison' => ['$[?@.a == 1 && 1]', 'literals must be compared'];
+        yield 'negative number after a comparison' => ['$[?@.a == 1 || -1]', 'literals and function results must be compared'];
+        yield 'literal in parentheses' => ['$[?@.a == 1 || (true)]', 'literals must be compared'];
+        yield 'count() after a comparison' => ['$[?@.a == 1 && count(@.*)]', 'literals and function results must be compared'];
+        yield 'name without a query' => ['$[?.a]', 'literals and function results must be compared'];
+        yield 'single equals sign' => ['$[?1 = 1]', 'literals and function results must be compared'];
+        yield 'match() and a boolean' => ['$[?match(@.a, "a") == true]', 'the result of match() and search() is not comparable'];
+        yield 'number and search()' => ['$[?1 < search(@.a, "a")]', 'the result of match() and search() is not comparable'];
     }
 
     #[DataProvider('provideNonSingularComparisonOperands')]
@@ -1534,6 +1608,28 @@ class JsonCrawlerTest extends TestCase
 
         $this->assertSame([['a' => 1, 'b' => ['a' => 1]]], $crawler->find('$[?count(@..a) == 2]'));
         $this->assertSame([['a' => 1, 'b' => ['a' => 1]]], $crawler->find('$[?(count(@[*]) == 2)]'));
+    }
+
+    #[DataProvider('provideRelativeQueriesWithBracketsInFilters')]
+    public function testRelativeQueryWithBracketsInFilter(string $path, array $expected)
+    {
+        $crawler = new JsonCrawler('{"o": [{"a": {"b": 1}}, {"a": {"b": 2}}], "l": [[[1, 2]], [[3, 4]], []]}');
+
+        $this->assertSame($expected, $crawler->find($path));
+    }
+
+    public static function provideRelativeQueriesWithBracketsInFilters(): iterable
+    {
+        yield 'several names' => ["\$.o[?@['a']['b']]", [['a' => ['b' => 1]], ['a' => ['b' => 2]]]];
+        yield 'several names in a comparison' => ["\$.o[?@['a']['b'] == 2]", [['a' => ['b' => 2]]]];
+        yield 'several names in a function argument' => ["\$.o[?count(@['a']['b']) == 1]", [['a' => ['b' => 1]], ['a' => ['b' => 2]]]];
+        yield 'brackets around a dotted name' => ["\$.o[?value(@['a'].*) == 1]", [['a' => ['b' => 1]]]];
+        yield 'several indexes' => ['$.l[?@[0][1]]', [[[1, 2]], [[3, 4]]]];
+        yield 'several indexes in a comparison' => ['$.l[?@[0][1] > 2]', [[[3, 4]]]];
+        yield 'negated' => ['$.l[?!@[0][1]]', [[]]];
+        yield 'whitespace before a bracket' => ['$.l[?@ [0]]', [[[1, 2]], [[3, 4]]]];
+        yield 'whitespace before a dot' => ['$.o[?@ .a]', [['a' => ['b' => 1]], ['a' => ['b' => 2]]]];
+        yield 'negated with whitespace' => ['$.l[?!@ [0]]', [[]]];
     }
 
     #[DataProvider('provideAbsoluteQueriesInFilters')]
@@ -1661,6 +1757,26 @@ class JsonCrawlerTest extends TestCase
         // one scan to locate the items, one read of them, one read of the whole document for $.target,
         // and one more scan with the JsonStreamer of 8.2
         $this->assertLessThanOrEqual(5 * \strlen($json), CountingStream::$bytesRead);
+    }
+
+    #[DataProvider('provideStreamedValuesOfAnotherType')]
+    public function testSelectorOnAStreamedValueOfAnotherType(string $path, string $json)
+    {
+        $this->assertSame([], (new JsonCrawler($json))->find($path));
+        $this->assertSame([], (new JsonCrawler(self::createStream($json)))->find($path));
+    }
+
+    public static function provideStreamedValuesOfAnotherType(): iterable
+    {
+        yield 'name on null' => ['$.a.b', '{"a": null}'];
+        yield 'name on a null document' => ['$.a.b', 'null'];
+        yield 'index on null' => ['$.a[0][1]', '{"a": null}'];
+        yield 'name on a list that contains it' => ['$.a[*]', '["a", "b"]'];
+        yield 'name on a nested list that contains it' => ['$.l.a[*]', '{"l": [ "a", "b" ]}'];
+        yield 'indexes after a name on a list that contains it' => ['$.a[0][0]', '[[1, 2], "a", 0]'];
+        yield 'index on an object' => ['$[0][*]', '{"a": {"b": 1}}'];
+        yield 'index on an object with several members' => ['$[0][*]', '{"a": {"b": 1}, "c": 2}'];
+        yield 'name on a string' => ['$.a.b.c', '{"a": "b"}'];
     }
 
     public function testStreamIsNotScannedOnceForEachSegmentOfTheQuery()

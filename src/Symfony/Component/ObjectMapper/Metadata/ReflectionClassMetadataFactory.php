@@ -69,7 +69,7 @@ final class ReflectionClassMetadataFactory implements ClassMetadataFactoryInterf
         return [
             'readMetadataFromTarget' => !$classMappings && !$this->sourceCarriesPropertyMetadata($source, $target),
             'classMappings' => $classMappings,
-            'classMappingsFromTarget' => $classMappings ? [] : $this->filterMetadataByTargetClass($this->metadataFactory->create($target), $target),
+            'classMappingsFromTarget' => $classMappings ? [] : $this->filterMetadataBySource($this->filterMetadataByTargetClass($this->metadataFactory->create($target), $target), $source),
             'hasConstructor' => null !== $constructor,
             'constructorParameters' => $parameters,
             'requiredConstructorParameters' => $constructor?->getNumberOfRequiredParameters() ?? 0,
@@ -98,5 +98,21 @@ final class ReflectionClassMetadataFactory implements ClassMetadataFactoryInterf
     private function filterMetadataByTargetClass(array $metadata, object $target): array
     {
         return array_values(array_filter($metadata, static fn (Mapping $m): bool => !$m->targetClass || $target instanceof $m->targetClass));
+    }
+
+    /**
+     * Narrows the class-level mappings of a target to the ones describing a mapping from the given source.
+     *
+     * A mapping declaring a source class applies when the given source is an instance of it.
+     * A mapping declaring only a target describes the mapping from the target class to that target, so it doesn't apply.
+     * A mapping declaring neither applies to any source.
+     *
+     * @param list<Mapping> $metadata
+     *
+     * @return list<Mapping>
+     */
+    private function filterMetadataBySource(array $metadata, object $source): array
+    {
+        return array_values(array_filter($metadata, static fn (Mapping $m): bool => null !== $m->source ? $source instanceof $m->source : null === $m->target));
     }
 }

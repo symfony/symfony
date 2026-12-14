@@ -136,6 +136,11 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             }
         }
 
+        // a transform can map an object that is already mapped, or that is being mapped
+        if (!$mappingToObject && $objectMap->offsetExists($source) && $objectMap[$source] instanceof $target) {
+            return $objectMap[$source];
+        }
+
         $targetRefl = $this->getReflectionClass($target);
         $declaredTarget = $mappedTarget = \is_object($target) ? $target : $targetRefl->newInstanceWithoutConstructor();
         $classMetadata = $this->classMetadataFactory->create($source, $declaredTarget);
@@ -453,7 +458,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                     return $mapper->map($value, $mapTo->target);
                 }
 
-                return $refl->newLazyGhost(function ($target) use ($mapper, $value, $objectMap) {
+                return $objectMap[$value] = $refl->newLazyGhost(function ($target) use ($mapper, $value, $objectMap) {
                     $previousMap = $this->objectMap;
                     $this->objectMap = $objectMap;
                     try {
@@ -638,7 +643,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
     private function getCallable(string|callable $fn, ?ContainerInterface $locator = null, ?string $expectedInterface = null): callable
     {
         if (\is_callable($fn)) {
-            if ($expectedInterface && \is_object($fn) && !$fn instanceof $expectedInterface) {
+            if ($expectedInterface && \is_object($fn) && !$fn instanceof \Closure && !$fn instanceof $expectedInterface) {
                 throw new NoSuchCallableException(\sprintf('"%s" is not a valid callable. Make sure it implements "%s".', get_debug_type($fn), $expectedInterface));
             }
 

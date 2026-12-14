@@ -23,22 +23,20 @@ class IntegerTypeTest extends BaseTypeTestCase
 
     protected function setUp(): void
     {
-        IntlTestHelper::requireIntl($this);
         $this->previousLocale = \Locale::getDefault();
+        IntlTestHelper::requireIntl($this, '');
         parent::setUp();
     }
 
     protected function tearDown(): void
     {
-        if (isset($this->defaultLocale)) {
-            \Locale::setDefault($this->defaultLocale);
-        }
+        \Locale::setDefault($this->previousLocale);
     }
 
     #[RequiresPhpExtension('intl')]
     public function testArabicLocale()
     {
-        \Locale::setDefault('ar');
+        \Locale::setDefault('ar@numbers=arab');
 
         $form = $this->factory->create(static::TESTED_TYPE);
         $form->submit('123456');
@@ -50,7 +48,7 @@ class IntegerTypeTest extends BaseTypeTestCase
     #[RequiresPhpExtension('intl')]
     public function testArabicLocaleNonHtml5()
     {
-        \Locale::setDefault('ar');
+        \Locale::setDefault('ar@numbers=arab');
 
         $form = $this->factory->create(static::TESTED_TYPE, null, ['grouping' => true]);
         $form->submit('123456');

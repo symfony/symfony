@@ -247,7 +247,7 @@ class BinaryFileResponse extends Response
                 $this->headers->set($type, strtr(rawurlencode($path), ['%2F' => '/', '%5C' => '\\']));
                 $this->maxlen = 0;
             }
-        } elseif ($request->headers->has('Range') && $request->isMethod('GET')) {
+        } elseif (0 < $fileSize && $request->headers->has('Range') && $request->isMethod('GET')) {
             // Process the range headers.
             if (!$request->headers->has('If-Range') || $this->hasValidIfRangeHeader($request->headers->get('If-Range'))) {
                 $range = $request->headers->get('Range');
@@ -266,10 +266,12 @@ class BinaryFileResponse extends Response
                         $start = (int) $start;
                     }
 
-                    if ($start <= $end) {
+                    // Only an explicit end before the start makes the range invalid (RFC 9110, section 14.1.1).
+                    if ('' === $matches[1] || '' === $matches[2] || $start <= $end) {
                         $end = min($end, $fileSize - 1);
                         if ($start < 0 || $start > $end) {
                             $this->setStatusCode(416);
+                            $this->headers->set('Content-Length', '0');
                             $this->headers->set('Content-Range', \sprintf('bytes */%s', $fileSize));
                         } else {
                             $this->maxlen = $end < $fileSize ? $end - $start + 1 : -1;

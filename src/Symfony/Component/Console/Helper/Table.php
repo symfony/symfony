@@ -188,7 +188,7 @@ class Table
             $headers = [$headers];
         }
 
-        $this->headers = $headers;
+        $this->headers = array_map(static fn ($row) => \is_array($row) ? array_values($row) : $row, $headers);
 
         return $this;
     }

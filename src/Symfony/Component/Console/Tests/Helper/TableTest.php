@@ -1402,6 +1402,32 @@ class TableTest extends TestCase
         $table->render();
     }
 
+    public function testRenderWithNamedRows()
+    {
+        $table = new Table($output = $this->getOutputStream());
+        $table
+            ->setHeaders(['City', 'Store'])
+            ->setRow('first', ['London', 'A'])
+            ->setRow('second', ['Paris', 'B'])
+            ->setRow('first', ['Oslo', "A\nC"])
+        ;
+        $table->render();
+
+        $expected =
+            <<<'TABLE'
+                +-------+-------+
+                | City  | Store |
+                +-------+-------+
+                | Oslo  | A     |
+                |       | C     |
+                | Paris | B     |
+                +-------+-------+
+
+                TABLE;
+
+        $this->assertSame($expected, $this->getOutputContent($output));
+    }
+
     public function testSetRowWithStringKeys()
     {
         $table = new Table($output = $this->getOutputStream());

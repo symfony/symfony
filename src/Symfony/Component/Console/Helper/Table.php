@@ -424,7 +424,7 @@ class Table
             }
         } else {
             $closeStyles = $this->closeStyles(...);
-            $rows = array_map(static fn ($row) => $row instanceof TableSeparator ? $row : array_map($closeStyles, $row), array_merge($this->headers, [$divider], $this->rows));
+            $rows = array_map(static fn ($row) => $row instanceof TableSeparator ? $row : array_map($closeStyles, $row), array_merge($this->headers, [$divider], array_values($this->rows)));
         }
 
         $this->calculateNumberOfColumns($rows);

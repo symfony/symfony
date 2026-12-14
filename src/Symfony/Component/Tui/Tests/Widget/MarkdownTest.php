@@ -173,6 +173,26 @@ class MarkdownTest extends TestCase
         $this->assertStringContainsString('World', $lines2[0]);
     }
 
+    #[DataProvider('controlCharacterEntityProvider')]
+    public function testControlCharactersWrittenAsEntitiesAreStripped(string $markdown)
+    {
+        $content = implode("\n", $this->createMarkdown($markdown)->render(new RenderContext(60, 24)));
+
+        $this->assertStringContainsString(']0;title', $content);
+        $this->assertDoesNotMatchRegularExpression("/\x1b\\]|\x07|\xc2[\x80-\x9f]/", $content);
+    }
+
+    public static function controlCharacterEntityProvider(): iterable
+    {
+        yield 'decimal' => ['a &#27;]0;title&#7; b'];
+        yield 'hexadecimal' => ['a &#x1b;]0;title&#x7; b'];
+        yield 'C1' => ['a &#x9d;]0;title&#x9c; b'];
+        yield 'heading' => ['# &#27;]0;title&#7;'];
+        yield 'link text' => ['[&#27;]0;title&#7;](https://example.com)'];
+        yield 'image text' => ['![&#27;]0;title&#7;](https://example.com)'];
+        yield 'table cell' => ["| a |\n|---|\n| &#27;]0;title&#7; |"];
+    }
+
     public function testRenderRawHtmlTags()
     {
         $md = $this->createMarkdown('Hello <b>world</b> and <system-reminder> test');

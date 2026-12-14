@@ -613,7 +613,8 @@ class MarkdownWidget extends AbstractWidget
         $restore = $this->restoreContext.$this->restoreBlock;
 
         return match (true) {
-            $node instanceof Text => $node->getLiteral(),
+            // The parser decodes entities like &#27;, after the control bytes of the source were stripped
+            $node instanceof Text => StringUtils::stripControlBytes($node->getLiteral()),
             $node instanceof Strong => $this->resolveElement('bold')->apply($this->renderInlineNodes($node)).$restore,
             $node instanceof Emphasis => $this->resolveElement('italic')->apply($this->renderInlineNodes($node)).$restore,
             // A single tilde is too common in text ("5~10") to strike it through

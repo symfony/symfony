@@ -40,10 +40,15 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Amount;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Article;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\ArticleTeaser;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\ArticleView;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Author;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\AuthorView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\AutoNestedFlatTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\AutoNestedInnerSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\AutoNestedOtherTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\AutoNestedOuterSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\BankAccount;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\BankAccountInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\BankAccountView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\BasePaymentView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Cost;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\CostRequestView;
@@ -1538,6 +1543,44 @@ final class ObjectMapperTest extends TestCase
         $this->assertInstanceOf(AutoNestedFlatTarget::class, $result);
         $this->assertSame('from outer', $result->outer);
         $this->assertSame('from inner', $result->inner);
+    }
+
+    #[DataProvider('provideBankAccountMappers')]
+    public function testTargetPropertyMapWithoutSourceIsNotAppliedWhenTheSourceDeclaresTheMapping(ObjectMapper $mapper)
+    {
+        $account = $mapper->map(new BankAccountInput('DE89370400440532013000'));
+
+        $this->assertInstanceOf(BankAccount::class, $account);
+        $this->assertSame('DE89370400440532013000', $account->iban);
+        $this->assertSame('******************3000', $mapper->map($account, BankAccountView::class)->iban);
+    }
+
+    #[DataProvider('provideBankAccountMappers')]
+    public function testTargetPropertyMapWithoutSourceDoesNotDropTheValueWhenTheSourceDeclaresTheMapping(ObjectMapper $mapper)
+    {
+        $account = $mapper->map(new BankAccountInput('DE89370400440532013000', '', 'Alice'));
+
+        $this->assertSame('Alice', $account->holder);
+        $this->assertSame('ALICE', $mapper->map($account, BankAccountView::class)->holder);
+    }
+
+    #[DataProvider('provideBankAccountMappers')]
+    public function testTargetPropertyMapWithSourceIsAppliedWhenTheSourceDeclaresTheMapping(ObjectMapper $mapper)
+    {
+        $this->assertSame('COBADEFFXXX', $mapper->map(new BankAccountInput('DE89370400440532013000', 'cobadeffxxx'))->bic);
+    }
+
+    public static function provideBankAccountMappers(): iterable
+    {
+        yield 'metadata read from the source' => [new ObjectMapper()];
+        yield 'class map' => [new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [BankAccountInput::class => BankAccount::class, BankAccount::class => BankAccountView::class]))];
+    }
+
+    public function testTargetPropertyMapWithoutSourceIsAppliedWhenTheTargetDeclaresTheMapping()
+    {
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [Author::class => AuthorView::class]));
+
+        $this->assertSame('ALICE', $mapper->map(new Author('Alice'), AuthorView::class)->name);
     }
 
     #[DataProvider('provideTalkMappers')]

@@ -27,6 +27,11 @@ class NullFormTypeGuesser implements FormTypeGuesserInterface
         return null;
     }
 
+    public function guessMinLength($class, $property): ?ValueGuess
+    {
+        return null;
+    }
+
     public function guessMaxLength($class, $property): ?ValueGuess
     {
         return null;

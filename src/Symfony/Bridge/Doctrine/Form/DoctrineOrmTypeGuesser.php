@@ -125,6 +125,11 @@ class DoctrineOrmTypeGuesser implements FormTypeGuesserInterface
         return null;
     }
 
+    public function guessMinLength(string $class, string $property): ?ValueGuess
+    {
+        return null;
+    }
+
     public function guessMaxLength(string $class, string $property): ?ValueGuess
     {
         $ret = $this->getMetadata($class);

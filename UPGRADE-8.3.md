@@ -116,6 +116,11 @@ ErrorHandler
 
    In 8.x, this also disables PHP error loggers for fatal errors and severities that are converted to exceptions.
 
+Form
+----
+
+ * Add `guessMinLength()` method to `FormTypeGuesserInterface`
+
 HttpFoundation
 --------------
 

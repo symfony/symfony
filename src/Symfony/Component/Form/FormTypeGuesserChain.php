@@ -58,6 +58,13 @@ class FormTypeGuesserChain implements FormTypeGuesserInterface
         return \array_key_exists($key, $this->guesses) ? $this->guesses[$key] : $this->guesses[$key] = $this->guess(static fn ($guesser) => $guesser->guessRequired($class, $property));
     }
 
+    public function guessMinLength(string $class, string $property): ?ValueGuess
+    {
+        $key = 'guessMinLength:'.$class.'::'.$property;
+
+        return \array_key_exists($key, $this->guesses) ? $this->guesses[$key] : $this->guesses[$key] = $this->guess(static fn ($guesser) => method_exists($guesser, 'guessMinLength') ? $guesser->guessMinLength($class, $property) : null);
+    }
+
     public function guessMaxLength(string $class, string $property): ?ValueGuess
     {
         $key = 'guessMaxLength:'.$class.'::'.$property;

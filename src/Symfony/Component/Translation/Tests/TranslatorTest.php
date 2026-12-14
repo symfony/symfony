@@ -624,6 +624,148 @@ class TranslatorTest extends TestCase
         $this->assertSame('Bienvenue Jean!', $translator->trans('welcome', ['{name}' => 'Jean'], null, 'fr'));
     }
 
+    public function testNestedTranslatableGlobalParameters()
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['title' => 'Report %brand%', 'brand' => '%color% Team', 'color' => 'Blue'], 'en');
+        $translator->addGlobalParameter('%brand%', new TranslatableMessage('brand'));
+        $translator->addGlobalParameter('%color%', new TranslatableMessage('color'));
+
+        $this->assertSame('Report Blue Team', $translator->trans('title'));
+        $this->assertSame('Report Other', $translator->trans('title', ['%brand%' => 'Other']));
+        $this->assertSame('Report Blue Team', $translator->trans('title'));
+    }
+
+    #[RequiresPhpExtension('intl')]
+    public function testNestedIcuGlobalParameters()
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['title' => 'Report {brand}', 'brand' => '{count, plural, other {{color} Team}}', 'color' => 'Blue'], 'en', 'messages+intl-icu');
+        $translator->addGlobalParameter('{brand}', new TranslatableMessage('brand', ['count' => 2]));
+        $translator->addGlobalParameter('%color%', new TranslatableMessage('color'));
+
+        $this->assertSame('Report Blue Team', $translator->trans('title'));
+    }
+
+    public function testCircularGlobalParameterKeepsTheUnresolvedPlaceholder()
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['title' => 'Report %name%', 'name' => '%name%'], 'en');
+        $translator->addGlobalParameter('%name%', new TranslatableMessage('name'));
+
+        $this->assertSame('Report %name%', $translator->trans('title'));
+    }
+
+    public function testMutuallyRecursiveGlobalParametersKeepTheirOwnPlaceholders()
+    {
+        foreach ([['a', 'b'], ['b', 'a']] as $order) {
+            $translator = new Translator('en');
+            $translator->addLoader('array', new ArrayLoader());
+            $translator->addResource('array', ['title' => '%a% / %b% / %color%', 'a' => '%b%', 'b' => '%a%', 'color' => 'Blue'], 'en');
+            foreach ($order as $key) {
+                $translator->addGlobalParameter('%'.$key.'%', new TranslatableMessage($key));
+            }
+            $translator->addGlobalParameter('%color%', new TranslatableMessage('color'));
+
+            $this->assertSame('%a% / %b% / Blue', $translator->trans('title'));
+        }
+    }
+
+    #[RequiresPhpExtension('intl')]
+    public function testLiteralTextIsNotAnIcuGlobalReference()
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['title' => '{a} / {b}', 'a' => "beta '{b}' {count, plural, other {b}}", 'b' => '{a} Team'], 'en', 'messages+intl-icu');
+        $translator->addGlobalParameter('{a}', new TranslatableMessage('a', ['count' => 2]));
+        $translator->addGlobalParameter('{b}', new TranslatableMessage('b'));
+
+        $this->assertSame('beta {b} b / beta {b} b Team', $translator->trans('title'));
+    }
+
+    public function testLocalParameterBreaksACycle()
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['title' => '%a% / %b%', 'a' => '%b%', 'b' => '%a%'], 'en');
+        $translator->addGlobalParameter('%a%', new TranslatableMessage('a', ['%b%' => 'Blue']));
+        $translator->addGlobalParameter('%b%', new TranslatableMessage('b'));
+
+        $this->assertSame('Blue / Blue', $translator->trans('title'));
+    }
+
+    public function testCircularGlobalParametersAroundTextKeepTheirPlaceholders()
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['title' => '%a% / %b% / %c%', 'a' => 'A(%b%)', 'b' => 'B(%a%)', 'c' => 'C(%c%)'], 'en');
+        foreach (['a', 'b', 'c'] as $key) {
+            $translator->addGlobalParameter('%'.$key.'%', new TranslatableMessage($key));
+        }
+
+        $this->assertSame('%a% / %b% / %c%', $translator->trans('title'));
+    }
+
+    #[DataProvider('provideGlobalParametersReferencedInAnUnselectedBranch')]
+    public function testGlobalParameterReferencedInAnUnselectedBranchIsNotACycle(string $domain, array $messages, array $parameters)
+    {
+        foreach ([['a', 'b'], ['b', 'a']] as $order) {
+            $translator = new Translator('en');
+            $translator->addLoader('array', new ArrayLoader());
+            $translator->addResource('array', $messages, 'en', $domain);
+            foreach ($order as $key) {
+                $translator->addGlobalParameter('{'.$key.'}', new TranslatableMessage($key, $parameters[$key] ?? []));
+            }
+
+            $this->assertSame('many / many', $translator->trans('title'));
+        }
+    }
+
+    public static function provideGlobalParametersReferencedInAnUnselectedBranch(): iterable
+    {
+        yield 'plural' => ['messages', ['title' => '{a} / {b}', 'a' => 'one {b}|many', 'b' => '{a}'], ['a' => ['%count%' => 5]]];
+
+        if (\extension_loaded('intl')) {
+            yield 'ICU plural' => ['messages+intl-icu', ['title' => '{a} / {b}', 'a' => '{count, plural, one {{b}} other {many}}', 'b' => '{a}'], ['a' => ['count' => 5]]];
+        }
+    }
+
+    #[RequiresPhpExtension('intl')]
+    public function testTranslatableGlobalParameterWithIcuMessage()
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['welcome' => 'Welcome on {url}!'], 'en');
+        $translator->addResource('array', ['url' => '{scheme}example.com'], 'en', 'global+intl-icu');
+        $translator->addGlobalParameter('{url}', new TranslatableMessage('url', ['scheme' => 'https://'], 'global'));
+
+        $this->assertSame('Welcome on https://example.com!', $translator->trans('welcome'));
+    }
+
+    #[RequiresPhpExtension('intl')]
+    public function testGlobalParameterFailureIsNotCached()
+    {
+        $translator = new Translator('en');
+        $translator->addLoader('array', new ArrayLoader());
+        $translator->addResource('array', ['title' => 'Report %a%'], 'en');
+        $translator->addResource('array', ['a' => '{invalid'], 'en', 'messages+intl-icu');
+        $translator->addGlobalParameter('%a%', new TranslatableMessage('a'));
+
+        $failures = 0;
+        for ($i = 0; $i < 2; ++$i) {
+            try {
+                $translator->trans('title');
+            } catch (InvalidArgumentException) {
+                ++$failures;
+            }
+        }
+
+        $this->assertSame(2, $failures);
+    }
+
     public function testTransWithGlobalTranslatableParameters()
     {
         $translator = new Translator('en');

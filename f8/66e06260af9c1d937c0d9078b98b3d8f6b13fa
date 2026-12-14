@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T11:46:45Z
+
+Good catch, thanks @phcorp! The `\e[39m` comes from our own `DarkTerminalTheme::after()`, so I fixed it there. The theme now restores the color of the outer token when a nested token ends.

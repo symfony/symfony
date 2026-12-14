@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Add `--format=json` and `--format=github` to `lint:expressions`, with GitHub annotations enabled by default in GitHub Actions
+ * Add the `$serializer` argument to `#[MapRequestPayload]`, `#[MapQueryString]` and `#[Serialize]` and the `$serializers` argument to `RequestPayloadValueResolver` and `SerializeControllerResultAttributeListener`
  * Deprecate setting the `debug.error_handler.throw_at` parameter to a bit field that throws only some PHP errors
 
 8.2

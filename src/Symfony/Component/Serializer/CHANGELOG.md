@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Tag the default and named serializer services with `serializer`
+
 8.2
 ---
 

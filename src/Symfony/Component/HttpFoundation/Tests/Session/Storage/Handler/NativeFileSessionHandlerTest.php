@@ -91,4 +91,39 @@ class NativeFileSessionHandlerTest extends TestCase
         unlink($savePath.'/not_a_session.txt');
         rmdir($savePath);
     }
+
+    public function testClearDeletesSymlinksButNotTheirTarget()
+    {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $this->markTestSkipped('Creating symlinks requires extra privileges on Windows.');
+        }
+
+        $dir = sys_get_temp_dir().'/sf_session_clear_test_'.uniqid('', true);
+        mkdir($dir.'/sessions', 0o777, true);
+        mkdir($dir.'/other/subdir', 0o777, true);
+        touch($dir.'/other/file.txt');
+
+        symlink($dir.'/other/file.txt', $dir.'/sessions/sess_file_link');
+        symlink($dir.'/other/subdir', $dir.'/sessions/sess_dir_link');
+        symlink($dir.'/other/missing', $dir.'/sessions/sess_dangling_link');
+
+        try {
+            (new NativeFileSessionHandler($dir.'/sessions'))->clear();
+
+            $this->assertFileExists($dir.'/other/file.txt');
+            $this->assertDirectoryExists($dir.'/other/subdir');
+            $this->assertFalse(is_link($dir.'/sessions/sess_file_link'));
+            $this->assertFalse(is_link($dir.'/sessions/sess_dir_link'));
+            $this->assertFalse(is_link($dir.'/sessions/sess_dangling_link'));
+        } finally {
+            @unlink($dir.'/sessions/sess_file_link');
+            @unlink($dir.'/sessions/sess_dir_link');
+            @unlink($dir.'/sessions/sess_dangling_link');
+            @unlink($dir.'/other/file.txt');
+            @rmdir($dir.'/other/subdir');
+            @rmdir($dir.'/other');
+            @rmdir($dir.'/sessions');
+            @rmdir($dir);
+        }
+    }
 }

@@ -66,7 +66,7 @@ class NativeFileSessionHandler extends \SessionHandler implements ClearableSessi
         $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($savePath, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::LEAVES_ONLY);
         foreach ($files as $file) {
             if (str_starts_with($file->getFilename(), self::SESSION_FILE_PREFIX)) {
-                unlink($file->getRealPath());
+                unlink($file->getPathname());
             }
         }
     }

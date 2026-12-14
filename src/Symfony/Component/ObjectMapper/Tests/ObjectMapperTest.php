@@ -163,6 +163,9 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ReadOnlyPromotedProperty\ReadO
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ReadOnlyPromotedProperty\ReadOnlyPromotedPropertyBMapped;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Recursion\AB;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Recursion\Dto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\SelfSource as RecursionCacheSelfSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\SelfSummaryTarget as RecursionCacheSelfSummaryTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\SelfTarget as RecursionCacheSelfTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\MappedFromAnotherPropertyTarget as RenamedConstructorArgumentMappedFromAnotherPropertyTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\OptionalArgumentsTarget as RenamedConstructorArgumentOptionalArgumentsTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RenamedConstructorArgument\RequiredArgumentsTarget as RenamedConstructorArgumentRequiredArgumentsTarget;
@@ -1616,6 +1619,17 @@ final class ObjectMapperTest extends TestCase
 
         $this->assertSame('inner-value', $mapped->a->value);
         $this->assertSame('inner-value', $mapped->b->value);
+    }
+
+    public function testSelfReferenceIsNotReusedForADifferentTarget()
+    {
+        $source = new RecursionCacheSelfSource();
+        $source->self = $source;
+
+        $mapped = (new ObjectMapper())->map($source, RecursionCacheSelfTarget::class);
+
+        $this->assertInstanceOf(RecursionCacheSelfSummaryTarget::class, $mapped->self);
+        $this->assertSame(1, $mapped->self->id);
     }
 
     public function testTransformMappingAnAlreadyMappedObjectToAnotherClassGetsANewObject()

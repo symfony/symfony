@@ -12,6 +12,7 @@
 namespace Symfony\Component\Mailer\Tests\Transport\Smtp;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\InvalidArgumentException;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
@@ -19,7 +20,10 @@ use Symfony\Component\Mailer\Transport\Smtp\Auth\CramMd5Authenticator;
 use Symfony\Component\Mailer\Transport\Smtp\Auth\LoginAuthenticator;
 use Symfony\Component\Mailer\Transport\Smtp\Auth\XOAuth2Authenticator;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
+use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Exception\RuntimeException;
+use Symfony\Component\Mime\RawMessage;
 
 class EsmtpTransportTest extends TestCase
 {
@@ -149,6 +153,69 @@ class EsmtpTransportTest extends TestCase
 
         $this->assertContains("MAIL FROM:<info@xn--dmi-0na.fo>\r\n", $stream->getCommands());
         $this->assertContains("RCPT TO:<example@example.com>\r\n", $stream->getCommands());
+    }
+
+    public function testSize()
+    {
+        $stream = new DummyStream();
+        $transport = new SizeEsmtpTransport('localhost', 0, null, null, null, $stream);
+
+        $transport->send($this->createSizeTestEmail());
+
+        $commands = $stream->getCommands();
+        $dataStart = array_search("DATA\r\n", $commands, true) + 1;
+        $data = implode('', \array_slice($commands, $dataStart, array_search("\r\n.\r\n", $commands, true) - $dataStart));
+
+        $this->assertContains(\sprintf("MAIL FROM:<sender@example.org> SIZE=%d\r\n", \strlen($data)), $commands);
+    }
+
+    public function testSizeDoesNotCountDotStuffing()
+    {
+        $stream = new DummyStream();
+        $transport = new SizeEsmtpTransport('localhost', 0, null, null, null, $stream);
+
+        $transport->send($this->createSizeTestEmail()->text("Hello\r\n.dot\r\n..two dots\r\n."));
+
+        $commands = $stream->getCommands();
+        $dataStart = array_search("DATA\r\n", $commands, true) + 1;
+        $data = implode('', \array_slice($commands, $dataStart, array_search("\r\n.\r\n", $commands, true) - $dataStart));
+
+        $this->assertStringContainsString("\r\n...two dots", $data);
+        $this->assertContains(\sprintf("MAIL FROM:<sender@example.org> SIZE=%d\r\n", \strlen(str_replace("\r\n..", "\r\n.", $data))), $commands);
+    }
+
+    public function testSizeDoesNotTurnMessageErrorsIntoTransportErrors()
+    {
+        $transport = new SizeEsmtpTransport('localhost', 0, null, null, null, new DummyStream());
+        $message = new RawMessage((static function () {
+            yield "Subject: Hello\r\n\r\n";
+            throw new RuntimeException('Unable to render the message.');
+        })());
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Unable to render the message.');
+
+        $transport->send($message, new Envelope(new Address('sender@example.org'), [new Address('recipient@example.org')]));
+    }
+
+    public function testSizeIsNotSentWhenNotSupported()
+    {
+        $stream = new DummyStream();
+        $transport = new EsmtpTransport('localhost', 0, null, null, null, $stream);
+
+        $transport->send($this->createSizeTestEmail());
+
+        $this->assertContains("MAIL FROM:<sender@example.org>\r\n", $stream->getCommands());
+    }
+
+    public function testSizeIsNotSentAfterHeloFallback()
+    {
+        $stream = new DummyStream();
+        $transport = new HeloOnlyEsmtpTransport('localhost', 0, null, null, null, $stream);
+
+        $transport->send($this->createSizeTestEmail());
+
+        $this->assertContains("MAIL FROM:<sender@example.org>\r\n", $stream->getCommands());
     }
 
     public function testConstructorWithDefaultAuthenticators()
@@ -398,6 +465,14 @@ class EsmtpTransportTest extends TestCase
         $this->assertFalse($stream->tlsStarted);
         $this->assertSame(["EHLO [127.0.0.1]\r\n", "STARTTLS\r\n"], $stream->getCommands());
     }
+
+    private function createSizeTestEmail(): Email
+    {
+        return (new Email())
+            ->from('sender@example.org')
+            ->to('recipient@example.org')
+            ->text('Hello');
+    }
 }
 
 class PendingDataAfterStartTlsStream extends DummyStream
@@ -492,6 +567,20 @@ class SmtpUtf8EsmtpTransport extends EsmtpTransport
 
         if (str_starts_with($command, 'EHLO ')) {
             $response .= "250 SMTPUTF8\r\n";
+        }
+
+        return $response;
+    }
+}
+
+class SizeEsmtpTransport extends EsmtpTransport
+{
+    public function executeCommand(string $command, array $codes): string
+    {
+        $response = parent::executeCommand($command, $codes);
+
+        if (str_starts_with($command, 'EHLO ')) {
+            $response .= "250 SIZE 10240000\r\n";
         }
 
         return $response;

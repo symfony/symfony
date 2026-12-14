@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Declare the message size in the `MAIL FROM` command when the SMTP server supports the `SIZE` extension (RFC 1870)
+
 8.2
 ---
 

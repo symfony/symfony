@@ -216,8 +216,9 @@ class SmtpTransport extends AbstractTransport
                 $this->start();
             }
 
+            $size = $this->serverSupportsSize() ? $message->getMessage()->getSize() : null;
             $envelope = $message->getEnvelope();
-            $this->doMailFromCommand($envelope->getSender()->getEncodedAddress(), $envelope->anyAddressHasUnicodeLocalpart());
+            $this->doMailFromCommand($envelope->getSender()->getEncodedAddress(), $envelope->anyAddressHasUnicodeLocalpart(), $size);
             foreach ($envelope->getRecipients() as $recipient) {
                 $this->doRcptToCommand($recipient->getEncodedAddress());
             }
@@ -255,17 +256,22 @@ class SmtpTransport extends AbstractTransport
         return false;
     }
 
+    protected function serverSupportsSize(): bool
+    {
+        return false;
+    }
+
     private function doHeloCommand(): void
     {
         $this->executeCommand(\sprintf("HELO %s\r\n", $this->domain), [250]);
     }
 
-    private function doMailFromCommand(string $address, bool $smtputf8): void
+    private function doMailFromCommand(string $address, bool $smtputf8, ?int $size = null): void
     {
         if ($smtputf8 && !$this->serverSupportsSmtpUtf8()) {
             throw new InvalidArgumentException('The SMTP server does not support the SMTPUTF8 extension required to send to addresses with non-ASCII characters in their local-part.');
         }
-        $this->executeCommand(\sprintf("MAIL FROM:<%s>%s\r\n", $address, $smtputf8 ? ' SMTPUTF8' : ''), [250]);
+        $this->executeCommand(\sprintf("MAIL FROM:<%s>%s%s\r\n", $address, $smtputf8 ? ' SMTPUTF8' : '', null !== $size ? ' SIZE='.$size : ''), [250]);
     }
 
     private function doRcptToCommand(string $address): void

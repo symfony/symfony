@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T10:05:52Z
+
+Thanks for the PR. I pushed a simpler version. The typed closure already turns out-of-range values into a 404, so the only gap was fractional numbers, which PHP truncates with a deprecation. I left `PHP_INT_MIN - 1` alone: PHP itself rounds it to `PHP_INT_MIN`, and no real URL contains it.
+
+---------------------------------------------------------------------------
+
+by prateekbhujel at 2026-12-14T10:22:16Z
+
+Way cleaner, thanks @nicolas-grekas!

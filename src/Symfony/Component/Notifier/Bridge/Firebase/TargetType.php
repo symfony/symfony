@@ -18,5 +18,6 @@ enum TargetType: string
 {
     case Topic = 'topic';
     case Token = 'token';
+    case Fid = 'fid';
     case Condition = 'condition';
 }

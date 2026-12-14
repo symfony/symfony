@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `TargetType::Fid` to send messages to a Firebase installation ID
+
 8.2
 ---
 

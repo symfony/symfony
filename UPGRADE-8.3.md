@@ -119,6 +119,7 @@ ErrorHandler
 HttpFoundation
 --------------
 
+ * Deprecate `Response::HTTP_PERMANENTLY_REDIRECT`, use `HTTP_PERMANENT_REDIRECT` instead
  * `PdoSessionHandler` now creates the lifetime and time columns as 64-bit integers on MySQL, PostgreSQL and SQL Server.
    Existing tables are not changed.
    On PostgreSQL and SQL Server, their `INT` columns overflow on 2038-01-19.

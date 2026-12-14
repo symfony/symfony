@@ -379,7 +379,8 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 return $this->applyTransforms($mapTo, $value, $source, $target);
             }
 
-            if ($value === $source) {
+            // an already mapped source is reusable only when it matches the target resolved for this property
+            if ($value === $source && $target instanceof $mapTo->target) {
                 $value = $target;
             } elseif ($objectMap->offsetExists($value) && $objectMap[$value] instanceof $mapTo->target) {
                 $value = $objectMap[$value];

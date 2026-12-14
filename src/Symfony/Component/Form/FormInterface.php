@@ -202,9 +202,9 @@ interface FormInterface extends \ArrayAccess, \Traversable, \Countable
     /**
      * Returns whether the form is required to be filled out.
      *
-     * If the form has a parent and the parent is not required, this method
-     * will always return false. Otherwise the value set with setRequired()
-     * is returned.
+     * If the form has a parent and the parent is not required, this method returns false.
+     * A parent whose "inherit_required" option is false is skipped, and its own parent is checked instead.
+     * Otherwise, the value set with setRequired() is returned.
      */
     public function isRequired(): bool;
 

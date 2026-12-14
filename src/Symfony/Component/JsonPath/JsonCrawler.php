@@ -105,6 +105,11 @@ final class JsonCrawler implements JsonCrawlerInterface
     private array $relativeQueries = [];
 
     /**
+     * @var array<array-key, string|int|false> A single quoted name, an index or false for other selectors
+     */
+    private array $selectors = [];
+
+    /**
      * The results of the filter operands that do not refer to the node being filtered, computed once per find() call.
      *
      * @var array<string, bool>
@@ -154,7 +159,7 @@ final class JsonCrawler implements JsonCrawlerInterface
         try {
             return $this->normalizeStorage($this->evaluate(\is_string($query) ? new JsonPath($query) : $query));
         } finally {
-            $this->document = $this->absoluteQueries = $this->relativeQueries = $this->uncountedData = $this->operandResults = $this->scalarResults = [];
+            $this->document = $this->absoluteQueries = $this->relativeQueries = $this->selectors = $this->uncountedData = $this->operandResults = $this->scalarResults = [];
             $this->valueResults = ['lengths' => [], 'sizes' => [], 'match' => [], 'search' => [], 'invalid' => []];
         }
     }
@@ -264,7 +269,15 @@ final class JsonCrawler implements JsonCrawlerInterface
             return [];
         }
 
-        return $this->evaluateTokensOnDecodedData($this->relativeQueries[$expr] ??= JsonPathTokenizer::tokenize(new JsonPath('$'.substr($expr, 1))), $context);
+        return $this->evaluateTokensOnDecodedData($this->tokenizeRelativeQuery($expr), $context);
+    }
+
+    /**
+     * @return JsonPathToken[]
+     */
+    private function tokenizeRelativeQuery(string $expr): array
+    {
+        return $this->relativeQueries[$expr] ??= JsonPathTokenizer::tokenize(new JsonPath('$'.substr($expr, 1)));
     }
 
     /**
@@ -324,6 +337,23 @@ final class JsonCrawler implements JsonCrawlerInterface
         return $this->getValueIfKeyExists($value, $name);
     }
 
+    private static function parseSingleSelector(string $expr): string|int|false
+    {
+        if (preg_match('/^-?\d+$/', $expr)) {
+            if (JsonPathUtils::hasLeadingZero($expr) || JsonPathUtils::isIntegerOverflow($expr) || '-0' === $expr) {
+                throw new JsonCrawlerException($expr, 'invalid index selector');
+            }
+
+            return (int) $expr;
+        }
+
+        if (preg_match('/^([\'"])((?:(?!\1)[^\\\\]|\\\\.)*+)\1$/', $expr, $matches)) {
+            return JsonPathUtils::unescapeString($matches[2], $matches[1]);
+        }
+
+        return false;
+    }
+
     private function evaluateBracket(string $expr, mixed $value): array
     {
         if (!$this->isArrayOrObject($value)) {
@@ -340,34 +370,17 @@ final class JsonCrawler implements JsonCrawlerInterface
             return array_values((array) $value);
         }
 
-        // single negative index
-        if (preg_match('/^-\d+$/', $expr)) {
-            if (JsonPathUtils::hasLeadingZero($expr) || JsonPathUtils::isIntegerOverflow($expr) || '-0' === $expr) {
-                throw new JsonCrawlerException($expr, 'invalid index selector');
-            }
-
-            // numeric indices only work on lists
-            if (!\is_array($value)) {
-                return [];
-            }
-
-            $index = \count($value) + (int) $expr;
-
-            return \array_key_exists($index, $value) ? [$value[$index]] : [];
+        $selector = str_starts_with($expr, '?') ? false : ($this->selectors[$expr] ??= self::parseSingleSelector($expr));
+        if (\is_string($selector)) {
+            return \is_array($value) ? [] : $this->getValueIfKeyExists($value, $selector);
         }
 
-        // single positive index
-        if (preg_match('/^\d+$/', $expr)) {
-            if (JsonPathUtils::hasLeadingZero($expr) || JsonPathUtils::isIntegerOverflow($expr)) {
-                throw new JsonCrawlerException($expr, 'invalid index selector');
-            }
-
-            // numeric indices only work on lists
+        if (\is_int($selector)) {
             if (!\is_array($value)) {
                 return [];
             }
 
-            $index = (int) $expr;
+            $index = $selector < 0 ? \count($value) + $selector : $selector;
 
             return \array_key_exists($index, $value) ? [$value[$index]] : [];
         }
@@ -493,30 +506,8 @@ final class JsonCrawler implements JsonCrawlerInterface
             return $result;
         }
 
-        // filter expressions
-        if (preg_match('/^\?(.*)$/', $expr, $matches)) {
-            $filterExpr = trim($matches[1]);
-
-            // is it a function call?
-            if (preg_match('/^(\w+)\s*\([^()]*\)\s*([<>=!]+.*)?$/', $filterExpr)) {
-                $filterExpr = "($filterExpr)";
-            }
-
-            $needsParentheses = true;
-            if (null !== $unwrapped = self::unwrapParentheses($filterExpr)) {
-                $needsParentheses = false;
-                $filterExpr = $unwrapped;
-            }
-
-            if ('' === $filterExpr) {
-                throw new JsonCrawlerException($expr, 'empty expressions are not allowed');
-            }
-
-            if ($needsParentheses && !str_starts_with($filterExpr, '(')) {
-                $filterExpr = "($filterExpr)";
-            }
-
-            return $this->evaluateFilter($this->getParsedFilterExpression($filterExpr), $value);
+        if (str_starts_with($expr, '?')) {
+            return $this->evaluateFilter($this->prepareFilter($expr), $value);
         }
 
         // comma-separated values, e.g. `['key1', 'key2', 123]` or `[0, 1, 'key']`
@@ -568,17 +559,33 @@ final class JsonCrawler implements JsonCrawlerInterface
             return $result;
         }
 
-        if (preg_match('/^([\'"])((?:(?!\1)[^\\\\]|\\\\.)*+)\1$/', $expr, $matches)) {
-            $key = JsonPathUtils::unescapeString($matches[2], $matches[1]);
+        throw new InvalidJsonPathException(\sprintf('Unsupported bracket expression "%s".', $expr));
+    }
 
-            if (\is_array($value)) {
-                return [];
-            }
+    private function prepareFilter(string $expr): array
+    {
+        $filterExpr = trim(substr($expr, 1));
 
-            return $this->getValueIfKeyExists($value, $key);
+        // is it a function call?
+        if (preg_match('/^(\w+)\s*\([^()]*\)\s*([<>=!]+.*)?$/', $filterExpr)) {
+            $filterExpr = "($filterExpr)";
         }
 
-        throw new InvalidJsonPathException(\sprintf('Unsupported bracket expression "%s".', $expr));
+        $needsParentheses = true;
+        if (null !== $unwrapped = self::unwrapParentheses($filterExpr)) {
+            $needsParentheses = false;
+            $filterExpr = $unwrapped;
+        }
+
+        if ('' === $filterExpr) {
+            throw new JsonCrawlerException($expr, 'empty expressions are not allowed');
+        }
+
+        if ($needsParentheses && !str_starts_with($filterExpr, '(')) {
+            $filterExpr = "($filterExpr)";
+        }
+
+        return $this->getParsedFilterExpression($filterExpr);
     }
 
     /**
@@ -642,6 +649,12 @@ final class JsonCrawler implements JsonCrawlerInterface
             return ['type' => 'not', 'operand' => $this->parseFilterExpression(trim(substr($expr, 1)), $depth + 1)];
         }
 
+        foreach (self::COMPARISON_OPERATORS as $op => $_) {
+            if (str_contains($expr, $op) && false !== $opPos = $this->findOperatorPosition($expr, $op)) {
+                return ['type' => 'operand', 'operand' => $expr, 'operator' => $op, 'position' => $opPos];
+            }
+        }
+
         return ['type' => 'operand', 'operand' => $expr];
     }
 
@@ -656,32 +669,28 @@ final class JsonCrawler implements JsonCrawlerInterface
             'not' => !$this->evaluateFilterExpression($expr['operand'], $context),
             'too-complex' => throw new JsonCrawlerException($expr['operand'], 'filter expression is too long or too deeply nested'),
             default => str_contains($expr['operand'], '@')
-                ? $this->evaluateFilterOperand($expr['operand'], $context)
-                : ($this->operandResults[$expr['operand']] ??= $this->evaluateFilterOperand($expr['operand'], $context)),
+                ? $this->evaluateFilterOperand($expr, $context)
+                : ($this->operandResults[$expr['operand']] ??= $this->evaluateFilterOperand($expr, $context)),
         };
     }
 
-    private function evaluateFilterOperand(string $expr, mixed $context): bool
+    private function evaluateFilterOperand(array $operand, mixed $context): bool
     {
+        $expr = $operand['operand'];
         $this->chargeNodeBudget(1 + intdiv(\strlen($expr), self::QUERY_BYTES_PER_NODE));
 
-        foreach (self::COMPARISON_OPERATORS as $op => $len) {
-            if (str_contains($expr, $op)) {
-                if (false === $opPos = $this->findOperatorPosition($expr, $op)) {
-                    continue;
-                }
+        if (isset($operand['operator'])) {
+            $op = $operand['operator'];
+            $left = trim(substr($expr, 0, $operand['position']));
+            $leftValue = $this->evaluateScalar($left, $context);
+            $right = trim(substr($expr, $operand['position'] + self::COMPARISON_OPERATORS[$op]));
 
-                $left = trim(substr($expr, 0, $opPos));
-                $right = trim(substr($expr, $opPos + $len));
-                $leftValue = $this->evaluateScalar($left, $context);
-
-                // a value equals itself, however large it is
-                if ($left === $right && ('==' === $op || '!=' === $op)) {
-                    return '==' === $op;
-                }
-
-                return $this->compare($leftValue, $this->evaluateScalar($right, $context), $op);
+            // a value equals itself, however large it is
+            if ($left === $right && ('==' === $op || '!=' === $op)) {
+                return '==' === $op;
             }
+
+            return $this->compare($leftValue, $this->evaluateScalar($right, $context), $op);
         }
 
         if ('@' === $expr || '$' === $expr) {
@@ -1275,7 +1284,7 @@ final class JsonCrawler implements JsonCrawlerInterface
         $this->chargeNodeBudget(1 + intdiv(\strlen($expr), self::QUERY_BYTES_PER_NODE));
 
         if (str_starts_with($expr, '@') || str_starts_with($expr, '$')) {
-            $this->validateBrackets(JsonPathTokenizer::tokenize(new JsonPath('$'.substr($expr, 1))));
+            $this->validateBrackets('@' === $expr[0] ? $this->tokenizeRelativeQuery($expr) : JsonPathTokenizer::tokenize(new JsonPath($expr)));
 
             return;
         }

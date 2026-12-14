@@ -644,6 +644,48 @@ class CommandTesterTest extends TestCase
         self::assertStringContainsString('Status: inactive', $tester->getDisplay());
     }
 
+    public function testAskChoiceReturnKeys()
+    {
+        $command = new Command('foo');
+        $command->setCode(static function (
+            #[Argument, AskChoice('Brand', [10 => 'Acme', 20 => 'Other'], returnKeys: true)]
+            int $brand,
+            #[Argument, AskChoice('Size', ['s' => 'Small', 'm' => 'Medium'])]
+            string $size,
+            #[Argument, AskChoice('Colors', ['r' => 'Red', 'b' => 'Blue'], returnKeys: false)]
+            array $colors,
+        ): int {
+            self::assertSame(10, $brand);
+            self::assertSame('m', $size);
+            self::assertSame(['Blue', 'Red'], $colors);
+
+            return 0;
+        });
+
+        $tester = new CommandTester($command);
+        $tester->setInputs(['Acme', 'Medium', 'b,r']);
+        $tester->execute([], ['interactive' => true]);
+        $tester->assertCommandIsSuccessful();
+    }
+
+    public function testAskChoiceReturnKeysPreservesCustomValidator()
+    {
+        $command = new Command('foo');
+        $command->setCode(static function (
+            #[Argument, AskChoice('Brand', [10 => 'Acme'], validator: 'strtoupper', returnKeys: true)]
+            string $brand,
+        ): int {
+            self::assertSame('ACME', $brand);
+
+            return 0;
+        });
+
+        $tester = new CommandTester($command);
+        $tester->setInputs(['Acme']);
+        $tester->execute([], ['interactive' => true]);
+        $tester->assertCommandIsSuccessful();
+    }
+
     public function testChoiceWithoutChoicesAndWithoutEnumThrowsException()
     {
         $this->expectException(LogicException::class);
@@ -653,6 +695,20 @@ class CommandTesterTest extends TestCase
         $command->setCode(static fn (
             #[Argument, AskChoice('Select a color')]
             string $color,
+        ): int => 0);
+
+        $command->getDefinition();
+    }
+
+    public function testAskChoiceReturnKeysWithoutExplicitChoicesThrowsException()
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The "returnKeys" option of the #[AskChoice] attribute for the parameter "$priority"');
+
+        $command = new Command('foo');
+        $command->setCode(static fn (
+            #[Argument, AskChoice('Select a priority', returnKeys: true)]
+            Priority $priority,
         ): int => 0);
 
         $command->getDefinition();
@@ -920,4 +976,10 @@ class CommandTesterTest extends TestCase
 
         return $command;
     }
+}
+
+enum Priority: int
+{
+    case Low = 1;
+    case High = 2;
 }

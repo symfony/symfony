@@ -12,6 +12,7 @@
 namespace Symfony\Component\Tui\Widget;
 
 use Symfony\Component\Tui\Ansi\AnsiUtils;
+use Symfony\Component\Tui\Ansi\TextWrapper;
 use Symfony\Component\Tui\Event\CancelEvent;
 use Symfony\Component\Tui\Event\SelectEvent;
 use Symfony\Component\Tui\Event\SettingChangeEvent;
@@ -233,10 +234,10 @@ class SettingsListWidget extends AbstractWidget implements FocusableInterface, P
             $lines[] = $line;
 
             // Add description for selected item
-            if ($isSelected && null !== $item->getDescription()) {
-                $descLine = '  '.$this->applyElement('description', $item->getDescription());
-                $descLine = AnsiUtils::truncateToWidth($descLine, $columns);
-                $lines[] = $descLine;
+            if ($isSelected && null !== $item->getDescription() && $columns > 2) {
+                foreach (TextWrapper::wrapTextWithAnsi($item->getDescription(), $columns - 2) as $descLine) {
+                    $lines[] = '  '.$this->applyElement('description', $descLine);
+                }
             }
         }
 

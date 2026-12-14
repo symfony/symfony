@@ -81,17 +81,14 @@ final class VarExporter
         }
         ksort($states);
 
-        $wakeups = [null];
+        $wakeups = [];
+        $next = 0;
         foreach ($states as $v) {
             if (\is_array($v)) {
                 $wakeups[-$v[0]] = $v[1];
             } else {
-                $wakeups[] = $v;
+                $wakeups[++$next] = $v;
             }
-        }
-
-        if (null === $wakeups[0]) {
-            unset($wakeups[0]);
         }
 
         $properties = [];

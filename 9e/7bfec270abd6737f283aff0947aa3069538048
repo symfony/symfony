@@ -1,0 +1,17 @@
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-12T12:28:23Z
+
+Thanks for the PR.
+
+I ran this on macOS, PHP 8.6.0, PHPUnit 13.5.2. Base `53336f9d72`, head `e6dc0bf646`.
+
+- The CssSelector suite on head: 817 tests, 1565 assertions, all pass. PHPUnit warns that `SymfonyExtension` is missing. This comes from my standalone PHPUnit.
+- The two new cases (`+a`, `a+.b`) also pass on the base `src`. This is expected, because the PR keeps the behavior. They only cover the new `.`/`+` branch.
+- Differential check: 300,000 random strings (0 to 8 pieces from `. + - # ' " \ é > ~ : ( ) [ ] = /* */ * | $ ^ , %`, digits, letters, newline). I hashed every token (type, value, position) and every exception message. Base and head give the same hash.
+- Code check: the identifier pattern cannot start with `.` or `+`. The new branch skips only an `IdentifierHandler` call that cannot match. The `'' !== $first` loop condition is strict, so a source that contains `"0"` is still handled.
+- Speed: `toXPath()` on 1,200 unique selectors, 10 passes, median of 9 runs, three repeats. Base 272/277/273 ms, head 253/248/249 ms. This is about 8% faster, or about 2 µs per selector. The selector count is above `CssSelectorConverter::$maxCachedItems` (1,024), so each call is a cache miss. A cached selector does not reach the tokenizer, so the gain applies only to the first conversion of a selector.
+
+I found no behavior change and no issue to fix.
+
+Status: Reviewed

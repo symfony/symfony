@@ -14,6 +14,9 @@ namespace Symfony\Component\JsonStreamer\Tests;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\ConfigCacheFactory;
+use Symfony\Component\Config\ConfigCacheFactoryInterface;
+use Symfony\Component\Config\ConfigCacheInterface;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\JsonStreamer\Exception\NotEncodableValueException;
 use Symfony\Component\JsonStreamer\JsonStreamReader;
@@ -922,6 +925,44 @@ class JsonStreamWriterTest extends TestCase
         array_map('unlink', glob($this->streamWritersDir.'/*'));
 
         $this->assertSame('true', (string) $writer->write(true, Type::bool()));
+    }
+
+    public function testCheckStreamWriterFreshnessOncePerPath()
+    {
+        $cacheFactory = $this->createMock(ConfigCacheFactoryInterface::class);
+        $cacheFactory->expects($this->exactly(2))->method('cache')->willReturnCallback(static fn (string $file, callable $callback): ConfigCacheInterface => (new ConfigCacheFactory(true))->cache($file, $callback));
+
+        $writer = new JsonStreamWriter(new Container(), new SyntheticPropertyMetadataLoader(), $this->streamWritersDir, $cacheFactory);
+
+        $this->assertSame('true', (string) $writer->write(true, Type::bool()));
+        $this->assertSame('true', (string) $writer->write(true, Type::bool()));
+        $this->assertSame('1', (string) $writer->write(1, Type::int()));
+        $this->assertSame('1', (string) $writer->write(1, Type::int()));
+    }
+
+    public function testGenerateStreamWriterAgainWhenItCouldNotBeLoaded()
+    {
+        $calls = 0;
+        $cacheFactory = $this->createStub(ConfigCacheFactoryInterface::class);
+        $cacheFactory->method('cache')->willReturnCallback(function (string $file, callable $callback) use (&$calls): ConfigCacheInterface {
+            return 1 === ++$calls ? $this->createStub(ConfigCacheInterface::class) : (new ConfigCacheFactory(true))->cache($file, $callback);
+        });
+
+        $writer = new JsonStreamWriter(new Container(), new SyntheticPropertyMetadataLoader(), $this->streamWritersDir, $cacheFactory);
+
+        set_error_handler(static fn (int $type, string $message) => throw new \ErrorException($message, 0, $type));
+
+        try {
+            try {
+                $writer->write(true, Type::bool());
+                $this->fail('The stream writer should not have been loaded.');
+            } catch (\ErrorException) {
+            }
+
+            $this->assertSame('true', (string) $writer->write(true, Type::bool()));
+        } finally {
+            restore_error_handler();
+        }
     }
 
     public function testCreateStreamWriterFileOnlyIfNotExists()

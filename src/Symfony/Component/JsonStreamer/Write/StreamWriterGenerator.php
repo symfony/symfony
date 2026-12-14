@@ -49,11 +49,6 @@ final class StreamWriterGenerator
     private StreamerDumper $dumper;
     private ?PhpGenerator $phpGenerator = null;
 
-    /**
-     * @var array<string, true>
-     */
-    private array $generatedPaths = [];
-
     public function __construct(
         private PropertyMetadataLoaderInterface $propertyMetadataLoader,
         private ContainerInterface $transformers,
@@ -70,11 +65,7 @@ final class StreamWriterGenerator
      */
     public function generate(Type $type, array $options = []): string
     {
-        $path = \sprintf('%s%s%s.%s.php', $this->streamWritersDir, \DIRECTORY_SEPARATOR, hash('xxh128', StreamerDumper::FORMAT_VERSION.$type), self::cacheVariant($options));
-
-        if (isset($this->generatedPaths[$path])) {
-            return $path;
-        }
+        $path = $this->getPath($type, $options);
 
         $generateContent = function () use ($type, $options): string {
             $this->phpGenerator ??= new PhpGenerator($this->transformers);
@@ -83,9 +74,16 @@ final class StreamWriterGenerator
         };
 
         $this->dumper->dump($type, $path, $generateContent);
-        $this->generatedPaths[$path] = true;
 
         return $path;
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    public function getPath(Type $type, array $options = []): string
+    {
+        return \sprintf('%s%s%s.%s.php', $this->streamWritersDir, \DIRECTORY_SEPARATOR, hash('xxh128', StreamerDumper::FORMAT_VERSION.$type), self::cacheVariant($options));
     }
 
     /**

@@ -14,6 +14,9 @@ namespace Symfony\Component\JsonStreamer\Tests;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\ConfigCacheFactory;
+use Symfony\Component\Config\ConfigCacheFactoryInterface;
+use Symfony\Component\Config\ConfigCacheInterface;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\JsonStreamer\Exception\InvalidStreamException;
 use Symfony\Component\JsonStreamer\Exception\UnexpectedValueException;
@@ -820,6 +823,44 @@ class JsonStreamReaderTest extends TestCase
         array_map('unlink', glob($this->streamReadersDir.'/*'));
 
         $this->assertTrue($reader->read('true', Type::bool()));
+    }
+
+    public function testCheckStreamReaderFreshnessOncePerPath()
+    {
+        $cacheFactory = $this->createMock(ConfigCacheFactoryInterface::class);
+        $cacheFactory->expects($this->exactly(2))->method('cache')->willReturnCallback(static fn (string $file, callable $callback): ConfigCacheInterface => (new ConfigCacheFactory(true))->cache($file, $callback));
+
+        $reader = new JsonStreamReader(new Container(), new SyntheticPropertyMetadataLoader(), $this->streamReadersDir, $cacheFactory);
+
+        $this->assertTrue($reader->read('true', Type::bool()));
+        $this->assertTrue($reader->read('true', Type::bool()));
+        $this->assertSame(1, $reader->read('1', Type::int()));
+        $this->assertSame(1, $reader->read('1', Type::int()));
+    }
+
+    public function testGenerateStreamReaderAgainWhenItCouldNotBeLoaded()
+    {
+        $calls = 0;
+        $cacheFactory = $this->createStub(ConfigCacheFactoryInterface::class);
+        $cacheFactory->method('cache')->willReturnCallback(function (string $file, callable $callback) use (&$calls): ConfigCacheInterface {
+            return 1 === ++$calls ? $this->createStub(ConfigCacheInterface::class) : (new ConfigCacheFactory(true))->cache($file, $callback);
+        });
+
+        $reader = new JsonStreamReader(new Container(), new SyntheticPropertyMetadataLoader(), $this->streamReadersDir, $cacheFactory);
+
+        set_error_handler(static fn (int $type, string $message) => throw new \ErrorException($message, 0, $type));
+
+        try {
+            try {
+                $reader->read('true', Type::bool());
+                $this->fail('The stream reader should not have been loaded.');
+            } catch (\ErrorException) {
+            }
+
+            $this->assertTrue($reader->read('true', Type::bool()));
+        } finally {
+            restore_error_handler();
+        }
     }
 
     public function testCreateStreamReaderFileOnlyIfNotExists()

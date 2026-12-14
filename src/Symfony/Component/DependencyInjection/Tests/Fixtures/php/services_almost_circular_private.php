@@ -34,6 +34,7 @@ class Symfony_DI_PhpDumper_Test_Almost_Circular_Private extends Container
             'listener3' => 'getListener3Service',
             'listener4' => 'getListener4Service',
             'logger' => 'getLoggerService',
+            'loop6' => 'getLoop6Service',
             'manager' => 'getManagerService',
             'manager2' => 'getManager2Service',
             'manager3' => 'getManager3Service',
@@ -82,6 +83,11 @@ class Symfony_DI_PhpDumper_Test_Almost_Circular_Private extends Container
             'level5' => true,
             'level6' => true,
             'logger2' => true,
+            'loop1' => true,
+            'loop2' => true,
+            'loop3' => true,
+            'loop4' => true,
+            'loop5' => true,
             'mailer.transport' => true,
             'mailer.transport_factory' => true,
             'mailer.transport_factory.amazon' => true,
@@ -425,6 +431,28 @@ class Symfony_DI_PhpDumper_Test_Almost_Circular_Private extends Container
     }
 
     /**
+     * Gets the public 'loop6' shared service.
+     *
+     * @return \ArrayObject
+     */
+    protected static function getLoop6Service($container)
+    {
+        $a = ($container->privates['loop2'] ?? self::getLoop2Service($container));
+
+        if (isset($container->services['loop6'])) {
+            return $container->services['loop6'];
+        }
+
+        $instance = new \ArrayObject(['loop2' => $a]);
+
+        if (isset($container->services['loop6'])) {
+            return $container->services['loop6'];
+        }
+
+        return $container->services['loop6'] = $instance;
+    }
+
+    /**
      * Gets the public 'manager' shared service.
      *
      * @return \stdClass
@@ -699,6 +727,89 @@ class Symfony_DI_PhpDumper_Test_Almost_Circular_Private extends Container
         $a->call($instance);
 
         return $container->privates['level5'] = $instance;
+    }
+
+    /**
+     * Gets the private 'loop1' shared service.
+     *
+     * @return \ArrayObject
+     */
+    protected static function getLoop1Service($container)
+    {
+        try {
+            $a = new \ArrayObject();
+
+            $instance = new \ArrayObject(['loop4' => $a]);
+
+            if (isset($container->privates['loop1'])) {
+                return $container->privates['loop1'];
+            }
+
+            $container->privates['loop1'] = $instance;
+
+            $instance->offsetSet('loop6', ($container->services['loop6'] ?? self::getLoop6Service($container)));
+
+            $a->offsetSet('loop5', new \ArrayObject(['loop1' => $instance, 'loop3' => ($container->privates['loop3'] ?? self::getLoop3Service($container))]));
+
+            return $instance;
+        } catch (\Throwable $e) {
+            unset($container->privates['loop1']);
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Gets the private 'loop2' shared service.
+     *
+     * @return \ArrayObject
+     */
+    protected static function getLoop2Service($container)
+    {
+        try {
+            $instance = new \ArrayObject();
+
+            if (isset($container->privates['loop2'])) {
+                return $container->privates['loop2'];
+            }
+
+            $container->privates['loop2'] = $instance;
+
+            $instance->offsetSet('loop3', ($container->privates['loop3'] ?? self::getLoop3Service($container)));
+
+            return $instance;
+        } catch (\Throwable $e) {
+            unset($container->privates['loop2']);
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Gets the private 'loop3' shared service.
+     *
+     * @return \ArrayObject
+     */
+    protected static function getLoop3Service($container)
+    {
+        $a = ($container->privates['loop2'] ?? self::getLoop2Service($container));
+
+        if (isset($container->privates['loop3'])) {
+            return $container->privates['loop3'];
+        }
+        $b = ($container->privates['loop1'] ?? self::getLoop1Service($container));
+
+        if (isset($container->privates['loop3'])) {
+            return $container->privates['loop3'];
+        }
+
+        $instance = new \ArrayObject(['loop1' => $b, 'loop2' => $a]);
+
+        if (isset($container->privates['loop3'])) {
+            return $container->privates['loop3'];
+        }
+
+        return $container->privates['loop3'] = $instance;
     }
 
     /**

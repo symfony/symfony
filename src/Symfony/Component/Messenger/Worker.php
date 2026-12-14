@@ -180,9 +180,10 @@ class Worker
                 }
 
                 if (!$this->flush(30.0) && !$envelopeHandled) {
-                    $this->eventDispatcher?->dispatch(new WorkerRunningEvent($this, true));
+                    $event = new WorkerRunningEvent($this, true);
+                    $this->eventDispatcher?->dispatch($event);
 
-                    if ($this->shouldStop) {
+                    if ($this->shouldStop || $event->shouldSkipSleep()) {
                         continue;
                     }
 

@@ -280,15 +280,9 @@ class MarkdownWidget extends AbstractWidget
             }
         }
 
-        if (null !== $highlighted) {
-            foreach (explode("\n", $highlighted) as $line) {
-                $padded = AnsiUtils::truncateToWidth($line, $availableColumns, '', true);
-                $lines[] = $indent.$padded;
-            }
-        } else {
-            foreach (explode("\n", $code) as $line) {
-                $padded = AnsiUtils::truncateToWidth($line, $availableColumns, '', true);
-                $lines[] = $indent.$padded;
+        foreach (explode("\n", $highlighted ?? $code) as $line) {
+            foreach (TextWrapper::wrapTextWithAnsi($line, $availableColumns) as $wrappedLine) {
+                $lines[] = $indent.AnsiUtils::truncateToWidth($wrappedLine, $availableColumns, '', true);
             }
         }
 

@@ -235,6 +235,34 @@ class MarkdownTest extends TestCase
         }
     }
 
+    /**
+     * @param string[] $expected
+     */
+    #[DataProvider('longCodeLineProvider')]
+    public function testLongCodeLineIsWrapped(string $markdown, int $columns, array $expected)
+    {
+        $lines = $this->createMarkdown($markdown)->render(new RenderContext($columns, 24));
+
+        foreach ($lines as $line) {
+            $this->assertSame($columns, AnsiUtils::visibleWidth($line));
+        }
+
+        $this->assertSame($expected, array_map(static fn (string $line) => rtrim(AnsiUtils::stripAnsiCodes($line)), \array_slice($lines, 1, -1)));
+    }
+
+    /**
+     * @return iterable<string, array{string, int, string[]}>
+     */
+    public static function longCodeLineProvider(): iterable
+    {
+        yield 'fenced' => ["```\ncomposer require symfony/tui\n```", 20, ['  composer require', '  symfony/tui']];
+        yield 'highlighted' => ["```php\n\$total = \$price + \$shipping;\n```", 20, ['  $total = $price +', '  $shipping;']];
+        yield 'indented' => ['    composer require symfony/tui', 20, ['  composer require', '  symfony/tui']];
+        yield 'longer than the width' => ["```\nabcdefghijklmno\n```", 12, ['  abcdefghij', '  klmno']];
+        yield 'wide characters' => ["```\n日本語日本語\n```", 9, ['  日本語', '  日本語']];
+        yield 'indentation and empty lines' => ["```\na\n\n    b\n```", 20, ['  a', '', '      b']];
+    }
+
     public function testRenderTaskListCheckboxes()
     {
         $md = $this->createMarkdown("- [x] done\n- [ ] todo that wraps onto a second line\n1. [x] first");

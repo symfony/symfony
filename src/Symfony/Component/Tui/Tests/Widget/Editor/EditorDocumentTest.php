@@ -14,6 +14,7 @@ namespace Symfony\Component\Tui\Tests\Widget\Editor;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Tui\Widget\Editor\EditorDocument;
+use Symfony\Component\Tui\Widget\Util\KillRing;
 
 class EditorDocumentTest extends TestCase
 {
@@ -626,6 +627,109 @@ class EditorDocumentTest extends TestCase
 
         $doc->setText('new');
         $this->assertSame([], $doc->getPasteMarkers());
+    }
+
+    #[DataProvider('killPasteMarkerProvider')]
+    public function testKilledPasteMarkerIsYankedAsThePastedContentAfterSetText(\Closure $kill)
+    {
+        $content = implode("\n", array_map(static fn ($i) => "line $i", range(1, 12)));
+        $doc = new EditorDocument();
+        $doc->handlePaste($content);
+
+        $kill($doc);
+        $doc->setText('');
+        $doc->yank();
+
+        $this->assertSame($content, $doc->getText());
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(EditorDocument): void}>
+     */
+    public static function killPasteMarkerProvider(): iterable
+    {
+        yield 'to line start' => [static function (EditorDocument $doc) {
+            $doc->deleteToLineStart();
+        }];
+        yield 'to line end' => [static function (EditorDocument $doc) {
+            $doc->moveToLineStart();
+            $doc->deleteToLineEnd();
+        }];
+        yield 'word backward' => [static function (EditorDocument $doc) {
+            $doc->deleteWordBackward();
+        }];
+        yield 'word forward' => [static function (EditorDocument $doc) {
+            $doc->moveToLineStart();
+            $doc->deleteWordForward();
+        }];
+    }
+
+    public function testKilledPasteMarkerIsYankedAsThePastedContentInADocumentThatSharesTheKillRing()
+    {
+        $content = implode("\n", array_map(static fn ($i) => "line $i", range(1, 12)));
+        $killRing = new KillRing();
+        $doc = new EditorDocument($killRing);
+        $doc->handlePaste($content);
+        $doc->deleteToLineStart();
+
+        $other = new EditorDocument($killRing);
+        $other->yank();
+
+        $this->assertSame($content, $other->getText());
+    }
+
+    public function testKilledTextAroundAPasteMarkerIsYankedWithThePastedContent()
+    {
+        $content = implode("\n", array_map(static fn ($i) => "line $i", range(1, 12)));
+        $doc = new EditorDocument();
+        $doc->insertText('keep a ');
+        $doc->handlePaste($content);
+        $doc->insertText(' b');
+        $doc->setCursorCol(5);
+
+        $doc->deleteToLineEnd();
+        $this->assertSame('keep ', $doc->getText());
+
+        $doc->setText('');
+        $doc->yank();
+
+        $this->assertSame('a '.$content.' b', $doc->getText());
+    }
+
+    public function testYankPopOfAKilledPasteMarkerInsertsThePastedContent()
+    {
+        $content = implode("\n", array_map(static fn ($i) => "line $i", range(1, 12)));
+        $doc = new EditorDocument();
+        $doc->handlePaste($content);
+        $doc->deleteToLineStart();
+        $doc->insertText('x');
+        $doc->deleteToLineStart();
+
+        $doc->setText('');
+        $doc->yank();
+        $this->assertSame('x', $doc->getText());
+
+        $this->assertTrue($doc->yankPop());
+        $this->assertSame($content, $doc->getText());
+    }
+
+    public function testUndoOfAKilledPasteMarkerRestoresTheMarker()
+    {
+        $content = implode("\n", array_map(static fn ($i) => "line $i", range(1, 12)));
+        $doc = new EditorDocument();
+        $doc->handlePaste($content);
+        $marker = $doc->getPasteMarkers()[0]['marker'];
+        $doc->deleteToLineStart();
+
+        $this->assertTrue($doc->undo());
+        $this->assertSame([$marker], $doc->getLines());
+        $this->assertSame($content, $doc->getText());
+
+        $this->assertTrue($doc->redo());
+        $this->assertSame([''], $doc->getLines());
+
+        $doc->yank();
+        $this->assertSame(explode("\n", $content), $doc->getLines());
     }
 
     // --- UTF-8 ---

@@ -67,6 +67,10 @@ final class BackedEnumNormalizer implements NormalizerInterface, DenormalizerInt
         }
 
         try {
+            if (\is_string($data) && is_numeric($data) && 0.0 !== fmod((float) $data, 1) && 'int' === (new \ReflectionEnum($type))->getBackingType()?->getName()) {
+                throw new \TypeError();
+            }
+
             return $type::from($data);
         } catch (\ValueError|\TypeError $e) {
             if ($allowInvalidValues) {

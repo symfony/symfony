@@ -304,6 +304,23 @@ class InputBagTest extends TestCase
         $this->assertNull($bag->getEnum('invalid-value', FooEnum::class));
     }
 
+    #[DataProvider('provideInvalidNumericEnumValues')]
+    public function testGetEnumThrowsBadRequestOnNonIntegerNumericValue(string $value)
+    {
+        $bag = new InputBag(['invalid-value' => $value]);
+
+        $this->expectException(BadRequestException::class);
+        $this->expectExceptionMessage(\sprintf('Parameter "invalid-value" cannot be converted to enum: "%s" is not a valid backing value for enum "%s".', $value, FooEnum::class));
+
+        $bag->getEnum('invalid-value', FooEnum::class);
+    }
+
+    public static function provideInvalidNumericEnumValues(): iterable
+    {
+        yield 'float with fraction' => ['1.5'];
+        yield 'float with zero fraction' => ['1.0'];
+    }
+
     public function testGetAlnumExceptionWithArray()
     {
         $bag = new InputBag(['word' => ['foo_BAR_012']]);

@@ -128,6 +128,9 @@ class AccessTokenTest extends AbstractWebTestCase
             unset($_ENV[$name]);
         }
 
+        // a reboot would compile the container again, now without the env var, if it's not fresh anymore
+        $client->disableReboot();
+
         $client->request('GET', '/foo');
 
         $this->assertSame('Bearer resource_metadata="http://localhost/.well-known/oauth-protected-resource/foo"', $client->getResponse()->headers->get('WWW-Authenticate'));

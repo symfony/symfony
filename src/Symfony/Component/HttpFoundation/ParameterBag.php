@@ -200,6 +200,14 @@ class ParameterBag implements \IteratorAggregate, \Countable
         }
 
         try {
+            if ((\is_string($value) && is_numeric($value) || \is_float($value) && is_finite($value) && 0.0 !== fmod($value, 1)) && is_subclass_of($class, \BackedEnum::class) && 'int' === (new \ReflectionEnum($class))->getBackingType()?->getName()) {
+                if (\is_float($value) || !\is_int($intValue = $value + 0) || !preg_match('/^[+-]?\d+$/D', $value)) {
+                    throw new UnexpectedValueException(\sprintf('Parameter "%s" cannot be converted to enum: "%s" is not a valid backing value for enum "%s".', $key, $value, $class));
+                }
+
+                $value = $intValue;
+            }
+
             return $class::from($value);
         } catch (\ValueError|\TypeError $e) {
             throw new UnexpectedValueException(\sprintf('Parameter "%s" cannot be converted to enum: ', $key).$e->getMessage().'.', $e->getCode(), $e);

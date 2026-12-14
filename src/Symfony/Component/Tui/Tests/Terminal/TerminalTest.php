@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Tui\Tests\Terminal;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Revolt\EventLoop;
 use Symfony\Component\Tui\Terminal\Terminal;
@@ -117,6 +118,22 @@ class TerminalTest extends TestCase
             putenv('COLUMNS='.$invalid);
             $this->assertSame(80, $terminal->getColumns(), $invalid);
         }
+    }
+
+    public function testStartForgetsTheSizeReadBefore()
+    {
+        $process = proc_open([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/size_after_start.php'], [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['redirect', 1],
+        ], $pipes, null, ['COLUMNS' => '50', 'LINES' => '30'] + getenv());
+        fclose($pipes[0]);
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+
+        $this->assertSame(0, proc_close($process), $output);
+        $this->assertStringContainsString('[before 80x24]', $output);
+        $this->assertStringContainsString('[after 50x30]', $output);
     }
 
     public function testAnEscapeSequenceThatNeverCompletesStopsHoldingInputBack()
@@ -260,6 +277,96 @@ class TerminalTest extends TestCase
 
         $this->assertFalse($status['running'], 'The write keeps retrying after the reader went away.');
         $this->assertSame(0, $status['exitcode'], $errors);
+    }
+
+    public function testDiscardsTheKeyReleasesStillOnTheirWayWhenStopping()
+    {
+        $process = proc_open([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/stop_on_ctrl_c.php'], [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes);
+
+        $this->readUntil($pipes[1], "\x1b[?u");
+        fwrite($pipes[0], "\x1b[?0u");
+        $this->readUntil($pipes[1], "\x1b[>7u");
+        fwrite($pipes[0], "\x1b[99;5u");
+
+        // The key was released before the terminal got the sequence that disables the protocol
+        $this->readUntil($pipes[1], "\x1b[<u\x1b[?u");
+        fwrite($pipes[0], "\x1b[99;5:3u");
+        usleep(50_000);
+        // The reply can be split across reads
+        fwrite($pipes[0], "\x1b[?");
+        usleep(50_000);
+        fwrite($pipes[0], '0ufor the shell');
+        fclose($pipes[0]);
+
+        $this->readUntil($pipes[1], '[stopped]');
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        $errors = stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+
+        $this->assertSame(0, proc_close($process), $errors);
+        $this->assertSame('for the shell', $output);
+    }
+
+    #[DataProvider('provideTerminalsThatDoNotReply')]
+    public function testStopsWithoutAReplyOfTheTerminal(bool $closed)
+    {
+        $process = proc_open([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/stop_on_ctrl_c.php'], [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes);
+
+        $this->readUntil($pipes[1], "\x1b[?u");
+        fwrite($pipes[0], "\x1b[?0u");
+        $this->readUntil($pipes[1], "\x1b[>7u");
+        fwrite($pipes[0], "\x1b[99;5u");
+        $this->readUntil($pipes[1], "\x1b[<u\x1b[?u");
+
+        if ($closed) {
+            fclose($pipes[0]);
+            $this->readUntil($pipes[1], '[stopped]');
+        } else {
+            $this->readUntil($pipes[1], '[stopped]');
+            fclose($pipes[0]);
+        }
+
+        fclose($pipes[1]);
+        $errors = stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+
+        $this->assertSame(0, proc_close($process), $errors);
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function provideTerminalsThatDoNotReply(): iterable
+    {
+        yield 'closed' => [true];
+        yield 'silent' => [false];
+    }
+
+    /**
+     * @param resource $stream
+     */
+    private function readUntil($stream, string $end): void
+    {
+        $output = '';
+        $deadline = hrtime(true) + 10_000_000_000;
+
+        while (!str_ends_with($output, $end)) {
+            $read = [$stream];
+            $write = $except = null;
+            if (hrtime(true) > $deadline || !stream_select($read, $write, $except, 10) || false === ($char = fgetc($stream))) {
+                $this->fail(\sprintf('Expected "%s", got "%s".', addcslashes($end, "\x1b"), addcslashes($output, "\x1b")));
+            }
+            $output .= $char;
+        }
     }
 
     /**

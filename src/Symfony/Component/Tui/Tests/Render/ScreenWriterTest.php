@@ -587,7 +587,7 @@ class ScreenWriterTest extends TestCase
         $this->assertStringContainsString('Second', $output);
     }
 
-    public function testResetClearsState()
+    public function testResetKeepsTheStateOfTheScreenUntilTheNextWrite()
     {
         $terminal = new VirtualTerminal(80, 24);
         $writer = new ScreenWriter($terminal);
@@ -598,10 +598,13 @@ class ScreenWriterTest extends TestCase
         $this->assertSame(3, $state['line_count']);
 
         $writer->reset();
+        $writer->reset();
 
-        $state = $writer->getState();
-        $this->assertSame(0, $state['line_count']);
-        $this->assertSame(0, $state['cursor_row']);
+        $this->assertSame(['line_count' => 3, 'cursor_row' => 2], $writer->getState());
+
+        $writer->writeFrame(new ArrayLineBuffer([]));
+
+        $this->assertSame(['line_count' => 0, 'cursor_row' => 0], $writer->getState());
     }
 
     // --- RenderException tests (pre-existing) ---
@@ -656,6 +659,28 @@ class ScreenWriterTest extends TestCase
         $this->assertStringContainsString('Fixed', $output);
         // Verify the screen was cleared (full re-render with clear)
         $this->assertStringContainsString("\x1b[2J", $output, 'Screen should be cleared on recovery');
+    }
+
+    #[DataProvider('provideRenderExceptionScreens')]
+    public function testStateAfterRenderExceptionDescribesTheScreen(array $previousLines, array $lines, array $state)
+    {
+        $terminal = new VirtualTerminal(20, 24);
+        $screenWriter = new ScreenWriter($terminal);
+        $screenWriter->writeFrame(new ArrayLineBuffer($previousLines));
+
+        try {
+            $screenWriter->writeFrame(new ArrayLineBuffer($lines));
+            $this->fail('Expected RenderException was not thrown');
+        } catch (RenderException) {
+        }
+
+        $this->assertSame($state, $screenWriter->getState());
+    }
+
+    public static function provideRenderExceptionScreens(): iterable
+    {
+        yield 'line inside the frame' => [['A', 'B', 'C'], ['A', str_repeat('X', 30), 'C'], ['line_count' => 3, 'cursor_row' => 1]];
+        yield 'line below the frame' => [['A'], ['A', 'B', str_repeat('X', 30)], ['line_count' => 3, 'cursor_row' => 2]];
     }
 
     public function testRenderExceptionOnFirstChangedLine()

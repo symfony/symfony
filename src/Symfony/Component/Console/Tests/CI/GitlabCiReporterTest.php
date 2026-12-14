@@ -110,4 +110,63 @@ class GitlabCiReporterTest extends TestCase
         self::assertSame("An error in \"\u{FFFD}\"", $report[0]['description']);
         self::assertSame("config/\u{FFFD}.yaml", $report[0]['location']['path']);
     }
+
+    public function testPathIsRelativeToTheProjectDir()
+    {
+        $prevProjectDir = getenv('CI_PROJECT_DIR');
+        $prevCwd = getcwd();
+        putenv('CI_PROJECT_DIR='.\dirname(__DIR__));
+        chdir(__DIR__);
+
+        try {
+            $reporter = new GitlabCiReporter($buffer = new BufferedOutput());
+
+            $reporter->error('Absolute', __FILE__, 1);
+            $reporter->error('Relative to the working directory', 'GitlabCiReporterTest.php', 1);
+            $reporter->error('Dot slash', './GitlabCiReporterTest.php', 1);
+            $reporter->error('Dot dot', '../CI/GitlabCiReporterTest.php', 1);
+            $reporter->error('Outside the project', \dirname(__DIR__, 2).'/CHANGELOG.md', 1);
+            $reporter->error('Not a file', 'config/services.yaml', 1);
+            $reporter->info('No file');
+            $reporter->write();
+        } finally {
+            chdir($prevCwd);
+            putenv('CI_PROJECT_DIR'.($prevProjectDir ? "=$prevProjectDir" : ''));
+        }
+
+        $report = json_decode($buffer->fetch(), true, 512, \JSON_THROW_ON_ERROR);
+
+        self::assertSame([
+            'CI/GitlabCiReporterTest.php',
+            'CI/GitlabCiReporterTest.php',
+            'CI/GitlabCiReporterTest.php',
+            'CI/GitlabCiReporterTest.php',
+            \dirname(__DIR__, 2).'/CHANGELOG.md',
+            'config/services.yaml',
+            '',
+        ], array_column(array_column($report, 'location'), 'path'));
+    }
+
+    public function testPathIsRelativeToTheWorkingDirectoryOutsideGitlab()
+    {
+        $prevProjectDir = getenv('CI_PROJECT_DIR');
+        $prevCwd = getcwd();
+        putenv('CI_PROJECT_DIR');
+        chdir(\dirname(__DIR__));
+
+        try {
+            $reporter = new GitlabCiReporter($buffer = new BufferedOutput());
+
+            $reporter->error('Absolute', __FILE__, 1);
+            $reporter->error('Dot slash', './CI/GitlabCiReporterTest.php', 1);
+            $reporter->write();
+        } finally {
+            chdir($prevCwd);
+            putenv('CI_PROJECT_DIR'.($prevProjectDir ? "=$prevProjectDir" : ''));
+        }
+
+        $report = json_decode($buffer->fetch(), true, 512, \JSON_THROW_ON_ERROR);
+
+        self::assertSame(['CI/GitlabCiReporterTest.php', 'CI/GitlabCiReporterTest.php'], array_column(array_column($report, 'location'), 'path'));
+    }
 }

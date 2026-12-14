@@ -11,8 +11,8 @@
 
 namespace Symfony\Component\Tui\Widget\Markdown;
 
+use Tempest\Highlight\Escape;
 use Tempest\Highlight\TerminalTheme;
-use Tempest\Highlight\Themes\EscapesTerminalTheme;
 use Tempest\Highlight\Tokens\TokenType;
 use Tempest\Highlight\Tokens\TokenTypeEnum;
 
@@ -27,8 +27,6 @@ use Tempest\Highlight\Tokens\TokenTypeEnum;
  */
 final class DarkTerminalTheme implements TerminalTheme
 {
-    use EscapesTerminalTheme;
-
     public function before(TokenType $tokenType): string
     {
         $rgb = match ($tokenType) {
@@ -54,6 +52,22 @@ final class DarkTerminalTheme implements TerminalTheme
 
     public function after(TokenType $tokenType): string
     {
-        return "\x1b[39m"; // Reset foreground only
+        return '' !== $this->before($tokenType) ? "\x1b[39m" : '';
+    }
+
+    public function escape(string $content): string
+    {
+        $colors = [];
+
+        // Terminal colors don't nest: restore the color of the outer token when a nested token ends
+        return preg_replace_callback('/\x1b\[(?:38;2;\d+;\d+;\d+|39)m/', static function (array $m) use (&$colors): string {
+            if ("\x1b[39m" !== $m[0]) {
+                return $colors[] = $m[0];
+            }
+
+            array_pop($colors);
+
+            return end($colors) ?: $m[0];
+        }, Escape::terminal($content));
     }
 }

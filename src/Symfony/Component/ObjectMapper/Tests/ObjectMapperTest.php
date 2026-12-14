@@ -231,6 +231,9 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransfor
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ChildWithoutClassTransformerTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ParentSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ParentTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeMultiTarget\AddressSource as NestedMergeMultiTargetAddressSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeMultiTarget\Order as NestedMergeMultiTargetOrder;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeMultiTarget\OrderSource as NestedMergeMultiTargetOrderSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRead\Address as NestedMergeReadAddress;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRead\DublinAddress;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeRead\ExpensiveSource;
@@ -297,6 +300,9 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\Chil
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\ItemSource as RecursionCacheItemSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\ItemSummaryTarget as RecursionCacheItemSummaryTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\ItemTarget as RecursionCacheItemTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\NodeChildSource as RecursionCacheNodeChildSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\NodeSource as RecursionCacheNodeSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\NodeTarget as RecursionCacheNodeTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\SelfSource as RecursionCacheSelfSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\SelfSummaryTarget as RecursionCacheSelfSummaryTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\RecursionCacheMultiTarget\SelfTarget as RecursionCacheSelfTarget;
@@ -2536,6 +2542,29 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame('Dublin', $mapped->city);
     }
 
+    public function testNestedMergeOfAnObjectThatAPreviousPropertyMapsToAnotherClass()
+    {
+        $source = new NestedMergeMultiTargetOrderSource();
+        $source->billing = $source->details = new NestedMergeMultiTargetAddressSource();
+
+        $order = (new ObjectMapper())->map($source);
+
+        $this->assertSame('Paris', $order->billing->city);
+        $this->assertSame('Paris', $order->city);
+    }
+
+    public function testNestedMergeOfAnObjectReferencingTheSourceIntoALazyTarget()
+    {
+        $source = new NestedMergeMultiTargetOrderSource();
+        $source->details = new NestedMergeMultiTargetAddressSource();
+        $source->details->order = $source;
+        $target = (new \ReflectionClass(NestedMergeMultiTargetOrder::class))->newLazyGhost(static function () {});
+
+        $order = (new ObjectMapper())->map($source, $target);
+
+        $this->assertSame('Paris', $order->city);
+    }
+
     #[DataProvider('provideAccessor')]
     public function testUnattributedSourceIgnoresPrivatePropertiesOfTheTargetParent(?PropertyAccessorInterface $accessor)
     {
@@ -2942,6 +2971,18 @@ final class ObjectMapperTest extends TestCase
 
         $this->assertInstanceOf(RecursionCacheSelfSummaryTarget::class, $mapped->self);
         $this->assertSame(1, $mapped->self->id);
+    }
+
+    public function testAlreadyMappedObjectIsReusedAfterAPropertyMappedItToAnotherClass()
+    {
+        $source = new RecursionCacheNodeSource();
+        $source->child = new RecursionCacheNodeChildSource();
+        $source->child->parentSummary = $source->child->parent = $source;
+
+        $mapped = (new ObjectMapper())->map($source, RecursionCacheNodeTarget::class);
+
+        $this->assertSame('root', $mapped->child->parentSummary->name);
+        $this->assertSame($mapped, $mapped->child->parent);
     }
 
     public function testDirectionlessTargetTransformIsNotAppliedToTheSameNameCopy()

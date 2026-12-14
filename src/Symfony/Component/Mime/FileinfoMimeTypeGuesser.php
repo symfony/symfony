@@ -25,7 +25,7 @@ class FileinfoMimeTypeGuesser implements MimeTypeGuesserInterface
     /**
      * @var array<string, \finfo>
      */
-    private static $finfoCache = [];
+    private static array $finfoCache = [];
 
     /**
      * @param string|null $magicFile A magic file to use with the finfo instance

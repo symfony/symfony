@@ -38,9 +38,9 @@ final class ObjectNormalizer extends AbstractObjectNormalizer
 {
     use AccessorCollisionResolverTrait;
 
-    private static $reflectionCache = [];
-    private static $isReadableCache = [];
-    private static $isWritableCache = [];
+    private static array $reflectionCache = [];
+    private static array $isReadableCache = [];
+    private static array $isWritableCache = [];
     private static array $constructorParametersCache = [];
     private static array $acceptsArrayCache = [];
 

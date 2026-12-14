@@ -248,13 +248,13 @@ final class KeyParser
     private const SYMBOL_KEYS = [
         '`', '-', '=', '[', ']', '\\', ';', "'", ',', '.', '/',
         '!', '@', '#', '$', '%', '^', '&', '*', '(', ')', '_', '+',
-        '|', '~', '{', '}', ':', '<', '>', '?',
+        '|', '~', '{', '}', ':', '"', '<', '>', '?',
     ];
 
     // The symbols that Shift types on a US layout
     private const SHIFTED_SYMBOL_KEYS = [
         '~', '!', '@', '#', '$', '%', '^', '&', '*', '(', ')', '_', '+',
-        '|', '{', '}', ':', '<', '>', '?',
+        '|', '{', '}', ':', '"', '<', '>', '?',
     ];
 
     private bool $kittyProtocolActive = false;

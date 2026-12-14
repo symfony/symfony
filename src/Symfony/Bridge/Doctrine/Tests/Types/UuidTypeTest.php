@@ -152,8 +152,12 @@ final class UuidTypeTest extends TestCase
         yield [new MariaDBPlatform(), 'BINARY(16)'];
     }
 
-    public function testRequiresSQLCommentHint()
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testLegacyRequiresSQLCommentHint()
     {
+        $this->expectUserDeprecationMessage('Since symfony/doctrine-bridge 8.3: The "Symfony\\Bridge\\Doctrine\\Types\\AbstractUidType::requiresSQLCommentHint()" method is deprecated, as it is not used by Doctrine DBAL 4.');
+
         $this->assertTrue($this->type->requiresSQLCommentHint(new SQLitePlatform()));
     }
 }

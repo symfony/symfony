@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T10:05:55Z
+
+I pushed a small change to the regexp. The fallback `[^\}]` also matched the `$` of a `${` that is never closed, so each unclosed `${` in a default value doubled the work. With 20 of them, `preg_replace_callback()` hit `pcre.backtrack_limit` and Dotenv threw a `TypeError` instead of the "Unclosed braces" error.

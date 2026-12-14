@@ -486,6 +486,23 @@ class PropertyAccessorTest extends TestCase
         $this->assertFalse($this->propertyAccessor->isReadable($objectOrArray, $path));
     }
 
+    public function testIsReadableWithSinglePropertyPath()
+    {
+        $object = new class {
+            public ?string $nullable = null;
+            public string $uninitialized;
+        };
+
+        $this->assertTrue($this->propertyAccessor->isReadable($object, new PropertyPath('nullable')));
+        $this->assertFalse($this->propertyAccessor->isReadable($object, new PropertyPath('uninitialized')));
+        $this->assertTrue($this->propertyAccessor->isReadable($object, new PropertyPath('missing?')));
+    }
+
+    public function testIsReadableWithSingleIndexOnArrayAccess()
+    {
+        $this->assertTrue($this->propertyAccessor->isReadable(new \ArrayObject(['item' => 'value']), new PropertyPath('[item]')));
+    }
+
     public function testIsReadableRecognizesMagicGet()
     {
         $this->assertTrue($this->propertyAccessor->isReadable(new TestClassMagicGet('Bernhard'), 'magicProperty'));

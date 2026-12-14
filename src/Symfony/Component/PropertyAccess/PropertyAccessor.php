@@ -224,6 +224,8 @@ class PropertyAccessor implements PropertyAccessorInterface
             // handle stdClass with properties with a dot in the name
             if ($objectOrArray instanceof \stdClass && $propertyPath instanceof PropertyPath && str_contains($propertyPath, '.') && property_exists($objectOrArray, $propertyPath)) {
                 $this->readProperty($objectOrArray, $propertyPath, $this->ignoreInvalidProperty);
+            } elseif (\is_object($objectOrArray) && $propertyPath instanceof PropertyPath && 1 === $propertyPath->getLength() && !$propertyPath->isIndex(0)) {
+                $this->readProperty($objectOrArray, $propertyPath->getElement(0), $this->ignoreInvalidProperty, $propertyPath->isNullSafe(0), false, true);
             } else {
                 $this->readPropertiesUntil($zval, $propertyPath, $propertyPath->getLength(), $this->ignoreInvalidIndices, true);
             }

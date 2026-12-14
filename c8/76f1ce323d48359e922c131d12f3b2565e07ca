@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:40:38Z
+
+I switched to `substr($v, 0, strcspn($v, '='))`. It returns the same names for every input I tried, without a branch, and it's as fast as your version in my runs. I also added a test case for an empty name (`?=new`), which a `strstr() ?: $v` shortcut would break.

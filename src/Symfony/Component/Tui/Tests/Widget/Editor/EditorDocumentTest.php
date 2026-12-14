@@ -348,21 +348,65 @@ class EditorDocumentTest extends TestCase
         $this->assertSame(5, $doc->getCursorCol());
     }
 
-    public function testIsOnFirstLastLine()
+    /**
+     * @param list<array{int, int, int}> $moves Rows to move by, and the line and column the cursor ends at
+     */
+    #[DataProvider('moveCursorByRowsProvider')]
+    public function testMoveCursorByRows(string $text, int $line, int $col, int $columns, array $moves)
     {
         $doc = new EditorDocument();
-        $doc->setText("A\nB\nC");
+        $doc->setText($text);
+        $doc->setCursorLine($line);
+        $doc->setCursorCol($col);
 
-        $this->assertTrue($doc->isOnFirstLine());
-        $this->assertFalse($doc->isOnLastLine());
+        foreach ($moves as [$rows, $expectedLine, $expectedCol]) {
+            $moved = [$expectedLine, $expectedCol] !== [$doc->getCursorLine(), $doc->getCursorCol()];
+            $this->assertSame($moved, $doc->moveCursorByRows($rows, $columns));
+            $this->assertSame([$expectedLine, $expectedCol], [$doc->getCursorLine(), $doc->getCursorCol()]);
+        }
+    }
 
-        $doc->moveCursorDown();
-        $this->assertFalse($doc->isOnFirstLine());
-        $this->assertFalse($doc->isOnLastLine());
+    public static function moveCursorByRowsProvider(): iterable
+    {
+        // "aaa bbb ccc" wraps into "aaa ", "bbb " and "ccc" on 5 columns
+        yield 'up from the end of a wrapped line' => ["x\naaa bbb ccc", 1, 11, 5, [[-1, 1, 7], [-1, 1, 3], [-1, 0, 1], [-1, 0, 1]]];
+        yield 'down through a wrapped line' => ["xy\naaa bbb ccc\nz", 0, 1, 5, [[1, 1, 1], [1, 1, 5], [1, 1, 9], [1, 2, 1], [1, 2, 1]]];
+        yield 'the end of a row belongs to the next one' => ["aaaaa\nbbbbbccc", 0, 5, 5, [[1, 1, 4], [1, 1, 8]]];
+        yield 'several rows' => ["aaa bbb ccc\naaa bbb ccc", 0, 0, 5, [[4, 1, 4], [-3, 0, 4], [9, 1, 8], [-9, 0, 0]]];
+        yield 'wide characters are two columns wide' => ["中文字\n0123456789", 0, 9, 20, [[1, 1, 6], [-1, 0, 9]]];
+        yield 'accented letters are one column wide' => ["éééé\n0123456789", 0, 8, 20, [[1, 1, 4], [-1, 0, 8]]];
+        yield 'wrapped wide characters' => ['中文字中文字', 0, 3, 6, [[1, 0, 12], [-1, 0, 3]]];
+        yield 'empty line' => ["ab\n\nab", 0, 2, 20, [[1, 1, 0], [1, 2, 0]]];
+    }
 
-        $doc->moveCursorDown();
-        $this->assertFalse($doc->isOnFirstLine());
-        $this->assertTrue($doc->isOnLastLine());
+    #[DataProvider('moveOverWrappedPasteMarkerProvider')]
+    public function testMoveCursorByRowsGoesOverAWrappedPasteMarker(string $before, string $after, bool $fromEnd, int $rows, array $expected)
+    {
+        $doc = new EditorDocument();
+        $doc->insertText($before);
+        $doc->handlePaste(implode("\n", range(1, 12)));
+        $marker = \strlen($doc->getPasteMarkers()[0]['marker']);
+        $doc->insertText($after);
+        if (!$fromEnd) {
+            $doc->moveToLineStart();
+        }
+
+        $positions = [];
+        while ($doc->moveCursorByRows($rows, 10)) {
+            $positions[] = $doc->getCursorCol();
+        }
+
+        $this->assertSame(array_map(static fn (array $position) => $position[0] + $position[1] * $marker, $expected), $positions);
+    }
+
+    /**
+     * The expected columns are an offset, and whether it counts from the end of the marker.
+     */
+    public static function moveOverWrappedPasteMarkerProvider(): iterable
+    {
+        yield 'down from its start' => ['', '', false, 1, [[0, 1]]];
+        yield 'up from its end' => ['', '', true, -1, [[0, 0]]];
+        yield 'down from the text before it' => ['ab ', '', false, 1, [[3, 1]]];
     }
 
     // --- Jump To Character ---
@@ -753,7 +797,7 @@ class EditorDocumentTest extends TestCase
         $doc = new EditorDocument();
         $doc->setText("abcde\n日本");
         $doc->setCursorLine(0);
-        $doc->setCursorCol(4);
+        $doc->setCursorCol(3);
 
         $doc->moveCursorDown();
         $this->assertSame(3, $doc->getCursorCol(), 'The cursor sits between the two characters, not inside the second.');
@@ -768,7 +812,7 @@ class EditorDocumentTest extends TestCase
         $doc = new EditorDocument();
         $doc->setText("日本\nabcde");
         $doc->setCursorLine(1);
-        $doc->setCursorCol(4);
+        $doc->setCursorCol(3);
 
         $doc->moveCursorUp();
         $this->assertSame(3, $doc->getCursorCol());

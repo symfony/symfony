@@ -1940,6 +1940,35 @@ class ProcessTest extends TestCase
         $this->assertSame(\SIGTERM, $process->getTermSignal());
     }
 
+    #[RequiresPhpExtension('pcntl')]
+    #[RequiresPhpExtension('posix')]
+    public function testErrorHandlerIsRestoredWhenWaitIsInterruptedByException()
+    {
+        $process = $this->getProcessForCode(\sprintf('usleep(100000); posix_kill(%d, SIGUSR1); sleep(5);', getmypid()));
+
+        $expectedHandler = static fn () => false;
+        set_error_handler($expectedHandler);
+        $previousSignalHandler = pcntl_signal_get_handler(\SIGUSR1);
+        $previousAsync = pcntl_async_signals(true);
+        pcntl_signal(\SIGUSR1, static function () {
+            throw new \RuntimeException('Signal interrupted wait.');
+        });
+
+        try {
+            $process->run();
+            $this->fail('Expected RuntimeException from signal handler.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Signal interrupted wait.', $e->getMessage());
+            $activeHandler = set_error_handler(null);
+            restore_error_handler();
+            $this->assertSame($expectedHandler, $activeHandler);
+        } finally {
+            pcntl_async_signals($previousAsync);
+            pcntl_signal(\SIGUSR1, $previousSignalHandler);
+            restore_error_handler();
+        }
+    }
+
     public function testPathResolutionOnWindows()
     {
         if ('\\' !== \DIRECTORY_SEPARATOR) {

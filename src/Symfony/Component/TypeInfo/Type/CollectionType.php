@@ -193,7 +193,8 @@ class CollectionType extends Type implements WrappingTypeInterface
 
     public function accepts(mixed $value): bool
     {
-        if ($this->isList() && (!\is_array($value) || !array_is_list($value))) {
+        $isList = $this->isList();
+        if ($isList && (!\is_array($value) || !array_is_list($value))) {
             return false;
         }
 
@@ -207,8 +208,8 @@ class CollectionType extends Type implements WrappingTypeInterface
         // only iterate values that can be traversed again, other iterators may be one-shot (e.g. generators) or destructive (e.g. heaps)
         if (\is_array($value) || $value instanceof \IteratorAggregate || $value instanceof \ArrayIterator) {
             foreach ($value as $k => $v) {
-                // key or value do not match
-                if (!$keyType->accepts($k) || !$valueType->accepts($v)) {
+                // array_is_list() already checked the keys of a list.
+                if ((!$isList && !$keyType->accepts($k)) || !$valueType->accepts($v)) {
                     return false;
                 }
             }
@@ -219,7 +220,8 @@ class CollectionType extends Type implements WrappingTypeInterface
 
     public function getMismatches(mixed $value): array
     {
-        if (!\is_array($value) || ($this->isList() && !array_is_list($value)) || !parent::accepts($value)) {
+        $isList = $this->isList();
+        if (!\is_array($value) || ($isList && !array_is_list($value)) || !parent::accepts($value)) {
             return parent::getMismatches($value);
         }
 
@@ -228,7 +230,7 @@ class CollectionType extends Type implements WrappingTypeInterface
         $mismatches = [];
 
         foreach ($value as $k => $v) {
-            if (!$keyType->accepts($k)) {
+            if (!$isList && !$keyType->accepts($k)) {
                 return [new TypeMismatch('', $this, 'array')];
             }
 

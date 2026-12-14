@@ -155,6 +155,10 @@ final class Splitter
         $dict ??= '{' === $opening;
 
         if (($dict ? '{' : '[') !== $opening) {
+            if ('{' === $opening || '[' === $opening) {
+                throw new InvalidStreamException($dict ? 'Unexpected JSON array, expected a JSON object.' : 'Unexpected JSON object, expected a JSON array.');
+            }
+
             throw new InvalidStreamException('JSON is not valid.');
         }
 

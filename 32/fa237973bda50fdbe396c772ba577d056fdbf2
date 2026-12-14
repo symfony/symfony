@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-14T15:03:20Z
+
+Agreed, I went with the default options: the memory goes to the bodies, and every request stays visible in the profiler. I replaced the change with that and moved the PR to 7.4.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T15:45:09Z
+
+Thanks, I pushed two changes. The profiler now breaks the new reference to the traced options before cloning them. Without that, "Copy as cURL" showed `--data-raw '{}'` when the response of a JSON request was still pending. I also added a test for when two layers set `trace_content`.
+
+One correction to my previous comment. Scoped clients configured in the framework were not affected, since `ScopingHttpClient` runs before `TraceableHttpClient` there.

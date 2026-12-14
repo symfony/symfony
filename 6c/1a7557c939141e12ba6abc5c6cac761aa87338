@@ -1,0 +1,42 @@
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-12T12:26:34Z
+
+Thanks for the fix. I tested it on the PR head.
+
+**Environment:** macOS, PHP 8.6.0, PHPUnit 13.5.2 (standalone). Base `8bce7ccefa` (7.4), head `8649100d10`.
+
+**What I ran**
+- ErrorHandler `Tests/Exception` and `Tests/ErrorRenderer` on head: 48 tests, 90 assertions, all pass. I did not run `Tests/Command`.
+- With `FlattenException.php` reverted to base, `testFlattenArgsOverLimit` fails. Actual value: `[['array', ['array', '*SKIPPED over 10000 entries*']]]`. It passes on head.
+- A script calls `setTrace()` with one frame and prints `getTrace()[1]['args']` (the marker text is shortened to `SKIPPED` here):
+
+| Input args | Base | Head |
+|---|---|---|
+| `[range(1,10005)]` | `[['array', ['array', 'SKIPPED']]]` | `[['array', 'SKIPPED']]` |
+| `[range(1,10005), 'x']` | `['array', 'SKIPPED']` | `[['array', 'SKIPPED']]` |
+| `['a', range(1,10005), 'b']` | `['array', 'SKIPPED']` | `[['array', 'SKIPPED']]` |
+| `[[range(1,10005), 'q'], 'z']` | `['array', 'SKIPPED']` | `[['array', 'SKIPPED']]` |
+| 10005 scalar arguments | `['array', 'SKIPPED']` | `[['array', 'SKIPPED']]` |
+
+- `HtmlErrorRenderer::formatArgs()` on the `[range(1,10005), 'x']` frame: base prints `'r', 'S'`. Head prints `<em>array</em>(*SKIPPED over 10000 entries*)`.
+
+**Notes (no change needed)**
+- When the limit is hit, all arguments of that frame are replaced by one marker, including those flattened before the limit. Base does the same.
+- `range(1,10000)` as a single argument is also skipped, because the outer entry counts too (10001 > 1e4). Unchanged by this PR.
+- Branch 7.4 fits a bug fix. I found no other open PR for this code.
+
+Status: Reviewed
+
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-12T12:46:07Z
+
+One correction to my note above. The frame is reduced to one marker only when another top-level argument follows the over-limit one. When it is the last argument, the earlier arguments are kept:
+
+| Input args | Base | Head |
+|---|---|---|
+| `['a', range(1,10005)]` | `[['string', 'a'], ['array', ['array', 'SKIPPED']]]` | `[['string', 'a'], ['array', 'SKIPPED']]` |
+| `[range(1,10005), 'a']` | `['array', 'SKIPPED']` | `[['array', 'SKIPPED']]` |
+
+So the result depends on the argument order. Base has the same rule, so this is not a regression and needs no change in this PR.

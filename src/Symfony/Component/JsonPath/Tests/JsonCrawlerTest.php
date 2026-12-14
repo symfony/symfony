@@ -813,6 +813,9 @@ class JsonCrawlerTest extends TestCase
         yield 'dash sign' => ['$.a-b.c', 'invalid character in property name "a-b"'];
         yield 'relative query' => ['$.x[?@.a-b.c]', 'invalid character in property name "a-b"'];
         yield 'whitespace after dot' => ['$.a. .b', 'whitespace is not allowed after a dot.'];
+        yield 'trailing whitespace after a name' => ['$.a ', 'whitespace is not allowed at the end of the query.'];
+        yield 'trailing whitespace after a bracket' => ["\$['a']\n", 'whitespace is not allowed at the end of the query.'];
+        yield 'trailing whitespace after the root' => ['$ ', 'whitespace is not allowed at the end of the query.'];
         yield 'bracket after dot in relative query' => ['$.x[?@.[0]]', 'a dot must be followed by a member name or a wildcard.'];
         yield 'trailing descendant in relative query' => ['$.x[?@.a..]', 'descendant segment must be followed by a selector.'];
     }
@@ -1261,7 +1264,7 @@ class JsonCrawlerTest extends TestCase
 
     public function testLongestQueryIsAccepted()
     {
-        $this->assertSame([1], (new JsonCrawler('{"a":1}'))->find('$.a'.str_repeat(' ', 99997)));
+        $this->assertSame([1], (new JsonCrawler('{"a":1}'))->find('$'.str_repeat(' ', 99997).'.a'));
     }
 
     #[DataProvider('provideLongFilterExpressions')]

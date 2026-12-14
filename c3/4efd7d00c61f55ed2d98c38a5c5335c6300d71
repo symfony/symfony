@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:40:29Z
+
+#68918 made the same single read in the meantime, so I rebased this PR on top of it. It's now a cleanup. Generated readers use `readStream()` and `decodeContents()` instead of `decodeStreamWithDuplicateCheck()` and its by-reference argument.

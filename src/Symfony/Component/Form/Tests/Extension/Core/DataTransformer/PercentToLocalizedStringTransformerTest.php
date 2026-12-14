@@ -101,6 +101,17 @@ class PercentToLocalizedStringTransformerTest extends TestCase
         $this->assertEquals(2, $transformer->reverseTransform('200'));
     }
 
+    public function testReverseTransformWithNegativeExponent()
+    {
+        IntlTestHelper::requireFullIntl($this, false);
+
+        $transformer = new PercentToLocalizedStringTransformer(4, PercentToLocalizedStringTransformer::FRACTIONAL);
+        $this->assertSame(0.0001, $transformer->reverseTransform('1e-2'));
+
+        $transformer = new PercentToLocalizedStringTransformer(2, PercentToLocalizedStringTransformer::INTEGER);
+        $this->assertSame(0.01, $transformer->reverseTransform('1E-2'));
+    }
+
     public static function reverseTransformWithRoundingProvider(): array
     {
         return [

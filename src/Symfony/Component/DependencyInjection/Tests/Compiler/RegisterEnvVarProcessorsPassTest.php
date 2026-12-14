@@ -52,6 +52,7 @@ class RegisterEnvVarProcessorsPassTest extends TestCase
             'shuffle' => ['array'],
             'defined' => ['bool'],
             'urlencode' => ['string'],
+            'not_empty' => ['string'],
         ];
 
         $this->assertSame($expected, $container->getParameterBag()->getProvidedTypes());

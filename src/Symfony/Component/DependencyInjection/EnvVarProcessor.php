@@ -63,6 +63,7 @@ class EnvVarProcessor implements EnvVarProcessorInterface, ResetInterface
             'shuffle' => 'array',
             'defined' => 'bool',
             'urlencode' => 'string',
+            'not_empty' => 'string',
         ];
     }
 
@@ -247,6 +248,18 @@ class EnvVarProcessor implements EnvVarProcessorInterface, ResetInterface
 
                 $env = $this->container->getParameter("env($name)");
             }
+        }
+
+        if ('not_empty' === $prefix) {
+            if (null !== $env && !\is_scalar($env)) {
+                throw new RuntimeException(\sprintf('Non-scalar env var "%s" cannot be cast to "%s".', $name, $prefix));
+            }
+
+            if ('' === $env = (string) $env) {
+                throw new RuntimeException(\sprintf('The "%s" env var must not be empty.', $name));
+            }
+
+            return $env;
         }
 
         if (null === $env) {

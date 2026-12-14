@@ -1223,6 +1223,64 @@ class EnvVarProcessorTest extends TestCase
         $this->assertSame('foo%3A%20Data123%21%40-_%20%2B%20bar%3A%20Not%20the%20same%20content%20as%20Data123%21%40-_%20%2B', $result);
     }
 
+    public function testGetEnvNotEmpty()
+    {
+        $processor = new EnvVarProcessor(new Container());
+
+        $this->assertSame('the-secret', $processor->getEnv('not_empty', 'FOO', static fn () => 'the-secret'));
+        $this->assertSame('0', $processor->getEnv('not_empty', 'FOO', static fn () => '0'));
+        $this->assertSame('123', $processor->getEnv('not_empty', 'FOO', static fn () => 123));
+    }
+
+    #[DataProvider('provideEmptyValues')]
+    public function testGetEnvNotEmptyRejectsEmptyValues(mixed $value)
+    {
+        $processor = new EnvVarProcessor(new Container());
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('The "FOO" env var must not be empty.');
+
+        $processor->getEnv('not_empty', 'FOO', static fn () => $value);
+    }
+
+    public static function provideEmptyValues(): iterable
+    {
+        yield 'empty string' => [''];
+        yield 'null' => [null];
+    }
+
+    public function testGetEnvNotEmptyRejectsNonScalarValues()
+    {
+        $processor = new EnvVarProcessor(new Container());
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Non-scalar env var "FOO" cannot be cast to "not_empty".');
+
+        $processor->getEnv('not_empty', 'FOO', static fn () => ['foo']);
+    }
+
+    public function testGetEnvNotEmptyReadsTheLoadersWhenTheEnvVarIsEmpty()
+    {
+        $_ENV['NOT_EMPTY_ENV_LOADER'] = '';
+
+        $loaders = static function () {
+            yield new class implements EnvVarLoaderInterface {
+                public function loadEnvVars(): array
+                {
+                    return ['NOT_EMPTY_ENV_LOADER' => 'from-the-vault'];
+                }
+            };
+        };
+
+        $processor = new EnvVarProcessor(new Container(), new RewindableGenerator($loaders, 1));
+
+        try {
+            $this->assertSame('from-the-vault', $processor->getEnv('not_empty', 'NOT_EMPTY_ENV_LOADER', static fn ($name) => $processor->getEnv('', $name, static function () {})));
+        } finally {
+            unset($_ENV['NOT_EMPTY_ENV_LOADER']);
+        }
+    }
+
     public static function provideGetEnvDefined(): iterable
     {
         yield 'Defined' => [true, static fn () => 'foo'];

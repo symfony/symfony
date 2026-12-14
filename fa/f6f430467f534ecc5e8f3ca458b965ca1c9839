@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T13:55:39Z
+
+I reverted the `@var` annotation: we prefer not polluting the code with such SA concerns. When `$flat` is true, every header is a string or an int, but Psalm can't know that. It's fine to leave this Psalm report red.

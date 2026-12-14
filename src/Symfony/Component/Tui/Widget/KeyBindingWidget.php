@@ -230,7 +230,7 @@ class KeyBindingWidget extends AbstractWidget
         if (null !== $labels) {
             foreach ($labels as $action => $label) {
                 if ($bindings[$action] ?? false) {
-                    $items[] = ['label' => $label, 'keys' => $bindings[$action]];
+                    $items[] = ['label' => self::toSingleLine($label), 'keys' => $bindings[$action]];
                 }
             }
         } else {
@@ -251,7 +251,7 @@ class KeyBindingWidget extends AbstractWidget
 
     private function keyLabel(string $key): string
     {
-        return $this->keyLabels[$key] ?? Key::label($key);
+        return self::toSingleLine($this->keyLabels[$key] ?? Key::label($key));
     }
 
     private function updateBindings(AbstractWidget&FocusableInterface $target): void
@@ -262,5 +262,10 @@ class KeyBindingWidget extends AbstractWidget
             $this->currentItems = $items;
             $this->invalidate();
         }
+    }
+
+    private static function toSingleLine(string $text): string
+    {
+        return preg_replace('/[\r\n]+/', ' ', $text) ?? $text;
     }
 }

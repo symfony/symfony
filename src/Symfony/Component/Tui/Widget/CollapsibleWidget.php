@@ -174,8 +174,8 @@ class CollapsibleWidget extends AbstractWidget implements FocusableInterface, Pa
     {
         $columns = $context->getColumns();
         $symbol = $this->expanded ? $this->expandedSymbol : $this->collapsedSymbol;
-        $header = $this->applyElement('symbol', $symbol).' '.$this->applyElement('summary', $this->summary);
-        $description = null !== $this->description ? $this->applyElement('description', $this->description) : null;
+        $header = $this->applyElement('symbol', $symbol).' '.$this->applyElement('summary', $this->toSingleLine($this->summary));
+        $description = null !== $this->description ? $this->applyElement('description', $this->toSingleLine($this->description)) : null;
 
         $lines = [];
 
@@ -223,5 +223,10 @@ class CollapsibleWidget extends AbstractWidget implements FocusableInterface, Pa
             'expand' => [Key::RIGHT],
             'collapse' => [Key::LEFT],
         ];
+    }
+
+    private function toSingleLine(string $text): string
+    {
+        return preg_replace('/[\r\n]+/', ' ', $text) ?? $text;
     }
 }

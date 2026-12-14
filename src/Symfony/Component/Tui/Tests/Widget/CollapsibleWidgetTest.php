@@ -421,6 +421,17 @@ final class CollapsibleWidgetTest extends TestCase
         $this->assertCount(10, $lines);
     }
 
+    public function testASummaryOrDescriptionWithLineBreaksStaysOnItsRow()
+    {
+        $widget = new CollapsibleWidget("one\r\ntwo", new TextWidget('x'), false, "three\n\nfour");
+
+        $lines = array_map(AnsiUtils::stripAnsiCodes(...), $widget->render(new RenderContext(30, 24)));
+        $this->assertSame(['▶ one two           three four'], $lines);
+
+        $lines = array_map(AnsiUtils::stripAnsiCodes(...), $widget->render(new RenderContext(15, 24)));
+        $this->assertSame(['▶ one two', '  three four'], $lines);
+    }
+
     public function testKeybindingsToggleExpandAndCollapse()
     {
         $widget = new CollapsibleWidget('Title', new TextWidget('Content'));

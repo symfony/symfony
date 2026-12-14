@@ -120,6 +120,22 @@ class TerminalTest extends TestCase
         }
     }
 
+    public function testStartForgetsTheSizeReadBefore()
+    {
+        $process = proc_open([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/size_after_start.php'], [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['redirect', 1],
+        ], $pipes, null, ['COLUMNS' => '50', 'LINES' => '30'] + getenv());
+        fclose($pipes[0]);
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+
+        $this->assertSame(0, proc_close($process), $output);
+        $this->assertStringContainsString('[before 80x24]', $output);
+        $this->assertStringContainsString('[after 50x30]', $output);
+    }
+
     public function testAnEscapeSequenceThatNeverCompletesStopsHoldingInputBack()
     {
         [$terminal, $processInput, $received] = $this->startInputProcessing();

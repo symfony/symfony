@@ -151,6 +151,22 @@ final class ScreenWriter
     }
 
     /**
+     * Forget what was drawn, so that the next write draws everything from the cursor on, without clearing the screen.
+     *
+     * Others may have written to the terminal since: what they left on the screen and in the scrollback is kept,
+     * unless a full repaint was already due.
+     */
+    public function restart(): void
+    {
+        if (-1 === $this->previousWidth) {
+            return;
+        }
+
+        $this->reset();
+        $this->previousWidth = 0; // As on first render, so that no width change is seen
+    }
+
+    /**
      * Follows the rows that Termux moves between the screen and the scrollback when only its height changes.
      *
      * On shrink, Termux first drops the blank rows below the cursor, then moves the top rows into the scrollback.

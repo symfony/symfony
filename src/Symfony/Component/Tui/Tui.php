@@ -209,15 +209,20 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
      */
     public function start(): void
     {
+        if ($this->stopped) {
+            // The terminal was handed back, so what it shows is unknown
+            $this->screenWriter->restart();
+        }
+
         $this->running = true;
         $this->stopped = false;
         $this->lastTickAt = null;
         $this->lastTickBusyHint = null;
-        $this->resizeColumns = $this->terminal->getColumns();
-        $this->resizeRows = $this->terminal->getRows();
         $this->terminal->start($this->handleInput(...), $this->handleResize(...), function (): void {
             $this->keybindings->setKittyProtocolActive(true);
         });
+        $this->resizeColumns = $this->terminal->getColumns();
+        $this->resizeRows = $this->terminal->getRows();
         $this->terminal->hideCursor();
         $this->requestRender();
 

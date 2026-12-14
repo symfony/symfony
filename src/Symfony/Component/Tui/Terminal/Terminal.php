@@ -67,6 +67,10 @@ final class Terminal implements TerminalInterface
         $this->onKittyProtocolActivated = $onKittyProtocolActivated(...);
         $this->started = true;
 
+        // SIGWINCH was not watched until now, so the size may have changed since it was read
+        $this->cachedColumns = null;
+        $this->cachedRows = null;
+
         // Save initial terminal state and enable raw mode
         if ($this->hasSttyAvailable()) {
             $this->initialSttyState = (string) shell_exec('stty -g');

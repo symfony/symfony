@@ -151,6 +151,40 @@ class TerminalTest extends TestCase
         $this->assertSame(["\x1b]", 'a', 'b', 'c', "\x03"], $received->getArrayCopy());
     }
 
+    public function testTheStartOfASplitSequenceIsDroppedWhenItsEndNeverComes()
+    {
+        [$terminal, $processInput, $received] = $this->startInputProcessing();
+
+        $processInput->invoke($terminal, "\x1b[1;5");
+
+        EventLoop::run();
+
+        $processInput->invoke($terminal, '2a');
+
+        $this->assertSame(['2', 'a'], $received->getArrayCopy());
+    }
+
+    public function testLeavesNoCallbackBehindWhenAPendingKeyStopsTheTerminal()
+    {
+        $process = proc_open([\PHP_BINARY, \dirname(__DIR__).'/Fixtures/stop_on_escape.php'], [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes);
+
+        $this->readUntil($pipes[1], "\x1b[?u");
+        fwrite($pipes[0], "\x1b");
+        $this->readUntil($pipes[1], "\x1b[?2004l");
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[0]);
+        fclose($pipes[1]);
+        $errors = stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+
+        $this->assertSame(0, proc_close($process), $errors);
+        $this->assertSame('[no callback left]', $output);
+    }
+
     public function testAnEscapeSequenceSplitAcrossReadsIsNotTakenForTheEscapeKey()
     {
         [$terminal, $processInput, $received] = $this->startInputProcessing();

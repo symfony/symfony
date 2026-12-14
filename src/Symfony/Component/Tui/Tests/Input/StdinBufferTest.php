@@ -311,6 +311,96 @@ class StdinBufferTest extends TestCase
         $this->assertSame('', $buffer->getBuffer());
     }
 
+    #[DataProvider('provideSplitCsiSequences')]
+    public function testFlushPendingWaitsForTheRestOfACsiSequence(string $first, string $second, array $expectedSequences, array $expectedPastes = [])
+    {
+        $buffer = new StdinBuffer();
+        $sequences = [];
+        $pastes = [];
+
+        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+        $buffer->onPaste(static function (string $data) use (&$pastes) { $pastes[] = $data; });
+
+        $buffer->process($first);
+        $buffer->flushPending();
+
+        $this->assertSame([], $sequences, 'The start of the sequence is not typed as text');
+
+        $buffer->process($second);
+
+        $this->assertSame($expectedSequences, $sequences);
+        $this->assertSame($expectedPastes, $pastes);
+        $this->assertSame('', $buffer->getBuffer());
+    }
+
+    public static function provideSplitCsiSequences(): iterable
+    {
+        yield 'Ctrl+Up' => ["\x1b[1;5", 'A', ["\x1b[1;5A"]];
+        yield 'Delete' => ["\x1b[3", '~', ["\x1b[3~"]];
+        yield 'Kitty key release' => ["\x1b[104;1:3", 'ua', ["\x1b[104;1:3u", 'a']];
+        yield 'start of a paste' => ["\x1b[200", "~one\rtwo\x1b[201~", [], ["one\rtwo"]];
+        yield 'abandoned, then Enter' => ["\x1b[1;5", "\r", ["\r"]];
+        yield 'abandoned, then another sequence' => ["\x1b[1;5", "\x1b[A", ["\x1b[A"]];
+        yield 'abandoned, then a paste' => ["\x1b[1;5", "\x1b[200~one\x1b[201~", [], ['one']];
+    }
+
+    public function testTheShiftedKeysOfRxvtAreCompleteSequences()
+    {
+        $buffer = new StdinBuffer();
+        $sequences = [];
+
+        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+
+        $buffer->process("\x1b[3$\x1b[3$");
+        $buffer->process("\x1b[23$");
+
+        $this->assertSame(["\x1b[3$", "\x1b[3$", "\x1b[23$"], $sequences);
+        $this->assertSame('', $buffer->getBuffer());
+    }
+
+    public function testDropPendingForgetsTheStartOfASequence()
+    {
+        $buffer = new StdinBuffer();
+        $sequences = [];
+
+        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+
+        $buffer->process("\x1b[1;5");
+        $buffer->flushPending();
+        $buffer->dropPending();
+        $buffer->process('42 a');
+
+        $this->assertSame(['4', '2', ' ', 'a'], $sequences);
+    }
+
+    public function testDropPendingKeepsAnOpenPaste()
+    {
+        $buffer = new StdinBuffer();
+        $pastes = [];
+
+        $buffer->onPaste(static function (string $data) use (&$pastes) { $pastes[] = $data; });
+
+        $buffer->process("\x1b[200~AA\x1b[20");
+        $buffer->dropPending();
+        $buffer->process('1~');
+
+        $this->assertSame(['AA'], $pastes);
+    }
+
+    public function testFlushPendingEmitsAltOpeningBracket()
+    {
+        $buffer = new StdinBuffer();
+        $sequences = [];
+
+        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+
+        $buffer->process("\x1b[");
+        $buffer->flushPending();
+        $buffer->process('1');
+
+        $this->assertSame(["\x1b[", '1'], $sequences);
+    }
+
     public function testFlushPendingDoesNothingWithoutPendingEscape()
     {
         $buffer = new StdinBuffer();

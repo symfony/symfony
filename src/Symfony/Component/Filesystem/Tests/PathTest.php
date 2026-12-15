@@ -621,6 +621,10 @@ class PathTest extends TestCase
             yield [$set[2], $set[1], $set[0]];
         }
 
+        yield ['/assets/theme/icons/0.svg', '/assets/theme', 'icons/0.svg'];
+        yield ['/assets/theme-dark/icons/0.svg', '/assets/theme', '../theme-dark/icons/0.svg'];
+        yield ['/assets/theme', '/assets/theme', ''];
+
         yield ['/webmozart/symfony/./css/style.css', '/webmozart/symfony', 'css/style.css'];
         yield ['/webmozart/symfony/../css/style.css', '/webmozart/symfony', '../css/style.css'];
         yield ['/webmozart/symfony/.././css/style.css', '/webmozart/symfony', '../css/style.css'];

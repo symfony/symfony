@@ -111,6 +111,7 @@ class CachingHttpClient implements HttpClientInterface, LoggerAwareInterface, Re
     private const HEURISTIC_FRESHNESS_FRACTION = 0.1;
 
     private array $defaultOptions = self::OPTIONS_DEFAULTS;
+    private array $configuredOptions = [];
     private bool $isInnerRequest = false;
     private ?LoggerInterface $logger = null;
 
@@ -135,6 +136,7 @@ class CachingHttpClient implements HttpClientInterface, LoggerAwareInterface, Re
 
         if ($defaultOptions) {
             [, $this->defaultOptions] = self::prepareRequest(null, null, $defaultOptions, $this->defaultOptions);
+            $this->configuredOptions = self::mergeDefaultOptions($defaultOptions, [], true);
         }
     }
 
@@ -157,6 +159,14 @@ class CachingHttpClient implements HttpClientInterface, LoggerAwareInterface, Re
             if (\array_key_exists($name, $givenOptions) && !$givenOptions[$name]) {
                 $options[$name] = null;
             }
+        }
+
+        // Pass only the options given to this decorator and the ones it needs, so that the decorated client applies its default options to the others
+        $options = array_intersect_key($options, $givenOptions + $this->configuredOptions + ['headers' => true, 'normalized_headers' => true, 'body' => true]);
+
+        if (!isset($this->configuredOptions['normalized_headers']['accept']) && !isset(self::normalizeHeaders($givenOptions['headers'] ?? [])['accept'])) {
+            unset($options['normalized_headers']['accept']);
+            $options['headers'] = array_merge([], ...array_values($options['normalized_headers']));
         }
 
         $url = implode('', $url);
@@ -206,7 +216,7 @@ class CachingHttpClient implements HttpClientInterface, LoggerAwareInterface, Re
 
         $credentials = array_filter(array_intersect_key($options, self::CREDENTIAL_OPTIONS));
         // a redirect that isn't followed is not the response that other requests to the same URL expect, and vice versa
-        $redirects = 0 < $options['max_redirects'] ? [] : ['max_redirects' => 0];
+        $redirects = 0 < ($options['max_redirects'] ?? 1) ? [] : ['max_redirects' => 0];
         $requestHash = self::hash($method.$url.serialize(array_intersect_key($options['normalized_headers'], self::RESPONSE_INFLUENCING_HEADERS) + $credentials + $redirects));
         $varyKey = "vary_{$requestHash}";
         $varyFields = $this->cache->get($varyKey, static fn ($item, &$save): ?array => ($save = false) ?: null, 0);
@@ -554,6 +564,7 @@ class CachingHttpClient implements HttpClientInterface, LoggerAwareInterface, Re
         }
 
         $clone->defaultOptions = self::mergeDefaultOptions($defaultOptions, $this->defaultOptions, true);
+        $clone->configuredOptions = self::mergeDefaultOptions($defaultOptions, $this->configuredOptions, true);
         $clone->defaultOptions['query'] = self::mergeDefaultQuery($clone->defaultOptions['query'], $this->defaultOptions['query'] ?? []);
 
         // Requests are forwarded with the body computed from the "json" option, so the decorated client must not get it

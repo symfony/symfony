@@ -25,10 +25,12 @@ use Symfony\Component\Form\FormEvents;
 use Symfony\Component\Form\Test\TypeTestCase;
 use Symfony\Component\Form\Tests\Fixtures\RepeatedPasswordField;
 use Symfony\Component\Form\Tests\Fixtures\User;
+use Symfony\Component\PasswordHasher\Exception\InvalidPasswordException;
 use Symfony\Component\PasswordHasher\Hasher\MessageDigestPasswordHasher;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactory;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasher;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Component\PasswordHasher\PasswordHasherInterface;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 
 class PasswordTypePasswordHasherExtensionTest extends TypeTestCase
@@ -118,6 +120,37 @@ class PasswordTypePasswordHasherExtensionTest extends TypeTestCase
 
         $this->assertSame('ec2d1846a8e988d344750b904739e19b', $user->getPassword());
         $this->assertNull($interruptedUser->getPassword());
+    }
+
+    public function testPasswordThatFailedToHashIsNotHashedAgain()
+    {
+        $form = $this->factory
+            ->createBuilder(FormType::class, new User())
+            ->add('plainPassword', PasswordType::class, [
+                'hash_property_path' => 'password',
+                'mapped' => false,
+            ])
+            ->getForm()
+        ;
+
+        try {
+            $form->submit(['plainPassword' => str_repeat('a', PasswordHasherInterface::MAX_PASSWORD_LENGTH + 1)]);
+            $this->fail('Hashing a too long password should have failed.');
+        } catch (InvalidPasswordException) {
+        }
+
+        $user = new User();
+        $form = $this->factory
+            ->createBuilder(FormType::class, $user)
+            ->add('plainPassword', PasswordType::class, [
+                'hash_property_path' => 'password',
+                'mapped' => false,
+            ])
+            ->getForm()
+        ;
+        $form->submit(['plainPassword' => 'PlainPassword']);
+
+        $this->assertSame('ec2d1846a8e988d344750b904739e19b', $user->getPassword());
     }
 
     public function testPasswordHashSkippedWithEmptyPassword()

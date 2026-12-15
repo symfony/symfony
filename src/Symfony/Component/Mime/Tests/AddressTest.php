@@ -134,6 +134,36 @@ class AddressTest extends TestCase
         Address::create('<fabien@symfony');
     }
 
+    #[DataProvider('provideAddrSpecsWithAngleBrackets')]
+    public function testCreateWithAnAddrSpecThatHoldsAngleBrackets(string $addrSpec)
+    {
+        $address = Address::create($addrSpec);
+
+        $this->assertSame($addrSpec, $address->getAddress());
+        $this->assertSame('', $address->getName());
+    }
+
+    public static function provideAddrSpecsWithAngleBrackets(): iterable
+    {
+        yield 'quoted local part' => ['"<jane@example.org>"@example.com'];
+        yield 'comment in the domain' => ['jane@example(<jane@example.org>).com'];
+        yield 'domain-literal' => ['jane@[<jane@example.org>]'];
+    }
+
+    #[DataProvider('provideInvalidAddrSpecsWithAngleBrackets')]
+    public function testCreateWithAnInvalidAddrSpecThatHoldsAngleBrackets(string $addrSpec)
+    {
+        $this->expectException(RfcComplianceException::class);
+
+        Address::create($addrSpec);
+    }
+
+    public static function provideInvalidAddrSpecsWithAngleBrackets(): iterable
+    {
+        yield 'quoted string followed by an atom' => ['"<jane@example.org>".jane@example.com'];
+        yield 'domain after the closing angle bracket' => ['jane <jane@example.org>@example.com'];
+    }
+
     #[DataProvider('fromStringProvider')]
     public function testCreateWithString($string, $displayName, $addrSpec)
     {
@@ -265,6 +295,11 @@ class AddressTest extends TestCase
             [
                 'Jane Doe <example@example.com>discarded',
                 'Jane Doe',
+                'example@example.com',
+            ],
+            [
+                '"example@example.com" <example@example.com>',
+                'example@example.com',
                 'example@example.com',
             ],
         ];

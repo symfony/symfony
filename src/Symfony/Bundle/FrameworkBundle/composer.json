@@ -92,6 +92,7 @@
         "symfony/serializer": "<7.4",
         "symfony/messenger": "<7.4.10|>=8.0,<8.0.10",
         "symfony/mime": "<7.4.9|>=8.0,<8.0.9",
+        "symfony/routing": "<7.4.27|>=8.0,<8.1.15|>=8.2,<8.2.2",
         "symfony/translation": "<7.4",
         "symfony/webhook": "<7.4",
         "symfony/workflow": "<7.4"

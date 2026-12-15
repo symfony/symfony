@@ -145,6 +145,22 @@ class PsrHttpFactoryTest extends TestCase
         $this->assertSame($psrRequest, $factory->createRequest($request));
     }
 
+    public function testCreateRequestKeepsTheHashOfTheQueryStringInTheQueryOfTheUri()
+    {
+        // PHP doesn't stop at the "#" when it parses the query string
+        $request = new Request(['id' => '2'], [], [], [], [], [
+            'HTTP_HOST' => 'dunglas.fr',
+            'REQUEST_URI' => '/path?id=1#&id=2',
+            'QUERY_STRING' => 'id=1#&id=2',
+        ]);
+
+        $psrRequest = self::buildHttpMessageFactory()->createRequest($request);
+
+        $this->assertSame('id=1%23&id=2', $psrRequest->getUri()->getQuery());
+        $this->assertSame('', $psrRequest->getUri()->getFragment());
+        $this->assertSame(['id' => '2'], $psrRequest->getQueryParams());
+    }
+
     public function testGetContentCanBeCalledAfterRequestCreation()
     {
         $header = ['HTTP_HOST' => 'dunglas.fr'];

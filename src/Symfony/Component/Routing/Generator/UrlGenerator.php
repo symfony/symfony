@@ -104,6 +104,7 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
     public function generate(string $name, array $parameters = [], int $referenceType = self::ABSOLUTE_PATH): string
     {
         $route = null;
+        $routeName = $name;
         $locale = $parameters['_locale'] ?? $this->context->getParameter('_locale') ?: $this->defaultLocale;
 
         if (null !== $locale) {
@@ -111,6 +112,7 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
                 $localizedRoute = $this->routes->get($name.'.'.$locale);
                 if ($localizedRoute && ($localizedRoute->getDefault('_canonical_route') === $name || ($this->routes->getAlias($name.'.'.$locale) && $localizedRoute->getDefault('_locale') === $locale))) {
                     $route = $localizedRoute;
+                    $routeName = $name.'.'.$locale;
                     break;
                 }
             } while (false !== $locale = strstr($locale, '_', true));
@@ -126,10 +128,11 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
         $defaults = $route->getDefaults();
         $variables = $compiledRoute->getVariables();
 
-        if (isset($defaults['_canonical_route']) && isset($defaults['_locale'])) {
+        // an alias that ends with the locale of its route is a localized route, as in the compiled generator
+        if (isset($defaults['_locale']) && (isset($defaults['_canonical_route']) || ($this->routes->getAlias($routeName) && str_ends_with($routeName, '.'.$defaults['_locale'])))) {
             if (!\in_array('_locale', $variables, true)) {
                 unset($parameters['_locale']);
-            } elseif (!isset($parameters['_locale'])) {
+            } else {
                 $parameters['_locale'] = $defaults['_locale'];
             }
         }

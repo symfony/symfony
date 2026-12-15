@@ -51,7 +51,7 @@ class Ssi extends AbstractSurrogate
         }
 
         // we don't use a proper XML parser here as we can have SSI tags in a plain text response
-        $content = $response->getContent();
+        [$content, $cdata] = self::maskCdataSections($response->getContent());
         $boundary = self::generateBodyEvalBoundary();
         $chunks = preg_split('#<!--\#include\s+(.*?)\s*-->#', $content, -1, \PREG_SPLIT_DELIM_CAPTURE);
 
@@ -70,7 +70,7 @@ class Ssi extends AbstractSurrogate
             $chunks[$i] = $boundary.$options['virtual']."\n\n\n";
             $i += 2;
         }
-        $content = $boundary.implode('', $chunks).$boundary;
+        $content = $boundary.strtr(implode('', $chunks), $cdata).$boundary;
 
         $response->setContent($content);
         $response->headers->set('X-Body-Eval', 'SSI');

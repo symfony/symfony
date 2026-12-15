@@ -59,8 +59,11 @@ class PasswordHasherListener implements ResetInterface
             return;
         }
 
+        $passwords = $this->passwords;
+        $this->passwords = [];
+
         if ($form->isValid()) {
-            foreach ($this->passwords as $password) {
+            foreach ($passwords as $password) {
                 $user = $this->getUser($password['form']);
 
                 $this->propertyAccessor->setValue(
@@ -70,8 +73,6 @@ class PasswordHasherListener implements ResetInterface
                 );
             }
         }
-
-        $this->passwords = [];
     }
 
     public function reset(): void

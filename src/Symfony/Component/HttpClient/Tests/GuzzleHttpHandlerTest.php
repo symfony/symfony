@@ -16,11 +16,14 @@ use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Promise\RejectionException;
 use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\Psr7\Stream;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Symfony\Component\HttpClient\DecoratorTrait;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\GuzzleHttpHandler;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -120,6 +123,65 @@ class GuzzleHttpHandlerTest extends TestCase
         $handler(new Request('POST', 'https://example.com/', [], $body), [])->wait();
 
         $this->assertIsCallable($spy->options['body']);
+    }
+
+    #[DataProvider('provideBodyNotMatchingItsSize')]
+    public function testBodyNotMatchingItsSize(int $length, string $expectedMessage)
+    {
+        [$handler] = $this->makeHandler();
+
+        $file = fopen('php://temp', 'r+');
+        fwrite($file, str_repeat('-', (1 << 21) + 1));
+        $body = new Stream($file);
+        $this->assertSame((1 << 21) + 1, $body->getSize());
+        ftruncate($file, $length);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $handler(new Request('POST', 'https://example.com/', [], $body), [])->wait();
+    }
+
+    public static function provideBodyNotMatchingItsSize(): iterable
+    {
+        yield [(1 << 21) + 2, 'Uploaded stream is longer than expected.'];
+        yield [1 << 21, 'Uploaded stream is shorter than expected.'];
+    }
+
+    public function testNegativeContentLengthIsNotForwarded()
+    {
+        [$handler, $spy] = $this->makeHandler();
+
+        $body = new \GuzzleHttp\Psr7\PumpStream(static function (): string|false {
+            static $content = 'streamed content';
+            $chunk = $content;
+            $content = '';
+
+            return $chunk ?: false;
+        });
+
+        $handler(new Request('POST', 'https://example.com/', ['Content-Length' => '-1'], $body), [])->wait();
+
+        $this->assertIsCallable($spy->options['body']);
+        $this->assertArrayNotHasKey('content-length', $spy->options['normalized_headers']);
+    }
+
+    public function testTransferEncodingChunkedIsNotForwarded()
+    {
+        [$handler, $spy] = $this->makeHandler();
+
+        $body = new \GuzzleHttp\Psr7\PumpStream(static function (): string|false {
+            static $content = 'streamed content';
+            $chunk = $content;
+            $content = '';
+
+            return $chunk ?: false;
+        });
+
+        $handler(new Request('POST', 'https://example.com/', ['Transfer-Encoding' => 'chunked'], $body), [])->wait();
+
+        $this->assertIsCallable($spy->options['body']);
+        $this->assertArrayNotHasKey('transfer-encoding', $spy->options['normalized_headers']);
     }
 
     public function testAuthBasicOption()

@@ -22,6 +22,7 @@ use GuzzleHttp\Psr7\Utils as Psr7Utils;
 use GuzzleHttp\TransferStats;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface as SymfonyResponseInterface;
@@ -404,8 +405,16 @@ final class GuzzleHttpHandler
             return;
         }
 
+        // Guzzle asks for a chunked body with this header, it doesn't encode the body
+        foreach (['Transfer-Encoding', 'transfer-encoding'] as $name) {
+            if (0 === strcasecmp('chunked', $options['headers'][$name][0] ?? '')) {
+                unset($options['headers'][$name]);
+            }
+        }
+
         if ($size < 0 || 1 << 21 < $size) {
-            $options['body'] = static function (int $size) use ($body) {
+            $length = 0 < $size ? (int) $size : null;
+            $options['body'] = static function (int $size) use ($body, $length) {
                 if ($body->isSeekable()) {
                     try {
                         $body->seek(0);
@@ -415,7 +424,17 @@ final class GuzzleHttpHandler
                 }
 
                 while (!$body->eof()) {
-                    yield $body->read($size);
+                    $data = $body->read($size);
+
+                    if (null !== $length && 0 > $length -= \strlen($data)) {
+                        throw new TransportException('Uploaded stream is longer than expected.');
+                    }
+
+                    yield $data;
+                }
+
+                if ($length) {
+                    throw new TransportException('Uploaded stream is shorter than expected.');
                 }
             };
         } else {
@@ -431,6 +450,8 @@ final class GuzzleHttpHandler
 
         if (0 < $size) {
             $options['headers'][$key] = [$size];
+        } else {
+            unset($options['headers'][$key]);
         }
     }
 

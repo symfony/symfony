@@ -58,6 +58,7 @@ return static function (ContainerConfigurator $container) {
                 abstract_arg('token verifier'),
                 abstract_arg('signature properties'),
                 service('property_accessor')->nullOnInvalid(),
+                abstract_arg('realm'),
             ])
             ->tag('monolog.logger', ['channel' => 'security'])
 

@@ -57,6 +57,7 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
      */
     private const CONTEXT_DENORMALIZE = [
         'collect_denormalization_errors' => true,
+        '_max_collected_denormalization_errors' => 50,
     ];
 
     /**
@@ -64,6 +65,7 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
      */
     private const CONTEXT_DESERIALIZE = [
         'collect_denormalization_errors' => true,
+        '_max_collected_denormalization_errors' => 50,
     ];
 
     public function __construct(
@@ -151,6 +153,10 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
                     if (null !== $extraAttributesError = method_exists($e, 'getExtraAttributesError') ? $e->getExtraAttributesError() : null) {
                         $template = 'This attribute was not expected.';
                         foreach ($extraAttributesError->getExtraAttributes() as $extraAttribute) {
+                            if (\count($violations) >= self::CONTEXT_DENORMALIZE['_max_collected_denormalization_errors']) {
+                                break;
+                            }
+
                             $message = $trans($template, [], $this->translationDomain);
                             $violations->add(new ConstraintViolation($message, $template, [], null, $extraAttribute, null));
                         }

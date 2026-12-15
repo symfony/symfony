@@ -233,6 +233,10 @@ class Serializer implements SerializerInterface, NormalizerInterface, Denormaliz
             $context['extra_attributes_exceptions'] = &$extraAttributesExceptions;
         }
 
+        if ($collectNotNormalizable || $collectExtraAttributes) {
+            $context['_max_collected_denormalization_errors'] ??= 50;
+        }
+
         $denormalized = $normalizer->denormalize($data, $type, $format, $context);
 
         if ($notNormalizableErrors || $extraAttributesExceptions) {

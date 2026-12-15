@@ -93,6 +93,8 @@ trait FollowRedirectsTrait
                 return;
             }
 
+            // Redirect targets are not URI templates
+            $url = strtr($url, ['{' => '%7B', '}' => '%7D']);
             $host = parse_url($url, \PHP_URL_HOST);
             $onRedirect($host, $url, $options);
 

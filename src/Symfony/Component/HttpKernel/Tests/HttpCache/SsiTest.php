@@ -112,6 +112,37 @@ class SsiTest extends TestCase
         $this->assertSame(['', 'foo ', "foo'\n\n\n", ''], $content);
     }
 
+    public function testProcessIgnoresTagsInCdataSections()
+    {
+        $ssi = new Ssi();
+
+        $request = Request::create('/');
+        $cdata = '<![CDATA[<!--#include virtual="/a" -->]]>';
+        $response = new Response('<r>'.$cdata.'<!--#include virtual="..." -->'.$cdata.'</r><![CDATA[ <!--#include virtual="..." -->', 200, ['Content-Type' => 'text/xml']);
+        $ssi->process($request, $response);
+
+        $content = explode(substr($response->getContent(), 0, 24), $response->getContent());
+        $this->assertSame(['', '<r>'.$cdata, "...\n\n\n".$cdata.'</r><![CDATA[ <!--#include virtual="..." -->', ''], $content);
+
+        $response = new Response($cdata.'<!--#include virtual="..." -->', 200, ['Content-Type' => 'text/html']);
+        $ssi->process($request, $response);
+
+        $content = explode(substr($response->getContent(), 0, 24), $response->getContent());
+        $this->assertSame(['', $cdata, "...\n\n\n", ''], $content);
+    }
+
+    public function testProcessDoesNotIgnoreTagsInComments()
+    {
+        $ssi = new Ssi();
+
+        $request = Request::create('/');
+        $response = new Response('<!-- <!--#include virtual="..." --> --><!-- <!--#include virtual="/a" -->');
+        $ssi->process($request, $response);
+
+        $content = explode(substr($response->getContent(), 0, 24), $response->getContent());
+        $this->assertSame(['', '<!-- ', "...\n\n\n --><!-- ", "/a\n\n\n", ''], $content);
+    }
+
     public function testProcessEscapesPhpTags()
     {
         $ssi = new Ssi();

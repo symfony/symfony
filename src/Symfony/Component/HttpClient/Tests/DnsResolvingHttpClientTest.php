@@ -20,6 +20,7 @@ use Symfony\Component\HttpClient\DnsResolvingHttpClient;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpClient\ScopingHttpClient;
+use Symfony\Component\HttpClient\UriTemplateHttpClient;
 use Symfony\Contracts\Service\ResetInterface;
 
 class DnsResolvingHttpClientTest extends TestCase
@@ -233,6 +234,22 @@ class DnsResolvingHttpClientTest extends TestCase
             ['https://example.com/', 'Authorization: Bearer foo', 'Cookie: a=b'],
             ['https://other.example.com/', null, null],
         ])), $requests);
+    }
+
+    public function testRedirectTargetsAreNotExpandedAsUriTemplates()
+    {
+        $requests = [];
+        $mockClient = new MockHttpClient(function (string $method, string $url) use (&$requests) {
+            $requests[] = $url;
+
+            return 1 === \count($requests) ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://other.example.com/{secret}']) : new MockResponse('OK');
+        });
+        $expander = static fn (string $url, array $vars): string => strtr($url, ['{secret}' => $vars['secret']]);
+        $client = new DnsResolvingHttpClient(new UriTemplateHttpClient($mockClient, $expander, ['secret' => 'secret-token']), static fn (string $host): ?string => null);
+
+        $client->request('GET', 'https://example.com/{secret}')->getContent();
+
+        $this->assertSame(['https://example.com/secret-token', 'https://other.example.com/%7Bsecret%7D'], $requests);
     }
 
     #[TestWith([['auth_basic' => 'foo:bar'], ['auth_basic' => null]])]

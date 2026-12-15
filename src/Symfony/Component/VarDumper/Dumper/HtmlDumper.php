@@ -75,6 +75,7 @@ class HtmlDumper extends CliDumper
         'fileLinkFormat' => null,
     ];
     private array $extraDisplayOptions = [];
+    private static array $defaultDisplayOptions = [];
     private string|\Closure|null $nonce = null;
     private string|\Closure|null $styleNonce = null;
 
@@ -83,6 +84,7 @@ class HtmlDumper extends CliDumper
         AbstractDumper::__construct($output, $charset, $flags);
         $this->dumpId = 'sf-dump-'.mt_rand();
         $this->displayOptions['fileLinkFormat'] = \ini_get('xdebug.file_link_format') ?: get_cfg_var('xdebug.file_link_format');
+        $this->displayOptions = self::$defaultDisplayOptions + $this->displayOptions;
         $this->styles = static::$themes['dark'] ?? self::$themes['dark'];
     }
 
@@ -99,6 +101,18 @@ class HtmlDumper extends CliDumper
         }
 
         $this->setStyles(static::$themes[$themeName]);
+    }
+
+    /**
+     * Configures the display options of the dumpers created after this call.
+     *
+     * The options passed to setDisplayOptions() take precedence over these defaults.
+     *
+     * @param array $displayOptions A map of display options to customize the behavior
+     */
+    public static function setDefaultDisplayOptions(array $displayOptions): void
+    {
+        self::$defaultDisplayOptions = $displayOptions;
     }
 
     /**

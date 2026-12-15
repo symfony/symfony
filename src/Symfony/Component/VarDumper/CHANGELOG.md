@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `HtmlDumper::setDefaultDisplayOptions()` to configure the display options of the dumpers created afterwards
+
 8.2
 ---
 

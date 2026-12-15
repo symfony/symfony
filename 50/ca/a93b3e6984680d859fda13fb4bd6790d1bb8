@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-15T07:42:53Z
+
+I pushed one more change: `denormalize()` now passes `$cacheKey` to `getCacheValueForDenormalization()`, so the key is computed once per property instead of twice.

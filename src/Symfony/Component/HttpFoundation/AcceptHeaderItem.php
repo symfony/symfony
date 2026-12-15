@@ -22,12 +22,19 @@ class AcceptHeaderItem
     private int $index = 0;
     private array $attributes = [];
 
+    /**
+     * @param array<string, string|true> $attributes
+     */
     public function __construct(
         private string $value,
         array $attributes = [],
     ) {
         foreach ($attributes as $name => $value) {
-            $this->setAttribute($name, $value);
+            if (true !== $value) {
+                $this->setAttribute($name, $value);
+            } elseif ('q' !== $name) {
+                $this->attributes[$name] = true;
+            }
         }
     }
 

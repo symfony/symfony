@@ -124,8 +124,15 @@ class Form extends Link implements \ArrayAccess
         foreach ($this->getValues() as $name => $value) {
             $qs = http_build_query([$name => $value], '', '&');
             if ($qs) {
+                // parse_str() strips leading spaces and ignores names that start with a bracket
                 parse_str($qs, $expandedValue);
-                $varName = substr($name, 0, \strlen(key($expandedValue)));
+
+                if (!$expandedValue) {
+                    $values[] = [$name => $value];
+                    continue;
+                }
+
+                $varName = substr($name, 0, strspn($name, ' ') + \strlen(key($expandedValue)));
                 $values[] = [$varName => current($expandedValue)];
             }
         }
@@ -149,8 +156,15 @@ class Form extends Link implements \ArrayAccess
         foreach ($this->getFiles() as $name => $value) {
             $qs = http_build_query([$name => $value], '', '&');
             if ($qs) {
+                // parse_str() strips leading spaces and ignores names that start with a bracket
                 parse_str($qs, $expandedValue);
-                $varName = substr($name, 0, \strlen(key($expandedValue)));
+
+                if (!$expandedValue) {
+                    $values[] = [$name => $value];
+                    continue;
+                }
+
+                $varName = substr($name, 0, strspn($name, ' ') + \strlen(key($expandedValue)));
 
                 array_walk_recursive(
                     $expandedValue,
@@ -394,7 +408,7 @@ class Form extends Link implements \ArrayAccess
         $xpath = new \DOMXPath($this->node->ownerDocument);
 
         // add submitted button if it has a valid name
-        if ('form' !== $this->button->nodeName && $this->button->hasAttribute('name') && $this->button->getAttribute('name')) {
+        if ('form' !== $this->button->nodeName && $this->button->hasAttribute('name') && '' !== $this->button->getAttribute('name')) {
             if ('input' == $this->button->nodeName && 'image' == strtolower($this->button->getAttribute('type'))) {
                 $name = $this->button->getAttribute('name');
                 $this->button->setAttribute('value', '0');
@@ -445,7 +459,7 @@ class Form extends Link implements \ArrayAccess
 
     private function addField(\DOMElement $node): void
     {
-        if (!$node->hasAttribute('name') || !$node->getAttribute('name')) {
+        if (!$node->hasAttribute('name') || '' === $node->getAttribute('name')) {
             return;
         }
 

@@ -314,7 +314,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
         $property = $refl->getProperty($propertyName);
 
-        if (!$property->isPublic()) {
+        if (!$property->isPublic() || $property->isStatic()) {
             return method_exists($source, '__get');
         }
 
@@ -627,7 +627,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
     private function propertyIsMappable(\ReflectionClass $targetRefl, object $target, int|string $property): bool
     {
-        if (!$targetRefl->hasProperty($property) || !($reflProperty = $targetRefl->getProperty($property))->isPublic()) {
+        if (!$targetRefl->hasProperty($property) || !($reflProperty = $targetRefl->getProperty($property))->isPublic() || $reflProperty->isStatic()) {
             return false;
         }
 

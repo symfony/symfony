@@ -34,14 +34,14 @@ final class InfobipApiTransport extends AbstractApiTransport
     private const API_VERSION = '3';
 
     private const HEADER_TO_MESSAGE = [
-        'X-Infobip-IntermediateReport' => 'intermediateReport',
-        'X-Infobip-NotifyUrl' => 'notifyUrl',
-        'X-Infobip-NotifyContentType' => 'notifyContentType',
-        'X-Infobip-MessageId' => 'messageId',
-        'X-Infobip-Track' => 'track',
-        'X-Infobip-TrackingUrl' => 'trackingUrl',
-        'X-Infobip-TrackClicks' => 'trackClicks',
-        'X-Infobip-TrackOpens' => 'trackOpens',
+        'x-infobip-intermediatereport' => 'intermediateReport',
+        'x-infobip-notifyurl' => 'notifyUrl',
+        'x-infobip-notifycontenttype' => 'notifyContentType',
+        'x-infobip-messageid' => 'messageId',
+        'x-infobip-track' => 'track',
+        'x-infobip-trackingurl' => 'trackingUrl',
+        'x-infobip-trackclicks' => 'trackClicks',
+        'x-infobip-trackopens' => 'trackOpens',
     ];
 
     public function __construct(
@@ -134,8 +134,8 @@ final class InfobipApiTransport extends AbstractApiTransport
 
         $this->attachmentsFormData($fields, $email);
 
-        foreach ($email->getHeaders()->all() as $header) {
-            if ($convertConf = self::HEADER_TO_MESSAGE[$header->getName()] ?? false) {
+        foreach ($email->getHeaders()->all() as $name => $header) {
+            if ($convertConf = self::HEADER_TO_MESSAGE[$name] ?? false) {
                 $fields[$convertConf] = $header->getBodyAsString();
             }
         }

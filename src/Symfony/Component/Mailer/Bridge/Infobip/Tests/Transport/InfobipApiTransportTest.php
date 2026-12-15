@@ -358,6 +358,36 @@ class InfobipApiTransportTest extends TestCase
         );
     }
 
+    public function testHeaderNamesAreCaseInsensitive()
+    {
+        $email = $this->basicValidEmail();
+        $email->getHeaders()
+            ->addTextHeader('x-infobip-messageid', 'RANDOM-CUSTOM-ID')
+            ->addTextHeader('X-INFOBIP-TRACK', 'false');
+
+        $this->transport->send($email);
+
+        $options = $this->response->getRequestOptions();
+        $this->assertStringMatchesFormat(<<<'TXT'
+            %a
+            --%s
+            Content-Type: text/plain; charset=utf-8
+            Content-Transfer-Encoding: 8bit
+            Content-Disposition: form-data; name="messageId"
+
+            RANDOM-CUSTOM-ID
+            --%s
+            Content-Type: text/plain; charset=utf-8
+            Content-Transfer-Encoding: 8bit
+            Content-Disposition: form-data; name="track"
+
+            false
+            --%s--
+            TXT,
+            $options['body']
+        );
+    }
+
     public function testSendMinimalEmailWithSuccess()
     {
         $email = (new Email())

@@ -42,7 +42,7 @@ class AmpBodyV4 implements RequestBody, InputStream
         $this->info = &$info;
 
         if (\is_resource($body)) {
-            $this->offset = ftell($body);
+            $this->offset = ftell($body) ?: 0;
             $this->length = stream_get_meta_data($body)['seekable'] ? fstat($body)['size'] ?? -1 : -1;
             $this->body = new ResourceInputStream($body);
         } elseif (\is_string($body)) {

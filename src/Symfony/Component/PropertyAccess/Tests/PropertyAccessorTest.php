@@ -27,6 +27,7 @@ use Symfony\Component\PropertyAccess\PropertyAccessorInterface;
 use Symfony\Component\PropertyAccess\Tests\Fixtures\AsymmetricVisibility;
 use Symfony\Component\PropertyAccess\Tests\Fixtures\CustomPropertyPath;
 use Symfony\Component\PropertyAccess\Tests\Fixtures\ExtendedUninitializedProperty;
+use Symfony\Component\PropertyAccess\Tests\Fixtures\ReadonlyPublicSet;
 use Symfony\Component\PropertyAccess\Tests\Fixtures\ReturnTyped;
 use Symfony\Component\PropertyAccess\Tests\Fixtures\TestAdderRemoverInvalidArgumentLength;
 use Symfony\Component\PropertyAccess\Tests\Fixtures\TestAdderRemoverInvalidMethods;
@@ -50,6 +51,8 @@ use Symfony\Component\PropertyAccess\Tests\Fixtures\UninitializedProperty;
 use Symfony\Component\PropertyAccess\Tests\Fixtures\UntypedVirtualProperty;
 use Symfony\Component\PropertyInfo\PropertyReadInfo;
 use Symfony\Component\PropertyInfo\PropertyReadInfoExtractorInterface;
+use Symfony\Component\PropertyInfo\PropertyWriteInfo;
+use Symfony\Component\PropertyInfo\PropertyWriteInfoExtractorInterface;
 
 class PropertyAccessorTest extends TestCase
 {
@@ -1506,6 +1509,39 @@ class PropertyAccessorTest extends TestCase
         $propertyAccessor->setValue($object, 'publicPrivate', true);
 
         $this->assertNull($object->publicPrivate);
+    }
+
+    public function testReadonlyPropertyIsWritableUntilInitialized()
+    {
+        $object = new ReadonlyPublicSet();
+        $writeInfoExtractor = $this->createStub(PropertyWriteInfoExtractorInterface::class);
+        $writeInfoExtractor->method('getWriteInfo')->willReturn(new PropertyWriteInfo(PropertyWriteInfo::TYPE_PROPERTY, 'publicSet', PropertyWriteInfo::VISIBILITY_PUBLIC, false));
+        $propertyAccessor = new PropertyAccessor(PropertyAccessor::DISALLOW_MAGIC_METHODS, PropertyAccessor::THROW_ON_INVALID_PROPERTY_PATH, null, null, $writeInfoExtractor);
+
+        $this->assertTrue($propertyAccessor->isWritable($object, 'publicSet'));
+
+        $propertyAccessor->setValue($object, 'publicSet', null);
+
+        $this->assertNull($object->publicSet);
+        $this->assertFalse($propertyAccessor->isWritable($object, 'publicSet'));
+
+        $this->expectException(NoSuchPropertyException::class);
+        $this->expectExceptionMessage(\sprintf('The property "publicSet" in class "%s" is readonly and already initialized.', ReadonlyPublicSet::class));
+
+        $propertyAccessor->setValue($object, 'publicSet', 'value');
+    }
+
+    public function testSetValueOnInitializedReadonlyPropertyIgnoresInvalidProperty()
+    {
+        $object = new ReadonlyPublicSet();
+        $object->publicSet = 'value';
+        $writeInfoExtractor = $this->createStub(PropertyWriteInfoExtractorInterface::class);
+        $writeInfoExtractor->method('getWriteInfo')->willReturn(new PropertyWriteInfo(PropertyWriteInfo::TYPE_PROPERTY, 'publicSet', PropertyWriteInfo::VISIBILITY_PUBLIC, false));
+        $propertyAccessor = new PropertyAccessor(PropertyAccessor::DISALLOW_MAGIC_METHODS, PropertyAccessor::DO_NOT_THROW, null, null, $writeInfoExtractor);
+
+        $propertyAccessor->setValue($object, 'publicSet', 'other');
+
+        $this->assertSame('value', $object->publicSet);
     }
 
     public function testCustomPropertyPathImplementation()

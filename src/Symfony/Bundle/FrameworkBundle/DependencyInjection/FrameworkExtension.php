@@ -3178,11 +3178,7 @@ class FrameworkExtension extends Extension
         if ($config['headers']) {
             $headers = new Definition(Headers::class);
             foreach ($config['headers'] as $name => $data) {
-                $value = $data['value'];
-                if (\in_array(strtolower($name), ['from', 'to', 'cc', 'bcc', 'reply-to'], true)) {
-                    $value = (array) $value;
-                }
-                $headers->addMethodCall('addHeader', [$name, $value]);
+                $headers->addMethodCall('addHeader', [$name, $data['value']]);
             }
             $messageListener = $container->getDefinition('mailer.message_listener');
             $messageListener->setArgument(0, $headers);

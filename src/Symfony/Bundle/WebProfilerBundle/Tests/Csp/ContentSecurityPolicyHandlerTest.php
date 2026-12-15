@@ -190,6 +190,45 @@ class ContentSecurityPolicyHandlerTest extends TestCase
         ];
     }
 
+    #[DataProvider('provideCspHeadersToParseLikeBrowsers')]
+    public function testCspHeaderIsParsedLikeBrowsersDo(string $csp, string $expectedCsp)
+    {
+        $cspHandler = new ContentSecurityPolicyHandler($this->mockNonceGenerator('abc'));
+        $response = self::createResponse(['Content-Security-Policy' => $csp]);
+
+        $cspHandler->updateResponseHeaders(self::createRequest(), $response);
+
+        $this->assertSame($expectedCsp, $response->headers->get('Content-Security-Policy'));
+    }
+
+    public static function provideCspHeadersToParseLikeBrowsers(): iterable
+    {
+        yield 'tab after a directive name' => [
+            "script-src\t'self'; style-src 'self'",
+            "script-src 'self' 'unsafe-inline' 'nonce-abc'; style-src 'self' 'unsafe-inline' 'nonce-abc'",
+        ];
+
+        yield 'directive names in upper case' => [
+            "Script-Src 'self'; STYLE-SRC 'self'",
+            "script-src 'self' 'unsafe-inline' 'nonce-abc'; style-src 'self' 'unsafe-inline' 'nonce-abc'",
+        ];
+
+        yield 'first of duplicate directives' => [
+            "script-src 'self'; script-src 'unsafe-inline'; style-src 'self'",
+            "script-src 'self' 'unsafe-inline' 'nonce-abc'; style-src 'self' 'unsafe-inline' 'nonce-abc'",
+        ];
+
+        yield 'empty directives' => [
+            "default-src 'self';; ",
+            "default-src 'self'; script-src 'self' 'unsafe-inline' 'nonce-abc'; style-src 'self' 'unsafe-inline' 'nonce-abc'",
+        ];
+
+        yield 'several spaces between sources' => [
+            "script-src  'self'  ; style-src 'self'",
+            "script-src 'self' 'unsafe-inline' 'nonce-abc'; style-src 'self' 'unsafe-inline' 'nonce-abc'",
+        ];
+    }
+
     private static function createRequest(array $headers = [])
     {
         $request = new Request();

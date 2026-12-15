@@ -797,6 +797,30 @@ class ConfigurationTest extends TestCase
         $this->assertSame($expected, $config['validation']['auto_mapping']);
     }
 
+    public function testTranslatorGlobalsAcceptScalarValues()
+    {
+        $configuration = new Configuration(true);
+        $example = $configuration->getConfigTreeBuilder()->buildTree()->getChildren()['translator']->getChildren()['globals']->getExample();
+
+        $config = (new Processor())->processConfiguration($configuration, [[
+            'translator' => [
+                'globals' => $example + [
+                    '{app_name}' => 'My application',
+                    '{year}' => 2025,
+                    '{ratio}' => 0.5,
+                ],
+            ],
+        ]]);
+
+        $expected = [
+            'app_version' => ['value' => 3.14, 'parameters' => []],
+            '{app_name}' => ['value' => 'My application', 'parameters' => []],
+            '{year}' => ['value' => 2025, 'parameters' => []],
+            '{ratio}' => ['value' => 0.5, 'parameters' => []],
+        ];
+        $this->assertSame($expected, $config['translator']['globals']);
+    }
+
     public function testSerializerJsonDetailedErrorMessagesEnabledByDefaultWithDebugEnabled()
     {
         $processor = new Processor();

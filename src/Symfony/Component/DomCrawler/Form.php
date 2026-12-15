@@ -120,8 +120,21 @@ class Form extends Link implements \ArrayAccess
      */
     public function getPhpValues(): array
     {
-        $values = [];
-        foreach ($this->getValues() as $name => $value) {
+        $fields = $this->getValues();
+        $values = null;
+        $offset = 0;
+        foreach ($fields as $name => $value) {
+            if (null === $values) {
+                // Simple string fields already have their submitted form. PHP treats leading spaces and null bytes specially.
+                if (\is_string($value) && \is_string($name) && '' !== $name && ' ' !== $name[0] && !str_contains($name, '[') && !str_contains($name, "\0")) {
+                    ++$offset;
+                    continue;
+                }
+
+                // Keep the preceding fields in order and expand the rest as usual.
+                $values = $offset ? [\array_slice($fields, 0, $offset, true)] : [];
+            }
+
             $qs = http_build_query([$name => $value], '', '&');
             if ($qs) {
                 parse_str($qs, $expandedValue);
@@ -129,6 +142,12 @@ class Form extends Link implements \ArrayAccess
                 $values[] = [$varName => current($expandedValue)];
             }
         }
+
+        if (null === $values) {
+            return $fields;
+        }
+
+        unset($fields);
 
         return array_replace_recursive([], ...$values);
     }

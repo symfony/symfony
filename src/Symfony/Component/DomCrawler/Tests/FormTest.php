@@ -653,6 +653,20 @@ class FormTest extends TestCase
         $this->assertEquals(['foo' => ['bar' => 'foo'], 'bar' => 'bar'], $form->getPhpValues(), "->getPhpValues() doesn't return empty values");
     }
 
+    public function testGetPhpValuesPreservesFlatStringFields()
+    {
+        $form = $this->createForm('<form><input name="item.code" value="0" /><input name="display name" value="A+B &amp; C" /><input name="empty" /><input type="submit" /></form>');
+
+        $this->assertSame(['item.code' => '0', 'display name' => 'A+B & C', 'empty' => ''], $form->getPhpValues());
+    }
+
+    public function testGetPhpValuesExpandsNestedFieldsAfterFlatFields()
+    {
+        $form = $this->createForm('<form><input name="first" value="a" /><input name="second" value="b" /><input name="items[2]" value="c" /><input name="last" value="d" /><input type="submit" /></form>');
+
+        $this->assertSame(['first' => 'a', 'second' => 'b', 'items' => [2 => 'c'], 'last' => 'd'], $form->getPhpValues());
+    }
+
     public function testGetFiles()
     {
         $form = $this->createForm('<form><input type="file" name="foo[bar]" /><input type="text" name="bar" value="bar" /><input type="submit" /></form>');

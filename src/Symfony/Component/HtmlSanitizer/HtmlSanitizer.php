@@ -127,6 +127,9 @@ final class HtmlSanitizer implements HtmlSanitizerInterface
     {
         $elementsConfig = [];
 
+        // With the default Drop action, blocked elements of the other context stay dropped
+        $blockInEveryContext = HtmlSanitizerAction::Drop !== $this->config->getDefaultAction();
+
         // Head: only a few elements are allowed
         if (W3CReference::CONTEXT_HEAD === $context) {
             foreach ($this->config->getAllowedElements() as $allowedElement => $allowedAttributes) {
@@ -136,15 +139,13 @@ final class HtmlSanitizer implements HtmlSanitizerInterface
             }
 
             foreach ($this->config->getBlockedElements() as $blockedElement => $v) {
-                if (\array_key_exists($blockedElement, W3CReference::HEAD_ELEMENTS)) {
+                if ($blockInEveryContext || \array_key_exists($blockedElement, W3CReference::HEAD_ELEMENTS)) {
                     $elementsConfig[$blockedElement] = HtmlSanitizerAction::Block;
                 }
             }
 
             foreach ($this->config->getDroppedElements() as $droppedElement => $v) {
-                if (\array_key_exists($droppedElement, W3CReference::HEAD_ELEMENTS)) {
-                    $elementsConfig[$droppedElement] = HtmlSanitizerAction::Drop;
-                }
+                $elementsConfig[$droppedElement] = HtmlSanitizerAction::Drop;
             }
 
             return new DomVisitor($this->config, $elementsConfig);
@@ -158,15 +159,13 @@ final class HtmlSanitizer implements HtmlSanitizerInterface
         }
 
         foreach ($this->config->getBlockedElements() as $blockedElement => $v) {
-            if (!\array_key_exists($blockedElement, W3CReference::HEAD_ELEMENTS)) {
+            if ($blockInEveryContext || !\array_key_exists($blockedElement, W3CReference::HEAD_ELEMENTS)) {
                 $elementsConfig[$blockedElement] = HtmlSanitizerAction::Block;
             }
         }
 
         foreach ($this->config->getDroppedElements() as $droppedElement => $v) {
-            if (!\array_key_exists($droppedElement, W3CReference::HEAD_ELEMENTS)) {
-                $elementsConfig[$droppedElement] = HtmlSanitizerAction::Drop;
-            }
+            $elementsConfig[$droppedElement] = HtmlSanitizerAction::Drop;
         }
 
         return new DomVisitor($this->config, $elementsConfig);

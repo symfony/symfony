@@ -513,16 +513,16 @@ final class AmpSqlTransportTest extends TestCase
         }
     }
 
-    public function testReleaseAndALateKeepaliveLeaveAMessageThatAnotherConsumerReceivedSince()
+    public function testLateKeepaliveAndReleasePreserveAnotherConsumersClaim()
     {
-        $transport = $this->createTransport(['redeliver_timeout' => 1]);
-        $other = $this->createTransport(['redeliver_timeout' => 1]);
-        $third = $this->createTransport(['redeliver_timeout' => 1]);
+        $transport = $this->createTransport();
+        $other = $this->createTransport(['redeliver_timeout' => 0]);
+        $third = $this->createTransport();
 
         try {
             $transport->send(new Envelope(new DummyMessage('redelivered')));
             $received = iterator_to_array($transport->get())[0];
-            delay(1.1);
+            delay(0.01);
             $receivedByOther = iterator_to_array($other->get())[0];
 
             $transport->keepalive($received);
@@ -541,7 +541,7 @@ final class AmpSqlTransportTest extends TestCase
         }
     }
 
-    public function testReleasingAMessageTwiceDoesNotReleaseItsNextDelivery()
+    public function testReleasingTwiceDoesNotReleaseTheNextDelivery()
     {
         $transport = $this->createTransport();
         $other = $this->createTransport();
@@ -563,7 +563,7 @@ final class AmpSqlTransportTest extends TestCase
         }
     }
 
-    public function testReleaseDoesNothingForAMessageTheConnectionDidNotReceive()
+    public function testReleaseIgnoresAMessageTheConnectionDidNotReceive()
     {
         $transport = $this->createTransport();
         $other = $this->createTransport();
@@ -581,26 +581,27 @@ final class AmpSqlTransportTest extends TestCase
         }
     }
 
-    public function testKeepaliveOfAMessageTheConnectionDidNotReceiveRenewsTheClaim()
+    public function testKeepaliveRenewsAMessageTheConnectionDidNotReceive()
     {
-        $transport = $this->createTransport(['redeliver_timeout' => 2]);
-        $other = $this->createTransport(['redeliver_timeout' => 2]);
+        $transport = $this->createTransport();
+        $other = $this->createTransport();
 
         try {
-            $transport->send(new Envelope(new DummyMessage('kept-alive')));
+            $id = $transport->send(new Envelope(new DummyMessage('kept-alive')))->last(TransportMessageIdStamp::class)?->getId();
             $receivedByOther = iterator_to_array($other->get())[0];
-            delay(1.5);
-            $transport->keepalive($receivedByOther);
-            delay(1.0);
+            $deliveredAt = $this->getDeliveredAt($id);
+            delay(0.01);
 
-            self::assertSame([], iterator_to_array($transport->get()));
+            $transport->keepalive($receivedByOther);
+
+            self::assertGreaterThan($deliveredAt, $this->getDeliveredAt($id));
         } finally {
             $transport->close();
             $other->close();
         }
     }
 
-    public function testAWorkerThatStopsInTheMiddleOfABatchLeavesTheRestAvailable()
+    public function testAWorkerStoppingMidBatchLeavesTheRestAvailable()
     {
         $transport = $this->createTransport();
         $other = $this->createTransport();
@@ -618,6 +619,17 @@ final class AmpSqlTransportTest extends TestCase
         } finally {
             $transport->close();
             $other->close();
+        }
+    }
+
+    private function getDeliveredAt(int|string|null $id): int
+    {
+        $connection = (new SqliteConnector(new ProcessContextFactory(childConnectTimeout: 30)))->connect(new SqliteConfig($this->databasePath));
+
+        try {
+            return $connection->execute('SELECT delivered_at FROM messenger_amp_messages WHERE id = ?', [$id])->fetchRow()['delivered_at'];
+        } finally {
+            $connection->close();
         }
     }
 

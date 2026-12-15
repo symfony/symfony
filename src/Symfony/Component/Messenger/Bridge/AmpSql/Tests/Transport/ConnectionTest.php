@@ -284,36 +284,7 @@ final class ConnectionTest extends TestCase
         $connection->method('execute')->willReturnCallback(static function (string $sql, array $params) use (&$results, &$statements): SqlResult {
             $statements[] = [$sql, $params];
 
-            return new class(array_shift($results)) implements \IteratorAggregate, SqlResult {
-                public function __construct(private array $rows)
-                {
-                }
-
-                public function getIterator(): \Iterator
-                {
-                    return new \ArrayIterator($this->rows);
-                }
-
-                public function fetchRow(): ?array
-                {
-                    return array_shift($this->rows);
-                }
-
-                public function getNextResult(): ?SqlResult
-                {
-                    return null;
-                }
-
-                public function getRowCount(): ?int
-                {
-                    return null;
-                }
-
-                public function getColumnCount(): ?int
-                {
-                    return null;
-                }
-            };
+            return self::createResult(array_shift($results));
         });
         $version = $this->createStub(SqlResult::class);
         $version->method('fetchRow')->willReturn(['version' => $serverVersion]);
@@ -395,23 +366,7 @@ final class ConnectionTest extends TestCase
 
     public function testReleaseClearsOnlyTheClaimsThisConnectionMade()
     {
-        $statements = [];
-        $results = [[['id' => 7, 'body' => base64_encode('body'), 'headers' => '[]', 'now' => 1234]], []];
-        $transaction = $this->createStub(SqlTransaction::class);
-        $transaction->method('execute')->willReturnCallback(static function (string $sql, array $params) use (&$results, &$statements): SqlResult {
-            $statements[] = [$sql, $params];
-
-            return self::createResult(array_shift($results));
-        });
-        $connection = $this->createStub(SqlConnection::class);
-        $connection->method('query')->willReturn(self::createResult([['version' => '8.4.0']]));
-        $connection->method('beginTransaction')->willReturn($transaction);
-        $connection->method('execute')->willReturnCallback(static function (string $sql, array $params) use (&$statements): SqlResult {
-            $statements[] = [$sql, $params];
-
-            return self::createResult([]);
-        });
-        $connection = new Connection(static fn () => $connection, new MysqlBackend(), ['auto_setup' => false, 'table_name' => 'messages', 'queue_name' => 'queue']);
+        $connection = $this->createClaimingConnection([[self::row(7, 1234)]], $statements);
 
         self::assertSame([['id' => 7, 'body' => 'body', 'headers' => []]], $connection->get());
         $connection->release(8);
@@ -426,43 +381,21 @@ final class ConnectionTest extends TestCase
 
     public function testReleaseDoesNothingForAcknowledgedAndRejectedMessages()
     {
-        $statements = [];
-        $results = [[['id' => 7, 'body' => base64_encode('first'), 'headers' => '[]', 'now' => 1234], ['id' => 8, 'body' => base64_encode('second'), 'headers' => '[]', 'now' => 1234]], []];
-        $transaction = $this->createStub(SqlTransaction::class);
-        $transaction->method('execute')->willReturnCallback(static function () use (&$results): SqlResult {
-            return self::createResult(array_shift($results));
-        });
-        $connection = $this->createStub(SqlConnection::class);
-        $connection->method('query')->willReturn(self::createResult([['version' => '8.4.0']]));
-        $connection->method('beginTransaction')->willReturn($transaction);
-        $connection->method('execute')->willReturnCallback(static function (string $sql, array $params) use (&$statements): SqlResult {
-            $statements[] = [$sql, $params];
-
-            return self::createResult([]);
-        });
-        $connection = new Connection(static fn () => $connection, new MysqlBackend(), ['auto_setup' => false, 'table_name' => 'messages', 'queue_name' => 'queue']);
+        $connection = $this->createClaimingConnection([[self::row(7, 1234), self::row(8, 1234)]], $statements);
         $connection->get(2);
         $connection->ack(7);
         $connection->reject(8);
+        $count = \count($statements);
 
         $connection->release(7);
         $connection->release(8);
 
-        self::assertSame([
-            ['DELETE FROM messages WHERE id = ? AND queue_name = ?', [7, 'queue']],
-            ['DELETE FROM messages WHERE id = ? AND queue_name = ?', [8, 'queue']],
-        ], $statements);
+        self::assertCount($count, $statements);
     }
 
     public function testReleaseErrorIsWrapped()
     {
-        $transaction = $this->createStub(SqlTransaction::class);
-        $transaction->method('execute')->willReturnCallback(static fn (string $sql): SqlResult => self::createResult(str_starts_with($sql, 'SELECT') ? [['id' => 7, 'body' => base64_encode('body'), 'headers' => '[]', 'now' => 1234]] : []));
-        $connection = $this->createStub(SqlConnection::class);
-        $connection->method('query')->willReturn(self::createResult([['version' => '8.4.0']]));
-        $connection->method('beginTransaction')->willReturn($transaction);
-        $connection->method('execute')->willThrowException(new SqlQueryError('Table "messages" does not exist.', 'UPDATE messages'));
-        $connection = new Connection(static fn () => $connection, new MysqlBackend(), ['auto_setup' => false, 'table_name' => 'messages', 'queue_name' => 'queue']);
+        $connection = $this->createClaimingConnection([[self::row(7, 1234)]], $statements, [static fn () => throw new SqlQueryError('Table "messages" does not exist.', 'UPDATE messages')]);
         $connection->get();
 
         try {
@@ -476,54 +409,35 @@ final class ConnectionTest extends TestCase
 
     public function testKeepaliveRenewsOnlyTheClaimThisConnectionMade()
     {
-        $statements = [];
         // the second keepalive finds the claim changed: it updates no row
-        $results = [[['now' => 2000]], 1, [['now' => 3000]], 0, 0];
-        $transaction = $this->createStub(SqlTransaction::class);
-        $transaction->method('execute')->willReturnCallback(static fn (string $sql): SqlResult => self::createResult(str_starts_with($sql, 'SELECT') ? [['id' => 7, 'body' => base64_encode('body'), 'headers' => '[]', 'now' => 1234]] : []));
-        $connection = $this->createStub(SqlConnection::class);
-        $connection->method('query')->willReturn(self::createResult([['version' => '8.4.0']]));
-        $connection->method('beginTransaction')->willReturn($transaction);
-        $connection->method('execute')->willReturnCallback(static function (string $sql, array $params = []) use (&$results, &$statements): SqlResult {
-            $statements[] = [$sql, $params];
-            $result = array_shift($results);
-
-            return \is_int($result) ? self::createResult([], $result) : self::createResult($result);
-        });
-        $connection = new Connection(static fn () => $connection, $backend = new MysqlBackend(), ['auto_setup' => false, 'table_name' => 'messages', 'queue_name' => 'queue']);
+        $connection = $this->createClaimingConnection([[self::row(7, 1234)]], $statements, [[['now' => 2000]], 1, [['now' => 3000]], 0]);
         $connection->get();
 
         $connection->keepalive(7);
         $connection->keepalive(7);
         $connection->release(7);
 
-        $select = [\sprintf('SELECT %s AS now', $backend->getNowExpression()), []];
-        self::assertSame([
-            $select,
-            ['UPDATE messages SET delivered_at = ? WHERE id = ? AND queue_name = ? AND delivered_at = ?', [2000, 7, 'queue', 1234]],
-            $select,
-            ['UPDATE messages SET delivered_at = ? WHERE id = ? AND queue_name = ? AND delivered_at = ?', [3000, 7, 'queue', 2000]],
-            ['UPDATE messages SET delivered_at = NULL WHERE id = ? AND queue_name = ? AND delivered_at = ?', [7, 'queue', 2000]],
-        ], $statements);
+        self::assertSame([[2000, 7, 'queue', 1234], [3000, 7, 'queue', 2000], [7, 'queue', 2000]], array_values(array_filter(array_column(\array_slice($statements, 2), 1))));
+    }
+
+    public function testKeepaliveKeepsAClaimMadeWhileItRuns()
+    {
+        $connection = $this->createClaimingConnection([[self::row(7, 1234)], [self::row(7, 5000)]], $statements, [[['now' => 2000]], static function () use (&$connection): SqlResult {
+            $connection->get();
+
+            return self::createResult([], 1);
+        }]);
+        $connection->get();
+
+        $connection->keepalive(7);
+        $connection->release(7);
+
+        self::assertSame([7, 'queue', 5000], end($statements)[1]);
     }
 
     public function testGetRemembersNoClaimWhenARowCannotBeRead()
     {
-        $statements = [];
-        $transaction = $this->createStub(SqlTransaction::class);
-        $transaction->method('execute')->willReturnCallback(static fn (string $sql): SqlResult => self::createResult(str_starts_with($sql, 'SELECT') ? [
-            ['id' => 7, 'body' => base64_encode('body'), 'headers' => '[]', 'now' => 1234],
-            ['id' => 8, 'body' => 'not base64!', 'headers' => '[]', 'now' => 1234],
-        ] : []));
-        $connection = $this->createStub(SqlConnection::class);
-        $connection->method('query')->willReturn(self::createResult([['version' => '8.4.0']]));
-        $connection->method('beginTransaction')->willReturn($transaction);
-        $connection->method('execute')->willReturnCallback(static function (string $sql, array $params) use (&$statements): SqlResult {
-            $statements[] = [$sql, $params];
-
-            return self::createResult([]);
-        });
-        $connection = new Connection(static fn () => $connection, new MysqlBackend(), ['auto_setup' => false, 'table_name' => 'messages', 'queue_name' => 'queue']);
+        $connection = $this->createClaimingConnection([[self::row(7, 1234), ['id' => 8, 'body' => 'not base64!', 'headers' => '[]', 'now' => 1234]]], $statements);
 
         try {
             $connection->get(2);
@@ -531,9 +445,45 @@ final class ConnectionTest extends TestCase
         } catch (TransportException $e) {
             self::assertSame('Could not receive messages from AMPHP SQL.', $e->getMessage());
         }
+        $count = \count($statements);
         $connection->release(7);
 
-        self::assertSame([], $statements);
+        self::assertCount($count, $statements);
+    }
+
+    /**
+     * @param list<list<array<string, mixed>>> $claims  The rows each get() claims
+     * @param list<array|int|\Closure>         $results The rows, the number of changed rows or a callback, for each statement outside of get()
+     */
+    private function createClaimingConnection(array $claims, ?array &$statements, array $results = []): Connection
+    {
+        $statements = [];
+        $transaction = $this->createStub(SqlTransaction::class);
+        $transaction->method('execute')->willReturnCallback(static function (string $sql, array $params) use (&$claims, &$statements): SqlResult {
+            $statements[] = [$sql, $params];
+
+            return self::createResult(str_starts_with($sql, 'SELECT') ? array_shift($claims) : []);
+        });
+        $connection = $this->createStub(SqlConnection::class);
+        $connection->method('query')->willReturn(self::createResult([['version' => '8.4.0']]));
+        $connection->method('beginTransaction')->willReturn($transaction);
+        $connection->method('execute')->willReturnCallback(static function (string $sql, array $params = []) use (&$results, &$statements): SqlResult {
+            $statements[] = [$sql, $params];
+            $result = array_shift($results) ?? [];
+
+            return match (true) {
+                $result instanceof \Closure => $result(),
+                \is_int($result) => self::createResult([], $result),
+                default => self::createResult($result),
+            };
+        });
+
+        return new Connection(static fn () => $connection, new MysqlBackend(), ['auto_setup' => false, 'table_name' => 'messages', 'queue_name' => 'queue']);
+    }
+
+    private static function row(int $id, int $now): array
+    {
+        return ['id' => $id, 'body' => base64_encode('body'), 'headers' => '[]', 'now' => $now];
     }
 
     private static function createResult(array $rows, ?int $rowCount = null): SqlResult

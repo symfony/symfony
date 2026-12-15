@@ -16,6 +16,7 @@ use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ControllerArgumentsEvent;
 use Symfony\Component\HttpKernel\Event\ControllerAttributeEvent;
+use Symfony\Component\HttpKernel\EventListener\ControllerAttributesListener;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Security\Core\Exception\InvalidCsrfTokenException;
 use Symfony\Component\Security\Csrf\CsrfToken;
@@ -76,7 +77,7 @@ final class IsCsrfTokenValidAttributeListener implements EventSubscriberInterfac
 
     public static function getSubscribedEvents(): array
     {
-        if (!class_exists(ControllerAttributeEvent::class)) {
+        if (!class_exists(ControllerAttributesListener::class, false)) {
             return [KernelEvents::CONTROLLER_ARGUMENTS => ['onKernelControllerArguments', 25]];
         }
 

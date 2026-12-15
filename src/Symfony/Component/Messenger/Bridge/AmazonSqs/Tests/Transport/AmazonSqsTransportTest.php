@@ -27,6 +27,7 @@ use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
+use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 use Symfony\Component\Messenger\Transport\TransportInterface;
@@ -236,6 +237,41 @@ class AmazonSqsTransportTest extends TestCase
 
         $this->expectExceptionObject(new TransportException($exception->getMessage(), 0, $exception));
         $transport->keepalive(new Envelope(new DummyMessage('foo'), [new AmazonSqsReceivedStamp('123')]));
+    }
+
+    public function testRelease()
+    {
+        $transport = $this->getTransport(
+            null,
+            $connection = $this->createMock(Connection::class),
+        );
+
+        $this->assertInstanceOf(ReleasableReceiverInterface::class, $transport);
+
+        $connection->expects($this->once())->method('release')->with('123');
+        $transport->release(new Envelope(new DummyMessage('foo'), [new AmazonSqsReceivedStamp('123')]));
+    }
+
+    public function testReleaseWhenASqsExceptionOccurs()
+    {
+        $transport = $this->getTransport(
+            null,
+            $connection = $this->createMock(Connection::class),
+        );
+
+        $exception = $this->createHttpException();
+        $connection->expects($this->once())->method('release')->with('123')->willThrowException($exception);
+
+        $this->expectExceptionObject(new TransportException($exception->getMessage(), 0, $exception));
+        $transport->release(new Envelope(new DummyMessage('foo'), [new AmazonSqsReceivedStamp('123')]));
+    }
+
+    public function testReleaseDoesNothingWhenTheReceiverCannotRelease()
+    {
+        $receiver = $this->createMockForIntersectionOfInterfaces([ReceiverInterface::class, MessageCountAwareInterface::class]);
+        $receiver->expects($this->never())->method($this->anything());
+
+        $this->getTransport(null, null, $receiver)->release(new Envelope(new DummyMessage('foo'), [new AmazonSqsReceivedStamp('123')]));
     }
 
     public function testItConvertsNetworkExceptionDuringSetupIntoTransportException()

@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Make `AmazonSqsReceiver` and `AmazonSqsTransport` implement `ReleasableReceiverInterface`, on a best-effort basis that needs the `visibility_timeout` option
+
 8.2
 ---
 

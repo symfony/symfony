@@ -21,6 +21,7 @@ use Symfony\Component\Messenger\Transport\CloseableTransportInterface;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
+use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Sender\BatchSenderInterface;
 use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
@@ -32,7 +33,7 @@ use Symfony\Contracts\Service\ResetInterface;
 /**
  * @author Jérémy Derussé <jeremy@derusse.com>
  */
-class AmazonSqsTransport implements TransportInterface, BatchSenderInterface, KeepaliveReceiverInterface, SetupableTransportInterface, CloseableTransportInterface, MessageCountAwareInterface, ResetInterface
+class AmazonSqsTransport implements TransportInterface, BatchSenderInterface, KeepaliveReceiverInterface, ReleasableReceiverInterface, SetupableTransportInterface, CloseableTransportInterface, MessageCountAwareInterface, ResetInterface
 {
     private SerializerInterface $serializer;
 
@@ -72,6 +73,14 @@ class AmazonSqsTransport implements TransportInterface, BatchSenderInterface, Ke
         $receiver = $this->getReceiver();
         if ($receiver instanceof KeepaliveReceiverInterface) {
             $receiver->keepalive($envelope, $seconds);
+        }
+    }
+
+    public function release(Envelope $envelope): void
+    {
+        $receiver = $this->getReceiver();
+        if ($receiver instanceof ReleasableReceiverInterface) {
+            $receiver->release($envelope);
         }
     }
 

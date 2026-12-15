@@ -67,8 +67,15 @@ class Connection
     private array $configuration;
     private SqsClient $client;
     private ?ReceiveMessageResult $currentResponse = null;
+    private ?float $currentResponseSentAt = null;
     /** @var array[] */
     private array $buffer = [];
+    /**
+     * Until when release() may make a received message visible again, by receipt handle.
+     *
+     * @var array<string, float>
+     */
+    private array $releasable = [];
 
     public function __construct(
         array $configuration,
@@ -239,6 +246,8 @@ class Connection
     private function fetchMessages(int $fetchSize): bool
     {
         if (null === $this->currentResponse) {
+            // SQS starts the visibility timeout when it answers, which is after this
+            $this->currentResponseSentAt = microtime(true);
             $this->currentResponse = $this->client->receiveMessage([
                 'QueueUrl' => $this->getQueueUrl(),
                 'VisibilityTimeout' => $this->configuration['visibility_timeout'],
@@ -271,6 +280,11 @@ class Connection
             return false;
         }
 
+        // past half of the visibility timeout counted from the receive request, a release could reach SQS after another worker received the message
+        $releasableUntil = null !== $this->configuration['visibility_timeout'] ? $this->currentResponseSentAt + $this->configuration['visibility_timeout'] / 2 : null;
+        $now = microtime(true);
+        $this->releasable = array_filter($this->releasable, static fn (float $until) => $until > $now);
+
         foreach ($this->currentResponse->getMessages() as $message) {
             $headers = [];
             $attributes = $message->getMessageAttributes();
@@ -285,6 +299,10 @@ class Connection
                 }
 
                 $headers[$name] = $attribute->getStringValue();
+            }
+
+            if (null !== $releasableUntil && $releasableUntil > $now && null !== $message->getReceiptHandle()) {
+                $this->releasable[$message->getReceiptHandle()] = $releasableUntil;
             }
 
             $this->buffer[] = [
@@ -344,6 +362,8 @@ class Connection
 
     public function delete(string $id): void
     {
+        unset($this->releasable[$id]);
+
         $this->holdSignals(fn () => $this->client->deleteMessage([
             'QueueUrl' => $this->getQueueUrl(),
             'ReceiptHandle' => $id,
@@ -352,6 +372,8 @@ class Connection
 
     public function reject(string $id): void
     {
+        unset($this->releasable[$id]);
+
         if ($this->configuration['delete_on_rejection']) {
             $this->delete($id);
         } else {
@@ -381,11 +403,47 @@ class Connection
             throw new TransportException('Cannot keep an Amazon SQS message alive without a "visibility_timeout" option on the transport.');
         }
 
+        // the timeout of a message kept alive is not tracked: release() leaves it alone
+        unset($this->releasable[$id]);
+
         $this->holdSignals(fn () => $this->client->changeMessageVisibility([
             'QueueUrl' => $this->getQueueUrl(),
             'ReceiptHandle' => $id,
             'VisibilityTimeout' => $visibilityTimeout,
         ]));
+    }
+
+    /**
+     * Makes a message that get() returned visible again, on a best-effort basis.
+     *
+     * SQS gives no way to check that a message is still ours, and some implementations accept the receipt handle
+     * of an earlier delivery: once the visibility timeout ended and another worker received the message, a release
+     * would make it visible while that worker handles it. So a message is released only within the first half of
+     * the "visibility_timeout" option, counted from when the receive was sent, and never once it was kept alive,
+     * deleted, rejected or released. Without that option, nothing is sent.
+     */
+    public function release(string $id): void
+    {
+        $this->holdSignals(function () use ($id) {
+            $releasableUntil = $this->releasable[$id] ?? null;
+            unset($this->releasable[$id]);
+
+            if (null === $releasableUntil) {
+                return null;
+            }
+
+            $queueUrl = $this->getQueueUrl();
+
+            if (microtime(true) >= $releasableUntil) {
+                return null;
+            }
+
+            return $this->client->changeMessageVisibility([
+                'QueueUrl' => $queueUrl,
+                'ReceiptHandle' => $id,
+                'VisibilityTimeout' => 0,
+            ]);
+        });
     }
 
     public function getMessageCount(): int

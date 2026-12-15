@@ -15,15 +15,20 @@ use Amp\Postgres\PostgresConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Messenger\Bridge\AmpSql\Tests\Fixtures\DummyMessage;
 use Symfony\Component\Messenger\Bridge\AmpSql\Transport\AmpSqlTransport;
 use Symfony\Component\Messenger\Bridge\AmpSql\Transport\AmpSqlTransportFactory;
 use Symfony\Component\Messenger\Bridge\AmpSql\Transport\Backend\PostgresBackend;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\EventListener\StopWorkerOnMessageLimitListener;
+use Symfony\Component\Messenger\MessageBus;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
+use Symfony\Component\Messenger\Worker;
 
 use function Amp\async;
+use function Amp\delay;
 use function Amp\Postgres\connect;
 
 #[Group('integration')]
@@ -102,6 +107,71 @@ final class AmpSqlDatabaseIntegrationTest extends TestCase
             }
         } finally {
             $transport->close();
+        }
+    }
+
+    #[DataProvider('provideServerDsn')]
+    public function testAWorkerThatStopsInTheMiddleOfABatchLeavesTheRestAvailable(string $dsnEnvironmentVariable, string $defaultDsn)
+    {
+        $dsn = self::getAvailableDsn($dsnEnvironmentVariable, $defaultDsn);
+        $options = ['queue_name' => 'test_'.bin2hex(random_bytes(6)), 'table_name' => 'messenger_amp_test'];
+        $factory = new AmpSqlTransportFactory();
+        $transport = $factory->createTransport($dsn, $options, new PhpSerializer());
+        $other = $factory->createTransport($dsn, $options, new PhpSerializer());
+
+        try {
+            foreach (['first', 'second', 'third'] as $value) {
+                $transport->send(new Envelope(new DummyMessage($value)));
+            }
+            $dispatcher = new EventDispatcher();
+            $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
+
+            (new Worker(['async' => $transport], new MessageBus(), $dispatcher))->run(['sleep' => 0, 'fetch_size' => 3]);
+
+            $received = iterator_to_array($other->get(3));
+            self::assertSame(['second', 'third'], array_map(static fn (Envelope $envelope): string => $envelope->getMessage()->getValue(), $received));
+            foreach ($received as $envelope) {
+                $other->ack($envelope);
+            }
+        } finally {
+            $transport->close();
+            $other->close();
+        }
+    }
+
+    #[DataProvider('provideServerDsn')]
+    public function testReleaseAndALateKeepaliveLeaveAMessageThatAnotherConsumerReceivedSince(string $dsnEnvironmentVariable, string $defaultDsn)
+    {
+        $dsn = self::getAvailableDsn($dsnEnvironmentVariable, $defaultDsn);
+        $options = ['queue_name' => 'test_'.bin2hex(random_bytes(6)), 'table_name' => 'messenger_amp_test', 'redeliver_timeout' => 1];
+        $factory = new AmpSqlTransportFactory();
+        $transport = $factory->createTransport($dsn, $options, new PhpSerializer());
+        $other = $factory->createTransport($dsn, $options, new PhpSerializer());
+        $third = $factory->createTransport($dsn, $options, new PhpSerializer());
+        self::assertInstanceOf(AmpSqlTransport::class, $transport);
+        self::assertInstanceOf(AmpSqlTransport::class, $other);
+
+        try {
+            $transport->send(new Envelope(new DummyMessage('redelivered')));
+            $received = iterator_to_array($transport->get())[0];
+            delay(1.1);
+            $receivedByOther = iterator_to_array($other->get())[0];
+
+            $transport->keepalive($received);
+            $transport->release($received);
+
+            self::assertSame([], iterator_to_array($third->get()));
+
+            $other->keepalive($receivedByOther);
+            $other->release($receivedByOther);
+
+            $releasedByOther = iterator_to_array($third->get());
+            self::assertSame(['redelivered'], array_map(static fn (Envelope $envelope): string => $envelope->getMessage()->getValue(), $releasedByOther));
+            $third->ack($releasedByOther[0]);
+        } finally {
+            $transport->close();
+            $other->close();
+            $third->close();
         }
     }
 

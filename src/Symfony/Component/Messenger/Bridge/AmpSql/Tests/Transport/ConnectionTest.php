@@ -219,7 +219,7 @@ final class ConnectionTest extends TestCase
     public function testGetClaimsTheMessagesInTheOrderOfTheIndex(BackendInterface $backend, string $version, string $lock)
     {
         self::assertSame([
-            [\sprintf('SELECT id, body, headers FROM messages WHERE queue_name = ? AND available_at <= %1$s AND (delivered_at IS NULL OR delivered_at < %1$s - ?) ORDER BY available_at ASC, delivered_at ASC, id ASC LIMIT ?%2$s', $backend->getNowExpression(), $lock), ['queue', 60000, 10]],
+            [\sprintf('SELECT id, body, headers, %1$s AS now FROM messages WHERE queue_name = ? AND available_at <= %1$s AND (delivered_at IS NULL OR delivered_at < %1$s - ?) ORDER BY available_at ASC, delivered_at ASC, id ASC LIMIT ?%2$s', $backend->getNowExpression(), $lock), ['queue', 60000, 10]],
         ], $this->getClaimStatements($backend, $version));
     }
 
@@ -391,6 +391,121 @@ final class ConnectionTest extends TestCase
 
         self::assertSame(1, $count->await());
         self::assertSame(['connect', 'closed', 'connect'], $events);
+    }
+
+    public function testReleaseClearsOnlyTheClaimsThisConnectionMade()
+    {
+        $statements = [];
+        $results = [[['id' => 7, 'body' => base64_encode('body'), 'headers' => '[]', 'now' => 1234]], []];
+        $transaction = $this->createStub(SqlTransaction::class);
+        $transaction->method('execute')->willReturnCallback(static function (string $sql, array $params) use (&$results, &$statements): SqlResult {
+            $statements[] = [$sql, $params];
+
+            return self::createResult(array_shift($results));
+        });
+        $connection = $this->createStub(SqlConnection::class);
+        $connection->method('query')->willReturn(self::createResult([['version' => '8.4.0']]));
+        $connection->method('beginTransaction')->willReturn($transaction);
+        $connection->method('execute')->willReturnCallback(static function (string $sql, array $params) use (&$statements): SqlResult {
+            $statements[] = [$sql, $params];
+
+            return self::createResult([]);
+        });
+        $connection = new Connection(static fn () => $connection, new MysqlBackend(), ['auto_setup' => false, 'table_name' => 'messages', 'queue_name' => 'queue']);
+
+        self::assertSame([['id' => 7, 'body' => 'body', 'headers' => []]], $connection->get());
+        $connection->release(8);
+        $connection->release(7);
+        $connection->release(7);
+
+        self::assertSame(['UPDATE messages SET delivered_at = ? WHERE id IN (?)', [1234, 7]], $statements[1]);
+        self::assertSame([
+            ['UPDATE messages SET delivered_at = NULL WHERE id = ? AND queue_name = ? AND delivered_at = ?', [7, 'queue', 1234]],
+        ], \array_slice($statements, 2));
+    }
+
+    public function testReleaseDoesNothingForAcknowledgedAndRejectedMessages()
+    {
+        $statements = [];
+        $results = [[['id' => 7, 'body' => base64_encode('first'), 'headers' => '[]', 'now' => 1234], ['id' => 8, 'body' => base64_encode('second'), 'headers' => '[]', 'now' => 1234]], []];
+        $transaction = $this->createStub(SqlTransaction::class);
+        $transaction->method('execute')->willReturnCallback(static function () use (&$results): SqlResult {
+            return self::createResult(array_shift($results));
+        });
+        $connection = $this->createStub(SqlConnection::class);
+        $connection->method('query')->willReturn(self::createResult([['version' => '8.4.0']]));
+        $connection->method('beginTransaction')->willReturn($transaction);
+        $connection->method('execute')->willReturnCallback(static function (string $sql, array $params) use (&$statements): SqlResult {
+            $statements[] = [$sql, $params];
+
+            return self::createResult([]);
+        });
+        $connection = new Connection(static fn () => $connection, new MysqlBackend(), ['auto_setup' => false, 'table_name' => 'messages', 'queue_name' => 'queue']);
+        $connection->get(2);
+        $connection->ack(7);
+        $connection->reject(8);
+
+        $connection->release(7);
+        $connection->release(8);
+
+        self::assertSame([
+            ['DELETE FROM messages WHERE id = ? AND queue_name = ?', [7, 'queue']],
+            ['DELETE FROM messages WHERE id = ? AND queue_name = ?', [8, 'queue']],
+        ], $statements);
+    }
+
+    public function testReleaseErrorIsWrapped()
+    {
+        $transaction = $this->createStub(SqlTransaction::class);
+        $transaction->method('execute')->willReturnCallback(static fn (string $sql): SqlResult => self::createResult(str_starts_with($sql, 'SELECT') ? [['id' => 7, 'body' => base64_encode('body'), 'headers' => '[]', 'now' => 1234]] : []));
+        $connection = $this->createStub(SqlConnection::class);
+        $connection->method('query')->willReturn(self::createResult([['version' => '8.4.0']]));
+        $connection->method('beginTransaction')->willReturn($transaction);
+        $connection->method('execute')->willThrowException(new SqlQueryError('Table "messages" does not exist.', 'UPDATE messages'));
+        $connection = new Connection(static fn () => $connection, new MysqlBackend(), ['auto_setup' => false, 'table_name' => 'messages', 'queue_name' => 'queue']);
+        $connection->get();
+
+        try {
+            $connection->release(7);
+            self::fail('Expected the release to fail.');
+        } catch (TransportException $e) {
+            self::assertSame('Could not release the AMPHP SQL message.', $e->getMessage());
+            self::assertInstanceOf(SqlQueryError::class, $e->getPrevious());
+        }
+    }
+
+    private static function createResult(array $rows): SqlResult
+    {
+        return new class($rows) implements \IteratorAggregate, SqlResult {
+            public function __construct(private array $rows)
+            {
+            }
+
+            public function getIterator(): \Iterator
+            {
+                return new \ArrayIterator($this->rows);
+            }
+
+            public function fetchRow(): ?array
+            {
+                return array_shift($this->rows);
+            }
+
+            public function getNextResult(): ?SqlResult
+            {
+                return null;
+            }
+
+            public function getRowCount(): ?int
+            {
+                return null;
+            }
+
+            public function getColumnCount(): ?int
+            {
+                return null;
+            }
+        };
     }
 
     private function getClaimStatements(BackendInterface $backend, string $version): array

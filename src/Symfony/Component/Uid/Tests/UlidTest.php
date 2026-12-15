@@ -133,6 +133,27 @@ class UlidTest extends TestCase
         $this->assertEquals(\DateTimeImmutable::createFromFormat('U.u', '281474976710.655'), (new Ulid('7ZZZZZZZZZ79KA1307SR9X4MV3'))->getDateTime());
     }
 
+    public function testLowercaseBase32AtTimestampBoundary()
+    {
+        $value = '7zzzzzzzzzabcdefghjkmnpqrs';
+
+        $this->assertTrue(Ulid::isValid($value));
+        $this->assertSame(strtoupper($value), (string) new Ulid($value));
+    }
+
+    #[TestWith(['80000000000000000000000000'])]
+    #[TestWith(['01ARZ3NDEKTSV4RRFFQ69G5FAi'])]
+    #[TestWith(['01ARZ3NDEKTSV4RRFFQ69G5FAl'])]
+    #[TestWith(['01ARZ3NDEKTSV4RRFFQ69G5FAo'])]
+    #[TestWith(['01ARZ3NDEKTSV4RRFFQ69G5FAu'])]
+    public function testInvalidBase32(string $value)
+    {
+        $this->assertFalse(Ulid::isValid($value));
+
+        $this->expectException(InvalidArgumentException::class);
+        new Ulid($value);
+    }
+
     public function testIsValid()
     {
         $this->assertFalse(Ulid::isValid('not a ulid'));

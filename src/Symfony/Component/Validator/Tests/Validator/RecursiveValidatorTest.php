@@ -59,6 +59,7 @@ use Symfony\Component\Validator\Tests\Fixtures\Attribute\GroupSequenceProviderCa
 use Symfony\Component\Validator\Tests\Fixtures\Attribute\GroupSequenceProviderCascadeEntity;
 use Symfony\Component\Validator\Tests\Fixtures\CascadedChild;
 use Symfony\Component\Validator\Tests\Fixtures\CascadingEntity;
+use Symfony\Component\Validator\Tests\Fixtures\CascadingEntityWithInterfaces;
 use Symfony\Component\Validator\Tests\Fixtures\EntityWithGroupedConstraintOnMethods;
 use Symfony\Component\Validator\Tests\Fixtures\FailingConstraint;
 use Symfony\Component\Validator\Tests\Fixtures\FakeMetadataFactory;
@@ -2767,6 +2768,25 @@ class RecursiveValidatorTest extends TestCase
         $this->assertSame('children[0].name', $violations->get(2)->getPropertyPath());
 
         CascadingEntity::$staticChild = null;
+    }
+
+    public function testValidateWithExplicitCascadeOnInterfaceTypedProperty()
+    {
+        $this->metadataFactory->addMetadata((new ClassMetadata(CascadingEntityWithInterfaces::class))
+            ->addConstraint(new Cascade())
+        );
+        $this->metadataFactory->addMetadata((new ClassMetadata(CascadedChild::class))
+            ->addPropertyConstraint('name', new NotNull())
+        );
+
+        $entity = new CascadingEntityWithInterfaces();
+        $entity->interface = new \ArrayObject([new CascadedChild()]);
+
+        $violations = $this->validator->validate($entity);
+
+        $this->assertCount(1, $violations);
+        $this->assertInstanceOf(NotNull::class, $violations->get(0)->getConstraint());
+        $this->assertSame('interface[0].name', $violations->get(0)->getPropertyPath());
     }
 
     public function testValidatedConstraintsHashesDoNotCollide()

@@ -1070,15 +1070,15 @@ class ReflectionExtractor implements PropertyListExtractorInterface, PropertyNam
     }
 
     /**
-     * @param \ReflectionProperty[] $reflectionProperties
+     * @param \ReflectionProperty[]|null $reflectionProperties
      */
-    private function getAccessorMethodFromAttribute(\ReflectionClass $refClass, array $reflectionProperties, string $method): ?string
+    private function getAccessorMethodFromAttribute(\ReflectionClass $refClass, ?array $reflectionProperties, string $method): ?string
     {
         $className = $refClass->name;
 
         if (!\array_key_exists($className, $this->accessorMethodToPropertyMap)) {
             $map = [];
-            foreach ($reflectionProperties as $refProperty) {
+            foreach ($reflectionProperties ?? $refClass->getProperties() as $refProperty) {
                 if (null === $accessorsAttribute = $this->getAccessorsAttribute($refClass, $refProperty->name)) {
                     continue;
                 }
@@ -1098,7 +1098,7 @@ class ReflectionExtractor implements PropertyListExtractorInterface, PropertyNam
         }
 
         if ($parentClass = $refClass->getParentClass()) {
-            return $this->getAccessorMethodFromAttribute($parentClass, $parentClass->getProperties(), $method);
+            return $this->getAccessorMethodFromAttribute($parentClass, null, $method);
         }
 
         return null;

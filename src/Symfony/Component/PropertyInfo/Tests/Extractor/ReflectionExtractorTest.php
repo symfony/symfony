@@ -275,6 +275,17 @@ class ReflectionExtractorTest extends TestCase
         self::assertSame(['priority', 'tags', 'mailbox', 'active', 'name'], $extractor->getProperties(Bar::class));
     }
 
+    public function testInheritedAccessorsAcrossMultipleLevels()
+    {
+        $child = new class extends Bar {
+        };
+
+        $properties = $this->extractor->getProperties($child::class);
+        $this->assertContains('priority', $properties);
+        $this->assertContains('name', $properties);
+        $this->assertSame($properties, $this->extractor->getProperties($child::class));
+    }
+
     // Standard "get" prefix
     #[TestWith([Dummy::class, 'getA', 'a'])]
     #[TestWith([Dummy::class, 'getDOB', 'DOB'])]

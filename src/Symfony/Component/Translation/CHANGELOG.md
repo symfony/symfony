@@ -6,6 +6,7 @@ CHANGELOG
 
  * Add `TranslatableMoney` to format an amount in a given currency with the locale of the translation
  * Add support for dumping XLIFF 2.1 and 2.2 files
+ * Add `xlf21` and `xlf22` formats to `translation:extract`, `translation:pull` and `translation:update-xliff-sources`
 
 8.2
 ---

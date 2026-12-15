@@ -34,6 +34,13 @@ final class TranslationPullCommand extends Command
 {
     use TranslationTrait;
 
+    private const FORMATS = [
+        'xlf12' => ['xlf', '1.2'],
+        'xlf20' => ['xlf', '2.0'],
+        'xlf21' => ['xlf', '2.1'],
+        'xlf22' => ['xlf', '2.2'],
+    ];
+
     public function __construct(
         private TranslationProviderCollection $providerCollection,
         private TranslationWriterInterface $writer,
@@ -71,7 +78,7 @@ final class TranslationPullCommand extends Command
         }
 
         if ($input->mustSuggestOptionValuesFor('format')) {
-            $suggestions->suggestValues(['php', 'xlf', 'xlf12', 'xlf20', 'po', 'mo', 'yml', 'yaml', 'ts', 'csv', 'json', 'ini', 'res']);
+            $suggestions->suggestValues(['php', 'xlf', 'xlf12', 'xlf20', 'xlf21', 'xlf22', 'po', 'mo', 'yml', 'yaml', 'ts', 'csv', 'json', 'ini', 'res']);
         }
     }
 
@@ -128,10 +135,8 @@ final class TranslationPullCommand extends Command
             $io->note('--intl-icu option only has an effect when used with --force. Here, it will be ignored.');
         }
 
-        switch ($format) {
-            case 'xlf20': $xliffVersion = '2.0';
-                // no break
-            case 'xlf12': $format = 'xlf';
+        if (\array_key_exists($format, self::FORMATS)) {
+            [$format, $xliffVersion] = self::FORMATS[$format];
         }
 
         $writeOptions = [

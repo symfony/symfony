@@ -36,6 +36,8 @@ class XliffUpdateSourcesCommand extends Command
     private const array FORMATS = [
         'xlf12' => ['xlf', '1.2'],
         'xlf20' => ['xlf', '2.0'],
+        'xlf21' => ['xlf', '2.1'],
+        'xlf22' => ['xlf', '2.2'],
     ];
 
     public function __construct(

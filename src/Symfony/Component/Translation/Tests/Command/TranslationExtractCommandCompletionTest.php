@@ -49,7 +49,7 @@ class TranslationExtractCommandCompletionTest extends TestCase
         yield 'bundle' => [['en', ''], [$bundle->getName(), $bundle->getContainerExtension()->getAlias()]];
         yield 'domain with locale' => [['en', '--domain=m'], ['messages']];
         yield 'domain without locale' => [['--domain=m'], []];
-        yield 'format' => [['en', '--format='], ['php', 'xlf', 'po', 'mo', 'yml', 'yaml', 'ts', 'csv', 'ini', 'json', 'res', 'xlf12', 'xlf20']];
+        yield 'format' => [['en', '--format='], ['php', 'xlf', 'po', 'mo', 'yml', 'yaml', 'ts', 'csv', 'ini', 'json', 'res', 'xlf12', 'xlf20', 'xlf21', 'xlf22']];
         yield 'sort' => [['en', '--sort='], ['asc', 'desc']];
     }
 

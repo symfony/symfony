@@ -1069,9 +1069,8 @@ class Connection
 
     private function claimHeldMessage(string $id, string ...$options): void
     {
-        $redis = $this->getRedis();
-
         try {
+            $redis = $this->getRedis();
             $claimed = $redis->eval(self::CLAIM_HELD_MESSAGE_SCRIPT, [$this->stream, $this->group, $this->consumer, $id, ...$options], 1);
         } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
             $this->redis = null;

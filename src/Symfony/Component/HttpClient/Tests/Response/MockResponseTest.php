@@ -39,6 +39,31 @@ class MockResponseTest extends TestCase
         $this->assertEquals($totalTime, $response->getInfo('total_time'));
     }
 
+    public function testLongStreamResumesInOrderAfterTimeout()
+    {
+        $chunks = array_map('strval', range(1, 64));
+        $chunks[20] = '';
+        $client = new MockHttpClient(new MockResponse($chunks));
+        $response = $client->request('GET', 'https://example.com', ['buffer' => false]);
+
+        $received = [];
+        foreach ($client->stream($response) as $chunk) {
+            if ($chunk->isTimeout()) {
+                $received[] = '';
+            } elseif (!$chunk->isFirst()) {
+                $received[] = $chunk->getContent();
+            }
+        }
+        $this->assertSame(\array_slice($chunks, 0, 21), $received);
+
+        foreach ($client->stream($response) as $chunk) {
+            if (!$chunk->isLast()) {
+                $received[] = $chunk->getContent();
+            }
+        }
+        $this->assertSame($chunks, $received);
+    }
+
     public function testTrailersAreHeldUntilTheResponseCompletes()
     {
         $client = new MockHttpClient(new MockResponse(['hel', 'lo'], ['trailers' => ['grpc-status' => ['0']]]));

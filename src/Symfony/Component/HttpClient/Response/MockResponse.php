@@ -190,7 +190,7 @@ class MockResponse implements ResponseInterface, StreamableInterface
                 // Error chunk
                 $multi->handlesActivity[$id][] = null;
                 $multi->handlesActivity[$id][] = null !== $response->info['error'] ? new TransportException($response->info['error']) : null;
-            } elseif (null === $chunk = array_shift($response->body)) {
+            } elseif (null === $chunk = (16 >= \count($response->body) ? array_shift($response->body) : self::shiftChunk($response->body))) {
                 // Last chunk
                 $multi->handlesActivity[$id][] = null;
                 $multi->handlesActivity[$id][] = array_shift($response->body);
@@ -214,6 +214,16 @@ class MockResponse implements ResponseInterface, StreamableInterface
                 $multi->handlesActivity[$id][] = $chunk;
             }
         }
+    }
+
+    private static function shiftChunk(array &$body): mixed
+    {
+        // The remaining keys are consecutive. Avoid reindexing all of them for each chunk.
+        $key = array_key_last($body) - \count($body) + 1;
+        $chunk = $body[$key];
+        unset($body[$key]);
+
+        return $chunk;
     }
 
     protected static function select(ClientState $multi, float $timeout): int

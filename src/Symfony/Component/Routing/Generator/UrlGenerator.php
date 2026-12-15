@@ -334,24 +334,17 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
         }
 
         if ($extra) {
-            $seen = [];
-            array_walk_recursive($extra, $caster = static function (&$v) use (&$caster, &$seen, $name) {
-                if (\is_object($v)) {
-                    if (isset($seen[$id = spl_object_id($v)])) {
-                        throw new InvalidParameterException(\sprintf('Parameters for route "%s" cannot contain a circular reference (in object of class "%s").', $name, get_debug_type($v)));
-                    }
-                    if ($vars = get_object_vars($v)) {
-                        $seen[$id] = true;
-                        array_walk_recursive($vars, $caster);
-                        unset($seen[$id]);
-                        $v = $vars;
-                    } elseif ($v instanceof \Stringable) {
-                        $v = (string) $v;
-                    } else {
-                        $v = [];
-                    }
+            foreach ($extra as $key => $value) {
+                if (\is_object($value)) {
+                    $extra[$key] = self::normalizeQueryObject($value, $name);
+                } elseif (\is_array($value)) {
+                    array_walk_recursive($extra[$key], $caster ??= static function (&$v) use ($name) {
+                        if (\is_object($v)) {
+                            $v = self::normalizeQueryObject($v, $name);
+                        }
+                    });
                 }
-            });
+            }
         }
 
         // extract fragment
@@ -422,5 +415,26 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
         return '' === $path || '/' === $path[0] || '\\' === $path[0] || \ord($path[0]) <= 0x20
             || false !== ($colonPos = strpos($path, ':')) && ($colonPos < ($slashPos = strpos($path, '/')) || false === $slashPos)
             ? "./$path" : $path;
+    }
+
+    private static function normalizeQueryObject(object $value, string $name, array &$seen = []): array|string
+    {
+        if (isset($seen[$id = spl_object_id($value)])) {
+            throw new InvalidParameterException(\sprintf('Parameters for route "%s" cannot contain a circular reference (in object of class "%s").', $name, get_debug_type($value)));
+        }
+
+        if (!$vars = get_object_vars($value)) {
+            return $value instanceof \Stringable ? (string) $value : [];
+        }
+
+        $seen[$id] = true;
+        array_walk_recursive($vars, static function (&$v) use ($name, &$seen) {
+            if (\is_object($v)) {
+                $v = self::normalizeQueryObject($v, $name, $seen);
+            }
+        });
+        unset($seen[$id]);
+
+        return $vars;
     }
 }

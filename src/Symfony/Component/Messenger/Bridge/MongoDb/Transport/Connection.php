@@ -326,6 +326,24 @@ class Connection
     }
 
     /**
+     * Makes a message that get() returned available again, unless another consumer claimed it since, e.g. after the redeliver timeout.
+     *
+     * @throws TransportException
+     */
+    public function release(string $id): void
+    {
+        try {
+            $this->collection->updateOne(
+                ['_id' => new ObjectId($id), 'deliveredTo' => $this->uniqueId],
+                ['$unset' => ['deliveredTo' => '', 'deliveredAt' => '']],
+                $this->getWriteOptions(),
+            );
+        } catch (MongoDriverException $exception) {
+            throw new TransportException($exception->getMessage(), 0, $exception);
+        }
+    }
+
+    /**
      * @throws TransportException
      */
     public function getMessageCount(): int

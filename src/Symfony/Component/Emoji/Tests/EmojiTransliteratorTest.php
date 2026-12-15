@@ -21,6 +21,14 @@ use Symfony\Component\Finder\Finder;
 #[RequiresPhpExtension('intl')]
 class EmojiTransliteratorTest extends TestCase
 {
+    public function testShortcodesInMessagesWithAndWithoutColons()
+    {
+        $tr = EmojiTransliterator::create('github-emoji');
+
+        $this->assertSame('Ready 😄', $tr->transliterate('Ready 😄'));
+        $this->assertSame('At 10:30 😄🚀 :unknown:', $tr->transliterate('At 10:30 :smile::rocket: :unknown:'));
+    }
+
     #[DataProvider('provideTransliterateTests')]
     public function testTransliterate(string $locale, string $input, string $expected)
     {

@@ -160,6 +160,46 @@ class UrlGeneratorTest extends TestCase
         ];
     }
 
+    public function testGenerateWithMixedQueryParameters()
+    {
+        $routes = $this->getRoutes('test', new Route('/testing'));
+        $tag = new StringableObject();
+        $filter = (object) ['tag' => $tag];
+
+        $url = $this->getGenerator($routes)->generate('test', [
+            'page' => 2,
+            'sort' => $tag,
+            'include' => [$filter],
+            'active' => false,
+            'exclude' => [$filter],
+            '_fragment' => 'results',
+        ]);
+
+        $this->assertSame('/app.php/testing?page=2&sort=bar&include%5B0%5D%5Btag%5D=bar&active=0&exclude%5B0%5D%5Btag%5D=bar#results', $url);
+        $this->assertSame($tag, $filter->tag);
+    }
+
+    public function testGenerateWithQueryParametersLeavesNoGarbageCycle()
+    {
+        $generator = $this->getGenerator($this->getRoutes('test', new Route('/testing')));
+        gc_collect_cycles();
+
+        $this->assertSame('/app.php/testing?sort=bar&filter%5B0%5D%5Btag%5D=bar', $generator->generate('test', ['sort' => new StringableObject(), 'filter' => [(object) ['tag' => new StringableObject()]]]));
+        $this->assertSame(0, gc_collect_cycles());
+    }
+
+    public function testGenerateWithCircularObjectReferenceInQueryArray()
+    {
+        $routes = $this->getRoutes('test', new Route('/testing'));
+        $filter = new \stdClass();
+        $filter->children = [$filter];
+
+        $this->expectException(InvalidParameterException::class);
+        $this->expectExceptionMessage('Parameters for route "test" cannot contain a circular reference');
+
+        $this->getGenerator($routes)->generate('test', ['_query' => ['filters' => [$filter]]]);
+    }
+
     public function testGenerateWithCircularObjectReference()
     {
         $a = new \stdClass();

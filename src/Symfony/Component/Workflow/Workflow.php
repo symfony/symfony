@@ -276,7 +276,11 @@ class Workflow implements WorkflowInterface
         $marking = $this->getMarking($subject);
 
         foreach ($this->definition->getTransitions() as $transition) {
-            if ($this->isTransitionEnabled($subject, $marking, $transition)) {
+            if (!$this->isMarkingEnablingTransition($marking, $transition)) {
+                continue;
+            }
+
+            if (null === $this->dispatcher || !$this->guardTransition($subject, $marking, $transition)->isBlocked()) {
                 $enabledTransitions[] = $transition;
             }
         }

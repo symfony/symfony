@@ -57,6 +57,15 @@ class LoggerDataCollector extends DataCollector implements LateDataCollectorInte
             $this->data = $this->cloneVar($this->data);
         }
         $this->currentRequest = null;
+        $this->processedLogs = null;
+    }
+
+    public function reset(): void
+    {
+        parent::reset();
+
+        $this->currentRequest = null;
+        $this->processedLogs = null;
     }
 
     public function getLogs(): Data|array

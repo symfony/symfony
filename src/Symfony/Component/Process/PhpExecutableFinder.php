@@ -78,7 +78,7 @@ class PhpExecutableFinder
             $dirs[] = $herdPath.\DIRECTORY_SEPARATOR.'bin';
         }
 
-        return $this->executableFinder->find('php', false, $dirs);
+        return $this->executableFinder->find('php', null, $dirs) ?? false;
     }
 
     /**

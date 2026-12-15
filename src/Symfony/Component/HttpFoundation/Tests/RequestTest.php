@@ -1168,6 +1168,37 @@ b'])]
         $this->assertSame('POST', $request->getMethod());
     }
 
+    #[TestWith([''])]
+    #[TestWith(['PUT '])]
+    public function testInvalidMethodOverrideHeader(string $method)
+    {
+        $request = new Request();
+        $request->setMethod('POST');
+        $request->headers->set('X-HTTP-METHOD-OVERRIDE', $method);
+
+        $this->expectException(SuspiciousOperationException::class);
+        $this->expectExceptionMessage('Invalid HTTP method override.');
+
+        $request->getMethod();
+    }
+
+    public function testEmptyMethodOverrideParameter()
+    {
+        $request = new Request();
+        $request->setMethod('POST');
+        $request->request->set('_method', '');
+        Request::enableHttpMethodParameterOverride();
+
+        $this->expectException(SuspiciousOperationException::class);
+        $this->expectExceptionMessage('Invalid HTTP method override.');
+
+        try {
+            $request->getMethod();
+        } finally {
+            $this->disableHttpMethodParameterOverride();
+        }
+    }
+
     #[DataProvider('getClientIpsProvider')]
     public function testGetClientIp($expected, $remoteAddr, $httpForwardedFor, $trustedProxies)
     {

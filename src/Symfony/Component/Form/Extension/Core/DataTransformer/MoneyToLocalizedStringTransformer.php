@@ -52,11 +52,18 @@ class MoneyToLocalizedStringTransformer extends NumberToLocalizedStringTransform
     {
         $value = parent::reverseTransform($value);
         if (null !== $value) {
+            $amount = $value;
             $value *= $this->divisor;
 
             if (1 !== $this->divisor && abs($value) < 1e15) {
                 // keep 15 significant digits to avoid rounding errors, similar to bcmul()
                 $value = (float) \sprintf('%.15H', $value);
+            } elseif ('integer' === $this->input && 1 !== $this->divisor && \is_float($value)) {
+                // Before PHP 8.4, round() leaves values of this magnitude unchanged.
+                $rounded = $value > 0 ? ceil($value) : floor($value);
+                if ($rounded / $this->divisor === $amount) {
+                    $value = $rounded;
+                }
             }
 
             if ('integer' !== $this->input) {

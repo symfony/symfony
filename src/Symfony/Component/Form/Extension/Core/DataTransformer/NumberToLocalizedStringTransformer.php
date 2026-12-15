@@ -74,14 +74,14 @@ class NumberToLocalizedStringTransformer implements DataTransformerInterface
             return null;
         }
 
-        if (\in_array($value, ['NaN', 'NAN', 'nan'], true)) {
-            throw new TransformationFailedException('"NaN" is not a valid number.');
-        }
-
         $position = 0;
         $formatter = $this->getSharedNumberFormatter();
         $groupSep = $formatter->getSymbol(\NumberFormatter::GROUPING_SEPARATOR_SYMBOL);
         $decSep = $formatter->getSymbol(\NumberFormatter::DECIMAL_SEPARATOR_SYMBOL);
+
+        if (false !== mb_stripos($value, $formatter->getSymbol(\NumberFormatter::NAN_SYMBOL))) {
+            throw new TransformationFailedException('"NaN" is not a valid number.');
+        }
 
         if ('.' !== $decSep && (!$this->grouping || '.' !== $groupSep)) {
             $value = str_replace('.', $decSep, $value);

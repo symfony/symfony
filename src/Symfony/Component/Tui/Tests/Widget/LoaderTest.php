@@ -12,6 +12,7 @@
 namespace Symfony\Component\Tui\Tests\Widget;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Tui\Ansi\AnsiUtils;
 use Symfony\Component\Tui\Exception\InvalidArgumentException;
 use Symfony\Component\Tui\Render\RenderContext;
 use Symfony\Component\Tui\Style\Style;
@@ -258,6 +259,20 @@ class LoaderTest extends TestCase
         $loader = new LoaderWidget(message: "evil\x1b[31mred");
 
         $this->assertSame('evil[31mred', $loader->getMessage());
+    }
+
+    public function testAMessageWithLineBreaksStaysOnOneRow()
+    {
+        $loader = new LoaderWidget("one\r\ntwo");
+        $loader->start();
+        $lines = array_map(AnsiUtils::stripAnsiCodes(...), $loader->render(new RenderContext(20, 24)));
+
+        $this->assertSame(['', '⠋ one two           '], $lines);
+
+        $loader->setMessage("three\n\nfour");
+        $lines = array_map(AnsiUtils::stripAnsiCodes(...), $loader->render(new RenderContext(20, 24)));
+
+        $this->assertSame(['', '⠋ three four        '], $lines);
     }
 
     private function getScheduledTickId(LoaderWidget $loader): ?string

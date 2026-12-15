@@ -137,65 +137,6 @@ class IntegerToLocalizedStringTransformerTest extends TestCase
         $this->assertEquals(12345, $transformer->reverseTransform('12345'));
     }
 
-    public static function reverseTransformWithRoundingProvider()
-    {
-        return [
-            // towards positive infinity (1.6 -> 2, -1.6 -> -1)
-            ['1234,5', 1235, \NumberFormatter::ROUND_CEILING],
-            ['1234,4', 1235, \NumberFormatter::ROUND_CEILING],
-            ['-1234,5', -1234, \NumberFormatter::ROUND_CEILING],
-            ['-1234,4', -1234, \NumberFormatter::ROUND_CEILING],
-            // towards negative infinity (1.6 -> 1, -1.6 -> -2)
-            ['1234,5', 1234, \NumberFormatter::ROUND_FLOOR],
-            ['1234,4', 1234, \NumberFormatter::ROUND_FLOOR],
-            ['-1234,5', -1235, \NumberFormatter::ROUND_FLOOR],
-            ['-1234,4', -1235, \NumberFormatter::ROUND_FLOOR],
-            // away from zero (1.6 -> 2, -1.6 -> 2)
-            ['1234,5', 1235, \NumberFormatter::ROUND_UP],
-            ['1234,4', 1235, \NumberFormatter::ROUND_UP],
-            ['-1234,5', -1235, \NumberFormatter::ROUND_UP],
-            ['-1234,4', -1235, \NumberFormatter::ROUND_UP],
-            // towards zero (1.6 -> 1, -1.6 -> -1)
-            ['1234,5', 1234, \NumberFormatter::ROUND_DOWN],
-            ['1234,4', 1234, \NumberFormatter::ROUND_DOWN],
-            ['-1234,5', -1234, \NumberFormatter::ROUND_DOWN],
-            ['-1234,4', -1234, \NumberFormatter::ROUND_DOWN],
-            // round halves (.5) to the next even number
-            ['1234,6', 1235, \NumberFormatter::ROUND_HALFEVEN],
-            ['1234,5', 1234, \NumberFormatter::ROUND_HALFEVEN],
-            ['1234,4', 1234, \NumberFormatter::ROUND_HALFEVEN],
-            ['1233,5', 1234, \NumberFormatter::ROUND_HALFEVEN],
-            ['1232,5', 1232, \NumberFormatter::ROUND_HALFEVEN],
-            ['-1234,6', -1235, \NumberFormatter::ROUND_HALFEVEN],
-            ['-1234,5', -1234, \NumberFormatter::ROUND_HALFEVEN],
-            ['-1234,4', -1234, \NumberFormatter::ROUND_HALFEVEN],
-            ['-1233,5', -1234, \NumberFormatter::ROUND_HALFEVEN],
-            ['-1232,5', -1232, \NumberFormatter::ROUND_HALFEVEN],
-            // round halves (.5) away from zero
-            ['1234,6', 1235, \NumberFormatter::ROUND_HALFUP],
-            ['1234,5', 1235, \NumberFormatter::ROUND_HALFUP],
-            ['1234,4', 1234, \NumberFormatter::ROUND_HALFUP],
-            ['-1234,6', -1235, \NumberFormatter::ROUND_HALFUP],
-            ['-1234,5', -1235, \NumberFormatter::ROUND_HALFUP],
-            ['-1234,4', -1234, \NumberFormatter::ROUND_HALFUP],
-            // round halves (.5) towards zero
-            ['1234,6', 1235, \NumberFormatter::ROUND_HALFDOWN],
-            ['1234,5', 1234, \NumberFormatter::ROUND_HALFDOWN],
-            ['1234,4', 1234, \NumberFormatter::ROUND_HALFDOWN],
-            ['-1234,6', -1235, \NumberFormatter::ROUND_HALFDOWN],
-            ['-1234,5', -1234, \NumberFormatter::ROUND_HALFDOWN],
-            ['-1234,4', -1234, \NumberFormatter::ROUND_HALFDOWN],
-        ];
-    }
-
-    #[DataProvider('reverseTransformWithRoundingProvider')]
-    public function testReverseTransformWithRounding($input, $output, $roundingMode)
-    {
-        $transformer = new IntegerToLocalizedStringTransformer(null, $roundingMode);
-
-        $this->assertEquals($output, $transformer->reverseTransform($input));
-    }
-
     public function testReverseTransformExpectsString()
     {
         $this->expectException(TransformationFailedException::class);
@@ -216,7 +157,7 @@ class IntegerToLocalizedStringTransformerTest extends TestCase
     public function testReverseTransformExpectsInteger($number, $locale)
     {
         $this->expectException(TransformationFailedException::class);
-        IntlTestHelper::requireFullIntl($this);
+        IntlTestHelper::requireFullIntl($this, false);
 
         \Locale::setDefault($locale);
 
@@ -230,6 +171,11 @@ class IntegerToLocalizedStringTransformerTest extends TestCase
         return [
             ['12345.912', 'en'],
             ['1.234,5', 'de_DE'],
+            ['1,5', 'en'],
+            ['1.5', 'de_DE'],
+            ['1.5', 'fr'],
+            ['15e-1', 'en'],
+            ['15E-1', 'en'],
         ];
     }
 

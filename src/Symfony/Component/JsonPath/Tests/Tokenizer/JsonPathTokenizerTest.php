@@ -568,4 +568,43 @@ class JsonPathTokenizerTest extends TestCase
 
         $this->expectNotToPerformAssertions();
     }
+
+    #[DataProvider('provideInvalidEscapeSequences')]
+    public function testInvalidEscapeSequenceThrows(string $path, string $expectedMessage)
+    {
+        $this->expectException(InvalidJsonPathException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        JsonPathTokenizer::tokenize(new JsonPath($path));
+    }
+
+    public static function provideInvalidEscapeSequences(): iterable
+    {
+        yield 'truncated low surrogate' => ['$["\uD83D\u"]', 'Invalid Unicode surrogate pair.'];
+        yield 'short low surrogate' => ['$["\uD83D\u12"]', 'Invalid Unicode surrogate pair.'];
+        yield 'non-hex low surrogate' => ['$["\uD83D\uZZZZ"]', 'Invalid Unicode surrogate pair.'];
+        yield 'lone low surrogate after escaped backslash' => ['$["\\\\uD83D\uDC00"]', 'Invalid Unicode surrogate pair.'];
+        yield 'truncated unicode escape' => ['$["\u12"]', 'Invalid unicode escape sequence.'];
+        yield 'non-hex unicode escape' => ['$["\uZZZZ"]', 'Invalid unicode escape sequence.'];
+        yield 'invalid escape after escaped backslash' => ['$["\\\\\\q"]', 'Invalid escape sequence "\q" in double-quoted string.'];
+        yield 'escaped single quote in double quotes' => ['$["\\\'"]', 'Invalid escape sequence "\\\'" in double-quoted string.'];
+        yield 'escaped double quote in single quotes' => ["\$['\\\"']", 'Invalid escape sequence "\"" in single-quoted string.'];
+    }
+
+    public function testValidSurrogatePairAfterEscapedBackslash()
+    {
+        $tokens = JsonPathTokenizer::tokenize(new JsonPath('$["\\\\\uD83D\uDE00"]'));
+
+        $this->assertCount(1, $tokens);
+        $this->assertSame('"\\\\\uD83D\uDE00"', $tokens[0]->value);
+    }
+
+    public function testTokenizeLongRunOfEscapedBackslashes()
+    {
+        $start = hrtime(true);
+        $tokens = JsonPathTokenizer::tokenize(new JsonPath('$["'.str_repeat('\\\\', 15000).'"]'));
+
+        $this->assertLessThan(1, (hrtime(true) - $start) / 1e9);
+        $this->assertSame(['"'.str_repeat('\\\\', 15000).'"'], array_map(static fn ($token) => $token->value, $tokens));
+    }
 }

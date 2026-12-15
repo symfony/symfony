@@ -105,7 +105,7 @@ class ReflectionClassResource implements SelfCheckingResourceInterface
             $this->classReflector ??= new \ReflectionClass($this->className);
         } catch (\ReflectionException) {
             // the class does not exist anymore
-            return false;
+            return '';
         }
         $hash = hash_init('xxh128');
 

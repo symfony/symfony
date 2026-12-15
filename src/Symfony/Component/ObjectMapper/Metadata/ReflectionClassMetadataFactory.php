@@ -56,6 +56,7 @@ final class ReflectionClassMetadataFactory implements ClassMetadataFactoryInterf
                 'default' => $parameter->isDefaultValueAvailable() ? $parameter->getDefaultValue() : null,
                 'readOnly' => $targetRefl->hasProperty($name) && $targetRefl->getProperty($name)->isReadOnly(),
                 'variadic' => $parameter->isVariadic(),
+                'promoted' => $parameter->isPromoted(),
             ];
         }
 

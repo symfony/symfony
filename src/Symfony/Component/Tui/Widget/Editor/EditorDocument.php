@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\Tui\Widget\Editor;
 
+use Symfony\Component\Tui\Ansi\AnsiUtils;
+use Symfony\Component\Tui\Ansi\TextWrapper;
 use Symfony\Component\Tui\Widget\Util\KillRing;
 use Symfony\Component\Tui\Widget\Util\Line;
 use Symfony\Component\Tui\Widget\Util\StringUtils;
@@ -312,16 +314,6 @@ final class EditorDocument
 
     // --- Cursor Navigation ---
 
-    public function isOnFirstLine(): bool
-    {
-        return 0 === $this->cursorLine;
-    }
-
-    public function isOnLastLine(): bool
-    {
-        return $this->cursorLine >= \count($this->lines) - 1;
-    }
-
     public function moveToLineStart(): bool
     {
         if (0 !== $this->cursorCol) {
@@ -344,28 +336,71 @@ final class EditorDocument
         return false;
     }
 
-    public function moveCursorUp(): bool
+    public function moveCursorUp(int $columns = \PHP_INT_MAX): bool
     {
-        if ($this->cursorLine > 0) {
-            --$this->cursorLine;
-            $this->cursorCol = $this->columnOnCurrentLine($this->cursorCol);
-
-            return true;
-        }
-
-        return false;
+        return $this->moveCursorByRows(-1, $columns);
     }
 
-    public function moveCursorDown(): bool
+    public function moveCursorDown(int $columns = \PHP_INT_MAX): bool
     {
-        if ($this->cursorLine < \count($this->lines) - 1) {
-            ++$this->cursorLine;
-            $this->cursorCol = $this->columnOnCurrentLine($this->cursorCol);
+        return $this->moveCursorByRows(1, $columns);
+    }
 
-            return true;
+    /**
+     * Move the cursor over the rows that the lines take once wrapped, and keep its column on screen.
+     *
+     * @param int $rows    Number of rows, negative to move up
+     * @param int $columns Width the lines are wrapped to
+     */
+    public function moveCursorByRows(int $rows, int $columns): bool
+    {
+        $line = $this->cursorLine;
+        $chunks = TextWrapper::wrapLineIntoChunks($this->lines[$line], $columns);
+        $row = 0;
+        while (isset($chunks[$row + 1]) && $this->cursorCol >= $chunks[$row]['end_index']) {
+            ++$row;
+        }
+        $column = AnsiUtils::visibleWidth(substr($chunks[$row]['text'], 0, $this->cursorCol - $chunks[$row]['start_index']));
+
+        $startRow = $row;
+        $row += $rows;
+        while ($row < 0 && $line > 0) {
+            $chunks = TextWrapper::wrapLineIntoChunks($this->lines[--$line], $columns);
+            $row += \count($chunks);
+        }
+        while ($row >= \count($chunks) && $line < \count($this->lines) - 1) {
+            $row -= \count($chunks);
+            $chunks = TextWrapper::wrapLineIntoChunks($this->lines[++$line], $columns);
+        }
+        $row = max(0, min($row, \count($chunks) - 1));
+
+        if ($line === $this->cursorLine && $row === $startRow) {
+            return false;
         }
 
-        return false;
+        ['text' => $text, 'start_index' => $start] = $chunks[$row];
+        $col = $start;
+        $graphemes = grapheme_str_split($text) ?: [];
+        if (isset($chunks[$row + 1])) {
+            // The end of a row that wraps is the start of the next one
+            array_pop($graphemes);
+        }
+        foreach ($graphemes as $grapheme) {
+            if (0 > $column -= AnsiUtils::visibleWidth($grapheme)) {
+                break;
+            }
+            $col += \strlen($grapheme);
+        }
+
+        if (null !== $range = $this->pasteMarkerRange($this->lines[$line], $col)) {
+            // Going down, a marker that starts on a row above is already passed
+            $col = $range[$rows > 0 && $range[0] < $start ? 1 : 0];
+        }
+
+        $this->cursorLine = $line;
+        $this->cursorCol = $col;
+
+        return true;
     }
 
     public function moveCursorLeft(): bool

@@ -30,7 +30,7 @@ class CountryType extends AbstractType
                     throw new LogicException(\sprintf('The "symfony/intl" component is required to use "%s". Try running "composer require symfony/intl".', static::class));
                 }
 
-                $choiceTranslationLocale = $options['choice_translation_locale'];
+                $choiceTranslationLocale = $options['choice_translation_locale'] ?? \Locale::getDefault();
                 $alpha3 = $options['alpha3'];
 
                 return ChoiceList::loader($this, new IntlCallbackChoiceLoader(static fn () => array_flip($alpha3 ? Countries::getAlpha3Names($choiceTranslationLocale) : Countries::getNames($choiceTranslationLocale))), [$choiceTranslationLocale, $alpha3]);

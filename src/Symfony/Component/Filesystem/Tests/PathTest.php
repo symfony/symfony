@@ -649,6 +649,7 @@ class PathTest extends TestCase
         yield ['phar:///webmozart/symfony/css/style.css', 'phar:///webmozart/symfony', 'css/style.css'];
         yield ['phar:///webmozart/css/style.css', 'phar:///webmozart/symfony', '../css/style.css'];
         yield ['phar:///css/style.css', 'phar:///webmozart/symfony', '../../css/style.css'];
+        yield ['PHAR:///webmozart/css/style.css', 'phar:///webmozart/symfony', '../css/style.css'];
 
         // already relative + already in root basepath
         yield ['../style.css', '/', 'style.css'];
@@ -680,6 +681,8 @@ class PathTest extends TestCase
             yield ['C:/webmozart/symfony/css/style.css', 'C:/webmozart/symfony', 'css/style.css'];
             yield ['C:/webmozart/css/style.css', 'C:/webmozart/symfony', '../css/style.css'];
             yield ['C:/css/style.css', 'C:/webmozart/symfony', '../../css/style.css'];
+            yield ['c:/webmozart/css/style.css', 'C:/webmozart/symfony', '../css/style.css'];
+            yield ['C:\\webmozart\\css\\style.css', 'c:\\webmozart\\symfony', '../css/style.css'];
 
             yield ['C:\\webmozart\\symfony\\css\\style.css', 'C:\\webmozart\\symfony', 'css/style.css'];
             yield ['C:\\webmozart\\css\\style.css', 'C:\\webmozart\\symfony', '../css/style.css'];

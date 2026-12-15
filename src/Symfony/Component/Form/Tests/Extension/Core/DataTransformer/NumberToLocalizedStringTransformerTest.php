@@ -561,7 +561,23 @@ class NumberToLocalizedStringTransformerTest extends TestCase
             ['nan'],
             ['NaN'],
             ['NAN'],
+            ['nAn'],
+            ['-NaN'],
+            ['-nan'],
+            ['NaN '],
         ];
+    }
+
+    public function testReverseTransformDisallowsLocalizedNaN()
+    {
+        IntlTestHelper::requireFullIntl($this, false);
+
+        \Locale::setDefault('fi');
+
+        $this->expectException(TransformationFailedException::class);
+        $transformer = new NumberToLocalizedStringTransformer();
+
+        $transformer->reverseTransform('epäluku');
     }
 
     public function testReverseTransformDisallowsInfinity()

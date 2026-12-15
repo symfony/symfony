@@ -24,6 +24,7 @@ use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\FormRegistry;
 use Symfony\Component\Form\FormView;
 use Symfony\Component\Form\ResolvedFormTypeFactory;
+use Symfony\Component\Validator\ConstraintViolation;
 
 class FormDataCollectorTest extends TestCase
 {
@@ -557,6 +558,31 @@ class FormDataCollectorTest extends TestCase
             ],
             $this->dataCollector->getData()
         );
+    }
+
+    public function testResetReleasesTheCollectedForms()
+    {
+        $form = $this->factory->createNamedBuilder('form', FormType::class)
+            ->add('name', TextType::class)
+            ->getForm();
+        $form->submit(['name' => 'value']);
+        // The validator gives the form errors a violation whose root is the form
+        $violation = new ConstraintViolation('invalid', 'invalid', [], $form, 'children[name].data', 'value');
+        $form->get('name')->addError(new FormError('invalid', 'invalid', [], null, $violation));
+        $view = $form->createView();
+
+        $this->dataCollector->collectConfiguration($form);
+        $this->dataCollector->collectSubmittedData($form);
+        $this->dataCollector->collectViewVariables($view);
+        $this->dataCollector->buildFinalFormTree($form, $view);
+
+        $formReference = \WeakReference::create($form);
+        unset($form, $view, $violation);
+
+        $this->dataCollector->reset();
+        gc_collect_cycles();
+
+        $this->assertNull($formReference->get());
     }
 
     public function testCollectMissingDataFromChildFormAddedOnFormEvents()

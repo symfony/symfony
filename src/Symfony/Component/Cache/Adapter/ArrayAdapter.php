@@ -409,6 +409,7 @@ class ArrayAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
 
                 if (!$this->maxItems) {
                     $this->values[$key] = null;
+                    unset($this->tags[$key], $this->expiries[$key], $this->explicitExpiries[$key]);
                 }
 
                 return null;

@@ -51,6 +51,10 @@ class IntegerToLocalizedStringTransformer extends NumberToLocalizedStringTransfo
      */
     protected function castParsedValue(int|float $value): int|float
     {
+        if (\is_float($value)) {
+            throw new TransformationFailedException(\sprintf('The value "%s" is not a valid integer.', $value));
+        }
+
         return $value;
     }
 }

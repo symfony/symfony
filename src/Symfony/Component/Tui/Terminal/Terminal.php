@@ -29,6 +29,8 @@ final class Terminal implements TerminalInterface
 
     // How long an incomplete escape sequence waits for the rest of its bytes, in seconds
     private const float PENDING_INPUT_TIMEOUT = 0.05;
+    // How long the start of a sequence that is no key waits for its end after that, before it is dropped, in seconds
+    private const float SPLIT_SEQUENCE_TIMEOUT = 1.0;
     // How long a lone ESC waits for the rest of an escape sequence, locally and over SSH, in seconds
     private const float ESCAPE_TIMEOUT = 0.01;
     private const float SSH_ESCAPE_TIMEOUT = 0.1;
@@ -427,6 +429,14 @@ final class Terminal implements TerminalInterface
             $this->pendingInputTimerId = EventLoop::delay($timeout, function (): void {
                 $this->pendingInputTimerId = null;
                 $this->stdinBuffer?->flushPending();
+
+                // An InputEvent listener may call stop()
+                if ($this->started && '' !== $this->stdinBuffer?->getBuffer()) {
+                    $this->pendingInputTimerId = EventLoop::delay(self::SPLIT_SEQUENCE_TIMEOUT, function (): void {
+                        $this->pendingInputTimerId = null;
+                        $this->stdinBuffer?->dropPending();
+                    });
+                }
             });
         }
     }

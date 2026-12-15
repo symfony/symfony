@@ -669,6 +669,32 @@ class Filesystem
     }
 
     /**
+     * Creates a temporary directory with support for custom stream wrappers.
+     *
+     * The directory is created private, as PHP's tempnam() does for files.
+     *
+     * @param string $dir    The directory in which the temporary directory is created
+     * @param string $prefix The prefix of the generated temporary directory name
+     *
+     * @return string The path of the new temporary directory
+     *
+     * @throws IOException When the directory cannot be created
+     */
+    public function tempDir(string $dir, string $prefix): string
+    {
+        for ($i = 0; $i < 10; ++$i) {
+            $tmpDir = $dir.'/'.$prefix.bin2hex(random_bytes(4));
+
+            // mkdir() fails when the path already exists, so existence is checked and the directory created in one step, avoiding a TOCTOU vulnerability
+            if (self::box('mkdir', $tmpDir, 0o700)) {
+                return $tmpDir;
+            }
+        }
+
+        throw new IOException('A temporary directory could not be created: '.self::$lastError);
+    }
+
+    /**
      * Atomically dumps content into a file.
      *
      * @param string|resource $content The data to write into the file

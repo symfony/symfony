@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `Filesystem::tempDir()` to create a unique temporary directory
+
 8.2
 ---
 

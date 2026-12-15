@@ -825,6 +825,82 @@ class SerializerTest extends TestCase
         ]);
     }
 
+    public function testNestedUnionTypesDeserializable()
+    {
+        $extractor = new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, $extractor)], ['json' => new JsonEncoder()]);
+
+        $expected = null;
+        for ($i = 0; $i < 5; ++$i) {
+            $child = $expected;
+            $expected = new DummyNestedUnionB();
+            $expected->child = $child;
+            $expected->v = 'x';
+        }
+        $child = $expected;
+        $expected = new DummyNestedUnionA();
+        $expected->child = $child;
+
+        $actual = $serializer->deserialize('{"child":'.str_repeat('{"child":', 5).'null'.str_repeat(',"v":"x"}', 5).'}', DummyNestedUnionA::class, 'json');
+
+        $this->assertEquals($expected, $actual);
+    }
+
+    /**
+     * @dataProvider provideDeeplyNestedUnionTypes
+     */
+    public function testDeeplyNestedUnionTypesAreNotDenormalizedForEachTypeOfEachLevel(string $json, array $context, string $expectedException, string $expectedMessage)
+    {
+        $extractor = new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $serializer = new Serializer([new ObjectNormalizer(new ClassMetadataFactory(new AnnotationLoader()), null, null, $extractor)], ['json' => new JsonEncoder()]);
+
+        DummyNestedUnionA::$instances = 0;
+
+        try {
+            $serializer->deserialize($json, DummyNestedUnionA::class, 'json', $context);
+            $this->fail('An exception should be thrown.');
+        } catch (NotNormalizableValueException|ExtraAttributesException $e) {
+            $this->assertInstanceOf($expectedException, $e);
+            $this->assertSame($expectedMessage, $e->getMessage());
+        }
+
+        $this->assertLessThan(1000, DummyNestedUnionA::$instances);
+    }
+
+    public static function provideDeeplyNestedUnionTypes(): iterable
+    {
+        $nest = static function (string $end): string {
+            return str_repeat('{"child":', 14).'null'.str_repeat($end, 14);
+        };
+        $unionMessage = sprintf('The type of the "child" attribute for class "%s" must be one of "%1$s", "%s" ("array" given).', DummyNestedUnionA::class, DummyNestedUnionB::class);
+        $extraMessage = 'Extra attributes are not allowed ("extra" is unknown).';
+
+        yield 'no type accepts the values' => [$nest(',"v":[]}'), [], NotNormalizableValueException::class, $unionMessage];
+        yield 'extra attribute' => [$nest(',"extra":1}'), [AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false], ExtraAttributesException::class, $extraMessage];
+        yield 'extra attribute when collecting errors' => [$nest(',"extra":1}'), [AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false, DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true], ExtraAttributesException::class, $extraMessage];
+        yield 'the second type accepts the values' => ['{"child":'.$nest(',"v":"x"}').'}', [], NotNormalizableValueException::class, $unionMessage];
+    }
+
+    /**
+     * @requires PHP 8
+     */
+    public function testUnionTypeWithManyTypesDeserializable()
+    {
+        $types = [];
+        for ($i = 0; $i < 20; ++$i) {
+            $types[] = $type = 'DummyTypeForLargeUnion'.$i;
+            eval(sprintf('namespace %s; class %s { public function __construct(public DummyATypeForUnion $a, public int $p%d) {} }', __NAMESPACE__, $type, $i));
+        }
+        eval(sprintf('namespace %s; class DummyLargeUnion { public %s $v; }', __NAMESPACE__, implode('|', $types)));
+
+        $extractor = new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, $extractor)], ['json' => new JsonEncoder()]);
+
+        $actual = $serializer->deserialize('{"v":{"a":{"a":1},"p19":1}}', __NAMESPACE__.'\DummyLargeUnion', 'json');
+
+        $this->assertInstanceOf(__NAMESPACE__.'\DummyTypeForLargeUnion19', $actual->v);
+    }
+
     /**
      * @requires PHP 8.2
      */
@@ -1801,6 +1877,36 @@ class DummyUnionWithAAndCAndB
     public function __construct($v)
     {
         $this->v = $v;
+    }
+}
+
+class DummyNestedUnionA
+{
+    public static $instances = 0;
+
+    /** @var DummyNestedUnionA|DummyNestedUnionB|null */
+    public $child;
+
+    /** @var int */
+    public $v = 0;
+
+    public function __construct()
+    {
+        ++self::$instances;
+    }
+}
+
+class DummyNestedUnionB
+{
+    /** @var DummyNestedUnionA|DummyNestedUnionB|null */
+    public $child;
+
+    /** @var string */
+    public $v = '';
+
+    public function __construct()
+    {
+        ++DummyNestedUnionA::$instances;
     }
 }
 

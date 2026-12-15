@@ -620,6 +620,22 @@ class FormTest extends TestCase
         $this->assertEquals(['bar' => 'foo'], $form->getValues(), '->setValues() sets the values of fields');
     }
 
+    public function testZeroAsFieldName()
+    {
+        $form = $this->createForm('<form><input type="text" name="0[a]" value="foo" /><input type="text" name="1" value="bar" /><input type="submit" /></form>');
+        $this->assertSame(['0[a]' => 'foo', 1 => 'bar'], $form->getValues());
+        $this->assertSame([0 => ['a' => 'foo'], 1 => 'bar'], $form->getPhpValues());
+
+        $form->setValues([0 => ['a' => 'baz']]);
+        $this->assertSame('baz', $form['0[a]']->getValue());
+
+        $form = $this->createForm('<form><input type="text" name="0" value="foo" /><input type="submit" /></form>');
+        $this->assertSame([0 => 'foo'], $form->getValues());
+
+        $form = $this->createForm('<form><input type="text" name="foo" value="foo" /><input type="submit" name="0" value="bar" /></form>');
+        $this->assertSame([0 => 'bar', 'foo' => 'foo'], $form->getValues());
+    }
+
     public function testMultiselectSetValues()
     {
         $form = $this->createForm('<form><select multiple="multiple" name="multi"><option value="foo">foo</option><option value="bar">bar</option></select><input type="submit" /></form>');
@@ -637,6 +653,9 @@ class FormTest extends TestCase
 
         $form = $this->createForm('<form><input type="text" name="fo.o[ba.r][]" value="foo" /><input type="text" name="fo.o[ba.r][ba.z]" value="bar" /><input type="submit" /></form>');
         $this->assertEquals(['fo.o' => ['ba.r' => ['foo', 'ba.z' => 'bar']]], $form->getPhpValues(), '->getPhpValues() preserves periods and spaces in names recursively');
+
+        $form = $this->createForm('<form><input type="text" name=" foo" value="foo" /><input type="text" name="  ba.r[ba z]" value="bar" /><input type="text" name="[baz]" value="baz" /><input type="text" name=" [qux]" value="qux" /><input type="submit" /></form>');
+        $this->assertSame([' foo' => 'foo', '  ba.r' => ['ba z' => 'bar'], '[baz]' => 'baz', ' [qux]' => 'qux'], $form->getPhpValues(), '->getPhpValues() preserves leading spaces and brackets in names');
 
         $form = $this->createForm('<form><input type="text" name="foo[bar]" value="foo" /><input type="text" name="bar" value="bar" /><select multiple="multiple" name="baz[]"></select><input type="submit" /></form>');
         $this->assertEquals(['foo' => ['bar' => 'foo'], 'bar' => 'bar'], $form->getPhpValues(), "->getPhpValues() doesn't return empty values");
@@ -680,6 +699,9 @@ class FormTest extends TestCase
 
         $form = $this->createForm('<form method="post"><input type="file" name="f.o o[bar][ba.z]" /><input type="file" name="f.o o[bar][]" /><input type="text" name="bar" value="bar" /><input type="submit" /></form>');
         $this->assertEquals(['f.o o' => ['bar' => ['ba.z' => ['name' => '', 'type' => '', 'tmp_name' => '', 'error' => 4, 'size' => 0], ['name' => '', 'type' => '', 'tmp_name' => '', 'error' => 4, 'size' => 0]]]], $form->getPhpFiles(), '->getPhpFiles() preserves periods and spaces in names recursively');
+
+        $form = $this->createForm('<form method="post"><input type="file" name=" foo[bar]" /><input type="file" name="[baz]" /><input type="submit" /></form>');
+        $this->assertSame([' foo' => ['bar' => ['name' => '', 'type' => '', 'tmp_name' => '', 'error' => 4, 'size' => 0]], '[baz]' => ['name' => '', 'type' => '', 'tmp_name' => '', 'error' => 4, 'size' => 0]], $form->getPhpFiles(), '->getPhpFiles() preserves leading spaces and brackets in names');
 
         $form = $this->createForm('<form method="post"><input type="file" name="foo[bar]" /><input type="text" name="bar" value="bar" /><input type="submit" /></form>');
         $files = $form->getPhpFiles();

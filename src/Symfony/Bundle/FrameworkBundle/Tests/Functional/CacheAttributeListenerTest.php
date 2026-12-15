@@ -11,6 +11,7 @@
 
 namespace Symfony\Bundle\FrameworkBundle\Tests\Functional;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\Cache;
@@ -21,30 +22,38 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 class CacheAttributeListenerTest extends AbstractWebTestCase
 {
-    public function testAnonymousUserWithEtag()
+    #[TestWith(['/'])]
+    #[TestWith(['/cache-first'])]
+    public function testAnonymousUserWithEtag(string $uri)
     {
         $client = self::createClient(['test_case' => 'CacheAttributeListener']);
 
-        $client->request('GET', '/', [], [], ['HTTP_IF_NONE_MATCH' => \sprintf('"%s"', hash('sha256', '12345'))]);
+        $client->request('GET', $uri, [], [], ['HTTP_IF_NONE_MATCH' => \sprintf('"%s"', hash('sha256', '12345'))]);
 
         self::assertTrue($client->getResponse()->isRedirect('http://localhost/login'));
+        self::assertFalse($client->getResponse()->headers->has('ETag'));
     }
 
-    public function testAnonymousUserWithoutEtag()
+    #[TestWith(['/'])]
+    #[TestWith(['/cache-first'])]
+    public function testAnonymousUserWithoutEtag(string $uri)
     {
         $client = self::createClient(['test_case' => 'CacheAttributeListener']);
 
-        $client->request('GET', '/');
+        $client->request('GET', $uri);
 
         self::assertTrue($client->getResponse()->isRedirect('http://localhost/login'));
+        self::assertFalse($client->getResponse()->headers->has('ETag'));
     }
 
-    public function testLoggedInUserWithEtag()
+    #[TestWith(['/'])]
+    #[TestWith(['/cache-first'])]
+    public function testLoggedInUserWithEtag(string $uri)
     {
         $client = self::createClient(['test_case' => 'CacheAttributeListener']);
 
         $client->loginUser(new InMemoryUser('the-username', 'the-password', ['ROLE_USER']));
-        $client->request('GET', '/', [], [], ['HTTP_IF_NONE_MATCH' => \sprintf('"%s"', hash('sha256', '12345'))]);
+        $client->request('GET', $uri, [], [], ['HTTP_IF_NONE_MATCH' => \sprintf('"%s"', hash('sha256', '12345'))]);
 
         $response = $client->getResponse();
 
@@ -52,12 +61,14 @@ class CacheAttributeListenerTest extends AbstractWebTestCase
         self::assertSame('', $response->getContent());
     }
 
-    public function testLoggedInUserWithoutEtag()
+    #[TestWith(['/'])]
+    #[TestWith(['/cache-first'])]
+    public function testLoggedInUserWithoutEtag(string $uri)
     {
         $client = self::createClient(['test_case' => 'CacheAttributeListener']);
 
         $client->loginUser(new InMemoryUser('the-username', 'the-password', ['ROLE_USER']));
-        $client->request('GET', '/');
+        $client->request('GET', $uri);
 
         $response = $client->getResponse();
 
@@ -91,6 +102,16 @@ class WithAttributesController
 {
     #[IsGranted('ROLE_USER')]
     #[Cache(etag: 'post.getEtag()')]
+    public function __invoke(Post $post): Response
+    {
+        return new Response('Hi there!');
+    }
+}
+
+class WithCacheAttributeFirstController
+{
+    #[Cache(etag: 'post.getEtag()')]
+    #[IsGranted('ROLE_USER')]
     public function __invoke(Post $post): Response
     {
         return new Response('Hi there!');

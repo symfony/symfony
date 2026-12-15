@@ -48,6 +48,8 @@ use Symfony\Component\Serializer\Encoder\XmlEncoder;
 use Symfony\Component\Serializer\Exception\ExtraAttributesException;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
 use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
+use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
+use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 use Symfony\Component\Serializer\Normalizer\ArrayDenormalizer;
 use Symfony\Component\Serializer\Normalizer\BackedEnumNormalizer;
@@ -500,6 +502,34 @@ class RequestPayloadValueResolverTest extends TestCase
         }
     }
 
+    public function testRequestPayloadWithManyInvalidItemsReportsTheFirstErrors()
+    {
+        $content = '{"users":['.implode(',', array_fill(0, 1000, '{}')).']}';
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(null, null, null, new ReflectionExtractor())], ['json' => new JsonEncoder()]);
+        $resolver = new RequestPayloadValueResolver($serializer, (new ValidatorBuilder())->getValidator());
+
+        $argument = new ArgumentMetadata('invalid', UserList::class, false, false, null, false, [
+            MapRequestPayload::class => new MapRequestPayload(),
+        ]);
+        $request = Request::create('/', 'POST', server: ['CONTENT_TYPE' => 'application/json'], content: $content);
+
+        $kernel = $this->createStub(HttpKernelInterface::class);
+        $arguments = $resolver->resolve($request, $argument);
+        $event = new ControllerArgumentsEvent($kernel, static function () {}, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+
+        try {
+            $resolver->onKernelControllerArguments($event);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', HttpException::class));
+        } catch (HttpException $e) {
+            $validationFailedException = $e->getPrevious();
+            $this->assertSame(422, $e->getStatusCode());
+            $this->assertInstanceOf(ValidationFailedException::class, $validationFailedException);
+            $this->assertCount(50, $validationFailedException->getViolations());
+            $this->assertSame('users[0].email', $validationFailedException->getViolations()[0]->getPropertyPath());
+            $this->assertSame('users[24].password', $validationFailedException->getViolations()[49]->getPropertyPath());
+        }
+    }
+
     public function testUnsupportedMedia()
     {
         $serializer = new Serializer();
@@ -601,6 +631,31 @@ class RequestPayloadValueResolverTest extends TestCase
             $this->assertSame('foo', $violations[0]->getPropertyPath());
             $this->assertSame('This attribute was not expected.', $violations[1]->getMessage());
             $this->assertSame('bar', $violations[1]->getPropertyPath());
+        }
+    }
+
+    #[RequiresMethod(PartialDenormalizationException::class, 'getExtraAttributesError')]
+    public function testManyExtraAttributesReportTheFirstOnes()
+    {
+        $content = '{"price":50,'.implode(',', array_map(static fn ($i) => \sprintf('"k%d":0', $i), range(1, 1000))).'}';
+        $serializer = new Serializer([new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()))], ['json' => new JsonEncoder()]);
+        $resolver = new RequestPayloadValueResolver($serializer, (new ValidatorBuilder())->getValidator());
+
+        $argument = new ArgumentMetadata('invalid', RequestPayload::class, false, false, null, false, [
+            MapRequestPayload::class => new MapRequestPayload(serializationContext: ['allow_extra_attributes' => false, 'collect_extra_attributes_errors' => true]),
+        ]);
+        $request = Request::create('/', 'POST', server: ['CONTENT_TYPE' => 'application/json'], content: $content);
+        $arguments = $resolver->resolve($request, $argument);
+        $event = new ControllerArgumentsEvent($this->createStub(HttpKernelInterface::class), static function () {}, $arguments, $request, HttpKernelInterface::MAIN_REQUEST);
+
+        try {
+            $resolver->onKernelControllerArguments($event);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', HttpException::class));
+        } catch (HttpException $e) {
+            $violations = $e->getPrevious()->getViolations();
+            $this->assertCount(50, $violations);
+            $this->assertSame('k1', $violations[0]->getPropertyPath());
+            $this->assertSame('k50', $violations[49]->getPropertyPath());
         }
     }
 
@@ -2085,6 +2140,20 @@ class User
     public function getPassword(): string
     {
         return $this->password;
+    }
+}
+
+class UserList
+{
+    public array $users = [];
+
+    public function addUser(User $user): void
+    {
+        $this->users[] = $user;
+    }
+
+    public function removeUser(User $user): void
+    {
     }
 }
 

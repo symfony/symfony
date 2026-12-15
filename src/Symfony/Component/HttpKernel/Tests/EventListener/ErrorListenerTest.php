@@ -35,6 +35,7 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\HttpKernel\Log\DebugLoggerInterface;
+use Symfony\Component\HttpKernel\Log\Logger as DefaultLogger;
 use Symfony\Component\HttpKernel\Tests\Logger;
 
 /**
@@ -303,6 +304,31 @@ class ErrorListenerTest extends TestCase
         yield 'server error from config' => [new NotFoundHttpException(), LogLevel::CRITICAL, [NotFoundHttpException::class => ['log_level' => null, 'status_code' => 503]]];
         yield 'log level from attribute' => [new WarningWithLogLevelAttribute(), LogLevel::WARNING, [WarningWithLogLevelAttribute::class => ['log_level' => null, 'status_code' => 503]]];
         yield 'log level from config' => [new WithGeneralAttribute(), LogLevel::NOTICE, [WithGeneralAttribute::class => ['log_level' => LogLevel::NOTICE, 'status_code' => null]]];
+    }
+
+    public function testExceptionMessageIsNotInterpolated()
+    {
+        $output = fopen('php://memory', 'r+');
+        $kernel = $this->createMock(HttpKernelInterface::class);
+        $kernel->expects($this->once())->method('handle')->willThrowException(new \RuntimeException('Invalid "{exception}" in the error page.'));
+        $event = new ExceptionEvent($kernel, new Request(), HttpKernelInterface::MAIN_REQUEST, new \RuntimeException('Invalid "{exception}".'));
+
+        $l = new ErrorListener('foo', new DefaultLogger('debug', $output));
+        $l->logKernelException($event);
+
+        try {
+            $l->onKernelException($event);
+            $this->fail('RuntimeException expected');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Invalid "{exception}" in the error page.', $e->getMessage());
+        }
+
+        rewind($output);
+        $logs = stream_get_contents($output);
+
+        $this->assertStringContainsString('Uncaught PHP Exception RuntimeException: "Invalid "{ exception }"." at ', $logs);
+        $this->assertStringContainsString('Exception thrown when handling an exception (RuntimeException: Invalid "{ exception }" in the error page. at ', $logs);
+        $this->assertStringNotContainsString('Stack trace:', $logs);
     }
 
     public static function provider()

@@ -81,6 +81,8 @@ use Symfony\Component\Serializer\Tests\Fixtures\ObjectCollectionPropertyDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\Php74Full;
 use Symfony\Component\Serializer\Tests\Fixtures\Php80WithOptionalConstructorParameter;
 use Symfony\Component\Serializer\Tests\Fixtures\Php80WithPromotedTypedConstructor;
+use Symfony\Component\Serializer\Tests\Fixtures\RecursiveConstructorDummy;
+use Symfony\Component\Serializer\Tests\Fixtures\RecursiveVariadicConstructorDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\TraversableDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\TrueBuiltInDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\WithTypedConstructor;
@@ -913,6 +915,93 @@ class SerializerTest extends TestCase
         $serializer->deserialize('{ "v": { "b": 1, "d": "i am not allowed" }}', DummyUnionWithAAndCAndB::class, 'json', [
             AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false,
         ]);
+    }
+
+    public function testNestedUnionTypesDeserializable()
+    {
+        $extractor = new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, $extractor)], ['json' => new JsonEncoder()]);
+
+        $expected = null;
+        for ($i = 0; $i < 5; ++$i) {
+            $child = $expected;
+            $expected = new DummyNestedUnionB();
+            $expected->child = $child;
+            $expected->v = 'x';
+        }
+        $child = $expected;
+        $expected = new DummyNestedUnionA();
+        $expected->child = $child;
+
+        $actual = $serializer->deserialize('{"child":'.str_repeat('{"child":', 5).'null'.str_repeat(',"v":"x"}', 5).'}', DummyNestedUnionA::class, 'json');
+
+        $this->assertEquals($expected, $actual);
+    }
+
+    #[DataProvider('provideDeeplyNestedUnionTypes')]
+    public function testDeeplyNestedUnionTypesAreNotDenormalizedForEachTypeOfEachLevel(string $json, array $context, string $expectedException, string $expectedMessage)
+    {
+        $extractor = new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $serializer = new Serializer([new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()), null, null, $extractor)], ['json' => new JsonEncoder()]);
+
+        DummyNestedUnionA::$instances = 0;
+
+        try {
+            $serializer->deserialize($json, DummyNestedUnionA::class, 'json', $context);
+            $this->fail('An exception should be thrown.');
+        } catch (NotNormalizableValueException|ExtraAttributesException $e) {
+            $this->assertInstanceOf($expectedException, $e);
+            $this->assertSame($expectedMessage, $e->getMessage());
+        }
+
+        $this->assertLessThan(1000, DummyNestedUnionA::$instances);
+    }
+
+    public static function provideDeeplyNestedUnionTypes(): iterable
+    {
+        $nest = static function (string $end): string {
+            return str_repeat('{"child":', 14).'null'.str_repeat($end, 14);
+        };
+        $extraMessage = 'Extra attributes are not allowed ("'.str_repeat('child.', 13).'extra" is unknown).';
+
+        yield 'no type accepts the values' => [$nest(',"v":[]}'), [], NotNormalizableValueException::class, \sprintf('The type of the "v" attribute for class "%s" must be one of "string" ("array" given).', DummyNestedUnionB::class)];
+        yield 'extra attribute' => [$nest(',"extra":1}'), [AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false], ExtraAttributesException::class, $extraMessage];
+        yield 'extra attribute when collecting errors' => [$nest(',"extra":1}'), [AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false, DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true], ExtraAttributesException::class, $extraMessage];
+        yield 'the second type accepts the values' => ['{"child":'.$nest(',"v":"x"}').'}', [], NotNormalizableValueException::class, \sprintf('The type of the "v" attribute for class "%s" must be one of "int" ("string" given).', DummyNestedUnionA::class)];
+    }
+
+    public function testDeeplyNestedListsOfUnionTypesAreNotDenormalizedForEachTypeOfEachLevel()
+    {
+        $extractor = new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, $extractor)], ['json' => new JsonEncoder()]);
+
+        DummyNestedUnionA::$instances = 0;
+
+        try {
+            $serializer->deserialize(str_repeat('{"items":[', 8).str_repeat('],"v":[]}', 8), DummyNestedUnionListA::class, 'json');
+            $this->fail('An exception should be thrown.');
+        } catch (NotNormalizableValueException $e) {
+            $this->assertSame(\sprintf('The type of the "items" attribute for class "%s" must be one of "array" ("array" given).', DummyNestedUnionListA::class), $e->getMessage());
+        }
+
+        $this->assertLessThan(1000, DummyNestedUnionA::$instances);
+    }
+
+    public function testUnionTypeWithManyTypesDeserializable()
+    {
+        $types = [];
+        for ($i = 0; $i < 20; ++$i) {
+            $types[] = $type = 'DummyTypeForLargeUnion'.$i;
+            eval(\sprintf('namespace %s; class %s { public function __construct(public DummyATypeForUnion $a, public int $p%d) {} }', __NAMESPACE__, $type, $i));
+        }
+        eval(\sprintf('namespace %s; class DummyLargeUnion { public %s $v; }', __NAMESPACE__, implode('|', $types)));
+
+        $extractor = new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, $extractor)], ['json' => new JsonEncoder()]);
+
+        $actual = $serializer->deserialize('{"v":{"a":{"a":1},"p19":1}}', __NAMESPACE__.'\DummyLargeUnion', 'json');
+
+        $this->assertInstanceOf(__NAMESPACE__.'\DummyTypeForLargeUnion19', $actual->v);
     }
 
     public function testFalseBuiltInTypes()
@@ -1942,6 +2031,130 @@ class SerializerTest extends TestCase
         $this->assertSame($nameConverter->cacheKeys[0], $nameConverter->cacheKeys[1]);
     }
 
+    public function testPartialDenormalizationStopsOnceEnoughErrorsAreCollectedForVariadicParameter()
+    {
+        $itemDenormalizer = new class implements DenormalizerInterface {
+            public int $calls = 0;
+
+            public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
+            {
+                ++$this->calls;
+
+                throw NotNormalizableValueException::createForUnexpectedDataType('Invalid item.', $data, ['string'], $context['deserialization_path'] ?? null);
+            }
+
+            public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
+            {
+                return DummyWithVariadicParameter::class !== $type;
+            }
+
+            public function getSupportedTypes(?string $format): array
+            {
+                return ['*' => false];
+            }
+        };
+        $serializer = new Serializer([$itemDenormalizer, new ObjectNormalizer()]);
+
+        try {
+            $serializer->denormalize(['variadic' => array_fill(0, 10, 'a')], DummyWithVariadicParameter::class, null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+                '_max_collected_denormalization_errors' => 3,
+            ]);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', PartialDenormalizationException::class));
+        } catch (PartialDenormalizationException) {
+            $this->assertSame(3, $itemDenormalizer->calls);
+        }
+    }
+
+    public function testPartialDenormalizationStopsOnceEnoughErrorsAreCollectedForNestedObjects()
+    {
+        $data = ['value' => 'a'];
+        for ($i = 0; $i < 10; ++$i) {
+            $data = ['value' => 'a', 'child' => $data];
+        }
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, new ReflectionExtractor())]);
+
+        try {
+            $serializer->denormalize($data, NestedObjectDummy::class, null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+                '_max_collected_denormalization_errors' => 3,
+            ]);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', PartialDenormalizationException::class));
+        } catch (PartialDenormalizationException $e) {
+            $this->assertSame(['value', 'child.value', 'child.child.value'], array_map(static fn ($error) => $error->getPath(), $e->getNotNormalizableValueErrors()));
+        }
+    }
+
+    public function testPartialDenormalizationStopsAfter50ErrorsByDefault()
+    {
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(null, null, null, new ReflectionExtractor())]);
+
+        try {
+            $serializer->denormalize(array_fill(0, 100, []), NestedObjectDummy::class.'[]', null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+            ]);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', PartialDenormalizationException::class));
+        } catch (PartialDenormalizationException $e) {
+            $this->assertCount(50, $e->getNotNormalizableValueErrors());
+            $this->assertSame('[49].value', $e->getNotNormalizableValueErrors()[49]->getPath());
+        }
+    }
+
+    public function testExtraAttributesCollectionStopsAfter50ErrorsByDefault()
+    {
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()), null, null, new ReflectionExtractor())]);
+
+        try {
+            $serializer->denormalize(array_fill(0, 100, ['value' => 1, 'extra' => 1]), NestedObjectDummy::class.'[]', null, [
+                AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false,
+                DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS => true,
+            ]);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', PartialDenormalizationException::class));
+        } catch (PartialDenormalizationException $e) {
+            $this->assertCount(50, $e->getExtraAttributesError()->getExtraAttributes());
+            $this->assertSame('[49].extra', $e->getExtraAttributesError()->getExtraAttributes()[49]);
+        }
+    }
+
+    public function testExtraAttributesCollectionStopsBeforeRequiredConstructorArguments()
+    {
+        $extractor = new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()), null, null, $extractor)]);
+        $data = ['lines' => array_fill(0, 60, ['value' => 1, 'extra' => 1]), 'reference' => 'r'];
+
+        foreach ([[], [DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true]] as $context) {
+            try {
+                $serializer->denormalize($data, ListBeforeRequiredArgumentDummy::class, null, $context + [
+                    AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false,
+                    DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS => true,
+                ]);
+                $this->fail(\sprintf('Expected "%s" to be thrown.', PartialDenormalizationException::class));
+            } catch (PartialDenormalizationException $e) {
+                $this->assertSame([], $e->getNotNormalizableValueErrors());
+                $this->assertCount(50, $e->getExtraAttributesError()->getExtraAttributes());
+            }
+        }
+    }
+
+    public function testExtraAttributesCollectionStopsForObjectsNestedThroughProperties()
+    {
+        $data = ['extra' => 1, 'value' => 1];
+        for ($i = 0; $i < 100; ++$i) {
+            $data = ['extra' => 1, 'value' => 1, 'child' => $data];
+        }
+        $serializer = new Serializer([new ObjectNormalizer(new ClassMetadataFactory(new AttributeLoader()), null, null, new ReflectionExtractor())]);
+
+        try {
+            $serializer->denormalize($data, PropertyChainDummy::class, null, [
+                AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false,
+                DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS => true,
+            ]);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', PartialDenormalizationException::class));
+        } catch (PartialDenormalizationException $e) {
+            $this->assertCount(50, $e->getExtraAttributesError()->getExtraAttributes());
+        }
+    }
+
     public function testGroupsOnClassSerialization()
     {
         $obj = new GroupClassDummy();
@@ -2286,6 +2499,80 @@ class SerializerTest extends TestCase
         $this->assertSame('one', $object->item);
         $this->assertSame('final', $object->type); // Value set in the constructor; must not be changed during deserialization
     }
+
+    #[DataProvider('provideRecursiveConstructorClasses')]
+    public function testPartialDenormalizationDoesNotDenormalizeConstructorArgumentsTwice(string $class, string $leaf, string $node, array $expectedPaths)
+    {
+        $json = $leaf;
+        for ($i = 0; $i < 10; ++$i) {
+            $json = \sprintf($node, $json);
+        }
+
+        $extractor = new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(null, null, null, $extractor)], ['json' => new JsonEncoder()]);
+
+        $class::$constructed = 0;
+        try {
+            $serializer->deserialize($json, $class, 'json', [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+            ]);
+
+            $this->fail();
+        } catch (PartialDenormalizationException $e) {
+        }
+
+        $this->assertSame(1, $class::$constructed);
+
+        $object = $e->getData();
+        for ($i = 0; $i < 10; ++$i) {
+            $this->assertInstanceOf($class, $object);
+            $this->assertCount(1, $object->children);
+            $object = $object->children[0];
+        }
+        $this->assertSame('leaf', $object->name);
+
+        $this->assertSame($expectedPaths, array_map(function (NotNormalizableValueException $e) {
+            return $e->getPath();
+        }, $e->getNotNormalizableValueErrors()));
+    }
+
+    public static function provideRecursiveConstructorClasses(): iterable
+    {
+        $paths = [];
+        for ($i = 0; $i < 10; ++$i) {
+            $paths[] = str_repeat('children[0].', $i).'name';
+        }
+        yield [RecursiveConstructorDummy::class, '{"children":[],"name":"leaf"}', '{"children":[%s],"name":[]}', array_reverse($paths)];
+
+        $paths = [];
+        for ($i = 0; $i < 10; ++$i) {
+            $paths[] = str_repeat('children.', $i).'name';
+        }
+        yield [RecursiveVariadicConstructorDummy::class, '{"name":"leaf","children":[]}', '{"name":[],"children":[%s]}', $paths];
+    }
+}
+
+class NestedObjectDummy
+{
+    public function __construct(public int $value, public ?NestedObjectDummy $child = null)
+    {
+    }
+}
+
+class ListBeforeRequiredArgumentDummy
+{
+    /**
+     * @param list<NestedObjectDummy> $lines
+     */
+    public function __construct(public array $lines, public string $reference)
+    {
+    }
+}
+
+class PropertyChainDummy
+{
+    public int $value;
+    public ?PropertyChainDummy $child = null;
 }
 
 class Model
@@ -2412,6 +2699,57 @@ class DummyUnionWithAAndCAndB
     public function __construct($v)
     {
         $this->v = $v;
+    }
+}
+
+class DummyNestedUnionA
+{
+    public static $instances = 0;
+
+    /** @var DummyNestedUnionA|DummyNestedUnionB|null */
+    public $child;
+
+    /** @var int */
+    public $v = 0;
+
+    public function __construct()
+    {
+        ++self::$instances;
+    }
+}
+
+class DummyNestedUnionListA
+{
+    /** @var list<DummyNestedUnionListA|DummyNestedUnionListB>|list<DummyNestedUnionListA|DummyNestedUnionListC> */
+    public array $items = [];
+
+    public int $v = 0;
+
+    public function __construct()
+    {
+        ++DummyNestedUnionA::$instances;
+    }
+}
+
+class DummyNestedUnionListB extends DummyNestedUnionListA
+{
+}
+
+class DummyNestedUnionListC extends DummyNestedUnionListA
+{
+}
+
+class DummyNestedUnionB
+{
+    /** @var DummyNestedUnionA|DummyNestedUnionB|null */
+    public $child;
+
+    /** @var string */
+    public $v = '';
+
+    public function __construct()
+    {
+        ++DummyNestedUnionA::$instances;
     }
 }
 

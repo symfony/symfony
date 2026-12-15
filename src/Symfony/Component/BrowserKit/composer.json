@@ -21,10 +21,13 @@
     },
     "require-dev": {
         "symfony/css-selector": "^7.4|^8.0",
-        "symfony/http-client": "^7.4|^8.0",
+        "symfony/http-client": "^7.4.24|^8.1.12",
         "symfony/http-foundation": "^7.4|^8.0",
         "symfony/mime": "^7.4|^8.0",
         "symfony/process": "^7.4|^8.0"
+    },
+    "conflict": {
+        "symfony/http-client": "<7.4.24|>=8.0,<8.1.12"
     },
     "autoload": {
         "psr-4": { "Symfony\\Component\\BrowserKit\\": "" },

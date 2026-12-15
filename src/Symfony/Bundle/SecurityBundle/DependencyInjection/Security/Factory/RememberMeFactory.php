@@ -84,6 +84,7 @@ class RememberMeFactory implements AuthenticatorFactoryInterface, PrependExtensi
                 ->replaceArgument(3, $config)
                 ->replaceArgument(5, $tokenVerifier)
                 ->replaceArgument(6, $config['signature_properties'] ?: null)
+                ->replaceArgument(8, $container->hasDefinition('security.user_providers') ? $userProviderId : null)
                 ->addTag('security.remember_me_handler', ['firewall' => $firewallName]);
         } else {
             $signatureHasherId = 'security.authenticator.remember_me_signature_hasher.'.$firewallName;
@@ -91,6 +92,10 @@ class RememberMeFactory implements AuthenticatorFactoryInterface, PrependExtensi
                 ->replaceArgument(1, $config['signature_properties'] ?: ['password'])
                 ->replaceArgument(2, $config['secret'])
             ;
+
+            if ($container->hasDefinition('security.user_providers')) {
+                $container->getDefinition($signatureHasherId)->setArgument('$purpose', 'remember_me:'.$userProviderId);
+            }
 
             $container->setDefinition($rememberMeHandlerId, new ChildDefinition('security.authenticator.signature_remember_me_handler'))
                 ->replaceArgument(0, new Reference($signatureHasherId))

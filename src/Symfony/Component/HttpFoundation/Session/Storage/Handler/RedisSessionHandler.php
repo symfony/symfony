@@ -34,6 +34,11 @@ class RedisSessionHandler extends AbstractSessionHandler implements ClearableSes
     private int|\Closure|null $ttl;
 
     /**
+     * The id of the session that existed when it was read.
+     */
+    private ?string $existingSessionId = null;
+
+    /**
      * List of available options:
      *  * prefix: The prefix to use for the keys in order to avoid collision on the Redis server
      *  * ttl: The time to live in seconds.
@@ -56,20 +61,43 @@ class RedisSessionHandler extends AbstractSessionHandler implements ClearableSes
     {
         $data = $this->redis->get($this->prefix.$sessionId);
 
-        return $data instanceof ErrorInterface ? false : ($data ?: '');
+        if ($data instanceof ErrorInterface) {
+            return false;
+        }
+
+        $data = $data ?: '';
+        $this->existingSessionId = '' !== $data ? $sessionId : null;
+
+        return $data;
     }
 
     protected function doWrite(#[\SensitiveParameter] string $sessionId, string $data): bool
     {
-        $ttl = ($this->ttl instanceof \Closure ? ($this->ttl)() : $this->ttl) ?? \ini_get('session.gc_maxlifetime');
-        $result = $this->redis->setEx($this->prefix.$sessionId, (int) $ttl, $data);
+        $ttl = (int) (($this->ttl instanceof \Closure ? ($this->ttl)() : $this->ttl) ?? \ini_get('session.gc_maxlifetime'));
 
-        return $result && !$result instanceof ErrorInterface;
+        if ($sessionId !== $this->existingSessionId) {
+            $result = $this->redis->setEx($this->prefix.$sessionId, $ttl, $data);
+
+            return $result && !$result instanceof ErrorInterface;
+        }
+
+        // A session destroyed after it was read, for example by a concurrent logout, must not be recreated
+        if ($this->redis instanceof \Predis\ClientInterface) {
+            $result = $this->redis->set($this->prefix.$sessionId, $data, 'EX', $ttl, 'XX');
+        } else {
+            $result = $this->redis->set($this->prefix.$sessionId, $data, ['xx', 'ex' => $ttl]);
+        }
+
+        return !$result instanceof ErrorInterface;
     }
 
     protected function doDestroy(#[\SensitiveParameter] string $sessionId): bool
     {
         static $unlink = true;
+
+        if ($sessionId === $this->existingSessionId) {
+            $this->existingSessionId = null;
+        }
 
         if ($unlink) {
             try {

@@ -358,6 +358,48 @@ class UrlGeneratorTest extends TestCase
         $this->assertSame('/app.php/fr/fourchette', $urlGenerator->generate('bar', ['_locale' => 'fr']));
     }
 
+    #[DataProvider('provideLocalesOfLocalizedRoutes')]
+    public function testGenerateWithLocalizedRoutesUsesTheLocaleOfTheSelectedRoute(?bool $strictRequirements, string $name, string $locale, string $expectedUrl)
+    {
+        $routes = new RouteCollection();
+        foreach (['en' => '/{_locale}/about', 'fr' => '/{_locale}/a-propos'] as $routeLocale => $path) {
+            $routes->add('about.'.$routeLocale, new Route($path, ['_locale' => $routeLocale, '_canonical_route' => 'about'], ['_locale' => $routeLocale], [], '{_locale}.example.com'));
+        }
+        $routes->add('plain', new Route('/{_locale}/plain', ['_locale' => 'en'], [], [], '{_locale}.example.com'));
+
+        $generator = $this->getGenerator($routes, [], null, 'en');
+        $generator->setStrictRequirements($strictRequirements);
+
+        $this->assertSame($expectedUrl, $generator->generate($name, ['_locale' => $locale], UrlGeneratorInterface::ABSOLUTE_URL));
+    }
+
+    public static function provideLocalesOfLocalizedRoutes(): iterable
+    {
+        foreach (['strict' => true, 'lax' => false, 'unchecked' => null] as $mode => $strictRequirements) {
+            yield 'locale of a route, '.$mode => [$strictRequirements, 'about', 'fr', 'http://fr.example.com/app.php/fr/a-propos'];
+            yield 'locale with a region, '.$mode => [$strictRequirements, 'about', 'fr_FR', 'http://fr.example.com/app.php/fr/a-propos'];
+            yield 'locale left to the default one, '.$mode => [$strictRequirements, 'about', '0', 'http://en.example.com/app.php/en/about'];
+            yield 'name of a localized route, '.$mode => [$strictRequirements, 'about.fr', 'en', 'http://fr.example.com/app.php/fr/a-propos'];
+            yield 'route that is not localized, '.$mode => [$strictRequirements, 'plain', 'fr_FR', 'http://fr_FR.example.com/app.php/fr_FR/plain'];
+        }
+    }
+
+    public function testGenerateWithLocalizedAliasUsesTheLocaleOfItsRoute()
+    {
+        $routes = new RouteCollection();
+        $routes->add('rapport', new Route('/{_locale}/rapport', ['_locale' => 'de'], [], [], '{_locale}.example.com'));
+        $routes->add('bericht', new Route('/bericht', ['_locale' => 'de']));
+        $routes->addAlias('report.de', 'rapport');
+        $routes->addAlias('summary.de', 'bericht');
+
+        $generator = $this->getGenerator($routes, [], null, 'en');
+
+        $this->assertSame('http://de.example.com/app.php/de/rapport', $generator->generate('report', ['_locale' => 'de'], UrlGeneratorInterface::ABSOLUTE_URL));
+        $this->assertSame('http://de.example.com/app.php/de/rapport', $generator->generate('report', ['_locale' => 'de_AT'], UrlGeneratorInterface::ABSOLUTE_URL));
+        $this->assertSame('http://de.example.com/app.php/de/rapport', $generator->generate('report.de', ['_locale' => 'en'], UrlGeneratorInterface::ABSOLUTE_URL));
+        $this->assertSame('/app.php/bericht', $generator->generate('summary', ['_locale' => 'de_AT']));
+    }
+
     public function testGenerateWithoutRoutes()
     {
         $routes = $this->getRoutes('foo', new Route('/testing/{foo}'));

@@ -73,6 +73,20 @@ class HttpBrowserTest extends AbstractBrowserTest
         $browser->request('GET', 'https://[0:0:0:0:0:0:0:1]/');
     }
 
+    public function testUrlsAreNotUriTemplates()
+    {
+        $requests = [];
+        $client = new MockHttpClient(function (string $method, string $url) use (&$requests) {
+            $requests[] = $url;
+
+            return 1 === \count($requests) ? new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: https://example.org/{secret}']]) : new MockResponse();
+        });
+        $browser = new HttpBrowser($client);
+        $browser->request('GET', 'https://example.com/?token={secret}');
+
+        $this->assertSame(['https://example.com/?token=%7Bsecret%7D', 'https://example.org/%7Bsecret%7D'], $requests);
+    }
+
     public function getBrowser(array $server = [], ?History $history = null, ?CookieJar $cookieJar = null)
     {
         return new TestHttpClient($server, $history, $cookieJar);
@@ -336,6 +350,62 @@ class HttpBrowserTest extends AbstractBrowserTest
 
         $browser = new HttpBrowser($client);
         $browser->request('POST', '/', ['foo' => 'bar'], ['file1' => $this->getUploadedFile('file1')]);
+    }
+
+    #[DataProvider('provideDefaultCredentials')]
+    public function testRedirectToAnotherOriginDropsTheDefaultCredentialsOfTheClient(array $defaultOptions, string $header)
+    {
+        $locations = ['http://example.org/a', '/b', 'http://example.com/c', null];
+        $credentials = [];
+        $client = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$locations, &$credentials, $header) {
+            $credentials[$url] = (bool) ($options['normalized_headers'][$header] ?? []);
+            $location = array_shift($locations);
+
+            return new MockResponse('', $location ? ['http_code' => 302, 'response_headers' => ['Location: '.$location]] : []);
+        }))->withOptions($defaultOptions);
+
+        $browser = new HttpBrowser($client);
+        $browser->request('GET', 'http://example.com/');
+        $browser->request('GET', 'http://example.org/');
+
+        $this->assertSame([
+            'http://example.com/' => true,
+            'http://example.org/a' => false,
+            'http://example.org/b' => false,
+            'http://example.com/c' => true,
+            'http://example.org/' => true,
+        ], $credentials);
+    }
+
+    public static function provideDefaultCredentials(): iterable
+    {
+        yield 'auth_bearer' => [['auth_bearer' => 'foo'], 'authorization'];
+        yield 'auth_basic' => [['auth_basic' => ['foo', 'bar']], 'authorization'];
+        yield 'Authorization header' => [['headers' => ['Authorization' => 'Bearer foo']], 'authorization'];
+        yield 'Cookie header' => [['headers' => ['Cookie' => 'foo=bar']], 'cookie'];
+    }
+
+    public function testRequestAfterAFailedRedirectGetsTheDefaultCredentialsOfTheClient()
+    {
+        $credentials = [];
+        $client = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$credentials) {
+            $credentials[$url] = (bool) ($options['normalized_headers']['authorization'] ?? []);
+
+            return new MockResponse('', 'http://example.org/' === $url ? [] : ['http_code' => 302, 'response_headers' => ['Location: /redirected']]);
+        }))->withOptions(['auth_bearer' => 'foo']);
+
+        $browser = new HttpBrowser($client);
+        $browser->setMaxRedirects(1);
+
+        try {
+            $browser->request('GET', 'http://example.com/');
+            $this->fail('The maximum number of redirections should be reached.');
+        } catch (\LogicException $e) {
+        }
+
+        $browser->request('GET', 'http://example.org/');
+
+        $this->assertTrue($credentials['http://example.org/']);
     }
 
     private function uploadFile(string $data): string

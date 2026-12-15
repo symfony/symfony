@@ -92,9 +92,11 @@ class PasswordHasherListener implements ResetInterface
         }
 
         trigger_deprecation('symfony/form', '8.2', 'The "%s()" method is deprecated, use "hashPassword()" instead.', __METHOD__);
+        $passwords = $this->passwords;
+        $this->passwords = [];
 
         if ($form->isValid()) {
-            foreach ($this->passwords as $password) {
+            foreach ($passwords as $password) {
                 $user = $this->getUser($password['form']);
 
                 $this->propertyAccessor->setValue(
@@ -104,8 +106,6 @@ class PasswordHasherListener implements ResetInterface
                 );
             }
         }
-
-        $this->passwords = [];
     }
 
     public function reset(): void

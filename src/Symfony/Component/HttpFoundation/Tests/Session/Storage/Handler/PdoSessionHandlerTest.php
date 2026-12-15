@@ -253,6 +253,51 @@ class PdoSessionHandlerTest extends TestCase
         $this->assertSame('other_data', $otherData);
     }
 
+    #[DataProvider('provideLockModes')]
+    public function testWriteSessionThatWasRead(int $lockMode)
+    {
+        $pdo = $this->getMemorySqlitePdo();
+        $storage = new PdoSessionHandler($pdo, ['lock_mode' => $lockMode]);
+        $storage->open('', 'sid');
+        $storage->read('id');
+        $storage->write('id', 'data');
+        $storage->close();
+
+        $storage->open('', 'sid');
+        $this->assertSame('data', $storage->read('id'));
+        $this->assertTrue($storage->write('id', 'new data'));
+        $storage->close();
+
+        $storage->open('', 'sid');
+        $this->assertSame('new data', $storage->read('id'));
+        $storage->close();
+    }
+
+    #[DataProvider('provideLockModes')]
+    public function testWriteDoesNotRecreateSessionDestroyedSinceRead(int $lockMode)
+    {
+        $pdo = $this->getMemorySqlitePdo();
+        $storage = new PdoSessionHandler($pdo, ['lock_mode' => $lockMode]);
+        $storage->open('', 'sid');
+        $storage->read('id');
+        $storage->write('id', 'data');
+        $storage->close();
+
+        $storage->open('', 'sid');
+        $this->assertSame('data', $storage->read('id'));
+        $pdo->exec('DELETE FROM sessions');
+        $this->assertTrue($storage->write('id', 'new data'));
+        $storage->close();
+
+        $this->assertEquals(0, $pdo->query('SELECT COUNT(*) FROM sessions')->fetchColumn());
+    }
+
+    public static function provideLockModes(): iterable
+    {
+        yield [PdoSessionHandler::LOCK_NONE];
+        yield [PdoSessionHandler::LOCK_TRANSACTIONAL];
+    }
+
     public function testSessionDestroy()
     {
         $pdo = $this->getMemorySqlitePdo();
@@ -400,6 +445,9 @@ class PdoSessionHandlerTest extends TestCase
         yield ['postgres://localhost/test', 'pgsql:host=localhost;dbname=test;'];
         yield ['postgresql://localhost:5634/test', 'pgsql:host=localhost;port=5634;dbname=test;'];
         yield ['postgres://root:pwd@localhost/test', 'pgsql:host=localhost;dbname=test;', 'root', 'pwd'];
+        yield ['postgresql://localhost/test?serverVersion=16&charset=utf8&sslmode=verify-full&sslrootcert=/ca.pem', 'pgsql:host=localhost;dbname=test;sslmode=verify-full;sslrootcert=/ca.pem;'];
+        yield ['pgsql://localhost/test?sslmode=require&sslcert=/cert.pem&sslkey=/key.pem&sslcrl=/crl.pem&gssencmode=disable', 'pgsql:host=localhost;dbname=test;sslmode=require;sslcert=/cert.pem;sslkey=/key.pem;sslcrl=/crl.pem;gssencmode=disable;'];
+        yield ['mysql://localhost/test?sslmode=require', 'mysql:host=localhost;dbname=test;'];
         yield 'sqlite relative path' => ['sqlite://localhost/tmp/test', 'sqlite:tmp/test'];
         yield 'sqlite absolute path' => ['sqlite://localhost//tmp/test', 'sqlite:/tmp/test'];
         yield 'sqlite relative path without host' => ['sqlite:///tmp/test', 'sqlite:tmp/test'];

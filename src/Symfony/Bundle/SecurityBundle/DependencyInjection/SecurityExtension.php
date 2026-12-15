@@ -82,6 +82,9 @@ use Symfony\Component\Security\Http\Event\TokenDeauthenticatedEvent;
  */
 class SecurityExtension extends Extension implements PrependExtensionInterface
 {
+    // the authenticators that never create a remember-me cookie
+    private const AUTHENTICATORS_WITHOUT_REMEMBER_ME = ['access_token', 'http_basic', 'http_basic_ldap', 'login_throttling', 'oidc_login', 'remember_me', 'remote_user', 'x509'];
+
     private array $requestMatchers = [];
     private array $expressions = [];
     private array $contextListeners = [];
@@ -847,6 +850,10 @@ class SecurityExtension extends Extension implements PrependExtensionInterface
             return $providerIds[$normalizedName];
         }
 
+        if ('remember_me' === $factoryKey && $providerIds && !isset($firewall['remember_me']['service']) && null !== $userProvider = $this->getRememberMeUserProvider($id, $firewall, $defaultProvider, $providerIds)) {
+            return $userProvider;
+        }
+
         if ($defaultProvider) {
             return $defaultProvider;
         }
@@ -864,6 +871,31 @@ class SecurityExtension extends Extension implements PrependExtensionInterface
         }
 
         throw new InvalidConfigurationException(\sprintf('Not configuring explicitly the provider for the "%s" authenticator on "%s" firewall is ambiguous as there is more than one registered provider. Set the "provider" key to one of the configured providers, even if your custom authenticators don\'t use it.', $factoryKey, $id));
+    }
+
+    private function getRememberMeUserProvider(string $id, array $firewall, ?string $defaultProvider, array $providerIds): ?string
+    {
+        $providers = [];
+        foreach ($this->getSortedFactories() as $factory) {
+            $key = str_replace('-', '_', $factory->getKey());
+            if (!isset($firewall[$key]) || \in_array($key, self::AUTHENTICATORS_WITHOUT_REMEMBER_ME, true)) {
+                continue;
+            }
+
+            if (isset($firewall[$key]['provider'])) {
+                $providers[$key] = $providerIds[str_replace('-', '_', $firewall[$key]['provider'])] ?? null;
+            } else {
+                // custom authenticators load their users from all the providers when the firewall has none
+                $providers[$key] = $defaultProvider ?? ('custom_authenticators' === $key ? 'security.user_providers' : null);
+            }
+        }
+
+        $providers = array_filter($providers);
+        if (1 < \count(array_unique($providers))) {
+            throw new InvalidConfigurationException(\sprintf('Remember-me on firewall "%s" needs the "%s" authenticators to use the same user provider.', $id, implode('", "', array_keys($providers))));
+        }
+
+        return $providers ? reset($providers) : null;
     }
 
     private function createMissingUserProvider(ContainerBuilder $container, string $id, string $factoryKey): string

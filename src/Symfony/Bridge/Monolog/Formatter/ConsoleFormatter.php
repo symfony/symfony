@@ -155,16 +155,16 @@ final class ConsoleFormatter implements FormatterInterface
 
     private function replacePlaceHolder(LogRecord $record): LogRecord
     {
-        $record = $record->with(message: $message = self::escape($record->message));
+        $message = $record->message;
 
         if (!str_contains($message, '{')) {
-            return $record;
+            return $record->with(message: self::escape($message));
         }
 
-        $context = $record->context;
-
-        $replacements = [];
-        foreach ($context as $k => $v) {
+        // NUL bytes delimit the placeholders matched in the raw message and are removed from the rest of it.
+        $replacements = ["\0" => ''];
+        $values = [];
+        foreach ($record->context as $k => $v) {
             $v = $this->dumpData($v, false);
 
             // Remove quotes added by the dumper around string.
@@ -173,10 +173,17 @@ final class ConsoleFormatter implements FormatterInterface
             }
 
             $v = OutputFormatter::escape($v);
-            $replacements['{'.$k.'}'] = \sprintf('<comment>%s</>', $v);
+            $replacements['{'.$k.'}'] = "\0".\count($values)."\0";
+            $values[] = \sprintf('<comment>%s</>', $v);
         }
 
-        return $record->with(message: strtr($message, $replacements));
+        $parts = explode("\0", strtr($message, $replacements));
+
+        foreach ($parts as $i => $part) {
+            $parts[$i] = $i % 2 ? $values[$part] : self::escape($part);
+        }
+
+        return $record->with(message: implode('', $parts));
     }
 
     private function dumpData(mixed $data, ?bool $colors = null): string

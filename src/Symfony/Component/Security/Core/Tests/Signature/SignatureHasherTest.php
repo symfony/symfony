@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Security\Core\Tests\Signature;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -311,6 +312,20 @@ class SignatureHasherTest extends TestCase
         $this->addToAssertionCount(2);
     }
 
+    public function testVerifySignatureHashOfAPurposeWithAnyOfSeveralSecrets()
+    {
+        $user = new TestSignatureUser('john', 'my-password');
+        $expires = time() + 3600;
+        $hash = (new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], 'old-secret', purpose: 'login_link'))->computeSignatureHash($user, $expires);
+        $hasher = new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], ['new-secret', 'old-secret'], purpose: 'login_link');
+
+        $hasher->verifySignatureHash($user, $expires, $hash);
+        $hasher->acceptSignatureHash('john', $expires, $hash);
+
+        $this->expectException(InvalidSignatureException::class);
+        (new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], ['new-secret', 'old-secret']))->verifySignatureHash($user, $expires, $hash);
+    }
+
     public function testVerifySignatureHashRejectsAHashFromAnotherSecret()
     {
         $user = new TestSignatureUser('john', 'my-password');
@@ -380,6 +395,43 @@ class SignatureHasherTest extends TestCase
 
         $hasher = new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], 's3cret', new ExpiredSignatureStorage($cache, 600), 1);
         $hasher->verifySignatureHash($user, $expires, $hasher->computeSignatureHash($user, $expires));
+    }
+
+    #[DataProvider('provideHashersOfDifferentPurposes')]
+    public function testHashOfAnotherPurposeIsRejected(string $signingPurpose, string $verifyingPurpose)
+    {
+        $user = new InMemoryUser('john', 'pa$$word');
+        $expires = time() + 500;
+        $hash = (new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], 's3cret', purpose: $signingPurpose))->computeSignatureHash($user, $expires);
+        $hasher = new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], 's3cret', purpose: $verifyingPurpose);
+
+        try {
+            $hasher->acceptSignatureHash('john', $expires, $hash);
+            $this->fail('The hash should have been rejected.');
+        } catch (InvalidSignatureException $e) {
+        }
+
+        $this->expectException(InvalidSignatureException::class);
+        $hasher->verifySignatureHash($user, $expires, $hash);
+    }
+
+    public static function provideHashersOfDifferentPurposes(): iterable
+    {
+        yield ['', 'login_link'];
+        yield ['login_link', ''];
+        yield ['login_link', 'other'];
+    }
+
+    public function testHashOfTheSamePurposeIsAccepted()
+    {
+        $user = new InMemoryUser('john', 'pa$$word');
+        $expires = time() + 500;
+        $hasher = new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], 's3cret', purpose: 'login_link');
+        $hash = $hasher->computeSignatureHash($user, $expires);
+
+        $hasher->acceptSignatureHash('john', $expires, $hash);
+        $hasher->verifySignatureHash($user, $expires, $hash);
+        $this->addToAssertionCount(1);
     }
 }
 

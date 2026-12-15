@@ -283,13 +283,17 @@ class StreamWrapper
         return false;
     }
 
-    public function stream_stat(): array
+    public function stream_stat(): array|false
     {
         try {
             $headers = $this->response->getHeaders(false);
         } catch (ExceptionInterface $e) {
             trigger_error($e->getMessage(), \E_USER_WARNING);
             $headers = [];
+        }
+
+        if (isset($headers['content-encoding']) || isset($headers['transfer-encoding']) || !isset($headers['content-length'][0])) {
+            return false;
         }
 
         return [
@@ -300,7 +304,7 @@ class StreamWrapper
             'uid' => 0,
             'gid' => 0,
             'rdev' => 0,
-            'size' => (int) ($headers['content-length'][0] ?? -1),
+            'size' => (int) $headers['content-length'][0],
             'atime' => 0,
             'mtime' => self::parseHttpDate($headers['last-modified'][0] ?? '') ?? 0,
             'ctime' => 0,

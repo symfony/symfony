@@ -97,7 +97,19 @@ class MarshallingSessionHandler implements \SessionHandlerInterface, \SessionUpd
 
     public function updateTimestamp(#[\SensitiveParameter] string $sessionId, string $data): bool
     {
-        return $this->handler->updateTimestamp($sessionId, $data);
+        // empty data must reach the inner handler unchanged so that it destroys the session
+        if ('' === $data || (\function_exists('igbinary_serialize') && igbinary_serialize([]) === $data)) {
+            return $this->handler->updateTimestamp($sessionId, $data);
+        }
+
+        $failed = [];
+        $marshalledData = $this->marshaller->marshall(['data' => $data], $failed);
+
+        if (isset($failed['data'])) {
+            return false;
+        }
+
+        return $this->handler->updateTimestamp($sessionId, $marshalledData['data']);
     }
 
     public function clear(): void

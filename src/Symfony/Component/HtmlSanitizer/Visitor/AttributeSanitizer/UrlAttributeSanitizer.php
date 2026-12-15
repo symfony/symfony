@@ -29,11 +29,16 @@ final class UrlAttributeSanitizer implements AttributeSanitizerInterface
 
     public function getSupportedAttributes(): ?array
     {
-        return ['src', 'srcset', 'imagesrcset', 'href', 'lowsrc', 'background', 'ping', 'action', 'formaction', 'poster', 'cite', 'data', 'codebase', 'archive', 'longdesc'];
+        return ['src', 'srcset', 'imagesrcset', 'href', 'xlink:href', 'lowsrc', 'background', 'ping', 'action', 'formaction', 'poster', 'cite', 'data', 'codebase', 'archive', 'longdesc', 'attributename'];
     }
 
     public function sanitizeAttribute(string $element, string $attribute, string $value, HtmlSanitizerConfig $config): ?string
     {
+        if ('attributename' === $attribute) {
+            // SVG animation elements can set the link of an element from attributes that hold no URL otherwise
+            return \in_array(strtolower(trim($value, " \t\n\f\r")), ['href', 'xlink:href'], true) ? null : $value;
+        }
+
         if (\in_array($element, ['a', 'area'], true) || \in_array($attribute, ['action', 'formaction', 'cite'], true)) {
             $allowedSchemes = $config->getAllowedLinkSchemes();
             $allowedHosts = $config->getAllowedLinkHosts();
@@ -90,7 +95,10 @@ final class UrlAttributeSanitizer implements AttributeSanitizerInterface
                 $descriptors = self::consumeSrcsetDescriptors($value, $position, $length);
             }
 
-            if (null === $url = UrlSanitizer::sanitize($url, $allowedSchemes, $forceHttps, $allowedHosts, $allowRelative)) {
+            $url = UrlSanitizer::sanitize($url, $allowedSchemes, $forceHttps, $allowedHosts, $allowRelative);
+
+            // The rebuilt URL can end with a comma, as when an empty port is dropped, which would turn the descriptors into another URL
+            if (null === $url || str_ends_with($url, ',')) {
                 continue;
             }
 

@@ -67,7 +67,7 @@ class Esi extends AbstractSurrogate
         }
 
         // we don't use a proper XML parser here as we can have ESI tags in a plain text response
-        $content = $response->getContent();
+        [$content, $sections] = self::maskCdataSections($response->getContent(), true);
         $content = preg_replace('#<esi\:remove>.*?</esi\:remove>#s', '', $content);
         $content = preg_replace('#<esi\:comment[^>]+>#s', '', $content);
 
@@ -89,7 +89,7 @@ class Esi extends AbstractSurrogate
             $chunks[$i] = $boundary.$options['src']."\n".($options['alt'] ?? '')."\n".('continue' === ($options['onerror'] ?? ''))."\n";
             $i += 2;
         }
-        $content = $boundary.implode('', $chunks).$boundary;
+        $content = $boundary.strtr(implode('', $chunks), $sections).$boundary;
 
         $response->setContent($content);
         $response->headers->set('X-Body-Eval', 'ESI');

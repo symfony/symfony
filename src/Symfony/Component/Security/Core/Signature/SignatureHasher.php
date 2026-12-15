@@ -33,6 +33,7 @@ class SignatureHasher
      * @param string|non-empty-list<string> $secret                   The secret, or a list of secrets to rotate it: the first one signs, all of them verify
      * @param ExpiredSignatureStorage|null  $expiredSignaturesStorage If provided, secures a sequence of hashes that are expired
      * @param int|null                      $maxUses                  Used together with $expiredSignatureStorage to allow a maximum usage of a hash
+     * @param string                        $purpose                  What the hashes are used for, e.g. "login_link"; hashes made for another purpose are rejected
      */
     public function __construct(
         private PropertyAccessorInterface $propertyAccessor,
@@ -41,11 +42,16 @@ class SignatureHasher
         private ?ExpiredSignatureStorage $expiredSignaturesStorage = null,
         private ?int $maxUses = null,
         private ?ClockInterface $clock = null,
+        string $purpose = '',
     ) {
         $this->secrets = \is_array($secret) ? array_values($secret) : [$secret];
 
         if (!$this->secrets || \in_array('', $this->secrets, true)) {
             throw new InvalidArgumentException('A non-empty secret is required.');
+        }
+
+        if ('' !== $purpose) {
+            $this->secrets = array_map(static fn ($secret) => hash_hmac('sha256', $purpose, $secret, true), $this->secrets);
         }
     }
 

@@ -815,4 +815,18 @@ class PolymorphicCollectionTypeTest extends BaseTypeTestCase
         // the resize listener always sets an empty array
         parent::testSubmitNullUsesDefaultEmptyData($emptyData, $expectedData);
     }
+
+    public function testKeepAsListKeepsTheRenumberedEntriesSubmitted()
+    {
+        $form = $this->factory->create(static::TESTED_TYPE, [], $this->getTestOptions() + [
+            'allow_add' => true,
+            'keep_as_list' => true,
+        ]);
+
+        $form->submit([1 => 'foo', 2 => 'bar']);
+
+        $this->assertSame(['foo', 'bar'], $form->getData());
+        $this->assertTrue($form->get('0')->isSubmitted());
+        $this->assertTrue($form->get('1')->isSubmitted());
+    }
 }

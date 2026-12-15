@@ -10,6 +10,9 @@ services:
         public: true
         tags: [controller.service_arguments]
 
+    Symfony\Bundle\FrameworkBundle\Tests\Functional\WithCacheAttributeFirstController:
+        public: true
+
 security:
     providers:
         main:

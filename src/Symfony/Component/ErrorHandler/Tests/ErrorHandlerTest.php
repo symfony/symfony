@@ -428,6 +428,45 @@ class ErrorHandlerTest extends TestCase
         @$handler->handleError(\E_USER_DEPRECATED, 'Foo deprecation', __FILE__, __LINE__, []);
     }
 
+    #[WithoutErrorHandler]
+    public function testHandleErrorDoesNotLogAPlaceholderForTheException()
+    {
+        $logArgCheck = function ($level, $message, $context) {
+            $this->assertSame('Warning: Undefined array key "{ exception }"', $message);
+            $this->assertInstanceOf(\ErrorException::class, $context['exception']);
+            $this->assertSame('Warning: Undefined array key "{exception}"', $context['exception']->getMessage());
+        };
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger
+            ->expects($this->once())
+            ->method('log')
+            ->willReturnCallback($logArgCheck)
+        ;
+
+        $handler = new ErrorHandler();
+        $handler->setDefaultLogger($logger);
+        $handler->throwAt(0, true);
+        $handler->handleError(\E_WARNING, 'Undefined array key "{exception}"', __FILE__, __LINE__);
+    }
+
+    public function testHandleExceptionDoesNotLogAPlaceholderForTheException()
+    {
+        $logger = new BufferingLogger();
+        $exception = new \RuntimeException('Invalid "{exception}".');
+
+        $handler = new ErrorHandler();
+        $handler->setDefaultLogger($logger, \E_ERROR);
+        $handler->setExceptionHandler(function () {});
+        $handler->handleException($exception);
+
+        $logs = $logger->cleanLogs();
+
+        $this->assertCount(1, $logs);
+        $this->assertSame('Uncaught Exception: Invalid "{ exception }".', $logs[0][1]);
+        $this->assertSame($exception, $logs[0][2]['exception']);
+    }
+
     #[DataProvider('handleExceptionProvider')]
     #[WithoutErrorHandler]
     public function testHandleException(string $expectedMessage, \Throwable $exception, ?string $enhancedMessage = null)

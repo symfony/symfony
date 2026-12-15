@@ -13,10 +13,13 @@ namespace Symfony\Component\Mailer\EventListener;
 
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Event\MessageEvent;
 use Symfony\Component\Mailer\Exception\RuntimeException;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Crypto\SMimeEncrypter;
+use Symfony\Component\Mime\Header\Headers;
+use Symfony\Component\Mime\Header\MailboxListHeader;
 use Symfony\Component\Mime\Message;
 
 /**
@@ -125,6 +128,10 @@ final class SmimeEncryptedMessageListener implements EventSubscriberInterface
             throw new RuntimeException('No S/MIME certificate found for any recipient.');
         }
 
+        if ($bccRecipients = array_intersect($this->getDisclosedBccRecipients($headers, $envelope), array_keys($certificatePaths))) {
+            throw new RuntimeException(\sprintf('Unable to encrypt the message for the Bcc recipient(s) "%s" and for other recipients at once: an S/MIME message identifies the certificate of each of its recipients. Send the blind copies as separate messages.', implode('", "', $bccRecipients)));
+        }
+
         if ($this->encryptForSender) {
             $sender = $envelope->getSender();
             if (null !== $senderCertificatePath = $this->smimeRepository->findCertificatePathFor($sender->getAddress())) {
@@ -147,6 +154,48 @@ final class SmimeEncryptedMessageListener implements EventSubscriberInterface
         return \in_array($headerValue, [self::ON_MISSING_CERTIFICATE_FAIL, self::ON_MISSING_CERTIFICATE_ENCRYPT, self::ON_MISSING_CERTIFICATE_SKIP], true)
             ? $headerValue
             : $this->onMissingCertificate;
+    }
+
+    /**
+     * @return string[]
+     */
+    private function getDisclosedBccRecipients(Headers $headers, Envelope $envelope): array
+    {
+        $sender = strtolower($envelope->getSender()->getAddress());
+        $recipients = [];
+        foreach ($envelope->getRecipients() as $recipient) {
+            if ($sender !== $address = strtolower($recipient->getAddress())) {
+                $recipients[$address] = $recipient->getAddress();
+            }
+        }
+
+        if (\count($recipients) < 2) {
+            return [];
+        }
+
+        return array_values(array_diff_key(
+            $recipients,
+            $this->getAddresses($headers, 'To'),
+            $this->getAddresses($headers, 'Cc'),
+        ));
+    }
+
+    /**
+     * @return array<string, true>
+     */
+    private function getAddresses(Headers $headers, string $name): array
+    {
+        $addresses = [];
+        foreach ($headers->all($name) as $header) {
+            if (!$header instanceof MailboxListHeader) {
+                continue;
+            }
+            foreach ($header->getAddresses() as $address) {
+                $addresses[strtolower($address->getAddress())] = true;
+            }
+        }
+
+        return $addresses;
     }
 
     public static function getSubscribedEvents(): array

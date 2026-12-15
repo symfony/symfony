@@ -38,6 +38,7 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
     private $client;
     private $cache;
     private $defaultOptions = self::OPTIONS_DEFAULTS;
+    private $configuredOptions = [];
 
     public function __construct(HttpClientInterface $client, StoreInterface $store, array $defaultOptions = [])
     {
@@ -61,7 +62,20 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
 
         if ($defaultOptions) {
             [, $this->defaultOptions] = self::prepareRequest(null, null, $defaultOptions, $this->defaultOptions);
+            $this->configuredOptions = self::mergeDefaultOptions($defaultOptions, [], true);
         }
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    public function withOptions(array $options): self
+    {
+        $clone = clone $this;
+        $clone->defaultOptions = self::mergeDefaultOptions($options, $this->defaultOptions);
+        $clone->configuredOptions = self::mergeDefaultOptions($options, $this->configuredOptions, true);
+
+        return $clone;
     }
 
     /**
@@ -80,12 +94,15 @@ class CachingHttpClient implements HttpClientInterface, ResetInterface
             }
         }
 
+        // Pass only the options given to this decorator and the ones it needs, so that the decorated client applies its default options to the others
+        $forwardedOptions = array_intersect_key($options, $givenOptions + $this->configuredOptions + ['headers' => true, 'normalized_headers' => true, 'body' => true]);
+
         if (!empty($options['body']) || !empty($options['extra']['no_cache']) || !\in_array($method, ['GET', 'HEAD', 'OPTIONS'])) {
-            return $this->client->request($method, $url, $options);
+            return $this->client->request($method, $url, $forwardedOptions);
         }
 
         $request = Request::create($url, $method);
-        $request->attributes->set('http_client_options', $options);
+        $request->attributes->set('http_client_options', $forwardedOptions);
 
         foreach ($options['normalized_headers'] as $name => $values) {
             if ('cookie' !== $name) {

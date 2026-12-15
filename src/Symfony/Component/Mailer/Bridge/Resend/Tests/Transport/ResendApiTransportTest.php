@@ -54,11 +54,10 @@ class ResendApiTransportTest extends TestCase
     public function testCustomHeader()
     {
         $params = ['param1' => 'foo', 'param2' => 'bar'];
-        $json = json_encode(['custom_header_1' => 'custom_value_1']);
 
         $email = new Email();
         $email->getHeaders()
-            ->add(new MetadataHeader('custom', $json))
+            ->add(new MetadataHeader('custom', 'custom_value_1'))
             ->add(new TagHeader('TagInHeaders'))
             ->addTextHeader('x-custom-id', '1')
             ->addParameterizedHeader('x-custom-params', 'custom', $params)
@@ -69,16 +68,48 @@ class ResendApiTransportTest extends TestCase
         $method = new \ReflectionMethod(ResendApiTransport::class, 'getPayload');
         $payload = $method->invoke($transport, $email, $envelope);
 
-        $this->assertArrayHasKey('X-Metadata-custom', $payload['headers']);
-        $this->assertEquals($json, $payload['headers']['X-Metadata-custom']);
-        $this->assertArrayHasKey('tags', $payload);
-        $this->assertEquals(['X-Tag' => 'TagInHeaders'], current($payload['tags']));
+        $this->assertSame([['name' => 'custom', 'value' => 'custom_value_1']], $payload['tags']);
+        $this->assertArrayNotHasKey('X-Metadata-custom', $payload['headers']);
+        $this->assertArrayHasKey('X-Tag', $payload['headers']);
+        $this->assertEquals('TagInHeaders', $payload['headers']['X-Tag']);
         $this->assertArrayHasKey('x-custom-id', $payload['headers']);
         $this->assertEquals('1', $payload['headers']['x-custom-id']);
         $this->assertArrayHasKey('x-custom-params', $payload['headers']);
         $this->assertEquals('custom; param1=foo; param2=bar', $payload['headers']['x-custom-params']);
         $this->assertArrayHasKey('foo', $payload['headers']);
         $this->assertEquals('bar', $payload['headers']['foo']);
+    }
+
+    public function testCustomHeadersAreNotFolded()
+    {
+        $email = new Email();
+        $email->getHeaders()
+            ->addTextHeader('X-Name', 'Тони Старк из Мстителей')
+            ->addParameterizedHeader('X-Params', 'custom', ['name' => 'Тони Старк из Мстителей']);
+        $envelope = new Envelope(new Address('alice@system.com', 'Alice'), [new Address('bob@system.com', 'Bob')]);
+
+        $transport = new ResendApiTransport('ACCESS_KEY');
+        $method = new \ReflectionMethod(ResendApiTransport::class, 'getPayload');
+        $payload = $method->invoke($transport, $email, $envelope);
+
+        $this->assertSame('=?utf-8?Q?=D0=A2=D0=BE=D0=BD=D0=B8_=D0=A1=D1=82=D0=B0?= =?utf-8?Q?=D1=80=D0=BA_=D0=B8=D0=B7_=D0=9C=D1=81=D1=82=D0=B8=D1=82=D0=B5?= =?utf-8?Q?=D0=BB=D0=B5=D0=B9?=', $payload['headers']['X-Name']);
+        $this->assertSame("custom; name*0*=utf-8''%D0%A2%D0%BE%D0%BD%D0%B8%20%D0%A1%D1%82%D0%B0; name*1*=%D1%80%D0%BA%20%D0%B8%D0%B7%20%D0%9C%D1%81; name*2*=%D1%82%D0%B8%D1%82%D0%B5%D0%BB%D0%B5%D0%B9", $payload['headers']['X-Params']);
+    }
+
+    public function testSenderAndReturnPathAreNotSentAsCustomHeaders()
+    {
+        $email = new Email();
+        $email->from('fabpot@symfony.com')
+            ->sender(new Address('sender@symfony.com', 'Тони Старк из Мстителей'))
+            ->returnPath('bounce@symfony.com')
+            ->to('tony.stark@marvel.com');
+
+        $transport = new ResendApiTransport('ACCESS_KEY');
+        $method = new \ReflectionMethod(ResendApiTransport::class, 'getPayload');
+        $payload = $method->invoke($transport, $email, Envelope::create($email));
+
+        $this->assertSame('"Тони Старк из Мстителей" <sender@symfony.com>', $payload['from']);
+        $this->assertArrayNotHasKey('headers', $payload);
     }
 
     public function testSendThrowsForErrorResponse()

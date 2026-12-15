@@ -18,6 +18,7 @@ use Symfony\Bridge\PhpUnit\ClockMock;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\PropertyAccess\PropertyAccess;
 use Symfony\Component\Security\Core\Signature\Exception\ExpiredSignatureException;
+use Symfony\Component\Security\Core\Signature\Exception\InvalidSignatureException;
 use Symfony\Component\Security\Core\Signature\ExpiredSignatureStorage;
 use Symfony\Component\Security\Core\Signature\SignatureHasher;
 use Symfony\Component\Security\Core\User\InMemoryUser;
@@ -64,6 +65,45 @@ class SignatureHasherTest extends TestCase
 
         $hasher = new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], 's3cret', new ExpiredSignatureStorage($cache, 600), 1);
         $hasher->verifySignatureHash($user, $expires, $hasher->computeSignatureHash($user, $expires));
+    }
+
+    /**
+     * @dataProvider provideHashersOfDifferentPurposes
+     */
+    public function testHashOfAnotherPurposeIsRejected(string $signingPurpose, string $verifyingPurpose)
+    {
+        $user = new InMemoryUser('john', 'pa$$word');
+        $expires = time() + 500;
+        $hash = (new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], 's3cret', null, null, $signingPurpose))->computeSignatureHash($user, $expires);
+        $hasher = new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], 's3cret', null, null, $verifyingPurpose);
+
+        try {
+            $hasher->acceptSignatureHash('john', $expires, $hash);
+            $this->fail('The hash should have been rejected.');
+        } catch (InvalidSignatureException $e) {
+        }
+
+        $this->expectException(InvalidSignatureException::class);
+        $hasher->verifySignatureHash($user, $expires, $hash);
+    }
+
+    public static function provideHashersOfDifferentPurposes(): iterable
+    {
+        yield ['', 'login_link'];
+        yield ['login_link', ''];
+        yield ['login_link', 'other'];
+    }
+
+    public function testHashOfTheSamePurposeIsAccepted()
+    {
+        $user = new InMemoryUser('john', 'pa$$word');
+        $expires = time() + 500;
+        $hasher = new SignatureHasher(PropertyAccess::createPropertyAccessor(), ['password'], 's3cret', null, null, 'login_link');
+        $hash = $hasher->computeSignatureHash($user, $expires);
+
+        $hasher->acceptSignatureHash('john', $expires, $hash);
+        $hasher->verifySignatureHash($user, $expires, $hash);
+        $this->addToAssertionCount(1);
     }
 }
 

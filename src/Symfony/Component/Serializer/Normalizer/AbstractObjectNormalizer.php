@@ -452,10 +452,24 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
         }
 
         $originalNormalizedData = $normalizedData;
+        unset($context['_denormalized_constructor_arguments']);
         $object = $this->instantiateObject($normalizedData, $mappedClass, $context, new \ReflectionClass($mappedClass), $allowedAttributes, $format);
         $resolvedClass = ($this->objectClassResolver)($object);
 
+        // the arguments of a constructor that failed are denormalized already
+        $denormalizedArguments = $context['_denormalized_constructor_arguments'] ?? [];
+        unset($context['_denormalized_constructor_arguments']);
+
         foreach ($normalizedData as $attribute => $value) {
+            if (isset($context['_max_collected_denormalization_errors']) && \count($context['not_normalizable_value_exceptions'] ?? []) >= $context['_max_collected_denormalization_errors']) {
+                break;
+            }
+
+            $isDenormalized = \array_key_exists($attribute, $denormalizedArguments);
+            if ($isDenormalized) {
+                $value = $denormalizedArguments[$attribute];
+            }
+
             if ($this->nameConverter) {
                 $notConverted = $attribute;
                 $attribute = $this->nameConverter->denormalize($attribute, $resolvedClass, $format, $context);
@@ -514,19 +528,21 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
                 }
             }
 
-            if (null !== $types) {
-                try {
-                    $value = $this->validateAndDenormalize($types, $resolvedClass, $attribute, $value, $format, $attributeContext);
-                } catch (NotNormalizableValueException $exception) {
-                    if (isset($context['not_normalizable_value_exceptions'])) {
-                        $context['not_normalizable_value_exceptions'][] = $exception;
-                        continue;
+            if (!$isDenormalized) {
+                if (null !== $types) {
+                    try {
+                        $value = $this->validateAndDenormalize($types, $resolvedClass, $attribute, $value, $format, $attributeContext);
+                    } catch (NotNormalizableValueException $exception) {
+                        if (isset($context['not_normalizable_value_exceptions'])) {
+                            $context['not_normalizable_value_exceptions'][] = $exception;
+                            continue;
+                        }
+                        throw $exception;
                     }
-                    throw $exception;
                 }
-            }
 
-            $value = $this->applyCallbacks($value, $resolvedClass, $declaredAttribute, $format, $attributeContext);
+                $value = $this->applyCallbacks($value, $resolvedClass, $declaredAttribute, $format, $attributeContext);
+            }
 
             try {
                 $this->setAttributeValue($object, $attribute, $value, $format, $attributeContext);

@@ -13,8 +13,11 @@ namespace Symfony\Component\HttpClient\Tests;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\HttpClient\HttpClientTrait;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -199,6 +202,62 @@ class HttpClientTraitTest extends TestCase
 
         yield 'native' => [fopen('https://github.githubassets.com/images/icons/emoji/unicode/1f44d.png', 'r')];
         yield 'symfony' => [HttpClient::create()->request('GET', 'https://github.githubassets.com/images/icons/emoji/unicode/1f44d.png')->toStream()];
+    }
+
+    /**
+     * @dataProvider provideNormalizeBodyMultipartForwardStreamContentLength
+     */
+    public function testNormalizeBodyMultipartForwardStreamContentLength(array $responseHeaders, bool $hasContentLength)
+    {
+        $client = new MockHttpClient(new MockResponse('foobarbaz', ['response_headers' => $responseHeaders]));
+
+        $headers = [];
+        $body = self::normalizeBody(['file' => $client->request('GET', 'http://example.com/file')->toStream()], $headers);
+
+        $result = '';
+        while ('' !== $data = $body(self::$CHUNK_SIZE)) {
+            $result .= $data;
+        }
+
+        $this->assertStringContainsString("\r\n\r\nfoobarbaz\r\n", $result);
+        $this->assertSame($hasContentLength ? ['Content-Length: '.\strlen($result)] : null, $headers['content-length'] ?? null);
+    }
+
+    public static function provideNormalizeBodyMultipartForwardStreamContentLength(): iterable
+    {
+        yield [['Content-Length: 9'], true];
+        yield [['HTTP/1.1 302 Found', 'Content-Length: 0', 'HTTP/1.1 200 OK', 'Content-Length: 9'], true];
+        yield [['Content-Length: 9', 'Transfer-Encoding: chunked'], false];
+        yield [['Content-Length: 9, 9'], false];
+    }
+
+    /**
+     * @dataProvider provideNormalizeBodyMultipartStreamNotMatchingItsLength
+     */
+    public function testNormalizeBodyMultipartStreamNotMatchingItsLength(string $content, string $expectedMessage)
+    {
+        $file = fopen('php://memory', 'r+');
+        fwrite($file, 'foobar');
+        rewind($file);
+
+        $headers = [];
+        $body = self::normalizeBody(['file' => $file], $headers);
+
+        ftruncate($file, 0);
+        fwrite($file, $content);
+        rewind($file);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        while ('' !== $body(self::$CHUNK_SIZE)) {
+        }
+    }
+
+    public static function provideNormalizeBodyMultipartStreamNotMatchingItsLength(): iterable
+    {
+        yield ['foobarbaz', 'Uploaded stream is longer than expected for body part "file".'];
+        yield ['foo', 'Uploaded stream is shorter than expected for body part "file".'];
     }
 
     /**

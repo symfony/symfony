@@ -35,8 +35,9 @@ class SignatureHasher
      * @param array                        $signatureProperties      Properties of the User; the hash is invalidated if these properties change
      * @param ExpiredSignatureStorage|null $expiredSignaturesStorage If provided, secures a sequence of hashes that are expired
      * @param int|null                     $maxUses                  Used together with $expiredSignatureStorage to allow a maximum usage of a hash
+     * @param string                       $purpose                  What the hashes are used for, e.g. "login_link"; hashes made for another purpose are rejected
      */
-    public function __construct(PropertyAccessorInterface $propertyAccessor, array $signatureProperties, #[\SensitiveParameter] string $secret, ?ExpiredSignatureStorage $expiredSignaturesStorage = null, ?int $maxUses = null)
+    public function __construct(PropertyAccessorInterface $propertyAccessor, array $signatureProperties, #[\SensitiveParameter] string $secret, ?ExpiredSignatureStorage $expiredSignaturesStorage = null, ?int $maxUses = null, string $purpose = '')
     {
         if (!$secret) {
             throw new InvalidArgumentException('A non-empty secret is required.');
@@ -44,7 +45,7 @@ class SignatureHasher
 
         $this->propertyAccessor = $propertyAccessor;
         $this->signatureProperties = $signatureProperties;
-        $this->secret = $secret;
+        $this->secret = '' === $purpose ? $secret : hash_hmac('sha256', $purpose, $secret, true);
         $this->expiredSignaturesStorage = $expiredSignaturesStorage;
         $this->maxUses = $maxUses;
     }

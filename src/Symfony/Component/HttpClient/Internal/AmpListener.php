@@ -92,6 +92,9 @@ class AmpListener implements EventListener
         $this->info['debug'] .= \sprintf("* Connected to %s (%s) port %d\n", $request->getUri()->getHost(), $host, $this->info['primary_port']);
 
         if ((isset($this->info['peer_certificate_chain']) || $this->pinSha256) && null !== $tlsInfo = $stream->getTlsInfo()) {
+            // a retry or a redirect uses another connection: the chain must be the one of the current peer
+            $this->info['peer_certificate_chain'] = [];
+
             foreach ($tlsInfo->getPeerCertificates() as $cert) {
                 $this->info['peer_certificate_chain'][] = openssl_x509_read($cert->toPem());
             }

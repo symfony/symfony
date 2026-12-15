@@ -14,6 +14,7 @@ namespace Symfony\Bundle\SecurityBundle\Tests\Functional;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Bundle\SecurityBundle\Security\FirewallConfig;
 use Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\SecuredPageBundle\Security\Core\User\ArrayUserProvider;
+use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -123,6 +124,25 @@ class SecurityTest extends AbstractWebTestCase
 
         $client->request('GET', '/main/logged-in');
         $this->assertSame(['message' => 'Welcome back @no-role-username'], json_decode($client->getResponse()->getContent(), true));
+    }
+
+    public function testLoginFromStatelessFirewallChangesTheSessionId()
+    {
+        $client = $this->createClient(['test_case' => 'SecurityHelper', 'root_config' => 'config.yml']);
+
+        $session = static::getContainer()->get('session.factory')->createSession();
+        $session->set('foo', 'bar');
+        $session->save();
+        $client->getCookieJar()->set(new Cookie($session->getName(), $session->getId(), null, null, 'localhost'));
+
+        static::getContainer()->get(ForceLoginController::class)->firewallName = 'main';
+        $client->request('GET', '/stateless/force-login', [], [], ['PHP_AUTH_USER' => 'chalasr', 'PHP_AUTH_PW' => 'the-password']);
+        $this->assertSame(['message' => 'Welcome @chalasr!'], json_decode($client->getResponse()->getContent(), true));
+
+        $this->assertNotSame($session->getId(), $client->getCookieJar()->get($session->getName(), '/', 'localhost')->getValue());
+
+        $client->request('GET', '/main/logged-in');
+        $this->assertSame(['message' => 'Welcome back @chalasr'], json_decode($client->getResponse()->getContent(), true));
     }
 
     public function testLogout()

@@ -78,6 +78,28 @@ abstract class AbstractRedisSessionHandlerTestCase extends TestCase
         $this->assertEquals('data', $this->redisClient->get(self::PREFIX.'id'));
     }
 
+    public function testWriteSessionThatWasRead()
+    {
+        $this->redisClient->set(self::PREFIX.'id', 'data');
+        $this->assertSame('data', $this->storage->read('id'));
+
+        $this->assertTrue($this->storage->write('id', 'new data'));
+
+        $this->assertSame('new data', $this->redisClient->get(self::PREFIX.'id'));
+        $this->assertGreaterThan(0, $this->redisClient->ttl(self::PREFIX.'id'));
+    }
+
+    public function testWriteDoesNotRecreateSessionDestroyedSinceRead()
+    {
+        $this->redisClient->set(self::PREFIX.'id', 'data');
+        $this->assertSame('data', $this->storage->read('id'));
+
+        $this->redisClient->del(self::PREFIX.'id');
+
+        $this->assertTrue($this->storage->write('id', 'new data'));
+        $this->assertFalse((bool) $this->redisClient->exists(self::PREFIX.'id'));
+    }
+
     public function testUseSessionGcMaxLifetimeAsTimeToLive()
     {
         $this->storage->write('id', 'data');

@@ -87,7 +87,7 @@ class RouteCompiler implements RouteCompilerInterface
             $requirements = $route->getRequirements();
             unset($requirements['_locale']);
             $route->setRequirements($requirements);
-            $route->setPath(str_replace('{_locale}', $locale, $route->getPath()));
+            $route->setPath(str_replace(['{_locale}', '{!_locale}'], $locale, $route->getPath()));
         }
 
         $path = $route->getPath();
@@ -348,8 +348,11 @@ class RouteCompiler implements RouteCompilerInterface
         }
         // Variable tokens
         if (0 === $index && 0 === $firstOptional) {
-            // When the only token is an optional variable token, the separator is required
-            return \sprintf('%s(?P<%s>%s)?', preg_quote($token[1]), $token[3], $token[2]);
+            // When all the tokens are optional variables, the first separator is required and the
+            // first variable encloses the next ones, which cannot be given while it is left out
+            return 1 === \count($tokens)
+                ? \sprintf('%s(?P<%s>%s)?', preg_quote($token[1]), $token[3], $token[2])
+                : \sprintf('%s(?:(?P<%s>%s)', preg_quote($token[1]), $token[3], $token[2]);
         }
         $regexp = \sprintf('%s(?P<%s>%s)', preg_quote($token[1]), $token[3], $token[2]);
         if ($index >= $firstOptional) {
@@ -360,7 +363,7 @@ class RouteCompiler implements RouteCompilerInterface
             $nbTokens = \count($tokens);
             if ($nbTokens - 1 == $index) {
                 // Close the optional subpatterns
-                $regexp .= str_repeat(')?', $nbTokens - $firstOptional - (0 === $firstOptional ? 1 : 0));
+                $regexp .= str_repeat(')?', $nbTokens - $firstOptional);
             }
         }
 

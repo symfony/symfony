@@ -57,9 +57,8 @@ class CsrfValidationListener implements EventSubscriberInterface
     public function preSubmit(FormEvent $event)
     {
         $form = $event->getForm();
-        $postRequestSizeExceeded = 'POST' === $form->getConfig()->getMethod() && $this->serverParams->hasPostMaxSizeBeenExceeded();
 
-        if ($form->isRoot() && $form->getConfig()->getOption('compound') && !$postRequestSizeExceeded) {
+        if ($form->isRoot() && $form->getConfig()->getOption('compound')) {
             $data = $event->getData();
 
             $csrfValue = \is_string($data[$this->fieldName] ?? null) ? $data[$this->fieldName] : null;

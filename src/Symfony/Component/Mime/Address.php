@@ -104,6 +104,11 @@ final class Address
             throw new InvalidArgumentException(\sprintf('Could not parse "%s" to a "%s" instance.', $address, self::class));
         }
 
+        // an addr-spec can hold "<" and ">" in a quoted string, a comment or a domain-literal, but never ends with ">"
+        if ('>' !== substr(rtrim($address), -1) && substr_count($address, '@') !== substr_count($matches['addrSpec'], '@')) {
+            return new self($address);
+        }
+
         return new self($matches['addrSpec'], trim($matches['displayName'], ' \'"'));
     }
 

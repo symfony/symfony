@@ -23,6 +23,7 @@ use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpClient\ScopingHttpClient;
 use Symfony\Component\HttpClient\TraceableHttpClient;
+use Symfony\Component\HttpClient\UriTemplateHttpClient;
 use Symfony\Component\HttpKernel\HttpCache\StoreInterface;
 use Symfony\Contracts\HttpClient\Test\TestHttpServer;
 
@@ -386,6 +387,32 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         yield 'auth_bearer' => [['auth_bearer' => 'foo'], ['auth_bearer' => null]];
         yield 'Authorization header' => [['headers' => ['Authorization' => 'Bearer foo']], ['headers' => ['Authorization' => []]]];
         yield 'Cookie header' => [['headers' => ['Cookie' => 'a=b']], ['headers' => ['Cookie' => null]]];
+    }
+
+    public function testRedirectTargetsAreNotExpandedAsUriTemplates()
+    {
+        $requests = [];
+        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null];
+
+            switch (\count($requests)) {
+                case 1: return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/{secret}?id={id}']);
+                case 3: return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7{+base}@104.26.14.6/']);
+                default: return new MockResponse('OK');
+            }
+        });
+        $expander = static fn (string $url, array $vars): string => strtr($url, ['{secret}' => $vars['secret'], '{+base}' => $vars['base'], '{id}' => $vars['id'] ?? '']);
+        $client = new NoPrivateNetworkHttpClient(new UriTemplateHttpClient($mockClient, $expander, ['secret' => 'secret-token', 'base' => '/v2']));
+
+        $client->request('GET', 'https://104.26.14.6/{id}', ['vars' => ['id' => '123']])->getContent();
+        $client->request('GET', 'https://104.26.14.6/', ['auth_bearer' => 'foo'])->getContent();
+
+        $this->assertSame([
+            ['https://104.26.14.6/123', null],
+            ['https://104.26.14.7/%7Bsecret%7D?id=%7Bid%7D', null],
+            ['https://104.26.14.6/', 'Authorization: Bearer foo'],
+            ['https://104.26.14.6/', 'Authorization: Bearer foo'],
+        ], $requests);
     }
 
     public function testRedirectDoesNotRepeatTheQueryOption()

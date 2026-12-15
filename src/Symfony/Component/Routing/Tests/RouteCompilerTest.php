@@ -118,7 +118,7 @@ class RouteCompilerTest extends TestCase
             [
                 'Route with only optional variables',
                 ['/{foo}/{bar}', ['foo' => 'foo', 'bar' => 'bar']],
-                '', '{^/(?P<foo>[^/]++)?(?:/(?P<bar>[^/]++))?$}sD', ['foo', 'bar'], [
+                '', '{^/(?:(?P<foo>[^/]++)(?:/(?P<bar>[^/]++))?)?$}sD', ['foo', 'bar'], [
                     ['variable', '/', '[^/]++', 'bar'],
                     ['variable', '/', '[^/]++', 'foo'],
                 ],
@@ -236,6 +236,26 @@ class RouteCompilerTest extends TestCase
                 'patterns',
             ],
         ];
+    }
+
+    /**
+     * @dataProvider provideLocalePlaceholders
+     */
+    public function testLocaleOfLocalizedRouteIsInlined(string $path)
+    {
+        $route = new Route($path, ['_locale' => 'en', '_canonical_route' => 'admin'], ['_locale' => 'en']);
+        $compiled = $route->compile();
+
+        $this->assertSame('{^/en/admin$}sD', $compiled->getRegex());
+        $this->assertSame([], $compiled->getVariables());
+        $this->assertSame('/en/admin', $route->getPath());
+    }
+
+    public function provideLocalePlaceholders()
+    {
+        yield ['/{_locale}/admin'];
+        yield ['/{!_locale}/admin'];
+        yield ['/{!_locale<en|fr>}/admin'];
     }
 
     public function testRouteWithSameVariableTwice()

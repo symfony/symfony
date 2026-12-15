@@ -895,6 +895,31 @@ class HtmlSanitizerCustomTest extends TestCase
         );
     }
 
+    /**
+     * @dataProvider provideSrcsetCandidatesWhoseUrlIsRebuiltWithATrailingComma
+     */
+    public function testSrcsetCandidateWhoseUrlIsRebuiltWithATrailingCommaIsDropped(HtmlSanitizerConfig $config, string $input, string $expected)
+    {
+        $sanitizer = new HtmlSanitizer($config);
+
+        $output = $sanitizer->sanitize($input);
+
+        $this->assertSame($expected, $output);
+    }
+
+    public static function provideSrcsetCandidatesWhoseUrlIsRebuiltWithATrailingComma(): iterable
+    {
+        $config = (new HtmlSanitizerConfig())->allowElement('img', ['srcset']);
+        $restrictedConfig = $config->allowMediaHosts(['trusted.com']);
+
+        yield 'empty port' => [$config, '<img srcset="https://trusted.com,: /a.png 2x" />', '<img />'];
+        yield 'empty port before a valid candidate' => [$config, '<img srcset="https://trusted.com,: /a.png 2x, https://trusted.com/b.png 1x" />', '<img srcset="https://trusted.com/b.png 1x" />'];
+        yield 'empty port in a nested URL' => [$config->allowMediaSchemes(['https', 'view-source']), '<img srcset="view-source:https://trusted.com,: /a.png 2x" />', '<img />'];
+        yield 'empty port without descriptors' => [$config, '<img srcset="https://trusted.com,:, https://trusted.com/b.png 1x" />', '<img srcset="https://trusted.com/b.png 1x" />'];
+        yield 'hostless scheme with a host list' => [$restrictedConfig, '<img srcset="data://x,: https://evil.com/x.png 2x" />', '<img />'];
+        yield 'descriptors in parentheses' => [$restrictedConfig, '<img srcset="data://x,: (a, https://evil.com/x.png 1x, https://evil.com/y.png 2x" />', '<img />'];
+    }
+
     public function testSrcsetDescriptorWhitespaceIsNormalized()
     {
         $config = (new HtmlSanitizerConfig())
@@ -1040,6 +1065,59 @@ class HtmlSanitizerCustomTest extends TestCase
             '<q cite="https://symfony.com">Hello world</q>',
             $this->sanitize($config, '<q cite="https://symfony.com">Hello world</q>')
         );
+    }
+
+    /**
+     * @dataProvider provideSvgAnimationsOfLinks
+     */
+    public function testSvgAnimationsCannotSetLinks(string $input, string $expected)
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->allowElement('svg')
+            ->allowElement('a', ['href', 'id'])
+            ->allowElement('circle', ['r'])
+            ->allowElement('set', ['attributename', 'to', 'href'])
+            ->allowElement('animate', ['attributename', 'values', 'from', 'to', 'dur'])
+            ->allowRelativeMedias()
+        ;
+
+        $this->assertSame($expected, $this->sanitize($config, $input));
+    }
+
+    public static function provideSvgAnimationsOfLinks(): iterable
+    {
+        yield 'set' => [
+            '<svg><a><set attributeName="href" to="javascript:alert(1)"/><circle r="5"/></a></svg>',
+            '<svg><a><set to="javascript:alert(1)"></set><circle r="5"></circle></a></svg>',
+        ];
+        yield 'animate with values' => [
+            '<svg><a><animate attributeName="href" values="javascript:alert(1)" dur="1s"/><circle r="5"/></a></svg>',
+            '<svg><a><animate values="javascript:alert(1)" dur="1s"></animate><circle r="5"></circle></a></svg>',
+        ];
+        yield 'animate with from and to' => [
+            '<svg><a><animate attributeName="href" from="javascript:alert(1)" to="javascript:alert(2)" dur="1s"/><circle r="5"/></a></svg>',
+            '<svg><a><animate from="javascript:alert(1)" to="javascript:alert(2)" dur="1s"></animate><circle r="5"></circle></a></svg>',
+        ];
+        yield 'link of another element' => [
+            '<svg><a id="link"><circle r="5"/></a><set href="#link" attributeName="href" to="javascript:alert(1)"/></svg>',
+            '<svg><a id="link"><circle r="5"></circle></a><set href="#link" to="javascript:alert(1)"></set></svg>',
+        ];
+        yield 'xlink:href' => [
+            '<svg><a><set attributeName="xlink:href" to="javascript:alert(1)"/><circle r="5"/></a></svg>',
+            '<svg><a><set to="javascript:alert(1)"></set><circle r="5"></circle></a></svg>',
+        ];
+        yield 'character references' => [
+            '<svg><a><set attributeName="&#104;&#x72;ef" to="javascript:alert(1)"/><circle r="5"/></a></svg>',
+            '<svg><a><set to="javascript:alert(1)"></set><circle r="5"></circle></a></svg>',
+        ];
+        yield 'case and white space' => [
+            '<svg><a><set attributeName=" HREF " to="javascript:alert(1)"/><circle r="5"/></a></svg>',
+            '<svg><a><set to="javascript:alert(1)"></set><circle r="5"></circle></a></svg>',
+        ];
+        yield 'another attribute' => [
+            '<svg><circle r="5"><animate attributeName="r" values="5;9" dur="1s"/></circle></svg>',
+            '<svg><circle r="5"><animate attributename="r" values="5;9" dur="1s"></animate></circle></svg>',
+        ];
     }
 
     /**

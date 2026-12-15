@@ -126,4 +126,13 @@ class Rfc2231EncoderTest extends TestCase
         }
         closedir($sampleFp);
     }
+
+    public function testInvalidUtf8IsEncodedOnce()
+    {
+        $encoder = new Rfc2231Encoder();
+
+        $encoded = $encoder->encodeString(str_repeat("\xE9", 100).'ab');
+
+        $this->assertSame(str_repeat('%3F', 100).'ab', str_replace("\r\n", '', $encoded));
+    }
 }

@@ -292,6 +292,10 @@ trait RedisTrait
 
                         if ($address = @$sentinel->getMasterAddrByName($params['redis_sentinel'])) {
                             [$host, $port] = $address;
+
+                            if ($tls) {
+                                $host = 'tls://'.$host;
+                            }
                         }
                     } catch (\RedisException|\Relay\Exception $redisException) {
                     }
@@ -432,6 +436,13 @@ trait RedisTrait
                     if (null !== $sentinelUsername) {
                         $hosts[$i]['username'] ??= $sentinelUsername;
                     }
+                }
+            }
+            if ($tls) {
+                $params['parameters'] += ['scheme' => 'tls'];
+
+                if (isset($params['ssl'])) {
+                    $params['parameters'] += ['ssl' => $params['ssl']];
                 }
             }
 

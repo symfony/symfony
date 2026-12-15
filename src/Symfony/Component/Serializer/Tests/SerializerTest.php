@@ -73,6 +73,8 @@ use Symfony\Component\Serializer\Tests\Fixtures\ObjectCollectionPropertyDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\Php74Full;
 use Symfony\Component\Serializer\Tests\Fixtures\Php80WithOptionalConstructorParameter;
 use Symfony\Component\Serializer\Tests\Fixtures\Php80WithPromotedTypedConstructor;
+use Symfony\Component\Serializer\Tests\Fixtures\RecursiveConstructorDummy;
+use Symfony\Component\Serializer\Tests\Fixtures\RecursiveVariadicConstructorDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\TraversableDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\TrueBuiltInDummy;
 use Symfony\Component\Serializer\Tests\Fixtures\UpcomingDenormalizerInterface as DenormalizerInterface;
@@ -1630,6 +1632,75 @@ class SerializerTest extends TestCase
         $this->assertSame($nameConverter->cacheKeys[0], $nameConverter->cacheKeys[1]);
     }
 
+    public function testPartialDenormalizationStopsOnceEnoughErrorsAreCollectedForVariadicParameter()
+    {
+        $itemDenormalizer = new class implements DenormalizerInterface {
+            public int $calls = 0;
+
+            public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
+            {
+                ++$this->calls;
+
+                throw NotNormalizableValueException::createForUnexpectedDataType('Invalid item.', $data, ['string'], $context['deserialization_path'] ?? null);
+            }
+
+            public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
+            {
+                return DummyWithVariadicParameter::class !== $type;
+            }
+
+            public function getSupportedTypes(?string $format): array
+            {
+                return ['*' => false];
+            }
+        };
+        $serializer = new Serializer([$itemDenormalizer, new ObjectNormalizer()]);
+
+        try {
+            $serializer->denormalize(['variadic' => array_fill(0, 10, 'a')], DummyWithVariadicParameter::class, null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+                '_max_collected_denormalization_errors' => 3,
+            ]);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', PartialDenormalizationException::class));
+        } catch (PartialDenormalizationException) {
+            $this->assertSame(3, $itemDenormalizer->calls);
+        }
+    }
+
+    public function testPartialDenormalizationStopsOnceEnoughErrorsAreCollectedForNestedObjects()
+    {
+        $data = ['value' => 'a'];
+        for ($i = 0; $i < 10; ++$i) {
+            $data = ['value' => 'a', 'child' => $data];
+        }
+        $serializer = new Serializer([new ObjectNormalizer(null, null, null, new ReflectionExtractor())]);
+
+        try {
+            $serializer->denormalize($data, NestedObjectDummy::class, null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+                '_max_collected_denormalization_errors' => 3,
+            ]);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', PartialDenormalizationException::class));
+        } catch (PartialDenormalizationException $e) {
+            $this->assertSame(['value', 'child.value', 'child.child.value'], array_map(static fn ($error) => $error->getPath(), $e->getErrors()));
+        }
+    }
+
+    public function testPartialDenormalizationStopsAfter50ErrorsByDefault()
+    {
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(null, null, null, new ReflectionExtractor())]);
+
+        try {
+            $serializer->denormalize(array_fill(0, 100, []), NestedObjectDummy::class.'[]', null, [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+            ]);
+            $this->fail(\sprintf('Expected "%s" to be thrown.', PartialDenormalizationException::class));
+        } catch (PartialDenormalizationException $e) {
+            $this->assertCount(50, $e->getErrors());
+            $this->assertSame('[49].value', $e->getErrors()[49]->getPath());
+        }
+    }
+
     public function testGroupsOnClassSerialization()
     {
         $obj = new Fixtures\Attributes\GroupClassDummy();
@@ -1876,6 +1947,66 @@ class SerializerTest extends TestCase
 
         $this->assertSame('one', $object->item);
         $this->assertSame('final', $object->type); // Value set in the constructor; must not be changed during deserialization
+    }
+
+    /**
+     * @dataProvider provideRecursiveConstructorClasses
+     */
+    public function testPartialDenormalizationDoesNotDenormalizeConstructorArgumentsTwice(string $class, string $leaf, string $node, array $expectedPaths)
+    {
+        $json = $leaf;
+        for ($i = 0; $i < 10; ++$i) {
+            $json = sprintf($node, $json);
+        }
+
+        $extractor = new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]);
+        $serializer = new Serializer([new ArrayDenormalizer(), new ObjectNormalizer(null, null, null, $extractor)], ['json' => new JsonEncoder()]);
+
+        $class::$constructed = 0;
+        try {
+            $serializer->deserialize($json, $class, 'json', [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+            ]);
+
+            $this->fail();
+        } catch (PartialDenormalizationException $e) {
+        }
+
+        $this->assertSame(1, $class::$constructed);
+
+        $object = $e->getData();
+        for ($i = 0; $i < 10; ++$i) {
+            $this->assertInstanceOf($class, $object);
+            $this->assertCount(1, $object->children);
+            $object = $object->children[0];
+        }
+        $this->assertSame('leaf', $object->name);
+
+        $this->assertSame($expectedPaths, array_map(function (NotNormalizableValueException $e) {
+            return $e->getPath();
+        }, $e->getErrors()));
+    }
+
+    public static function provideRecursiveConstructorClasses(): iterable
+    {
+        $paths = [];
+        for ($i = 0; $i < 10; ++$i) {
+            $paths[] = str_repeat('children[0].', $i).'name';
+        }
+        yield [RecursiveConstructorDummy::class, '{"children":[],"name":"leaf"}', '{"children":[%s],"name":[]}', array_reverse($paths)];
+
+        $paths = [];
+        for ($i = 0; $i < 10; ++$i) {
+            $paths[] = str_repeat('children.', $i).'name';
+        }
+        yield [RecursiveVariadicConstructorDummy::class, '{"name":"leaf","children":[]}', '{"name":[],"children":[%s]}', $paths];
+    }
+}
+
+class NestedObjectDummy
+{
+    public function __construct(public int $value, public ?NestedObjectDummy $child = null)
+    {
     }
 }
 

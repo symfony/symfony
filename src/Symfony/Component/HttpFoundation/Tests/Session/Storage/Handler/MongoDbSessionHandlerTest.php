@@ -150,6 +150,17 @@ class MongoDbSessionHandlerTest extends TestCase
         $this->assertGreaterThanOrEqual($expectedExpiry, round((string) $sessions[0]->expires_at / 1000));
     }
 
+    public function testWriteDoesNotRecreateSessionThatWasRead()
+    {
+        $this->insertSession('foo', 'bar', 0);
+        $this->assertSame('bar', $this->storage->read('foo'));
+
+        (new MongoDbSessionHandler($this->manager, $this->options))->destroy('foo');
+
+        $this->assertTrue($this->storage->write('foo', 'baz'));
+        $this->assertCount(0, $this->getSessions());
+    }
+
     public function testReplaceSessionData()
     {
         $this->storage->write('foo', 'bar');

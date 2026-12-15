@@ -29,6 +29,9 @@ services:
     Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\AuthenticatorBundle\ApiAuthenticator: ~
 
 security:
+    password_hashers:
+        Symfony\Component\Security\Core\User\InMemoryUser: plaintext
+
     providers:
         main:
             memory:
@@ -50,6 +53,11 @@ security:
                 check_path: /second/login/check
             custom_authenticators:
                 - 'Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\AuthenticatorBundle\ApiAuthenticator'
+            provider: main
+        stateless:
+            pattern: ^/stateless
+            stateless: true
+            http_basic: ~
             provider: main
 
     access_control:

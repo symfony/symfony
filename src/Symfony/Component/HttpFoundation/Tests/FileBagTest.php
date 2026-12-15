@@ -169,6 +169,63 @@ class FileBagTest extends TestCase
         $this->assertEquals($file, $files['image']['file']);
     }
 
+    /**
+     * @dataProvider provideIncompletePhpFileEntries
+     */
+    public function testShouldIgnoreIncompletePhpFileEntries(string $clientKey, array $missingKeys)
+    {
+        $tmpFile = $this->createTempFile();
+        $parallel = ['name' => '', 'type' => '', 'tmp_name' => '', 'error' => '', 'size' => '', 'zzz' => ''];
+        $entry = [
+            'name' => $parallel,
+            'full_path' => $parallel,
+            'type' => $parallel,
+            'tmp_name' => $parallel,
+            'error' => $parallel,
+            'size' => array_map('intval', $parallel),
+        ];
+        // the values that PHP takes from the client, like file names, form a file record of their own
+        $entry[$clientKey] = ['name' => 'a.txt', 'type' => 'text/plain', 'tmp_name' => $tmpFile, 'error' => '0', 'size' => '1'];
+
+        foreach ($missingKeys as $key) {
+            unset($entry[$key]);
+        }
+
+        $bag = new FileBag(['photos' => $entry]);
+
+        $this->assertNull($bag->get('photos'));
+    }
+
+    public static function provideIncompletePhpFileEntries(): iterable
+    {
+        yield 'file names' => ['full_path', ['name', 'error']];
+        yield 'content types' => ['type', ['name', 'error']];
+        yield 'client names' => ['name', ['error']];
+        yield 'no tmp_name' => ['type', ['name', 'error', 'tmp_name']];
+    }
+
+    public function testShouldConvertCompletePhpFileEntriesWithChildrenNamedLikeFileKeys()
+    {
+        $tmpFile = $this->createTempFile();
+        $bag = new FileBag(['photos' => [
+            'name' => ['name' => 'a.txt'],
+            'type' => ['name' => 'text/plain'],
+            'tmp_name' => ['name' => $tmpFile],
+            'error' => ['name' => 0],
+            'size' => ['name' => 1],
+        ]]);
+
+        $this->assertInstanceOf(UploadedFile::class, $bag->get('photos')['name']);
+    }
+
+    public function testShouldKeepUploadedFilesUnderChildrenNamedLikeFileKeys()
+    {
+        $file = new UploadedFile($this->createTempFile(), 'a.txt', 'text/plain', null, true);
+        $bag = new FileBag(['photos' => ['name' => $file]]);
+
+        $this->assertSame(['name' => $file], $bag->get('photos'));
+    }
+
     protected function createTempFile()
     {
         $tempFile = tempnam(sys_get_temp_dir().'/form_test', 'FormTest');

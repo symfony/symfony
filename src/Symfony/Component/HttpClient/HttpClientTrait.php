@@ -395,6 +395,7 @@ trait HttpClientTrait
 
             $body = explode('&', $body);
             $contentLength = 0;
+            $lengths = [];
 
             foreach ($body as $i => $part) {
                 [$k, $v] = explode('=', $part, 2);
@@ -420,26 +421,29 @@ trait HttpClientTrait
                 $filename = basename($m['filename'] ?? $m['uri'] ?? 'unknown');
                 $filename = str_replace(['"', "\r", "\n"], ['%22', '%0D', '%0A'], $filename);
                 $contentType = $m['content_type'] ?? null;
+                $length = null;
 
                 if (($headers = $m['wrapper_data'] ?? []) instanceof StreamWrapper) {
-                    $hasContentLength = false;
                     $headers = $headers->getResponse()->getInfo('response_headers');
-                } elseif ($hasContentLength = 0 < $h = fstat($v)['size'] ?? 0) {
-                    $contentLength += 0 <= $contentLength ? $h : 0;
+                } elseif (0 < $h = fstat($v)['size'] ?? 0) {
+                    $length = $h;
                 }
 
-                foreach (\is_array($headers) ? $headers : [] as $h) {
+                // Only the headers of the last response describe the stream when redirects were followed
+                foreach (\is_array($headers) ? array_reverse($headers) : [] as $h) {
+                    if (\is_string($h) && str_starts_with($h, 'HTTP/')) {
+                        break;
+                    }
                     if (\is_string($h) && 0 === stripos($h, 'Content-Type: ')) {
                         $contentType ??= substr($h, 14);
-                    } elseif (!$hasContentLength && \is_string($h) && 0 === stripos($h, 'Content-Length: ')) {
-                        $hasContentLength = true;
-                        $contentLength += 0 <= $contentLength ? substr($h, 16) : 0;
-                    } elseif (\is_string($h) && 0 === stripos($h, 'Content-Encoding: ')) {
+                    } elseif (\is_string($h) && 0 === stripos($h, 'Content-Length: ')) {
+                        $length ??= preg_match('/^\d++$/D', $h = substr($h, 16)) ? (int) $h : -1;
+                    } elseif (\is_string($h) && (0 === stripos($h, 'Content-Encoding: ') || 0 === stripos($h, 'Transfer-Encoding: '))) {
                         $contentLength = -1;
                     }
                 }
 
-                if (!$hasContentLength) {
+                if (null === $length || 0 > $length) {
                     $contentLength = -1;
                 }
                 if (null === $contentType && 'plainfile' === ($m['wrapper_type'] ?? null) && isset($m['uri'])) {
@@ -451,19 +455,23 @@ trait HttpClientTrait
                 $part .= "Content-Disposition: form-data; name=\"{$k}\"; filename=\"{$filename}\"\r\n";
                 $part .= "Content-Type: {$contentType}\r\n\r\n";
 
-                $contentLength += 0 <= $contentLength ? \strlen($part) : 0;
+                $contentLength += 0 <= $contentLength ? $length + \strlen($part) : 0;
                 $body[$i] = [$k, $part, $v];
+                $lengths[$i] = $length;
             }
 
             $body[++$i] = ['', "\r\n--{$boundary}--\r\n", null];
 
-            if (0 < $contentLength) {
-                $normalizedHeaders['content-length'] = ['Content-Length: '.($contentLength += \strlen($body[$i][1]))];
+            if (0 < $contentLength && \is_int($contentLength += \strlen($body[$i][1]))) {
+                $normalizedHeaders['content-length'] = ['Content-Length: '.$contentLength];
+            } else {
+                $lengths = [];
             }
 
-            $body = static function ($size) use ($body) {
+            $body = static function ($size) use ($body, $lengths) {
                 foreach ($body as $i => [$k, $part, $h]) {
                     unset($body[$i]);
+                    $length = $lengths[$i] ?? null;
 
                     yield $part;
 
@@ -471,8 +479,15 @@ trait HttpClientTrait
                         if (false === $part = fread($h, $size)) {
                             throw new TransportException(\sprintf('Error while reading uploaded stream for body part "%s".', $k));
                         }
+                        if (null !== $length && 0 > $length -= \strlen($part)) {
+                            throw new TransportException(\sprintf('Uploaded stream is longer than expected for body part "%s".', $k));
+                        }
 
                         yield $part;
+                    }
+
+                    if ($length) {
+                        throw new TransportException(\sprintf('Uploaded stream is shorter than expected for body part "%s".', $k));
                     }
                 }
                 $h = null;

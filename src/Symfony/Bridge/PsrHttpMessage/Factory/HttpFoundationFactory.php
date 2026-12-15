@@ -46,6 +46,16 @@ class HttpFoundationFactory implements HttpFoundationFactoryInterface
             $server['REQUEST_URI'] = $uri->getPath();
             $server['QUERY_STRING'] = $uri->getQuery();
 
+            // PSR-7 doesn't keep the query params in sync with the URI, but the query string must match the query bag;
+            // some implementations leave the query params empty, keep the query string of the URI for them
+            if ($queryParams = $psrRequest->getQueryParams()) {
+                @parse_str($server['QUERY_STRING'], $query);
+
+                if ($query !== $queryParams) {
+                    $server['QUERY_STRING'] = http_build_query($queryParams, '', '&');
+                }
+            }
+
             if ('' !== $server['QUERY_STRING']) {
                 $server['REQUEST_URI'] .= '?'.$server['QUERY_STRING'];
             }
@@ -58,6 +68,15 @@ class HttpFoundationFactory implements HttpFoundationFactoryInterface
         $server['REQUEST_METHOD'] = $psrRequest->getMethod();
 
         $server = array_replace($psrRequest->getServerParams(), $server);
+        $headers = $psrRequest->getHeaders();
+
+        foreach ($headers as $name => $values) {
+            // HeaderBag reads "_" as "-": like web servers, ignore these names so that they can't stand in for others,
+            // also when the server copied them to the HTTP_* parameters
+            if (str_contains($name, '_')) {
+                unset($headers[$name], $server['HTTP_'.strtoupper(strtr($name, '-', '_'))]);
+            }
+        }
 
         $parsedBody = $psrRequest->getParsedBody();
         $parsedBody = \is_array($parsedBody) ? $parsedBody : [];
@@ -71,7 +90,7 @@ class HttpFoundationFactory implements HttpFoundationFactoryInterface
             $server,
             $streamed ? $psrRequest->getBody()->detach() : $psrRequest->getBody()->__toString()
         );
-        $request->headers->add($psrRequest->getHeaders());
+        $request->headers->add($headers);
 
         return $request;
     }

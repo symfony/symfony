@@ -485,65 +485,45 @@ final class EnglishInflector implements InflectorInterface
             return [$plural];
         }
 
-        // The outer loop iterates over the entries of the plural table
-        // The inner loop $j iterates over the characters of the plural suffix
-        // in the plural table to compare them with the characters of the actual
-        // given plural suffix
         foreach (self::PLURAL_MAP as $map) {
-            $suffix = $map[0];
+            if (!str_starts_with($lowerPluralRev, $map[0])) {
+                continue;
+            }
+
             $suffixLength = $map[1];
-            $j = 0;
+            if ($suffixLength < $pluralLength) {
+                $nextIsVowel = str_contains('aeiou', $lowerPluralRev[$suffixLength]);
 
-            // Compare characters in the plural table and of the suffix of the
-            // given plural one by one
-            while ($suffix[$j] === $lowerPluralRev[$j]) {
-                // Let $j point to the next character
-                ++$j;
-
-                // Successfully compared the last character
-                // Add an entry with the singular suffix to the singular array
-                if ($j === $suffixLength) {
-                    // Is there any character preceding the suffix in the plural string?
-                    if ($j < $pluralLength) {
-                        $nextIsVowel = str_contains('aeiou', $lowerPluralRev[$j]);
-
-                        if (!$map[2] && $nextIsVowel) {
-                            // suffix may not succeed a vowel but next char is one
-                            break;
-                        }
-
-                        if (!$map[3] && !$nextIsVowel) {
-                            // suffix may not succeed a consonant but next char is one
-                            break;
-                        }
-                    }
-
-                    $newBase = substr($plural, 0, $pluralLength - $suffixLength);
-                    $newSuffix = $map[4];
-
-                    // Check whether the first character in the plural suffix
-                    // is uppercased. If yes, uppercase the first character in
-                    // the singular suffix too
-                    $firstUpper = ctype_upper($pluralRev[$j - 1]);
-
-                    if (\is_array($newSuffix)) {
-                        $singulars = [];
-
-                        foreach ($newSuffix as $newSuffixEntry) {
-                            $singulars[] = $newBase.($firstUpper ? ucfirst($newSuffixEntry) : $newSuffixEntry);
-                        }
-
-                        return $singulars;
-                    }
-
-                    return [$newBase.($firstUpper ? ucfirst($newSuffix) : $newSuffix)];
+                if (!$map[2] && $nextIsVowel) {
+                    // suffix may not succeed a vowel but next char is one
+                    continue;
                 }
 
-                // Suffix is longer than word
-                if ($j === $pluralLength) {
-                    break;
+                if (!$map[3] && !$nextIsVowel) {
+                    // suffix may not succeed a consonant but next char is one
+                    continue;
                 }
             }
+
+            $newBase = substr($plural, 0, $pluralLength - $suffixLength);
+            $newSuffix = $map[4];
+
+            // Check whether the first character in the plural suffix
+            // is uppercased. If yes, uppercase the first character in
+            // the singular suffix too
+            $firstUpper = ctype_upper($pluralRev[$suffixLength - 1]);
+
+            if (\is_array($newSuffix)) {
+                $singulars = [];
+
+                foreach ($newSuffix as $newSuffixEntry) {
+                    $singulars[] = $newBase.($firstUpper ? ucfirst($newSuffixEntry) : $newSuffixEntry);
+                }
+
+                return $singulars;
+            }
+
+            return [$newBase.($firstUpper ? ucfirst($newSuffix) : $newSuffix)];
         }
 
         // Assume that plural and singular is identical
@@ -561,66 +541,45 @@ final class EnglishInflector implements InflectorInterface
             return [$singular];
         }
 
-        // The outer loop iterates over the entries of the singular table
-        // The inner loop $j iterates over the characters of the singular suffix
-        // in the singular table to compare them with the characters of the actual
-        // given singular suffix
         foreach (self::SINGULAR_MAP as $map) {
-            $suffix = $map[0];
+            if (!str_starts_with($lowerSingularRev, $map[0])) {
+                continue;
+            }
+
             $suffixLength = $map[1];
-            $j = 0;
+            if ($suffixLength < $singularLength) {
+                $nextIsVowel = str_contains('aeiou', $lowerSingularRev[$suffixLength]);
 
-            // Compare characters in the singular table and of the suffix of the
-            // given plural one by one
-
-            while ($suffix[$j] === $lowerSingularRev[$j]) {
-                // Let $j point to the next character
-                ++$j;
-
-                // Successfully compared the last character
-                // Add an entry with the plural suffix to the plural array
-                if ($j === $suffixLength) {
-                    // Is there any character preceding the suffix in the plural string?
-                    if ($j < $singularLength) {
-                        $nextIsVowel = str_contains('aeiou', $lowerSingularRev[$j]);
-
-                        if (!$map[2] && $nextIsVowel) {
-                            // suffix may not succeed a vowel but next char is one
-                            break;
-                        }
-
-                        if (!$map[3] && !$nextIsVowel) {
-                            // suffix may not succeed a consonant but next char is one
-                            break;
-                        }
-                    }
-
-                    $newBase = substr($singular, 0, $singularLength - $suffixLength);
-                    $newSuffix = $map[4];
-
-                    // Check whether the first character in the singular suffix
-                    // is uppercased. If yes, uppercase the first character in
-                    // the singular suffix too
-                    $firstUpper = ctype_upper($singularRev[$j - 1]);
-
-                    if (\is_array($newSuffix)) {
-                        $plurals = [];
-
-                        foreach ($newSuffix as $newSuffixEntry) {
-                            $plurals[] = $newBase.($firstUpper ? ucfirst($newSuffixEntry) : $newSuffixEntry);
-                        }
-
-                        return $plurals;
-                    }
-
-                    return [$newBase.($firstUpper ? ucfirst($newSuffix) : $newSuffix)];
+                if (!$map[2] && $nextIsVowel) {
+                    // suffix may not succeed a vowel but next char is one
+                    continue;
                 }
 
-                // Suffix is longer than word
-                if ($j === $singularLength) {
-                    break;
+                if (!$map[3] && !$nextIsVowel) {
+                    // suffix may not succeed a consonant but next char is one
+                    continue;
                 }
             }
+
+            $newBase = substr($singular, 0, $singularLength - $suffixLength);
+            $newSuffix = $map[4];
+
+            // Check whether the first character in the singular suffix
+            // is uppercased. If yes, uppercase the first character in
+            // the singular suffix too
+            $firstUpper = ctype_upper($singularRev[$suffixLength - 1]);
+
+            if (\is_array($newSuffix)) {
+                $plurals = [];
+
+                foreach ($newSuffix as $newSuffixEntry) {
+                    $plurals[] = $newBase.($firstUpper ? ucfirst($newSuffixEntry) : $newSuffixEntry);
+                }
+
+                return $plurals;
+            }
+
+            return [$newBase.($firstUpper ? ucfirst($newSuffix) : $newSuffix)];
         }
 
         // Assume that plural is singular with a trailing `s`

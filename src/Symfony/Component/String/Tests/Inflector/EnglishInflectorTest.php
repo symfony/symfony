@@ -189,6 +189,9 @@ class EnglishInflectorTest extends TestCase
 
             // test casing: if the first letter was uppercase, it should remain so
             ['Men', 'Man'],
+            ['productCategories', 'productCategory'],
+            ['orderKeys', 'orderKey'],
+            ['salesPeople', 'salesPerson'],
             ['GrandChildren', 'GrandChild'],
             ['SubTrees', 'SubTree'],
         ];
@@ -348,6 +351,9 @@ class EnglishInflectorTest extends TestCase
 
             // test casing: if the first letter was uppercase, it should remain so
             ['Man', 'Men'],
+            ['productCategory', 'productCategories'],
+            ['orderKey', 'orderKeys'],
+            ['salesPerson', ['salesPersons', 'salesPeople']],
             ['GrandChild', 'GrandChildren'],
             ['SubTree', 'SubTrees'],
         ];

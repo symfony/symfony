@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T14:40:25Z
+
+I added `iterable` to the cascaded types. With this PR, `iterable|Foo` already cascades, because reflection expands it to `Traversable|Foo|array`. So a plain `iterable` property should cascade too.

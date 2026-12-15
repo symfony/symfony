@@ -151,7 +151,7 @@ class AmqpReceiverTest extends TestCase
 
         for ($i = 0; $i < 3; ++$i) {
             $queueNames = [];
-            foreach ($receiver->getFromQueues(['queue1', 'queue2', 'queue3', 'queue1'], 2) as $envelope) {
+            foreach ($receiver->getFromQueues(['queue1', 'queue2', 'queue1', 'queue3'], 2) as $envelope) {
                 $queueNames[] = $envelope->last(AmqpReceivedStamp::class)->getQueueName();
             }
             $fetches[] = $queueNames;

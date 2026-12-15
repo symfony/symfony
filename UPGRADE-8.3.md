@@ -195,6 +195,8 @@ Messenger
  * Deprecate setting the `serializer` option of the Redis transport to another value than `0` (`\Redis::SERIALIZER_NONE`).
    The transport now ignores the value `1` (`\Redis::SERIALIZER_PHP`) and still consumes the messages queued with it.
    With another value, consume the queued messages before removing the option, or they will fail to decode.
+ * The Redis transport now runs a Lua script with `EVAL` in `keepalive()` and in the new `release()` method, where `keepalive()` sent `XCLAIM` before.
+   If the transport connects as a Redis ACL user, that user needs the `@scripting` category (or at least the `EVAL` command), otherwise `keepalive()` throws a `TransportException`.
 
 Process
 -------

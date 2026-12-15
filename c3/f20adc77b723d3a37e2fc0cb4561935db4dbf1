@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-15T10:57:17Z
+
+Thanks @prateekbhujel, I pushed a small change on top of yours. The tokenizer now tracks the escape state while it reads a quoted string. Calling `isEscaped()` on every char made tokenizing slow on long runs of backslashes.
+
+I also restored the previous form of the exception message. The Fabbot report about it is a false positive, and Fabbot stays red anyway because of an older line in the same file.

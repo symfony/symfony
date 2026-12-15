@@ -737,6 +737,50 @@ class SerializerTest extends TestCase
         $this->assertSame('["  spaces  ","@Ca$e%"]', $serializer->serialize(['  spaces  ', '@Ca$e%'], 'json'));
     }
 
+    public function testNormalizeNestedScalarsWithAFormatSpecificNormalizer()
+    {
+        $normalizer = $this->createStub(NormalizerInterface::class);
+        $normalizer->method('getSupportedTypes')->willReturnCallback(static fn ($format) => 'json' === $format ? ['native-string' => false] : []);
+        $normalizer->method('supportsNormalization')->willReturnCallback(static fn ($data) => 'special' === $data);
+        $normalizer->method('normalize')->willReturn('normalized');
+
+        $serializer = new Serializer([$normalizer]);
+        $data = ['ordinary', 'special'];
+
+        $this->assertSame($data, $serializer->normalize($data));
+        $this->assertSame($data, $serializer->normalize($data, 'xml'));
+        $this->assertSame(['ordinary', 'normalized'], $serializer->normalize($data, 'json'));
+        $this->assertSame($data, $serializer->normalize($data, 'xml'));
+    }
+
+    public function testNormalizeNestedScalarsWithAContextDependentNormalizer()
+    {
+        $normalizer = $this->createStub(NormalizerInterface::class);
+        $normalizer->method('getSupportedTypes')->willReturn(['native-string' => false]);
+        $normalizer->method('supportsNormalization')->willReturnCallback(static fn ($data, $format, $context) => $context['uppercase'] ?? false);
+        $normalizer->method('normalize')->willReturnCallback(static fn ($data) => strtoupper($data));
+
+        $serializer = new Serializer([$normalizer]);
+        $data = ['id' => 42, 'item' => ['id' => 7, 'name' => 'shirt']];
+
+        $this->assertSame($data, $serializer->normalize($data, 'json'));
+        $this->assertSame(['id' => 42, 'item' => ['id' => 7, 'name' => 'SHIRT']], $serializer->normalize($data, 'json', ['uppercase' => true]));
+    }
+
+    public function testNormalizeCallsOverriddenMethodForRepeatedScalars()
+    {
+        $serializer = new class extends Serializer {
+            public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
+            {
+                $value = parent::normalize($data, $format, $context);
+
+                return \is_int($value) ? $value + 1 : $value;
+            }
+        };
+
+        $this->assertSame([2, 3, 4], $serializer->normalize([1, 2, 3]));
+    }
+
     public function testDeserializeScalar()
     {
         $serializer = new Serializer([], ['json' => new JsonEncoder()]);

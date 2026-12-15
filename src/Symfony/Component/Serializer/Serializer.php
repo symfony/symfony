@@ -184,8 +184,13 @@ class Serializer implements SerializerInterface, NormalizerInterface, Denormaliz
             }
 
             $normalized = [];
+            $direct = self::class === static::class;
             foreach ($data as $key => $val) {
-                $normalized[$key] = $this->normalize($val, $format, $context);
+                if (\is_scalar($val) && $direct && [] === ($this->normalizerCache[$format ?? '']['native-'.\gettype($val)] ?? null)) {
+                    $normalized[$key] = $val;
+                } else {
+                    $normalized[$key] = $this->normalize($val, $format, $context);
+                }
             }
 
             return $normalized;

@@ -303,6 +303,16 @@ class MongoDbReceiverTest extends TestCase
         $receiver->keepalive(new Envelope(new DummyMessage('Hi'), [new MongoDbReceivedStamp('some_id')]), 30);
     }
 
+    public function testKeepaliveThrowsWithoutStamp()
+    {
+        $receiver = new MongoDbReceiver($this->createStub(Connection::class), $this->createStub(SerializerInterface::class));
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('No MongoDbReceivedStamp found on the Envelope.');
+
+        $receiver->keepalive(new Envelope(new DummyMessage('Hi')));
+    }
+
     public function testRelease()
     {
         $connection = $this->createMock(Connection::class);
@@ -323,16 +333,6 @@ class MongoDbReceiverTest extends TestCase
         $this->expectExceptionMessage('No MongoDbReceivedStamp found on the Envelope.');
 
         $receiver->release(new Envelope(new DummyMessage('Hi')));
-    }
-
-    public function testKeepaliveThrowsWithoutStamp()
-    {
-        $receiver = new MongoDbReceiver($this->createStub(Connection::class), $this->createStub(SerializerInterface::class));
-
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('No MongoDbReceivedStamp found on the Envelope.');
-
-        $receiver->keepalive(new Envelope(new DummyMessage('Hi')));
     }
 
     public function testAll()

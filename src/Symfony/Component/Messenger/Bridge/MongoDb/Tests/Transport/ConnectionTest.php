@@ -884,7 +884,7 @@ class ConnectionTest extends TestCase
         $connection->keepalive((string) new ObjectId());
     }
 
-    public function testReleaseMakesAMessageItClaimedAvailableAgain()
+    public function testReleaseClearsTheDeliveryFieldsForTheCurrentConsumer()
     {
         $collection = $this->createMock(Collection::class);
         $connection = new Connection($collection, 'queueName', 100);

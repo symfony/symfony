@@ -14,9 +14,9 @@ namespace Symfony\Component\Idempotency;
 /**
  * @experimental
  */
-final readonly class IdempotencyKey
+final class IdempotencyKey
 {
-    public string $id;
+    public readonly string $id;
 
     public function __construct(#[\SensitiveParameter] string $scope, #[\SensitiveParameter] string $value)
     {

@@ -14,14 +14,14 @@ namespace Symfony\Component\Idempotency;
 /**
  * @experimental
  */
-final readonly class ExecutionPermit
+final class ExecutionPermit
 {
     /**
      * @internal
      */
     public function __construct(
-        public IdempotencyKey $key,
-        public string $version,
+        public readonly IdempotencyKey $key,
+        public readonly string $version,
     ) {
     }
 }

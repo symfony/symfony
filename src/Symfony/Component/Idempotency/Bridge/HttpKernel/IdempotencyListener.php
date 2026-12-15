@@ -28,16 +28,16 @@ use Symfony\Component\Idempotency\IdempotencyKey;
  * @experimental
  */
 #[AsEventListener(event: KernelEvents::CONTROLLER_ARGUMENTS, priority: -11000)]
-final readonly class IdempotencyListener
+final class IdempotencyListener
 {
     /**
      * @param \Closure(Request, string, string): IdempotencyKey $resolveKey  Receives the request, operation and client key after authorization
      * @param \Closure(Request): string                         $fingerprint
      */
     public function __construct(
-        private IdempotencyInterface $idempotency,
-        private \Closure $resolveKey,
-        private \Closure $fingerprint,
+        private readonly IdempotencyInterface $idempotency,
+        private readonly \Closure $resolveKey,
+        private readonly \Closure $fingerprint,
     ) {
     }
 

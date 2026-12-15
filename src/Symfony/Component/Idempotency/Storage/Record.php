@@ -16,14 +16,14 @@ use Symfony\Component\Idempotency\IdempotencyState;
 /**
  * @experimental
  */
-final readonly class Record
+final class Record
 {
     public function __construct(
-        public string $version,
-        public ?string $fingerprint,
-        public IdempotencyState $state,
-        public ?float $deadline = null,
-        public ?string $result = null,
+        public readonly string $version,
+        public readonly ?string $fingerprint,
+        public readonly IdempotencyState $state,
+        public readonly ?float $deadline = null,
+        public readonly ?string $result = null,
     ) {
     }
 }

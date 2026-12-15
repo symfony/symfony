@@ -21,7 +21,7 @@ use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 /**
  * @experimental
  */
-final readonly class IdempotentHandler
+final class IdempotentHandler
 {
     /**
      * @param \Closure(object): mixed          $handler
@@ -29,10 +29,10 @@ final readonly class IdempotentHandler
      * @param \Closure(object): string         $fingerprint
      */
     public function __construct(
-        private IdempotencyInterface $idempotency,
-        private \Closure $handler,
-        private \Closure $resolveKey,
-        private \Closure $fingerprint,
+        private readonly IdempotencyInterface $idempotency,
+        private readonly \Closure $handler,
+        private readonly \Closure $resolveKey,
+        private readonly \Closure $fingerprint,
     ) {
     }
 

@@ -15,9 +15,9 @@ namespace Symfony\Component\Idempotency\Bridge\HttpKernel;
  * @experimental
  */
 #[\Attribute(\Attribute::TARGET_METHOD | \Attribute::TARGET_FUNCTION)]
-final readonly class Idempotent
+final class Idempotent
 {
-    public function __construct(public string $operation)
+    public function __construct(public readonly string $operation)
     {
         if ('' === $operation) {
             throw new \InvalidArgumentException('An operation name is required.');

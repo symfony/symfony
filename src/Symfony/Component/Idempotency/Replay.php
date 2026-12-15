@@ -14,9 +14,9 @@ namespace Symfony\Component\Idempotency;
 /**
  * @experimental
  */
-final readonly class Replay
+final class Replay
 {
-    public function __construct(public mixed $result)
+    public function __construct(public readonly mixed $result)
     {
     }
 }

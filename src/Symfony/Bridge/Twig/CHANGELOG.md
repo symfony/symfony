@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Add the `csrf_input_field()` function to render a hidden CSRF field without the Form component
+ * Add a `gitlab` output format to the `lint:twig` command
 
 8.2
 ---

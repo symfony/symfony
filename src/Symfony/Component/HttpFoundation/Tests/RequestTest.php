@@ -1069,12 +1069,78 @@ class RequestTest extends TestCase
             [['88.88.88.88'],                            '127.0.0.1', 'for="88.88.88.88:80"',                               ['127.0.0.1']],
             [['192.0.2.60'],                             '::1',       'for=192.0.2.60;proto=http;by=203.0.113.43',          ['::1']],
             [['2620:0:1cfe:face:b00c::3', '192.0.2.43'], '::1',       'for=192.0.2.43, for="[2620:0:1cfe:face:b00c::3]"',   ['::1']],
-            [['2001:db8:cafe::17'],                      '::1',       'for="[2001:db8:cafe::17]:4711',                      ['::1']],
+            [['2001:db8:cafe::17'],                      '::1',       'for="[2001:db8:cafe::17]:4711"',                     ['::1']],
             [['::ffff:8.8.8.8', '192.0.2.43'],           '::1',       'for=192.0.2.43, for="[::ffff:8.8.8.8]"',             ['::1']],
             [['::ffff:8.8.8.8', '192.0.2.43'],           '::1',       'for=192.0.2.43, for="[::ffff:8.8.8.8]:4711"',        ['::1']],
             [['::ffff:8.8.8.8'],                         '::1',       'for="[::ffff:8.8.8.8]"',                             ['::1']],
             [['::ffff:8.8.8.8'],                         '::1',       'for="[::ffff:8.8.8.8]:4711"',                        ['::1']],
         ];
+    }
+
+    /**
+     * @dataProvider provideForwardedHeadersWithAnUnterminatedQuotedString
+     */
+    public function testGetClientIpsRejectsForwardedHeadersWithAnUnterminatedQuotedString(string $httpForwarded)
+    {
+        $request = $this->getRequestInstanceForClientIpsForwardedTests('10.0.0.1', $httpForwarded, ['10.0.0.1']);
+
+        try {
+            $request->getClientIps();
+            $this->fail('A header that cannot be parsed must be rejected.');
+        } catch (ConflictingHeadersException $e) {
+            $this->assertSame('The request has a trusted "FORWARDED" header that cannot be parsed.', $e->getMessage());
+        }
+
+        $this->assertSame(['0.0.0.0', '10.0.0.1'], $request->getClientIps());
+        $this->assertSame('0.0.0.0', $request->getClientIp());
+    }
+
+    /**
+     * @dataProvider provideGettersOfForwardedValues
+     */
+    public function testForwardedHeadersWithAnUnterminatedQuotedStringAreRejectedForAllValues(string $getter, $fallback)
+    {
+        $request = $this->getRequestInstanceForClientIpsForwardedTests('10.0.0.1', 'for=1.2.3.4;host=foo.example;proto=https;by=", for=5.6.7.8', ['10.0.0.1']);
+        $request->headers->set('Host', 'example.com');
+
+        try {
+            $request->$getter();
+            $this->fail('A header that cannot be parsed must be rejected.');
+        } catch (ConflictingHeadersException $e) {
+            $this->assertSame('The request has a trusted "FORWARDED" header that cannot be parsed.', $e->getMessage());
+        }
+
+        $this->assertSame($fallback, $request->$getter());
+    }
+
+    public static function provideGettersOfForwardedValues(): iterable
+    {
+        yield ['getHost', 'example.com'];
+        yield ['isSecure', false];
+        yield ['getPort', 80];
+    }
+
+    public static function provideForwardedHeadersWithAnUnterminatedQuotedString(): iterable
+    {
+        yield ['for=6.6.6.6, for=", for=1.2.3.4'];
+        yield ['for=6.6.6.6, for="x, for="[2001:db8::1]"'];
+        yield ['for=6.6.6.6, for="x\", for=1.2.3.4'];
+        yield ['for=6.6.6.6;by="x, for=1.2.3.4'];
+        yield ['for=", for=1.2.3.4'];
+    }
+
+    public function testGetClientIpsKeepsForwardedHeadersWithClosedQuotedStrings()
+    {
+        $request = $this->getRequestInstanceForClientIpsForwardedTests('10.0.0.1', 'for="6.6.6.6, \"x", for="[2001:db8::1]"', ['10.0.0.1']);
+
+        $this->assertSame(['2001:db8::1'], $request->getClientIps());
+    }
+
+    public function testGetClientIpsKeepsTheLastHopAfterALongQuotedString()
+    {
+        $request = $this->getRequestInstanceForClientIpsForwardedTests('10.0.0.1', 'for=6.6.6.6, for="_'.str_repeat('a', 10000).'", for=1.2.3.4', ['10.0.0.1']);
+
+        $this->assertSame('1.2.3.4', $request->getClientIp());
     }
 
     public static function getClientIpsProvider()
@@ -1196,6 +1262,8 @@ class RequestTest extends TestCase
             ['for=192.0.2.60',                  '192.0.2.60,87.65.43.21'],
             ['for="::face", for=192.0.2.60',    '192.0.2.60,192.0.2.43'],
             ['for=87.65.43.21, for=192.0.2.60', '192.0.2.60,87.65.43.21'],
+            ['for=", for=192.0.2.60',          '87.65.43.21'],
+            ['by=", for=192.0.2.60',           '87.65.43.21'],
         ];
     }
 

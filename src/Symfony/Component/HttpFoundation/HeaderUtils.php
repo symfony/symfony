@@ -50,12 +50,13 @@ class HeaderUtils
 
         $quotedSeparators = preg_quote($separators, '/');
 
-        preg_match_all('
+        // a partial result would miss the values at the end of the header
+        if (false === preg_match_all('
             /
                 (?!\s)
                     (?:
                         # quoted-string
-                        "(?:[^"\\\\]|\\\\.)*(?:"|\\\\|$)
+                        "(?:[^"\\\\]++|\\\\.)*+(?:"|\\\\|$)
                     |
                         # token
                         [^"\s'.$quotedSeparators.']++
@@ -69,7 +70,9 @@ class HeaderUtils
                 \s*
                 (?<separator>['.$quotedSeparators.'])
                 \s*
-            /x', trim($header), $matches, \PREG_SET_ORDER);
+            /x', trim($header), $matches, \PREG_SET_ORDER)) {
+            return [];
+        }
 
         return self::groupParts($matches, $separators);
     }

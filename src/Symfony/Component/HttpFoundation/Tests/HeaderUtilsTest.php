@@ -203,4 +203,22 @@ class HeaderUtilsTest extends TestCase
 
         // whitespace inside a value is still part of it
         $this->assertSame([["a b  c"]], HeaderUtils::split("a b  c", ",="));
+    }
+
+    public function testSplitParsesLongQuotedStrings()
+    {
+        $value = str_repeat('a', 100000);
+
+        $this->assertSame([['a', $value], ['b', 'c']], HeaderUtils::split('a="'.$value.'", b=c', ',='));
+    }
+
+    public function testSplitReturnsNothingRatherThanAPartialResult()
+    {
+        $limit = ini_set('pcre.backtrack_limit', '100');
+
+        try {
+            $this->assertSame([], HeaderUtils::split('a=b, c='.str_repeat('d ', 100).'d, e=f', ',='));
+        } finally {
+            ini_set('pcre.backtrack_limit', $limit);
+        }
     }}

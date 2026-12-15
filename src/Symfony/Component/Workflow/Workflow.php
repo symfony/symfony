@@ -219,24 +219,21 @@ class Workflow implements WorkflowInterface
 
             $transitionExist = true;
 
-            $tmpTransitionBlockerList = $this->buildTransitionBlockerListForTransition($subject, $marking, $transition);
+            if (!$this->isMarkingEnablingTransition($marking, $transition)) {
+                // Defer creating the marking blocker until we know no transition can be applied.
+                $bestTransitionBlockerList ??= false;
+                continue;
+            }
 
-            if ($tmpTransitionBlockerList->isEmpty()) {
+            $blockers = $this->guardTransition($subject, $marking, $transition)?->getTransitionBlockerList();
+            if (null === $blockers || $blockers->isEmpty()) {
                 $approvedTransitions[] = $transition;
                 continue;
             }
 
-            if (!$bestTransitionBlockerList) {
-                $bestTransitionBlockerList = $tmpTransitionBlockerList;
-                continue;
-            }
-
-            // We prefer to return transitions blocker by something else than
-            // marking. Because it means the marking was OK. Transitions are
-            // deterministic: it's not possible to have many transitions enabled
-            // at the same time that match the same marking with the same name
-            if (!$tmpTransitionBlockerList->has(TransitionBlocker::BLOCKED_BY_MARKING)) {
-                $bestTransitionBlockerList = $tmpTransitionBlockerList;
+            // Prefer a guard's explanation over a transition blocked by the marking.
+            if (null === $bestTransitionBlockerList || !$blockers->has(TransitionBlocker::BLOCKED_BY_MARKING)) {
+                $bestTransitionBlockerList = $blockers;
             }
         }
 
@@ -245,6 +242,10 @@ class Workflow implements WorkflowInterface
         }
 
         if (!$approvedTransitions) {
+            if (!$bestTransitionBlockerList) {
+                $bestTransitionBlockerList = new TransitionBlockerList([TransitionBlocker::createBlockedByMarking($marking)]);
+            }
+
             throw new NotEnabledTransitionException($subject, $transitionName, $this, $bestTransitionBlockerList, $context);
         }
 

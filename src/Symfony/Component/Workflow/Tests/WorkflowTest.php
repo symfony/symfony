@@ -316,6 +316,28 @@ class WorkflowTest extends TestCase
         $this->assertTrue($marking->has('c'));
     }
 
+    public function testApplyPrefersGuardBlockersBetweenDisabledTransitions()
+    {
+        $definition = new Definition(['new', 'paid', 'packed', 'cancelled'], [
+            new Transition('cancel', 'new', 'cancelled'),
+            new Transition('cancel', 'paid', 'cancelled'),
+            new Transition('cancel', 'packed', 'cancelled'),
+        ]);
+        $dispatcher = new EventDispatcher();
+        $blocker = new TransitionBlocker('Payment already captured.', 'captured');
+        $dispatcher->addListener(WorkflowEvents::GUARD, static function (GuardEvent $event) use ($blocker) {
+            $event->addTransitionBlocker($blocker);
+        });
+        $workflow = new Workflow($definition, null, $dispatcher);
+
+        try {
+            $workflow->apply(new Subject(['paid' => 1]), 'cancel');
+            $this->fail('The guard should have blocked cancellation.');
+        } catch (NotEnabledTransitionException $e) {
+            $this->assertSame([$blocker], iterator_to_array($e->getTransitionBlockerList()));
+        }
+    }
+
     public function testApplyWithSameNameTransition()
     {
         $subject = new Subject();

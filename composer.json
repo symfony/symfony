@@ -82,6 +82,7 @@
         "symfony/http-client": "self.version",
         "symfony/http-foundation": "self.version",
         "symfony/http-kernel": "self.version",
+        "symfony/idempotency": "self.version",
         "symfony/intl": "self.version",
         "symfony/json-path": "self.version",
         "symfony/json-schema": "self.version",

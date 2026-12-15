@@ -366,6 +366,19 @@ final class EditorDocument
     }
 
     /**
+     * Move the cursor to the start or the end of its line, from the first or the last row, and keep the column that moves by rows aim at.
+     */
+    public function moveToLineEdgeByRows(bool $end): bool
+    {
+        if ($this->cursorCol === $col = $end ? \strlen($this->lines[$this->cursorLine]) : 0) {
+            return false;
+        }
+        $this->cursorCol = $col;
+
+        return true;
+    }
+
+    /**
      * Move the cursor over the rows that the lines take once wrapped, and keep its column on screen, also over shorter rows.
      *
      * @param int $rows    Number of rows, negative to move up

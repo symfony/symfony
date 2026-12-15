@@ -103,7 +103,7 @@ final class ResendApiTransport extends AbstractApiTransport
             $payload['attachments'] = $attachments;
         }
         if ($emails = $email->getReplyTo()) {
-            $payload['reply_to'] = current($this->formatAddresses($emails));
+            $payload['reply_to'] = $this->formatAddresses($emails);
         }
         if ($emails = $email->getCc()) {
             $payload['cc'] = $this->formatAddresses($emails);
@@ -141,7 +141,7 @@ final class ResendApiTransport extends AbstractApiTransport
     {
         $headersAndTags = [];
         foreach ($headers->all() as $name => $header) {
-            if (\in_array($name, ['from', 'to', 'cc', 'bcc', 'subject', 'reply_to'], true)) {
+            if (\in_array($name, ['from', 'to', 'cc', 'bcc', 'subject', 'reply-to'], true)) {
                 continue;
             }
 

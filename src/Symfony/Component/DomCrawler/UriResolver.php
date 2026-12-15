@@ -32,9 +32,11 @@ class UriResolver
     {
         $uri = trim($uri);
 
-        // absolute URL?
-        if (null !== parse_url(\strlen($uri) !== strcspn($uri, '?#') ? $uri : $uri.'#', \PHP_URL_SCHEME)) {
-            return $uri;
+        // Also let parse_url() reject malformed network-path references such as "//".
+        if (str_contains($uri, ':') || str_starts_with($uri, '//')) {
+            if (null !== parse_url(str_contains($uri, '?') || str_contains($uri, '#') ? $uri : $uri.'#', \PHP_URL_SCHEME)) {
+                return $uri;
+            }
         }
 
         if (null === $baseUri) {
@@ -64,6 +66,11 @@ class UriResolver
 
         $baseUriCleaned = preg_replace('#^(.*?//[^/]*)(?:\/.*)?$#', '$1', $baseUriCleaned);
 
+        // An absolute path without dot segments can keep its query and fragment attached.
+        if ('/' === $uri[0] && !str_contains($uri, '/.')) {
+            return $baseUriCleaned.$uri;
+        }
+
         $pos = strcspn($uri, '?#');
         $queryAndFragment = substr($uri, $pos);
         $uri = substr($uri, 0, $pos);
@@ -85,7 +92,7 @@ class UriResolver
      */
     private static function canonicalizePath(string $path): string
     {
-        if ('' === $path || '/' === $path) {
+        if (!str_contains($path, '/.')) {
             return $path;
         }
 

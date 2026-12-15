@@ -11,6 +11,9 @@
 
 namespace Symfony\Component\CircuitBreaker;
 
+/**
+ * @experimental
+ */
 interface FailureClassifierInterface
 {
     public function isFailure(\Throwable $exception): bool;

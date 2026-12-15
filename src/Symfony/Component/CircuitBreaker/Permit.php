@@ -13,6 +13,8 @@ namespace Symfony\Component\CircuitBreaker;
 
 /**
  * An opaque handle for one admitted operation. Only the issuing store recognizes it.
+ *
+ * @experimental
  */
 final class Permit
 {

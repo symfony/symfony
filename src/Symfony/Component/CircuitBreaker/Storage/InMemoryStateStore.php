@@ -20,6 +20,8 @@ use Symfony\Component\Clock\MonotonicClock;
 
 /**
  * Tracks one dependency within a single process.
+ *
+ * @experimental
  */
 final class InMemoryStateStore implements StateStoreInterface
 {

@@ -17,6 +17,9 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
 
+/**
+ * @experimental
+ */
 final class CircuitBreakerSender implements SenderInterface
 {
     public function __construct(

@@ -11,6 +11,9 @@
 
 namespace Symfony\Component\CircuitBreaker;
 
+/**
+ * @experimental
+ */
 enum Outcome
 {
     case Success;

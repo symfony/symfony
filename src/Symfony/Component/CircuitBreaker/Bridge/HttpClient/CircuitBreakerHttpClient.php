@@ -26,6 +26,8 @@ use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * Wrap a scoped client outside any retry policy to count one outcome per operation.
+ *
+ * @experimental
  */
 final class CircuitBreakerHttpClient implements HttpClientInterface, ResetInterface
 {

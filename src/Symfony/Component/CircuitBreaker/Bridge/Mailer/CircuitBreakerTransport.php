@@ -21,6 +21,9 @@ use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Mime\RawMessage;
 
+/**
+ * @experimental
+ */
 final class CircuitBreakerTransport implements TransportInterface
 {
     public function __construct(

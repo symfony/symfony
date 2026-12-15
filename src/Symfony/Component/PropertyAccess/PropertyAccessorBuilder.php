@@ -128,7 +128,7 @@ class PropertyAccessorBuilder
      */
     public function isMagicCallEnabled(): bool
     {
-        return $this->magicMethods & PropertyAccessor::MAGIC_CALL;
+        return 0 !== ($this->magicMethods & PropertyAccessor::MAGIC_CALL);
     }
 
     /**
@@ -136,7 +136,7 @@ class PropertyAccessorBuilder
      */
     public function isMagicGetEnabled(): bool
     {
-        return $this->magicMethods & PropertyAccessor::MAGIC_GET;
+        return 0 !== ($this->magicMethods & PropertyAccessor::MAGIC_GET);
     }
 
     /**
@@ -144,7 +144,7 @@ class PropertyAccessorBuilder
      */
     public function isMagicSetEnabled(): bool
     {
-        return $this->magicMethods & PropertyAccessor::MAGIC_SET;
+        return 0 !== ($this->magicMethods & PropertyAccessor::MAGIC_SET);
     }
 
     /**

@@ -910,6 +910,10 @@ class SerializerTest extends TestCase
     #[DataProvider('provideDeeplyNestedUnionTypes')]
     public function testDeeplyNestedUnionTypesAreNotDenormalizedForEachTypeOfEachLevel(string $json, array $context, string $expectedException, string $expectedMessage)
     {
+        if (!method_exists(PropertyInfoExtractor::class, 'getType')) {
+            $this->markTestSkipped('The PropertyInfo component before Symfony 7.1 only reports legacy types, which are covered by the test with legacy types.');
+        }
+
         $extractor = new PropertyInfoExtractor([], [new PhpDocExtractor(), new ReflectionExtractor()]);
 
         $this->assertDeeplyNestedUnionTypesAreNotDenormalizedForEachTypeOfEachLevel($extractor, $json, $context, $expectedException, $expectedMessage);

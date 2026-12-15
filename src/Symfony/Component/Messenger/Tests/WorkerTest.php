@@ -1520,9 +1520,10 @@ class WorkerTest extends TestCase
         $this->assertSame([], $receiver->keepaliveEnvelopes);
     }
 
-    public function testWorkerReleasesTheMessageAFailingRateLimiterHeldBack()
+    #[DataProvider('provideReleasableKeepaliveReceivers')]
+    public function testWorkerReleasesTheMessageAFailingRateLimiterHeldBack(\Closure $createReceiver)
     {
-        $receiver = new DummyReleasableKeepaliveReceiver([[new Envelope(new DummyMessage('first')), new Envelope(new DummyMessage('second')), new Envelope(new DummyMessage('third'))]]);
+        $receiver = $createReceiver([new Envelope(new DummyMessage('first')), new Envelope(new DummyMessage('second')), new Envelope(new DummyMessage('third'))]);
         $limiter = (new RateLimiterFactory(['id' => 'transport', 'policy' => 'no_limit'], new InMemoryStorage()))->create();
         $rateLimiterFactory = $this->createStub(RateLimiterFactoryInterface::class);
         $rateLimiterFactory->method('create')->willReturnCallback(static function () use ($limiter, &$created) {
@@ -1543,6 +1544,16 @@ class WorkerTest extends TestCase
 
         $this->assertSame(['second', 'third'], $receiver->getReleasedMessages());
         $this->assertSame(1, $receiver->getAcknowledgeCount());
+
+        $worker->keepalive(2);
+        $this->assertSame([], $receiver->keepaliveEnvelopes);
+    }
+
+    public static function provideReleasableKeepaliveReceivers(): iterable
+    {
+        yield 'a receiver that keeps each message alive' => [static fn (array $envelopes) => new DummyReleasableKeepaliveReceiver([$envelopes])];
+        yield 'a receiver that keeps its connection alive' => [static fn (array $envelopes) => new class([$envelopes]) extends DummyReleasableKeepaliveReceiver implements ConnectionKeepaliveReceiverInterface {
+        }];
     }
 
     public function testWorkerReleasesTheMessagesBeforeItClosesTheReceivers()
@@ -3993,6 +4004,40 @@ class WorkerTest extends TestCase
         $this->assertSame([[[$first], [$first]], [[$first, $second], [$second]]], $keepalives);
         $this->assertSame([], $receiver->keepaliveEnvelopes);
         $this->assertSame(2, $receiver->getAcknowledgeCount());
+    }
+
+    #[DataProvider('provideConnectionKeepaliveReceivers')]
+    public function testConnectionKeepaliveIsSentWhileTheWorkerWaitsForTheRateLimiter(\Closure $createReceiver)
+    {
+        ClockMock::register(Reservation::class);
+        ClockMock::register(InMemoryStorage::class);
+
+        $envelope = new Envelope(new DummyMessage('Hey'));
+        $receiver = $createReceiver([$envelope]);
+        $rateLimiterFactory = new RateLimiterFactory(['id' => 'transport', 'policy' => 'fixed_window', 'limit' => 1, 'interval' => '1 minute'], new InMemoryStorage());
+        $rateLimiterFactory->create()->consume();
+
+        $worker = null;
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
+        $dispatcher->addListener(WorkerRateLimitedEvent::class, static function () use (&$worker) {
+            // what the alarm does while the worker waits for a token
+            $worker->keepalive(2);
+        });
+
+        $worker = new Worker(['transport' => $receiver], new MessageBus(), $dispatcher, null, ['transport' => $rateLimiterFactory], new MockClock());
+        $worker->run();
+
+        $this->assertSame([$envelope], $receiver->keepaliveEnvelopes);
+        $this->assertSame(1, $receiver->getAcknowledgeCount());
+    }
+
+    public static function provideConnectionKeepaliveReceivers(): iterable
+    {
+        yield 'a receiver' => [static fn (array $envelopes) => new class([$envelopes]) extends DummyKeepaliveReceiver implements ConnectionKeepaliveReceiverInterface {
+        }];
+        yield 'a releasable receiver' => [static fn (array $envelopes) => new class([$envelopes]) extends DummyReleasableKeepaliveReceiver implements ConnectionKeepaliveReceiverInterface {
+        }];
     }
 
     public function testKeepaliveIsNotSentForTheFetchedMessagesThatAStoppedWorkerLeaves()

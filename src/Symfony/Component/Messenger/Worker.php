@@ -212,12 +212,17 @@ class Worker
                             $envelope = $envelopes->current();
                             $envelopeHandled = true;
 
-                            $this->rateLimit($transportName);
-                            // from here on, the message is not waiting anymore: it is not released when the worker stops or fails
-                            $receipt = isset($waitingReceipts[$transportName][0]) ? array_shift($waitingReceipts[$transportName])[0] : new \stdClass();
+                            $receipt = $waitingReceipts[$transportName][0][0] ?? new \stdClass();
 
                             if ($receiver instanceof ConnectionKeepaliveReceiverInterface) {
                                 $this->keepalives[$receipt] = [$transportName, $envelope];
+                            }
+
+                            $this->rateLimit($transportName);
+
+                            if (isset($waitingReceipts[$transportName][0])) {
+                                // from here on, the message is not waiting anymore: it is not released when the worker stops or fails
+                                array_shift($waitingReceipts[$transportName]);
                             }
 
                             $this->handleMessage($envelope, $transportName, $receipt, $options['bus_name'] ?? null);

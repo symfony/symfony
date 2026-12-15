@@ -44,6 +44,7 @@ use Symfony\Component\Messenger\Stamp\NoAutoAckStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\CloseableTransportInterface;
+use Symfony\Component\Messenger\Transport\Receiver\ConnectionKeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
@@ -186,7 +187,7 @@ class Worker
 
                             $envelopes = $this->fetch($transportName, $receiver, $queueNames, $fetchSize);
 
-                            if ($receiver instanceof KeepaliveReceiverInterface) {
+                            if ($receiver instanceof KeepaliveReceiverInterface && !$receiver instanceof ConnectionKeepaliveReceiverInterface) {
                                 // the transport delivered the whole batch: keep alive the messages that wait for their turn too
                                 $envelopes = new \ArrayIterator(iterator_to_array($envelopes, false));
 
@@ -203,6 +204,10 @@ class Worker
                             $envelope = $envelopes->current();
                             $envelopeHandled = true;
                             $receipt = isset($waitingReceipts[$transportName][0]) ? array_shift($waitingReceipts[$transportName]) : new \stdClass();
+
+                            if ($receiver instanceof ConnectionKeepaliveReceiverInterface) {
+                                $this->keepalives[$receipt] = [$transportName, $envelope];
+                            }
 
                             $this->rateLimit($transportName);
                             $this->handleMessage($envelope, $transportName, $receipt, $options['bus_name'] ?? null);

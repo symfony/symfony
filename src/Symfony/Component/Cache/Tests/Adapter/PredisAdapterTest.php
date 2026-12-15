@@ -85,4 +85,16 @@ class PredisAdapterTest extends AbstractRedisAdapterTestCase
         $this->assertSame('tls', $master->getParameters()->scheme);
         $this->assertSame(['verify_peer' => '0'], $master->getParameters()->ssl);
     }
+
+    public function testCreateSslClusterConnection()
+    {
+        $redis = RedisAdapter::createConnection('rediss:?host[localhost:7000]&redis_cluster=1&ssl[cafile]=ca.pem', ['class' => \Predis\Client::class, 'timeout' => 3]);
+        $this->assertInstanceOf(\Predis\Client::class, $redis);
+
+        // Predis builds the connections to the nodes it is redirected to with this factory
+        $node = $redis->getOptions()->connections->create(['host' => 'node', 'port' => 7001]);
+
+        $this->assertSame('tls', $node->getParameters()->scheme);
+        $this->assertSame(['cafile' => 'ca.pem'], $node->getParameters()->ssl);
+    }
 }

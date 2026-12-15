@@ -16,7 +16,10 @@
         "symfony/clock": "^7.4|^8.0"
     },
     "require-dev": {
-        "ext-pdo_sqlite": "*"
+        "ext-pdo_sqlite": "*",
+        "symfony/event-dispatcher": "^8.3",
+        "symfony/http-foundation": "^8.3",
+        "symfony/http-kernel": "^8.3"
     },
     "autoload": {
         "psr-4": { "Symfony\\Component\\Idempotency\\": "" },

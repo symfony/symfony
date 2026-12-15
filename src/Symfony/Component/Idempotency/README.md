@@ -58,3 +58,16 @@ audit these decisions. A version guards against races and conveys no authority.
 The manual begin() API returns a Replay or an ExecutionPermit. Call complete()
 or fail() only for a permit. The synchronous executor treats exceptions as
 uncertain. Use FailureDisposition::SafeToRetry only for known safe failures.
+
+HTTP
+----
+
+Register Bridge\HttpKernel\IdempotencyListener after authorization. Use
+#[Idempotent('charge')] on a main controller returning an array. The listener
+requires an Idempotency-Key header and creates a fresh JSON response (200)
+on every success. Conflicting inputs, active claims and unknown outcomes
+produce HTTP 409. The application supplies two closures to derive a scoped
+key from the request, operation and header, and a fingerprint from all
+relevant request inputs. Check access on every request outside the controller
+because a replay skips its body. Keep response headers and cookies out of
+the stored result.

@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Make `AmazonSqsReceiver` and `AmazonSqsTransport` implement `ReleasableReceiverInterface` to release the messages of FIFO queues
+
 8.2
 ---
 

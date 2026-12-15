@@ -19,13 +19,14 @@ use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
+use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 
 /**
  * @author Jérémy Derussé <jeremy@derusse.com>
  */
-class AmazonSqsReceiver implements KeepaliveReceiverInterface, MessageCountAwareInterface
+class AmazonSqsReceiver implements KeepaliveReceiverInterface, MessageCountAwareInterface, ReleasableReceiverInterface
 {
     private SerializerInterface $serializer;
 
@@ -90,6 +91,15 @@ class AmazonSqsReceiver implements KeepaliveReceiverInterface, MessageCountAware
     {
         try {
             $this->connection->keepalive($this->findSqsReceivedStampId($envelope), $seconds);
+        } catch (AsyncAwsException $e) {
+            throw new TransportException($e->getMessage(), 0, $e);
+        }
+    }
+
+    public function release(Envelope $envelope): void
+    {
+        try {
+            $this->connection->release($this->findSqsReceivedStampId($envelope));
         } catch (AsyncAwsException $e) {
             throw new TransportException($e->getMessage(), 0, $e);
         }

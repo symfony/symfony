@@ -388,6 +388,25 @@ class Connection
         ]));
     }
 
+    /**
+     * Makes a received message of a FIFO queue visible again.
+     *
+     * Standard queues accept the receipt handle of an earlier delivery, so a late release
+     * could undo the claim of another worker: their messages are never released.
+     */
+    public function release(string $id): void
+    {
+        if (!self::isFifoQueue($this->configuration['queue_name'])) {
+            return;
+        }
+
+        $this->holdSignals(fn () => $this->client->changeMessageVisibility([
+            'QueueUrl' => $this->getQueueUrl(),
+            'ReceiptHandle' => $id,
+            'VisibilityTimeout' => 0,
+        ]));
+    }
+
     public function getMessageCount(): int
     {
         $attributes = $this->holdSignals(fn () => $this->client->getQueueAttributes([

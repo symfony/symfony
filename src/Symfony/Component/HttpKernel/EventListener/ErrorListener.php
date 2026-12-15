@@ -158,6 +158,9 @@ class ErrorListener implements EventSubscriberInterface
     protected function logException(\Throwable $exception, string $message, ?string $logLevel = null): void
     {
         if (null !== $this->logger) {
+            // the message quotes the one of the exception: a "{exception}" in it must not expand to the context below
+            $message = str_replace('{exception}', '{ exception }', $message);
+
             if (null !== $logLevel) {
                 $this->logger->log($logLevel, $message, ['exception' => $exception]);
             } elseif (!$exception instanceof HttpExceptionInterface || $exception->getStatusCode() >= 500) {

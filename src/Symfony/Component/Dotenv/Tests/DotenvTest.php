@@ -12,6 +12,7 @@
 namespace Symfony\Component\Dotenv\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Dotenv\Dotenv;
@@ -1224,6 +1225,53 @@ class DotenvTest extends TestCase
             unset($_ENV['HTTP_DOTENV_D'], $_SERVER['HTTP_DOTENV_D'], $_ENV['HTTP_DOTENV_E'], $_SERVER['HTTP_DOTENV_E'], $_ENV['HTTP_DOTENV_F'], $_SERVER['HTTP_DOTENV_F'], $_ENV['HTTP_DOTENV_G'], $_SERVER['HTTP_DOTENV_G']);
             unset($_ENV['DOTENV_HTTP_REF'], $_SERVER['DOTENV_HTTP_REF'], $_ENV['DOTENV_HTTP_REF2'], $_SERVER['DOTENV_HTTP_REF2'], $_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['SYMFONY_DOTENV_VARS']);
         }
+    }
+
+    #[RunInSeparateProcess]
+    public function testHttpVarsAreLoadedWhenGetenvRecordsTheVarsReadByName()
+    {
+        // "composer dump-env" records the vars read by name with a getenv() function of this namespace
+        eval(<<<'EOPHP'
+            namespace Symfony\Component\Dotenv;
+
+            function getenv(?string $name = null, bool $local_only = false): string|array|false
+            {
+                return null === $name ? \getenv($name, $local_only) : "read of $name";
+            }
+            EOPHP);
+
+        unset($_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['SYMFONY_DOTENV_VARS']);
+        $dotenv = new Dotenv();
+        $dotenv->populate($dotenv->parse("HTTP_DOTENV_H=dotenv\nHTTP_DOTENV_REF=\${HTTP_DOTENV_I}"));
+
+        $this->assertSame('dotenv', $_ENV['HTTP_DOTENV_H']);
+        $this->assertSame('read of HTTP_DOTENV_I', $_ENV['HTTP_DOTENV_REF']);
+    }
+
+    #[RunInSeparateProcess]
+    public function testHttpVarsIgnoreRequestHeadersReturnedByGetenvWithoutName()
+    {
+        // PHP-FPM and php-cgi return the request headers from getenv() without a name, and from getenv($name) without $local_only
+        eval(<<<'EOPHP'
+            namespace Symfony\Component\Dotenv;
+
+            function getenv(?string $name = null, bool $local_only = false): string|array|false
+            {
+                $headers = ['HTTP_DOTENV_J' => 'request header'];
+
+                if (null === $name) {
+                    return $headers + \getenv();
+                }
+
+                return $local_only ? \getenv($name, true) : $headers[$name] ?? \getenv($name);
+            }
+            EOPHP);
+
+        unset($_ENV['SYMFONY_DOTENV_VARS'], $_SERVER['SYMFONY_DOTENV_VARS']);
+        $dotenv = new Dotenv();
+        $dotenv->populate($dotenv->parse('HTTP_DOTENV_J=dotenv'));
+
+        $this->assertSame('dotenv', $_ENV['HTTP_DOTENV_J']);
     }
 
     public function testEnvVarIsOverridden()

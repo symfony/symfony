@@ -65,6 +65,18 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\FalseCondition\Source as False
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Flatten\TargetUser;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Flatten\User;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Flatten\UserProfile;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\AnonymousPerson as GetterOnlySourceAnonymousPerson;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\Card as GetterOnlySourceCard;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\ChildPerson as GetterOnlySourceChildPerson;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\Contact as GetterOnlySourceContact;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\MagicAccount as GetterOnlySourceMagicAccount;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\NamedPerson as GetterOnlySourceNamedPerson;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\Owner as GetterOnlySourceOwner;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\Person as GetterOnlySourcePerson;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\SecretContact as GetterOnlySourceSecretContact;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\SecretPerson as GetterOnlySourceSecretPerson;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\UninitializedPerson as GetterOnlySourceUninitializedPerson;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\UnsavedAccount as GetterOnlySourceUnsavedAccount;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\HydrateObject\SourceOnly;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InitializedConstructor\A as InitializedConstructorA;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\InitializedConstructor\B as InitializedConstructorB;
@@ -540,6 +552,67 @@ final class ObjectMapperTest extends TestCase
         $target = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor()))->map(new PromotedPropertiesWithInstanceHookSource(), PromotedPropertiesWithInstanceHookTargetWithSetter::class);
 
         $this->assertSame('ana', $target->getNickname());
+    }
+
+    public function testPromotedPropertyGetsAGetterValueOfTheSourceOnATargetCreatedByAClassTransform()
+    {
+        $contact = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor()))->map(new GetterOnlySourcePerson());
+
+        $this->assertSame('Ana Novak', $contact->fullName);
+    }
+
+    public function testPrivatePromotedPropertyOfAParentClassGetsAGetterValueOfTheSourceOnATargetCreatedByAClassTransform()
+    {
+        $contact = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor()))->map(new GetterOnlySourceChildPerson());
+
+        $this->assertSame('Ana Novak', $contact->getFullName());
+    }
+
+    public function testPromotedPropertyGetsAGetterValueOfAnUninitializedPropertyOfTheSourceOnATargetCreatedByAClassTransform()
+    {
+        $contact = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor()))->map(new GetterOnlySourceUninitializedPerson());
+
+        $this->assertSame('Ana Novak', $contact->fullName);
+    }
+
+    public function testGetterOfTheSourceIsNotReadWithoutAPropertyAccessorOnATargetCreatedByAClassTransform()
+    {
+        $contact = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory()))->map(new GetterOnlySourcePerson());
+
+        $this->assertSame('unknown', $contact->fullName);
+    }
+
+    public function testMappingOfAPromotedPropertyWinsOverAGetterValueOfTheSourceOnATargetCreatedByAClassTransform()
+    {
+        $mapper = new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor());
+
+        $this->assertSame('Ana Smith', $mapper->map(new GetterOnlySourceNamedPerson())->fullName);
+        $this->assertSame('unknown', $mapper->map(new GetterOnlySourceAnonymousPerson())->fullName);
+        $this->assertSame('unknown', $mapper->map(new GetterOnlySourceSecretPerson(), GetterOnlySourceSecretContact::class)->fullName);
+    }
+
+    public function testGetterOfTheSourceIsNotCalledForAPromotedPropertyThatCannotBeWrittenOnATargetCreatedByAClassTransform()
+    {
+        $account = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor()))->map(new GetterOnlySourceUnsavedAccount());
+
+        $this->assertSame(42, $account->id);
+        $this->assertSame('ACC-42', $account->getReference());
+        $this->assertSame('Ana', $account->name);
+    }
+
+    public function testMagicPropertyOfTheSourceIsNotReadForAPromotedPropertyThatCannotBeWrittenWithoutAPropertyAccessor()
+    {
+        $account = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory()))->map(new GetterOnlySourceMagicAccount());
+
+        $this->assertSame('ACC-42', $account->getReference());
+        $this->assertSame('Ana', $account->name);
+    }
+
+    public function testNestedGetterValueOfTheSourceKeepsItsMappingOnATargetDeclaringAClassTransform()
+    {
+        $card = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor()))->map(new GetterOnlySourceOwner(), GetterOnlySourceCard::class);
+
+        $this->assertInstanceOf(GetterOnlySourceContact::class, $card->contact);
     }
 
     #[DataProvider('provideAccessor')]

@@ -135,6 +135,13 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\OutgoingTransform\Source as Ou
 use Symfony\Component\ObjectMapper\Tests\Fixtures\OutgoingTransform\Target as OutgoingTransformTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PartialInput\FinalInput;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PartialInput\PartialInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PassThroughTransform\Event as PassThroughTransformEvent;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PassThroughTransform\EventInput as PassThroughTransformEventInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PassThroughTransform\InvoiceInput as PassThroughTransformInvoiceInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PassThroughTransform\Order as PassThroughTransformOrder;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PassThroughTransform\OrderInput as PassThroughTransformOrderInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PassThroughTransform\PlainOrderInput as PassThroughTransformPlainOrderInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PassThroughTransform\PreparedOrderInput as PassThroughTransformPreparedOrderInput;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\ChildEntity;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\ChildEntityDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\ConstructorlessChildEntityDto;
@@ -534,6 +541,47 @@ final class ObjectMapperTest extends TestCase
         $target = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PromotedPropertiesWithInstanceHookSource(), PromotedPropertiesWithInstanceHookTargetReturnedAsIs::class);
 
         $this->assertSame('Ana', $target->name);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testPromotedPropertiesGetTheirConstructorValuesWhenAClassTransformReturnsTheTargetAsIs(?PropertyAccessorInterface $accessor)
+    {
+        $mapper = new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor);
+
+        foreach ([$mapper->map(new PassThroughTransformOrderInput()), $mapper->map(new PassThroughTransformPlainOrderInput(), PassThroughTransformOrder::class)] as $order) {
+            $this->assertInstanceOf(PassThroughTransformOrder::class, $order);
+            $this->assertSame('Ana', $order->customer);
+            $this->assertSame(1, $order->quantity);
+            $this->assertSame('new', $order->status);
+            $this->assertSame('FR', $order->country);
+        }
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testConstructorRunsWhenAClassTransformReturnsTheTargetAsIs(?PropertyAccessorInterface $accessor)
+    {
+        $event = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PassThroughTransformEventInput());
+
+        $this->assertInstanceOf(PassThroughTransformEvent::class, $event);
+        $this->assertSame('2026-12-24', $event->startsAt->format('Y-m-d'));
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testConstructorIsNotCalledWhenAClassTransformChangesTheTargetItReceives(?PropertyAccessorInterface $accessor)
+    {
+        $order = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PassThroughTransformPreparedOrderInput());
+
+        $this->assertSame('Ana', $order->customer);
+        $this->assertSame(5, $order->quantity);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testPrivateConstructorIsNotCalledWhenAClassTransformReturnsTheTargetAsIs(?PropertyAccessorInterface $accessor)
+    {
+        $invoice = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PassThroughTransformInvoiceInput());
+
+        $this->assertSame('INV-1', $invoice->number);
+        $this->assertFalse($invoice->paid);
     }
 
     public function testMapStruct()

@@ -163,9 +163,7 @@ class Workflow implements WorkflowInterface
                 continue;
             }
 
-            $transitionBlockerList = $this->buildTransitionBlockerListForTransition($subject, $marking, $transition);
-
-            if ($transitionBlockerList->isEmpty()) {
+            if ($this->checkTransition($subject, $marking, $transition, false)) {
                 return true;
             }
         }
@@ -184,7 +182,7 @@ class Workflow implements WorkflowInterface
                 continue;
             }
 
-            $transitionBlockerList = $this->buildTransitionBlockerListForTransition($subject, $marking, $transition);
+            $transitionBlockerList = $this->checkTransition($subject, $marking, $transition);
 
             if ($transitionBlockerList->isEmpty()) {
                 return $transitionBlockerList;
@@ -221,7 +219,7 @@ class Workflow implements WorkflowInterface
 
             $transitionExist = true;
 
-            $tmpTransitionBlockerList = $this->buildTransitionBlockerListForTransition($subject, $marking, $transition);
+            $tmpTransitionBlockerList = $this->checkTransition($subject, $marking, $transition);
 
             if ($tmpTransitionBlockerList->isEmpty()) {
                 $approvedTransitions[] = $transition;
@@ -277,8 +275,7 @@ class Workflow implements WorkflowInterface
         $marking = $this->getMarking($subject);
 
         foreach ($this->definition->getTransitions() as $transition) {
-            $transitionBlockerList = $this->buildTransitionBlockerListForTransition($subject, $marking, $transition);
-            if ($transitionBlockerList->isEmpty()) {
+            if ($this->checkTransition($subject, $marking, $transition, false)) {
                 $enabledTransitions[] = $transition;
             }
         }
@@ -294,8 +291,7 @@ class Workflow implements WorkflowInterface
             if ($transition->getName() !== $name) {
                 continue;
             }
-            $transitionBlockerList = $this->buildTransitionBlockerListForTransition($subject, $marking, $transition);
-            if (!$transitionBlockerList->isEmpty()) {
+            if (!$this->checkTransition($subject, $marking, $transition, false)) {
                 continue;
             }
 
@@ -325,27 +321,24 @@ class Workflow implements WorkflowInterface
         return $this->definition->getMetadataStore();
     }
 
-    private function buildTransitionBlockerListForTransition(object $subject, Marking $marking, Transition $transition): TransitionBlockerList
+    /**
+     * @return ($collectBlockers is true ? TransitionBlockerList : bool)
+     */
+    private function checkTransition(object $subject, Marking $marking, Transition $transition, bool $collectBlockers = true): TransitionBlockerList|bool
     {
         foreach ($transition->getFroms(true) as $arc) {
             if ($marking->getTokenCount($arc->place) < $arc->weight) {
-                return new TransitionBlockerList([
+                return $collectBlockers ? new TransitionBlockerList([
                     TransitionBlocker::createBlockedByMarking($marking),
-                ]);
+                ]) : false;
             }
         }
 
-        if (null === $this->dispatcher) {
-            return new TransitionBlockerList();
+        if (($event = $this->guardTransition($subject, $marking, $transition))?->isBlocked()) {
+            return $collectBlockers ? $event->getTransitionBlockerList() : false;
         }
 
-        $event = $this->guardTransition($subject, $marking, $transition);
-
-        if ($event->isBlocked()) {
-            return $event->getTransitionBlockerList();
-        }
-
-        return new TransitionBlockerList();
+        return $collectBlockers ? new TransitionBlockerList() : true;
     }
 
     private function guardTransition(object $subject, Marking $marking, Transition $transition): ?GuardEvent

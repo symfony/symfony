@@ -842,6 +842,29 @@ class WorkflowTest extends TestCase
         $this->assertNull($transition);
     }
 
+    public function testEnabledTransitionsCheckWeightsBeforeGuards()
+    {
+        $heavy = new Transition('publish', [new Arc('draft', 2)], 'live');
+        $blocked = new Transition('publish', 'review', 'live');
+        $allowed = new Transition('publish', 'approved', 'live');
+        $definition = new Definition(['draft', 'review', 'approved', 'live'], [$heavy, $blocked, $allowed]);
+        $subject = new Subject(['draft' => 1, 'review' => 1, 'approved' => 1]);
+        $guarded = [];
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(WorkflowEvents::GUARD, static function (GuardEvent $event) use (&$guarded, $blocked) {
+            $guarded[] = $event->getTransition();
+            if ($blocked === $event->getTransition()) {
+                $event->setBlocked(true, 'Review required.');
+            }
+        });
+        $workflow = new Workflow($definition, null, $dispatcher);
+
+        $this->assertTrue($workflow->can($subject, 'publish'));
+        $this->assertSame($allowed, $workflow->getEnabledTransition($subject, 'publish'));
+        $this->assertSame([$allowed], $workflow->getEnabledTransitions($subject));
+        $this->assertSame([$blocked, $allowed, $blocked, $allowed, $blocked, $allowed], $guarded);
+    }
+
     public function testGetEnabledTransitionsWithSameNameTransition()
     {
         $definition = $this->createWorkflowWithSameNameTransition();

@@ -62,6 +62,9 @@ class DefaultMarshaller implements MarshallerInterface
         if ('N;' === $value) {
             return null;
         }
+        if ('b:1;' === $value) {
+            return true;
+        }
         static $igbinaryNull;
         if ($value === $igbinaryNull ??= \extension_loaded('igbinary') ? igbinary_serialize(null) : false) {
             return null;

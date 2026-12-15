@@ -53,6 +53,7 @@ class DefaultMarshallerTest extends TestCase
         $marshaller = new DefaultMarshaller();
         $this->assertNull($marshaller->unmarshall(serialize(null)));
         $this->assertFalse($marshaller->unmarshall(serialize(false)));
+        $this->assertTrue($marshaller->unmarshall(serialize(true)));
         $this->assertSame('', $marshaller->unmarshall(serialize('')));
         $this->assertSame(0, $marshaller->unmarshall(serialize(0)));
     }

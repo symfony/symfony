@@ -308,7 +308,7 @@ final class Oauth2TokenHandler implements AccessTokenHandlerInterface, ResetInte
             ],
             'max_redirects' => 0,
         ]);
-        $contentType = strtolower(trim(strtok($response->getHeaders()['content-type'][0] ?? '', ';')));
+        $contentType = strtolower(trim(explode(';', $response->getHeaders()['content-type'][0] ?? '', 2)[0]));
 
         if (self::JWT_RESPONSE_MEDIA_TYPE === $contentType) {
             if (!$this->verifiesSignedResponses()) {

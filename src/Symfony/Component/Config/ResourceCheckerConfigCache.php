@@ -198,6 +198,6 @@ class ResourceCheckerConfigCache implements ConfigCacheInterface
             $this->resourceCheckers = iterator_to_array($this->resourceCheckers);
         }
 
-        return \count($this->resourceCheckers);
+        return 0 < \count($this->resourceCheckers);
     }
 }

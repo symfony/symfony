@@ -176,16 +176,17 @@ final class Connection
         try {
             // rows are normalized after the claim is committed so that an undecodable
             // row is claimed anyway and cannot block the queue until its claim expires
-            $messages = [];
-            foreach ($rows as $row) {
-                $messages[] = $message = self::normalizeRow($row);
-                $this->deliveredAt[$message['id']] = $row['now'];
-            }
-
-            return $messages;
+            $messages = array_map(self::normalizeRow(...), $rows);
         } catch (\Throwable $e) {
             throw $this->createTransportException('Could not receive messages from AMPHP SQL.', $e);
         }
+
+        // remembered once all rows are normalized: the claims of messages that are not returned can never be released
+        foreach ($messages as $i => $message) {
+            $this->deliveredAt[$message['id']] = $rows[$i]['now'];
+        }
+
+        return $messages;
     }
 
     public function ack(int|string $id): void

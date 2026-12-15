@@ -474,11 +474,75 @@ final class ConnectionTest extends TestCase
         }
     }
 
-    private static function createResult(array $rows): SqlResult
+    public function testKeepaliveRenewsOnlyTheClaimThisConnectionMade()
     {
-        return new class($rows) implements \IteratorAggregate, SqlResult {
-            public function __construct(private array $rows)
-            {
+        $statements = [];
+        // the second keepalive finds the claim changed: it updates no row
+        $results = [[['now' => 2000]], 1, [['now' => 3000]], 0, 0];
+        $transaction = $this->createStub(SqlTransaction::class);
+        $transaction->method('execute')->willReturnCallback(static fn (string $sql): SqlResult => self::createResult(str_starts_with($sql, 'SELECT') ? [['id' => 7, 'body' => base64_encode('body'), 'headers' => '[]', 'now' => 1234]] : []));
+        $connection = $this->createStub(SqlConnection::class);
+        $connection->method('query')->willReturn(self::createResult([['version' => '8.4.0']]));
+        $connection->method('beginTransaction')->willReturn($transaction);
+        $connection->method('execute')->willReturnCallback(static function (string $sql, array $params = []) use (&$results, &$statements): SqlResult {
+            $statements[] = [$sql, $params];
+            $result = array_shift($results);
+
+            return \is_int($result) ? self::createResult([], $result) : self::createResult($result);
+        });
+        $connection = new Connection(static fn () => $connection, $backend = new MysqlBackend(), ['auto_setup' => false, 'table_name' => 'messages', 'queue_name' => 'queue']);
+        $connection->get();
+
+        $connection->keepalive(7);
+        $connection->keepalive(7);
+        $connection->release(7);
+
+        $select = [\sprintf('SELECT %s AS now', $backend->getNowExpression()), []];
+        self::assertSame([
+            $select,
+            ['UPDATE messages SET delivered_at = ? WHERE id = ? AND queue_name = ? AND delivered_at = ?', [2000, 7, 'queue', 1234]],
+            $select,
+            ['UPDATE messages SET delivered_at = ? WHERE id = ? AND queue_name = ? AND delivered_at = ?', [3000, 7, 'queue', 2000]],
+            ['UPDATE messages SET delivered_at = NULL WHERE id = ? AND queue_name = ? AND delivered_at = ?', [7, 'queue', 2000]],
+        ], $statements);
+    }
+
+    public function testGetRemembersNoClaimWhenARowCannotBeRead()
+    {
+        $statements = [];
+        $transaction = $this->createStub(SqlTransaction::class);
+        $transaction->method('execute')->willReturnCallback(static fn (string $sql): SqlResult => self::createResult(str_starts_with($sql, 'SELECT') ? [
+            ['id' => 7, 'body' => base64_encode('body'), 'headers' => '[]', 'now' => 1234],
+            ['id' => 8, 'body' => 'not base64!', 'headers' => '[]', 'now' => 1234],
+        ] : []));
+        $connection = $this->createStub(SqlConnection::class);
+        $connection->method('query')->willReturn(self::createResult([['version' => '8.4.0']]));
+        $connection->method('beginTransaction')->willReturn($transaction);
+        $connection->method('execute')->willReturnCallback(static function (string $sql, array $params) use (&$statements): SqlResult {
+            $statements[] = [$sql, $params];
+
+            return self::createResult([]);
+        });
+        $connection = new Connection(static fn () => $connection, new MysqlBackend(), ['auto_setup' => false, 'table_name' => 'messages', 'queue_name' => 'queue']);
+
+        try {
+            $connection->get(2);
+            self::fail('Expected the get to fail.');
+        } catch (TransportException $e) {
+            self::assertSame('Could not receive messages from AMPHP SQL.', $e->getMessage());
+        }
+        $connection->release(7);
+
+        self::assertSame([], $statements);
+    }
+
+    private static function createResult(array $rows, ?int $rowCount = null): SqlResult
+    {
+        return new class($rows, $rowCount) implements \IteratorAggregate, SqlResult {
+            public function __construct(
+                private array $rows,
+                private ?int $rowCount,
+            ) {
             }
 
             public function getIterator(): \Iterator
@@ -498,7 +562,7 @@ final class ConnectionTest extends TestCase
 
             public function getRowCount(): ?int
             {
-                return null;
+                return $this->rowCount;
             }
 
             public function getColumnCount(): ?int

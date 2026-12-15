@@ -22,6 +22,7 @@ class SignalRegistryTest extends TestCase
     protected function tearDown(): void
     {
         pcntl_async_signals(false);
+        pcntl_alarm(0);
         // We reset all signals to their default value to avoid side effects
         pcntl_signal(\SIGINT, \SIG_DFL);
         pcntl_signal(\SIGTERM, \SIG_DFL);
@@ -253,6 +254,79 @@ class SignalRegistryTest extends TestCase
         $registry->popPreviousHandlers();
 
         $this->assertEquals($original, pcntl_signal_get_handler($signal));
+    }
+
+    public function testPopPreviousHandlersCancelsThePendingAlarm()
+    {
+        $registry = new SignalRegistry();
+        $registry->pushCurrentHandlers();
+        $registry->register(\SIGALRM, static function () {});
+        $registry->scheduleAlarm(600);
+
+        $registry->popPreviousHandlers();
+
+        $this->assertSame(\SIG_DFL, pcntl_signal_get_handler(\SIGALRM));
+        $this->assertSame(0, pcntl_alarm(0));
+    }
+
+    public function testPopPreviousHandlersKeepsThePendingAlarmOfTheOuterScope()
+    {
+        $registry = new SignalRegistry();
+        $registry->pushCurrentHandlers();
+        $registry->register(\SIGALRM, static function () {});
+        $registry->scheduleAlarm(600);
+
+        $registry->pushCurrentHandlers();
+        $registry->register(\SIGALRM, static function () {});
+        $registry->popPreviousHandlers();
+
+        $this->assertGreaterThan(0, pcntl_alarm(0));
+    }
+
+    public function testPopPreviousHandlersKeepsThePendingAlarmOfAScopeFurtherOut()
+    {
+        $registry = new SignalRegistry();
+        $registry->pushCurrentHandlers();
+        $registry->register(\SIGALRM, static function () {});
+        $registry->scheduleAlarm(600);
+
+        $registry->pushCurrentHandlers();
+        $registry->register(\SIGUSR1, static function () {});
+
+        $registry->pushCurrentHandlers();
+        $registry->register(\SIGALRM, static function () {});
+        $registry->popPreviousHandlers();
+
+        $this->assertGreaterThan(0, pcntl_alarm(0));
+    }
+
+    public function testPopPreviousHandlersKeepsThePendingAlarmOfAnotherRegistry()
+    {
+        $outerRegistry = new SignalRegistry();
+        $outerRegistry->pushCurrentHandlers();
+        $outerRegistry->register(\SIGALRM, static function () {});
+        $outerRegistry->scheduleAlarm(600);
+
+        $innerRegistry = new SignalRegistry();
+        $innerRegistry->pushCurrentHandlers();
+        $innerRegistry->register(\SIGALRM, static function () {});
+        $innerRegistry->scheduleAlarm(600);
+        $innerRegistry->popPreviousHandlers();
+
+        $this->assertSame([$outerRegistry, 'handle'], pcntl_signal_get_handler(\SIGALRM));
+        $this->assertGreaterThan(0, pcntl_alarm(0));
+    }
+
+    public function testPopPreviousHandlersKeepsAnAlarmItDidNotSchedule()
+    {
+        pcntl_alarm(600);
+
+        $registry = new SignalRegistry();
+        $registry->pushCurrentHandlers();
+        $registry->register(\SIGALRM, static function () {});
+        $registry->popPreviousHandlers();
+
+        $this->assertGreaterThan(0, pcntl_alarm(0));
     }
 
     #[DataProvider('provideAutoloaders')]

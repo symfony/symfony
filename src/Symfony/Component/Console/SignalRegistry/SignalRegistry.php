@@ -28,6 +28,8 @@ final class SignalRegistry
      */
     private array $originalHandlers = [];
 
+    private bool $alarmScheduled = false;
+
     public function __construct()
     {
         if (\function_exists('pcntl_async_signals')) {
@@ -126,6 +128,14 @@ final class SignalRegistry
         // Restore the original OS-level handler for signals no scope owns anymore.
         foreach ($popped as $signal => $handlers) {
             if (!isset($previous[$signal]) && isset($this->originalHandlers[$signal])) {
+                // The default action of SIGALRM kills the process, so an alarm must not outlive the last handler.
+                // The signal is ignored first so that an alarm raised meanwhile is neither fatal nor rescheduled.
+                if (\SIGALRM === $signal && $this->alarmScheduled && \SIG_DFL === $this->originalHandlers[$signal] && !array_column($this->stack, \SIGALRM)) {
+                    pcntl_signal(\SIGALRM, \SIG_IGN);
+                    pcntl_alarm(0);
+                    $this->alarmScheduled = false;
+                }
+
                 pcntl_signal($signal, $this->originalHandlers[$signal]);
             }
         }
@@ -139,6 +149,7 @@ final class SignalRegistry
     public function scheduleAlarm(int $seconds): void
     {
         pcntl_alarm($seconds);
+        $this->alarmScheduled = $seconds > 0;
     }
 
     private static function isAutoloading(): bool

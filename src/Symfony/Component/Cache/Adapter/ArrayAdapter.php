@@ -86,7 +86,26 @@ class ArrayAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
      */
     public function get(string $key, callable $callback, ?float $beta = null, ?array &$metadata = null): mixed
     {
-        $item = $this->getItem($key);
+        if (\INF === $beta || self::class !== static::class || !$this->hasItem($key)) {
+            $item = $this->getItem($key);
+        } else {
+            $isHit = true;
+            $value = $this->deepClone ? $this->unfreeze($key, $isHit) : $this->values[$key];
+
+            if ($isHit) {
+                $metadata = [];
+                if (isset($this->tags[$key])) {
+                    $metadata[CacheItem::METADATA_TAGS] = $this->tags[$key];
+                }
+                if (isset($this->explicitExpiries[$key])) {
+                    $metadata[CacheItem::METADATA_EXPIRY] = $this->explicitExpiries[$key];
+                }
+
+                return $value;
+            }
+
+            $item = (self::$createCacheItem)($key, null, false, $this->tags[$key] ?? null, $this->explicitExpiries[$key] ?? null, $this->clock);
+        }
         $metadata = $item->getMetadata();
 
         // ArrayAdapter works in memory, we don't care about stampede protection

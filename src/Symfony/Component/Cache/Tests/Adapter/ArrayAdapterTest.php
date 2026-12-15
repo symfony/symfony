@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Cache\CacheItem;
 use Symfony\Component\Cache\Exception\InvalidArgumentException;
 use Symfony\Component\Cache\Tests\Fixtures\TestEnum;
 use Symfony\Component\Clock\MockClock;
@@ -49,6 +50,67 @@ class ArrayAdapterTest extends AdapterTestCase
         }
 
         $this->assertTrue($cache->hasItem('key1'));
+    }
+
+    public function testGetReturnsClonedValueAndExpiryOnHit()
+    {
+        $clock = new MockClock('2026-01-01 00:00:00 UTC');
+        $cache = new ArrayAdapter(0, true, 0, 0, $clock);
+        $cache->save($cache->getItem('foo')->set((object) ['value' => 42])->expiresAfter(10));
+
+        $metadata = ['stale'];
+        $value = $cache->get('foo', static fn () => self::fail('Unexpected cache miss.'), null, $metadata);
+        $this->assertSame($cache->getItem('foo')->getMetadata(), $metadata);
+        $value->value = 0;
+        $this->assertSame(42, $cache->get('foo', static fn () => null)->value);
+
+        $clock->sleep(11);
+        $this->assertSame('new', $cache->get('foo', static fn () => 'new', null, $metadata));
+        $this->assertSame([], $metadata);
+    }
+
+    public function testGetForcesRecomputationOfCachedNull()
+    {
+        $cache = new ArrayAdapter();
+        $cache->get('foo', static fn () => null);
+        $metadata = ['stale'];
+        $this->assertNull($cache->get('foo', static fn () => self::fail('Unexpected cache miss.'), null, $metadata));
+        $this->assertSame([], $metadata);
+
+        $result = $cache->get('foo', static function ($item, &$save) {
+            self::assertTrue($item->isHit());
+            self::assertNull($item->get());
+            $save = false;
+
+            return 42;
+        }, \INF);
+
+        $this->assertSame(42, $result);
+        $this->assertNull($cache->getItem('foo')->get());
+    }
+
+    public function testGetRecomputesWhenTheCachedValueCannotBeCloned()
+    {
+        $cache = new ArrayAdapter();
+        $cache->save($cache->getItem('foo')->set(new NotUnserializable()));
+
+        $this->assertSame('miss', $cache->get('foo', static fn (CacheItem $item) => $item->isHit() ? 'hit' : 'miss'));
+    }
+
+    public function testGetHonorsOverriddenGetItem()
+    {
+        $cache = new class extends ArrayAdapter {
+            public function getItem(mixed $key): CacheItem
+            {
+                return parent::getItem('prefix.'.$key);
+            }
+        };
+        $cache->save($cache->getItem('foo')->set('stored'));
+        foreach ($cache->getItems(['foo']) as $item) {
+            $cache->save($item->set('bypassed'));
+        }
+
+        $this->assertSame('stored', $cache->get('foo', static fn () => 'missing'));
     }
 
     public function testGetValuesHitAndMiss()

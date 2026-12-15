@@ -22,8 +22,8 @@ use Symfony\Component\Security\Http\Authenticator\AccessTokenAuthenticator;
  *
  * An attribute lists the scopes it requires between parentheses, separated by spaces, which is the
  * separator RFC 6749 Appendix A leaves out of a scope token: "OAUTH2_SCOPE(profile:read admin:manage)"
- * requires both of them. Requiring any of several scopes instead is a matter of voting on several
- * attributes, as an access control rule does.
+ * requires both of them. Requiring any of several scopes instead takes an expression that checks each
+ * of them: "is_granted('OAUTH2_SCOPE(profile:read)') or is_granted('OAUTH2_SCOPE(admin:manage)')".
  *
  * The scopes the token was granted are read from the attribute AccessTokenAuthenticator fills in.
  *
@@ -33,6 +33,13 @@ use Symfony\Component\Security\Http\Authenticator\AccessTokenAuthenticator;
  */
 class OAuth2ScopeVoter implements CacheableVoterInterface
 {
+    /**
+     * The key of {@see Vote::$extraData} under which a denying vote lists the scopes the denied attributes require.
+     *
+     * @internal
+     */
+    public const REQUIRED_SCOPES = 'oauth2_required_scopes';
+
     private const ATTRIBUTE_PREFIX = 'OAUTH2_SCOPE(';
 
     /**
@@ -61,6 +68,7 @@ class OAuth2ScopeVoter implements CacheableVoterInterface
     {
         $result = VoterInterface::ACCESS_ABSTAIN;
         $grantedScopes = $this->getGrantedScopes($token);
+        $deniedScopes = [];
         $missingScopes = [];
 
         foreach ($attributes as $attribute) {
@@ -76,11 +84,13 @@ class OAuth2ScopeVoter implements CacheableVoterInterface
                 return VoterInterface::ACCESS_GRANTED;
             }
 
+            $deniedScopes[] = $requiredScopes;
             $missingScopes[] = $missing;
         }
 
-        if (VoterInterface::ACCESS_DENIED === $result) {
-            $vote?->addReason(\sprintf('The access token was not granted %s.', implode(', ', array_unique(array_merge(...$missingScopes)))));
+        if (VoterInterface::ACCESS_DENIED === $result && $vote) {
+            $vote->addReason(\sprintf('The access token was not granted %s.', implode(', ', array_unique(array_merge(...$missingScopes)))));
+            $vote->extraData[self::REQUIRED_SCOPES] = array_values(array_unique(array_merge(...$deniedScopes)));
         }
 
         return $result;

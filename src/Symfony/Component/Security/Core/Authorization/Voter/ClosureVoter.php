@@ -58,7 +58,7 @@ final class ClosureVoter implements CacheableVoterInterface
 
             $name = (new \ReflectionFunction($attribute))->name;
             $result = VoterInterface::ACCESS_DENIED;
-            $authorizationChecker = new NestedAuthorizationChecker($this->accessDecisionManager ? new TokenAuthorizationChecker($token, $this->accessDecisionManager, $this->authorizationChecker, $this->tokenStorage) : $this->authorizationChecker);
+            $authorizationChecker = new NestedAuthorizationChecker($this->accessDecisionManager ? new TokenAuthorizationChecker($token, $this->accessDecisionManager, $this->authorizationChecker, $this->tokenStorage) : $this->authorizationChecker, $vote);
 
             if ($attribute(new IsGrantedContext($token, $token->getUser(), $authorizationChecker), $subject)) {
                 if ($vote) {

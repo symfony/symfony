@@ -78,6 +78,20 @@ class OAuth2ScopeVoterTest extends TestCase
         $this->assertSame(['The access token was granted profile:read, openid.'], $vote->reasons);
     }
 
+    public function testADenyingVoteListsTheScopesTheDeniedAttributesRequire()
+    {
+        $voter = new OAuth2ScopeVoter();
+
+        $voter->vote($this->createToken(['openid']), null, ['OAUTH2_SCOPE(openid profile:read)', 'OAUTH2_SCOPE(openid admin:manage)'], $vote = new Vote());
+        $this->assertSame(['openid', 'profile:read', 'admin:manage'], $vote->extraData[OAuth2ScopeVoter::REQUIRED_SCOPES]);
+
+        $voter->vote($this->createToken(['openid']), null, ['OAUTH2_SCOPE(openid)'], $vote = new Vote());
+        $this->assertArrayNotHasKey(OAuth2ScopeVoter::REQUIRED_SCOPES, $vote->extraData);
+
+        $voter->vote($this->createToken(['openid']), null, ['ROLE_USER'], $vote = new Vote());
+        $this->assertArrayNotHasKey(OAuth2ScopeVoter::REQUIRED_SCOPES, $vote->extraData);
+    }
+
     public function testVoteDeniesATokenCarryingNoScopeAttribute()
     {
         $token = new PostAuthenticationToken(new InMemoryUser('john', null), 'main', []);

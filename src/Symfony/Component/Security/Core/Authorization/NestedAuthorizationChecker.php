@@ -34,8 +34,12 @@ final class NestedAuthorizationChecker implements AuthorizationCheckerInterface,
      */
     private array $votes = [];
 
+    /**
+     * @param Vote|null $vote The vote of the expression or the closure, whose nested votes receive the votes of each check
+     */
     public function __construct(
         private readonly AuthorizationCheckerInterface $authorizationChecker,
+        private readonly ?Vote $vote,
     ) {
     }
 
@@ -48,6 +52,10 @@ final class NestedAuthorizationChecker implements AuthorizationCheckerInterface,
         $accessDecision = new AccessDecision();
         $isGranted = $this->authorizationChecker->isGranted($attribute, $subject, $accessDecision);
         array_push($this->votes, ...$accessDecision->votes);
+
+        if ($this->vote) {
+            array_push($this->vote->nestedVotes, ...$accessDecision->votes);
+        }
 
         if ($isGranted) {
             return true;

@@ -409,6 +409,9 @@ class PdoSessionHandlerTest extends TestCase
         yield ['postgres://localhost/test', 'pgsql:host=localhost;dbname=test;'];
         yield ['postgresql://localhost:5634/test', 'pgsql:host=localhost;port=5634;dbname=test;'];
         yield ['postgres://root:pwd@localhost/test', 'pgsql:host=localhost;dbname=test;', 'root', 'pwd'];
+        yield ['postgresql://localhost/test?serverVersion=16&charset=utf8&sslmode=verify-full&sslrootcert=/ca.pem', 'pgsql:host=localhost;dbname=test;sslmode=verify-full;sslrootcert=/ca.pem;'];
+        yield ['pgsql://localhost/test?sslmode=require&sslcert=/cert.pem&sslkey=/key.pem&sslcrl=/crl.pem&gssencmode=disable', 'pgsql:host=localhost;dbname=test;sslmode=require;sslcert=/cert.pem;sslkey=/key.pem;sslcrl=/crl.pem;gssencmode=disable;'];
+        yield ['mysql://localhost/test?sslmode=require', 'mysql:host=localhost;dbname=test;'];
         yield 'sqlite relative path' => ['sqlite://localhost/tmp/test', 'sqlite:tmp/test'];
         yield 'sqlite absolute path' => ['sqlite://localhost//tmp/test', 'sqlite:/tmp/test'];
         yield 'sqlite relative path without host' => ['sqlite:///tmp/test', 'sqlite:tmp/test'];

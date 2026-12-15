@@ -49,7 +49,7 @@ class Ulid extends AbstractUid implements TimeOrderedUidInterface
 
             if (self::MAX === $this->uid) {
                 $this->uid = self::MAX;
-            } elseif (!self::isValid($ulid)) {
+            } elseif (!self::isValidBase32($this->uid)) {
                 throw new InvalidArgumentException('Invalid ULID.', $ulid);
             }
         }
@@ -84,15 +84,7 @@ class Ulid extends AbstractUid implements TimeOrderedUidInterface
             return false;
         }
 
-        if (26 !== \strlen($ulid)) {
-            return false;
-        }
-
-        if (26 !== strspn($ulid, '0123456789ABCDEFGHJKMNPQRSTVWXYZabcdefghjkmnpqrstvwxyz')) {
-            return false;
-        }
-
-        return $upperUlid[0] <= '7';
+        return self::isValidBase32($upperUlid);
     }
 
     public static function fromString(string $ulid): static
@@ -267,6 +259,11 @@ class Ulid extends AbstractUid implements TimeOrderedUidInterface
             base_convert(self::$rand[3], 10, 32),
             base_convert(self::$rand[4], 10, 32)
         ), 'abcdefghijklmnopqrstuv', 'ABCDEFGHJKMNPQRSTVWXYZ');
+    }
+
+    private static function isValidBase32(string $upperUlid): bool
+    {
+        return 26 === \strlen($upperUlid) && preg_match('/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/D', $upperUlid);
     }
 
     /**

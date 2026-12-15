@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-15T09:36:14Z
+
+Thank you @farikd, the report and the reproducer made this easy to check. I pushed one change. The alarm is now kept when any outer scope still handles SIGALRM, not only the direct parent. Before that, with three nested commands where the middle one doesn't handle SIGALRM, the innermost one cancelled the keepalive of the outermost.

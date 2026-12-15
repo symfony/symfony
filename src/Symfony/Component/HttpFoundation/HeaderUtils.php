@@ -134,7 +134,7 @@ class HeaderUtils
      */
     public static function quote(string $s): string
     {
-        if (preg_match('/^[a-z0-9!#$%&\'*.^_`|~-]+$/i', $s)) {
+        if (preg_match('/^[a-z0-9!#$%&\'*.^_`|~-]+$/iD', $s)) {
             return $s;
         }
 

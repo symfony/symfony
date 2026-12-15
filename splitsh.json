@@ -14,6 +14,7 @@
         "asset-mapper": "src/Symfony/Component/AssetMapper",
         "browser-kit": "src/Symfony/Component/BrowserKit",
         "cache": "src/Symfony/Component/Cache",
+        "circuit-breaker": "src/Symfony/Component/CircuitBreaker",
         "clock": "src/Symfony/Component/Clock",
         "config": "src/Symfony/Component/Config",
         "console": "src/Symfony/Component/Console",

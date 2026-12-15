@@ -531,6 +531,10 @@ final class Path
         $path = self::canonicalize($path);
         $basePath = self::canonicalize($basePath);
 
+        if (str_starts_with($basePath, '/') && str_starts_with($path, $basePath) && '/' === ($path[\strlen($basePath)] ?? null)) {
+            return substr($path, \strlen($basePath) + 1);
+        }
+
         [$root, $relativePath] = self::split($path);
         [$baseRoot, $relativeBasePath] = self::split($basePath);
 

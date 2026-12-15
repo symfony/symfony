@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-15T14:56:31Z
+
+Thanks for the numbers! I pushed a simpler version. Consumed slots are now unset, and the array is reindexed only once they are as many as the queued chunks.
+With the null marker, the first write after each read still reindexed the whole backlog. So a producer that keeps writing while the child reads saw no gain. With 10k queued chunks and one write per read, I measured 250ms before, 240ms with the marker and 7ms now.
+This also fixes the PHPStan job.

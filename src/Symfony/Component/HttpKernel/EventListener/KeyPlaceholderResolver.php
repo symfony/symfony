@@ -53,7 +53,7 @@ final class KeyPlaceholderResolver
         }, $key);
     }
 
-    private static function getControllerName(callable $controller): string
+    public static function getControllerName(callable $controller): string
     {
         $r = new \ReflectionFunction($controller(...));
 

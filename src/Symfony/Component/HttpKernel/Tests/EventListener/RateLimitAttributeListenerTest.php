@@ -42,8 +42,12 @@ use Symfony\Component\HttpKernel\Tests\HttpCache\HttpCacheTestCase;
 use Symfony\Component\RateLimiter\Event\RateLimitExceededEvent;
 use Symfony\Component\RateLimiter\Exception\RateLimitExceededException;
 use Symfony\Component\RateLimiter\LimiterInterface;
+use Symfony\Component\RateLimiter\Policy\FixedWindowPolicy;
 use Symfony\Component\RateLimiter\Policy\NoLimiter;
+use Symfony\Component\RateLimiter\Policy\SlidingWindowPolicy;
+use Symfony\Component\RateLimiter\Policy\TokenBucketPolicy;
 use Symfony\Component\RateLimiter\RateLimit as RateLimitResult;
+use Symfony\Component\RateLimiter\RateLimiterBuilder;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
@@ -1163,6 +1167,115 @@ class RateLimitAttributeListenerTest extends TestCase
         $this->assertSame('2', $anonymousAgain->headers->get('X-RateLimit-Limit'));
         $this->assertSame('0', $anonymousAgain->headers->get('X-RateLimit-Remaining'));
     }
+
+    public static function providePolicyControllers(): iterable
+    {
+        yield 'fixed_window' => [new FixedWindowPolicyController()];
+        yield 'sliding_window' => [new SlidingWindowPolicyController()];
+        yield 'token_bucket' => [new TokenBucketPolicyController()];
+    }
+
+    #[DataProvider('providePolicyControllers')]
+    public function testPolicyThroughARealKernel(object $controller)
+    {
+        $kernel = $this->makePolicyKernel();
+
+        foreach ([1, 0] as $remaining) {
+            $response = $this->handleThrough($kernel, $controller);
+
+            $this->assertSame(200, $response->getStatusCode());
+            $this->assertSame('2', $response->headers->get('X-RateLimit-Limit'));
+            $this->assertSame((string) $remaining, $response->headers->get('X-RateLimit-Remaining'));
+        }
+
+        $this->assertSame(429, $this->handleThrough($kernel, $controller)->getStatusCode());
+    }
+
+    public function testPoliciesOfDifferentControllersDoNotShareABucket()
+    {
+        $kernel = $this->makePolicyKernel();
+
+        $this->handleThrough($kernel, new FixedWindowPolicyController());
+        $this->handleThrough($kernel, new FixedWindowPolicyController());
+        $this->assertSame(429, $this->handleThrough($kernel, new FixedWindowPolicyController())->getStatusCode());
+
+        $this->assertSame(200, $this->handleThrough($kernel, new OtherFixedWindowPolicyController())->getStatusCode());
+    }
+
+    public function testPoliciesOfControllersInheritingTheSameActionDoNotShareABucket()
+    {
+        $kernel = $this->makePolicyKernel();
+        $statusCodes = [];
+
+        foreach ([FirstPolicyActionController::class, FirstPolicyActionController::class, SecondPolicyActionController::class] as $class) {
+            $request = Request::create('/');
+            $request->attributes->set('_controller', [new $class(), 'action']);
+            $statusCodes[] = $kernel->handle($request)->getStatusCode();
+        }
+
+        $this->assertSame([200, 429, 200], $statusCodes);
+    }
+
+    public function testStackedPoliciesDoNotShareABucket()
+    {
+        $kernel = $this->makePolicyKernel();
+
+        foreach ([1, 0] as $remaining) {
+            $response = $this->handleThrough($kernel, new StackedPolicyController());
+
+            $this->assertSame(200, $response->getStatusCode());
+            $this->assertSame('2', $response->headers->get('X-RateLimit-Limit'));
+            $this->assertSame((string) $remaining, $response->headers->get('X-RateLimit-Remaining'));
+        }
+
+        $this->assertSame(429, $this->handleThrough($kernel, new StackedPolicyController())->getStatusCode());
+    }
+
+    public function testStackedIdenticalPoliciesDoNotShareABucket()
+    {
+        $kernel = $this->makePolicyKernel();
+
+        $this->assertSame(200, $this->handleThrough($kernel, new StackedIdenticalPolicyController())->getStatusCode());
+        $this->assertSame(200, $this->handleThrough($kernel, new StackedIdenticalPolicyController())->getStatusCode());
+        $this->assertSame(429, $this->handleThrough($kernel, new StackedIdenticalPolicyController())->getStatusCode());
+    }
+
+    public function testRejectedPolicyDispatchesRateLimitExceededEventNamedAfterTheController()
+    {
+        $limiterNames = [];
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(RateLimitExceededEvent::class, static function (RateLimitExceededEvent $event) use (&$limiterNames) {
+            $limiterNames[] = $event->getLimiterName();
+        });
+        $kernel = $this->makePolicyKernel($dispatcher);
+
+        foreach (range(1, 3) as $i) {
+            $this->handleThrough($kernel, new FixedWindowPolicyController());
+        }
+
+        $this->assertCount(1, $limiterNames);
+        $this->assertSame(FixedWindowPolicyController::class.'::__invoke#0', $limiterNames[0]);
+    }
+
+    public function testPolicyRequiresTheBuilder()
+    {
+        $listener = new RateLimitAttributeListener($this->createStub(ServiceProviderInterface::class));
+
+        $this->expectException(\LogicException::class);
+        $listener->onKernelControllerAttribute($this->makeEvent(new RateLimit(new FixedWindowPolicy(1, '1 minute')), Request::create('/')));
+    }
+
+    private function makePolicyKernel(?EventDispatcher $dispatcher = null): HttpKernel
+    {
+        $dispatcher ??= new EventDispatcher();
+        $dispatcher->addSubscriber(new ControllerAttributesListener([
+            KernelEvents::CONTROLLER_ARGUMENTS => [RateLimit::class => true],
+        ]));
+        $dispatcher->addSubscriber(new RateLimitAttributeListener($this->createStub(ServiceProviderInterface::class), null, new RateLimiterBuilder(new InMemoryStorage())));
+        $dispatcher->addSubscriber(new ErrorListener(static fn () => new Response('error')));
+
+        return new HttpKernel($dispatcher, new ControllerResolver(), null, new ArgumentResolver());
+    }
 }
 
 class RateLimitedController
@@ -1293,4 +1406,78 @@ class RateLimitedControllerReceivingTheRejection
     {
         return new Response($exception ? 'limited for '.$exception->getRateLimit()->getRetryAfter()->getTimestamp() : 'ok');
     }
+}
+
+class FixedWindowPolicyController
+{
+    #[RateLimit(new FixedWindowPolicy(2, '1 minute'), exposeHeaders: true)]
+    public function __invoke(): Response
+    {
+        return new Response('ok');
+    }
+}
+
+class OtherFixedWindowPolicyController
+{
+    #[RateLimit(new FixedWindowPolicy(2, '1 minute'), exposeHeaders: true)]
+    public function __invoke(): Response
+    {
+        return new Response('ok');
+    }
+}
+
+class SlidingWindowPolicyController
+{
+    #[RateLimit(new SlidingWindowPolicy(2, '1 minute'), exposeHeaders: true)]
+    public function __invoke(): Response
+    {
+        return new Response('ok');
+    }
+}
+
+class TokenBucketPolicyController
+{
+    #[RateLimit(new TokenBucketPolicy(2, '1 minute'), exposeHeaders: true)]
+    public function __invoke(): Response
+    {
+        return new Response('ok');
+    }
+}
+
+class StackedPolicyController
+{
+    #[RateLimit(new SlidingWindowPolicy(2, '1 minute'), key: 'k', exposeHeaders: true)]
+    #[RateLimit(new SlidingWindowPolicy(5, '1 minute'), key: 'k', exposeHeaders: true)]
+    public function __invoke(): Response
+    {
+        return new Response('ok');
+    }
+}
+
+class StackedIdenticalPolicyController
+{
+    #[RateLimit(new FixedWindowPolicy(2, '1 minute'), key: 'k')]
+    #[RateLimit(new FixedWindowPolicy(2, '1 minute'), key: 'k')]
+    public function __invoke(): Response
+    {
+        return new Response('ok');
+    }
+}
+
+abstract class PolicyActionController
+{
+    public function action(): Response
+    {
+        return new Response('ok');
+    }
+}
+
+#[RateLimit(new FixedWindowPolicy(1, '1 minute'), key: 'k')]
+class FirstPolicyActionController extends PolicyActionController
+{
+}
+
+#[RateLimit(new FixedWindowPolicy(1, '1 minute'), key: 'k')]
+class SecondPolicyActionController extends PolicyActionController
+{
 }

@@ -13,6 +13,9 @@ namespace Symfony\Component\CircuitBreaker;
 
 use Symfony\Component\CircuitBreaker\Storage\StateStoreInterface;
 
+/**
+ * @experimental
+ */
 final class CircuitBreaker implements CircuitBreakerInterface
 {
     public function __construct(

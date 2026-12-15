@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by OskarStark at 2026-12-07T14:14:46Z
+
+Good idea, done: the method is now `UrlHelper::isLocalUrl(string $url): bool`, with the same rules as ASP.NET Core except for the `~/` prefix, which has no meaning here. The docs PR is updated as well.

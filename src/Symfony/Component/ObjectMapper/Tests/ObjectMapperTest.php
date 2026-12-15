@@ -251,6 +251,14 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructor\Source as 
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructor\Target as PromotedConstructorTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructorWithMetadata\Source as PromotedConstructorWithMetadataSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructorWithMetadata\Target as PromotedConstructorWithMetadataTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\Event as PromotedPropertiesWithInstanceHookEvent;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\EventSource as PromotedPropertiesWithInstanceHookEventSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\PlainSource as PromotedPropertiesWithInstanceHookPlainSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\Source as PromotedPropertiesWithInstanceHookSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\Target as PromotedPropertiesWithInstanceHookTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\TargetReturnedAsIs as PromotedPropertiesWithInstanceHookTargetReturnedAsIs;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\TargetWithOwnTransform as PromotedPropertiesWithInstanceHookTargetWithOwnTransform;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\TargetWithSetter as PromotedPropertiesWithInstanceHookTargetWithSetter;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ProxiedSource\Address as ProxiedSourceAddress;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ProxiedSource\AddressDto as ProxiedSourceAddressDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ProxiedSource\CountryDoctrineProxy;
@@ -602,6 +610,59 @@ final class ObjectMapperTest extends TestCase
         $this->assertInstanceOf(InstanceCallbackWithArgumentsB::class, $b);
         $this->assertSame($a, $b->transformSource);
         $this->assertInstanceOf(InstanceCallbackWithArgumentsB::class, $b->transformValue);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testPromotedPropertiesAreMappedOnATargetCreatedByAClassTransform(?PropertyAccessorInterface $accessor)
+    {
+        $target = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PromotedPropertiesWithInstanceHookSource(), PromotedPropertiesWithInstanceHookTarget::class);
+
+        $this->assertInstanceOf(PromotedPropertiesWithInstanceHookTarget::class, $target);
+        $this->assertSame('factory-id', $target->id);
+        $this->assertSame('Ana', $target->name);
+        $this->assertSame('ana@example.com', $target->email);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testPromotedPropertiesAreMappedOnATargetCreatedByItsOwnClassTransform(?PropertyAccessorInterface $accessor)
+    {
+        $target = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PromotedPropertiesWithInstanceHookPlainSource(), PromotedPropertiesWithInstanceHookTargetWithOwnTransform::class);
+
+        $this->assertSame('Ana', $target->name);
+        $this->assertSame('ana@example.com', $target->email);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testPromotedPropertyRejectedByTheSourceKeepsTheValueOfTheClassTransform(?PropertyAccessorInterface $accessor)
+    {
+        $target = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PromotedPropertiesWithInstanceHookSource(), PromotedPropertiesWithInstanceHookTarget::class);
+
+        $this->assertSame('factory-role', $target->role);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testConstructorParameterThatIsNotPromotedIsLeftToTheClassTransform(?PropertyAccessorInterface $accessor)
+    {
+        $event = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PromotedPropertiesWithInstanceHookEventSource());
+
+        $this->assertInstanceOf(PromotedPropertiesWithInstanceHookEvent::class, $event);
+        $this->assertSame('2026-01-01', $event->startsAt->format('Y-m-d'));
+        $this->assertSame('Launch', $event->title);
+    }
+
+    public function testPromotedPropertyWithASetterIsMappedOnATargetCreatedByAClassTransform()
+    {
+        $target = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor()))->map(new PromotedPropertiesWithInstanceHookSource(), PromotedPropertiesWithInstanceHookTargetWithSetter::class);
+
+        $this->assertSame('ana', $target->getNickname());
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testPromotedPropertiesAreMappedOnTheInstanceAClassTransformReturnsAsIs(?PropertyAccessorInterface $accessor)
+    {
+        $target = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PromotedPropertiesWithInstanceHookSource(), PromotedPropertiesWithInstanceHookTargetReturnedAsIs::class);
+
+        $this->assertSame('Ana', $target->name);
     }
 
     public function testMapStruct()

@@ -1444,6 +1444,9 @@ class PhpDumperTest extends TestCase
 
         $listener4 = $container->get('listener4');
         $this->assertInstanceOf(\stdClass::class, $listener4);
+
+        $loop6 = $container->get('loop6');
+        $this->assertSame($loop6, $loop6['loop2']['loop3']['loop1']['loop6']);
     }
 
     public static function provideAlmostCircular()

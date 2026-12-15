@@ -16,7 +16,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\HttpTransportException;
 use Symfony\Component\Mailer\Exception\InvalidArgumentException;
-use Symfony\Component\Mailer\Header\TagHeader;
+use Symfony\Component\Mailer\Header\MetadataHeader;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractApiTransport;
 use Symfony\Component\Mime\Address;
@@ -103,7 +103,7 @@ final class ResendApiTransport extends AbstractApiTransport
             $payload['attachments'] = $attachments;
         }
         if ($emails = $email->getReplyTo()) {
-            $payload['reply_to'] = current($this->formatAddresses($emails));
+            $payload['reply_to'] = $this->formatAddresses($emails);
         }
         if ($emails = $email->getCc()) {
             $payload['cc'] = $this->formatAddresses($emails);
@@ -141,17 +141,17 @@ final class ResendApiTransport extends AbstractApiTransport
     {
         $headersAndTags = [];
         foreach ($headers->all() as $name => $header) {
-            if (\in_array($name, ['from', 'to', 'cc', 'bcc', 'subject', 'reply_to'], true)) {
+            if (\in_array($name, ['from', 'sender', 'return-path', 'to', 'cc', 'bcc', 'subject', 'reply-to'], true)) {
                 continue;
             }
 
-            if ($header instanceof TagHeader) {
-                $headersAndTags['tags'][] = [$header->getName() => $header->getValue()];
+            if ($header instanceof MetadataHeader) {
+                $headersAndTags['tags'][] = ['name' => $header->getKey(), 'value' => $header->getValue()];
 
                 continue;
             }
 
-            $headersAndTags['headers'][$header->getName()] = $header->getBodyAsString();
+            $headersAndTags['headers'][$header->getName()] = str_replace("\r\n", '', $header->getBodyAsString());
         }
 
         return $headersAndTags;

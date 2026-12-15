@@ -242,4 +242,20 @@ $container
     ->register('level6', FooForCircularWithAddCalls::class)
     ->addMethodCall('call', [new Reference('level5')]);
 
+// loop reached a second time through an already visited service
+
+$container->register('loop1', \ArrayObject::class)->setPublic($public)
+    ->addArgument(['loop4' => new Reference('loop4')])
+    ->addMethodCall('offsetSet', ['loop6', new Reference('loop6')]);
+$container->register('loop2', \ArrayObject::class)->setPublic($public)
+    ->addMethodCall('offsetSet', ['loop3', new Reference('loop3')]);
+$container->register('loop3', \ArrayObject::class)->setPublic($public)
+    ->addArgument(['loop1' => new Reference('loop1'), 'loop2' => new Reference('loop2')]);
+$container->register('loop4', \ArrayObject::class)->setPublic($public)
+    ->addMethodCall('offsetSet', ['loop5', new Reference('loop5')]);
+$container->register('loop5', \ArrayObject::class)->setPublic($public)
+    ->addArgument(['loop1' => new Reference('loop1'), 'loop3' => new Reference('loop3')]);
+$container->register('loop6', \ArrayObject::class)->setPublic(true)
+    ->addArgument(['loop2' => new Reference('loop2')]);
+
 return $container;

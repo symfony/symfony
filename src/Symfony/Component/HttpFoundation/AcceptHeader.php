@@ -179,7 +179,7 @@ class AcceptHeader
         ksort($attributes);
 
         foreach ($attributes as $name => $value) {
-            if (null === $value) {
+            if (true === $value) {
                 $parts[] = $name; // Flag parameter (e.g., "flowed")
                 continue;
             }
@@ -261,11 +261,15 @@ class AcceptHeader
 
             $queryValue = $queryAttributes[$name];
 
-            if (null === $rangeValue) {
-                return null === $queryValue; // Both flags or neither
+            if (true === $rangeValue || true === $queryValue) {
+                if ($rangeValue !== $queryValue) {
+                    return false;
+                }
+
+                continue;
             }
 
-            if (null === $queryValue || strtolower($queryValue) !== strtolower($rangeValue)) {
+            if (strtolower($queryValue) !== strtolower($rangeValue)) {
                 return false;
             }
         }

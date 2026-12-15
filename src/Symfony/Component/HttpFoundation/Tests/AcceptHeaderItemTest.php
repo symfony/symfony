@@ -51,6 +51,14 @@ class AcceptHeaderItemTest extends TestCase
         ];
     }
 
+    public function testValueLessAttribute()
+    {
+        $item = AcceptHeaderItem::fromString('text/html;flowed');
+
+        $this->assertTrue($item->getAttribute('flowed'));
+        $this->assertSame('text/html; flowed', (string) $item);
+    }
+
     #[DataProvider('provideToStringData')]
     public function testToString($value, array $attributes, $string)
     {

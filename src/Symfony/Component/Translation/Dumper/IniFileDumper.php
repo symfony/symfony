@@ -25,7 +25,14 @@ class IniFileDumper extends FileDumper
         $output = '';
 
         foreach ($messages->all($domain) as $source => $target) {
-            $escapeTarget = str_replace('"', '\"', $target);
+            $escapeTarget = strtr($target, [
+                '\\' => '\\\\',
+                '"' => '\"',
+                '${' => '\${',
+                // PHP treats \" at the end of a line as a closing quote, so put the line break in a new quoted string.
+                "\"\n" => '\"""'."\n",
+                "\"\r" => '\"""'."\r",
+            ]);
             $output .= $source.'="'.$escapeTarget."\"\n";
         }
 

@@ -46,6 +46,7 @@ final class JsonPathTokenizer
         $inFilter = false;
         $inQuote = false;
         $quoteChar = '';
+        $escaping = false;
         $filterParenthesisDepth = 0;
         $filterBracketDepth = 0;
         $hasContentAfterRoot = false;
@@ -111,26 +112,27 @@ final class JsonPathTokenizer
             }
 
             if ($inQuote) {
-                // literal control characters (U+0000 through U+001F) in quoted strings
-                // are not be allowed unless they are part of escape sequences
+                $isEscaped = $escaping;
+                $escaping = !$isEscaped && '\\' === $char;
+
                 if ($inBracket) {
-                    if (\ord($char[0]) <= 31) {
-                        if (!self::isEscaped($chars, $i)) {
-                            throw new InvalidJsonPathException('control characters are not allowed in quoted strings.', $position);
+                    if ($isEscaped) {
+                        if ("\n" === $char) {
+                            throw new InvalidJsonPathException('escaped newlines are not allowed in quoted strings.', $position);
                         }
-                    }
 
-                    if ("\n" === $char && self::isEscaped($chars, $i)) {
-                        throw new InvalidJsonPathException('escaped newlines are not allowed in quoted strings.', $position);
-                    }
-
-                    if ('u' === $char && self::isEscaped($chars, $i)) {
-                        self::validateUnicodeEscape($chars, $i, $position);
+                        if ('u' === $char) {
+                            self::validateUnicodeEscape($chars, $i, $position);
+                        } elseif (!\in_array($char, ['\\', '/', 'b', 'f', 'n', 'r', 't', $quoteChar], true)) {
+                            throw new InvalidJsonPathException(\sprintf('Invalid escape sequence "\\%s" in %s-quoted string.', $char, "'" === $quoteChar ? 'single' : 'double'), $position);
+                        }
+                    } elseif (\ord($char[0]) <= 31) {
+                        throw new InvalidJsonPathException('control characters are not allowed in quoted strings.', $position);
                     }
                 }
 
                 $current .= $char;
-                if ($char === $quoteChar && !self::isEscaped($chars, $i)) {
+                if ($char === $quoteChar && !$isEscaped) {
                     $inQuote = false;
                 }
 
@@ -606,17 +608,8 @@ final class JsonPathTokenizer
 
     private static function validateUnicodeEscape(array $chars, int $index, int $position): void
     {
-        if ($index + 4 >= \count($chars)) {
-            return;
-        }
-
-        $hexDigits = '';
-        for ($i = 1; $i <= 4; ++$i) {
-            $hexDigits .= $chars[$index + $i];
-        }
-
-        if (!preg_match('/^[0-9A-Fa-f]{4}$/', $hexDigits)) {
-            return;
+        if ($index + 4 >= \count($chars) || !preg_match('/^[0-9A-Fa-f]{4}$/D', $hexDigits = implode('', \array_slice($chars, $index + 1, 4)))) {
+            throw new InvalidJsonPathException('Invalid unicode escape sequence.', $position);
         }
 
         $codePoint = hexdec($hexDigits);
@@ -624,47 +617,26 @@ final class JsonPathTokenizer
         if ($codePoint >= 0xD800 && $codePoint <= 0xDBFF) {
             $nextIndex = $index + 5;
 
-            if ($nextIndex + 1 < \count($chars)
-                && '\\' === $chars[$nextIndex] && 'u' === $chars[$nextIndex + 1]
+            if ($nextIndex + 5 >= \count($chars)
+                || '\\' !== $chars[$nextIndex]
+                || 'u' !== $chars[$nextIndex + 1]
+                || !preg_match('/^[0-9A-Fa-f]{4}$/D', $nextHexDigits = implode('', \array_slice($chars, $nextIndex + 2, 4)))
+                || ($nextCodePoint = hexdec($nextHexDigits)) < 0xDC00
+                || $nextCodePoint > 0xDFFF
             ) {
-                $nextHexDigits = '';
-                for ($i = 2; $i <= 5; ++$i) {
-                    $nextHexDigits .= $chars[$nextIndex + $i];
-                }
-
-                if (preg_match('/^[0-9A-Fa-f]{4}$/', $nextHexDigits)) {
-                    $nextCodePoint = hexdec($nextHexDigits);
-
-                    // high surrogate must be followed by low surrogate
-                    if ($nextCodePoint < 0xDC00 || $nextCodePoint > 0xDFFF) {
-                        throw new InvalidJsonPathException('Invalid Unicode surrogate pair.', $position);
-                    }
-                }
-            } else {
-                // high surrogate not followed by low surrogate
                 throw new InvalidJsonPathException('Invalid Unicode surrogate pair.', $position);
             }
         } elseif ($codePoint >= 0xDC00 && $codePoint <= 0xDFFF) {
             $prevIndex = $index - 7; // position of \ in previous \uXXXX (7 positions back: u+4hex+\+u)
 
-            if ($prevIndex >= 0
-                && '\\' === $chars[$prevIndex] && 'u' === $chars[$prevIndex + 1]
+            if ($prevIndex < 0
+                || '\\' !== $chars[$prevIndex]
+                || 'u' !== $chars[$prevIndex + 1]
+                || !self::isEscaped($chars, $prevIndex + 1)
+                || !preg_match('/^[0-9A-Fa-f]{4}$/D', $prevHexDigits = implode('', \array_slice($chars, $prevIndex + 2, 4)))
+                || ($prevCodePoint = hexdec($prevHexDigits)) < 0xD800
+                || $prevCodePoint > 0xDBFF
             ) {
-                $prevHexDigits = '';
-                for ($i = 2; $i <= 5; ++$i) {
-                    $prevHexDigits .= $chars[$prevIndex + $i];
-                }
-
-                if (preg_match('/^[0-9A-Fa-f]{4}$/', $prevHexDigits)) {
-                    $prevCodePoint = hexdec($prevHexDigits);
-
-                    // low surrogate must be preceded by high surrogate
-                    if ($prevCodePoint < 0xD800 || $prevCodePoint > 0xDBFF) {
-                        throw new InvalidJsonPathException('Invalid Unicode surrogate pair.', $position);
-                    }
-                }
-            } else {
-                // low surrogate not preceded by high surrogate
                 throw new InvalidJsonPathException('Invalid Unicode surrogate pair.', $position);
             }
         }

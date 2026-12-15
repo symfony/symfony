@@ -2498,6 +2498,111 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame(504, $response->getStatusCode());
     }
 
+    #[DataProvider('provideRedirects')]
+    public function testRedirectedResponseIsNotReusedLongerThanItsRedirects(array $redirectHeaders, array $expectedContents)
+    {
+        $version = 0;
+        $client = new CachingHttpClient(new MockHttpClient(static function () use (&$version, $redirectHeaders): MockResponse {
+            return new MockResponse('v'.++$version, [
+                'response_headers' => [...$redirectHeaders, 'HTTP/1.1 200 OK', 'Cache-Control: max-age=3600'],
+            ]);
+        }), $this->cacheAdapter);
+
+        $contents = [
+            $client->request('GET', 'http://example.com/latest')->getContent(),
+            $client->request('GET', 'http://example.com/latest')->getContent(),
+        ];
+        sleep(11);
+        $contents[] = $client->request('GET', 'http://example.com/latest')->getContent();
+
+        $this->assertSame($expectedContents, $contents);
+    }
+
+    public static function provideRedirects(): iterable
+    {
+        yield 'no redirect' => [[], ['v1', 'v1', 'v1']];
+        yield 'informational response' => [['HTTP/1.1 103 Early Hints', 'Link: </style.css>'], ['v1', 'v1', 'v1']];
+
+        yield '301' => [['HTTP/1.1 301 Moved Permanently', 'Location: /v1'], ['v1', 'v1', 'v1']];
+        yield '308' => [['HTTP/2 308', 'location: /v1'], ['v1', 'v1', 'v1']];
+        yield '301 modified recently' => [['HTTP/1.1 301 Moved Permanently', 'Location: /v1', 'Last-Modified: '.gmdate('D, d M Y H:i:s \G\M\T', time() - 5)], ['v1', 'v1', 'v1']];
+        yield '301 that can be reused for longer' => [['HTTP/1.1 301 Moved Permanently', 'Location: /v1', 'Cache-Control: max-age=86400'], ['v1', 'v1', 'v1']];
+        yield '301 that can be reused for 10 seconds' => [['HTTP/1.1 301 Moved Permanently', 'Location: /v1', 'Cache-Control: max-age=10'], ['v1', 'v1', 'v2']];
+        yield '301 that is already expired' => [['HTTP/1.1 301 Moved Permanently', 'Location: /v1', 'Expires: 0'], ['v1', 'v2', 'v3']];
+        yield '301 that must be revalidated' => [['HTTP/1.1 301 Moved Permanently', 'Location: /v1', 'Cache-Control: no-cache'], ['v1', 'v2', 'v3']];
+        yield '301 that must not be stored' => [['HTTP/1.1 301 Moved Permanently', 'Location: /v1', 'Cache-Control: no-store'], ['v1', 'v2', 'v3']];
+
+        yield '302' => [['HTTP/1.1 302 Found', 'Location: /v1'], ['v1', 'v2', 'v3']];
+        yield '303' => [['HTTP/1.1 303 See Other', 'Location: /v1'], ['v1', 'v2', 'v3']];
+        yield '307' => [['HTTP/2 307', 'location: /v1'], ['v1', 'v2', 'v3']];
+        yield '301 to a 302' => [['HTTP/1.1 301 Moved Permanently', 'Location: /last', 'HTTP/1.1 302 Found', 'Location: /v1'], ['v1', 'v2', 'v3']];
+        yield '302 to a 301' => [['HTTP/1.1 302 Found', 'Location: /last', 'HTTP/1.1 301 Moved Permanently', 'Location: /v1'], ['v1', 'v2', 'v3']];
+    }
+
+    public function testRevalidationDoesNotExtendTheLifetimeBeyondTheOneOfTheRedirects()
+    {
+        $redirect = ['HTTP/1.1 301 Moved Permanently', 'Location: /v1', 'Cache-Control: max-age=10'];
+        $client = new CachingHttpClient(new MockHttpClient([
+            new MockResponse('v1', ['response_headers' => [...$redirect, 'HTTP/1.1 200 OK', 'Cache-Control: max-age=3600', 'ETag: "v1"']]),
+            new MockResponse('', ['http_code' => 304, 'response_headers' => [...$redirect, 'HTTP/1.1 304 Not Modified', 'Cache-Control: max-age=3600', 'ETag: "v1"']]),
+            new MockResponse('v2'),
+        ]), $this->cacheAdapter);
+
+        $this->assertSame('v1', $client->request('GET', 'http://example.com/latest')->getContent());
+        sleep(11);
+        $this->assertSame('v1', $client->request('GET', 'http://example.com/latest')->getContent());
+        sleep(11);
+        $this->assertSame('v2', $client->request('GET', 'http://example.com/latest')->getContent());
+    }
+
+    public function testValidatorsOfAResponseReachedThroughATemporaryRedirectAreNotSent()
+    {
+        $sentValidators = [];
+        $client = new CachingHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$sentValidators): MockResponse {
+            $sentValidators[] = $options['normalized_headers']['if-none-match'][0] ?? null;
+
+            return new MockResponse('v1', ['response_headers' => ['HTTP/1.1 302 Found', 'Location: /v1', 'HTTP/1.1 200 OK', 'ETag: "v1"']]);
+        }), $this->cacheAdapter);
+
+        $client->request('GET', 'http://example.com/latest')->getContent();
+        $client->request('GET', 'http://example.com/latest')->getContent();
+
+        $this->assertSame([null, null], $sentValidators);
+    }
+
+    public function testRevalidationThroughATemporaryRedirectRemovesTheStoredResponse()
+    {
+        $permanent = ['HTTP/1.1 301 Moved Permanently', 'Location: /v1', 'Cache-Control: max-age=10'];
+        $responses = [
+            new MockResponse('v1', ['response_headers' => [...$permanent, 'HTTP/1.1 200 OK', 'Cache-Control: max-age=3600', 'ETag: "v1"']]),
+            new MockResponse('', ['http_code' => 304, 'response_headers' => ['HTTP/1.1 302 Found', 'Location: /v1', 'HTTP/1.1 304 Not Modified', 'Cache-Control: max-age=3600', 'ETag: "v1"']]),
+            new MockResponse('v2'),
+        ];
+        $sentValidators = [];
+        $client = new CachingHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$responses, &$sentValidators): MockResponse {
+            $sentValidators[] = $options['normalized_headers']['if-none-match'][0] ?? null;
+
+            return array_shift($responses);
+        }), $this->cacheAdapter);
+
+        $this->assertSame('v1', $client->request('GET', 'http://example.com/latest')->getContent());
+        sleep(11);
+        $this->assertSame('v1', $client->request('GET', 'http://example.com/latest')->getContent());
+        $this->assertSame('v2', $client->request('GET', 'http://example.com/latest')->getContent());
+        $this->assertSame([null, 'If-None-Match: "v1"', null], $sentValidators);
+    }
+
+    public function testUnfollowedRedirectIsStoredWithItsOwnLifetime()
+    {
+        $client = new CachingHttpClient(new MockHttpClient([
+            new MockResponse('v1', ['response_headers' => ['HTTP/1.1 302 Found', 'Location: /v1', 'Cache-Control: max-age=60']]),
+            new MockResponse('v2'),
+        ]), $this->cacheAdapter);
+
+        $this->assertSame('v1', $client->request('GET', 'http://example.com/latest', ['max_redirects' => 0])->getContent(false));
+        $this->assertSame('v1', $client->request('GET', 'http://example.com/latest', ['max_redirects' => 0])->getContent(false));
+    }
+
     public function testVaryAsteriskPreventsCaching()
     {
         $client = $this->buildClient([

@@ -14,6 +14,7 @@ namespace Symfony\Component\Console\Tests\Helper;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Formatter\OutputFormatter;
+use Symfony\Component\Console\Helper\Helper;
 use Symfony\Component\Console\Helper\OutputWrapper;
 
 class OutputWrapperTest extends TestCase
@@ -45,6 +46,7 @@ class OutputWrapperTest extends TestCase
         $this->assertSame('<info>one</info><br>https://example.com/<br>two', $wrapper->wrap("<info>one</info>\r\nhttps://example.com/\r\ntwo", 80, '<br>'));
         $this->assertSame("one\ntwo", $wrapper->wrap("one\r\ntwo\r\n", 80));
         $this->assertSame("one\rtwo", $wrapper->wrap("one\rtwo", 80, '<br>'));
+        $this->assertSame("one\rtwo e\u{301}", $wrapper->wrap("one\rtwo e\u{301}", 80, '<br>'));
     }
 
     public function testWrapKeepsMalformedUtf8()
@@ -74,6 +76,24 @@ class OutputWrapperTest extends TestCase
         $this->assertSame("a日本\nb", $wrapper->wrap('a日本b', 5));
         $this->assertSame("<info>日本\n語</info>", $wrapper->wrap('<info>日本語</info>', 5));
         $this->assertSame("日本\nhttps://日本語.example.com/", $wrapper->wrap('日本 https://日本語.example.com/', 5));
+    }
+
+    public function testWrapKeepsGraphemeClustersTogether()
+    {
+        $wrapper = new OutputWrapper();
+        // older versions of symfony/string measure an emoji sequence as the sum of its parts
+        $emojiWidth = Helper::width('👍🏽');
+
+        $this->assertSame('a👍🏽x', $wrapper->wrap('a👍🏽x', $emojiWidth + 2));
+        $this->assertSame("a👍🏽\nx", $wrapper->wrap('a👍🏽x', $emojiWidth + 1));
+        $this->assertSame("a\n👩‍💻\nb", $wrapper->wrap('a👩‍💻b', 2));
+        $this->assertSame("👩‍💻\nx", $wrapper->wrap('👩‍💻x', 1));
+        // PCRE2 before 10.44 joins an emoji to the emoji sequence before it, making a grapheme wider than the line
+        $this->assertStringNotContainsString("\u{200D}\n", $wrapper->wrap('👩‍💻❤️‍🔥', 2));
+        $this->assertSame("e\u{301}e\u{301}\nx", $wrapper->wrap("e\u{301}e\u{301}x", 2));
+        $this->assertSame("<info>🇵🇱\nx</info>", $wrapper->wrap('<info>🇵🇱x</info>', 2));
+        $this->assertSame("বাংলা\nবাংলা", $wrapper->wrap('বাংলা বাংলা', 10));
+        $this->assertSame("\u{1100}\u{1100}\u{1161}\nx", $wrapper->wrap("\u{1100}\u{1100}\u{1161}x", 4));
     }
 
     public function testWrapKeepsNoncharactersOfTheText()

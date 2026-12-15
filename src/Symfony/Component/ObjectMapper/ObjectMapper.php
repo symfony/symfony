@@ -124,6 +124,10 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         $targetConstructor = $targetRefl->getConstructor();
         if (!$mappingToObject || $constructTarget) {
             foreach ($targetConstructor?->getParameters() ?? [] as $parameter) {
+                if ($map?->transform && $parameter->isPromoted()) {
+                    continue;
+                }
+
                 $parameterName = $parameter->getName();
 
                 if ($targetRefl->hasProperty($parameterName)) {

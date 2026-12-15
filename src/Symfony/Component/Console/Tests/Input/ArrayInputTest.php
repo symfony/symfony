@@ -166,6 +166,9 @@ class ArrayInputTest extends TestCase
 
         $input = new ArrayInput(['array_arg' => ['val_1', 'val_2']]);
         $this->assertSame('val_1 val_2', (string) $input);
+
+        $input = new ArrayInput(['--verbose' => true, '-q' => true]);
+        $this->assertSame('--verbose -q', (string) $input);
     }
 
     #[DataProvider('unparseProvider')]

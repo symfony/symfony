@@ -101,6 +101,10 @@ class PercentToLocalizedStringTransformer implements DataTransformerInterface
         $decSep = $formatter->getSymbol(\NumberFormatter::DECIMAL_SEPARATOR_SYMBOL);
         $grouping = $formatter->getAttribute(\NumberFormatter::GROUPING_USED);
 
+        if (false !== mb_stripos($value, $formatter->getSymbol(\NumberFormatter::NAN_SYMBOL))) {
+            throw new TransformationFailedException('"NaN" is not a valid number.');
+        }
+
         if ('.' !== $decSep && (!$grouping || '.' !== $groupSep)) {
             $value = str_replace('.', $decSep, $value);
         }
@@ -109,7 +113,7 @@ class PercentToLocalizedStringTransformer implements DataTransformerInterface
             $value = str_replace(',', $decSep, $value);
         }
 
-        if (str_contains($value, $decSep)) {
+        if (str_contains($value, $decSep) || false !== stripos($value, 'e-')) {
             $type = \NumberFormatter::TYPE_DOUBLE;
         } else {
             $type = \PHP_INT_SIZE === 8 ? \NumberFormatter::TYPE_INT64 : \NumberFormatter::TYPE_INT32;
@@ -124,6 +128,10 @@ class PercentToLocalizedStringTransformer implements DataTransformerInterface
 
         if (intl_is_failure($formatter->getErrorCode())) {
             throw new TransformationFailedException($formatter->getErrorMessage(), $formatter->getErrorCode());
+        }
+
+        if (\is_float($result) && is_infinite($result)) {
+            throw new TransformationFailedException('I don\'t have a clear idea what infinity looks like.');
         }
 
         if (self::FRACTIONAL == $this->type) {

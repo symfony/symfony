@@ -2925,6 +2925,18 @@ class ApplicationTest extends TestCase
     }
 
     #[RequiresPhpExtension('pcntl')]
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testPendingAlarmIsCancelledWhenTheCommandEnds(bool $withDispatcher)
+    {
+        $application = $this->createSignalableApplication(new AlarmableCommand(600), $withDispatcher ? new EventDispatcher() : null);
+
+        $this->assertSame(0, $application->run(new ArrayInput(['alarm'])));
+        $this->assertSame(\SIG_DFL, pcntl_signal_get_handler(\SIGALRM));
+        $this->assertSame(0, pcntl_alarm(0));
+    }
+
+    #[RequiresPhpExtension('pcntl')]
     public function testAlarmableCommandWithoutInterval()
     {
         $command = new AlarmableCommand(0);

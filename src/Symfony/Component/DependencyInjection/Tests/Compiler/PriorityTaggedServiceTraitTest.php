@@ -409,15 +409,15 @@ class PriorityTaggedServiceTraitTest extends TestCase
     {
         $container = new ContainerBuilder();
 
-        $container->register('service.a', ServiceWithStaticPriority::class)
-            ->addTag('my_tag', ['type' => 'tag_index']);
-
         $container->register('service.b', \stdClass::class)
             ->addTag('my_tag', ['type' => 'another_index']);
 
+        $container->register('service.a', ServiceWithStaticPriority::class)
+            ->addTag('my_tag', ['type' => 'tag_index']);
+
         $priorityTaggedServiceTraitImplementation = new PriorityTaggedServiceTraitImplementation();
 
-        $tag = new TaggedIteratorArgument('my_tag', 'type', null, 'getPriority');
+        $tag = new TaggedIteratorArgument('my_tag', 'type', null, true, 'getPriority');
         $services = $priorityTaggedServiceTraitImplementation->test($tag, $container);
 
         $this->assertArrayHasKey('tag_index', $services);

@@ -563,8 +563,8 @@ class JsonCrawlerTest extends TestCase
     {
         yield 'tokenizer error' => ['$.a.', 'JSONPath syntax error at position 3: path cannot end with a dot.'];
         yield 'bracket error' => ['$[foo]', 'JSONPath syntax error: Unsupported bracket expression "foo".'];
-        yield 'invalid escape sequence' => ["\$['\\q']", 'Invalid escape sequence "\q" in single-quoted string.'];
-        yield 'invalid unicode escape sequence' => ["\$['\\uZZZZ']", 'Invalid unicode escape sequence.'];
+        yield 'invalid escape sequence' => ["\$['\\q']", 'JSONPath syntax error at position 4: Invalid escape sequence "\q" in single-quoted string.'];
+        yield 'invalid unicode escape sequence' => ["\$['\\uZZZZ']", 'JSONPath syntax error at position 4: Invalid unicode escape sequence.'];
     }
 
     public function testFilterWithFunctionCallAndIndexSelectors()
@@ -572,6 +572,30 @@ class JsonCrawlerTest extends TestCase
         $crawler = new JsonCrawler('{"o": [{"s": "abc"}, {"s": "xy"}]}');
 
         $this->assertSame([['s' => 'abc'], ['s' => 'xy']], $crawler->find('$.o[?match(@.s, "a.*"),1]'));
+    }
+
+    #[DataProvider('provideInvalidEscapesInFilters')]
+    public function testInvalidEscapeSequenceInUnevaluatedFilterThrows(string $path, string $expectedMessage)
+    {
+        $crawler = new JsonCrawler('[]');
+
+        $this->expectException(JsonCrawlerException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $crawler->find($path);
+    }
+
+    public static function provideInvalidEscapesInFilters(): iterable
+    {
+        yield 'invalid escape sequence' => ['$[?@.a == "\q"]', 'Invalid escape sequence "\q" in double-quoted string.'];
+        yield 'escaped single quote in double quotes' => ['$[?@.a == "\\\'"]', 'Invalid escape sequence "\\\'" in double-quoted string.'];
+        yield 'escaped double quote in single quotes' => ["\$[?@.a == '\\\"']", 'Invalid escape sequence "\"" in single-quoted string.'];
+        yield 'truncated unicode escape' => ['$[?@.a == "\u12"]', 'Invalid unicode escape sequence.'];
+        yield 'non-hex unicode escape' => ['$[?@.a == "\uZZZZ"]', 'Invalid unicode escape sequence.'];
+        yield 'truncated low surrogate' => ['$[?@.a == "\uD83D\u"]', 'Invalid Unicode surrogate pair.'];
+        yield 'short low surrogate' => ['$[?@.a == "\uD83D\u12"]', 'Invalid Unicode surrogate pair.'];
+        yield 'non-hex low surrogate' => ['$[?@.a == "\uD83D\uZZZZ"]', 'Invalid Unicode surrogate pair.'];
+        yield 'lone low surrogate after escaped backslash' => ['$[?@.a == "\\\\uD83D\uDC00"]', 'Invalid Unicode surrogate pair.'];
     }
 
     #[DataProvider('provideFiltersAfterOtherSelectors')]

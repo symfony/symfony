@@ -270,4 +270,61 @@ class LoggerDataCollectorTest extends TestCase
 
         $this->assertSame(2, $c->countWarnings());
     }
+
+    public function testResetClearsProcessedLogsAndCurrentRequest()
+    {
+        $requestStack = new RequestStack();
+        $requestStack->push(new Request());
+        $subRequest = new Request();
+
+        $seenRequests = [];
+        $logs = [
+            [
+                'timestamp_rfc3339' => '2026-01-01T00:00:00.000+00:00',
+                'priority' => 200,
+                'priorityName' => 'INFO',
+                'channel' => 'app',
+                'message' => 'first',
+                'context' => [],
+            ],
+        ];
+
+        $logger = $this->createStub(DebugLoggerInterface::class);
+        $logger->method('getLogs')->willReturnCallback(static function (?Request $request) use (&$seenRequests, &$logs) {
+            $seenRequests[] = $request;
+
+            return $logs;
+        });
+
+        $c = new LoggerDataCollector($logger, null, $requestStack);
+        $c->collect($subRequest, new Response());
+        $c->lateCollect();
+
+        $this->assertSame('first', $c->getProcessedLogs()[0]['message']->getValue());
+        $this->assertSame($subRequest, $seenRequests[0]);
+
+        $c->reset();
+
+        $this->assertSame([], $c->getProcessedLogs());
+
+        $logs = [
+            [
+                'timestamp_rfc3339' => '2026-01-01T00:00:01.000+00:00',
+                'priority' => 200,
+                'priorityName' => 'INFO',
+                'channel' => 'app',
+                'message' => 'second',
+                'context' => [],
+            ],
+        ];
+        $seenRequests = [];
+
+        $c->collect($subRequest, new Response());
+        $c->reset();
+        $this->assertSame([], $c->getProcessedLogs());
+        $c->lateCollect();
+
+        $this->assertNull($seenRequests[0]);
+        $this->assertSame('second', $c->getProcessedLogs()[0]['message']->getValue());
+    }
 }

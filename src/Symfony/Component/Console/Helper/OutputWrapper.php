@@ -63,12 +63,15 @@ final class OutputWrapper
         // the u modifier counts characters instead of bytes, but preg_replace() returns null
         // on malformed UTF-8, which would empty the text
         $modifiers = preg_match('//u', $text) ? 'imux' : 'imx';
-        // a wide character uses two columns: a filler that follows it makes the pattern count both of them, and a line can't end between the two
+        // a grapheme wider than one column gets one filler per extra column, up to the line width: the pattern counts each column, a line can't end before a filler, and a grapheme always fits on a line
         $wideChars = [];
-        if ('imux' === $modifiers && !str_contains($text, self::WIDE_CHAR_FILLER) && preg_match_all('/[^\x00-\x{10FF}]/u', $text, $chars)) {
+        $hasClusters = false;
+        if ('imux' === $modifiers && preg_match('/[^\x00-\x7F]/', $text) && preg_match_all('/(?=[^\x00-\x7F]|.\p{M})\X/u', $text, $chars)) {
+            $canPad = !str_contains($text, self::WIDE_CHAR_FILLER);
             foreach (array_unique($chars[0]) as $char) {
-                if (2 === Helper::width($char)) {
-                    $wideChars[$char] = $char.self::WIDE_CHAR_FILLER;
+                $hasClusters = $hasClusters || mb_strlen($char, 'UTF-8') > 1;
+                if ($canPad && 1 < $charWidth = min(Helper::width($char), $width)) {
+                    $wideChars[$char] = $char.str_repeat(self::WIDE_CHAR_FILLER, $charWidth - 1);
                 }
             }
         }
@@ -83,10 +86,10 @@ final class OutputWrapper
         $hasUrls = !$this->allowCutUrls && preg_match('#'.self::URL_PATTERN.'#i', $text);
         // PCRE compiles a bounded repetition of a group by copying the group, so tags, escapes and URLs are subroutine calls that keep each copy small
         // with them, the pattern still gets too large at about 1000 columns, and 65535 is the highest value a quantifier accepts
-        $width = min($width, $hasTags || $hasEscapes || $hasUrls ? 900 : 65535);
+        $width = min($width, $hasTags || $hasEscapes || $hasUrls || $hasClusters ? 900 : 65535);
         // an escaped "<" or ">" prints one character, so the backslash and the escaped character take one column together
         // a line never ends between the two, or the next line would start with a tag delimiter
-        $char = $hasEscapes ? '(?&char)' : '.';
+        $char = $hasEscapes || $hasClusters ? '(?&char)' : '.';
         $charPattern = $hasUrls ? "(?!(?&url))$char" : $char;
         if ($hasTags) {
             // tags print nothing, so they take no column and stay with the characters next to them
@@ -110,7 +113,7 @@ final class OutputWrapper
             $rowPattern .= '(?!(?<=\r)\n)';
             $cutPattern .= '(?!(?<=\r)\n)';
         }
-        $pattern = \sprintf('#(?:((?>(%1$s)((?<=[^\S\r\n])[^\S\r\n]?|(?=\r?\n)|$|[^\S\r\n]))%3$s|(%2$s))(?:\r?\n)?|(?:\r?\n|$))(?(DEFINE)(?<tag>%5$s)(?<url>%6$s)(?<char>(?>\\\\[<>]|.)))#%4$s', $rowPattern, $cutPattern, $urlPattern, $modifiers, $tagPattern, self::URL_PATTERN);
+        $pattern = \sprintf('#(?:((?>(%1$s)((?<=[^\S\r\n])[^\S\r\n]?|(?=\r?\n)|$|[^\S\r\n]))%3$s|(%2$s))(?:\r?\n)?|(?:\r?\n|$))(?(DEFINE)(?<tag>%5$s)(?<url>%6$s)(?<char>(?>\\\\[<>]|%7$s)))#%4$s', $rowPattern, $cutPattern, $urlPattern, $modifiers, $tagPattern, self::URL_PATTERN, $hasClusters ? '(?:\r|(?!\n)\X)' : '.');
         $output = rtrim(preg_replace($pattern, "\\1\n", $text), "\n");
         if ($wideChars) {
             $output = str_replace(self::WIDE_CHAR_FILLER, '', $output);

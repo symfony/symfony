@@ -1330,6 +1330,30 @@ class TableTest extends TestCase
         $this->assertEquals($expected, $this->getOutputContent($output));
     }
 
+    public function testRenderHeaderCellWithColspanWithNamedKeys()
+    {
+        $table = new Table($output = $this->getOutputStream());
+        $table
+            ->setHeaders([['book' => new TableCell('Book', ['colspan' => 2])], ['isbn' => 'ISBN', 'title' => 'Title']])
+            ->setRows([['9971-5-0210-0', 'Divine Comedy']])
+        ;
+        $table->render();
+
+        $expected =
+            <<<'TABLE'
+                +-------------------------------+
+                | Book                          |
+                +---------------+---------------+
+                | ISBN          | Title         |
+                +---------------+---------------+
+                | 9971-5-0210-0 | Divine Comedy |
+                +---------------+---------------+
+
+                TABLE;
+
+        $this->assertSame($expected, $this->getOutputContent($output));
+    }
+
     public function testColumnStyle()
     {
         $table = new Table($output = $this->getOutputStream());
@@ -1400,6 +1424,60 @@ class TableTest extends TestCase
             ]);
 
         $table->render();
+    }
+
+    public function testStyledCellKeepsItsAlignmentAcrossLines()
+    {
+        $table = new Table($output = $this->getOutputStream());
+        $style = new TableCellStyle(['align' => 'right']);
+        $table
+            ->setHeaders(['Name', 'Amount'])
+            ->setColumnMaxWidth(1, 6)
+            ->addRow(['A', new TableCell("42\n7", ['style' => $style])])
+            ->addRow(['B', new TableCell('12 34 56', ['style' => $style])])
+        ;
+        $table->render();
+
+        $expected =
+            <<<'TABLE'
+                +------+--------+
+                | Name | Amount |
+                +------+--------+
+                | A    |     42 |
+                |      |      7 |
+                | B    |  12 34 |
+                |      |     56 |
+                +------+--------+
+
+                TABLE;
+
+        $this->assertSame($expected, $this->getOutputContent($output));
+    }
+
+    public function testRenderWithNamedRows()
+    {
+        $table = new Table($output = $this->getOutputStream());
+        $table
+            ->setHeaders(['City', 'Store'])
+            ->setRow('first', ['London', 'A'])
+            ->setRow('second', ['Paris', 'B'])
+            ->setRow('first', ['Oslo', "A\nC"])
+        ;
+        $table->render();
+
+        $expected =
+            <<<'TABLE'
+                +-------+-------+
+                | City  | Store |
+                +-------+-------+
+                | Oslo  | A     |
+                |       | C     |
+                | Paris | B     |
+                +-------+-------+
+
+                TABLE;
+
+        $this->assertSame($expected, $this->getOutputContent($output));
     }
 
     public function testSetRowWithStringKeys()
@@ -2407,7 +2485,7 @@ class TableTest extends TestCase
             ->setStyle('markdown')
             ->setHeaders(['Name', 'Value'])
             ->setColumnMaxWidth(1, 5)
-            ->setRows([['pipe', 'abcd|efgh'], ['newline', "abc\ndefgh"]])
+            ->setRows([['pipe', 'abcd|efgh'], ['newline', "abc\ndefgh"], ['styled', new TableCell('ab cdefg', ['style' => new TableCellStyle(['align' => 'right'])])]])
             ->render()
         ;
 
@@ -2417,6 +2495,7 @@ class TableTest extends TestCase
                 |---------|----------------|
                 | pipe    | abcd\|<br>efgh |
                 | newline | abc<br>defgh   |
+                | styled  |    ab<br>cdefg |
 
                 TABLE;
 
@@ -2493,6 +2572,17 @@ class TableTest extends TestCase
             | bar | two  | 2 |
             | baz | tree | 3 |
             +-----+------+---+
+
+            EOTXT;
+        yield [$headers, $rows, $expected];
+
+        $headers = [['foo' => 'foo', 'bar' => 'bar']];
+        $rows = [['one', 'two'], ['1', '2']];
+        $expected = <<<EOTXT
+            +-----+-----+---+
+            | foo | one | 1 |
+            | bar | two | 2 |
+            +-----+-----+---+
 
             EOTXT;
         yield [$headers, $rows, $expected];
@@ -3029,6 +3119,21 @@ class TableTest extends TestCase
             ['Name', 'C:\\'],
             [['foo', 'bar']],
         ];
+
+        yield 'With named header cells' => [
+            <<<EOTXT
+                +-----------------------------+
+                |  ISBN: 99921-58-10-7        |
+                | Title: Divine Comedy        |
+                |-----------------------------|
+                |  ISBN: 9971-5-0210-0        |
+                | Title: A Tale of Two Cities |
+                +-----------------------------+
+
+                EOTXT,
+            [['isbn' => 'ISBN', 'title' => 'Title']],
+            [['99921-58-10-7', 'Divine Comedy'], ['9971-5-0210-0', 'A Tale of Two Cities']],
+        ];
     }
 
     #[DataProvider('provideRenderVerticalTests')]
@@ -3406,6 +3511,19 @@ class TableTest extends TestCase
                 TABLE,
             [],
             [[new TableCell("<info>a\nb</info>", ['rowspan' => 2, 'style' => new TableCellStyle(['bg' => 'blue'])]), 'x'], ['y']],
+            true,
+        ];
+
+        yield 'cell with a style and a tag on several lines, decorated' => [
+            <<<TABLE
+                +---+---+
+                |\033[39;44m \033[39;49m\033[32ma\033[39m\033[39;44m \033[39;49m| x |
+                |\033[39;44m \033[39;49m\033[32mb\033[39m\033[39;44m \033[39;49m|   |
+                +---+---+
+
+                TABLE,
+            [],
+            [[new TableCell("<info>a\nb</info>", ['style' => new TableCellStyle(['bg' => 'blue'])]), 'x']],
             true,
         ];
 

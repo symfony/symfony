@@ -689,7 +689,7 @@ class ContainerBuilderTest extends TestCase
     {
         $container = new ContainerBuilder();
         $container->register('closure_proxy', SingleMethodInterface::class)
-            ->setPublic('true')
+            ->setPublic(true)
             ->setFactory(['Closure', 'fromCallable'])
             ->setArguments([[new Reference('foo'), 'cloneFoo']])
             ->setLazy(true);
@@ -704,7 +704,7 @@ class ContainerBuilderTest extends TestCase
     {
         $container = new ContainerBuilder();
         $container->register('closure_proxy', SingleMethodInterface::class)
-            ->setPublic('true')
+            ->setPublic(true)
             ->setFactory(['Closure', 'fromCallable'])
             ->setArguments([[MyCallable::class, 'theMethodImpl']]);
         $container->compile();
@@ -2042,6 +2042,9 @@ class ContainerBuilderTest extends TestCase
 
         $listener4 = $container->get('listener4');
         $this->assertInstanceOf(\stdClass::class, $listener4);
+
+        $loop6 = $container->get('loop6');
+        $this->assertSame($loop6, $loop6['loop2']['loop3']['loop1']['loop6']);
     }
 
     public static function provideAlmostCircular()
@@ -2402,7 +2405,7 @@ class ContainerBuilderTest extends TestCase
     {
         $container = new ContainerBuilder();
         $container->register('closure', 'Closure')
-            ->setPublic('true')
+            ->setPublic(true)
             ->setFactory(['Closure', 'fromCallable'])
             ->setLazy(true)
             ->setArguments([[new Reference('foo'), 'cloneFoo']]);

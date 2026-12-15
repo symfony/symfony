@@ -9,3 +9,29 @@ Use `execute()` for synchronous calls. For deferred work, call `acquire()`
 before starting the operation and `complete()` when its outcome is known.
 A success resets the consecutive failure count. An ignored outcome leaves
 the count unchanged. The breaker never retries an operation.
+
+    use Symfony\Component\CircuitBreaker\CircuitBreaker;
+    use Symfony\Component\CircuitBreaker\Exception\CircuitOpenException;
+    use Symfony\Component\CircuitBreaker\Storage\InMemoryStateStore;
+
+    $shipping = new CircuitBreaker(new InMemoryStateStore(
+        failureThreshold: 5,
+        recoveryTimeout: 30,
+        probeLease: 10,
+    ));
+
+    try {
+        return $shipping->execute(fn () => $provider->quote($order));
+    } catch (CircuitOpenException) {
+        return $this->cachedQuoteFor($order);
+    }
+
+After five consecutive failures the next call is rejected for 30 seconds.
+The first call after the cooldown is a recovery probe. If it does not finish
+within ten seconds, another caller may probe. The lease cannot stop network
+I/O. Expired and duplicate results are ignored.
+
+The in-memory store only coordinates callers sharing that instance, such as
+jobs in a long-running worker. It cannot coordinate separate workers or
+PHP-FPM requests. All thrown exceptions count by default. Supply a
+FailureClassifierInterface to exclude application errors.

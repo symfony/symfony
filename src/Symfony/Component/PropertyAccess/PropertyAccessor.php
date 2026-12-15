@@ -60,6 +60,7 @@ class PropertyAccessor implements PropertyAccessorInterface
     private const RESULT_PROTO = [self::VALUE => null];
 
     private static array $dynamicPropertiesCache = [];
+    private static array $readonlyPropertiesCache = [];
 
     private bool $ignoreInvalidIndices;
     private bool $ignoreInvalidProperty;
@@ -611,10 +612,10 @@ class PropertyAccessor implements PropertyAccessorInterface
                 if (PropertyWriteInfo::TYPE_METHOD === $type) {
                     $object->{$mutator->getName()}($value);
                 } elseif (PropertyWriteInfo::TYPE_PROPERTY === $type) {
-                    if (PropertyWriteInfo::VISIBILITY_PUBLIC === $mutator->getVisibility()) {
+                    if (PropertyWriteInfo::VISIBILITY_PUBLIC === $mutator->getVisibility() && !self::isInitializedReadonlyProperty($object, $mutator->getName())) {
                         $object->{$mutator->getName()} = $value;
                     } elseif (!$this->ignoreInvalidProperty) {
-                        throw new NoSuchPropertyException(\sprintf('The property "%s" in class "%s" is not publicly writable.', $mutator->getName(), get_debug_type($object)));
+                        throw new NoSuchPropertyException(\sprintf(PropertyWriteInfo::VISIBILITY_PUBLIC === $mutator->getVisibility() ? 'The property "%s" in class "%s" is readonly and already initialized.' : 'The property "%s" in class "%s" is not publicly writable.', $mutator->getName(), get_debug_type($object)));
                     }
                 } elseif (PropertyWriteInfo::TYPE_ADDER_AND_REMOVER === $type) {
                     $this->writeCollection($zval, $property, $value, $mutator->getAdderInfo(), $mutator->getRemoverInfo());
@@ -725,7 +726,7 @@ class PropertyAccessor implements PropertyAccessorInterface
         $class = $object::class;
         $mutatorForArray = $this->getWriteInfo($class, $property, []);
         if (PropertyWriteInfo::TYPE_PROPERTY === $mutatorForArray->getType()) {
-            return 'public' === $mutatorForArray->getVisibility();
+            return 'public' === $mutatorForArray->getVisibility() && !self::isInitializedReadonlyProperty($object, $mutatorForArray->getName());
         }
 
         if (PropertyWriteInfo::TYPE_NONE !== $mutatorForArray->getType()) {
@@ -796,6 +797,20 @@ class PropertyAccessor implements PropertyAccessorInterface
         }
 
         return (self::$dynamicPropertiesCache[$class] ??= self::allowsDynamicProperties($class)) && !property_exists($class, $property) && property_exists($object, $property);
+    }
+
+    /**
+     * Returns whether the property is readonly and already initialized, so that it cannot be written anymore.
+     */
+    private static function isInitializedReadonlyProperty(object $object, string $property): bool
+    {
+        $class = $object::class;
+
+        if (!property_exists($class, $property) || !(self::$readonlyPropertiesCache[$class][$property] ??= (new \ReflectionProperty($class, $property))->isReadOnly())) {
+            return false;
+        }
+
+        return (new \ReflectionProperty($class, $property))->isInitialized($object);
     }
 
     /**

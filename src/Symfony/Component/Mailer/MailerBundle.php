@@ -112,6 +112,8 @@ class MailerBundle extends AbstractBundle
                     ->useAttributeAsKey('name')
                     ->prototype('array')
                         ->normalizeKeys(false)
+                        ->treatNullLike(null)
+                        ->treatTrueLike(true)
                         ->acceptAndWrap(['string', 'array'], 'value')
                         ->beforeNormalization()
                             ->ifArray()
@@ -421,11 +423,7 @@ class MailerBundle extends AbstractBundle
                 $headers->addMethodCall('add', [new Definition(TrackingHeader::class, [$tracking['opens'], $tracking['clicks']])]);
             }
             foreach ($config['headers'] as $name => $data) {
-                $value = $data['value'];
-                if (\in_array(strtolower($name), ['from', 'to', 'cc', 'bcc', 'reply-to'], true)) {
-                    $value = (array) $value;
-                }
-                $headers->addMethodCall('addHeader', [$name, $value]);
+                $headers->addMethodCall('addHeader', [$name, $data['value']]);
             }
             $messageListener = $container->getDefinition('mailer.message_listener');
             $messageListener->setArgument(0, $headers);

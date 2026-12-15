@@ -20,6 +20,7 @@ use Symfony\Component\DependencyInjection\Kernel\AbstractKernel;
 use Symfony\Component\DependencyInjection\Kernel\KernelTrait;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -28,6 +29,7 @@ use Symfony\Component\Messenger\MessengerBundle;
 use Symfony\Component\RemoteEvent\RemoteEvent;
 use Symfony\Component\Webhook\Client\RequestParser;
 use Symfony\Component\Webhook\Client\RequestParserInterface;
+use Symfony\Component\Webhook\Event\WebhookReceivedEvent;
 use Symfony\Component\Webhook\Exception\InvalidArgumentException;
 use Symfony\Component\Webhook\Messenger\SendWebhookMessage;
 use Symfony\Component\Webhook\Subscriber;
@@ -70,6 +72,21 @@ class WebhookBundleTest extends TestCase
         $this->assertCount(1, $events);
         $this->assertSame('parsed', $events[0]->getName());
         $this->assertSame(['foo' => 'bar'], $events[0]->getPayload());
+    }
+
+    public function testListenersAreToldAboutAcceptedWebhooks()
+    {
+        $kernel = new TestWebhookKernel('test', true, $this->varDir);
+        $kernel->boot();
+        $container = $kernel->getContainer();
+
+        $request = Request::create('/webhook/test', 'POST', [], [], [], ['HTTP_X_SECRET' => 'the-secret'], '{"foo":"bar"}');
+        $container->get('webhook.controller')->handle('test', $request);
+
+        $events = $container->get('test.listener')->events;
+        $this->assertCount(1, $events);
+        $this->assertSame('test', $events[0]->getType());
+        $this->assertSame($request, $events[0]->getRequest());
     }
 
     public function testWebhooksAreSentWithSignedHeaders()
@@ -216,6 +233,7 @@ class TestWebhookKernel extends AbstractKernel
         $container->services()
             ->set('test.request_parser', TestRequestParser::class)
             ->set('test.consumer', TestConsumer::class)->autoconfigure()->public()
+            ->set('test.listener', WebhookListener::class)->autoconfigure()->public()
             ->set('test.mock_response', MockResponse::class)->public()
             ->set('http_client', MockHttpClient::class)->args([new Reference('test.mock_response')])
             ->alias('test.webhook.transport', 'webhook.transport')->public()
@@ -228,5 +246,16 @@ class WebhookConsumer
     public function __construct(
         #[Target('webhook')] public RequestParserInterface $parser,
     ) {
+    }
+}
+
+class WebhookListener
+{
+    public array $events = [];
+
+    #[AsEventListener]
+    public function onReceived(WebhookReceivedEvent $event): void
+    {
+        $this->events[] = $event;
     }
 }

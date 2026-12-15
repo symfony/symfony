@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `QueueingHttpClient` to limit concurrent requests
+
 8.2
 ---
 

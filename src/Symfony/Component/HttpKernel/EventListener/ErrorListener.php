@@ -168,6 +168,9 @@ class ErrorListener implements EventSubscriberInterface
     {
         $logChannel = (3 < \func_num_args() ? func_get_arg(3) : null) ?? $this->resolveLogChannel($exception);
 
+        // Keep placeholders in the message literal when logging the exception context.
+        $message = str_replace('{exception}', '{ exception }', $message);
+
         $logLevel ??= $this->resolveLogLevel($exception);
 
         if (!$logger = $this->getLogger($logChannel)) {

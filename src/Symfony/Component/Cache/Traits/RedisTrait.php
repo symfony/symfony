@@ -319,6 +319,10 @@ trait RedisTrait
 
                         if ($address = @$sentinel->getMasterAddrByName($params['sentinel'])) {
                             [$host, $port] = $address;
+
+                            if ($tls) {
+                                $host = 'tls://'.$host;
+                            }
                         }
                     } catch (\RedisException|\Relay\Exception $redisException) {
                     }
@@ -437,7 +441,11 @@ trait RedisTrait
 
             $redis = $params['lazy'] ? RelayClusterProxy::createLazyProxy($initializer) : $initializer();
         } elseif (is_a($class, \RedisCluster::class, true)) {
-            $initializer = static function () use ($class, $params, $hosts) {
+            if ($tls && version_compare(phpversion('redis'), '5.3.2', '<')) {
+                throw new CacheException('TLS connections to Redis Cluster require the "redis" extension v5.3.2 or higher.');
+            }
+
+            $initializer = static function () use ($class, $params, $hosts, $tls) {
                 foreach ($hosts as $i => $host) {
                     $hosts[$i] = match ($host['scheme']) {
                         'tcp' => $host['host'].':'.$host['port'],
@@ -447,7 +455,8 @@ trait RedisTrait
                 }
 
                 try {
-                    $redis = new $class(null, $hosts, $params['timeout'], $params['read_timeout'], $params['persistent'], $params['auth'] ?? '', ...\defined('Redis::SCAN_PREFIX') ? [$params['ssl'] ?? null] : []);
+                    // phpredis connects over TLS to the nodes it discovers only when it is given a stream context
+                    $redis = new $class(null, $hosts, $params['timeout'], $params['read_timeout'], $params['persistent'], $params['auth'] ?? '', ...\defined('Redis::SCAN_PREFIX') ? [$params['ssl'] ?? ($tls ? [] : null)] : []);
                 } catch (\RedisClusterException $e) {
                     throw new InvalidArgumentException('Redis connection failed: '.$e->getMessage());
                 }
@@ -509,6 +518,13 @@ trait RedisTrait
                     if (null !== $sentinelUsername) {
                         $hosts[$i]['username'] ??= $sentinelUsername;
                     }
+                }
+            }
+            if ($tls) {
+                $params['parameters'] += ['scheme' => 'tls'];
+
+                if (isset($params['ssl'])) {
+                    $params['parameters'] += ['ssl' => $params['ssl']];
                 }
             }
 

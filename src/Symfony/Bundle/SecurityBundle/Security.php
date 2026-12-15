@@ -131,6 +131,13 @@ class Security implements AuthorizationCheckerInterface, UserAuthorizationChecke
         $userCheckerLocator = $this->container->get('security.user_checker_locator');
         $userCheckerLocator->get($firewallName)->checkPreAuth($user);
 
+        $targetContext = $currentFirewallConfig && $firewallName !== $currentFirewallConfig->getName() ? $this->getNamedFirewallConfig($firewallName)?->getContext() : null;
+
+        if (null !== $targetContext && $targetContext !== $currentFirewallConfig->getContext()) {
+            // The current token was not read from the session of the target firewall, so it must not keep the login from migrating that session
+            $this->container->get('security.token_storage')->setToken(null);
+        }
+
         $response = $this->container->get('security.authenticator.managers_locator')->get($firewallName)->authenticateUser($user, $authenticator, $request, $badges, $attributes);
 
         if ($currentFirewallConfig && $firewallName !== $currentFirewallConfig->getName()) {

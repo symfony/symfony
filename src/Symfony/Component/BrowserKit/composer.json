@@ -22,10 +22,13 @@
     },
     "require-dev": {
         "symfony/css-selector": "^6.4|^7.0|^8.0",
-        "symfony/http-client": "^6.4|^7.0|^8.0",
+        "symfony/http-client": "^6.4.51|^7.4.24|^8.1.12",
         "symfony/http-foundation": "^6.4|^7.0|^8.0",
         "symfony/mime": "^6.4|^7.0|^8.0",
         "symfony/process": "^6.4|^7.0|^8.0"
+    },
+    "conflict": {
+        "symfony/http-client": "<6.4.51|>=7.0,<7.4.24|>=8.0,<8.1.12"
     },
     "autoload": {
         "psr-4": { "Symfony\\Component\\BrowserKit\\": "" },

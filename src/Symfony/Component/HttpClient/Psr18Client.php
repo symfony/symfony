@@ -137,7 +137,8 @@ final class Psr18Client implements ClientInterface, RequestFactoryInterface, Str
                 $options['http_version'] = $request->getProtocolVersion();
             }
 
-            $response = $this->client->request($request->getMethod(), (string) $request->getUri(), $options);
+            // PSR-7 URIs are not URI templates
+            $response = $this->client->request($request->getMethod(), strtr((string) $request->getUri(), ['{' => '%7B', '}' => '%7D']), $options);
 
             return HttplugWaitLoop::createPsr7Response($this->responseFactory, $this->streamFactory, $this->client, $response, false);
         } catch (TransportExceptionInterface $e) {

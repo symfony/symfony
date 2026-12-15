@@ -50,6 +50,85 @@ class LegacyCachingHttpClientTest extends TestCase
         self::assertSame($response->getRequestOptions()['normalized_headers']['test-name-header'][0], 'Test-Name-Header: test12345');
     }
 
+    public function testDefaultOptionsOfTheDecoratedClientApply()
+    {
+        $this->expectUserDeprecationMessage('Since symfony/http-client 7.4: Passing a "Symfony\Component\HttpKernel\HttpCache\StoreInterface" as constructor\'s 2nd argument of "Symfony\Component\HttpClient\CachingHttpClient" is deprecated, "Symfony\Contracts\Cache\TagAwareCacheInterface" expected.');
+
+        $requestOptions = null;
+        $mockClient = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestOptions) {
+            $requestOptions = $options;
+
+            return new MockResponse();
+        }))->withOptions([
+            'max_redirects' => 0,
+            'max_duration' => 2.5,
+            'proxy' => 'http://proxy.example.com:3128',
+            'peer_fingerprint' => ['pin-sha256' => ['AAAA']],
+        ]);
+
+        $client = new CachingHttpClient($mockClient, new Store(sys_get_temp_dir().'/sf_http-client_'.hash('xxh32', __FILE__)));
+        $client->request('GET', 'http://example.com/foo-bar')->getContent();
+
+        $this->assertSame(0, $requestOptions['max_redirects']);
+        $this->assertSame(2.5, $requestOptions['max_duration']);
+        $this->assertSame('http://proxy.example.com:3128', $requestOptions['proxy']);
+        $this->assertSame(['pin-sha256' => ['AAAA']], $requestOptions['peer_fingerprint']);
+
+        $client->request('POST', 'http://example.com/foo-bar', ['max_redirects' => 3, 'body' => 'foo'])->getContent();
+
+        $this->assertSame(3, $requestOptions['max_redirects']);
+        $this->assertSame('http://proxy.example.com:3128', $requestOptions['proxy']);
+    }
+
+    public function testOptionsGivenToTheConstructorOverrideTheOnesOfTheDecoratedClient()
+    {
+        $this->expectUserDeprecationMessage('Since symfony/http-client 7.4: Passing a "Symfony\Component\HttpKernel\HttpCache\StoreInterface" as constructor\'s 2nd argument of "Symfony\Component\HttpClient\CachingHttpClient" is deprecated, "Symfony\Contracts\Cache\TagAwareCacheInterface" expected.');
+
+        $requestOptions = null;
+        $mockClient = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestOptions) {
+            $requestOptions = $options;
+
+            return new MockResponse();
+        }))->withOptions(['max_duration' => 2.5, 'proxy' => 'http://proxy.example.com:3128']);
+
+        $client = new CachingHttpClient($mockClient, new Store(sys_get_temp_dir().'/sf_http-client_'.hash('xxh32', __FILE__)), ['max_duration' => 5.5]);
+        $client->request('GET', 'http://example.com/foo-bar')->getContent();
+
+        $this->assertSame(5.5, $requestOptions['max_duration']);
+        $this->assertSame('http://proxy.example.com:3128', $requestOptions['proxy']);
+    }
+
+    public function testOptionsSetWithWithOptionsReachTheDecoratedClient()
+    {
+        $this->expectUserDeprecationMessage('Since symfony/http-client 7.4: Passing a "Symfony\Component\HttpKernel\HttpCache\StoreInterface" as constructor\'s 2nd argument of "Symfony\Component\HttpClient\CachingHttpClient" is deprecated, "Symfony\Contracts\Cache\TagAwareCacheInterface" expected.');
+
+        $requestOptions = null;
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestOptions) {
+            $requestOptions = $options;
+
+            return new MockResponse();
+        });
+
+        $client = (new CachingHttpClient($mockClient, new Store(sys_get_temp_dir().'/sf_http-client_'.hash('xxh32', __FILE__)), ['max_duration' => 5.5]))->withOptions([
+            'max_redirects' => 0,
+            'proxy' => 'http://proxy.example.com:3128',
+            'peer_fingerprint' => ['pin-sha256' => ['AAAA']],
+        ]);
+
+        $client->request('GET', 'http://example.com/foo-bar')->getContent();
+
+        $this->assertSame(0, $requestOptions['max_redirects']);
+        $this->assertSame(5.5, $requestOptions['max_duration']);
+        $this->assertSame('http://proxy.example.com:3128', $requestOptions['proxy']);
+        $this->assertSame(['pin-sha256' => ['AAAA']], $requestOptions['peer_fingerprint']);
+
+        $client->request('POST', 'http://example.com/foo-bar', ['body' => 'foo'])->getContent();
+
+        $this->assertSame(0, $requestOptions['max_redirects']);
+        $this->assertSame('http://proxy.example.com:3128', $requestOptions['proxy']);
+        $this->assertSame(['pin-sha256' => ['AAAA']], $requestOptions['peer_fingerprint']);
+    }
+
     public function testOverridesDefaultsAndKeepsMultipleHeaderValues()
     {
         $capturedHeaders = null;

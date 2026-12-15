@@ -34,6 +34,11 @@ class MongoDbSessionHandler extends AbstractSessionHandler
     private int|\Closure|null $ttl;
 
     /**
+     * The id of the session that existed when it was read.
+     */
+    private ?string $existingSessionId = null;
+
+    /**
      * Constructor.
      *
      * List of available options:
@@ -93,6 +98,10 @@ class MongoDbSessionHandler extends AbstractSessionHandler
 
     protected function doDestroy(#[\SensitiveParameter] string $sessionId): bool
     {
+        if ($sessionId === $this->existingSessionId) {
+            $this->existingSessionId = null;
+        }
+
         $write = new BulkWrite();
         $write->delete(
             [$this->options['id_field'] => $sessionId],
@@ -127,10 +136,11 @@ class MongoDbSessionHandler extends AbstractSessionHandler
         ];
 
         $write = new BulkWrite();
+        // A session destroyed after it was read, for example by a concurrent logout, must not be recreated
         $write->update(
             [$this->options['id_field'] => $sessionId],
             ['$set' => $fields],
-            ['upsert' => true]
+            ['upsert' => $sessionId !== $this->existingSessionId]
         );
 
         $this->manager->executeBulkWrite($this->namespace, $write);
@@ -177,10 +187,15 @@ class MongoDbSessionHandler extends AbstractSessionHandler
         ]));
 
         foreach ($cursor as $document) {
-            return (string) $document->{$this->options['data_field']} ?? '';
+            $data = (string) $document->{$this->options['data_field']};
+            $this->existingSessionId = '' !== $data ? $sessionId : null;
+
+            return $data;
         }
 
         // Not found
+        $this->existingSessionId = null;
+
         return '';
     }
 

@@ -324,6 +324,11 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
         // clean up even if no match
         unset($context[static::OBJECT_TO_POPULATE]);
 
+        if (is_a($class, \SplFileInfo::class, true)) {
+            // data would choose the file the object points at
+            throw NotNormalizableValueException::createForUnexpectedDataType(\sprintf('Data expected to be an instance of "%s" ("%s" given).', $class, get_debug_type($data)), $data, [$class], $context['deserialization_path'] ?? null, true);
+        }
+
         $constructor = $this->getConstructor($data, $class, $context, $reflectionClass, $allowedAttributes);
         if ($constructor) {
             if (!$constructor->isPublic()) {
@@ -335,8 +340,13 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
             $params = [];
             $unsetKeys = [];
             $collectedErrorCountBeforeConstructor = \count($context['not_normalizable_value_exceptions'] ?? []);
+            $denormalizedArguments = [];
 
             foreach ($constructorParameters as $constructorParameter) {
+                if (isset($context['_max_collected_denormalization_errors']) && \count($context['not_normalizable_value_exceptions'] ?? []) >= $context['_max_collected_denormalization_errors']) {
+                    break;
+                }
+
                 $paramName = $constructorParameter->name;
                 $attributeContext = $this->getAttributeDenormalizationContext($class, $paramName, $context);
                 $key = $this->nameConverter ? $this->nameConverter->normalize($paramName, $class, $format, $context) : $paramName;
@@ -351,6 +361,11 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
 
                         $variadicParameters = [];
                         foreach ($data[$key] as $parameterKey => $parameterData) {
+                            if (isset($context['_max_collected_denormalization_errors']) && \count($context['not_normalizable_value_exceptions'] ?? []) >= $context['_max_collected_denormalization_errors']) {
+                                // the errors collected so far are reported without denormalizing the remaining items
+                                break;
+                            }
+
                             try {
                                 $variadicParameters[$parameterKey] = $this->denormalizeParameter($reflectionClass, $constructorParameter, $paramName, $parameterData, $attributeContext, $format);
                             } catch (NotNormalizableValueException $exception) {
@@ -365,6 +380,7 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
 
                         $params = array_merge(array_values($params), $variadicParameters);
                         $unsetKeys[] = $key;
+                        $denormalizedArguments[$key] = $variadicParameters;
                     }
                 } elseif ($allowed && !$ignored && (isset($data[$key]) || \array_key_exists($key, $data))) {
                     $parameterData = $data[$key];
@@ -376,7 +392,7 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
                     }
 
                     try {
-                        $params[$paramName] = $this->denormalizeParameter($reflectionClass, $constructorParameter, $paramName, $parameterData, $attributeContext, $format);
+                        $denormalizedArguments[$key] = $params[$paramName] = $this->denormalizeParameter($reflectionClass, $constructorParameter, $paramName, $parameterData, $attributeContext, $format);
                     } catch (NotNormalizableValueException $exception) {
                         if (!isset($context['not_normalizable_value_exceptions'])) {
                             throw $exception;
@@ -468,6 +484,9 @@ abstract class AbstractNormalizer implements NormalizerInterface, DenormalizerIn
                         $e,
                     );
                 }
+
+                // the object normalizer sets these values without denormalizing them again
+                $context['_denormalized_constructor_arguments'] = $denormalizedArguments;
 
                 return $reflectionClass->newInstanceWithoutConstructor();
             }

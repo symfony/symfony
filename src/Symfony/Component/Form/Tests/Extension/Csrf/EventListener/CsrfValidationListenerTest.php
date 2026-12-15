@@ -23,6 +23,7 @@ use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\Util\ServerParams;
 use Symfony\Component\Security\Csrf\CsrfTokenManager;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 
 class CsrfValidationListenerTest extends TestCase
 {
@@ -72,12 +73,15 @@ class CsrfValidationListenerTest extends TestCase
 
     public function testMaxPostSizeExceeded()
     {
+        $tokenManager = $this->createMock(CsrfTokenManagerInterface::class);
+        $tokenManager->expects($this->once())->method('isTokenValid')->willReturn(false);
+
         $event = new FormEvent($this->form, ['csrf' => 'token']);
-        $validation = new CsrfValidationListener('csrf', $this->tokenManager, 'unknown', 'Error message', null, null, new ServerParamsPostMaxSizeExceeded());
+        $validation = new CsrfValidationListener('csrf', $tokenManager, 'unknown', 'Error message', null, null, new ServerParamsPostMaxSizeExceeded());
 
         $validation->preSubmit($event);
         $this->assertInstanceOf(FormErrorIterator::class, $this->form->getErrors());
-        $this->assertCount(0, $this->form->getErrors());
+        $this->assertCount(1, $this->form->getErrors());
     }
 }
 

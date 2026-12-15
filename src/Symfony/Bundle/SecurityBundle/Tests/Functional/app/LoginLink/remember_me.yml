@@ -1,0 +1,29 @@
+imports:
+    - { resource: ./../config/framework.yml }
+
+security:
+    providers:
+        in_memory:
+            memory:
+                users:
+                    weaverryan: { password: foo, roles: [ROLE_USER] }
+
+    firewalls:
+        main:
+            pattern: ^/
+            login_link:
+                check_route: login_link_check
+                signature_properties: ['password']
+                max_uses: 1
+            remember_me:
+                always_remember_me: true
+                signature_properties: ['password']
+
+    access_control:
+        - { path: ^/profile, roles: IS_AUTHENTICATED_REMEMBERED }
+        - { path: ^/account, roles: IS_AUTHENTICATED_FULLY }
+
+services:
+    login_link_handler:
+        alias: 'Symfony\Component\Security\Http\LoginLink\LoginLinkHandlerInterface'
+        public: true

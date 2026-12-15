@@ -22,6 +22,8 @@ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpClient\AmpHttpClient;
 use Symfony\Component\HttpClient\Exception\TransportException;
+use Symfony\Component\Process\PhpExecutableFinder;
+use Symfony\Component\Process\Process;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 use function Amp\async;
@@ -31,6 +33,8 @@ use function Amp\Socket\listen;
 #[Group('dns-sensitive')]
 class AmpHttpClientTest extends HttpClientTestCase
 {
+    private static ?Process $pinningServer = null;
+
     #[Group('transient')]
     #[Group('transient-on-windows')]
     public function testNonBlockingStream()
@@ -414,6 +418,29 @@ class AmpHttpClientTest extends HttpClientTestCase
         $this->assertSame('body', $client->request('GET', 'https://example.com/pushed')->getContent());
     }
 
+    #[RequiresPhpExtension('openssl')]
+    #[TestWith(['/drop'])]
+    #[TestWith(['/redirect'])]
+    public function testPeerFingerprintIsCheckedOnEachConnection(string $path)
+    {
+        self::startPinningServer();
+
+        $publicKey = openssl_pkey_get_details(openssl_pkey_get_public('file://'.__DIR__.'/Fixtures/tls/server.crt'))['key'];
+        $publicKey = base64_decode(preg_replace('/-----[^-]+-----|\s/', '', $publicKey));
+        $options = ['peer_fingerprint' => ['pin-sha256' => base64_encode(hash('sha256', $publicKey, true))]];
+
+        $client = $this->getHttpClient(__FUNCTION__);
+        $this->assertSame(200, $client->request('GET', 'https://127.0.0.1:8063/', $options)->getStatusCode());
+
+        // the connection used after the dropped one, or for the redirect, has another key
+        $response = $client->request('GET', 'https://127.0.0.1:8063'.$path, $options);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('SSL public key does not match pinned public key');
+
+        $response->getHeaders();
+    }
+
     public function testProxyDoesNotReceiveTheFragment()
     {
         $this->markTestSkipped('A real proxy server would be needed.');
@@ -439,5 +466,22 @@ class AmpHttpClientTest extends HttpClientTestCase
                 return new Response('2', 200, null, [], 'not pushed', $request);
             }
         });
+    }
+
+    private static function startPinningServer(): void
+    {
+        if (self::$pinningServer?->isRunning()) {
+            return;
+        }
+
+        $finder = new PhpExecutableFinder();
+        $process = new Process([$finder->find(false), ...$finder->findArguments(), __DIR__.'/Fixtures/tls/pinning-server.php', '8063', '8064']);
+        $process->start();
+        self::$pinningServer = $process;
+        register_shutdown_function($process->stop(...));
+
+        do {
+            usleep(50000);
+        } while ($process->isRunning() && !@fsockopen('127.0.0.1', 8063));
     }
 }

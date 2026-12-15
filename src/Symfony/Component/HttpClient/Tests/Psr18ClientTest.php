@@ -24,6 +24,7 @@ use Symfony\Component\HttpClient\Psr18RequestException;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpClient\Tests\Fixtures\UnknownSizeStream;
 use Symfony\Component\HttpClient\TraceableHttpClient;
+use Symfony\Component\HttpClient\UriTemplateHttpClient;
 use Symfony\Contracts\HttpClient\Test\TestHttpServer;
 
 class Psr18ClientTest extends TestCase
@@ -118,6 +119,20 @@ class Psr18ClientTest extends TestCase
         $client->sendRequest($factory->createRequest('POST', 'http://localhost')->withBody($body));
 
         $this->assertSame('IMPORTANT-PAYLOAD', $sentBody);
+    }
+
+    public function testUrisAreNotUriTemplates()
+    {
+        $urls = [];
+        $expander = static function (string $url) use (&$urls): string {
+            return $urls[] = $url;
+        };
+        $factory = new Psr17Factory();
+        $client = new Psr18Client(new UriTemplateHttpClient(new MockHttpClient(), $expander, ['secret' => 'secret-token']), $factory, $factory);
+
+        $client->sendRequest($factory->createRequest('GET', 'http://{secret}@example.com/'));
+
+        $this->assertSame(['http://%7Bsecret%7D@example.com/'], $urls);
     }
 
     public function testNetworkException()

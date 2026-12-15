@@ -274,7 +274,8 @@ final class HttplugClient implements ClientInterface, HttpAsyncClient, RequestFa
                 $options['http_version'] = $request->getProtocolVersion();
             }
 
-            return $this->client->request($request->getMethod(), (string) $request->getUri(), $options);
+            // PSR-7 URIs are not URI templates
+            return $this->client->request($request->getMethod(), strtr((string) $request->getUri(), ['{' => '%7B', '}' => '%7D']), $options);
         } catch (\InvalidArgumentException $e) {
             throw new RequestException($e->getMessage(), $request, $e);
         } catch (TransportExceptionInterface $e) {

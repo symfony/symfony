@@ -11,11 +11,14 @@
 
 namespace Symfony\Component\HttpClient\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bridge\PhpUnit\DnsMock;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\NativeHttpClient;
+use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\Test\TestHttpServer;
@@ -125,6 +128,40 @@ class NativeHttpClientTest extends HttpClientTestCase
         $this->expectExceptionMessage('Idle timeout reached for "http://'.$server->getOutput().'/".');
 
         $response->getStatusCode();
+    }
+
+    #[RequiresPhpExtension('openssl')]
+    #[DataProvider('provideProxyAuthorizationIsNotSentThroughTheTunnel')]
+    public function testProxyAuthorizationIsNotSentThroughTheTunnel(string $proxyAuth, array $headers)
+    {
+        $finder = new PhpExecutableFinder();
+        $process = new Process(array_merge([$finder->find(false)], $finder->findArguments(), [__DIR__.'/Fixtures/tls/proxy-server.php', (string) self::port(8069)]));
+        $process->start();
+
+        try {
+            do {
+                usleep(50000);
+            } while ($process->isRunning() && !@fsockopen('127.0.0.1', self::port(8069)));
+
+            $response = $this->getHttpClient(__FUNCTION__)->request('GET', 'https://localhost/', [
+                'proxy' => 'http://'.$proxyAuth.'@127.0.0.1:'.self::port(8069),
+                'headers' => $headers,
+                'cafile' => __DIR__.'/Fixtures/tls/server.crt',
+            ]);
+
+            $this->assertSame(200, $response->getStatusCode());
+            $this->assertArrayNotHasKey('proxy-authorization', $response->toArray());
+        } finally {
+            $process->stop();
+        }
+    }
+
+    public static function provideProxyAuthorizationIsNotSentThroughTheTunnel(): iterable
+    {
+        yield ['user:pass', []];
+        yield ['user:pass', ['Cookie' => 'foo=proxy-authorization:']];
+        yield ['user:pass', ['X-Proxy-Authorization' => 'foo']];
+        yield ['foo:bar', ['Proxy-Authorization' => 'Basic '.base64_encode('user:pass')]];
     }
 
     private function startRespondAndCloseServer(string $reply, int $delay = 0): Process

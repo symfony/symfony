@@ -20,7 +20,7 @@
         "symfony/deprecation-contracts": "^2.5|^3",
         "symfony/error-handler": "^6.4|^7.0|^8.0",
         "symfony/event-dispatcher": "^7.3|^8.0",
-        "symfony/http-foundation": "^7.4.24|^8.1.12",
+        "symfony/http-foundation": "^7.4.27|~8.1.15|^8.2.2",
         "symfony/polyfill-ctype": "^1.8",
         "psr/log": "^1|^2|^3"
     },
@@ -65,6 +65,7 @@
         "symfony/http-client-contracts": "<2.5",
         "symfony/mailer": "<6.4",
         "symfony/messenger": "<6.4",
+        "symfony/serializer": "<6.4.53|>=7,<7.4.27|>=8,<8.1.15|>=8.2,<8.2.2",
         "symfony/translation": "<6.4",
         "symfony/translation-contracts": "<2.5",
         "symfony/twig-bridge": "<6.4",

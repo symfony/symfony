@@ -74,6 +74,22 @@ class ConsoleFormatterTest extends TestCase
         $this->assertStringContainsString('Hello <comment>'.$expected.'</>', $formatter->format($record));
     }
 
+    public function testRemovingControlCharactersDoesNotCreatePlaceholders()
+    {
+        $formatter = new ConsoleFormatter(['colors' => false, 'format' => '%message%']);
+        $record = RecordFactory::create(message: "Hello {user} and {user\x01} and {user\u{80}}", context: ['user' => 'alice']);
+
+        $this->assertSame('Hello <comment>alice</> and {user} and {user}', $formatter->format($record));
+    }
+
+    public function testPlaceholderWithManyContextKeys()
+    {
+        $formatter = new ConsoleFormatter(['colors' => false, 'format' => '%message%']);
+        $record = RecordFactory::create(message: "Hello {user}, \x000\x00 and \x0020000\x00", context: array_fill(0, 20000, null) + ['user' => 'alice']);
+
+        $this->assertSame('Hello <comment>alice</>, 0 and 20000', $formatter->format($record));
+    }
+
     public function testPlaceholderInMessageWithDataContext()
     {
         $formatter = new ConsoleFormatter(['colors' => false]);

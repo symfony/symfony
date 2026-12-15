@@ -191,6 +191,10 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
             }
 
             foreach ($options['resolve'] as $resolveHost => $ip) {
+                if (null !== $ip && str_starts_with((string) $resolveHost, '-')) {
+                    throw new InvalidArgumentException(sprintf('Cannot resolve host "%s": curl would read it as the removal of an entry.', $resolveHost));
+                }
+
                 $resolve[] = null === $ip ? "-$resolveHost:$port" : "$resolveHost:$port:$ip";
                 $this->multi->dnsCache->hostnames[$resolveHost] = $ip;
                 $this->multi->dnsCache->removals["-$resolveHost:$port"] = "-$resolveHost:$port";

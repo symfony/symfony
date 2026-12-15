@@ -35,7 +35,7 @@ use Symfony\Component\Security\Core\User\UserProviderInterface;
 final class PersistentRememberMeHandler extends AbstractRememberMeHandler
 {
     /**
-     * Separates the random part of a token value from the digest of the signature properties of the user.
+     * Separates the random part of a token value from its digest.
      *
      * Token values are base64 encoded, so they never contain this character: a stored
      * value without it was written before the properties were bound to the token.
@@ -46,6 +46,7 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
     private ?TokenVerifierInterface $tokenVerifier;
     private ?array $signatureProperties;
     private PropertyAccessorInterface $propertyAccessor;
+    private ?string $realm;
 
     /**
      * @param UserProviderInterface          $userProvider
@@ -56,8 +57,9 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
      * @param array|null                     $signatureProperties Properties of the User; the stored token is invalidated when these properties change.
      *                                                            Defaults to ["password"], with the properties the user does not expose being skipped
      * @param PropertyAccessorInterface|null $propertyAccessor
+     * @param string|null                    $realm               The users the user provider loads, like its service id; tokens stored for another realm or without one are refused
      */
-    public function __construct(TokenProviderInterface $tokenProvider, #[\SensitiveParameter] $userProvider, $requestStack, $options, $logger = null, $tokenVerifier = null, $signatureProperties = null, $propertyAccessor = null)
+    public function __construct(TokenProviderInterface $tokenProvider, #[\SensitiveParameter] $userProvider, $requestStack, $options, $logger = null, $tokenVerifier = null, $signatureProperties = null, $propertyAccessor = null, $realm = null)
     {
         if (\is_string($userProvider)) {
             trigger_deprecation('symfony/security-http', '6.3', 'Calling "%s()" with the secret as the second argument is deprecated. The argument will be dropped in 7.0.', __CLASS__);
@@ -69,6 +71,7 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
             $tokenVerifier = \func_num_args() > 6 ? func_get_arg(6) : null;
             $signatureProperties = \func_num_args() > 7 ? func_get_arg(7) : null;
             $propertyAccessor = \func_num_args() > 8 ? func_get_arg(8) : null;
+            $realm = \func_num_args() > 9 ? func_get_arg(9) : null;
         }
 
         if (!$userProvider instanceof UserProviderInterface) {
@@ -99,6 +102,10 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
             throw new \TypeError(\sprintf('Argument 8 passed to "%s()" must be an instance of "%s", "%s" given.', __CLASS__, PropertyAccessorInterface::class, get_debug_type($propertyAccessor)));
         }
 
+        if (null !== $realm && !\is_string($realm)) {
+            throw new \TypeError(\sprintf('Argument 9 passed to "%s()" must be a string or null, "%s" given.', __CLASS__, get_debug_type($realm)));
+        }
+
         parent::__construct($userProvider, $requestStack, $options, $logger);
 
         if (!$tokenVerifier && $tokenProvider instanceof TokenVerifierInterface) {
@@ -108,6 +115,7 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
         $this->tokenVerifier = $tokenVerifier;
         $this->signatureProperties = $signatureProperties;
         $this->propertyAccessor = $propertyAccessor ?? PropertyAccess::createPropertyAccessor();
+        $this->realm = $realm;
     }
 
     public function createRememberMeCookie(UserInterface $user): void
@@ -115,7 +123,7 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
         $series = random_bytes(66);
         $tokenValue = strtr(base64_encode(substr($series, 33)), '+/=', '-_~');
         $series = strtr(base64_encode(substr($series, 0, 33)), '+/=', '-_~');
-        if (null !== $digest = $this->hashSignatureProperties($user)) {
+        if (null !== $digest = $this->hashTokenSignature($this->hashSignatureProperties($user))) {
             $tokenValue .= self::DIGEST_SEPARATOR.$digest;
         }
         $token = new PersistentToken($user::class, $user->getUserIdentifier(), $series, $tokenValue, new \DateTimeImmutable());
@@ -167,16 +175,22 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
         [$lastUsed, $series, $tokenValue, $class] = explode(':', $rememberMeDetails->getValue(), 4);
         $persistentToken = new PersistentToken($class, $rememberMeDetails->getUserIdentifier(), $series, $tokenValue, new \DateTimeImmutable('@'.$lastUsed));
 
-        $digest = $this->hashSignatureProperties($user);
+        $properties = $this->hashSignatureProperties($user);
+        $digest = $this->hashTokenSignature($properties);
         $storedDigest = false === ($i = strpos($tokenValue, self::DIGEST_SEPARATOR)) ? null : substr($tokenValue, $i + 1);
 
-        if (null !== $storedDigest && (null === $digest || !hash_equals($storedDigest, $digest))) {
+        if (null !== $this->realm) {
+            // a token bound to the realm before its user had signature properties is still valid
+            if (null === $storedDigest || (!hash_equals($storedDigest, $digest) && !hash_equals($storedDigest, $this->hashRealm()))) {
+                throw new AuthenticationException('The cookie\'s hash is invalid.');
+            }
+        } elseif (null !== $storedDigest && (null === $digest || !hash_equals($storedDigest, $digest))) {
             throw new AuthenticationException('The cookie\'s hash is invalid.');
         }
 
         // if a token was regenerated less than a minute ago, there is no need to regenerate it
         // if multiple concurrent requests reauthenticate a user we do not want to update the token several times
-        if ($persistentToken->getLastUsed()->getTimestamp() + 60 >= time()) {
+        if ($persistentToken->getLastUsed()->getTimestamp() + 60 >= time() && (null === $this->realm || (null !== $storedDigest && hash_equals($storedDigest, $digest)))) {
             return;
         }
 
@@ -216,6 +230,25 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
     public function getTokenProvider(): TokenProviderInterface
     {
         return $this->tokenProvider;
+    }
+
+    private function hashTokenSignature(?string $properties): ?string
+    {
+        if (null === $this->realm) {
+            return $properties;
+        }
+
+        $realm = $this->hashRealm();
+        if (null === $properties) {
+            return $realm;
+        }
+
+        return strtr(base64_encode(substr(hash('sha256', 'realm-properties:'.$realm.':'.$properties, true), 0, 24)), '+/', '-_');
+    }
+
+    private function hashRealm(): string
+    {
+        return strtr(base64_encode(substr(hash('sha256', 'realm:'.base64_encode($this->realm), true), 0, 24)), '+/', '-_');
     }
 
     /**

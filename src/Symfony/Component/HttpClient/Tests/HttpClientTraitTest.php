@@ -371,6 +371,29 @@ class HttpClientTraitTest extends TestCase
     }
 
     /**
+     * @dataProvider provideMalformedHosts
+     */
+    public function testParseUrlRejectsMalformedHost(string $url)
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        self::parseUrl($url);
+    }
+
+    public static function provideMalformedHosts()
+    {
+        yield ['http://%6cocalhost/'];
+        yield ['http://local%68ost/'];
+        yield ['http://foo%2ecom/'];
+        yield ['http://ü_x.example.com/'];
+    }
+
+    public function testParseUrlKeepsIpv6ZoneIdentifier()
+    {
+        $this->assertSame('//[fe80::1%25eth0]:8080', self::parseUrl('http://[FE80::1%25eth0]:8080/')['authority']);
+    }
+
+    /**
      * @dataProvider provideParseUrl
      */
     public function testParseUrl(array $expected, string $url, array $query = [])

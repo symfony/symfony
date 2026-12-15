@@ -12,6 +12,7 @@
 namespace Symfony\Component\Security\Http\Tests\RememberMe;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Bridge\PhpUnit\ExpectDeprecationTrait;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
@@ -36,6 +37,8 @@ use Symfony\Component\Security\Http\Tests\Fixtures\PasswordlessUser;
 
 class PersistentRememberMeHandlerTest extends TestCase
 {
+    use ExpectDeprecationTrait;
+
     private TokenProviderInterface $tokenProvider;
     private InMemoryUserProvider $userProvider;
     private RequestStack $requestStack;
@@ -448,14 +451,159 @@ class PersistentRememberMeHandlerTest extends TestCase
         $this->assertSame('wouter', $user->getUserIdentifier());
     }
 
+    public function testConsumeRememberMeCookieOfTheSameRealm()
+    {
+        $handler = $this->createRealmHandler('users');
+        $handler->createRememberMeCookie(new InMemoryUser('wouter', null));
+
+        $details = RememberMeDetails::fromRawCookie($this->request->attributes->get(ResponseListener::COOKIE_ATTR_NAME)->getValue());
+        [$series] = explode(':', $details->getValue());
+
+        $this->assertLessThanOrEqual(88, \strlen($this->tokenProvider->loadTokenBySeries($series)->getTokenValue()));
+        $this->assertSame('wouter', $handler->consumeRememberMeCookie($details)->getUserIdentifier());
+    }
+
+    public function testConsumeRememberMeCookieOfAnotherRealm()
+    {
+        $this->createRealmHandler('users')->createRememberMeCookie(new InMemoryUser('wouter', null));
+        $details = RememberMeDetails::fromRawCookie($this->request->attributes->get(ResponseListener::COOKIE_ATTR_NAME)->getValue());
+
+        $this->expectException(AuthenticationException::class);
+        $this->expectExceptionMessage('The cookie\'s hash is invalid.');
+        $this->createRealmHandler('admins')->consumeRememberMeCookie($details);
+    }
+
+    public function testConsumeRememberMeCookieWithThePreviousValueOfATokenOfAnotherRealm()
+    {
+        $this->createRealmHandler('users')->createRememberMeCookie(new InMemoryUser('wouter', null));
+        $details = RememberMeDetails::fromRawCookie($this->request->attributes->get(ResponseListener::COOKIE_ATTR_NAME)->getValue());
+        [$series] = explode(':', $details->getValue());
+
+        $verifier = $this->createMock(TokenVerifierInterface::class);
+        $verifier->method('verifyToken')->willReturn(true);
+
+        $this->expectException(AuthenticationException::class);
+        $this->expectExceptionMessage('The cookie\'s hash is invalid.');
+        $this->createRealmHandler('admins', $verifier)->consumeRememberMeCookie(new RememberMeDetails(InMemoryUser::class, 'wouter', 360, $series.':previousvalue'));
+    }
+
+    public function testConsumeRememberMeCookieStoredWithoutRealm()
+    {
+        $this->tokenProvider->createNewToken(new PersistentToken(InMemoryUser::class, 'wouter', 'series1', 'tokenvalue', new \DateTimeImmutable('-10 min')));
+
+        $this->expectException(AuthenticationException::class);
+        $this->expectExceptionMessage('The cookie\'s hash is invalid.');
+        $this->createRealmHandler('users')->consumeRememberMeCookie(new RememberMeDetails(InMemoryUser::class, 'wouter', 360, 'series1:tokenvalue'));
+    }
+
+    public function testRealmAndSignaturePropertiesAreBoundTogether()
+    {
+        $handler = $this->createHandler(['password'], $this->createChangingUserProvider(), null, null, 'users');
+        $handler->createRememberMeCookie(new InMemoryUser('wouter', $this->password));
+        $details = RememberMeDetails::fromRawCookie($this->request->attributes->get(ResponseListener::COOKIE_ATTR_NAME)->getValue());
+
+        $this->assertSame('wouter', $handler->consumeRememberMeCookie($details)->getUserIdentifier());
+
+        $this->expectException(AuthenticationException::class);
+        $this->expectExceptionMessage('The cookie\'s hash is invalid.');
+        $this->createHandler(['password'], $this->createChangingUserProvider(), null, null, 'admins')->consumeRememberMeCookie($details);
+    }
+
+    public function testRealmBoundTokenRejectsChangedSignatureProperties()
+    {
+        $handler = $this->createHandler(['password'], $this->createChangingUserProvider(), null, null, 'users');
+        $handler->createRememberMeCookie(new InMemoryUser('wouter', $this->password));
+        $details = RememberMeDetails::fromRawCookie($this->request->attributes->get(ResponseListener::COOKIE_ATTR_NAME)->getValue());
+
+        $this->password = 'changed';
+
+        $this->expectException(AuthenticationException::class);
+        $this->expectExceptionMessage('The cookie\'s hash is invalid.');
+        $handler->consumeRememberMeCookie($details);
+    }
+
+    public function testTokenWithOnlySignaturePropertiesIsRefusedWithRealm()
+    {
+        $handler = $this->createHandler(['password'], $this->createChangingUserProvider());
+        $handler->createRememberMeCookie(new InMemoryUser('wouter', $this->password));
+        $details = RememberMeDetails::fromRawCookie($this->request->attributes->get(ResponseListener::COOKIE_ATTR_NAME)->getValue());
+
+        $this->expectException(AuthenticationException::class);
+        $this->expectExceptionMessage('The cookie\'s hash is invalid.');
+        $this->createHandler(['password'], $this->createChangingUserProvider(), null, null, 'users')->consumeRememberMeCookie($details);
+    }
+
+    public function testRealmOnlyTokenIsRotatedWithSignatureProperties()
+    {
+        $realmDigest = strtr(base64_encode(substr(hash('sha256', 'realm:'.base64_encode('users'), true), 0, 24)), '+/', '-_');
+        $value = 'tokenvalue.'.$realmDigest;
+        $this->tokenProvider->createNewToken(new PersistentToken(InMemoryUser::class, 'wouter', 'series1', $value, new \DateTimeImmutable()));
+
+        $handler = $this->createHandler(['password'], $this->createChangingUserProvider(), null, null, 'users');
+        $this->assertSame('wouter', $handler->consumeRememberMeCookie(new RememberMeDetails(InMemoryUser::class, 'wouter', 360, 'series1:'.$value))->getUserIdentifier());
+
+        $this->assertNotSame($value, $this->tokenProvider->loadTokenBySeries('series1')->getTokenValue());
+    }
+
+    /**
+     * @group legacy
+     */
+    public function testSecretAsSecondArgumentWithSignaturePropertiesAndPropertyAccessor()
+    {
+        $propertyAccessor = $this->createMock(PropertyAccessorInterface::class);
+        $propertyAccessor->expects($this->once())->method('getValue')->willReturn($this->password);
+
+        $this->expectDeprecation('Since symfony/security-http 6.3: Calling "Symfony\Component\Security\Http\RememberMe\PersistentRememberMeHandler()" with the secret as the second argument is deprecated. The argument will be dropped in 7.0.');
+
+        $handler = new PersistentRememberMeHandler($this->tokenProvider, 'secret', $this->userProvider, $this->requestStack, [], null, null, ['password'], $propertyAccessor);
+        $handler->createRememberMeCookie(new InMemoryUser('wouter', $this->password));
+
+        $this->assertStringContainsString('.', $this->readCookieValue()[1]);
+    }
+
+    /**
+     * @group legacy
+     */
+    public function testSecretAsSecondArgumentWithRealm()
+    {
+        $this->tokenProvider->createNewToken(new PersistentToken(InMemoryUser::class, 'wouter', 'series1', 'tokenvalue', new \DateTimeImmutable('-10 min')));
+
+        $this->expectDeprecation('Since symfony/security-http 6.3: Calling "Symfony\Component\Security\Http\RememberMe\PersistentRememberMeHandler()" with the secret as the second argument is deprecated. The argument will be dropped in 7.0.');
+
+        $handler = new PersistentRememberMeHandler($this->tokenProvider, 'secret', $this->userProvider, $this->requestStack, [], null, null, null, null, 'users');
+
+        $this->expectException(AuthenticationException::class);
+        $this->expectExceptionMessage('The cookie\'s hash is invalid.');
+        $handler->consumeRememberMeCookie(new RememberMeDetails(InMemoryUser::class, 'wouter', 360, 'series1:tokenvalue'));
+    }
+
+    /**
+     * @group legacy
+     */
+    public function testSecretAsSecondArgumentWithoutRealm()
+    {
+        $this->tokenProvider->createNewToken(new PersistentToken(InMemoryUser::class, 'wouter', 'series1', 'tokenvalue', new \DateTimeImmutable('-10 min')));
+
+        $this->expectDeprecation('Since symfony/security-http 6.3: Calling "Symfony\Component\Security\Http\RememberMe\PersistentRememberMeHandler()" with the secret as the second argument is deprecated. The argument will be dropped in 7.0.');
+
+        $handler = new PersistentRememberMeHandler($this->tokenProvider, 'secret', $this->userProvider, $this->requestStack, []);
+
+        $this->assertSame('wouter', $handler->consumeRememberMeCookie(new RememberMeDetails(InMemoryUser::class, 'wouter', 360, 'series1:tokenvalue'))->getUserIdentifier());
+    }
+
+    private function createRealmHandler(string $realm, ?TokenVerifierInterface $verifier = null): PersistentRememberMeHandler
+    {
+        return new PersistentRememberMeHandler($this->tokenProvider, $this->userProvider, $this->requestStack, [], null, $verifier, null, null, $realm);
+    }
+
     private function createSignedHandler(?TokenVerifierInterface $tokenVerifier = null): PersistentRememberMeHandler
     {
         return $this->createHandler(['password'], $this->createChangingUserProvider(), $tokenVerifier);
     }
 
-    private function createHandler(?array $signatureProperties, UserProviderInterface $userProvider, ?TokenVerifierInterface $tokenVerifier = null, ?PropertyAccessorInterface $propertyAccessor = null): PersistentRememberMeHandler
+    private function createHandler(?array $signatureProperties, UserProviderInterface $userProvider, ?TokenVerifierInterface $tokenVerifier = null, ?PropertyAccessorInterface $propertyAccessor = null, ?string $realm = null): PersistentRememberMeHandler
     {
-        return new PersistentRememberMeHandler($this->tokenProvider, $userProvider, $this->requestStack, [], null, $tokenVerifier, $signatureProperties, $propertyAccessor);
+        return new PersistentRememberMeHandler($this->tokenProvider, $userProvider, $this->requestStack, [], null, $tokenVerifier, $signatureProperties, $propertyAccessor, $realm);
     }
 
     private function createChangingUserProvider(): UserProviderInterface

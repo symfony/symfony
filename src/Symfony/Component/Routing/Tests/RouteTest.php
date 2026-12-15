@@ -384,6 +384,18 @@ class RouteTest extends TestCase
     }
 
     /**
+     * @dataProvider provideLocalizedRoutes
+     */
+    public function testNullLocaleDefaultWithLocalizedRoutes(Route $route)
+    {
+        $expected = $route->getDefault('_locale');
+        $this->assertIsString($expected);
+        $route->addDefaults(['_locale' => null, 'foo' => 'bar']);
+        $this->assertSame($expected, $route->getDefault('_locale'));
+        $this->assertSame('bar', $route->getDefault('foo'));
+    }
+
+    /**
      * @dataProvider provideNonLocalizedRoutes
      */
     public function testLocaleRequirementWithNonLocalizedRoutes(Route $route)

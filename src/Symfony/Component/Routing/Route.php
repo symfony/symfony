@@ -272,7 +272,7 @@ class Route
      */
     public function addDefaults(array $defaults): static
     {
-        if (isset($defaults['_locale']) && $this->isLocalized()) {
+        if (\array_key_exists('_locale', $defaults) && $this->isLocalized()) {
             unset($defaults['_locale']);
         }
 

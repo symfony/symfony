@@ -189,6 +189,9 @@ class ErrorListener implements EventSubscriberInterface
             return;
         }
 
+        // Keep placeholders in the message literal when logging the exception context.
+        $message = str_replace('{exception}', '{ exception }', $message);
+
         $logLevel ??= $this->resolveLogLevel($exception);
 
         $this->logger->log($logLevel, $message, ['exception' => $exception]);

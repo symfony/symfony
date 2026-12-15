@@ -531,6 +531,44 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         $this->assertSame(2, $requests);
     }
 
+    /**
+     * @requires extension curl
+     * @group dns-sensitive
+     */
+    public function testPercentEncodedHostDoesNotReachPrivateAddress()
+    {
+        // curl decodes the host to "localhost", which is not the name that is checked and pinned
+        DnsMock::withMockedHosts(['%6cocalhost' => [['type' => 'AAAA', 'ipv6' => '3fff::1111']]]);
+
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        $port = parse_url('tcp://'.stream_socket_get_name($server, false), \PHP_URL_PORT);
+        $client = new NoPrivateNetworkHttpClient(new CurlHttpClient());
+
+        try {
+            $client->request('GET', "http://%6cocalhost:$port/", ['timeout' => 1])->getStatusCode();
+            $this->fail('The request should be refused.');
+        } catch (InvalidArgumentException $e) {
+        } catch (TransportException $e) {
+        }
+
+        $this->assertFalse(@stream_socket_accept($server, 0), 'A connection reached 127.0.0.1.');
+    }
+
+    /**
+     * @group dns-sensitive
+     */
+    public function testIpv6ZoneIdentifierDoesNotHideAPrivateAddress()
+    {
+        DnsMock::withMockedHosts(['[::1%25x.example.com]' => [['type' => 'AAAA', 'ipv6' => '3fff::1111']]]);
+
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient(new MockResponse('reached')));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Host "[::1%25x.example.com]" is blocked for "http://[::1%25x.example.com]/".');
+
+        $client->request('GET', 'http://[::1%25x.example.com]/');
+    }
+
     public function testHeadersArePassedOnRedirect()
     {
         $ipAddr = '104.26.14.6';

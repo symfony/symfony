@@ -710,6 +710,12 @@ trait HttpClientTrait
             }
 
             $host = \defined('INTL_IDNA_VARIANT_UTS46') ? idn_to_ascii($host, \IDNA_DEFAULT | \IDNA_USE_STD3_RULES | \IDNA_CHECK_BIDI | \IDNA_CHECK_CONTEXTJ | \IDNA_NONTRANSITIONAL_TO_ASCII, \INTL_IDNA_VARIANT_UTS46) ?: strtolower($host) : strtolower($host);
+
+            // Transports percent-decode or IDN-convert such hosts on their own, to another name than the one that decorators check and pin
+            if (!(str_starts_with($host, '[') && str_ends_with($host, ']')) && preg_match('/[%\x80-\xFF]/', $host)) {
+                throw new InvalidArgumentException(\sprintf('Malformed URL "%s": percent-encoded and invalid IDN hosts are not allowed.', $url));
+            }
+
             $host .= $port ? ':'.$port : '';
         }
 

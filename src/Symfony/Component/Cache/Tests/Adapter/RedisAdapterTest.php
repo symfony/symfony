@@ -15,6 +15,7 @@ use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\AbstractAdapter;
 use Symfony\Component\Cache\Adapter\RedisAdapter;
 use Symfony\Component\Cache\Exception\InvalidArgumentException;
+use Symfony\Component\Cache\Tests\Fixtures\RedisClusterSpy;
 use Symfony\Component\Cache\Traits\RedisProxy;
 
 /**
@@ -93,6 +94,25 @@ class RedisAdapterTest extends AbstractRedisAdapterTestCase
 
         $redis = RedisAdapter::createConnection('rediss://'.$redisHost.'?lazy=1');
         $this->assertInstanceOf(RedisProxy::class, $redis);
+    }
+
+    public function testCreateTlsClusterConnection()
+    {
+        if (!\defined('Redis::SCAN_PREFIX')) {
+            $this->markTestSkipped('phpredis >= 5.3 is required.');
+        }
+
+        $redis = RedisAdapter::createConnection('rediss:?host[h1:7000]&host[h2:7001]&redis_cluster=1', ['class' => RedisClusterSpy::class, 'lazy' => false]);
+        $this->assertSame(['tls://h1:7000', 'tls://h2:7001'], $redis->seeds);
+
+        // phpredis connects over TLS to the nodes it discovers only when it is given a stream context
+        $this->assertSame([], $redis->context);
+
+        $redis = RedisAdapter::createConnection('rediss:?host[h1:7000]&redis_cluster=1&ssl[cafile]=ca.pem', ['class' => RedisClusterSpy::class, 'lazy' => false]);
+        $this->assertSame(['cafile' => 'ca.pem'], $redis->context);
+
+        $redis = RedisAdapter::createConnection('redis:?host[h1:7000]&redis_cluster=1', ['class' => RedisClusterSpy::class, 'lazy' => false]);
+        $this->assertNull($redis->context);
     }
 
     /**

@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-15T07:36:57Z
+
+I pushed one addition: `data` is now also sent as an object when its keys are `0`, `1`, `2`... PHP would encode such an array as a list too.

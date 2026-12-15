@@ -87,7 +87,7 @@ final class MetadataAwareNameConverter implements NameConverterInterface
         }
 
         $cacheKey = $this->getCacheKey($class, $context);
-        if (!isset($this->denormalizeCache[$cacheKey][$propertyName]) && null !== $name = $this->getCacheValueForDenormalization($propertyName, $class, $context)) {
+        if (!isset($this->denormalizeCache[$cacheKey][$propertyName]) && null !== $name = $this->getCacheValueForDenormalization($propertyName, $class, $context, $cacheKey)) {
             $this->denormalizeCache[$cacheKey][$propertyName] = $name;
         }
 
@@ -126,9 +126,8 @@ final class MetadataAwareNameConverter implements NameConverterInterface
         return $this->fallbackNameConverter ? $this->fallbackNameConverter->normalize($propertyName, $class, $format, $context) : $propertyName;
     }
 
-    private function getCacheValueForDenormalization(string $propertyName, string $class, array $context): ?string
+    private function getCacheValueForDenormalization(string $propertyName, string $class, array $context, string $cacheKey): ?string
     {
-        $cacheKey = $this->getCacheKey($class, $context);
         if (!\array_key_exists($cacheKey, $this->attributesMetadataCache)) {
             $this->attributesMetadataCache[$cacheKey] = null === $this->sharedCacheKey
                 ? $this->getCacheValueForAttributesMetadata($class, $context)
@@ -198,6 +197,9 @@ final class MetadataAwareNameConverter implements NameConverterInterface
     private function getCacheKey(string $class, array $context): string
     {
         // the cache_key of the context isn't used since it changes with each nesting path
-        return $class.hash('xxh128', serialize($context[AbstractNormalizer::GROUPS] ?? []).serialize($context[AbstractNormalizer::ENABLE_DEFAULT_GROUPS] ?? false));
+        $groups = $context[AbstractNormalizer::GROUPS] ?? [];
+        $groupHash = [] === $groups ? '' : hash('xxh128', serialize($groups), true);
+
+        return $class.(($context[AbstractNormalizer::ENABLE_DEFAULT_GROUPS] ?? false) ? '+' : '-').$groupHash;
     }
 }

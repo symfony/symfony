@@ -12,6 +12,7 @@
 namespace Symfony\Component\Security\Http\Session;
 
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Csrf\TokenStorage\ClearableTokenStorageInterface;
 
@@ -53,7 +54,7 @@ class SessionAuthenticationStrategy implements SessionAuthenticationStrategyInte
                 return;
 
             case self::MIGRATE:
-                $request->getSession()->migrate(true);
+                $this->getOpenSession($request)->migrate(true);
 
                 if ($this->csrfTokenStorage) {
                     $this->csrfTokenStorage->clear();
@@ -62,12 +63,24 @@ class SessionAuthenticationStrategy implements SessionAuthenticationStrategyInte
                 return;
 
             case self::INVALIDATE:
-                $request->getSession()->invalidate();
+                $this->getOpenSession($request)->invalidate();
 
                 return;
 
             default:
                 throw new \RuntimeException(sprintf('Invalid session authentication strategy "%s".', $this->strategy));
         }
+    }
+
+    private function getOpenSession(Request $request): SessionInterface
+    {
+        $session = $request->getSession();
+
+        // The native storage can only regenerate the id of a session that PHP has open
+        if (\PHP_SESSION_ACTIVE !== session_status()) {
+            $session->start();
+        }
+
+        return $session;
     }
 }

@@ -111,6 +111,18 @@ class ResponseHeaderBag extends HeaderBag
         return $headers;
     }
 
+    public function has(string $key): bool
+    {
+        // Subclasses may override all() or getCookies().
+        if (self::class !== static::class) {
+            return parent::has($key);
+        }
+
+        $key = strtr($key, self::UPPER, self::LOWER);
+
+        return 'set-cookie' === $key ? (bool) $this->cookies : isset($this->headers[$key]);
+    }
+
     public function set(string $key, string|array|null $values, bool $replace = true): void
     {
         $uniqueKey = strtr($key, self::UPPER, self::LOWER);

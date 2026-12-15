@@ -164,7 +164,21 @@ class ResendApiTransportTest extends TestCase
         $this->assertSame(['"Stark, Tony <tony@stark.example>" <tony.stark@marvel.com>'], $payload['to']);
         $this->assertSame(['"Pepper \\"Pep\\" Potts" <pepper.potts@marvel.com>'], $payload['cc']);
         $this->assertSame(['"Avengers: Happy Hogan" <happy.hogan@marvel.com>'], $payload['bcc']);
-        $this->assertSame('"J.A.R.V.I.S." <jarvis@marvel.com>', $payload['reply_to']);
+        $this->assertSame(['"J.A.R.V.I.S." <jarvis@marvel.com>'], $payload['reply_to']);
+    }
+
+    public function testReplyToIsNotSentAgainAsACustomHeader()
+    {
+        $email = new Email();
+        $email->replyTo(new Address('tony.stark@marvel.com', 'Тони Старк из Мстителей'), 'pepper.potts@marvel.com');
+        $envelope = new Envelope(new Address('alice@system.com', 'Alice'), [new Address('bob@system.com', 'Bob')]);
+
+        $transport = new ResendApiTransport('ACCESS_KEY');
+        $method = new \ReflectionMethod(ResendApiTransport::class, 'getPayload');
+        $payload = $method->invoke($transport, $email, $envelope);
+
+        $this->assertSame(['"Тони Старк из Мстителей" <tony.stark@marvel.com>', 'pepper.potts@marvel.com'], $payload['reply_to']);
+        $this->assertArrayNotHasKey('Reply-To', $payload['headers'] ?? []);
     }
 
     /**

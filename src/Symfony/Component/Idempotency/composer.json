@@ -15,6 +15,9 @@
         "psr/clock": "^1.0",
         "symfony/clock": "^7.4|^8.0"
     },
+    "require-dev": {
+        "ext-pdo_sqlite": "*"
+    },
     "autoload": {
         "psr-4": { "Symfony\\Component\\Idempotency\\": "" },
         "exclude-from-classmap": [

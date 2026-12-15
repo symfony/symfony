@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Add `#[AutowireHttpClient]` to configure an HTTP client for a service argument
+
 8.2
 ---
 

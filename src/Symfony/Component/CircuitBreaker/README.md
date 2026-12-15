@@ -35,3 +35,18 @@ The in-memory store only coordinates callers sharing that instance, such as
 jobs in a long-running worker. It cannot coordinate separate workers or
 PHP-FPM requests. All thrown exceptions count by default. Supply a
 FailureClassifierInterface to exclude application errors.
+
+HTTP requests
+-------------
+
+    use Symfony\Component\CircuitBreaker\Bridge\HttpClient\CircuitBreakerHttpClient;
+    use Symfony\Component\HttpClient\RetryableHttpClient;
+
+    $client = new CircuitBreakerHttpClient(new RetryableHttpClient($scopedClient), $shipping);
+    $response = $client->request('GET', '/quote');
+    $content = $response->getContent(false);
+
+Use a dedicated client for the protected operation. The prototype counts
+terminal transport errors and completed 5xx responses as failures. It
+ignores cancellation and 4xx responses. Read through the last chunk to
+record a status outcome. An idle timeout during streaming allows resumption.

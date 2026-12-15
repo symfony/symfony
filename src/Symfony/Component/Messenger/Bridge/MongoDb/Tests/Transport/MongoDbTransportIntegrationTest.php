@@ -22,18 +22,22 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Messenger\Bridge\MongoDb\Stamp\MongoDbReceivedStamp;
 use Symfony\Component\Messenger\Bridge\MongoDb\Stamp\MongoDbSessionStamp;
 use Symfony\Component\Messenger\Bridge\MongoDb\Tests\Fixtures\DummyMessage;
 use Symfony\Component\Messenger\Bridge\MongoDb\Transport\Connection;
 use Symfony\Component\Messenger\Bridge\MongoDb\Transport\MongoDbTransport;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\EventListener\StopWorkerOnMessageLimitListener;
 use Symfony\Component\Messenger\Exception\BatchSendFailedException;
 use Symfony\Component\Messenger\Exception\TransportException;
+use Symfony\Component\Messenger\MessageBus;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Stamp\RedeliveryStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
+use Symfony\Component\Messenger\Worker;
 
 #[RequiresPhpExtension('mongodb')]
 #[Group('integration')]
@@ -193,6 +197,90 @@ class MongoDbTransportIntegrationTest extends TestCase
         $this->expectExceptionMessage('MongoDB redeliver_timeout (5s) cannot be smaller than the keepalive interval (10s).');
 
         $consumer->keepalive($envelopes[0], 10);
+    }
+
+    public function testReleaseMakesTheMessagesAvailableAgain()
+    {
+        $clock = new MockClock();
+        $consumer = new MongoDbTransport($this->createConnection($clock), new PhpSerializer());
+        $this->sendMessages($consumer, $clock, 'first', 'second', 'third');
+        $envelopes = iterator_to_array($consumer->get(3));
+        $this->assertCount(3, $envelopes);
+
+        $consumer->release($envelopes[1]);
+        $consumer->release($envelopes[2]);
+
+        $otherConsumer = new MongoDbTransport($this->createConnection($clock), new PhpSerializer());
+        $this->assertSame(['second', 'third'], $this->getMessages($otherConsumer->get(3)));
+    }
+
+    public function testReleaseMakesAMessageReceivedFromAnotherQueueAvailableAgain()
+    {
+        $bar = Connection::fromDsn('mongodb://localhost/'.self::DATABASE, ['queue_name' => 'bar'], $this->client);
+        $bar->deleteAll();
+        $barTransport = new MongoDbTransport($bar, new PhpSerializer());
+
+        try {
+            $barTransport->send(new Envelope(new DummyMessage('from-bar')));
+
+            // the transport under test is bound to the "default" queue
+            $envelopes = iterator_to_array($this->transport->getFromQueues(['bar']));
+            $this->assertCount(1, $envelopes);
+
+            $this->transport->release($envelopes[0]);
+
+            $this->assertSame(['from-bar'], $this->getMessages($barTransport->get()));
+        } finally {
+            $bar->deleteAll();
+        }
+    }
+
+    public function testReleaseDoesNotAffectAMessageClaimedByAnotherConsumer()
+    {
+        $clock = new MockClock();
+        $consumer = new MongoDbTransport($this->createConnection($clock), new PhpSerializer());
+
+        $consumer->send(new Envelope(new DummyMessage('Hi')));
+        $envelopes = iterator_to_array($consumer->get());
+        $this->assertCount(1, $envelopes);
+
+        $clock->sleep(6);
+        $this->assertNotNull($this->createConnection($clock)->get());
+
+        $consumer->release($envelopes[0]);
+
+        $this->assertNull($this->createConnection($clock)->get());
+    }
+
+    public function testAKeepaliveNeitherPreventsNorUndoesARelease()
+    {
+        $clock = new MockClock();
+        $consumer = new MongoDbTransport($this->createConnection($clock), new PhpSerializer());
+
+        $consumer->send(new Envelope(new DummyMessage('Hi')));
+        $envelopes = iterator_to_array($consumer->get());
+        $this->assertCount(1, $envelopes);
+
+        $clock->sleep(4);
+        $consumer->keepalive($envelopes[0]);
+        $consumer->release($envelopes[0]);
+        $consumer->keepalive($envelopes[0]);
+
+        $this->assertNotNull($this->createConnection($clock)->get());
+    }
+
+    public function testAWorkerThatStopsInTheMiddleOfABatchLeavesTheRestAvailable()
+    {
+        $clock = new MockClock();
+        $consumer = new MongoDbTransport($this->createConnection($clock), new PhpSerializer());
+        $this->sendMessages($consumer, $clock, 'first', 'second', 'third');
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
+
+        (new Worker(['mongodb' => $consumer], new MessageBus(), $dispatcher))->run(['sleep' => 0, 'fetch_size' => 3]);
+
+        $otherConsumer = new MongoDbTransport($this->createConnection($clock), new PhpSerializer());
+        $this->assertSame(['second', 'third'], $this->getMessages($otherConsumer->get(3)));
     }
 
     public function testAllAndFind()
@@ -378,6 +466,27 @@ class MongoDbTransportIntegrationTest extends TestCase
         }
 
         $this->assertContainsEquals(['availableAt' => 1, 'queueName' => 1, 'deliveredAt' => 1], $indexKeys);
+    }
+
+    /**
+     * Sends the messages with distinct availableAt values, as MongoDB does not guarantee an order between equal sort keys.
+     */
+    private function sendMessages(MongoDbTransport $transport, MockClock $clock, string ...$messages): void
+    {
+        foreach ($messages as $message) {
+            $transport->send(new Envelope(new DummyMessage($message)));
+            $clock->sleep(1);
+        }
+    }
+
+    /**
+     * @param iterable<Envelope> $envelopes
+     *
+     * @return list<string>
+     */
+    private function getMessages(iterable $envelopes): array
+    {
+        return array_map(static fn (Envelope $envelope) => $envelope->getMessage()->getMessage(), iterator_to_array($envelopes, false));
     }
 
     private function createConnection(MockClock $clock): Connection

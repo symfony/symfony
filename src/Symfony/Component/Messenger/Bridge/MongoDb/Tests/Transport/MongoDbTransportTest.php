@@ -24,6 +24,7 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueReceiverInterface;
+use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Sender\BatchSenderInterface;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 
@@ -77,6 +78,18 @@ class MongoDbTransportTest extends TestCase
         $this->assertInstanceOf(KeepaliveReceiverInterface::class, $transport);
 
         $transport->keepalive(new Envelope(new DummyMessage('Hi'), [new MongoDbReceivedStamp('some_id')]), 30);
+    }
+
+    public function testRelease()
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())->method('release')->with('some_id');
+
+        $transport = new MongoDbTransport($connection, $this->createStub(SerializerInterface::class));
+
+        $this->assertInstanceOf(ReleasableReceiverInterface::class, $transport);
+
+        $transport->release(new Envelope(new DummyMessage('Hi'), [new MongoDbReceivedStamp('some_id')]));
     }
 
     private function createDocument(): BSONDocument

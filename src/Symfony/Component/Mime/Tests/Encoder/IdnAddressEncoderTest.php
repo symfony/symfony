@@ -18,9 +18,15 @@ use Symfony\Component\Mime\Exception\AddressEncoderException;
 
 class IdnAddressEncoderTest extends TestCase
 {
-    public function testEncodeString()
+    #[TestWith(['test@fußball.test', 'test@xn--fuball-cta.test'])]
+    #[TestWith(['test@EXAMPLE.org', 'test@EXAMPLE.org'])]
+    #[TestWith(['élise@EXAMPLE.org', 'élise@EXAMPLE.org'])]
+    #[TestWith(['"sales@équipe"@EXAMPLE.org', '"sales@équipe"@EXAMPLE.org'])]
+    #[TestWith(['"sales@équipe"@fußball.test', '"sales@équipe"@xn--fuball-cta.test'])]
+    #[TestWith(['élise', 'élise'])]
+    public function testEncodeString(string $address, string $expected)
     {
-        $this->assertSame('test@xn--fuball-cta.test', (new IdnAddressEncoder())->encodeString('test@fußball.test'));
+        $this->assertSame($expected, (new IdnAddressEncoder())->encodeString($address));
     }
 
     #[TestWith(['local@-ä.com'])]

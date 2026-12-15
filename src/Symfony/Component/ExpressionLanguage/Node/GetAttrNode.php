@@ -219,7 +219,12 @@ class GetAttrNode extends Node
                     throw new RuntimeException(\sprintf('Unable to call method "%s" of object "%s".', $this->nodes['attribute']->attributes['value'], get_debug_type($value)));
                 }
 
-                return $toCall(...array_values($this->nodes['arguments']->evaluate($functions, $values)));
+                $arguments = $this->nodes['arguments'];
+                if (!$arguments->nodes && ArgumentsNode::class === $arguments::class) {
+                    return $toCall();
+                }
+
+                return $toCall(...array_values($arguments->evaluate($functions, $values)));
 
             case self::ARRAY_CALL:
                 if (null === $value && ($nullSafe || $isShortCircuited)) {

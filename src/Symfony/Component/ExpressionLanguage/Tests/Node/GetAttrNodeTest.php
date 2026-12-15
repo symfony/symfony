@@ -39,6 +39,32 @@ class GetAttrNodeTest extends AbstractNodeTestCase
         ];
     }
 
+    public function testEvaluateMethodWithoutArguments()
+    {
+        $object = new class {
+            public function __call(string $name, array $arguments): array
+            {
+                return [$name, $arguments];
+            }
+        };
+        $node = new GetAttrNode(new NameNode('order'), new ConstantNode('isPaid'), new ArgumentsNode(), GetAttrNode::METHOD_CALL);
+
+        $this->assertSame(['isPaid', []], $node->evaluate([], ['order' => $object]));
+    }
+
+    public function testEvaluateCustomArgumentsWithoutChildNodes()
+    {
+        $arguments = new class extends ArgumentsNode {
+            public function evaluate(array $functions, array $values): array
+            {
+                return ['key' => $values['index']];
+            }
+        };
+        $node = new GetAttrNode(new NameNode('items'), new ConstantNode('offsetGet'), $arguments, GetAttrNode::METHOD_CALL);
+
+        $this->assertSame('second', $node->evaluate([], ['items' => new \ArrayObject(['first', 'second']), 'index' => 1]));
+    }
+
     public function testEvaluateNullSafeArrayOnNonArrayThrows()
     {
         $node = new GetAttrNode(new NameNode('foo'), new ConstantNode(0), new ArgumentsNode(), GetAttrNode::ARRAY_CALL, true);

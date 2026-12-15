@@ -32,7 +32,7 @@
         "amphp/mysql": "^3.1",
         "amphp/postgres": "^2.2",
         "fabpot/amphp-sqlite3": "^1.0",
-        "symfony/event-dispatcher": "^7.4|^8.0"
+        "symfony/event-dispatcher": "^8.2"
     },
     "conflict": {
         "amphp/byte-stream": "<2.0",

@@ -51,11 +51,7 @@ final class Connection
     private ?SqlConnection $connection = null;
     private ?Future $closing = null;
     /**
-     * The "delivered_at" this connection wrote for the messages it delivered and that were not acknowledged, rejected nor released since, by ID.
-     *
-     * A message whose "delivered_at" changed since was delivered again, e.g. to another consumer after the redeliver timeout.
-     *
-     * @var array<int|string, mixed>
+     * @var array<int|string, int|numeric-string> Delivery timestamps in milliseconds, indexed by message ID
      */
     private array $deliveredAt = [];
 
@@ -159,12 +155,12 @@ final class Connection
             );
 
             $rows = iterator_to_array($result, false);
+            $deliveredAt = $rows[0]['now'] ?? null;
             if ($rows) {
                 $placeholders = implode(', ', array_fill(0, \count($rows), '?'));
-                // the time is read with the rows, so that the connection knows the "delivered_at" of its claim
                 $transaction->execute(
                     \sprintf('UPDATE %s SET delivered_at = ? WHERE id IN (%s)', $this->tableName, $placeholders),
-                    [$rows[0]['now'], ...array_column($rows, 'id')],
+                    [$deliveredAt, ...array_column($rows, 'id')],
                 );
             }
             $transaction->commit();
@@ -181,9 +177,8 @@ final class Connection
             throw $this->createTransportException('Could not receive messages from AMPHP SQL.', $e);
         }
 
-        // remembered once all rows are normalized: the claims of messages that are not returned can never be released
-        foreach ($messages as $i => $message) {
-            $this->deliveredAt[$message['id']] = $rows[$i]['now'];
+        foreach ($messages as $message) {
+            $this->deliveredAt[$message['id']] = $deliveredAt;
         }
 
         return $messages;
@@ -228,7 +223,7 @@ final class Connection
             throw $this->createTransportException('Could not keep the AMPHP SQL message alive.', $e);
         }
 
-        if (0 < $updated && isset($this->deliveredAt[$id])) {
+        if (0 < $updated && $deliveredAt === ($this->deliveredAt[$id] ?? null)) {
             $this->deliveredAt[$id] = $now;
         }
     }

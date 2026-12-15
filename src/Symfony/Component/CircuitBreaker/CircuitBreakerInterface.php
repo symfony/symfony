@@ -13,6 +13,9 @@ namespace Symfony\Component\CircuitBreaker;
 
 use Symfony\Component\CircuitBreaker\Exception\CircuitOpenException;
 
+/**
+ * @experimental
+ */
 interface CircuitBreakerInterface
 {
     /**

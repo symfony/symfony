@@ -11,6 +11,9 @@
 
 namespace Symfony\Component\CircuitBreaker\Exception;
 
+/**
+ * @experimental
+ */
 final class CircuitOpenException extends \RuntimeException
 {
 }

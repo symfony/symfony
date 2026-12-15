@@ -5,6 +5,11 @@ CircuitBreaker temporarily rejects calls to a failing dependency. Use one
 breaker per logical dependency and keep it alive across calls. The caller
 decides what to do when a call is rejected.
 
+**This Component is experimental**.
+[Experimental features](https://symfony.com/doc/current/contributing/code/experimental.html)
+are not covered by Symfony's
+[Backward Compatibility Promise](https://symfony.com/doc/current/contributing/code/bc.html).
+
 Use `execute()` for synchronous calls. For deferred work, call `acquire()`
 before starting the operation and `complete()` when its outcome is known.
 A success resets the consecutive failure count. An ignored outcome leaves

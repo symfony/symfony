@@ -17,6 +17,8 @@ use Symfony\Component\CircuitBreaker\Permit;
 
 /**
  * Owns the state of one dependency. Each operation must be atomic.
+ *
+ * @experimental
  */
 interface StateStoreInterface
 {

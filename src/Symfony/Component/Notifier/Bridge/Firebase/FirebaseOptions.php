@@ -30,7 +30,7 @@ class FirebaseOptions implements MessageOptionsInterface
         array $data = [],
         protected TargetType $targetType = TargetType::Topic,
     ) {
-        $this->options['data'] = $data;
+        $this->options['data'] = $data ?: $this->options['data'] ?? [];
     }
 
     public function toArray(): array

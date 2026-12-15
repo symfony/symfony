@@ -68,8 +68,8 @@ class Connection
         return message
         LUA;
 
-    // claims a pending message again with the given options, only if the consumer still holds it: another consumer may have claimed it after the redeliver timeout
-    // before 7.0, Redis with "lua-replicate-commands no" refuses a write after XPENDING unless the script replicates its effects
+    // claims a pending message only if the consumer still owns it
+    // replicate_commands() allows the write after XPENDING on Redis < 7.0 with "lua-replicate-commands no"
     private const CLAIM_HELD_MESSAGE_SCRIPT = <<<'LUA'
         redis.replicate_commands()
         if redis.call('XPENDING', KEYS[1], ARGV[1], ARGV[3], ARGV[3], 1, ARGV[2])[1] then
@@ -710,11 +710,7 @@ class Connection
     }
 
     /**
-     * Makes a message that get() returned eligible for claiming again, unless another consumer claimed it since.
-     *
-     * The message stays in the pending list of the consumer and looks idle since the Unix epoch: this connection reads it again,
-     * and the other consumers can claim it when they look for abandoned messages, subject to the existing scan order
-     * (the oldest pending message of the group first), claim_interval and redeliver_timeout.
+     * Makes a pending message eligible for claiming again if this consumer still owns it.
      */
     public function release(string $id): void
     {
@@ -1080,7 +1076,7 @@ class Connection
             throw new TransportException($e->getMessage(), 0, $e);
         }
 
-        // an empty array means that another consumer holds the message: there is nothing to claim
+        // an empty array means that there is nothing left to claim
         if (false === $claimed) {
             if ($error = $redis->getLastError() ?: null) {
                 $redis->clearLastError();

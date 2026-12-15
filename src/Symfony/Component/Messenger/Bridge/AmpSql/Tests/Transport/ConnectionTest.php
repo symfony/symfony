@@ -219,7 +219,7 @@ final class ConnectionTest extends TestCase
     public function testGetClaimsTheMessagesInTheOrderOfTheIndex(BackendInterface $backend, string $version, string $lock)
     {
         self::assertSame([
-            [\sprintf('SELECT id, body, headers FROM messages WHERE queue_name = ? AND available_at <= %1$s AND (delivered_at IS NULL OR delivered_at < %1$s - ?) ORDER BY available_at ASC, delivered_at ASC, id ASC LIMIT ?%2$s', $backend->getNowExpression(), $lock), ['queue', 60000, 10]],
+            [\sprintf('SELECT id, body, headers, %1$s AS now FROM messages WHERE queue_name = ? AND available_at <= %1$s AND (delivered_at IS NULL OR delivered_at < %1$s - ?) ORDER BY available_at ASC, delivered_at ASC, id ASC LIMIT ?%2$s', $backend->getNowExpression(), $lock), ['queue', 60000, 10]],
         ], $this->getClaimStatements($backend, $version));
     }
 
@@ -284,36 +284,7 @@ final class ConnectionTest extends TestCase
         $connection->method('execute')->willReturnCallback(static function (string $sql, array $params) use (&$results, &$statements): SqlResult {
             $statements[] = [$sql, $params];
 
-            return new class(array_shift($results)) implements \IteratorAggregate, SqlResult {
-                public function __construct(private array $rows)
-                {
-                }
-
-                public function getIterator(): \Iterator
-                {
-                    return new \ArrayIterator($this->rows);
-                }
-
-                public function fetchRow(): ?array
-                {
-                    return array_shift($this->rows);
-                }
-
-                public function getNextResult(): ?SqlResult
-                {
-                    return null;
-                }
-
-                public function getRowCount(): ?int
-                {
-                    return null;
-                }
-
-                public function getColumnCount(): ?int
-                {
-                    return null;
-                }
-            };
+            return self::createResult(array_shift($results));
         });
         $version = $this->createStub(SqlResult::class);
         $version->method('fetchRow')->willReturn(['version' => $serverVersion]);
@@ -391,6 +362,164 @@ final class ConnectionTest extends TestCase
 
         self::assertSame(1, $count->await());
         self::assertSame(['connect', 'closed', 'connect'], $events);
+    }
+
+    public function testReleaseClearsOnlyTheClaimsThisConnectionMade()
+    {
+        $connection = $this->createClaimingConnection([[self::row(7, 1234)]], $statements);
+
+        self::assertSame([['id' => 7, 'body' => 'body', 'headers' => []]], $connection->get());
+        $connection->release(8);
+        $connection->release(7);
+        $connection->release(7);
+
+        self::assertSame(['UPDATE messages SET delivered_at = ? WHERE id IN (?)', [1234, 7]], $statements[1]);
+        self::assertSame([
+            ['UPDATE messages SET delivered_at = NULL WHERE id = ? AND queue_name = ? AND delivered_at = ?', [7, 'queue', 1234]],
+        ], \array_slice($statements, 2));
+    }
+
+    public function testReleaseDoesNothingForAcknowledgedAndRejectedMessages()
+    {
+        $connection = $this->createClaimingConnection([[self::row(7, 1234), self::row(8, 1234)]], $statements);
+        $connection->get(2);
+        $connection->ack(7);
+        $connection->reject(8);
+        $count = \count($statements);
+
+        $connection->release(7);
+        $connection->release(8);
+
+        self::assertCount($count, $statements);
+    }
+
+    public function testReleaseErrorIsWrapped()
+    {
+        $connection = $this->createClaimingConnection([[self::row(7, 1234)]], $statements, [static fn () => throw new SqlQueryError('Table "messages" does not exist.', 'UPDATE messages')]);
+        $connection->get();
+
+        try {
+            $connection->release(7);
+            self::fail('Expected the release to fail.');
+        } catch (TransportException $e) {
+            self::assertSame('Could not release the AMPHP SQL message.', $e->getMessage());
+            self::assertInstanceOf(SqlQueryError::class, $e->getPrevious());
+        }
+    }
+
+    public function testKeepaliveRenewsOnlyTheClaimThisConnectionMade()
+    {
+        // the second keepalive finds the claim changed: it updates no row
+        $connection = $this->createClaimingConnection([[self::row(7, 1234)]], $statements, [[['now' => 2000]], 1, [['now' => 3000]], 0]);
+        $connection->get();
+
+        $connection->keepalive(7);
+        $connection->keepalive(7);
+        $connection->release(7);
+
+        self::assertSame([[2000, 7, 'queue', 1234], [3000, 7, 'queue', 2000], [7, 'queue', 2000]], array_values(array_filter(array_column(\array_slice($statements, 2), 1))));
+    }
+
+    public function testKeepaliveKeepsAClaimMadeWhileItRuns()
+    {
+        $connection = $this->createClaimingConnection([[self::row(7, 1234)], [self::row(7, 5000)]], $statements, [[['now' => 2000]], static function () use (&$connection): SqlResult {
+            $connection->get();
+
+            return self::createResult([], 1);
+        }]);
+        $connection->get();
+
+        $connection->keepalive(7);
+        $connection->release(7);
+
+        self::assertSame([7, 'queue', 5000], end($statements)[1]);
+    }
+
+    public function testGetRemembersNoClaimWhenARowCannotBeRead()
+    {
+        $connection = $this->createClaimingConnection([[self::row(7, 1234), ['id' => 8, 'body' => 'not base64!', 'headers' => '[]', 'now' => 1234]]], $statements);
+
+        try {
+            $connection->get(2);
+            self::fail('Expected the get to fail.');
+        } catch (TransportException $e) {
+            self::assertSame('Could not receive messages from AMPHP SQL.', $e->getMessage());
+        }
+        $count = \count($statements);
+        $connection->release(7);
+
+        self::assertCount($count, $statements);
+    }
+
+    /**
+     * @param list<list<array<string, mixed>>> $claims  The rows each get() claims
+     * @param list<array|int|\Closure>         $results The rows, the number of changed rows or a callback, for each statement outside of get()
+     */
+    private function createClaimingConnection(array $claims, ?array &$statements, array $results = []): Connection
+    {
+        $statements = [];
+        $transaction = $this->createStub(SqlTransaction::class);
+        $transaction->method('execute')->willReturnCallback(static function (string $sql, array $params) use (&$claims, &$statements): SqlResult {
+            $statements[] = [$sql, $params];
+
+            return self::createResult(str_starts_with($sql, 'SELECT') ? array_shift($claims) : []);
+        });
+        $connection = $this->createStub(SqlConnection::class);
+        $connection->method('query')->willReturn(self::createResult([['version' => '8.4.0']]));
+        $connection->method('beginTransaction')->willReturn($transaction);
+        $connection->method('execute')->willReturnCallback(static function (string $sql, array $params = []) use (&$results, &$statements): SqlResult {
+            $statements[] = [$sql, $params];
+            $result = array_shift($results) ?? [];
+
+            return match (true) {
+                $result instanceof \Closure => $result(),
+                \is_int($result) => self::createResult([], $result),
+                default => self::createResult($result),
+            };
+        });
+
+        return new Connection(static fn () => $connection, new MysqlBackend(), ['auto_setup' => false, 'table_name' => 'messages', 'queue_name' => 'queue']);
+    }
+
+    private static function row(int $id, int $now): array
+    {
+        return ['id' => $id, 'body' => base64_encode('body'), 'headers' => '[]', 'now' => $now];
+    }
+
+    private static function createResult(array $rows, ?int $rowCount = null): SqlResult
+    {
+        return new class($rows, $rowCount) implements \IteratorAggregate, SqlResult {
+            public function __construct(
+                private array $rows,
+                private ?int $rowCount,
+            ) {
+            }
+
+            public function getIterator(): \Iterator
+            {
+                return new \ArrayIterator($this->rows);
+            }
+
+            public function fetchRow(): ?array
+            {
+                return array_shift($this->rows);
+            }
+
+            public function getNextResult(): ?SqlResult
+            {
+                return null;
+            }
+
+            public function getRowCount(): ?int
+            {
+                return $this->rowCount;
+            }
+
+            public function getColumnCount(): ?int
+            {
+                return null;
+            }
+        };
     }
 
     private function getClaimStatements(BackendInterface $backend, string $version): array

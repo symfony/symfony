@@ -25,13 +25,14 @@
     "require": {
         "php": ">=8.4.1",
         "amphp/sql": "^2.1",
-        "symfony/messenger": "^8.2"
+        "symfony/messenger": "^8.3"
     },
     "require-dev": {
         "amphp/byte-stream": "^2.0",
         "amphp/mysql": "^3.1",
         "amphp/postgres": "^2.2",
-        "fabpot/amphp-sqlite3": "^1.0"
+        "fabpot/amphp-sqlite3": "^1.0",
+        "symfony/event-dispatcher": "^8.2"
     },
     "conflict": {
         "amphp/byte-stream": "<2.0",

@@ -10,6 +10,7 @@
         "security-bundle": "src/Symfony/Bundle/SecurityBundle",
         "twig-bundle": "src/Symfony/Bundle/TwigBundle",
         "web-profiler-bundle": "src/Symfony/Bundle/WebProfilerBundle",
+        "access-token": "src/Symfony/Component/AccessToken",
         "asset": "src/Symfony/Component/Asset",
         "asset-mapper": "src/Symfony/Component/AssetMapper",
         "browser-kit": "src/Symfony/Component/BrowserKit",

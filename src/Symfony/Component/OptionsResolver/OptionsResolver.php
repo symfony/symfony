@@ -874,6 +874,23 @@ class OptionsResolver implements Options
             throw new UndefinedOptionsException(\sprintf((\count($diff) > 1 ? 'The options "%s" do not exist.' : 'The option "%s" does not exist.').' Defined options are: "%s".', $this->formatOptions(array_keys($diff)), implode('", "', array_keys($clone->defined))));
         }
 
+        // When every defined option is already resolved, overrides need no validation or normalization.
+        if (\count($clone->defined) === \count($clone->resolved) && !$clone->deprecated && !$clone->ignoreUndefined && self::class === static::class) {
+            if (!$options) {
+                return $clone->resolved;
+            }
+
+            // Keep untouched defaults first, then append overrides in the order the defaults were defined.
+            $result = array_diff_key($clone->resolved, $options);
+            foreach ($clone->defaults as $option => $_) {
+                if (\array_key_exists($option, $options)) {
+                    $result[$option] = $options[$option];
+                }
+            }
+
+            return $result;
+        }
+
         // Override options set by the user
         foreach ($options as $option => $value) {
             if ($this->ignoreUndefined && !isset($clone->defined[$option])) {

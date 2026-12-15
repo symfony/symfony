@@ -54,6 +54,35 @@ class OptionsResolverTest extends TestCase
         ];
     }
 
+    public function testResolveOverridesInDefaultOrder()
+    {
+        $defaults = ['label' => 'Title', 'width' => 80, 'visible' => true];
+        $this->resolver->setDefaults($defaults);
+
+        $this->assertSame(['width' => 80, 'label' => null, 'visible' => false], $this->resolver->resolve(['visible' => false, 'label' => null]));
+        $this->assertSame($defaults, $this->resolver->resolve());
+    }
+
+    public function testResolveCallsOverriddenOffsetGetForSuppliedOption()
+    {
+        $resolver = new class extends OptionsResolver {
+            public \ArrayObject $accessed;
+
+            public function offsetGet(mixed $option, bool $triggerDeprecation = true): mixed
+            {
+                $this->accessed[] = $option;
+
+                return parent::offsetGet($option, $triggerDeprecation);
+            }
+        };
+        $resolver->accessed = new \ArrayObject();
+        $resolver->setDefault('label', 'Title');
+
+        $resolver->resolve(['label' => 'Name']);
+
+        $this->assertSame(['label'], $resolver->accessed->getArrayCopy());
+    }
+
     public function testResolveFailsIfNonExistingOption()
     {
         $this->expectException(UndefinedOptionsException::class);

@@ -203,6 +203,16 @@ class HeaderUtils
      */
     public static function parseQuery(string $query, bool $ignoreBrackets = false, string $separator = '&'): array
     {
+        // Plain keys survive parse_str() without the hex encoding used to preserve dots and spaces.
+        if (!$ignoreBrackets && '&' === $separator
+            && preg_match('/\A(?:[a-zA-Z0-9_-]++(?:=[^&\x00]*+)?+(?:&|\z))++\z/', $query)
+            && '&' === \ini_get('arg_separator.input')
+        ) {
+            @parse_str($query, $q);
+
+            return $q;
+        }
+
         $q = [];
 
         foreach (explode($separator, $query) as $v) {
@@ -231,7 +241,9 @@ class HeaderUtils
             }
 
             // Preserve literal ampersands when a different separator is used.
-            $v = str_replace('&', '%26', $v);
+            if ('&' !== $separator) {
+                $v = str_replace('&', '%26', $v);
+            }
 
             if (false === $i = strpos($k, '[')) {
                 $q[] = bin2hex($k).$v;

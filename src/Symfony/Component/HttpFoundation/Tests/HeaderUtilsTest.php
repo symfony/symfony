@@ -145,6 +145,20 @@ class HeaderUtilsTest extends TestCase
         ];
     }
 
+    public function testParseQueryWithPlainKeys()
+    {
+        $query = 'page=1&sort-by=price+asc&page=2&next_url=a%26b%3Dc&flag&0=zero';
+
+        $this->assertSame(['page' => '2', 'sort-by' => 'price asc', 'next_url' => 'a&b=c', 'flag' => '', 0 => 'zero'], HeaderUtils::parseQuery($query));
+        $this->assertSame(['page' => ['1', '2']], HeaderUtils::parseQuery('page=1&page=2', true));
+    }
+
+    public function testParseQueryWithSpecialCharactersAfterPlainKeys()
+    {
+        $this->assertSame(['a' => '1', 'b.c' => '2', 'd e' => '3'], HeaderUtils::parseQuery('a=1&b%2Ec=2&d+e=3'));
+        $this->assertSame(['a' => '1', 'b' => '2'], HeaderUtils::parseQuery("a=1\0ignored&b=2"));
+    }
+
     #[DataProvider('provideParseQuery')]
     public function testParseQuery(string $query, ?string $expected = null)
     {
@@ -166,6 +180,11 @@ class HeaderUtilsTest extends TestCase
             ['a%5Bb%5D=c'],
             ['f[%2525][%26][%3D][p.c]=d', 'f%5B%2525%5D%5B%26%5D%5B%3D%5D%5Bp.c%5D=d'],
         ];
+    }
+
+    public function testParseQueryPreservesEncodedAmpersandsWithDefaultSeparator()
+    {
+        $this->assertSame(['a.b' => 'one&two', 'c' => 'three'], HeaderUtils::parseQuery('a.b=one%26two&c=three'));
     }
 
     public function testParseCookie()

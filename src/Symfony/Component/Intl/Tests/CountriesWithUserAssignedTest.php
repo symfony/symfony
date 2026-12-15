@@ -885,6 +885,36 @@ class CountriesWithUserAssignedTest extends ResourceBundleTestCase
         Countries::getName('PAL'); // PSE is commonly confused with PAL
     }
 
+    public function testCodeLookupsAfterDisablingUserAssignedRegions()
+    {
+        $this->assertSame('XKK', Countries::getAlpha3Code('XK'));
+        $this->assertSame('983', Countries::getNumericCode('XK'));
+
+        Countries::withUserAssigned(false);
+        try {
+            $this->assertFalse(Countries::exists('XK'));
+            $this->assertFalse(Countries::alpha3CodeExists('XKK'));
+            $this->assertFalse(Countries::numericCodeExists('983'));
+            $this->assertSame('AL', Countries::getAlpha2FromNumeric('008'));
+        } finally {
+            Countries::withUserAssigned(true);
+        }
+    }
+
+    public function testUserAssignedNamesRespectLocaleFallbackAndCurrentSetting()
+    {
+        $this->assertSame(Countries::getName('XK', 'fr'), Countries::getName('XK', 'fr_CA'));
+        $this->assertSame(Countries::getNames('ru')['XK'], Countries::getName('XK', 'ru'));
+
+        Countries::withUserAssigned(false);
+        try {
+            $this->expectException(MissingResourceException::class);
+            Countries::getName('XK', 'fr_CA');
+        } finally {
+            Countries::withUserAssigned(true);
+        }
+    }
+
     public function testExists()
     {
         $this->assertTrue(Countries::exists('NL'));

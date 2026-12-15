@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Routing\Tests\Command;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -46,6 +47,26 @@ class RouterMatchCommandTest extends TestCase
         $this->assertStringContainsString('None of the routes match the path "/test"', $tester->getDisplay());
     }
 
+    #[TestWith(['page=products'])]
+    #[TestWith(['?page=products'])]
+    public function testWithQuery(string $query)
+    {
+        $tester = $this->createCommandTester();
+        $ret = $tester->execute(['path_info' => '/products', '--query' => $query], ['decorated' => false]);
+
+        $this->assertSame(0, $ret);
+        $this->assertStringContainsString('Route "products" matches', $tester->getDisplay());
+    }
+
+    public function testWithoutQuery()
+    {
+        $tester = $this->createCommandTester();
+        $ret = $tester->execute(['path_info' => '/products'], ['decorated' => false]);
+
+        $this->assertSame(1, $ret);
+        $this->assertStringContainsString('None of the routes match the path "/products"', $tester->getDisplay());
+    }
+
     private function createCommandTester(): CommandTester
     {
         $application = new Application();
@@ -59,6 +80,7 @@ class RouterMatchCommandTest extends TestCase
     {
         $routeCollection = new RouteCollection();
         $routeCollection->add('foo', new Route('foo'));
+        $routeCollection->add('products', (new Route('/products'))->setCondition('context.getQueryString() === "page=products"'));
         $requestContext = new RequestContext();
         $router = $this->createStub(RouterInterface::class);
         $router

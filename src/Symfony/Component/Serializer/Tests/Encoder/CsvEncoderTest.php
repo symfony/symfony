@@ -859,6 +859,22 @@ class CsvEncoderTest extends TestCase
         ));
     }
 
+    public function testDecodeWithoutHeaderKeepsColumnsMissingFromTheFirstRow()
+    {
+        $csv = "a\nb,c\nd\ne,f,g\n";
+        $context = [CsvEncoder::NO_HEADERS_KEY => true];
+
+        $this->assertSame([['a'], ['b', 'c'], ['d'], ['e', 'f', 'g']], $this->encoder->decode($csv, 'csv', $context));
+
+        $context[CsvEncoder::HEADERS_KEY] = ['id', 'user.name'];
+        $this->assertSame([
+            ['id' => 'a'],
+            ['id' => 'b', 'user' => ['name' => 'c']],
+            ['id' => 'd'],
+            ['id' => 'e', 'user' => ['name' => 'f'], 2 => 'g'],
+        ], $this->encoder->decode($csv, 'csv', $context));
+    }
+
     public function testDecodeWithoutHeaderUsesProvidedHeadersAsKeys()
     {
         $csv = <<<'CSV'

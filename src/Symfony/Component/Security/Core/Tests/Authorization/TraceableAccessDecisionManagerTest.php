@@ -274,6 +274,42 @@ class TraceableAccessDecisionManagerTest extends TestCase
         ], $sut->getDecisionLog());
     }
 
+    public function testDecisionsAskedForByVotersAreLoggedUnderTheirDecision()
+    {
+        $voter = $this->createStub(VoterInterface::class);
+        $sut = new TraceableAccessDecisionManager(new AccessDecisionManager([$voter]));
+
+        $voter->method('vote')->willReturnCallback(static function (TokenInterface $token, $subject, array $attributes) use ($sut) {
+            switch ($attributes[0]) {
+                case 'outer':
+                    $sut->decide($token, ['middle']);
+                    $sut->decide($token, ['sibling']);
+                    break;
+                case 'middle':
+                    try {
+                        $sut->decide($token, ['boom']);
+                    } catch (\LogicException) {
+                    }
+                    $sut->decide($token, ['inner']);
+                    break;
+                case 'boom':
+                    throw new \LogicException('boom');
+            }
+
+            return VoterInterface::ACCESS_GRANTED;
+        });
+
+        $sut->decide(new NullToken(), ['outer']);
+
+        $this->assertSame([
+            ['outer', 0, true],
+            ['middle', 1, true],
+            ['boom', 2, null],
+            ['inner', 2, true],
+            ['sibling', 1, true],
+        ], array_map(static fn (array $log) => [$log['attributes'][0], $log['depth'], $log['result'] ?? null], $sut->getDecisionLog()));
+    }
+
     public function testAFinishedAccessDecisionIsNotReused()
     {
         $sut = new TraceableAccessDecisionManager(new AccessDecisionManager([new RoleVoter()]));

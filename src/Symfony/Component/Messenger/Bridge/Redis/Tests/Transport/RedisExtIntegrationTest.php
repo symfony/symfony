@@ -956,6 +956,27 @@ class RedisExtIntegrationTest extends TestCase
         $this->assertSame(['second', 'third'], $received);
     }
 
+    public function testKeepaliveAndReleaseWorkWhenRedisReplicatesScriptsVerbatim()
+    {
+        // before 7.0, Redis can replicate a script instead of its effects, and then refuses a write after a nondeterministic command like XPENDING
+        if (!$replicateCommands = $this->redis->config('GET', 'lua-replicate-commands')['lua-replicate-commands'] ?? null) {
+            $this->markTestSkipped('Redis 7.0 removed the "lua-replicate-commands" option.');
+        }
+
+        $this->redis->config('SET', 'lua-replicate-commands', 'no');
+        try {
+            $this->connection->add('{"message": "1"}', ['type' => DummyMessage::class]);
+            $id = $this->connection->get()[0]['id'];
+
+            $this->connection->keepalive($id);
+            $this->connection->release($id);
+
+            $this->assertSame($id, $this->createConsumer('other-consumer')->get()[0]['id']);
+        } finally {
+            $this->redis->config('SET', 'lua-replicate-commands', $replicateCommands);
+        }
+    }
+
     private function createConsumer(string $consumer, array $options = []): Connection
     {
         $connection = Connection::fromDsn(getenv('MESSENGER_REDIS_DSN'), ['consumer' => $consumer] + $options, $this->createRedisClient());

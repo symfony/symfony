@@ -69,7 +69,9 @@ class Connection
         LUA;
 
     // claims a pending message again with the given options, only if the consumer still holds it: another consumer may have claimed it after the redeliver timeout
+    // before 7.0, Redis with "lua-replicate-commands no" refuses a write after XPENDING unless the script replicates its effects
     private const CLAIM_HELD_MESSAGE_SCRIPT = <<<'LUA'
+        redis.replicate_commands()
         if redis.call('XPENDING', KEYS[1], ARGV[1], ARGV[3], ARGV[3], 1, ARGV[2])[1] then
             return redis.call('XCLAIM', KEYS[1], ARGV[1], ARGV[2], 0, ARGV[3], unpack(ARGV, 4))
         end

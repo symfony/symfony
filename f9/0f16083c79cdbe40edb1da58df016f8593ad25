@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-15T07:37:01Z
+
+Thanks @andreybolonin. I pushed a smaller version. Misses and forced recomputation go through `getItem()` again, so only the hit path is new code. A miss now calls `hasItem()` twice, and I couldn't measure the cost. On PHP 8.6, misses changed by +1.9% here vs +0.9% with your version, within the noise. Hits are the same, about -50% on my machine. I also added a test for a hit whose value cannot be cloned, since nothing covered it.

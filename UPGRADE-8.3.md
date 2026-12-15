@@ -123,6 +123,7 @@ Form
 ----
 
  * Add `guessMinLength()` method to `FormTypeGuesserInterface`
+ * The normalized data of `NumberType` and `MoneyType` is now a numeric string instead of a float when the `input` option is `string`, except for a `MoneyType` with a `divisor` other than 1. Listeners of the `SUBMIT` event must set a numeric string too
 
 HttpFoundation
 --------------

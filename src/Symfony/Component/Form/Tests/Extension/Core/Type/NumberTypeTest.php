@@ -11,6 +11,8 @@
 
 namespace Symfony\Component\Form\Tests\Extension\Core\Type;
 
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Form\Exception\LogicException;
 use Symfony\Component\Form\Exception\TransformationFailedException;
 use Symfony\Component\Form\Extension\Core\Type\NumberType;
@@ -168,7 +170,7 @@ class NumberTypeTest extends BaseTypeTestCase
         $form->submit('1,234');
 
         $this->assertSame('1.234', $form->getData());
-        $this->assertSame(1.234, $form->getNormData());
+        $this->assertSame('1.234', $form->getNormData());
         $this->assertSame('1,234', $form->getViewData());
     }
 
@@ -178,8 +180,51 @@ class NumberTypeTest extends BaseTypeTestCase
         $form->submit('1,234');
 
         $this->assertSame('1.23', $form->getData());
-        $this->assertSame(1.23, $form->getNormData());
+        $this->assertSame('1.23', $form->getNormData());
         $this->assertSame('1,23', $form->getViewData());
+    }
+
+    public static function provideDecimalStringsThatAFloatCannotHold(): iterable
+    {
+        yield ['99999999999999.99', 2, '99999999999999,99', '99999999999999.99'];
+        yield ['9007199254740993', 0, '9007199254740993', '9007199254740993'];
+        yield ['-9007199254740993', 2, '-9007199254740993,00', '-9007199254740993.00'];
+        yield ['12.345678901234567', 2, '12,35', '12.35'];
+        yield ['12.345678901234567', null, '12,346', '12.346'];
+    }
+
+    #[DataProvider('provideDecimalStringsThatAFloatCannotHold')]
+    public function testUnchangedSubmissionKeepsDecimalStringsThatAFloatCannotHold(string $value, ?int $scale, string $viewData, string $data)
+    {
+        if (4 === \PHP_INT_SIZE) {
+            $this->markTestSkipped('This test requires a 64bit PHP.');
+        }
+
+        $form = $this->factory->create(static::TESTED_TYPE, $value, ['input' => 'string', 'scale' => $scale]);
+
+        $this->assertSame($viewData, $form->getViewData());
+
+        $form->submit($form->getViewData());
+
+        $this->assertTrue($form->isSynchronized());
+        $this->assertSame($data, $form->getData());
+    }
+
+    #[TestWith(['fa'])]
+    #[TestWith(['ps'])]
+    public function testUnchangedSubmissionKeepsNegativeDecimalStringsWhenTheMinusSignHasBidiMarks(string $locale)
+    {
+        if (4 === \PHP_INT_SIZE) {
+            $this->markTestSkipped('This test requires a 64bit PHP.');
+        }
+
+        \Locale::setDefault($locale);
+
+        $form = $this->factory->create(static::TESTED_TYPE, '-1234567890123456.78', ['input' => 'string', 'scale' => 2]);
+        $form->submit($form->getViewData());
+
+        $this->assertTrue($form->isSynchronized());
+        $this->assertSame('-1234567890123456.78', $form->getData());
     }
 
     public function testIgnoresDefaultLocaleToRenderHtml5NumberWidgets()

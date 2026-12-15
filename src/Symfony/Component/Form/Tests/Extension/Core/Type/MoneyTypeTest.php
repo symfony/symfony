@@ -246,7 +246,7 @@ class MoneyTypeTest extends BaseTypeTestCase
         $form->submit('1.234');
 
         $this->assertSame('1.23', $form->getData());
-        $this->assertSame(1.23, $form->getNormData());
+        $this->assertSame('1.23', $form->getNormData());
         $this->assertSame('1.23', $form->getViewData());
     }
 
@@ -256,7 +256,39 @@ class MoneyTypeTest extends BaseTypeTestCase
         $form->submit('1.234');
 
         $this->assertSame('1.234', $form->getData());
-        $this->assertSame(1.234, $form->getNormData());
+        $this->assertSame('1.234', $form->getNormData());
         $this->assertSame('1.234', $form->getViewData());
+    }
+
+    public function testUnchangedSubmissionKeepsDecimalStringsThatAFloatCannotHold()
+    {
+        if (4 === \PHP_INT_SIZE) {
+            $this->markTestSkipped('This test requires a 64bit PHP.');
+        }
+
+        \Locale::setDefault('en');
+
+        $form = $this->factory->create(static::TESTED_TYPE, '99999999999999.99', ['input' => 'string']);
+
+        $this->assertSame('99999999999999.99', $form->getViewData());
+
+        $form->submit($form->getViewData());
+
+        $this->assertTrue($form->isSynchronized());
+        $this->assertSame('99999999999999.99', $form->getData());
+    }
+
+    public function testSubmitStringInputWithDivisor()
+    {
+        \Locale::setDefault('en');
+
+        $form = $this->factory->create(static::TESTED_TYPE, '1050', ['input' => 'string', 'divisor' => 100]);
+
+        $this->assertSame('10.50', $form->getViewData());
+
+        $form->submit('12.34');
+
+        $this->assertSame('1234.00', $form->getData());
+        $this->assertSame(1234.0, $form->getNormData());
     }
 }

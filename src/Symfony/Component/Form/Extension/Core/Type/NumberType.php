@@ -14,7 +14,7 @@ namespace Symfony\Component\Form\Extension\Core\Type;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Exception\LogicException;
 use Symfony\Component\Form\Extension\Core\DataTransformer\NumberToLocalizedStringTransformer;
-use Symfony\Component\Form\Extension\Core\DataTransformer\StringToFloatTransformer;
+use Symfony\Component\Form\Extension\Core\DataTransformer\NumericStringToLocalizedStringTransformer;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\FormView;
@@ -25,16 +25,25 @@ class NumberType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
-        $builder->addViewTransformer(new NumberToLocalizedStringTransformer(
+        $transformer = new NumberToLocalizedStringTransformer(
             $options['scale'],
             $options['grouping'],
             $options['rounding_mode'],
             $options['html5'] ? 'en' : null
-        ));
+        );
 
         if ('string' === $options['input']) {
-            $builder->addModelTransformer(new StringToFloatTransformer($options['scale']));
+            // keeps the digits that a float cannot hold
+            $transformer = new NumericStringToLocalizedStringTransformer(
+                $transformer,
+                $options['scale'],
+                $options['grouping'],
+                $options['rounding_mode'],
+                $options['html5'] ? 'en' : null
+            );
         }
+
+        $builder->addViewTransformer($transformer);
     }
 
     public function buildView(FormView $view, FormInterface $form, array $options): void

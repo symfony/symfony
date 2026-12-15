@@ -71,7 +71,7 @@ class Connection
     /** @var array[] */
     private array $buffer = [];
     /**
-     * Until when release() may make a received message visible again, by receipt handle.
+     * Until when release() may make a received message visible again, by receipt handle (monotonic clock, in seconds: a change of the system time does not move it).
      *
      * @var array<string, float>
      */
@@ -247,7 +247,7 @@ class Connection
     {
         if (null === $this->currentResponse) {
             // SQS starts the visibility timeout when it answers, which is after this
-            $this->currentResponseSentAt = microtime(true);
+            $this->currentResponseSentAt = hrtime(true) / 1e9;
             $this->currentResponse = $this->client->receiveMessage([
                 'QueueUrl' => $this->getQueueUrl(),
                 'VisibilityTimeout' => $this->configuration['visibility_timeout'],
@@ -282,7 +282,7 @@ class Connection
 
         // past half of the visibility timeout counted from the receive request, a release could reach SQS after another worker received the message
         $releasableUntil = null !== $this->configuration['visibility_timeout'] ? $this->currentResponseSentAt + $this->configuration['visibility_timeout'] / 2 : null;
-        $now = microtime(true);
+        $now = hrtime(true) / 1e9;
         $this->releasable = array_filter($this->releasable, static fn (float $until) => $until > $now);
 
         foreach ($this->currentResponse->getMessages() as $message) {
@@ -434,7 +434,7 @@ class Connection
 
             $queueUrl = $this->getQueueUrl();
 
-            if (microtime(true) >= $releasableUntil) {
+            if (hrtime(true) / 1e9 >= $releasableUntil) {
                 return null;
             }
 

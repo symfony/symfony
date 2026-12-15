@@ -962,11 +962,26 @@ class RedisExtIntegrationTest extends TestCase
     public function testKeepaliveAndReleaseWorkWhenRedisReplicatesScriptsVerbatim()
     {
         // before 7.0, Redis can replicate a script instead of its effects, and then refuses a write after a nondeterministic command like XPENDING
-        if (!$replicateCommands = $this->redis->config('GET', 'lua-replicate-commands')['lua-replicate-commands'] ?? null) {
+        try {
+            $config = $this->redis->config('GET', 'lua-replicate-commands');
+        } catch (\Exception) {
+            $config = false;
+        }
+        if (!\is_array($config)) {
+            $this->markTestSkipped('The Redis server does not allow CONFIG GET.');
+        }
+        if (!$replicateCommands = $config['lua-replicate-commands'] ?? null) {
             $this->markTestSkipped('Redis 7.0 removed the "lua-replicate-commands" option.');
         }
+        try {
+            $changed = $this->redis->config('SET', 'lua-replicate-commands', 'no');
+        } catch (\Exception) {
+            $changed = false;
+        }
+        if (true !== $changed) {
+            $this->markTestSkipped('The Redis server does not allow CONFIG SET.');
+        }
 
-        $this->redis->config('SET', 'lua-replicate-commands', 'no');
         try {
             $this->connection->add('{"message": "1"}', ['type' => DummyMessage::class]);
             $id = $this->connection->get()[0]['id'];
@@ -976,7 +991,7 @@ class RedisExtIntegrationTest extends TestCase
 
             $this->assertSame($id, $this->createConsumer('other')->get()[0]['id']);
         } finally {
-            $this->redis->config('SET', 'lua-replicate-commands', $replicateCommands);
+            $this->assertTrue($this->redis->config('SET', 'lua-replicate-commands', $replicateCommands), 'The "lua-replicate-commands" option is restored.');
         }
     }
 
@@ -985,13 +1000,19 @@ class RedisExtIntegrationTest extends TestCase
      */
     private function createConsumer(string $suffix, int $redeliverTimeout = 3600, int $claimInterval = 60000): Connection
     {
+        // the consumer name in the path of the DSN and the options in its query win over the options: set the properties instead, also the defaults of $this->connection
+        $this->setClaimOptions($this->connection, 3600, 60000);
         $connection = Connection::fromDsn(getenv('MESSENGER_REDIS_DSN'), [], $this->createRedisClient());
-        // the consumer name in the path of the DSN and the options in its query win over the options: set the properties instead
         (new \ReflectionProperty(Connection::class, 'consumer'))->setValue($connection, $this->getConnectionConsumer($this->connection).'-'.$suffix);
-        (new \ReflectionProperty(Connection::class, 'redeliverTimeout'))->setValue($connection, $redeliverTimeout * 1000);
-        (new \ReflectionProperty(Connection::class, 'claimInterval'))->setValue($connection, $claimInterval / 1000);
+        $this->setClaimOptions($connection, $redeliverTimeout, $claimInterval);
 
         return $connection;
+    }
+
+    private function setClaimOptions(Connection $connection, int $redeliverTimeout, int $claimInterval): void
+    {
+        (new \ReflectionProperty(Connection::class, 'redeliverTimeout'))->setValue($connection, $redeliverTimeout * 1000);
+        (new \ReflectionProperty(Connection::class, 'claimInterval'))->setValue($connection, $claimInterval / 1000);
     }
 
     private function getConnectionConsumer(Connection $connection): string

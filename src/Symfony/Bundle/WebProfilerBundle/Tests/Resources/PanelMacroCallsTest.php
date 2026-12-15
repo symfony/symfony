@@ -12,7 +12,9 @@
 namespace Symfony\Bundle\WebProfilerBundle\Tests\Resources;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\WebProfilerBundle\Profiler\CodeExtension;
 use Symfony\Bundle\WebProfilerBundle\Twig\WebProfilerExtension;
+use Symfony\Component\ErrorHandler\ErrorRenderer\FileLinkFormatter;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\DataCollector\DataCollectorExtension;
 use Symfony\Component\Form\Extension\DataCollector\FormDataCollector;
@@ -87,6 +89,7 @@ class PanelMacroCallsTest extends TestCase
 
         $twig = new Environment($loader, ['strict_variables' => true]);
         $twig->addExtension(new WebProfilerExtension());
+        $twig->addExtension(new CodeExtension(new FileLinkFormatter(), '', 'UTF-8'));
 
         $deprecations = [];
         set_error_handler(static function (int $type, string $message) use (&$deprecations) {

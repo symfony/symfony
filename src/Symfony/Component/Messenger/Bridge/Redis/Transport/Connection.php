@@ -721,15 +721,9 @@ class Connection
 
         unset($this->inflightIds[$id]);
         $this->lastPendingMessageId = '0';
-        $redis = $this->getRedis();
 
         // a message that was delivered at the Unix epoch is older than any redeliver timeout
-        if (false === $this->claimHeldMessage($id, 'TIME', '0', 'JUSTID')) {
-            if ($error = $redis->getLastError() ?: null) {
-                $redis->clearLastError();
-            }
-            throw new TransportException($error ?? \sprintf('Could not release redis message "%s".', $id));
-        }
+        $this->claimHeldMessage($id, 'TIME', '0', 'JUSTID');
     }
 
     public function add(string $body, array $headers, int $delayInMs = 0): string
@@ -891,17 +885,6 @@ class Connection
 
         // a late keepalive must not take back a message that another consumer claimed after the redeliver timeout
         $this->claimHeldMessage($id, 'JUSTID');
-    }
-
-    private function claimHeldMessage(string $id, string ...$options): mixed
-    {
-        try {
-            return $this->getRedis()->eval(self::CLAIM_HELD_MESSAGE_SCRIPT, [$this->stream, $this->group, $this->consumer, $id, ...$options], 1);
-        } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
-            $this->redis = null;
-
-            throw new TransportException($e->getMessage(), 0, $e);
-        }
     }
 
     public function cleanup(): void
@@ -1081,6 +1064,27 @@ class Connection
         $this->redis = null;
         $this->lastPendingMessageId = '0';
         $this->inflightIds = [];
+    }
+
+    private function claimHeldMessage(string $id, string ...$options): void
+    {
+        $redis = $this->getRedis();
+
+        try {
+            $claimed = $redis->eval(self::CLAIM_HELD_MESSAGE_SCRIPT, [$this->stream, $this->group, $this->consumer, $id, ...$options], 1);
+        } catch (\RedisException|\RedisClusterException|\Relay\Exception $e) {
+            $this->redis = null;
+
+            throw new TransportException($e->getMessage(), 0, $e);
+        }
+
+        // an empty array means that another consumer holds the message: there is nothing to claim
+        if (false === $claimed) {
+            if ($error = $redis->getLastError() ?: null) {
+                $redis->clearLastError();
+            }
+            throw new TransportException($error ?? \sprintf('Could not claim redis message "%s".', $id));
+        }
     }
 
     /**

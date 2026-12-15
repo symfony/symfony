@@ -1293,6 +1293,21 @@ class ConnectionTest extends TestCase
         $connection->keepalive($id);
     }
 
+    public function testKeepaliveWhenTheScriptFails()
+    {
+        $redis = $this->createRedisMock();
+
+        $redis->expects($this->once())->method('eval')->willReturn(false);
+        $redis->method('getLastError')->willReturn('ERR Error running script');
+        $redis->expects($this->once())->method('clearLastError');
+
+        $connection = Connection::fromDsn('redis://localhost/queue', [], $redis);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('ERR Error running script');
+        $connection->keepalive('redisid-123');
+    }
+
     public function testKeepaliveWithTooSmallTtl()
     {
         $redis = $this->createRedisMock();

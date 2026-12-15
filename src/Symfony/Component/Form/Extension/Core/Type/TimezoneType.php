@@ -49,7 +49,7 @@ class TimezoneType extends AbstractType
                         throw new LogicException(\sprintf('The "symfony/intl" component is required to use "%s" with option "intl=true". Try running "composer require symfony/intl".', static::class));
                     }
 
-                    $choiceTranslationLocale = $options['choice_translation_locale'];
+                    $choiceTranslationLocale = $options['choice_translation_locale'] ?? \Locale::getDefault();
 
                     return ChoiceList::loader($this, self::resolveIdentifiers(
                         new IntlCallbackChoiceLoader(static fn () => self::getIntlTimezones($input, $choiceTranslationLocale)),

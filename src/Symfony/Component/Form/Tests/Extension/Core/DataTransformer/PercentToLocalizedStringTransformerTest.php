@@ -101,6 +101,17 @@ class PercentToLocalizedStringTransformerTest extends TestCase
         $this->assertEquals(2, $transformer->reverseTransform('200'));
     }
 
+    public function testReverseTransformWithNegativeExponent()
+    {
+        IntlTestHelper::requireFullIntl($this, false);
+
+        $transformer = new PercentToLocalizedStringTransformer(4, PercentToLocalizedStringTransformer::FRACTIONAL);
+        $this->assertSame(0.0001, $transformer->reverseTransform('1e-2'));
+
+        $transformer = new PercentToLocalizedStringTransformer(2, PercentToLocalizedStringTransformer::INTEGER);
+        $this->assertSame(0.01, $transformer->reverseTransform('1E-2'));
+    }
+
     public static function reverseTransformWithRoundingProvider(): array
     {
         return [
@@ -257,6 +268,44 @@ class PercentToLocalizedStringTransformerTest extends TestCase
             ['9223372036854775807.0'],
             ['9223372036854775808.0'],
             ['-9223372036854775809.0'],
+        ];
+    }
+
+    #[DataProvider('nanRepresentationProvider')]
+    public function testReverseTransformDisallowsNaN(string $value)
+    {
+        $transformer = new PercentToLocalizedStringTransformer();
+
+        $this->expectException(TransformationFailedException::class);
+
+        $transformer->reverseTransform($value);
+    }
+
+    public static function nanRepresentationProvider(): array
+    {
+        return [
+            ['NaN'],
+            ['nan'],
+            ['NAN'],
+            ['-NaN'],
+        ];
+    }
+
+    #[DataProvider('infinityProvider')]
+    public function testReverseTransformDisallowsInfinity(?int $scale, ?string $type, string $value)
+    {
+        $transformer = new PercentToLocalizedStringTransformer($scale, $type);
+
+        $this->expectException(TransformationFailedException::class);
+
+        $transformer->reverseTransform($value);
+    }
+
+    public static function infinityProvider(): array
+    {
+        return [
+            [null, null, '1.0e400'],
+            [2, 'integer', '-1.0e400'],
         ];
     }
 

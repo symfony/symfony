@@ -60,7 +60,7 @@ class LoaderWidget extends AbstractWidget
     public function __construct(
         string $message = 'Loading...',
     ) {
-        $this->message = StringUtils::stripControlBytes(StringUtils::sanitizeUtf8($message));
+        $this->message = StringUtils::stripControlBytes($this->toSingleLine(StringUtils::sanitizeUtf8($message)));
         $this->frames = self::$styles[self::DEFAULT_STYLE];
         $this->frameStepper = PeriodicStepper::everyMs(self::DEFAULT_INTERVAL_MS, 8);
     }
@@ -113,7 +113,7 @@ class LoaderWidget extends AbstractWidget
      */
     public function setMessage(string $message): static
     {
-        $message = StringUtils::stripControlBytes(StringUtils::sanitizeUtf8($message));
+        $message = StringUtils::stripControlBytes($this->toSingleLine(StringUtils::sanitizeUtf8($message)));
 
         if ($this->message !== $message) {
             $this->message = $message;
@@ -264,5 +264,10 @@ class LoaderWidget extends AbstractWidget
     protected function resolveScheduledTickContext(): ?WidgetContext
     {
         return $this->getContext();
+    }
+
+    private function toSingleLine(string $text): string
+    {
+        return preg_replace('/[\r\n]+/', ' ', $text) ?? $text;
     }
 }

@@ -61,10 +61,10 @@ class UriResolver
 
         // absolute URL with relative schema
         if (str_starts_with($uri, '//')) {
-            return preg_replace('#^([^/]*)//.*$#', '$1', $baseUriCleaned).$uri;
+            return preg_replace('#^([^/]*)//.*$#s', '$1', $baseUriCleaned).$uri;
         }
 
-        $baseUriCleaned = preg_replace('#^(.*?//[^/]*)(?:\/.*)?$#', '$1', $baseUriCleaned);
+        $baseUriCleaned = preg_replace('#^(.*?//[^/]*)(?:\/.*)?$#s', '$1', $baseUriCleaned);
 
         // An absolute path without dot segments can keep its query and fragment attached.
         if ('/' === $uri[0] && !str_contains($uri, '/.')) {

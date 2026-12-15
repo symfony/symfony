@@ -29,38 +29,24 @@ use Symfony\Component\Tui\Ansi\TextWrapper;
 final class EditorViewport
 {
     private int $scrollOffset = 0;
+    private ?int $pageSize = null;
 
     public function getScrollOffset(): int
     {
         return $this->scrollOffset;
     }
 
+    /**
+     * Number of rows to move by to show the next page, null before the first call to computeViewport().
+     */
+    public function getPageSize(): ?int
+    {
+        return $this->pageSize;
+    }
+
     public function reset(): void
     {
         $this->scrollOffset = 0;
-    }
-
-    /**
-     * Scroll by a full page.
-     *
-     * @param string[] $lines      Document lines
-     * @param int      $direction  1 for down, -1 for up
-     * @param int      $pageSize   Number of lines per page
-     * @param int      $cursorLine Current cursor line
-     * @param int      $cursorCol  Current cursor column
-     *
-     * @return array{cursor_line: int, cursor_col: int}|null New cursor state, or null if unchanged
-     */
-    public function pageScroll(array $lines, int $direction, int $pageSize, int $cursorLine, int $cursorCol): ?array
-    {
-        if ($cursorLine === $targetLine = max(0, min(\count($lines) - 1, $cursorLine + $direction * $pageSize))) {
-            return null;
-        }
-
-        return [
-            'cursor_line' => $targetLine,
-            'cursor_col' => min($cursorCol, \strlen($lines[$targetLine])),
-        ];
     }
 
     /**
@@ -105,11 +91,17 @@ final class EditorViewport
             $visibleLineCount += max(0, min($minVisibleLines, $maxDisplayRows) - self::displayRows($lines, $this->scrollOffset, $columns));
         }
 
+        // A line that wraps is only shown when all its rows fit, so fewer rows than available can be shown: a page must not skip the hidden ones
+        $this->pageSize = $maxDisplayRows;
+        if (0 < $linesBelow = max(0, $totalLines - $this->scrollOffset - $visibleLineCount)) {
+            $this->pageSize = min($maxDisplayRows, self::displayRows(\array_slice($lines, $this->scrollOffset, $logicalLinesFitting), 0, $columns));
+        }
+
         return [
             'scroll_offset' => $this->scrollOffset,
             'visible_line_count' => $visibleLineCount,
             'lines_above' => $this->scrollOffset,
-            'lines_below' => max(0, $totalLines - $this->scrollOffset - $visibleLineCount),
+            'lines_below' => $linesBelow,
         ];
     }
 

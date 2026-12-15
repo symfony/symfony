@@ -169,6 +169,8 @@ class DumpDataCollector extends DataCollector implements DataDumperInterface
         $this->isCollected = true;
         $this->clonesCount = 0;
         $this->clonesIndex = 0;
+        $this->scriptNonce = null;
+        $this->styleNonce = null;
     }
 
     public function __serialize(): array

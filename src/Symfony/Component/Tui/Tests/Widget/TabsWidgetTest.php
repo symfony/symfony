@@ -816,6 +816,33 @@ class TabsWidgetTest extends TestCase
         $this->assertNull($tabs->getActiveTabId());
     }
 
+    public function testALabelWithLineBreaksStaysOnItsRow()
+    {
+        $tabs = new TabsWidget([
+            new TabItem('a', "one\r\ntwo", new TextWidget('x')),
+            new TabItem('b', "three\n\nfour", new TextWidget('y')),
+        ]);
+        $lines = array_map(static fn (string $line): string => rtrim(AnsiUtils::stripAnsiCodes($line), ' '), $tabs->render(new RenderContext(40, 24)));
+
+        $this->assertSame([
+            '╭─────────╮╭────────────╮',
+            '│ one two ││ three four │',
+            '┘         └┴────────────┴───────────────',
+        ], $lines);
+
+        $tabs->setPosition(TabPosition::Left);
+        $lines = array_map(static fn (string $line): string => rtrim(AnsiUtils::stripAnsiCodes($line), ' '), $tabs->render(new RenderContext(40, 24)));
+
+        $this->assertSame([
+            '╭───────────────────────────────────────',
+            '│ one two',
+            '╰────────────┐',
+            '╭────────────┤',
+            '│ three four │',
+            '╰────────────┴──────────────────────────',
+        ], $lines);
+    }
+
     public function testFocusedTabsRenderBackgroundOnHeaderLabels()
     {
         $tabs = new TabsWidget([

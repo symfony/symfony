@@ -95,60 +95,10 @@ class EditorViewportTest extends TestCase
         $this->assertGreaterThan(0, $result['lines_below']);
     }
 
-    public function testPageScrollDown()
-    {
-        $viewport = new EditorViewport();
-        $lines = [];
-        for ($i = 0; $i < 50; ++$i) {
-            $lines[] = "Line $i";
-        }
-
-        $result = $viewport->pageScroll($lines, 1, 10, 0, 0);
-
-        $this->assertNotNull($result);
-        $this->assertSame(10, $result['cursor_line']);
-    }
-
-    public function testPageScrollUp()
-    {
-        $viewport = new EditorViewport();
-        $lines = [];
-        for ($i = 0; $i < 50; ++$i) {
-            $lines[] = "Line $i";
-        }
-
-        $result = $viewport->pageScroll($lines, -1, 10, 20, 0);
-
-        $this->assertNotNull($result);
-        $this->assertSame(10, $result['cursor_line']);
-    }
-
-    public function testPageScrollClampsToEnd()
-    {
-        $viewport = new EditorViewport();
-        $lines = ['A', 'B', 'C'];
-
-        $result = $viewport->pageScroll($lines, 1, 100, 0, 0);
-
-        $this->assertNotNull($result);
-        $this->assertSame(2, $result['cursor_line']);
-    }
-
-    public function testPageScrollReturnsNullWhenNoChange()
-    {
-        $viewport = new EditorViewport();
-        $lines = ['A'];
-
-        $result = $viewport->pageScroll($lines, 1, 10, 0, 0);
-
-        $this->assertNull($result);
-    }
-
     public function testReset()
     {
         $viewport = new EditorViewport();
 
-        // Scroll via pageScroll to change offset, then reset
         $lines = [];
         for ($i = 0; $i < 20; ++$i) {
             $lines[] = "Line $i";

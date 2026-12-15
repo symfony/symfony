@@ -59,6 +59,7 @@ class EventDataCollector extends DataCollector implements LateDataCollectorInter
     public function reset(): void
     {
         parent::reset();
+        $this->currentRequest = null;
 
         foreach ($this->dispatchers as $dispatcher) {
             if ($dispatcher instanceof ResetInterface) {
@@ -78,6 +79,8 @@ class EventDataCollector extends DataCollector implements LateDataCollectorInter
             $this->setNotCalledListeners(self::removeStubs($dispatcher->getNotCalledListeners($this->currentRequest)), $name);
             $this->setOrphanedEvents($dispatcher->getOrphanedEvents($this->currentRequest), $name);
         }
+
+        $this->currentRequest = null;
     }
 
     public function getData(): array|Data

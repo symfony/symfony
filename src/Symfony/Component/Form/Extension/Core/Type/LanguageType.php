@@ -30,7 +30,7 @@ class LanguageType extends AbstractType
                 if (!class_exists(Intl::class)) {
                     throw new LogicException(\sprintf('The "symfony/intl" component is required to use "%s". Try running "composer require symfony/intl".', static::class));
                 }
-                $choiceTranslationLocale = $options['choice_translation_locale'];
+                $choiceTranslationLocale = $options['choice_translation_locale'] ?? \Locale::getDefault();
                 $useAlpha3Codes = $options['alpha3'];
                 $choiceSelfTranslation = $options['choice_self_translation'];
 

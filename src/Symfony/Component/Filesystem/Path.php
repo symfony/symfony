@@ -567,7 +567,7 @@ final class Path
         }
 
         // Fail if the roots of the two paths are different
-        if ($baseRoot && $root !== $baseRoot) {
+        if ($baseRoot && 0 !== strcasecmp($root, $baseRoot)) {
             throw new InvalidArgumentException(\sprintf('The path "%s" cannot be made relative to "%s", because they have different roots ("%s" and "%s").', $path, $basePath, $root, $baseRoot));
         }
 

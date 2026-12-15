@@ -85,12 +85,14 @@ final class ReverseClassObjectMapperMetadataFactory implements ObjectMapperMetad
             }
         }
 
+        $sourceClassMappings = null;
         foreach ($targetClasses as $targetClass) {
+            $sourceDeclaresTarget = array_any($sourceClassMappings ??= $this->objectMapperMetadataFactory->create($object), static fn (Mapping $m): bool => $m->target === $targetClass);
             foreach ($this->getAllProperties(new \ReflectionClass($targetClass)) as $reflProperty) {
                 foreach ($reflProperty->getAttributes(Map::class, \ReflectionAttribute::IS_INSTANCEOF) as $attribute) {
                     $map = $attribute->newInstance();
                     if (null === $map->source) {
-                        if ($hasSourceMappings || $reflProperty->getName() !== $property || ($map->target ?? $property) !== $property) {
+                        if ($hasSourceMappings || $sourceDeclaresTarget || $reflProperty->getName() !== $property || ($map->target ?? $property) !== $property) {
                             continue;
                         }
                     } elseif (isset($sourceMappedTargets[$reflProperty->getName()]) || substr($map->source, 0, strcspn($map->source, '.[?')) !== $property) {

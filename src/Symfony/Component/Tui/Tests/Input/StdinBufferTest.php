@@ -100,6 +100,22 @@ class StdinBufferTest extends TestCase
                 "\x1b[1;5A",
                 ['1b5b313b3541'],
             ],
+            'linux console F1' => [
+                "\x1b[[A",
+                ['1b5b5b41'],
+            ],
+            'linux console F5 then a letter' => [
+                "\x1b[[Ea",
+                ['1b5b5b45', '61'],
+            ],
+            'page up after ESC [ [' => [
+                "\x1b[[5~",
+                ['1b5b5b357e'],
+            ],
+            'incomplete linux console sequence' => [
+                "\x1b[[",
+                [],
+            ],
             'double escape then letter' => [
                 "\x1b\x1ba",
                 ['1b1b', '61'], // Double-escape then 'a'
@@ -312,6 +328,96 @@ class StdinBufferTest extends TestCase
 
         $this->assertSame(["\x1b]", 'a', "\x1b_", 'b'], $sequences);
         $this->assertSame('', $buffer->getBuffer());
+    }
+
+    #[DataProvider('provideSplitCsiSequences')]
+    public function testFlushPendingWaitsForTheRestOfACsiSequence(string $first, string $second, array $expectedSequences, array $expectedPastes = [])
+    {
+        $buffer = new StdinBuffer();
+        $sequences = [];
+        $pastes = [];
+
+        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+        $buffer->onPaste(static function (string $data) use (&$pastes) { $pastes[] = $data; });
+
+        $buffer->process($first);
+        $buffer->flushPending();
+
+        $this->assertSame([], $sequences, 'The start of the sequence is not typed as text');
+
+        $buffer->process($second);
+
+        $this->assertSame($expectedSequences, $sequences);
+        $this->assertSame($expectedPastes, $pastes);
+        $this->assertSame('', $buffer->getBuffer());
+    }
+
+    public static function provideSplitCsiSequences(): iterable
+    {
+        yield 'Ctrl+Up' => ["\x1b[1;5", 'A', ["\x1b[1;5A"]];
+        yield 'Delete' => ["\x1b[3", '~', ["\x1b[3~"]];
+        yield 'Kitty key release' => ["\x1b[104;1:3", 'ua', ["\x1b[104;1:3u", 'a']];
+        yield 'start of a paste' => ["\x1b[200", "~one\rtwo\x1b[201~", [], ["one\rtwo"]];
+        yield 'abandoned, then Enter' => ["\x1b[1;5", "\r", ["\r"]];
+        yield 'abandoned, then another sequence' => ["\x1b[1;5", "\x1b[A", ["\x1b[A"]];
+        yield 'abandoned, then a paste' => ["\x1b[1;5", "\x1b[200~one\x1b[201~", [], ['one']];
+    }
+
+    public function testTheShiftedKeysOfRxvtAreCompleteSequences()
+    {
+        $buffer = new StdinBuffer();
+        $sequences = [];
+
+        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+
+        $buffer->process("\x1b[3$\x1b[3$");
+        $buffer->process("\x1b[23$");
+
+        $this->assertSame(["\x1b[3$", "\x1b[3$", "\x1b[23$"], $sequences);
+        $this->assertSame('', $buffer->getBuffer());
+    }
+
+    public function testDropPendingForgetsTheStartOfASequence()
+    {
+        $buffer = new StdinBuffer();
+        $sequences = [];
+
+        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+
+        $buffer->process("\x1b[1;5");
+        $buffer->flushPending();
+        $buffer->dropPending();
+        $buffer->process('42 a');
+
+        $this->assertSame(['4', '2', ' ', 'a'], $sequences);
+    }
+
+    public function testDropPendingKeepsAnOpenPaste()
+    {
+        $buffer = new StdinBuffer();
+        $pastes = [];
+
+        $buffer->onPaste(static function (string $data) use (&$pastes) { $pastes[] = $data; });
+
+        $buffer->process("\x1b[200~AA\x1b[20");
+        $buffer->dropPending();
+        $buffer->process('1~');
+
+        $this->assertSame(['AA'], $pastes);
+    }
+
+    public function testFlushPendingEmitsAltOpeningBracket()
+    {
+        $buffer = new StdinBuffer();
+        $sequences = [];
+
+        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+
+        $buffer->process("\x1b[");
+        $buffer->flushPending();
+        $buffer->process('1');
+
+        $this->assertSame(["\x1b[", '1'], $sequences);
     }
 
     public function testFlushPendingDoesNothingWithoutPendingEscape()
@@ -554,6 +660,50 @@ class StdinBufferTest extends TestCase
         // Send remaining bytes
         $buffer->process("\x82\xAC");
         $this->assertSame(['a', '€'], $sequences);
+    }
+
+    /**
+     * @param string[] $reads
+     * @param string[] $expectedSequences
+     */
+    #[DataProvider('provideUtf8CharactersSplitAcrossReads')]
+    public function testUtf8CharacterSplitAcrossReadsIsNotReadAsHighByteMeta(array $reads, array $expectedSequences)
+    {
+        $buffer = new StdinBuffer();
+        $sequences = [];
+
+        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = bin2hex($data); });
+
+        foreach ($reads as $read) {
+            $buffer->process($read);
+        }
+
+        $this->assertSame($expectedSequences, $sequences);
+    }
+
+    public static function provideUtf8CharactersSplitAcrossReads(): iterable
+    {
+        yield 'last byte alone' => [["\xE2\x82", "\xAC"], ['e282ac']];
+        yield 'one byte per read after the first one' => [["a\xF0", "\x9F", "\x8E", "\x89"], ['61', 'f09f8e89']];
+        yield 'high-byte meta after a complete character' => [["\xC3\xA9", "\xE4"], ['c3a9', '1b64']];
+        yield 'high-byte meta after a pending escape' => [["\x1b", "\xA0"], ['1b1b', '20']];
+    }
+
+    public function testHighByteInAPasteIsPastedAsIs()
+    {
+        $buffer = new StdinBuffer();
+        $sequences = [];
+        $pastes = [];
+
+        $buffer->onData(static function (string $data) use (&$sequences) { $sequences[] = $data; });
+        $buffer->onPaste(static function (string $data) use (&$pastes) { $pastes[] = $data; });
+
+        $buffer->process("\x1b[200~ab\xC3");
+        $buffer->process("\xA9");
+        $buffer->process("\x1b[201~");
+
+        $this->assertSame([], $sequences);
+        $this->assertSame(['abé'], $pastes);
     }
 
     public function testIncompleteCsiWaitsForTerminator()

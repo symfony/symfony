@@ -429,6 +429,23 @@ class SelectListTest extends TestCase
         }
     }
 
+    public function testALabelWithLineBreaksDoesNotBreakTheRows()
+    {
+        $list = new SelectListWidget([
+            ['value' => 'a', 'label' => "one\r\ntwo"],
+            ['value' => 'b', 'label' => "three\nfour", 'description' => 'five'],
+        ]);
+
+        foreach ([60, 30] as $columns) {
+            $output = implode('', $list->render(new RenderContext($columns, 24)));
+
+            $this->assertDoesNotMatchRegularExpression('/[\r\n]/', $output);
+            foreach (['one', 'two', 'three', 'four'] as $word) {
+                $this->assertStringContainsString($word, $output);
+            }
+        }
+    }
+
     public function testItemsAreTruncatedToTheWidth()
     {
         $list = new SelectListWidget([

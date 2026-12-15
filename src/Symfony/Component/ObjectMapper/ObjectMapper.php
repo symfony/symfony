@@ -174,8 +174,14 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         $this->initializeLazyObject($source);
         $sourceVars = null;
         $ctorArguments = [];
+        $sourceArguments = [];
+        $mergedIntoTarget = false;
         if (!$mappingToObject || $constructTarget) {
             foreach ($classMetadata['constructorParameters'] as $parameterName => $parameter) {
+                if ($map?->transform && ($parameter['promoted'] ?? false)) {
+                    continue;
+                }
+
                 if ($parameter['readOnly'] && $targetRefl->getProperty($parameterName)->isInitialized($mappedTarget)) {
                     continue;
                 }
@@ -183,6 +189,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 $propertyMetadata = $pairMetadata[$parameterName] ??= $this->propertyMetadataFactory->create($source, $declaredTarget, $parameterName);
                 if ($this->isReadable($source, $parameterName, $propertyMetadata['readability'], $sourceVars)) {
                     $ctorArguments[$parameterName] = $this->getRawValue($source, $parameterName, $propertyMetadata['sourceDeclared'], $propertyMetadata['readability']);
+                    $sourceArguments[$parameterName] = true;
                 } elseif ($parameter['hasDefault']) {
                     $ctorArguments[$parameterName] = $parameter['default'];
                 } else {
@@ -300,6 +307,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 && ($innerMetadata = $this->metadataFactory->create($rawValue))
                 && array_any($innerMetadata, static fn (Mapping $m): bool => \is_string($m->target) && is_a($targetName, $m->target, true))
             ) {
+                $mergedIntoTarget = true;
                 ($this->objectMapper ?? $this)->map($rawValue, $mappedTarget);
             }
         }
@@ -323,6 +331,33 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             foreach ($classMetadata['constructorParameters'] as $parameterName => $parameter) {
                 if (($parameter['hasDefault'] || ($parameter['variadic'] ?? false)) && isset($mappedProperties[$parameterName]) && !isset($explicitTargets[$parameterName])) {
                     unset($ctorArguments[$parameterName]);
+                }
+            }
+        }
+
+        if ($mergedIntoTarget && (!$mappingToObject || $constructTarget) && !$map?->transform && $classMetadata['hasConstructor']) {
+            $constructorClass = $targetRefl->getConstructor()->getDeclaringClass();
+            foreach ($classMetadata['constructorParameters'] as $parameterName => $parameter) {
+                $givenBySource = \array_key_exists($parameterName, $ctorArguments) && (isset($sourceArguments[$parameterName]) || isset($explicitTargets[$parameterName]));
+                if (!($parameter['promoted'] ?? false) || $givenBySource) {
+                    continue;
+                }
+
+                $property = $constructorClass->getProperty($parameterName);
+                if (!$property->isPrivate()) {
+                    // a child class can redeclare the property with a set hook
+                    $property = $targetRefl->getProperty($parameterName);
+                }
+
+                if ($property->hasHook(\PropertyHookType::Set) || !$property->isInitialized($mappedTarget)) {
+                    continue;
+                }
+
+                $value = $property->getRawValue($mappedTarget);
+
+                // an untyped property is null until a value is written to it
+                if (null !== $value || $property->hasType()) {
+                    $ctorArguments[$parameterName] = $value;
                 }
             }
         }

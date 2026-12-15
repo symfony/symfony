@@ -283,6 +283,18 @@ class ArrayAdapterTest extends AdapterTestCase
         $this->assertTrue($cache->hasItem('foo'));
     }
 
+    public function testValueThatFailsToUnserializeStaysAMiss()
+    {
+        $cache = $this->createCachePool();
+        $cache->save($cache->getItem('foo')->set(new NotUnserializable()));
+
+        $this->assertFalse($cache->getItem('foo')->isHit());
+        $this->assertFalse($cache->getItem('foo')->isHit());
+        $this->assertFalse(iterator_to_array($cache->getItems(['foo']))['foo']->isHit());
+        $this->assertFalse($cache->hasItem('foo'));
+        $this->assertSame('computed', $cache->get('foo', static fn () => 'computed'));
+    }
+
     public function testEnum()
     {
         $cache = new ArrayAdapter();

@@ -45,6 +45,12 @@ class Symfony_DI_PhpDumper_Test_Almost_Circular_Public extends Container
             'listener3' => 'getListener3Service',
             'listener4' => 'getListener4Service',
             'logger' => 'getLoggerService',
+            'loop1' => 'getLoop1Service',
+            'loop2' => 'getLoop2Service',
+            'loop3' => 'getLoop3Service',
+            'loop4' => 'getLoop4Service',
+            'loop5' => 'getLoop5Service',
+            'loop6' => 'getLoop6Service',
             'mailer.transport' => 'getMailer_TransportService',
             'mailer.transport_factory' => 'getMailer_TransportFactoryService',
             'mailer.transport_factory.amazon' => 'getMailer_TransportFactory_AmazonService',
@@ -693,6 +699,166 @@ class Symfony_DI_PhpDumper_Test_Almost_Circular_Public extends Container
 
             throw $e;
         }
+    }
+
+    /**
+     * Gets the public 'loop1' shared service.
+     *
+     * @return \ArrayObject
+     */
+    protected static function getLoop1Service($container)
+    {
+        try {
+            $a = ($container->services['loop4'] ?? self::getLoop4Service($container));
+
+            if (isset($container->services['loop1'])) {
+                return $container->services['loop1'];
+            }
+
+            $instance = new \ArrayObject(['loop4' => $a]);
+
+            if (isset($container->services['loop1'])) {
+                return $container->services['loop1'];
+            }
+
+            $container->services['loop1'] = $instance;
+
+            $instance->offsetSet('loop6', ($container->services['loop6'] ?? self::getLoop6Service($container)));
+
+            return $instance;
+        } catch (\Throwable $e) {
+            unset($container->services['loop1']);
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Gets the public 'loop2' shared service.
+     *
+     * @return \ArrayObject
+     */
+    protected static function getLoop2Service($container)
+    {
+        try {
+            $instance = new \ArrayObject();
+
+            if (isset($container->services['loop2'])) {
+                return $container->services['loop2'];
+            }
+
+            $container->services['loop2'] = $instance;
+
+            $instance->offsetSet('loop3', ($container->services['loop3'] ?? self::getLoop3Service($container)));
+
+            return $instance;
+        } catch (\Throwable $e) {
+            unset($container->services['loop2']);
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Gets the public 'loop3' shared service.
+     *
+     * @return \ArrayObject
+     */
+    protected static function getLoop3Service($container)
+    {
+        $a = ($container->services['loop1'] ?? self::getLoop1Service($container));
+
+        if (isset($container->services['loop3'])) {
+            return $container->services['loop3'];
+        }
+        $b = ($container->services['loop2'] ?? self::getLoop2Service($container));
+
+        if (isset($container->services['loop3'])) {
+            return $container->services['loop3'];
+        }
+
+        $instance = new \ArrayObject(['loop1' => $a, 'loop2' => $b]);
+
+        if (isset($container->services['loop3'])) {
+            return $container->services['loop3'];
+        }
+
+        return $container->services['loop3'] = $instance;
+    }
+
+    /**
+     * Gets the public 'loop4' shared service.
+     *
+     * @return \ArrayObject
+     */
+    protected static function getLoop4Service($container)
+    {
+        try {
+            $instance = new \ArrayObject();
+
+            if (isset($container->services['loop4'])) {
+                return $container->services['loop4'];
+            }
+
+            $container->services['loop4'] = $instance;
+
+            $instance->offsetSet('loop5', ($container->services['loop5'] ?? self::getLoop5Service($container)));
+
+            return $instance;
+        } catch (\Throwable $e) {
+            unset($container->services['loop4']);
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Gets the public 'loop5' shared service.
+     *
+     * @return \ArrayObject
+     */
+    protected static function getLoop5Service($container)
+    {
+        $a = ($container->services['loop1'] ?? self::getLoop1Service($container));
+
+        if (isset($container->services['loop5'])) {
+            return $container->services['loop5'];
+        }
+        $b = ($container->services['loop3'] ?? self::getLoop3Service($container));
+
+        if (isset($container->services['loop5'])) {
+            return $container->services['loop5'];
+        }
+
+        $instance = new \ArrayObject(['loop1' => $a, 'loop3' => $b]);
+
+        if (isset($container->services['loop5'])) {
+            return $container->services['loop5'];
+        }
+
+        return $container->services['loop5'] = $instance;
+    }
+
+    /**
+     * Gets the public 'loop6' shared service.
+     *
+     * @return \ArrayObject
+     */
+    protected static function getLoop6Service($container)
+    {
+        $a = ($container->services['loop2'] ?? self::getLoop2Service($container));
+
+        if (isset($container->services['loop6'])) {
+            return $container->services['loop6'];
+        }
+
+        $instance = new \ArrayObject(['loop2' => $a]);
+
+        if (isset($container->services['loop6'])) {
+            return $container->services['loop6'];
+        }
+
+        return $container->services['loop6'] = $instance;
     }
 
     /**

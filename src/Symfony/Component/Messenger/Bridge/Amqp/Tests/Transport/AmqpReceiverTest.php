@@ -110,6 +110,56 @@ class AmqpReceiverTest extends TestCase
         $this->assertCount(1, $actualEnvelopes);
     }
 
+    public function testGetFromQueuesDoesNotFetchMoreThanFetchSizeFromMultipleQueues()
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('getQueueNames')->willReturn(['queue1', 'queue2', 'queue3']);
+        $connection->expects($this->exactly(2))->method('get')->willReturnCallback(fn () => $this->createAMQPEnvelope());
+
+        $receiver = new AmqpReceiver($connection, new Serializer(new SerializerComponent\Serializer([new ObjectNormalizer()], ['json' => new JsonEncoder()])));
+
+        $this->assertCount(1, iterator_to_array($receiver->get(), false));
+        $this->assertCount(1, iterator_to_array($receiver->getFromQueues(['queue1', 'queue2', 'queue3']), false));
+    }
+
+    public function testGetVisitsQueuesInTurnAcrossCalls()
+    {
+        $connection = $this->createStub(Connection::class);
+        $connection->method('getQueueNames')->willReturn(['queue1', 'queue2', 'queue3']);
+        $connection->method('get')->willReturnCallback(fn (string $queueName) => 'queue2' === $queueName ? null : $this->createAMQPEnvelope());
+
+        $receiver = new AmqpReceiver($connection, new Serializer(new SerializerComponent\Serializer([new ObjectNormalizer()], ['json' => new JsonEncoder()])));
+        $queueNames = [];
+
+        for ($i = 0; $i < 3; ++$i) {
+            foreach ($receiver->get() as $envelope) {
+                $queueNames[] = $envelope->last(AmqpReceivedStamp::class)->getQueueName();
+            }
+        }
+
+        $this->assertSame(['queue1', 'queue3', 'queue1'], $queueNames);
+    }
+
+    public function testGetFromQueuesVisitsQueuesInTurnWithAFetchSizeSmallerThanTheNumberOfQueues()
+    {
+        $connection = $this->createStub(Connection::class);
+        $connection->method('getQueueNames')->willReturn(['queue1', 'queue2', 'queue3']);
+        $connection->method('get')->willReturnCallback(fn () => $this->createAMQPEnvelope());
+
+        $receiver = new AmqpReceiver($connection, new Serializer(new SerializerComponent\Serializer([new ObjectNormalizer()], ['json' => new JsonEncoder()])));
+        $fetches = [];
+
+        for ($i = 0; $i < 3; ++$i) {
+            $queueNames = [];
+            foreach ($receiver->getFromQueues(['queue1', 'queue2', 'queue1', 'queue3'], 2) as $envelope) {
+                $queueNames[] = $envelope->last(AmqpReceivedStamp::class)->getQueueName();
+            }
+            $fetches[] = $queueNames;
+        }
+
+        $this->assertSame([['queue1', 'queue2'], ['queue3', 'queue1'], ['queue2', 'queue3']], $fetches);
+    }
+
     public function testItOnlyGetsMessagesFromConfiguredQueues()
     {
         $serializer = new Serializer(

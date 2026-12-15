@@ -189,17 +189,22 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
         $levelBudget = self::MAX_LEVELS_PER_BYTE * \strlen($data);
         $arrayBudget = self::MAX_ARRAYS_PER_BYTE * \strlen($data);
 
-        [$delimiter, $enclosure, $keySeparator, , , , $asCollection] = $this->getCsvOptions($context);
+        [$delimiter, $enclosure, $keySeparator, $userHeaders, , , $asCollection] = $this->getCsvOptions($context);
+        $noHeaders = $context[self::NO_HEADERS_KEY] ?? $this->defaultContext[self::NO_HEADERS_KEY];
 
         foreach ($this->readRows($handle, $delimiter, $enclosure) as $cols) {
             $nbCols = \count($cols);
 
-            if (null === $headers) {
+            if (null === $headers || ($noHeaders && $nbCols > $nbHeaders)) {
                 $nbHeaders = $nbCols;
 
-                if ($noHeaders = $context[self::NO_HEADERS_KEY] ?? $this->defaultContext[self::NO_HEADERS_KEY]) {
-                    $userHeaders = $context[self::HEADERS_KEY] ?? $this->defaultContext[self::HEADERS_KEY];
-                    for ($i = 0; $i < $nbCols; ++$i) {
+                if ($noHeaders) {
+                    if ($flat) {
+                        // the headers of the previous rows were flattened, the ones added now can be nested
+                        $headers = array_map(static fn ($header): array => [$header], $headers);
+                    }
+
+                    for ($i = \count($headerCount); $i < $nbCols; ++$i) {
                         if (isset($userHeaders[$i])) {
                             $header = explode($keySeparator, $userHeaders[$i]);
                             $headers[] = $header;

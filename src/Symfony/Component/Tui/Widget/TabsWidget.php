@@ -642,7 +642,7 @@ class TabsWidget extends AbstractWidget implements FocusableInterface, WidgetCon
     private function buildHorizontalTabSegment(TabItem $tab, bool $active): array
     {
         $chars = self::HORIZONTAL_BORDER_CHARS[$this->position->value];
-        $label = ' '.$tab->getLabel().' ';
+        $label = ' '.$this->toSingleLine($tab->getLabel()).' ';
         $contentWidth = max(1, AnsiUtils::visibleWidth($label));
 
         $outer = $this->applyElement('separator', $chars['outer_left']).$this->applyElement('separator', str_repeat('─', $contentWidth)).$this->applyElement('separator', $chars['outer_right']);
@@ -694,7 +694,7 @@ class TabsWidget extends AbstractWidget implements FocusableInterface, WidgetCon
             return TabPosition::Right === $this->position ? $inner.$outer : $outer.$inner;
         }
 
-        $label = ' '.$tab->getLabel().' ';
+        $label = ' '.$this->toSingleLine($tab->getLabel()).' ';
         $styled = $active ? $this->applyElement('tab-active', $label) : $this->applyElement('tab', $label);
         $label = $this->padLine(AnsiUtils::truncateToWidth($styled, $innerWidth, ''), $innerWidth);
 
@@ -705,7 +705,7 @@ class TabsWidget extends AbstractWidget implements FocusableInterface, WidgetCon
     {
         $maxInner = 1;
         foreach ($this->tabs as $tab) {
-            $maxInner = max($maxInner, AnsiUtils::visibleWidth(' '.$tab->getLabel().' '));
+            $maxInner = max($maxInner, AnsiUtils::visibleWidth(' '.$this->toSingleLine($tab->getLabel()).' '));
         }
 
         $maxAllowed = max(1, min($columns, max(3, (int) floor($columns * 0.4))));
@@ -784,5 +784,10 @@ class TabsWidget extends AbstractWidget implements FocusableInterface, WidgetCon
         }
 
         return $this->applyElement('separator', str_repeat($fill, $fillCount)).$line;
+    }
+
+    private function toSingleLine(string $text): string
+    {
+        return preg_replace('/[\r\n]+/', ' ', $text) ?? $text;
     }
 }

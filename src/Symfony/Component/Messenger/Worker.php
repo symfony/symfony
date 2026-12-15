@@ -44,6 +44,7 @@ use Symfony\Component\Messenger\Stamp\NoAutoAckStamp;
 use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
 use Symfony\Component\Messenger\Transport\CloseableTransportInterface;
+use Symfony\Component\Messenger\Transport\Receiver\ConnectionKeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\KeepaliveReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\QueueReceiverInterface;
 use Symfony\Component\Messenger\Transport\Receiver\ReceiverInterface;
@@ -187,7 +188,7 @@ class Worker
 
                             $envelopes = $this->fetch($transportName, $receiver, $queueNames, $fetchSize);
 
-                            if (($keepalive = $receiver instanceof KeepaliveReceiverInterface) || $receiver instanceof ReleasableReceiverInterface) {
+                            if (($keepalive = $receiver instanceof KeepaliveReceiverInterface && !$receiver instanceof ConnectionKeepaliveReceiverInterface) || $receiver instanceof ReleasableReceiverInterface) {
                                 // the transport delivered the whole batch: keep alive the messages that wait for their turn too,
                                 // and remember them to release the ones that are still waiting when the worker stops
                                 $batch = [];
@@ -214,6 +215,11 @@ class Worker
                             $this->rateLimit($transportName);
                             // from here on, the message is not waiting anymore: it is not released when the worker stops or fails
                             $receipt = isset($waitingReceipts[$transportName][0]) ? array_shift($waitingReceipts[$transportName])[0] : new \stdClass();
+
+                            if ($receiver instanceof ConnectionKeepaliveReceiverInterface) {
+                                $this->keepalives[$receipt] = [$transportName, $envelope];
+                            }
+
                             $this->handleMessage($envelope, $transportName, $receipt, $options['bus_name'] ?? null);
                             $this->eventDispatcher?->dispatch(new WorkerRunningEvent($this, false));
 

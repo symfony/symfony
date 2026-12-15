@@ -461,6 +461,11 @@ class MarkdownTest extends TestCase
         yield 'nested list in a loose list item' => ["- a\n\n  - b\n  - c", ['• a', '', '  • b', '  • c']];
         yield 'paragraphs in a tight list item' => ["- a\n  b", ['• a', '  b']];
         yield 'nested list in a tight list item' => ["- a\n  - b", ['• a', '  • b']];
+        yield 'empty list item' => ["1. a\n2.\n3. c", ['1. a', '2.', '3. c']];
+        yield 'empty first and last list items' => ["-\n- b\n-", ['•', '• b', '•']];
+        yield 'empty loose list item' => ["- a\n\n-\n\n- c", ['• a', '', '•', '', '• c']];
+        yield 'empty nested list item' => ["- a\n  - b\n  -\n  - c", ['• a', '  • b', '  •', '  • c']];
+        yield 'empty list item in a blockquote' => ["> - a\n> -", ['│ • a', '│ •']];
     }
 
     #[DataProvider('htmlCommentProvider')]
@@ -560,6 +565,91 @@ class MarkdownTest extends TestCase
                 $this->assertSame($columns, AnsiUtils::visibleWidth($line), \sprintf('Every table row fills exactly %d columns.', $columns));
             }
         }
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[DataProvider('narrowTableProvider')]
+    public function testNarrowTableKeepsWordsAndWideCharactersWhole(string $markdown, int $columns, array $expected)
+    {
+        $lines = (new MarkdownWidget($markdown))->render(new RenderContext($columns, 24));
+
+        $this->assertSame($expected, array_map(rtrim(...), array_map(AnsiUtils::stripAnsiCodes(...), $lines)));
+    }
+
+    public static function narrowTableProvider(): iterable
+    {
+        yield 'short word next to a long text' => ["| Id | Description |\n|---|---|\n| alpha | the first letter of the greek alphabet |", 34, [
+            '┌───────┬────────────────────────┐',
+            '│ Id    │ Description            │',
+            '├───────┼────────────────────────┤',
+            '│ alpha │ the first letter of    │',
+            '│       │ the greek alphabet     │',
+            '└───────┴────────────────────────┘',
+        ]];
+        yield 'styled word' => ["| Id | Text |\n|---|---|\n| **alpha** | one two three four |", 22, [
+            '┌───────┬────────────┐',
+            '│ Id    │ Text       │',
+            '├───────┼────────────┤',
+            '│ alpha │ one two    │',
+            '│       │ three four │',
+            '└───────┴────────────┘',
+        ]];
+        yield 'wide character next to a word that does not fit' => ["| Flag | 值 |\n|---|---|\n| ENABLE_EXPERIMENTAL_FEATURE | 否 |", 24, [
+            '┌─────────────────┬────┐',
+            '│ Flag            │ 值 │',
+            '├─────────────────┼────┤',
+            '│ ENABLE_EXPERIME │ 否 │',
+            '│ NTAL_FEATURE    │    │',
+            '└─────────────────┴────┘',
+        ]];
+        yield 'no-break space' => ["| Id | Text |\n|---|---|\n| 10\u{a0}km | one two three four |", 22, [
+            '┌───────┬────────────┐',
+            '│ Id    │ Text       │',
+            '├───────┼────────────┤',
+            "│ 10\u{a0}km │ one two    │",
+            '│       │ three four │',
+            '└───────┴────────────┘',
+        ]];
+        yield 'words next to a URL that does not fit' => ["| Link | Text |\n|---|---|\n| https://example.com/some/long/path | some configuration |", 33, [
+            '┌───────────────┬───────────────┐',
+            '│ Link          │ Text          │',
+            '├───────────────┼───────────────┤',
+            '│ https://examp │ some          │',
+            '│ le.com/some/l │ configuration │',
+            '│ ong/path      │               │',
+            '└───────────────┴───────────────┘',
+        ]];
+        yield 'text that breaks between any two characters' => ["| Id | 説明 |\n|---|---|\n| alpha | 日本語の長い説明 |", 20, [
+            '┌───────┬──────────┐',
+            '│ Id    │ 説明     │',
+            '├───────┼──────────┤',
+            '│ alpha │ 日本語の │',
+            '│       │ 長い説明 │',
+            '└───────┴──────────┘',
+        ]];
+        yield 'words next to text that breaks between any two characters' => ["| Id | 説明 |\n|---|---|\n| alpha beta gamma | 日本語の長い説明 |", 27, [
+            '┌─────────────┬───────────┐',
+            '│ Id          │ 説明      │',
+            '├─────────────┼───────────┤',
+            '│ alpha beta  │ 日本語の  │',
+            '│ gamma       │ 長い説明  │',
+            '└─────────────┴───────────┘',
+        ]];
+        yield 'wide character wider than its share of the width' => ["| 是 | ab | cd |\n|---|---|---|\n| 否 | ef | gh |", 14, [
+            '┌────┬───┬───┐',
+            '│ 是 │ a │ c │',
+            '│    │ b │ d │',
+            '├────┼───┼───┤',
+            '│ 否 │ e │ g │',
+            '│    │ f │ h │',
+            '└────┴───┴───┘',
+        ]];
+        yield 'no room for a wide character in each column' => ["| 是 | 否 |\n|---|---|\n| 日 | 本 |", 10, [
+            '是 | 否',
+            '日 | 本',
+        ]];
     }
 
     /**

@@ -36,6 +36,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\Kernel;
+use Symfony\Component\HttpKernel\Log\Logger;
 use Symfony\Component\JsonPath\JsonPathBundle;
 use Symfony\Component\JsonSchema\JsonSchemaBundle;
 use Symfony\Component\JsonStreamer\JsonStreamerBundle;
@@ -202,6 +203,35 @@ class MicroKernelTraitTest extends TestCase
         $response = $kernel->handle($request, HttpKernelInterface::MAIN_REQUEST, false);
 
         $this->assertSame('Hello World!', $response->getContent());
+    }
+
+    public function testDefaultLoggerIsResetBetweenRequests()
+    {
+        $kernel = $this->kernel = new class('default_logger') extends MinimalKernel {
+            protected function configureContainer(ContainerConfigurator $c): void
+            {
+                $c->extension('framework', []);
+                $c->services()->alias('test.logger', 'logger')->public();
+            }
+        };
+        $kernel->boot();
+
+        $logger = $kernel->getContainer()->get('test.logger');
+        $this->assertInstanceOf(Logger::class, $logger);
+        $logger->enableDebug();
+
+        $initialErrorLog = ini_set('error_log', file_exists('/dev/null') ? '/dev/null' : 'nul');
+        try {
+            $logger->error('An error of the previous request');
+        } finally {
+            ini_set('error_log', $initialErrorLog);
+        }
+        $this->assertCount(1, $logger->getLogs());
+
+        $kernel->getContainer()->get('services_resetter')->reset();
+
+        $this->assertSame([], $logger->getLogs());
+        $this->assertSame(0, $logger->countErrors());
     }
 
     public function testSimpleKernel()

@@ -321,6 +321,18 @@ class KeyBindingWidgetTest extends TestCase
         $this->assertStringNotContainsString('Ghost', implode('', $this->renderStripped($widget)));
     }
 
+    public function testALabelWithLineBreaksStaysOnItsRow()
+    {
+        [$widget] = $this->createWithTui(
+            new Keybindings(['move_up' => [Key::UP]]),
+            ['move_up' => "Move\r\nUp"]
+        );
+        $widget->setGlobalKeybindings(new Keybindings(['quit' => ['ctrl+q']]), ['quit' => "Qu\nit"]);
+        $widget->setKeyLabels([Key::UP => "Arrow\n\nUp"]);
+
+        $this->assertSame([' Arrow Up  Move Up'.str_repeat(' ', 25).' │  Ctrl+Q  Qu it'], $this->renderStripped($widget, 60));
+    }
+
     // --- setKeyLabels() ---
 
     public function testKeyLabelOverrideAppearsInRender()

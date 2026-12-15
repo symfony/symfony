@@ -1178,6 +1178,10 @@ abstract class AbstractAsciiTestCase extends TestCase
             ['iPhone', 'iPhone'],
             ['iOS', 'iOS'],
             ['aJSON', 'aJSON'],
+            ['iPhoneX', 'iPhone X'],
+            ['XMLA', 'XML A'],
+            ['getIOSVersion', 'get iOS version'],
+            ['xIPhone', 'x iPhone'],
         ];
     }
 
@@ -1225,6 +1229,9 @@ abstract class AbstractAsciiTestCase extends TestCase
             ['abcdefghij', 'ABCDEFGHIJ'],
             ['i_os', 'iOS'],
             ['a_json', 'aJSON'],
+            ['i_phone_x', 'iPhone X'],
+            ['get_ios_version', 'get iOS version'],
+            ['x_i_phone', 'x iPhone'],
         ];
     }
 

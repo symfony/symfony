@@ -64,10 +64,15 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Amount;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Article;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\ArticleTeaser;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\ArticleView;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Author;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\AuthorView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\AutoNestedFlatTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\AutoNestedInnerSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\AutoNestedOtherTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\AutoNestedOuterSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\BankAccount;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\BankAccountInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\BankAccountView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\BasePaymentView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Cost;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\CostRequestView;
@@ -231,6 +236,17 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransfor
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ChildWithoutClassTransformerTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ParentSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ParentTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\ChildDeliverySource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\DeliverySource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\DeliveryWithCitySource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\DeliveryWrapperSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\GetHookDeliverySource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\RedeclaredSetHookDelivery;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\RejectedCityDeliverySource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\RenamedCityDeliverySource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\RequiredCityDeliverySource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\ScheduleSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\SetHookDeliverySource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeMultiTarget\AddressSource as NestedMergeMultiTargetAddressSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeMultiTarget\Order as NestedMergeMultiTargetOrder;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeMultiTarget\OrderSource as NestedMergeMultiTargetOrderSource;
@@ -284,6 +300,14 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructor\Source as 
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructor\Target as PromotedConstructorTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructorWithMetadata\Source as PromotedConstructorWithMetadataSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructorWithMetadata\Target as PromotedConstructorWithMetadataTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\Event as PromotedPropertiesWithInstanceHookEvent;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\EventSource as PromotedPropertiesWithInstanceHookEventSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\PlainSource as PromotedPropertiesWithInstanceHookPlainSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\Source as PromotedPropertiesWithInstanceHookSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\Target as PromotedPropertiesWithInstanceHookTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\TargetReturnedAsIs as PromotedPropertiesWithInstanceHookTargetReturnedAsIs;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\TargetWithOwnTransform as PromotedPropertiesWithInstanceHookTargetWithOwnTransform;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\TargetWithSetter as PromotedPropertiesWithInstanceHookTargetWithSetter;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ProxiedSource\Address as ProxiedSourceAddress;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ProxiedSource\AddressDto as ProxiedSourceAddressDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ProxiedSource\CountryDoctrineProxy;
@@ -654,6 +678,59 @@ final class ObjectMapperTest extends TestCase
         $this->assertInstanceOf(InstanceCallbackWithArgumentsB::class, $b);
         $this->assertSame($a, $b->transformSource);
         $this->assertInstanceOf(InstanceCallbackWithArgumentsB::class, $b->transformValue);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testPromotedPropertiesAreMappedOnATargetCreatedByAClassTransform(?PropertyAccessorInterface $accessor)
+    {
+        $target = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PromotedPropertiesWithInstanceHookSource(), PromotedPropertiesWithInstanceHookTarget::class);
+
+        $this->assertInstanceOf(PromotedPropertiesWithInstanceHookTarget::class, $target);
+        $this->assertSame('factory-id', $target->id);
+        $this->assertSame('Ana', $target->name);
+        $this->assertSame('ana@example.com', $target->email);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testPromotedPropertiesAreMappedOnATargetCreatedByItsOwnClassTransform(?PropertyAccessorInterface $accessor)
+    {
+        $target = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PromotedPropertiesWithInstanceHookPlainSource(), PromotedPropertiesWithInstanceHookTargetWithOwnTransform::class);
+
+        $this->assertSame('Ana', $target->name);
+        $this->assertSame('ana@example.com', $target->email);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testPromotedPropertyRejectedByTheSourceKeepsTheValueOfTheClassTransform(?PropertyAccessorInterface $accessor)
+    {
+        $target = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PromotedPropertiesWithInstanceHookSource(), PromotedPropertiesWithInstanceHookTarget::class);
+
+        $this->assertSame('factory-role', $target->role);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testConstructorParameterThatIsNotPromotedIsLeftToTheClassTransform(?PropertyAccessorInterface $accessor)
+    {
+        $event = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PromotedPropertiesWithInstanceHookEventSource());
+
+        $this->assertInstanceOf(PromotedPropertiesWithInstanceHookEvent::class, $event);
+        $this->assertSame('2026-01-01', $event->startsAt->format('Y-m-d'));
+        $this->assertSame('Launch', $event->title);
+    }
+
+    public function testPromotedPropertyWithASetterIsMappedOnATargetCreatedByAClassTransform()
+    {
+        $target = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor()))->map(new PromotedPropertiesWithInstanceHookSource(), PromotedPropertiesWithInstanceHookTargetWithSetter::class);
+
+        $this->assertSame('ana', $target->getNickname());
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testPromotedPropertiesAreMappedOnTheInstanceAClassTransformReturnsAsIs(?PropertyAccessorInterface $accessor)
+    {
+        $target = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PromotedPropertiesWithInstanceHookSource(), PromotedPropertiesWithInstanceHookTargetReturnedAsIs::class);
+
+        $this->assertSame('Ana', $target->name);
     }
 
     public function testMapStruct()
@@ -1811,6 +1888,44 @@ final class ObjectMapperTest extends TestCase
         $this->assertSame('from inner', $result->inner);
     }
 
+    #[DataProvider('provideBankAccountMappers')]
+    public function testTargetPropertyMapWithoutSourceIsNotAppliedWhenTheSourceDeclaresTheMapping(ObjectMapper $mapper)
+    {
+        $account = $mapper->map(new BankAccountInput('DE89370400440532013000'));
+
+        $this->assertInstanceOf(BankAccount::class, $account);
+        $this->assertSame('DE89370400440532013000', $account->iban);
+        $this->assertSame('******************3000', $mapper->map($account, BankAccountView::class)->iban);
+    }
+
+    #[DataProvider('provideBankAccountMappers')]
+    public function testTargetPropertyMapWithoutSourceDoesNotDropTheValueWhenTheSourceDeclaresTheMapping(ObjectMapper $mapper)
+    {
+        $account = $mapper->map(new BankAccountInput('DE89370400440532013000', '', 'Alice'));
+
+        $this->assertSame('Alice', $account->holder);
+        $this->assertSame('ALICE', $mapper->map($account, BankAccountView::class)->holder);
+    }
+
+    #[DataProvider('provideBankAccountMappers')]
+    public function testTargetPropertyMapWithSourceIsAppliedWhenTheSourceDeclaresTheMapping(ObjectMapper $mapper)
+    {
+        $this->assertSame('COBADEFFXXX', $mapper->map(new BankAccountInput('DE89370400440532013000', 'cobadeffxxx'))->bic);
+    }
+
+    public static function provideBankAccountMappers(): iterable
+    {
+        yield 'metadata read from the source' => [new ObjectMapper()];
+        yield 'class map' => [new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [BankAccountInput::class => BankAccount::class, BankAccount::class => BankAccountView::class]))];
+    }
+
+    public function testTargetPropertyMapWithoutSourceIsAppliedWhenTheTargetDeclaresTheMapping()
+    {
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), [Author::class => AuthorView::class]));
+
+        $this->assertSame('ALICE', $mapper->map(new Author('Alice'), AuthorView::class)->name);
+    }
+
     #[DataProvider('provideTalkMappers')]
     public function testTargetPropertyMapWithoutSourceAppliesItsTransform(ObjectMapper $mapper)
     {
@@ -2563,6 +2678,84 @@ final class ObjectMapperTest extends TestCase
         $order = (new ObjectMapper())->map($source, $target);
 
         $this->assertSame('Paris', $order->city);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNestedMergeKeepsTheConstructorPropertiesTheSourceDoesNotGive(?PropertyAccessorInterface $accessor)
+    {
+        $mapper = new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor);
+        $delivery = $mapper->map(new DeliverySource());
+
+        $this->assertSame('42', $delivery->number);
+        $this->assertSame('Paris', $delivery->city);
+        $this->assertSame('75001', $delivery->zip);
+        $this->assertSame('FR', $delivery->country);
+        $this->assertSame('Lyon', $mapper->map(new DeliveryWithCitySource())->city);
+        $this->assertSame('Lyon', $mapper->map(new RenamedCityDeliverySource())->city);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNestedMergeIntoALazyTargetKeepsTheConstructorPropertiesTheSourceDoesNotGive(?PropertyAccessorInterface $accessor)
+    {
+        $wrapper = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new DeliveryWrapperSource());
+
+        $this->assertSame('Paris', $wrapper->delivery->city);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNestedMergeGivesItsValueToARequiredConstructorParameter(?PropertyAccessorInterface $accessor)
+    {
+        $delivery = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new RequiredCityDeliverySource());
+
+        $this->assertSame('42', $delivery->number);
+        $this->assertSame('Paris', $delivery->city);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNestedMergeGivesItsValueToAConstructorPropertyThatTheSourceRejects(?PropertyAccessorInterface $accessor)
+    {
+        $delivery = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new RejectedCityDeliverySource());
+
+        $this->assertSame('Paris', $delivery->city);
+    }
+
+    public function testNestedMergeKeepsAPrivateConstructorPropertyOfAParentClass()
+    {
+        $delivery = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor()))->map(new ChildDeliverySource());
+
+        $this->assertSame('Paris', $delivery->getCity());
+        $this->assertSame('75001', $delivery->zip);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNestedMergeKeepsAPromotedPropertyWithAGetHook(?PropertyAccessorInterface $accessor)
+    {
+        $delivery = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new GetHookDeliverySource());
+
+        $this->assertSame('City of Paris', $delivery->city);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNestedMergeLeavesTheConstructorParametersThatAreNotPromotedToTheConstructor(?PropertyAccessorInterface $accessor)
+    {
+        $schedule = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new ScheduleSource());
+
+        $this->assertSame('2026-01-01', $schedule->startsAt->format('Y-m-d'));
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNestedMergeLeavesAPromotedPropertyWithASetHookToTheConstructor(?PropertyAccessorInterface $accessor)
+    {
+        $mapper = new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor);
+        $delivery = $mapper->map(new SetHookDeliverySource());
+
+        $this->assertSame('', $delivery->city);
+        $this->assertSame('75001', $delivery->zip);
+
+        $delivery = $mapper->map(new DeliverySource(), RedeclaredSetHookDelivery::class);
+
+        $this->assertSame('', $delivery->city);
+        $this->assertSame('75001', $delivery->zip);
     }
 
     #[DataProvider('provideAccessor')]

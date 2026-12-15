@@ -696,7 +696,8 @@ final class Dotenv
             return $_ENV[$name] ?? null;
         }
 
-        return false !== ($value = getenv($name, true)) ? $value : null;
+        // "composer dump-env" defines a getenv() function in this namespace that returns a placeholder for every name, so the native one is called by its string name
+        return false !== ($value = ('getenv')($name, true)) ? $value : null;
     }
 
     /**

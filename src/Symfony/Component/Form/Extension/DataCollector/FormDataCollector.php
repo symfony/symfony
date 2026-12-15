@@ -84,6 +84,9 @@ class FormDataCollector extends DataCollector implements FormDataCollectorInterf
             'forms_by_hash' => [],
             'nb_errors' => 0,
         ];
+        $this->dataByForm = [];
+        $this->dataByView = [];
+        $this->formsByView = [];
     }
 
     public function associateFormWithView(FormInterface $form, FormView $view): void

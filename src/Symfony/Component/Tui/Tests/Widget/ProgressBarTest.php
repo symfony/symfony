@@ -257,6 +257,19 @@ class ProgressBarTest extends TestCase
         $this->assertStringContainsString('25%', $content);
     }
 
+    public function testAMessageWithLineBreaksStaysOnOneRow()
+    {
+        $bar = new ProgressBarWidget(10, '%message% %filename% [%bar%]');
+        $bar->setBarWidth(4);
+        $bar->setBarCharacter('=');
+        $bar->setEmptyBarCharacter('-');
+        $bar->setMessage("one\r\ntwo");
+        $bar->setMessage("three\n\nfour", 'filename');
+        $lines = array_map(AnsiUtils::stripAnsiCodes(...), $bar->render(new RenderContext(30, 24)));
+
+        $this->assertSame(['one two three four [----]     '], $lines);
+    }
+
     public function testCustomPlaceholderFormatter()
     {
         $bar = new ProgressBarWidget(100);

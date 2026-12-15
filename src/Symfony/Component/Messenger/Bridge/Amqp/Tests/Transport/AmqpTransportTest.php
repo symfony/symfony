@@ -18,8 +18,13 @@ use Symfony\Component\Messenger\Bridge\Amqp\Transport\AmqpReceivedStamp;
 use Symfony\Component\Messenger\Bridge\Amqp\Transport\AmqpTransport;
 use Symfony\Component\Messenger\Bridge\Amqp\Transport\Connection;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Handler\HandlerDescriptor;
+use Symfony\Component\Messenger\Handler\HandlersLocator;
+use Symfony\Component\Messenger\MessageBus;
+use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 use Symfony\Component\Messenger\Transport\TransportInterface;
+use Symfony\Component\Messenger\Worker;
 
 #[RequiresPhpExtension('amqp')]
 class AmqpTransportTest extends TestCase
@@ -63,6 +68,29 @@ class AmqpTransportTest extends TestCase
         $connection->expects($this->once())->method('keepalive');
 
         $transport->keepalive(new Envelope(new DummyMessage('foo'), [new AmqpReceivedStamp($this->createStub(\AMQPEnvelope::class), 'queueName')]));
+    }
+
+    public function testWorkerGetsEachMessageWhenItIsReadyToHandleIt()
+    {
+        $serializer = $this->createStub(SerializerInterface::class);
+        $serializer->method('decode')->willReturnCallback(static fn () => new Envelope(new DummyMessage('Decoded.')));
+
+        $connection = $this->createMock(Connection::class);
+        $connection->method('getQueueNames')->willReturn(['queueName']);
+        $connection->expects($this->once())->method('get')->with('queueName')->willReturn($this->createStub(\AMQPEnvelope::class));
+        $connection->expects($this->once())->method('keepalive');
+
+        $worker = null;
+        $handler = static function () use (&$worker) {
+            $worker->keepalive(30);
+            $worker->stop();
+        };
+        $bus = new MessageBus([new HandleMessageMiddleware(new HandlersLocator([
+            DummyMessage::class => [new HandlerDescriptor($handler)],
+        ]))]);
+
+        $worker = new Worker([$this->getTransport($serializer, $connection)], $bus);
+        $worker->run(['fetch_size' => 2]);
     }
 
     public function testSendBatch()

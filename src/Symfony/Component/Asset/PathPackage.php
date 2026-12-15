@@ -48,14 +48,18 @@ class PathPackage extends Package
 
     public function getUrl(string $path): string
     {
-        $versionedPath = parent::getUrl($path);
+        if ($this->isAbsoluteUrl($path)) {
+            return $path;
+        }
+
+        $versionedPath = parent::getVersionStrategy()->applyVersion($path);
 
         // if absolute or begins with /, we're done
-        if ($this->isAbsoluteUrl($versionedPath) || ($versionedPath && '/' === $versionedPath[0])) {
+        if (str_starts_with($versionedPath, '/') || ($path !== $versionedPath && $this->isAbsoluteUrl($versionedPath))) {
             return $versionedPath;
         }
 
-        return $this->getBasePath().ltrim($versionedPath, '/');
+        return $this->getBasePath().$versionedPath;
     }
 
     /**

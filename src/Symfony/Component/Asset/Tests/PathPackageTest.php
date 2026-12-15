@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Asset\Context\ContextInterface;
 use Symfony\Component\Asset\PathPackage;
+use Symfony\Component\Asset\VersionStrategy\EmptyVersionStrategy;
 use Symfony\Component\Asset\VersionStrategy\StaticVersionStrategy;
 use Symfony\Component\Asset\VersionStrategy\VersionStrategyInterface;
 
@@ -77,6 +78,32 @@ class PathPackageTest extends TestCase
             ['/bar', 'foo/', '', 'baz', '/bar/foo/baz?v1'],
             ['/bar', '/foo/', '', 'baz', '/bar/foo/baz?v1'],
         ];
+    }
+
+    public function testUnchangedRelativePathIsCheckedOnlyOnce()
+    {
+        $package = new class('/assets', new EmptyVersionStrategy()) extends PathPackage {
+            public int $checks = 0;
+
+            protected function isAbsoluteUrl(string $url): bool
+            {
+                ++$this->checks;
+
+                return parent::isAbsoluteUrl($url);
+            }
+        };
+
+        $this->assertSame('/assets/img/item.webp', $package->getUrl('img/item.webp'));
+        $this->assertSame(1, $package->checks);
+    }
+
+    public function testVersionStrategyCanReturnRootRelativePath()
+    {
+        $strategy = $this->createStub(VersionStrategyInterface::class);
+        $strategy->method('applyVersion')->willReturn('/build/main.abc.css');
+        $package = new PathPackage('/assets', $strategy);
+
+        $this->assertSame('/build/main.abc.css', $package->getUrl('main.css'));
     }
 
     public function testVersionStrategyGivesAbsoluteURL()

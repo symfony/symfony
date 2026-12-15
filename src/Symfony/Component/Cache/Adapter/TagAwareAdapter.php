@@ -382,6 +382,11 @@ class TagAwareAdapter implements TagAwareAdapterInterface, TagAwareCacheInterfac
             return $tagVersions;
         }
 
+        // Versions are kept in expiry order: if the last one is expired, all of them are
+        if ($now > ($this->knownTagVersions[array_key_last($this->knownTagVersions) ?? ''][0] ?? \INF)) {
+            $this->knownTagVersions = [];
+        }
+
         $newTags = [];
         $newVersion = null;
         $expiration = $now + $this->knownTagVersionsTtl;

@@ -82,6 +82,26 @@ class TagAwareAdapterTest extends AdapterTestCase
         $this->assertFalse($pool->getItem('foo')->isHit()); // known tag version has expired
     }
 
+    public function testOnlyExpiredTagVersionsAreRemovedWhenFetchingNewVersions()
+    {
+        $pool = new TagAwareAdapter(new ArrayAdapter(), null, 10);
+        $versions = new \ReflectionProperty($pool, 'knownTagVersions');
+
+        $pool->save($pool->getItem('first')->tag('a'));
+        sleep(5);
+        $pool->save($pool->getItem('second')->tag('b'));
+        sleep(6);
+        $pool->save($pool->getItem('third')->tag('c'));
+
+        $this->assertSame(['b', 'c'], array_keys($versions->getValue($pool)));
+
+        sleep(11);
+        $pool->save($pool->getItem('fourth')->tag('d'));
+
+        $this->assertSame(['d'], array_keys($versions->getValue($pool)));
+        $this->assertTrue($pool->getItem('first')->isHit());
+    }
+
     public function testGetItemsWithNumericStringKeys()
     {
         $adapter = new TagAwareAdapter(new ArrayAdapter());

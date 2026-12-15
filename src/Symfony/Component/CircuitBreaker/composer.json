@@ -1,0 +1,23 @@
+{
+    "name": "symfony/circuit-breaker",
+    "type": "library",
+    "description": "Limits calls to failing dependencies and probes for recovery",
+    "homepage": "https://symfony.com",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Symfony Community",
+            "homepage": "https://symfony.com/contributors"
+        }
+    ],
+    "require": {
+        "php": ">=8.4.1"
+    },
+    "autoload": {
+        "psr-4": { "Symfony\\Component\\CircuitBreaker\\": "" },
+        "exclude-from-classmap": [
+            "/Tests/"
+        ]
+    },
+    "minimum-stability": "dev"
+}

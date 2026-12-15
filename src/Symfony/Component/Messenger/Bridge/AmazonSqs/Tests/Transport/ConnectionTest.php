@@ -918,49 +918,33 @@ class ConnectionTest extends TestCase
         $this->assertSame(1, $httpClient->requests, 'Only the receive should have been sent');
     }
 
-    #[Group('time-sensitive')]
-    public function testReleaseCountsTheVisibilityTimeoutFromBeforeTheQueueUrlIsResolved()
+    public function testReleaseDoesNothingForAMessageAKeepaliveWasAttemptedFor()
     {
-        $client = $this->createReceivingClient(['a']);
-        $client->expects($this->once())->method('getQueueUrl')->willReturnCallback(static function () {
-            sleep(15);
-
-            return ResultMockFactory::create(GetQueueUrlResult::class, ['QueueUrl' => 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue']);
-        });
-        $client->expects($this->never())->method('changeMessageVisibility');
-
-        $connection = new Connection(['auto_setup' => false, 'visibility_timeout' => 30], $client);
-        $connection->get();
-        $connection->release('a');
-    }
-
-    public function testReleaseDoesNothingForAMessageKeptAlive()
-    {
-        $client = $this->createReceivingClient(['a']);
-        $client->expects($this->once())->method('changeMessageVisibility')->with($this->callback(static fn (array $input) => 30 === $input['VisibilityTimeout']))->willReturn(ResultMockFactory::create(Result::class));
+        $client = $this->createReceivingClient(['a', 'b', 'c']);
+        $client->expects($this->exactly(2))->method('changeMessageVisibility')->with($this->callback(static fn (array $input) => 30 === $input['VisibilityTimeout']))->willReturnOnConsecutiveCalls(
+            ResultMockFactory::create(Result::class),
+            ResultMockFactory::createFailing(Result::class, 500, 'SQS is unavailable'),
+        );
 
         $connection = new Connection(['auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
-        $connection->get();
+        $connection->get(3);
         $connection->keepalive('a');
-        $connection->release('a');
-    }
-
-    public function testReleaseDoesNothingForAMessageWhoseKeepaliveFailed()
-    {
-        $client = $this->createReceivingClient(['a']);
-        $client->expects($this->once())->method('changeMessageVisibility')->willReturn(ResultMockFactory::createFailing(Result::class, 500, 'SQS is unavailable'));
-
-        $connection = new Connection(['auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
-        $connection->get();
 
         try {
-            $connection->keepalive('a');
+            $connection->keepalive('b');
             $this->fail('The keepalive should have failed.');
         } catch (HttpException) {
-            // SQS may still have applied it
         }
 
-        $connection->release('a');
+        try {
+            $connection->keepalive('c', 60);
+            $this->fail('The keepalive should have been refused.');
+        } catch (TransportException) {
+        }
+
+        foreach (['a', 'b', 'c'] as $id) {
+            $connection->release($id);
+        }
     }
 
     public function testReleaseDoesNothingForAMessageTheConnectionDidNotReceive()
@@ -972,22 +956,29 @@ class ConnectionTest extends TestCase
         $connection->release('a');
     }
 
-    public function testReleaseDoesNothingForDeletedRejectedAndReleasedMessages()
+    public function testReleaseDoesNothingForDeletedRejectedReleasedAndResetMessages()
     {
         $client = $this->createReceivingClient(['a', 'b', 'c', 'd']);
-        $client->expects($this->exactly(3))->method('deleteMessage')->willReturn(ResultMockFactory::create(Result::class));
-        $client->expects($this->once())->method('changeMessageVisibility')->with($this->callback(static fn (array $input) => 'd' === $input['ReceiptHandle']))->willReturn(ResultMockFactory::create(Result::class));
+        $client->expects($this->exactly(2))->method('deleteMessage')->willReturn(ResultMockFactory::create(Result::class));
+        $released = [];
+        $client->expects($this->exactly(2))->method('changeMessageVisibility')->willReturnCallback(static function (array $input) use (&$released) {
+            $released[] = $input['ReceiptHandle'];
+
+            return ResultMockFactory::create(Result::class);
+        });
 
         $connection = new Connection(['auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
-        $connection->get(4);
+        $connection->get(3);
         $connection->delete('a');
         $connection->reject('b');
-        $connection->reject('c');
-        $connection->release('d');
+        $connection->release('c');
+        $connection->reset();
 
         foreach (['a', 'b', 'c', 'd'] as $id) {
             $connection->release($id);
         }
+
+        $this->assertSame(['c', 'd'], $released);
     }
 
     public function testReleaseDoesNothingForAMessageRejectedWithoutDeletion()
@@ -1033,42 +1024,7 @@ class ConnectionTest extends TestCase
         sleep(15);
         $connection->get();
 
-        $this->assertSame(['b'], array_keys((new \ReflectionProperty(Connection::class, 'releasable'))->getValue($connection)));
-    }
-
-    #[RequiresPhpExtension('pcntl')]
-    #[RequiresPhpExtension('posix')]
-    public function testReleaseHoldsTheSignalsUntilTheRequestIsSent()
-    {
-        $received = false;
-        $receivedWhileSending = null;
-        $previousHandler = pcntl_signal_get_handler(\SIGUSR1);
-        $previousAsync = pcntl_async_signals(true);
-        pcntl_signal(\SIGUSR1, static function () use (&$received) { $received = true; });
-
-        try {
-            $body = (static function () use (&$received, &$receivedWhileSending) {
-                posix_kill(posix_getpid(), \SIGUSR1);
-                $receivedWhileSending = $received;
-
-                yield '{}';
-            })();
-
-            $httpClient = new MockHttpClient([new MockResponse('{"Messages": [{"MessageId": "1", "ReceiptHandle": "a", "Body": "foo"}]}'), new MockResponse($body)]);
-            $client = new SqsClient(['region' => 'eu-west-1', 'accessKeyId' => 'key', 'accessKeySecret' => 'secret'], null, $httpClient);
-            $connection = new Connection(['queue_name' => 'queue', 'auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.eu-west-1.amazonaws.com/123456789012/queue');
-            $connection->get();
-
-            $connection->release('a');
-
-            $this->assertSame(2, $httpClient->getRequestsCount());
-            $this->assertFalse($receivedWhileSending);
-            $this->assertTrue($received);
-            $this->assertTrue(pcntl_async_signals());
-        } finally {
-            pcntl_signal(\SIGUSR1, $previousHandler);
-            pcntl_async_signals($previousAsync);
-        }
+        $this->assertSame(['b'], array_keys((new \ReflectionProperty(Connection::class, 'releaseDeadlines'))->getValue($connection)));
     }
 
     public function testSetupDoesNotAskStsWhenNoAccountIsConfigured()
@@ -1286,7 +1242,7 @@ class ConnectionTest extends TestCase
     #[DataProvider('provideCallsThatIgnoreTheirResult')]
     #[RequiresPhpExtension('pcntl')]
     #[RequiresPhpExtension('posix')]
-    public function testItHoldsTheSignalsUntilTheRequestIsSent(callable $call)
+    public function testItHoldsTheSignalsUntilTheRequestIsSent(callable $call, array $previousResponses = [])
     {
         $received = false;
         $receivedWhileSending = null;
@@ -1303,7 +1259,7 @@ class ConnectionTest extends TestCase
                 yield '{}';
             })();
 
-            $httpClient = new MockHttpClient(new MockResponse($body));
+            $httpClient = new MockHttpClient([...$previousResponses, new MockResponse($body)]);
             $client = new SqsClient(['region' => 'eu-west-1', 'accessKeyId' => 'key', 'accessKeySecret' => 'secret'], null, $httpClient);
             $connection = new Connection(['queue_name' => 'queue', 'auto_setup' => false, 'visibility_timeout' => 30, 'delete_on_rejection' => false], $client, 'https://sqs.eu-west-1.amazonaws.com/123456789012/queue');
 
@@ -1325,6 +1281,10 @@ class ConnectionTest extends TestCase
         yield 'reject' => [static fn (Connection $connection) => $connection->reject('receipt-handle')];
         yield 'keepalive' => [static fn (Connection $connection) => $connection->keepalive('receipt-handle', 10)];
         yield 'send' => [static fn (Connection $connection) => $connection->send('body', ['type' => 'foo'])];
+        yield 'release' => [static function (Connection $connection) {
+            $connection->get();
+            $connection->release('receipt-handle');
+        }, [new MockResponse('{"Messages": [{"MessageId": "1", "ReceiptHandle": "receipt-handle", "Body": "foo"}]}')]];
     }
 
     #[RequiresPhpExtension('pcntl')]
@@ -1480,9 +1440,6 @@ class ConnectionTest extends TestCase
         return 'dev-master' === $version || version_compare($version, '2.0.0') >= 0;
     }
 
-    /**
-     * @param list<string> $receiptHandles
-     */
     private function createReceivingClient(array $receiptHandles): SqsClient&MockObject
     {
         $client = $this->createMock(SqsClient::class);

@@ -67,15 +67,11 @@ class Connection
     private array $configuration;
     private SqsClient $client;
     private ?ReceiveMessageResult $currentResponse = null;
-    private ?float $currentResponseSentAt = null;
+    private ?float $receiveStartedAt = null;
     /** @var array[] */
     private array $buffer = [];
-    /**
-     * Until when release() may make a received message visible again, by receipt handle (monotonic clock, in seconds: a change of the system time does not move it).
-     *
-     * @var array<string, float>
-     */
-    private array $releasable = [];
+    /** @var array<string, float> Release deadlines by receipt handle, in monotonic seconds */
+    private array $releaseDeadlines = [];
 
     public function __construct(
         array $configuration,
@@ -246,10 +242,10 @@ class Connection
     private function fetchMessages(int $fetchSize): bool
     {
         if (null === $this->currentResponse) {
-            // SQS starts the visibility timeout when it answers, which is after this
-            $this->currentResponseSentAt = hrtime(true) / 1e9;
+            $queueUrl = $this->getQueueUrl();
+            $this->receiveStartedAt = hrtime(true) / 1e9;
             $this->currentResponse = $this->client->receiveMessage([
-                'QueueUrl' => $this->getQueueUrl(),
+                'QueueUrl' => $queueUrl,
                 'VisibilityTimeout' => $this->configuration['visibility_timeout'],
                 'MaxNumberOfMessages' => min($fetchSize, 10), // SQS limitation
                 'MessageAttributeNames' => ['All'],
@@ -280,10 +276,9 @@ class Connection
             return false;
         }
 
-        // past half of the visibility timeout counted from the receive request, a release could reach SQS after another worker received the message
-        $releasableUntil = null !== $this->configuration['visibility_timeout'] ? $this->currentResponseSentAt + $this->configuration['visibility_timeout'] / 2 : null;
+        $releaseDeadline = null !== $this->configuration['visibility_timeout'] ? $this->receiveStartedAt + $this->configuration['visibility_timeout'] / 2 : null;
         $now = hrtime(true) / 1e9;
-        $this->releasable = array_filter($this->releasable, static fn (float $until) => $until > $now);
+        $this->releaseDeadlines = array_filter($this->releaseDeadlines, static fn (float $deadline) => $deadline > $now);
 
         foreach ($this->currentResponse->getMessages() as $message) {
             $headers = [];
@@ -301,8 +296,8 @@ class Connection
                 $headers[$name] = $attribute->getStringValue();
             }
 
-            if (null !== $releasableUntil && $releasableUntil > $now && null !== $message->getReceiptHandle()) {
-                $this->releasable[$message->getReceiptHandle()] = $releasableUntil;
+            if (null !== $releaseDeadline && $releaseDeadline > $now && null !== $message->getReceiptHandle()) {
+                $this->releaseDeadlines[$message->getReceiptHandle()] = $releaseDeadline;
             }
 
             $this->buffer[] = [
@@ -362,7 +357,7 @@ class Connection
 
     public function delete(string $id): void
     {
-        unset($this->releasable[$id]);
+        unset($this->releaseDeadlines[$id]);
 
         $this->holdSignals(fn () => $this->client->deleteMessage([
             'QueueUrl' => $this->getQueueUrl(),
@@ -372,7 +367,7 @@ class Connection
 
     public function reject(string $id): void
     {
-        unset($this->releasable[$id]);
+        unset($this->releaseDeadlines[$id]);
 
         if ($this->configuration['delete_on_rejection']) {
             $this->delete($id);
@@ -390,6 +385,8 @@ class Connection
      */
     public function keepalive(string $id, ?int $seconds = null): void
     {
+        unset($this->releaseDeadlines[$id]);
+
         $visibilityTimeout = $this->configuration['visibility_timeout'];
         if (null !== $visibilityTimeout && null !== $seconds && $visibilityTimeout < $seconds) {
             throw new TransportException(\sprintf('SQS visibility_timeout (%ds) cannot be smaller than the keepalive interval (%ds).', $visibilityTimeout, $seconds));
@@ -403,9 +400,6 @@ class Connection
             throw new TransportException('Cannot keep an Amazon SQS message alive without a "visibility_timeout" option on the transport.');
         }
 
-        // the timeout of a message kept alive is not tracked: release() leaves it alone
-        unset($this->releasable[$id]);
-
         $this->holdSignals(fn () => $this->client->changeMessageVisibility([
             'QueueUrl' => $this->getQueueUrl(),
             'ReceiptHandle' => $id,
@@ -414,27 +408,25 @@ class Connection
     }
 
     /**
-     * Makes a message that get() returned visible again, on a best-effort basis.
+     * Makes a recently received message visible again, on a best-effort basis.
      *
-     * SQS gives no way to check that a message is still ours, and some implementations accept the receipt handle
-     * of an earlier delivery: once the visibility timeout ended and another worker received the message, a release
-     * would make it visible while that worker handles it. So a message is released only within the first half of
-     * the "visibility_timeout" option, counted from when the receive was sent, and never once it was kept alive,
-     * deleted, rejected or released. Without that option, nothing is sent.
+     * SQS cannot confirm that a receipt handle still owns the delivery.
+     * Only release messages within the first half of the configured visibility timeout,
+     * before any keepalive or settlement attempt.
      */
     public function release(string $id): void
     {
         $this->holdSignals(function () use ($id) {
-            $releasableUntil = $this->releasable[$id] ?? null;
-            unset($this->releasable[$id]);
+            $releaseDeadline = $this->releaseDeadlines[$id] ?? null;
+            unset($this->releaseDeadlines[$id]);
 
-            if (null === $releasableUntil) {
+            if (null === $releaseDeadline) {
                 return null;
             }
 
             $queueUrl = $this->getQueueUrl();
 
-            if (hrtime(true) / 1e9 >= $releasableUntil) {
+            if (hrtime(true) / 1e9 >= $releaseDeadline) {
                 return null;
             }
 
@@ -552,6 +544,7 @@ class Connection
             }
 
             foreach ($this->getPendingMessages(\count($this->buffer)) as $message) {
+                unset($this->releaseDeadlines[$message['id']]);
                 $this->client->changeMessageVisibility([
                     'QueueUrl' => $this->getQueueUrl(),
                     'ReceiptHandle' => $message['id'],

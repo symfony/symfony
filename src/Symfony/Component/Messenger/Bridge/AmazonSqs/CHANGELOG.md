@@ -4,7 +4,7 @@ CHANGELOG
 8.3
 ---
 
- * Make `AmazonSqsReceiver` and `AmazonSqsTransport` implement `ReleasableReceiverInterface`, on a best-effort basis that needs the `visibility_timeout` option
+ * Make `AmazonSqsReceiver` and `AmazonSqsTransport` implement `ReleasableReceiverInterface` for best-effort release when `visibility_timeout` is configured
 
 8.2
 ---

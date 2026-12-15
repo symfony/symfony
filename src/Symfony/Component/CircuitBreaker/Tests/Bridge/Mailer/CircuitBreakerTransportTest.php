@@ -25,7 +25,7 @@ use Symfony\Component\Mime\Email;
 
 class CircuitBreakerTransportTest extends TestCase
 {
-    public function testFailoverCanSelectBackupWithoutCallingAnOpenPrimary(): void
+    public function testFailoverCanSelectBackupWithoutCallingAnOpenPrimary()
     {
         $message = (new Email())->from('a@example.org')->to('b@example.org')->text('Order received');
         $primary = $this->createMock(TransportInterface::class);
@@ -46,7 +46,7 @@ class CircuitBreakerTransportTest extends TestCase
         $breaker->acquire();
     }
 
-    public function testCancelledDeliveryDoesNotResetTheFailureCount(): void
+    public function testCancelledDeliveryDoesNotResetTheFailureCount()
     {
         $transport = $this->createMock(TransportInterface::class);
         $transport->expects($this->once())->method('send')->willReturn(null);

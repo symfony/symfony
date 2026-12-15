@@ -1,0 +1,9 @@
+---------------------------------------------------------------------------
+
+by Neirda24 at 2026-12-14T11:54:06Z
+
+Agreed, done in a second commit.
+
+`createRequest()` now adds the context query string, as you suggested. The new case in `UrlMatcherTest` also runs for the compiled, redirectable and traceable matchers, since their tests extend it. I added a CHANGELOG line, because it changes what `request` holds when `match()` gets no request and the context has a query string.
+
+I also ran it with #69015 merged in. `router:match --query` now gives the same result as `Router::match()` for `_query` requirements and for conditions on `request.query` or `context`. The two PRs only conflict on the CHANGELOG.

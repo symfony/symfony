@@ -873,13 +873,27 @@ class RedisExtIntegrationTest extends TestCase
     {
         $this->connection->add('{"message": "1"}', ['type' => DummyMessage::class]);
         $id = $this->connection->get()[0]['id'];
-        $this->redis->xclaim($this->getConnectionStream($this->connection), $this->getConnectionGroup($this->connection), 'consumer', 0, [$id], ['IDLE' => 1000000, 'JUSTID']);
+        $consumer = $this->getConnectionConsumer($this->connection);
+        $this->redis->xclaim($this->getConnectionStream($this->connection), $this->getConnectionGroup($this->connection), $consumer, 0, [$id], ['IDLE' => 1000000, 'JUSTID']);
 
         $this->connection->keepalive($id);
 
         $pending = $this->redis->xpending($this->getConnectionStream($this->connection), $this->getConnectionGroup($this->connection), '-', '+', 10);
-        $this->assertSame([$id, 'consumer', 1], [$pending[0][0], $pending[0][1], $pending[0][3]]);
+        $this->assertSame([$id, $consumer, 1], [$pending[0][0], $pending[0][1], $pending[0][3]]);
         $this->assertLessThan(60000, $pending[0][2]);
+    }
+
+    public function testAMessageThatWasKeptAliveIsReleasedToAnotherConsumer()
+    {
+        $this->connection->add('{"message": "1"}', ['type' => DummyMessage::class]);
+        $id = $this->connection->get()[0]['id'];
+
+        $this->connection->keepalive($id);
+        $this->assertNull($this->createConsumer('other-consumer')->get(), 'The message is hidden while it is kept alive');
+
+        $this->connection->release($id);
+
+        $this->assertSame($id, $this->createConsumer('other-consumer')->get()[0]['id']);
     }
 
     public function testAReleasedMessageWaitsBehindAnOlderMessageThatIsStillHandled()
@@ -904,7 +918,7 @@ class RedisExtIntegrationTest extends TestCase
     public function testReleaseIgnoresMessagesThatWereNotDeliveredByThisConnection()
     {
         $this->connection->add('{"message": "1"}', ['type' => DummyMessage::class]);
-        $id = $this->createConsumer('consumer')->get()[0]['id'];
+        $id = $this->createConsumer($this->getConnectionConsumer($this->connection))->get()[0]['id'];
 
         // same consumer name, but this connection did not deliver the message
         $this->connection->release($id);
@@ -915,13 +929,20 @@ class RedisExtIntegrationTest extends TestCase
     public function testAWorkerThatStopsInTheMiddleOfABatchLeavesTheRestToTheOtherConsumers()
     {
         $transport = new RedisTransport($this->connection, new Serializer());
+        $ids = [];
         foreach (['first', 'second', 'third'] as $message) {
-            $transport->send(new Envelope(new DummyMessage($message)));
+            $ids[] = $transport->send(new Envelope(new DummyMessage($message)))->last(TransportMessageIdStamp::class)->getId();
         }
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
 
         (new Worker(['redis' => $transport], new MessageBus(), $dispatcher))->run(['sleep' => 0, 'fetch_size' => 3]);
+
+        // the worker fetched the three messages, and released the two it did not handle: they look idle since the Unix epoch
+        $pending = $this->redis->xpending($this->getConnectionStream($this->connection), $this->getConnectionGroup($this->connection), '-', '+', 10);
+        $this->assertSame([[$ids[1], $this->getConnectionConsumer($this->connection), 1], [$ids[2], $this->getConnectionConsumer($this->connection), 1]], array_map(static fn (array $pending) => [$pending[0], $pending[1], $pending[3]], $pending));
+        $this->assertGreaterThan((time() - 3600) * 1000, $pending[0][2]);
+        $this->assertGreaterThan((time() - 3600) * 1000, $pending[1][2]);
 
         // a consumer looks for abandoned messages when its own pending list is empty, and claims the oldest pending message of the group
         $received = [];
@@ -937,7 +958,16 @@ class RedisExtIntegrationTest extends TestCase
 
     private function createConsumer(string $consumer, array $options = []): Connection
     {
-        return Connection::fromDsn(getenv('MESSENGER_REDIS_DSN'), ['consumer' => $consumer] + $options, $this->createRedisClient());
+        $connection = Connection::fromDsn(getenv('MESSENGER_REDIS_DSN'), ['consumer' => $consumer] + $options, $this->createRedisClient());
+        // a consumer name in the path of the DSN wins over the option
+        (new \ReflectionProperty(Connection::class, 'consumer'))->setValue($connection, $consumer);
+
+        return $connection;
+    }
+
+    private function getConnectionConsumer(Connection $connection): string
+    {
+        return (new \ReflectionProperty(Connection::class, 'consumer'))->getValue($connection);
     }
 
     private function getConnectionGroup(Connection $connection): string

@@ -18,6 +18,7 @@ use Symfony\Component\Messenger\Bridge\Redis\Transport\RedisReceivedStamp;
 use Symfony\Component\Messenger\Bridge\Redis\Transport\RedisTransport;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Stamp\TransportMessageIdStamp;
+use Symfony\Component\Messenger\Transport\Receiver\ReleasableReceiverInterface;
 use Symfony\Component\Messenger\Transport\Sender\BatchSenderInterface;
 use Symfony\Component\Messenger\Transport\Serialization\Serializer;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
@@ -32,6 +33,7 @@ class RedisTransportTest extends TestCase
 
         $this->assertInstanceOf(TransportInterface::class, $transport);
         $this->assertInstanceOf(BatchSenderInterface::class, $transport);
+        $this->assertInstanceOf(ReleasableReceiverInterface::class, $transport);
     }
 
     public function testReceivesMessages()

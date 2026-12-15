@@ -112,7 +112,7 @@ class MailerBundle extends AbstractBundle
                     ->useAttributeAsKey('name')
                     ->prototype('array')
                         ->normalizeKeys(false)
-                        ->acceptAndWrap(['string'], 'value')
+                        ->acceptAndWrap(['string', 'array'], 'value')
                         ->beforeNormalization()
                             ->ifArray()
                             ->then(static fn ($v) => array_keys($v) !== ['value'] ? ['value' => $v] : $v)

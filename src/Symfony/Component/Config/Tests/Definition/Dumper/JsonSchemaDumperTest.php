@@ -583,6 +583,28 @@ class JsonSchemaDumperTest extends TestCase
             ],
         ]];
 
+        $wrappingIntoVariable = (new ArrayNodeDefinition('node'))
+            ->acceptAndWrap(['string', 'array'], 'value')
+            ->children()
+                ->variableNode('value')->end()
+            ->end()
+            ->getNode();
+        yield 'an array declared by acceptAndWrap() goes into a variable child as is' => [$wrappingIntoVariable, [
+            'anyOf' => [
+                [
+                    '$ref' => '#/$defs/types/object_null_or_true',
+                    'properties' => ['value' => ['$ref' => '#/$defs/types/variable']],
+                    'additionalProperties' => false,
+                ],
+                ['$ref' => '#/$defs/types/array'],
+                [
+                    '$ref' => '#/$defs/types/object',
+                    'propertyNames' => ['not' => ['enum' => ['value']]],
+                ],
+                ['type' => ['string']],
+            ],
+        ]];
+
         $keyedList = (new ArrayNodeDefinition('node'))
             ->acceptAndWrap(['array'], 'name')
             ->requiresAtLeastOneElement()

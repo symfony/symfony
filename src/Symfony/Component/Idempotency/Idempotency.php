@@ -95,7 +95,7 @@ final class Idempotency implements IdempotencyInterface
                 }
 
                 if (IdempotencyState::Unknown === $record->state) {
-                    throw new UnknownOutcomeException('The outcome needs reconciliation.');
+                    throw new UnknownOutcomeException($record->version);
                 }
             }
 
@@ -118,6 +118,32 @@ final class Idempotency implements IdempotencyInterface
         $this->finish($permit, FailureDisposition::SafeToRetry === $disposition ? IdempotencyState::Failed : IdempotencyState::Unknown);
     }
 
+    /**
+     * Record a result confirmed independently by the application.
+     */
+    public function confirmResult(IdempotencyKey $key, string $version, mixed $result): void
+    {
+        $this->resolve($key, $version, self::encode($result));
+    }
+
+    /**
+     * Only safe when the original attempt cannot produce an effect anymore.
+     */
+    public function allowRetry(IdempotencyKey $key, string $version): void
+    {
+        $this->resolve($key, $version, null);
+    }
+
+    private function resolve(IdempotencyKey $key, string $version, ?string $result): void
+    {
+        $record = $this->storage->read($key->id);
+        if (!$record || IdempotencyState::Unknown !== $record->state || $record->version !== $version) {
+            throw new StalePermitException('The outcome is no longer awaiting this decision.');
+        }
+
+        $this->replace($key, $record, null === $result ? IdempotencyState::Failed : IdempotencyState::Completed, $result);
+    }
+
     private function finish(ExecutionPermit $permit, IdempotencyState $state, ?string $result = null): void
     {
         $record = $this->storage->read($permit->key->id);
@@ -126,8 +152,13 @@ final class Idempotency implements IdempotencyInterface
             throw new StalePermitException('The permit is no longer valid.');
         }
 
-        $next = new Record(self::version(), $record->fingerprint, $state, null === $result ? null : $now + $this->resultTtl, $result);
-        if (!$this->storage->compareAndSwap($permit->key->id, $record->version, $next)) {
+        $this->replace($permit->key, $record, $state, $result);
+    }
+
+    private function replace(IdempotencyKey $key, Record $record, IdempotencyState $state, ?string $result): void
+    {
+        $next = new Record(self::version(), $record->fingerprint, $state, null === $result ? null : $this->now() + $this->resultTtl, $result);
+        if (!$this->storage->compareAndSwap($key->id, $record->version, $next)) {
             throw new StalePermitException('The operation has changed.');
         }
     }

@@ -118,4 +118,58 @@ class IdempotencyTest extends TestCase
         $this->expectException(UnknownOutcomeException::class);
         $guard->begin($key);
     }
+
+    public function testReconciliationFencesTheOriginalWorkerAndLateDecisions()
+    {
+        $guard = new Idempotency($this->createStorage(), 10, clock: $clock = new MockClock());
+        $key = new IdempotencyKey('tenant', 'order');
+        $worker = $guard->begin($key);
+        $clock->sleep(10);
+        $version = $this->unknownVersion($guard, $key);
+        $clock->sleep(90000);
+        $this->assertSame($version, $this->unknownVersion($guard, $key));
+        $guard->confirmResult($key, $version, null);
+        try {
+            $guard->complete($worker, 'late');
+            $this->fail();
+        } catch (StalePermitException) {
+        }
+
+        $this->assertNull($guard->execute($key, static fn () => self::fail()));
+        $this->expectException(StalePermitException::class);
+        $guard->allowRetry($key, $version);
+    }
+
+    public function testDecisionForEarlierAttemptCannotResolveAnotherUnknownOutcome()
+    {
+        $guard = new Idempotency($this->createStorage());
+        $key = new IdempotencyKey('tenant', 'order');
+        $guard->fail($guard->begin($key));
+        $version = $this->unknownVersion($guard, $key);
+        $guard->allowRetry($key, $version);
+        $guard->fail($guard->begin($key));
+
+        $this->expectException(StalePermitException::class);
+        $guard->confirmResult($key, $version, 42);
+    }
+
+    public function testDifferentFingerprintConflictsBeforeReconciliation()
+    {
+        $guard = new Idempotency($this->createStorage());
+        $key = new IdempotencyKey('tenant', 'order');
+        $guard->fail($guard->begin($key, 'v1'));
+        $this->expectException(IdempotencyConflictException::class);
+        $guard->begin($key, 'v2');
+    }
+
+    private function unknownVersion(Idempotency $guard, IdempotencyKey $key): string
+    {
+        try {
+            $guard->execute($key, static fn () => self::fail());
+        } catch (UnknownOutcomeException $e) {
+            return $e->version;
+        }
+
+        $this->fail('The previous attempt should require reconciliation.');
+    }
 }

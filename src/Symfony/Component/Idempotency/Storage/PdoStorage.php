@@ -53,7 +53,7 @@ final class PdoStorage implements StorageInterface
     public function compareAndSwap(string $id, ?string $version, Record $replacement): bool
     {
         $this->checkConnection();
-        $values = [$replacement->version, $replacement->fingerprint, $replacement->state->value, $replacement->deadline, $replacement->result, $id];
+        $values = [$replacement->version, $replacement->fingerprint, $replacement->state->value, null === $replacement->deadline ? null : \sprintf('%.17H', $replacement->deadline), $replacement->result, $id];
 
         if (null === $version) {
             $statement = $this->connection->prepare('INSERT INTO idempotency (version, fingerprint, state, deadline, result, id) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING');

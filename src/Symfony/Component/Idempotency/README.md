@@ -30,3 +30,31 @@ The result must be JSON-compatible scalar data, null or arrays (up to 32
 levels and 64 KiB encoded). Completed results expire relative to completion.
 Expired keys are replaced on reuse. This prototype does not prune unused
 records. Bound key creation at the application boundary.
+
+Recovery
+--------
+
+    use Symfony\Component\Idempotency\Idempotency;
+    use Symfony\Component\Idempotency\IdempotencyKey;
+    use Symfony\Component\Idempotency\Storage\PdoStorage;
+
+    $guard = new Idempotency(new PdoStorage($connection));
+    $key = new IdempotencyKey('tenant-42:charge', $attemptId);
+    $receipt = $guard->execute($key, fn () => [
+        'id' => $provider->charge($amount, idempotencyKey: $attemptId)->id,
+    ], fingerprint: $canonicalPaymentInput);
+
+Concurrent calls report OperationInProgressException. A different fingerprint
+conflicts while the key is retained. A lost result or an abandoned claim
+requires reconciliation. The execution deadline is checked on access and
+does not cancel the original operation.
+
+On UnknownOutcomeException, an authorized application can use the exception's
+version to confirm a verified result with confirmResult($key, $version, $result).
+Call allowRetry($key, $version) only after establishing that the previous
+attempt had no effect and cannot still succeed. Keep unresolved records and
+audit these decisions. A version guards against races and conveys no authority.
+
+The manual begin() API returns a Replay or an ExecutionPermit. Call complete()
+or fail() only for a permit. The synchronous executor treats exceptions as
+uncertain. Use FailureDisposition::SafeToRetry only for known safe failures.

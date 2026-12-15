@@ -16,4 +16,8 @@ namespace Symfony\Component\Idempotency\Exception;
  */
 final class UnknownOutcomeException extends \RuntimeException
 {
+    public function __construct(public readonly string $version)
+    {
+        parent::__construct('The outcome needs reconciliation.');
+    }
 }

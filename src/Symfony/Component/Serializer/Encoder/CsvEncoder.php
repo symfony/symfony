@@ -162,17 +162,17 @@ class CsvEncoder implements EncoderInterface, DecoderInterface
         $levelBudget = self::MAX_LEVELS_PER_BYTE * \strlen($data);
         $arrayBudget = self::MAX_ARRAYS_PER_BYTE * \strlen($data);
 
-        [$delimiter, $enclosure, $escapeChar, $keySeparator, , , , $asCollection] = $this->getCsvOptions($context);
+        [$delimiter, $enclosure, $escapeChar, $keySeparator, $userHeaders, , , $asCollection] = $this->getCsvOptions($context);
+        $noHeaders = $context[self::NO_HEADERS_KEY] ?? $this->defaultContext[self::NO_HEADERS_KEY];
 
         foreach ($this->readRows($handle, $delimiter, $enclosure, $escapeChar) as $cols) {
             $nbCols = \count($cols);
 
-            if (null === $headers) {
+            if (null === $headers || ($noHeaders && $nbCols > $nbHeaders)) {
                 $nbHeaders = $nbCols;
 
-                if ($context[self::NO_HEADERS_KEY] ?? $this->defaultContext[self::NO_HEADERS_KEY]) {
-                    $userHeaders = $context[self::HEADERS_KEY] ?? $this->defaultContext[self::HEADERS_KEY];
-                    for ($i = 0; $i < $nbCols; ++$i) {
+                if ($noHeaders) {
+                    for ($i = \count($headerCount); $i < $nbCols; ++$i) {
                         if (isset($userHeaders[$i])) {
                             $header = explode($keySeparator, $userHeaders[$i]);
                             $headers[] = $header;

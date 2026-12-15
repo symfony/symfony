@@ -13,8 +13,8 @@ namespace Symfony\Component\Mime\Tests\Header;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Mime\Exception\RfcComplianceException;
 use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Exception\RfcComplianceException;
 use Symfony\Component\Mime\Group;
 use Symfony\Component\Mime\Header\DateHeader;
 use Symfony\Component\Mime\Header\Headers;
@@ -186,6 +186,17 @@ class HeadersTest extends TestCase
         $this->assertEquals($header->toString(), $headers->get('Message-ID')->toString());
     }
 
+    public function testGetReturnsFirstHeaderWithoutConsumingIt()
+    {
+        $first = new UnstructuredHeader('X-Tag', 'first');
+        $second = new UnstructuredHeader('X-Tag', 'second');
+        $headers = new Headers($first, $second);
+
+        $this->assertSame($first, $headers->get('x-tag'));
+        $this->assertSame($first, $headers->get('X-Tag'));
+        $this->assertSame([$first, $second], iterator_to_array($headers->all('X-Tag')));
+    }
+
     public function testGetReturnsNullIfHeaderNotSet()
     {
         $headers = new Headers();
@@ -330,6 +341,17 @@ class HeadersTest extends TestCase
         $headers = new Headers();
         $headers->addIdHeader('References', 'foo@bar.com');
         $this->assertEquals('<foo@bar.com>', $headers->get('References')->getBodyAsString());
+    }
+
+    public function testGetHeaderBodyDistinguishesEmptyAndMissingHeaders()
+    {
+        $headers = new Headers();
+        $headers->addTextHeader('X-Tag', '');
+        $headers->addTextHeader('X-Tag', 'second');
+
+        $this->assertSame('', $headers->getHeaderBody('x-tag'));
+        $headers->remove('X-Tag');
+        $this->assertNull($headers->getHeaderBody('x-tag'));
     }
 
     public function testHeaderBody()

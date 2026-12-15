@@ -181,14 +181,7 @@ final class Headers
 
     public function get(string $name): ?HeaderInterface
     {
-        $name = strtolower($name);
-        if (!isset($this->headers[$name])) {
-            return null;
-        }
-
-        $values = array_values($this->headers[$name]);
-
-        return array_shift($values);
+        return $this->headers[strtolower($name)][0] ?? null;
     }
 
     public function all(?string $name = null): iterable
@@ -269,7 +262,7 @@ final class Headers
 
     public function getHeaderBody(string $name): mixed
     {
-        return $this->has($name) ? $this->get($name)->getBody() : null;
+        return $this->get($name)?->getBody();
     }
 
     /**

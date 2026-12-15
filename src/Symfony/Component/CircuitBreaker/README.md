@@ -62,3 +62,18 @@ Messenger
 Wrap only the sender. A rejected publish throws a Messenger transport
 exception before the broker is contacted. The receiver and the worker
 retain responsibility for acknowledgements and retries.
+
+Mailer
+------
+
+    use Symfony\Component\CircuitBreaker\Bridge\Mailer\CircuitBreakerTransport;
+    use Symfony\Component\Mailer\Transport\FailoverTransport;
+
+    $transport = new FailoverTransport([
+        new CircuitBreakerTransport($primary, $primaryBreaker),
+        new CircuitBreakerTransport($backup, $backupBreaker),
+    ]);
+
+Each provider has its own breaker. An open circuit raises a Mailer transport
+exception so failover can select another provider. A recovery attempt can
+only happen when the failover policy selects that provider again.

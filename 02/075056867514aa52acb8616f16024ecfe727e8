@@ -1,0 +1,23 @@
+---------------------------------------------------------------------------
+
+by OskarStark at 2026-12-15T07:42:40Z
+
+@kremnyi does this change fix it for you?
+
+---------------------------------------------------------------------------
+
+by kremnyi at 2026-12-15T09:40:15Z
+
+Yes, @OskarStark. I reran both examples from #69412 on 2ffd7d74 with 64-bit PHP 8.6 and `ext-intl`. `NumberType` now displays `99999999999999.99` and `9007199254740993` correctly and returns both strings unchanged on submit. Thanks!
+
+---------------------------------------------------------------------------
+
+by OskarStark at 2026-12-15T11:23:54Z
+
+Thanks, good call. Reworked as you suggested and retargeted to 8.3: `NumberType` and `MoneyType` (without divisor) use a new internal `NumericStringToLocalizedStringTransformer` as view transformer when `input` is `string`, which wraps the existing transformer for the numbers a float holds. `StringToFloatTransformer`, `NumberToLocalizedStringTransformer` and `MoneyToLocalizedStringTransformer` are untouched. The side effect is that the normalized data is now the numeric string instead of a float, which I noted in `UPGRADE-8.3.md`.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-15T12:17:54Z
+
+Thanks, the new design works for me. I pushed two fixes. On 32-bit PHP, `(int)` saturates, so `99999999999999.99` was rendered as `2147483647.99` (the red x86 job). And in `fa` or `ps`, the form trims the bidi mark before the minus sign, so negative values lost digits on an unchanged submit. I also added to the UPGRADE note that `SUBMIT` listeners must set a numeric string: `$event->setData($event->getData() * 2)` now leaves the form unsynchronized.

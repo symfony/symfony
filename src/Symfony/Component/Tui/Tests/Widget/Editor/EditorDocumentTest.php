@@ -566,6 +566,76 @@ class EditorDocumentTest extends TestCase
         $this->assertFalse($doc->yankPop());
     }
 
+    #[DataProvider('killAfterCursorMoveProvider')]
+    public function testCursorMoveEndsTheCurrentKill(\Closure $moveAndKill, string $killed)
+    {
+        $doc = new EditorDocument();
+        $doc->setText("aaa bbb\nccc ddd eee\nfff ggg");
+        $doc->setCursorLine(1);
+        $doc->setCursorCol(8);
+        $doc->deleteWordBackward();
+
+        $moveAndKill($doc);
+
+        $this->assertSame($killed, $doc->getKillRing()->peek());
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(EditorDocument): void, string}>
+     */
+    public static function killAfterCursorMoveProvider(): iterable
+    {
+        yield 'left' => [static function (EditorDocument $doc) {
+            $doc->moveCursorLeft();
+            $doc->deleteToLineStart();
+        }, 'ccc'];
+        yield 'right' => [static function (EditorDocument $doc) {
+            $doc->moveCursorRight();
+            $doc->deleteToLineEnd();
+        }, 'ee'];
+        yield 'line start' => [static function (EditorDocument $doc) {
+            $doc->moveToLineStart();
+            $doc->deleteToLineEnd();
+        }, 'ccc eee'];
+        yield 'line end' => [static function (EditorDocument $doc) {
+            $doc->moveToLineEnd();
+            $doc->deleteToLineStart();
+        }, 'ccc eee'];
+        yield 'up' => [static function (EditorDocument $doc) {
+            $doc->moveCursorUp();
+            $doc->deleteToLineEnd();
+        }, 'bbb'];
+        yield 'down' => [static function (EditorDocument $doc) {
+            $doc->moveCursorDown();
+            $doc->deleteToLineEnd();
+        }, 'ggg'];
+        yield 'word left' => [static function (EditorDocument $doc) {
+            $doc->moveWordBackwards();
+            $doc->deleteToLineEnd();
+        }, 'ccc eee'];
+        yield 'word right' => [static function (EditorDocument $doc) {
+            $doc->moveWordForwards();
+            $doc->deleteToLineStart();
+        }, 'ccc eee'];
+    }
+
+    public function testCursorMoveEndsTheCurrentYank()
+    {
+        $killRing = new KillRing();
+        $killRing->add('one', false);
+        $killRing->resetAction();
+        $killRing->add('two', false);
+
+        $doc = new EditorDocument($killRing);
+        $doc->setText('ab');
+        $doc->setCursorCol(1);
+        $doc->yank();
+        $doc->moveCursorLeft();
+
+        $this->assertFalse($doc->yankPop());
+        $this->assertSame('atwob', $doc->getText());
+    }
+
     // --- Paste Handling ---
 
     public function testSmallPasteDoesNotCreateMarker()

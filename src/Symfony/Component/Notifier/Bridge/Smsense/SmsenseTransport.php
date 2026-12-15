@@ -55,9 +55,14 @@ final class SmsenseTransport extends AbstractTransport
 
         $from = $message->getFrom() ?: $this->from;
 
-        $endpoint = \sprintf('https://%s/rest/send_sms?from=%s&message=%s&to=%s', $this->getEndpoint(), $from, $message->getSubject(), $message->getPhone());
+        $endpoint = \sprintf('https://%s/rest/send_sms', $this->getEndpoint());
         $response = $this->client->request('POST', $endpoint, [
             'auth_bearer' => $this->authToken,
+            'query' => [
+                'from' => $from,
+                'message' => $message->getSubject(),
+                'to' => $message->getPhone(),
+            ],
             'headers' => [
                 'Accept' => 'application/json',
                 'Content-Type' => 'application/json',

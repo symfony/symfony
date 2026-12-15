@@ -2046,7 +2046,9 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
         $requests = [];
         $container->set('mock_response_factory', static function (string $method, string $url, array $options) use (&$requests) {
-            $requests[] = [$url, $options['headers']];
+            $headers = $options['headers'];
+            sort($headers);
+            $requests[] = [$url, $headers];
 
             return new MockResponse();
         });
@@ -2059,8 +2061,8 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $client->request('GET', '//evil.example.com/path')->getStatusCode();
 
         $this->assertSame([
-            ['https://foo.example.com/api/users', ['X-Api-Key: SECRET', 'Accept: */*', 'Authorization: Basic dXNlcjpwYXNz']],
-            ['https://foo.example.com/api/groups', ['X-Api-Key: SECRET', 'Accept: */*', 'Authorization: Basic dXNlcjpwYXNz']],
+            ['https://foo.example.com/api/users', ['Accept: */*', 'Authorization: Basic dXNlcjpwYXNz', 'X-Api-Key: SECRET']],
+            ['https://foo.example.com/api/groups', ['Accept: */*', 'Authorization: Basic dXNlcjpwYXNz', 'X-Api-Key: SECRET']],
             ['https://foo.example.com/admin', ['Accept: */*']],
             ['https://evil.example.com/', ['Accept: */*']],
             ['https://evil.example.com/path', ['Accept: */*']],

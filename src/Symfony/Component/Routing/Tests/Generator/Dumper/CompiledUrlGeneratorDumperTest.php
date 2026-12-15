@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Routing\Tests\Generator\Dumper;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Routing\Exception\RouteCircularReferenceException;
@@ -276,6 +277,50 @@ class CompiledUrlGeneratorDumperTest extends TestCase
         $this->assertSame('/fr/fourchette', $compiledUrlGenerator->generate('bar'));
         $this->assertSame('/en/fork', $compiledUrlGenerator->generate('bar', ['_locale' => 'en']));
         $this->assertSame('/fr/fourchette', $compiledUrlGenerator->generate('bar', ['_locale' => 'fr']));
+    }
+
+    #[DataProvider('provideLocalesOfLocalizedRoutes')]
+    public function testDumpWithLocalizedRoutesUsesTheLocaleOfTheSelectedRoute(?bool $strictRequirements, string $name, string $locale, string $expectedUrl)
+    {
+        foreach (['en' => '/{_locale}/about', 'fr' => '/{_locale}/a-propos'] as $routeLocale => $path) {
+            $this->routeCollection->add('about.'.$routeLocale, new Route($path, ['_locale' => $routeLocale, '_canonical_route' => 'about'], ['_locale' => $routeLocale], [], '{_locale}.example.com'));
+        }
+        $this->routeCollection->add('plain', new Route('/{_locale}/plain', ['_locale' => 'en'], [], [], '{_locale}.example.com'));
+
+        file_put_contents($this->testTmpFilepath, $this->generatorDumper->dump());
+
+        $compiledUrlGenerator = new CompiledUrlGenerator(require $this->testTmpFilepath, new RequestContext(), null, 'en');
+        $compiledUrlGenerator->setStrictRequirements($strictRequirements);
+
+        $this->assertSame($expectedUrl, $compiledUrlGenerator->generate($name, ['_locale' => $locale], UrlGeneratorInterface::ABSOLUTE_URL));
+    }
+
+    public static function provideLocalesOfLocalizedRoutes(): iterable
+    {
+        foreach (['strict' => true, 'lax' => false, 'unchecked' => null] as $mode => $strictRequirements) {
+            yield 'locale of a route, '.$mode => [$strictRequirements, 'about', 'fr', 'http://fr.example.com/fr/a-propos'];
+            yield 'locale with a region, '.$mode => [$strictRequirements, 'about', 'fr_FR', 'http://fr.example.com/fr/a-propos'];
+            yield 'locale left to the default one, '.$mode => [$strictRequirements, 'about', '0', 'http://en.example.com/en/about'];
+            yield 'name of a localized route, '.$mode => [$strictRequirements, 'about.fr', 'en', 'http://fr.example.com/fr/a-propos'];
+            yield 'route that is not localized, '.$mode => [$strictRequirements, 'plain', 'fr_FR', 'http://fr_FR.example.com/fr_FR/plain'];
+        }
+    }
+
+    public function testDumpWithLocalizedAliasUsesTheLocaleOfItsRoute()
+    {
+        $this->routeCollection->add('rapport', new Route('/{_locale}/rapport', ['_locale' => 'de'], [], [], '{_locale}.example.com'));
+        $this->routeCollection->add('bericht', new Route('/bericht', ['_locale' => 'de']));
+        $this->routeCollection->addAlias('report.de', 'rapport');
+        $this->routeCollection->addAlias('summary.de', 'bericht');
+
+        file_put_contents($this->testTmpFilepath, $this->generatorDumper->dump());
+
+        $compiledUrlGenerator = new CompiledUrlGenerator(require $this->testTmpFilepath, new RequestContext(), null, 'en');
+
+        $this->assertSame('http://de.example.com/de/rapport', $compiledUrlGenerator->generate('report', ['_locale' => 'de'], UrlGeneratorInterface::ABSOLUTE_URL));
+        $this->assertSame('http://de.example.com/de/rapport', $compiledUrlGenerator->generate('report', ['_locale' => 'de_AT'], UrlGeneratorInterface::ABSOLUTE_URL));
+        $this->assertSame('http://de.example.com/de/rapport', $compiledUrlGenerator->generate('report.de', ['_locale' => 'en'], UrlGeneratorInterface::ABSOLUTE_URL));
+        $this->assertSame('/bericht', $compiledUrlGenerator->generate('summary', ['_locale' => 'de_AT']));
     }
 
     public function testAliases()

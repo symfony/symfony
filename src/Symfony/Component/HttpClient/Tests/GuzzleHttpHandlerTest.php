@@ -11,11 +11,15 @@
 
 namespace Symfony\Component\HttpClient\Tests;
 
+use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Promise\RejectionException;
 use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\Psr7\Stream;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -23,10 +27,13 @@ use Psr\Http\Message\ResponseInterface;
 use Symfony\Component\HttpClient\Chunk\FirstChunk;
 use Symfony\Component\HttpClient\Chunk\LastChunk;
 use Symfony\Component\HttpClient\DecoratorTrait;
+use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\GuzzleHttpHandler;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpClient\Response\ResponseStream;
+use Symfony\Component\HttpClient\UriTemplateHttpClient;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface as SymfonyResponseInterface;
 use Symfony\Contracts\HttpClient\ResponseStreamInterface;
@@ -54,6 +61,21 @@ class GuzzleHttpHandlerTest extends TestCase
 
         $this->assertSame('DELETE', $spy->method);
         $this->assertSame('https://example.com/resource/42', $spy->url);
+    }
+
+    public function testUrisAreNotUriTemplates()
+    {
+        $urls = [];
+        $expander = static function (string $url) use (&$urls): string {
+            $urls[] = $url;
+
+            return 'https://example.com/';
+        };
+        $handler = new GuzzleHttpHandler(new UriTemplateHttpClient(new MockHttpClient(), $expander, ['secret' => 'secret-token']));
+
+        $handler(new Request('GET', 'https://{secret}.example.com/'), [])->wait();
+
+        $this->assertSame(['https://%7Bsecret%7D.example.com/'], $urls);
     }
 
     public function testRequestHeadersAreForwarded()
@@ -122,6 +144,65 @@ class GuzzleHttpHandlerTest extends TestCase
         $handler(new Request('POST', 'https://example.com/', [], $body), [])->wait();
 
         $this->assertIsCallable($spy->options['body']);
+    }
+
+    #[DataProvider('provideBodyNotMatchingItsSize')]
+    public function testBodyNotMatchingItsSize(int $length, string $expectedMessage)
+    {
+        [$handler] = $this->makeHandler();
+
+        $file = fopen('php://temp', 'r+');
+        fwrite($file, str_repeat('-', (1 << 21) + 1));
+        $body = new Stream($file);
+        $this->assertSame((1 << 21) + 1, $body->getSize());
+        ftruncate($file, $length);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $handler(new Request('POST', 'https://example.com/', [], $body), [])->wait();
+    }
+
+    public static function provideBodyNotMatchingItsSize(): iterable
+    {
+        yield [(1 << 21) + 2, 'Uploaded stream is longer than expected.'];
+        yield [1 << 21, 'Uploaded stream is shorter than expected.'];
+    }
+
+    public function testNegativeContentLengthIsNotForwarded()
+    {
+        [$handler, $spy] = $this->makeHandler();
+
+        $body = new \GuzzleHttp\Psr7\PumpStream(static function (): string|false {
+            static $content = 'streamed content';
+            $chunk = $content;
+            $content = '';
+
+            return $chunk ?: false;
+        });
+
+        $handler(new Request('POST', 'https://example.com/', ['Content-Length' => '-1'], $body), [])->wait();
+
+        $this->assertIsCallable($spy->options['body']);
+        $this->assertArrayNotHasKey('content-length', $spy->options['normalized_headers']);
+    }
+
+    public function testTransferEncodingChunkedIsNotForwarded()
+    {
+        [$handler, $spy] = $this->makeHandler();
+
+        $body = new \GuzzleHttp\Psr7\PumpStream(static function (): string|false {
+            static $content = 'streamed content';
+            $chunk = $content;
+            $content = '';
+
+            return $chunk ?: false;
+        });
+
+        $handler(new Request('POST', 'https://example.com/', ['Transfer-Encoding' => 'chunked'], $body), [])->wait();
+
+        $this->assertIsCallable($spy->options['body']);
+        $this->assertArrayNotHasKey('transfer-encoding', $spy->options['normalized_headers']);
     }
 
     public function testAuthBasicOption()
@@ -268,6 +349,57 @@ class GuzzleHttpHandlerTest extends TestCase
 
         // We must not pass max_redirects when allow_redirects=true so Symfony keeps its own default.
         $this->assertArrayNotHasKey('max_redirects', $spy->options);
+    }
+
+    public function testDefaultCredentialsAreSentOnlyToTheOriginOfTheFirstRequestOfRedirects()
+    {
+        $sent = [];
+        $client = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$sent) {
+            $sent[] = [$url, $options['normalized_headers']['authorization'][0] ?? null];
+
+            return match ($url) {
+                'https://example.com/' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: https://evil.example.org/']]),
+                'https://evil.example.org/' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: /next']]),
+                'https://evil.example.org/next' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: https://example.com/back']]),
+                default => new MockResponse('ok'),
+            };
+        }))->withOptions(['auth_bearer' => 's3cr3t']);
+
+        $guzzle = new Client(['handler' => HandlerStack::create(new GuzzleHttpHandler($client))]);
+
+        $this->assertSame('ok', (string) $guzzle->get('https://example.com/')->getBody());
+        $this->assertSame([
+            ['https://example.com/', 'Authorization: Bearer s3cr3t'],
+            ['https://evil.example.org/', null],
+            ['https://evil.example.org/next', null],
+            ['https://example.com/back', 'Authorization: Bearer s3cr3t'],
+        ], $sent);
+    }
+
+    public function testAuthOptionIsNotAppliedToRedirectsToOtherOrigins()
+    {
+        [$handler, $spy] = $this->makeHandler(static fn (string $method, string $url) => match ($url) {
+            'https://example.com/' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: https://evil.example.org/']]),
+            'https://example.com/same' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: /next']]),
+            default => new MockResponse('ok'),
+        });
+        $options = ['auth' => ['user', 'pass']];
+
+        // Guzzle 7 keeps the "auth" option when its RedirectMiddleware follows a redirect to another origin
+        // Like the middleware, the test holds the redirect response while the next request is sent
+        $redirect = $handler(new Request('GET', 'https://example.com/'), $options)->wait();
+        $this->assertSame(['Authorization: Basic dXNlcjpwYXNz'], $spy->options['normalized_headers']['authorization']);
+
+        $handler(new Request('GET', 'https://evil.example.org/'), $options + ['__redirect_count' => 1])->wait();
+        $this->assertSame([], $spy->options['normalized_headers']['authorization'] ?? []);
+
+        $redirect = $handler(new Request('GET', 'https://example.com/same'), $options)->wait();
+        $handler(new Request('GET', 'https://example.com/next'), $options + ['__redirect_count' => 1])->wait();
+        $this->assertSame(['Authorization: Basic dXNlcjpwYXNz'], $spy->options['normalized_headers']['authorization']);
+
+        // A redirect that the handler did not see cannot be traced back to its origin
+        $handler(new Request('GET', 'https://example.com/other'), $options + ['__redirect_count' => 1])->wait();
+        $this->assertSame([], $spy->options['normalized_headers']['authorization'] ?? []);
     }
 
     public function testBufferIsAlwaysFalse()
@@ -925,6 +1057,35 @@ class GuzzleHttpHandlerTest extends TestCase
         $handler(new Request('GET', 'https://example.com/'), ['curl' => [\CURLOPT_CERTINFO => 1]])->wait();
 
         $this->assertTrue($spy->options['capture_peer_cert_chain']);
+    }
+
+    #[RequiresPhpExtension('curl')]
+    #[DataProvider('providePinnedPublicKeys')]
+    public function testCurlOptPinnedPublicKeyIsMappedToPeerFingerprint(string $pinnedPublicKey, array $expectedPins)
+    {
+        [$handler, $spy] = $this->makeHandler();
+
+        $handler(new Request('GET', 'https://example.com/'), ['curl' => [\CURLOPT_PINNEDPUBLICKEY => $pinnedPublicKey]])->wait();
+
+        $this->assertSame(['pin-sha256' => $expectedPins], $spy->options['peer_fingerprint']);
+        $this->assertArrayNotHasKey(\CURLOPT_PINNEDPUBLICKEY, $spy->options['extra']['curl'] ?? []);
+    }
+
+    public static function providePinnedPublicKeys(): iterable
+    {
+        yield 'one key' => ['sha256//YhKJKSzoTt2b5FP18fvpHo7fJYqQCjAa3HWY3tvRMwE=', ['YhKJKSzoTt2b5FP18fvpHo7fJYqQCjAa3HWY3tvRMwE=']];
+        yield 'several keys' => ['sha256//YhKJKSzoTt2b5FP18fvpHo7fJYqQCjAa3HWY3tvRMwE=;sha256//t62CeU2tQiqkexU74Gxa2eg7fRbEgoChTociMee9wno=', ['YhKJKSzoTt2b5FP18fvpHo7fJYqQCjAa3HWY3tvRMwE=', 't62CeU2tQiqkexU74Gxa2eg7fRbEgoChTociMee9wno=']];
+    }
+
+    #[RequiresPhpExtension('curl')]
+    public function testCurlOptPinnedPublicKeyFileIsRejected()
+    {
+        [$handler] = $this->makeHandler();
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('supports only "sha256//" hashes for CURLOPT_PINNEDPUBLICKEY');
+
+        $handler(new Request('GET', 'https://example.com/'), ['curl' => [\CURLOPT_PINNEDPUBLICKEY => '/path/to/public-key.pem']]);
     }
 
     // --- sink ---

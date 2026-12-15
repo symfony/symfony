@@ -87,6 +87,59 @@ class HttpFoundationFactoryTest extends TestCase
         $this->assertEquals(['a', 'b'], $symfonyRequest->headers->all('X-data'));
     }
 
+    public function testCreateRequestWithQueryParamsNotInSyncWithTheUri()
+    {
+        // e.g. query params parsed from a raw query string that the URI ends at the "#"
+        $serverRequest = (new Psr17Factory())
+            ->createServerRequest('GET', 'http://example.com/path?id=1#&id=2')
+            ->withQueryParams(['id' => '2']);
+
+        $symfonyRequest = $this->factory->createRequest($serverRequest);
+
+        $this->assertSame(['id' => '2'], $symfonyRequest->query->all());
+        $this->assertSame('id=2', $symfonyRequest->server->get('QUERY_STRING'));
+        $this->assertSame('/path?id=2', $symfonyRequest->getRequestUri());
+    }
+
+    public function testCreateRequestKeepsTheQueryStringOfTheUriInSyncWithQueryParams()
+    {
+        $serverRequest = (new Psr17Factory())
+            ->createServerRequest('GET', 'http://example.com/path?b=1&a=%41&c%5B%5D=x+y')
+            ->withQueryParams(['b' => '1', 'a' => 'A', 'c' => ['x y']]);
+
+        $symfonyRequest = $this->factory->createRequest($serverRequest);
+
+        $this->assertSame('b=1&a=%41&c%5B%5D=x+y', $symfonyRequest->server->get('QUERY_STRING'));
+        $this->assertSame('/path?b=1&a=%41&c%5B%5D=x+y', $symfonyRequest->getRequestUri());
+    }
+
+    public function testCreateRequestKeepsTheQueryStringOfTheUriWithoutQueryParams()
+    {
+        $serverRequest = new ServerRequest('1.1', [], new Stream(), '/path?a=1', 'GET', 'http://example.com/path?a=1');
+
+        $symfonyRequest = $this->factory->createRequest($serverRequest);
+
+        $this->assertSame('a=1', $symfonyRequest->server->get('QUERY_STRING'));
+        $this->assertSame('/path?a=1', $symfonyRequest->getRequestUri());
+    }
+
+    #[DataProvider('provideHeadersWithUnderscores')]
+    public function testCreateRequestIgnoresHeaderNamesWithUnderscores(array $headers, array $expected, array $server = [])
+    {
+        $serverRequest = new ServerRequest('1.1', $headers, new Stream(), '/', 'GET', null, $server);
+
+        $this->assertSame($expected, $this->factory->createRequest($serverRequest)->headers->all('X-Forwarded-For'));
+    }
+
+    public static function provideHeadersWithUnderscores(): iterable
+    {
+        yield [['X_Forwarded_For' => ['127.0.0.1']], []];
+        yield [['X-Forwarded-For' => ['203.0.113.9'], 'X_Forwarded_For' => ['127.0.0.1']], ['203.0.113.9']];
+        yield [['X-Forwarded-For' => ['203.0.113.9'], 'x_forwarded-for' => ['127.0.0.1']], ['203.0.113.9']];
+        yield [['X_Forwarded_For' => ['127.0.0.1']], [], ['HTTP_X_FORWARDED_FOR' => '127.0.0.1']];
+        yield [['X-Forwarded-For' => ['203.0.113.9'], 'X_Forwarded_For' => ['127.0.0.1']], ['203.0.113.9'], ['HTTP_X_FORWARDED_FOR' => '127.0.0.1']];
+    }
+
     public function testCreateRequestWithStreamedBody()
     {
         $serverRequest = new ServerRequest(

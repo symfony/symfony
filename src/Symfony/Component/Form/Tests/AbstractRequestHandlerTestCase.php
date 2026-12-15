@@ -797,6 +797,28 @@ abstract class AbstractRequestHandlerTestCase extends TestCase
         }
     }
 
+    public function testPostMaxSizeErrorReplacesTheErrorsOfTheDiscardedSubmission()
+    {
+        $this->serverParams->contentLength = 1024 + 1;
+        $this->serverParams->postMaxSize = '1K';
+
+        $form = $this->factory->createNamedBuilder('name', FormType::class, null, ['post_max_size_message' => 'Max {{ max }}!'])
+            ->addEventListener(FormEvents::PRE_SUBMIT, function (FormEvent $event) {
+                $event->getForm()->addError(new FormError('Invalid CSRF token.'));
+            })
+            ->getForm();
+        $this->setRequestData('POST', [], []);
+
+        $this->requestHandler->handleRequest($form, $this->request);
+
+        $error = new FormError('Max 1K!', 'Max {{ max }}!', ['{{ max }}' => '1K']);
+        $error->setOrigin($form);
+
+        $this->assertEquals([$error], iterator_to_array($form->getErrors()));
+        $this->assertTrue($form->isSubmitted());
+        $this->assertFalse($form->isValid());
+    }
+
     public static function getPostMaxSizeFixtures()
     {
         return [

@@ -126,6 +126,11 @@ class PdoSessionHandler extends AbstractSessionHandler implements ClearableSessi
     private bool $sessionExpired = false;
 
     /**
+     * The id of the session that existed when it was read.
+     */
+    private ?string $existingSessionId = null;
+
+    /**
      * Whether a transaction is active.
      */
     private bool $inTransaction = false;
@@ -383,6 +388,10 @@ class PdoSessionHandler extends AbstractSessionHandler implements ClearableSessi
 
     protected function doDestroy(#[\SensitiveParameter] string $sessionId): bool
     {
+        if ($sessionId === $this->existingSessionId) {
+            $this->existingSessionId = null;
+        }
+
         // delete the record associated with this id
         $sql = "DELETE FROM $this->table WHERE $this->idCol = :id";
 
@@ -404,6 +413,13 @@ class PdoSessionHandler extends AbstractSessionHandler implements ClearableSessi
         $maxlifetime = (int) (($this->ttl instanceof \Closure ? ($this->ttl)() : $this->ttl) ?? \ini_get('session.gc_maxlifetime'));
 
         try {
+            // A session destroyed after it was read, for example by a concurrent logout, must not be recreated
+            if ($sessionId === $this->existingSessionId) {
+                $this->getUpdateStatement($sessionId, $data, $maxlifetime)->execute();
+
+                return true;
+            }
+
             // We use a single MERGE SQL query when supported by the database.
             $mergeStmt = $this->getMergeStatement($sessionId, $data, $maxlifetime);
             if (null !== $mergeStmt) {
@@ -589,6 +605,17 @@ class PdoSessionHandler extends AbstractSessionHandler implements ClearableSessi
                     $dsn .= 'dbname='.$dbName.';';
                 }
 
+                if ('pgsql' === $driver && '' !== ($params['query'] ?? '')) {
+                    $queryParams = [];
+                    parse_str($params['query'], $queryParams);
+
+                    foreach (['sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'sslcrl', 'gssencmode'] as $option) {
+                        if (\is_string($queryParams[$option] ?? null) && '' !== $queryParams[$option]) {
+                            $dsn .= $option.'='.$queryParams[$option].';';
+                        }
+                    }
+                }
+
                 return $dsn;
 
             case 'sqlite':
@@ -697,6 +724,7 @@ class PdoSessionHandler extends AbstractSessionHandler implements ClearableSessi
             $this->unlockStatements[] = $this->doAdvisoryLock($sessionId);
         }
 
+        $this->existingSessionId = null;
         $selectSql = $this->getSelectSql();
         $selectStmt = $this->pdo->prepare($selectSql);
         $selectStmt->bindParam(':id', $sessionId, \PDO::PARAM_STR);
@@ -715,7 +743,10 @@ class PdoSessionHandler extends AbstractSessionHandler implements ClearableSessi
                     return '';
                 }
 
-                return \is_resource($sessionRows[0][0]) ? stream_get_contents($sessionRows[0][0]) : $sessionRows[0][0];
+                $data = \is_resource($sessionRows[0][0]) ? stream_get_contents($sessionRows[0][0]) : $sessionRows[0][0];
+                $this->existingSessionId = '' !== $data ? $sessionId : null;
+
+                return $data;
             }
 
             if (null !== $insertStmt) {

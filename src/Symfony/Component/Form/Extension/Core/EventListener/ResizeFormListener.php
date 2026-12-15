@@ -17,6 +17,7 @@ use Symfony\Component\Form\Event\PostSetDataEvent;
 use Symfony\Component\Form\Event\PreSetDataEvent;
 use Symfony\Component\Form\Exception\RuntimeException;
 use Symfony\Component\Form\Exception\UnexpectedTypeException;
+use Symfony\Component\Form\Form;
 use Symfony\Component\Form\FormConfigBuilder;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
@@ -260,7 +261,7 @@ class ResizeFormListener implements EventSubscriberInterface
             }
             $index = 0;
             foreach ($form as $child) {
-                // only the entries from the first misplaced entry are re-added, so that the previous entries stay submitted and validated
+                // only the entries from the first misplaced entry are renumbered, the previous entries are left untouched
                 if ($formReindex || $this->keyOf($child) !== (string) $index) {
                     $formReindex[$index] = $child;
                 }
@@ -270,7 +271,16 @@ class ResizeFormListener implements EventSubscriberInterface
                 $form->remove($child->getName());
             }
             foreach ($formReindex as $index => $child) {
-                $form->add(null === $this->entryName ? $index : $child->getName(), $this->forModelData($this->type, $child->getData()), array_replace(
+                $name = null === $this->entryName ? $index : $child->getName();
+
+                if ($form instanceof Form && $child instanceof Form) {
+                    // the entry is renamed rather than replaced by a new form, which would be neither submitted nor validated
+                    $form->addRenamed($child, (string) $name, new PropertyPath('['.$index.']'));
+
+                    continue;
+                }
+
+                $form->add($name, $this->forModelData($this->type, $child->getData()), array_replace(
                     $this->withPropertyPath($this->forModelData($this->options, $child->getData()), $index),
                     ['data' => $child->getData()],
                 ));

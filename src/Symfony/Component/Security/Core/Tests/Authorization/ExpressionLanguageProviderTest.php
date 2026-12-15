@@ -131,10 +131,11 @@ class ExpressionLanguageProviderTest extends TestCase
 
     public static function provideExpressions(): iterable
     {
-        yield ['current_user()', '$token?->getUser()'];
+        yield ['current_user()', '($token ? $token->getUser() : null)'];
         yield ['is_authenticated()', '$auth_checker->isGranted("IS_AUTHENTICATED")'];
         yield ['is_granted("ROLE_ADMIN")', '$auth_checker->isGranted("ROLE_ADMIN", null)'];
-        yield ['is_remember_me()', '$token && $auth_checker->isGranted("IS_REMEMBERED")'];
+        yield ['is_remember_me()', '($token && $auth_checker->isGranted("IS_REMEMBERED"))'];
+        yield ['not is_fully_authenticated()', '(!($token && $auth_checker->isGranted("IS_AUTHENTICATED_FULLY")))'];
     }
 
     public function testCompilingWithServicesThrows()

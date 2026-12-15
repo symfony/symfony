@@ -31,10 +31,12 @@ use Symfony\Component\Form\Forms;
 use Symfony\Component\Form\Test\TypeTestCase;
 use Symfony\Component\Form\Tests\Fixtures\RepeatedPasswordField;
 use Symfony\Component\Form\Tests\Fixtures\User;
+use Symfony\Component\PasswordHasher\Exception\InvalidPasswordException;
 use Symfony\Component\PasswordHasher\Hasher\MessageDigestPasswordHasher;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactory;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasher;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Component\PasswordHasher\PasswordHasherInterface;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Validator\ValidatorBuilder;
 
@@ -126,6 +128,37 @@ class PasswordTypePasswordHasherExtensionTest extends TypeTestCase
 
         $this->assertSame('ec2d1846a8e988d344750b904739e19b', $user->getPassword());
         $this->assertNull($interruptedUser->getPassword());
+    }
+
+    public function testPasswordThatFailedToHashIsNotHashedAgain()
+    {
+        $form = $this->factory
+            ->createBuilder(FormType::class, new User())
+            ->add('plainPassword', PasswordType::class, [
+                'hash_property_path' => 'password',
+                'mapped' => false,
+            ])
+            ->getForm()
+        ;
+
+        try {
+            $form->submit(['plainPassword' => str_repeat('a', PasswordHasherInterface::MAX_PASSWORD_LENGTH + 1)]);
+            $this->fail('Hashing a too long password should have failed.');
+        } catch (InvalidPasswordException) {
+        }
+
+        $user = new User();
+        $form = $this->factory
+            ->createBuilder(FormType::class, $user)
+            ->add('plainPassword', PasswordType::class, [
+                'hash_property_path' => 'password',
+                'mapped' => false,
+            ])
+            ->getForm()
+        ;
+        $form->submit(['plainPassword' => 'PlainPassword']);
+
+        $this->assertSame('ec2d1846a8e988d344750b904739e19b', $user->getPassword());
     }
 
     public function testPasswordHashSkippedWithEmptyPassword()
@@ -291,6 +324,50 @@ class PasswordTypePasswordHasherExtensionTest extends TypeTestCase
         $form->submit(['plainPassword' => 'PlainPassword']);
 
         $this->assertTrue($form->isValid());
+        $this->assertSame('ec2d1846a8e988d344750b904739e19b', $user->getPassword());
+    }
+
+    #[IgnoreDeprecations]
+    #[Group('legacy')]
+    public function testLegacyPasswordThatFailedToHashIsNotHashedAgain()
+    {
+        $this->expectUserDeprecationMessage('Since symfony/form 8.2: The "Symfony\Component\Form\Extension\PasswordHasher\Type\FormTypePasswordHasherExtension" class is deprecated, passwords are hashed during the "form.post_validate" event instead.');
+        $this->expectUserDeprecationMessage('Since symfony/form 8.2: The "Symfony\Component\Form\Extension\PasswordHasher\EventListener\PasswordHasherListener::registerPassword()" method is deprecated, use "hashPassword()" instead.');
+        $this->expectUserDeprecationMessage('Since symfony/form 8.2: The "Symfony\Component\Form\Extension\PasswordHasher\EventListener\PasswordHasherListener::hashPasswords()" method is deprecated, use "hashPassword()" instead.');
+
+        $listener = new PasswordHasherListener($this->passwordHasher);
+        $factory = Forms::createFormFactoryBuilder()
+            ->addTypeExtension(new FormTypePasswordHasherExtension($listener))
+            ->addTypeExtension(new PasswordTypePasswordHasherExtension($listener))
+            ->getFormFactory()
+        ;
+
+        $form = $factory
+            ->createBuilder(FormType::class, new User())
+            ->add('plainPassword', PasswordType::class, [
+                'hash_property_path' => 'password',
+                'mapped' => false,
+            ])
+            ->getForm()
+        ;
+
+        try {
+            $form->submit(['plainPassword' => str_repeat('a', PasswordHasherInterface::MAX_PASSWORD_LENGTH + 1)]);
+            $this->fail('Hashing a too long password should have failed.');
+        } catch (InvalidPasswordException) {
+        }
+
+        $user = new User();
+        $form = $factory
+            ->createBuilder(FormType::class, $user)
+            ->add('plainPassword', PasswordType::class, [
+                'hash_property_path' => 'password',
+                'mapped' => false,
+            ])
+            ->getForm()
+        ;
+        $form->submit(['plainPassword' => 'PlainPassword']);
+
         $this->assertSame('ec2d1846a8e988d344750b904739e19b', $user->getPassword());
     }
 

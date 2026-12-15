@@ -31,6 +31,7 @@ use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UriFactoryInterface;
 use Psr\Http\Message\UriInterface;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\Internal\HttplugWaitLoop;
 use Symfony\Component\HttpClient\Response\HttplugPromise;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
@@ -252,7 +253,8 @@ final class HttplugClient implements ClientInterface, HttpAsyncClient, RequestFa
 
                 $body = $body->getContents();
             } else {
-                $body = static function (int $size) use ($body) {
+                $length = 0 < $size ? (int) $size : null;
+                $body = static function (int $size) use ($body, $length) {
                     if ($body->isSeekable()) {
                         try {
                             $body->seek(0);
@@ -262,7 +264,17 @@ final class HttplugClient implements ClientInterface, HttpAsyncClient, RequestFa
                     }
 
                     while (!$body->eof()) {
-                        yield $body->read($size);
+                        $data = $body->read($size);
+
+                        if (null !== $length && 0 > $length -= \strlen($data)) {
+                            throw new TransportException('Uploaded stream is longer than expected.');
+                        }
+
+                        yield $data;
+                    }
+
+                    if ($length) {
+                        throw new TransportException('Uploaded stream is shorter than expected.');
                     }
                 };
             }
@@ -277,7 +289,8 @@ final class HttplugClient implements ClientInterface, HttpAsyncClient, RequestFa
                 $options['http_version'] = $request->getProtocolVersion();
             }
 
-            return $this->client->request($request->getMethod(), (string) $request->getUri(), $options);
+            // PSR-7 URIs are not URI templates
+            return $this->client->request($request->getMethod(), strtr((string) $request->getUri(), ['{' => '%7B', '}' => '%7D']), $options);
         } catch (\InvalidArgumentException $e) {
             throw new RequestException($e->getMessage(), $request, $e);
         } catch (TransportExceptionInterface $e) {

@@ -380,12 +380,17 @@ class ExpressionValidatorTest extends ConstraintValidatorTestCase
             [
                 'is_valid("foo", constraints)',
                 ['constraints'],
-                '0 === $context->getValidator()->inContext($context)->validate("foo", $constraints)->getViolations()->count()',
+                '(0 === $context->getValidator()->inContext($context)->validate("foo", $constraints)->getViolations()->count())',
             ],
             [
                 'is_valid(this.data, constraints, groups)',
                 ['this', 'constraints', 'groups'],
-                '0 === $context->getValidator()->inContext($context)->validate($this->data, $constraints, $groups)->getViolations()->count()',
+                '(0 === $context->getValidator()->inContext($context)->validate($this->data, $constraints, $groups)->getViolations()->count())',
+            ],
+            [
+                'not is_valid(this.data)',
+                ['this'],
+                '(!(0 === $context->getValidator()->inContext($context)->validate($this->data)->getViolations()->count()))',
             ],
         ];
     }

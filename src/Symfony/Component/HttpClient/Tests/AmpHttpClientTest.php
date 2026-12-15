@@ -552,6 +552,29 @@ class AmpHttpClientTest extends HttpClientTestCase
         $this->assertSame('body', $client->request('GET', 'https://example.com/pushed')->getContent());
     }
 
+    #[RequiresPhpExtension('openssl')]
+    #[TestWith(['/drop'])]
+    #[TestWith(['/redirect'])]
+    public function testPeerFingerprintIsCheckedOnEachConnection(string $path)
+    {
+        TestSocketServer::start('tls/pinning-server.php', 8063);
+
+        $publicKey = openssl_pkey_get_details(openssl_pkey_get_public('file://'.__DIR__.'/Fixtures/tls/server.crt'))['key'];
+        $publicKey = base64_decode(preg_replace('/-----[^-]+-----|\s/', '', $publicKey));
+        $options = ['peer_fingerprint' => ['pin-sha256' => base64_encode(hash('sha256', $publicKey, true))]];
+
+        $client = $this->getHttpClient(__FUNCTION__);
+        $this->assertSame(200, $client->request('GET', 'https://127.0.0.1:8063/', $options)->getStatusCode());
+
+        // the connection used after the dropped one, or for the redirect, has another key
+        $response = $client->request('GET', 'https://127.0.0.1:8063'.$path, $options);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('SSL public key does not match pinned public key');
+
+        $response->getHeaders();
+    }
+
     public function testProxyDoesNotReceiveTheFragment()
     {
         $this->markTestSkipped('A real proxy server would be needed.');

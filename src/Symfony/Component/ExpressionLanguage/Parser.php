@@ -38,6 +38,7 @@ class Parser
     private int $flags = 0;
     private int $nestingLevel = 0;
     private array $variables = [];
+    private ?\SplObjectStorage $depths = null;
 
     public function __construct(
         private array $functions,
@@ -135,14 +136,19 @@ class Parser
         $this->nestingLevel = 0;
         $this->variables = [];
 
-        $node = $this->parseExpression();
-        if (!$stream->isEOF()) {
-            throw new SyntaxError(\sprintf('Unexpected token "%s" of value "%s".', $stream->current->type, $stream->current->value), $stream->current->cursor, $stream->getExpression());
-        }
-
         // a node tree is at most one level deeper than its number of tokens
-        if (self::MAX_NESTING_LEVEL <= \strlen($stream->getExpression())) {
+        $this->depths = self::MAX_NESTING_LEVEL <= \strlen($stream->getExpression()) ? new \SplObjectStorage() : null;
+
+        try {
+            $node = $this->parseExpression();
+            if (!$stream->isEOF()) {
+                throw new SyntaxError(\sprintf('Unexpected token "%s" of value "%s".', $stream->current->type, $stream->current->value), $stream->current->cursor, $stream->getExpression());
+            }
+
+            // child classes can create nodes that were not checked yet
             $this->checkDepth($node);
+        } finally {
+            $this->depths = null;
         }
 
         unset($this->stream, $this->names);
@@ -164,7 +170,7 @@ class Parser
                 $this->stream->next();
 
                 $expr1 = $this->parseExpression(self::OPERATOR_LEFT === $op['associativity'] ? $op['precedence'] + 1 : $op['precedence']);
-                $expr = new Node\BinaryNode($token->value, $expr, $expr1);
+                $this->checkDepth($expr = new Node\BinaryNode($token->value, $expr, $expr1));
 
                 $token = $this->stream->current;
             }
@@ -190,7 +196,9 @@ class Parser
             $this->stream->next();
             $expr = $this->parseExpression($operator['precedence']);
 
-            return $this->parsePostfixExpression(new Node\UnaryNode($token->value, $expr));
+            $this->checkDepth($expr = new Node\UnaryNode($token->value, $expr));
+
+            return $this->parsePostfixExpression($expr);
         }
 
         if ($token->test(Token::PUNCTUATION_TYPE, '(')) {
@@ -211,7 +219,7 @@ class Parser
             $this->stream->next();
             $expr2 = $this->parseExpression();
 
-            $expr = new Node\NullCoalesceNode($expr, $expr2);
+            $this->checkDepth($expr = new Node\NullCoalesceNode($expr, $expr2));
         }
 
         while ($this->stream->current->test(Token::PUNCTUATION_TYPE, '?')) {
@@ -231,7 +239,7 @@ class Parser
                 $expr3 = $this->parseExpression();
             }
 
-            $expr = new Node\ConditionalNode($expr, $expr2, $expr3);
+            $this->checkDepth($expr = new Node\ConditionalNode($expr, $expr2, $expr3));
         }
 
         return $expr;
@@ -266,7 +274,7 @@ class Parser
                                 trigger_deprecation(...$this->functions[$token->value]['deprecation']);
                             }
 
-                            $node = new Node\FunctionNode($token->value, $this->parseArguments());
+                            $this->checkDepth($node = new Node\FunctionNode($token->value, $this->parseArguments()));
                         } else {
                             $this->variables[$token->value] ??= $this->stream->current->test(Token::PUNCTUATION_TYPE, '??') ? null : $token->cursor;
 
@@ -332,6 +340,7 @@ class Parser
             $node->addElement($this->parseExpression());
         }
         $this->stream->expect(Token::PUNCTUATION_TYPE, ']', 'An opened array is not properly closed');
+        $this->checkDepth($node);
 
         return $node;
     }
@@ -376,6 +385,7 @@ class Parser
             $node->addElement($value, $key);
         }
         $this->stream->expect(Token::PUNCTUATION_TYPE, '}', 'An opened hash is not properly closed');
+        $this->checkDepth($node);
 
         return $node;
     }
@@ -398,7 +408,7 @@ class Parser
                     $arg = $this->parseExpression();
                     $this->stream->expect(Token::PUNCTUATION_TYPE, ']');
 
-                    $node = new Node\GetAttrNode($node, $arg, new Node\ArgumentsNode(), Node\GetAttrNode::ARRAY_CALL, true);
+                    $this->checkDepth($node = new Node\GetAttrNode($node, $arg, new Node\ArgumentsNode(), Node\GetAttrNode::ARRAY_CALL, true));
                 } else {
                     $this->stream->next();
 
@@ -432,7 +442,7 @@ class Parser
                         $type = Node\GetAttrNode::PROPERTY_CALL;
                     }
 
-                    $node = new Node\GetAttrNode($node, $arg, $arguments, $type);
+                    $this->checkDepth($node = new Node\GetAttrNode($node, $arg, $arguments, $type));
                 }
             } elseif ('[' === $token->value) {
                 $this->enterNestingLevel();
@@ -440,7 +450,7 @@ class Parser
                 $arg = $this->parseExpression();
                 $this->stream->expect(Token::PUNCTUATION_TYPE, ']');
 
-                $node = new Node\GetAttrNode($node, $arg, new Node\ArgumentsNode(), Node\GetAttrNode::ARRAY_CALL);
+                $this->checkDepth($node = new Node\GetAttrNode($node, $arg, new Node\ArgumentsNode(), Node\GetAttrNode::ARRAY_CALL));
             } else {
                 break;
             }
@@ -499,34 +509,34 @@ class Parser
     }
 
     /**
-     * Bounds the depth of the resulting node tree.
+     * Bounds the depth of the node tree while it is built, and returns the depth of the given node.
      *
      * Beyond a few thousand levels, serializing or destroying such a tree overflows the native stack.
-     * The nesting level is not enough: it misses the levels that a chain of binary operators or of property accesses adds above its first operand, as in "((a + b + c) + d + e)".
+     * Throwing a SyntaxError destroys the tree, so the check can't wait for the tree to be complete.
+     * The nesting level misses the levels that a chain of operators adds above its first operand, as in "((a + b + c) + d + e)".
      *
      * @throws SyntaxError
      */
-    private function checkDepth(Node\Node $node): void
+    private function checkDepth(Node\Node $node): int
     {
-        $nodes = [[$node, 1]];
-        $depths = [];
-
-        while ($nodes) {
-            [$node, $depth] = array_pop($nodes);
-
-            if (self::MAX_NESTING_LEVEL < $depth) {
-                throw new SyntaxError(\sprintf('Expression is nested too deeply, the maximum nesting level is %d', self::MAX_NESTING_LEVEL), $this->stream->current->cursor, $this->stream->getExpression());
-            }
-
-            // "a ?: b" uses the node of "a" twice, so skip the nodes already checked at the same depth or deeper
-            if (($depths[$id = spl_object_id($node)] ?? 0) >= $depth) {
-                continue;
-            }
-            $depths[$id] = $depth;
-
-            foreach ($node->nodes as $child) {
-                $nodes[] = [$child, $depth + 1];
-            }
+        if (null === $this->depths) {
+            return 1;
         }
+
+        // the nodes are checked as they are created, and "a ?: b" uses the node of "a" twice
+        if (isset($this->depths[$node])) {
+            return $this->depths[$node];
+        }
+
+        $depth = 1;
+        foreach ($node->nodes as $child) {
+            $depth = max($depth, 1 + $this->checkDepth($child));
+        }
+
+        if (self::MAX_NESTING_LEVEL < $depth) {
+            throw new SyntaxError(\sprintf('Expression is nested too deeply, the maximum nesting level is %d', self::MAX_NESTING_LEVEL), $this->stream->current->cursor, $this->stream->getExpression());
+        }
+
+        return $this->depths[$node] = $depth;
     }
 }

@@ -67,7 +67,8 @@ class PsrHttpFactory implements HttpMessageFactoryInterface
 
     public function createRequest(Request $symfonyRequest): ServerRequestInterface
     {
-        $uri = $symfonyRequest->server->get('QUERY_STRING', '');
+        // a "#" is part of the query string for PHP, not the start of a fragment
+        $uri = str_replace('#', '%23', $symfonyRequest->server->get('QUERY_STRING') ?? '');
         $uri = $symfonyRequest->getSchemeAndHttpHost().$symfonyRequest->getBaseUrl().$symfonyRequest->getPathInfo().('' !== $uri ? '?'.$uri : '');
 
         $request = $this->serverRequestFactory->createServerRequest(

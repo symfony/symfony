@@ -11,6 +11,7 @@
 
 namespace Symfony\Bundle\SecurityBundle\Tests\Functional;
 
+use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -52,6 +53,34 @@ class LoginLinkAuthenticationTest extends AbstractWebTestCase
         $client->request('GET', $loginLink->getUrl());
         $response = $client->getResponse();
         $this->assertSame(302, $response->getStatusCode(), 'Should redirect with an error because max uses are only 2');
+    }
+
+    public function testLoginLinkIsNotAcceptedAsRememberMeCookie()
+    {
+        $client = $this->createClient(['test_case' => 'LoginLink', 'root_config' => 'remember_me.yml']);
+
+        parse_str(parse_url($this->createLoginLinkUrl(), \PHP_URL_QUERY), $query);
+        $client->getCookieJar()->set(new Cookie('REMEMBERME', ':'.base64_encode($query['user']).':'.$query['expires'].':'.$query['hash']));
+        $client->request('GET', '/profile');
+
+        $this->assertSame(401, $client->getResponse()->getStatusCode());
+    }
+
+    public function testRememberMeCookieIsNotAcceptedAsLoginLink()
+    {
+        $client = $this->createClient(['test_case' => 'LoginLink', 'root_config' => 'remember_me.yml']);
+
+        $loginLinkUrl = $this->createLoginLinkUrl();
+        self::getContainer()->get(RequestStack::class)->pop();
+        $client->request('GET', $loginLinkUrl);
+        $this->assertNotNull($cookie = $client->getCookieJar()->get('REMEMBERME'));
+
+        [, $user, $expires, $hash] = explode(':', $cookie->getValue(), 4);
+        $client->getCookieJar()->clear();
+        $client->request('GET', '/login-link-check?'.http_build_query(['user' => base64_decode($user), 'expires' => $expires, 'hash' => $hash]));
+        $client->request('GET', '/account');
+
+        $this->assertSame(401, $client->getResponse()->getStatusCode());
     }
 
     public function testLoginLinkExpiresWithTheClock()

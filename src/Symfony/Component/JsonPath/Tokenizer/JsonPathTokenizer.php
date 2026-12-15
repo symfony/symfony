@@ -31,8 +31,9 @@ final class JsonPathTokenizer
         'search' => 2,
     ];
 
-    private const BARE_LITERAL_REGEX = '(true|false|null|\d+(\.\d+)?([eE][+-]?\d+)?|\'[^\']*\'|"[^"]*")';
+    private const BARE_LITERAL_REGEX = '(true|false|null|(?<!\d)\d+(\.\d+)?([eE][+-]?\d+)?|\'[^\']*\'|"[^"]*")';
     private const MAX_FILTER_EXPRESSION_LENGTH = 10000;
+    private const MAX_FILTER_EXPRESSION_DEPTH = 100;
 
     /**
      * @return JsonPathToken[]
@@ -231,10 +232,12 @@ final class JsonPathTokenizer
 
             if ($inFilter) {
                 if ('(' === $char) {
-                    if (preg_match('/\w\s+$/', $current)) {
+                    if (self::endsWithWordAndWhitespace($current)) {
                         throw new InvalidJsonPathException('whitespace is not allowed between function name and parenthesis.', $position);
                     }
-                    ++$filterParenthesisDepth;
+                    if (++$filterParenthesisDepth > self::MAX_FILTER_EXPRESSION_DEPTH) {
+                        throw new InvalidJsonPathException('filter expression is too deeply nested.', $position);
+                    }
                 } elseif (')' === $char) {
                     if (--$filterParenthesisDepth < 0) {
                         throw new InvalidJsonPathException('unmatched closing parenthesis in filter.', $position);
@@ -314,6 +317,16 @@ final class JsonPathTokenizer
     private static function isWhitespace(string $char): bool
     {
         return \in_array($char, [' ', "\t", "\n", "\r"], true);
+    }
+
+    private static function endsWithWordAndWhitespace(string $value): bool
+    {
+        $i = \strlen($value);
+        while (0 < $i && ctype_space($value[$i - 1])) {
+            --$i;
+        }
+
+        return 0 < $i && $i < \strlen($value) && (ctype_alnum($value[$i - 1]) || '_' === $value[$i - 1]);
     }
 
     private static function isEscaped(array $chars, int $position): bool
@@ -443,7 +456,7 @@ final class JsonPathTokenizer
             return false;
         }
 
-        if ('@.*' === $query || preg_match('/@(?:\.\.|.*\[.*:.*]|.*\[.*,.*])/', $query)) {
+        if ('@.*' === $query || preg_match('/@\.\.|^[^@\n]*+@[^\[\n]*+\[[^:,\n]*+[:,][^\]\n]*+]/m', $query)) {
             return true;
         }
 
@@ -456,7 +469,7 @@ final class JsonPathTokenizer
             return false;
         }
 
-        return preg_match('/@(?:\.\.|.*\[\*]|.*\.\*|.*\[.*:.*]|.*\[.*,.*])/', $query);
+        return preg_match('/@\.\.|^[^@\n]*+@(?:[^\[\n]*+\[[^:,\n]*+[:,][^\]\n]*+]|.*(?:\[\*]|\.\*))/m', $query);
     }
 
     private static function validateFunctionArguments(string $functionName, string $args, int $position): void

@@ -32,6 +32,11 @@ class MemcachedSessionHandler extends AbstractSessionHandler
     private string $prefix;
 
     /**
+     * The id of the session that existed when it was read.
+     */
+    private ?string $existingSessionId = null;
+
+    /**
      * Constructor.
      *
      * List of available options:
@@ -65,7 +70,10 @@ class MemcachedSessionHandler extends AbstractSessionHandler
             return false;
         }
 
-        return $data ?: '';
+        $data = $data ?: '';
+        $this->existingSessionId = '' !== $data ? $sessionId : null;
+
+        return $data;
     }
 
     public function updateTimestamp(#[\SensitiveParameter] string $sessionId, string $data): bool
@@ -82,7 +90,12 @@ class MemcachedSessionHandler extends AbstractSessionHandler
 
     protected function doWrite(#[\SensitiveParameter] string $sessionId, string $data): bool
     {
-        return $this->memcached->set($this->prefix.$sessionId, $data, $this->getCompatibleTtl());
+        if ($sessionId !== $this->existingSessionId) {
+            return $this->memcached->set($this->prefix.$sessionId, $data, $this->getCompatibleTtl());
+        }
+
+        // A session destroyed after it was read, for example by a concurrent logout, must not be recreated
+        return $this->memcached->replace($this->prefix.$sessionId, $data, $this->getCompatibleTtl()) || \Memcached::RES_NOTSTORED == $this->memcached->getResultCode();
     }
 
     private function getCompatibleTtl(): int
@@ -101,6 +114,10 @@ class MemcachedSessionHandler extends AbstractSessionHandler
 
     protected function doDestroy(#[\SensitiveParameter] string $sessionId): bool
     {
+        if ($sessionId === $this->existingSessionId) {
+            $this->existingSessionId = null;
+        }
+
         $result = $this->memcached->delete($this->prefix.$sessionId);
 
         return $result || \Memcached::RES_NOTFOUND == $this->memcached->getResultCode();

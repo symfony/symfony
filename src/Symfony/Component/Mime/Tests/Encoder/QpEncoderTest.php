@@ -210,4 +210,13 @@ class QpEncoderTest extends TestCase
         $input = str_repeat('a', 70)."\r\n".str_repeat('a', 70)."\r\n".str_repeat('a', 70);
         $this->assertEquals($input, $encoder->encodeString($input));
     }
+
+    public function testInvalidUtf8IsEncodedOnce()
+    {
+        $encoder = new QpEncoder();
+
+        $encoded = $encoder->encodeString(str_repeat("\xE9", 100).'ab');
+
+        $this->assertSame(str_repeat('?', 100).'ab', str_replace("=\r\n", '', $encoded));
+    }
 }

@@ -11,7 +11,9 @@
 
 namespace Symfony\Component\HttpClient\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bridge\PhpUnit\DnsMock;
 use Symfony\Component\HttpClient\Exception\TransportException;
@@ -202,6 +204,30 @@ class NativeHttpClientTest extends HttpClientTestCase
         $this->expectExceptionMessage('Idle timeout reached for "http://'.$server->getOutput().'/".');
 
         $response->getStatusCode();
+    }
+
+    #[RequiresPhpExtension('openssl')]
+    #[DataProvider('provideProxyAuthorizationIsNotSentThroughTheTunnel')]
+    public function testProxyAuthorizationIsNotSentThroughTheTunnel(string $proxyAuth, array $headers)
+    {
+        TestSocketServer::start('tls/proxy-server.php', self::port(8069));
+
+        $response = $this->getHttpClient(__FUNCTION__)->request('GET', 'https://localhost/', [
+            'proxy' => 'http://'.$proxyAuth.'@127.0.0.1:'.self::port(8069),
+            'headers' => $headers,
+            'cafile' => __DIR__.'/Fixtures/tls/server.crt',
+        ]);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertArrayNotHasKey('proxy-authorization', $response->toArray());
+    }
+
+    public static function provideProxyAuthorizationIsNotSentThroughTheTunnel(): iterable
+    {
+        yield ['user:pass', []];
+        yield ['user:pass', ['Cookie' => 'foo=proxy-authorization:']];
+        yield ['user:pass', ['X-Proxy-Authorization' => 'foo']];
+        yield ['foo:bar', ['Proxy-Authorization' => 'Basic '.base64_encode('user:pass')]];
     }
 
     private function assertNativePendingDataIsBounded(NativeClientState $state): void

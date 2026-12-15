@@ -195,12 +195,47 @@ class MarshallingSessionHandlerTest extends TestCase
 
     public function testUpdateTimestamp()
     {
-        $marshallingSessionHandler = new MarshallingSessionHandler($this->handler, $this->createStub(MarshallerInterface::class));
+        $marshaller = $this->createMock(MarshallerInterface::class);
+        $marshallingSessionHandler = new MarshallingSessionHandler($this->handler, $marshaller);
+
+        $marshaller->expects($this->once())->method('marshall')
+            ->with(['data' => 'data'], [])
+            ->willReturn(['data' => 'marshalled_data']);
 
         $this->handler->expects($this->once())->method('updateTimestamp')
-            ->with('session_id', 'data')->willReturn(true);
+            ->with('session_id', 'marshalled_data')->willReturn(true);
 
-        $marshallingSessionHandler->updateTimestamp('session_id', 'data');
+        $this->assertTrue($marshallingSessionHandler->updateTimestamp('session_id', 'data'));
+    }
+
+    public function testUpdateTimestampDoesNotMarshallEmptyData()
+    {
+        $marshaller = $this->createMock(MarshallerInterface::class);
+        $marshallingSessionHandler = new MarshallingSessionHandler($this->handler, $marshaller);
+
+        $marshaller->expects($this->never())->method('marshall');
+
+        $this->handler->expects($this->once())->method('updateTimestamp')
+            ->with('session_id', '')->willReturn(true);
+
+        $this->assertTrue($marshallingSessionHandler->updateTimestamp('session_id', ''));
+    }
+
+    public function testUpdateTimestampDoesNotMarshallIgbinaryEmptyData()
+    {
+        if (!\function_exists('igbinary_serialize')) {
+            $this->markTestSkipped('The "igbinary" extension is required.');
+        }
+
+        $marshaller = $this->createMock(MarshallerInterface::class);
+        $marshallingSessionHandler = new MarshallingSessionHandler($this->handler, $marshaller);
+
+        $marshaller->expects($this->never())->method('marshall');
+
+        $this->handler->expects($this->once())->method('updateTimestamp')
+            ->with('session_id', igbinary_serialize([]))->willReturn(true);
+
+        $this->assertTrue($marshallingSessionHandler->updateTimestamp('session_id', igbinary_serialize([])));
     }
 
     #[AllowMockObjectsWithoutExpectations]

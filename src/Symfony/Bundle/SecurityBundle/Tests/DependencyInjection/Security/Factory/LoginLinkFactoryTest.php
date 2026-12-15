@@ -36,6 +36,7 @@ class LoginLinkFactoryTest extends TestCase
 
         $this->assertTrue($container->hasDefinition('security.authenticator.login_link'));
         $this->assertTrue($container->hasDefinition('security.authenticator.login_link_handler.firewall1'));
+        $this->assertSame('login_link', $container->getDefinition('security.authenticator.abstract_login_link_signature_hasher')->getArgument('$purpose'));
     }
 
     public function testSecretAcceptsSeveralSecrets()

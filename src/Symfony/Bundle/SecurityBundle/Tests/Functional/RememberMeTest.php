@@ -118,6 +118,53 @@ class RememberMeTest extends AbstractWebTestCase
         $this->assertNull($cookieJar->get('REMEMBERME'));
     }
 
+    public function testRememberMeTokenIsRefusedByTheFirewallOfAnotherUserProvider()
+    {
+        $client = $this->createClient(['test_case' => 'RememberMe', 'root_config' => 'two_user_providers_persistent_config.yml']);
+
+        $client->request('POST', '/login', [
+            '_username' => 'johannes',
+            '_password' => 'test',
+        ]);
+
+        $this->assertSame(302, $client->getResponse()->getStatusCode());
+        $cookieJar = $client->getCookieJar();
+        $this->assertNotNull($cookieJar->get('REMEMBERME'));
+
+        $cookieJar->expire('MOCKSESSID');
+
+        // the firewalls share the token provider, and the other user provider has a user with the same identifier and password
+        $client->request('GET', '/admin/profile');
+        $this->assertSame(401, $client->getResponse()->getStatusCode());
+    }
+
+    #[DataProvider('provideRememberMeProviderConfigs')]
+    public function testRememberMeUsesTheProviderThatAuthenticatedTheUser(string $config)
+    {
+        $client = $this->createClient(['test_case' => 'RememberMe', 'root_config' => $config]);
+
+        $client->request('POST', '/login', ['_username' => 'johannes', '_password' => 'test']);
+        $this->assertSame(302, $client->getResponse()->getStatusCode());
+        $this->assertNotNull($client->getCookieJar()->get('REMEMBERME'));
+
+        $client->getCookieJar()->expire('MOCKSESSID');
+        $client->request('GET', '/profile');
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+
+        $client->getCookieJar()->expire('MOCKSESSID');
+        $client->request('GET', '/admin/profile');
+        $this->assertNotSame(200, $client->getResponse()->getStatusCode());
+    }
+
+    public static function provideRememberMeProviderConfigs(): iterable
+    {
+        yield 'two firewalls, persistent tokens' => ['two_user_providers_firewalls_persistent_config.yml'];
+        yield 'two firewalls, signature tokens' => ['two_user_providers_firewalls_signature_config.yml'];
+        yield 'one firewall, persistent tokens' => ['two_user_providers_single_persistent_config.yml'];
+        yield 'one firewall, signature tokens' => ['two_user_providers_single_signature_config.yml'];
+        yield 'one firewall, another provider for http_basic' => ['two_user_providers_http_basic_config.yml'];
+    }
+
     public function testSessionLessRememberMeLogout()
     {
         $client = $this->createClient(['test_case' => 'RememberMe', 'root_config' => 'stateless_config.yml']);

@@ -31,6 +31,7 @@ use Symfony\Component\HttpClient\ScopingHttpClient;
 use Symfony\Component\HttpClient\TraceableHttpClient;
 use Symfony\Component\HttpClient\Tests\Fixtures\ResettableClient;
 use Symfony\Component\HttpClient\Tests\Fixtures\ShutdownAwareClient;
+use Symfony\Component\HttpClient\UriTemplateHttpClient;
 use Symfony\Contracts\HttpClient\Test\TestHttpServer;
 
 class NoPrivateNetworkHttpClientTest extends TestCase
@@ -485,6 +486,32 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         yield 'Cookie header' => [['headers' => ['Cookie' => 'a=b']], ['headers' => ['Cookie' => null]]];
     }
 
+    public function testRedirectTargetsAreNotExpandedAsUriTemplates()
+    {
+        $requests = [];
+        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null];
+
+            switch (\count($requests)) {
+                case 1: return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/{secret}?id={id}']);
+                case 3: return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7{+base}@104.26.14.6/']);
+                default: return new MockResponse('OK');
+            }
+        });
+        $expander = static fn (string $url, array $vars): string => strtr($url, ['{secret}' => $vars['secret'], '{+base}' => $vars['base'], '{id}' => $vars['id'] ?? '']);
+        $client = new NoPrivateNetworkHttpClient(new UriTemplateHttpClient($mockClient, $expander, ['secret' => 'secret-token', 'base' => '/v2']));
+
+        $client->request('GET', 'https://104.26.14.6/{id}', ['vars' => ['id' => '123']])->getContent();
+        $client->request('GET', 'https://104.26.14.6/', ['auth_bearer' => 'foo'])->getContent();
+
+        $this->assertSame([
+            ['https://104.26.14.6/123', null],
+            ['https://104.26.14.7/%7Bsecret%7D?id=%7Bid%7D', null],
+            ['https://104.26.14.6/', 'Authorization: Bearer foo'],
+            ['https://104.26.14.6/', 'Authorization: Bearer foo'],
+        ], $requests);
+    }
+
     public function testRedirectDoesNotRepeatTheQueryOption()
     {
         TestHttpServer::start();
@@ -597,6 +624,54 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         $client = new NoPrivateNetworkHttpClient($mockClient->withOptions(['max_redirects' => 3]));
         $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/', ['max_redirects' => 1])->getStatusCode());
         $this->assertSame(2, $requests);
+    }
+
+    #[RequiresPhpExtension('curl')]
+    #[Group('dns-sensitive')]
+    public function testPercentEncodedHostDoesNotReachPrivateAddress()
+    {
+        // curl decodes the host to "localhost", which is not the name that is checked and pinned
+        DnsMock::withMockedHosts(['%6cocalhost' => [['type' => 'AAAA', 'ipv6' => '3fff::1111']]]);
+
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        $port = parse_url('tcp://'.stream_socket_get_name($server, false), \PHP_URL_PORT);
+        $client = new NoPrivateNetworkHttpClient(new CurlHttpClient());
+
+        try {
+            $client->request('GET', "http://%6cocalhost:$port/", ['timeout' => 1])->getStatusCode();
+            $this->fail('The request should be refused.');
+        } catch (InvalidArgumentException|TransportException) {
+        }
+
+        $this->assertFalse(@stream_socket_accept($server, 0), 'A connection reached 127.0.0.1.');
+    }
+
+    #[Group('dns-sensitive')]
+    public function testRedirectToPercentEncodedHostIsNotFollowed()
+    {
+        DnsMock::withMockedHosts(['%6cocalhost' => [['type' => 'AAAA', 'ipv6' => '3fff::1111']]]);
+
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient([
+            new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: http://%6cocalhost/']]),
+            new MockResponse('followed'),
+        ]));
+        $response = $client->request('GET', 'http://104.26.14.6/');
+
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame('', $response->getContent(false));
+    }
+
+    #[Group('dns-sensitive')]
+    public function testIpv6ZoneIdentifierDoesNotHideAPrivateAddress()
+    {
+        DnsMock::withMockedHosts(['[::1%25x.example.com]' => [['type' => 'AAAA', 'ipv6' => '3fff::1111']]]);
+
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient(new MockResponse('reached')));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Host "[::1%25x.example.com]" is blocked for "http://[::1%25x.example.com]/".');
+
+        $client->request('GET', 'http://[::1%25x.example.com]/');
     }
 
     public function testHeadersArePassedOnRedirect()

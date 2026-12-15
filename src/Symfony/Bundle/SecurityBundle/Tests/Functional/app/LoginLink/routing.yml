@@ -1,2 +1,10 @@
 login_link_check:
     path: /login-link-check
+
+profile:
+    path: /profile
+    controller: Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\RememberMeBundle\Controller\ProfileController
+
+account:
+    path: /account
+    controller: Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\RememberMeBundle\Controller\ProfileController

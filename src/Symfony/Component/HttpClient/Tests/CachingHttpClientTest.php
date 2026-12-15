@@ -1946,7 +1946,7 @@ class CachingHttpClientTest extends TestCase
 
     public function testRedirectsThatAreNotFollowedAreCachedSeparately()
     {
-        $client = new CachingHttpClient(new MockHttpClient(static fn (string $method, string $url, array $options): MockResponse => $options['max_redirects']
+        $client = new CachingHttpClient(new MockHttpClient(static fn (string $method, string $url, array $options): MockResponse => ($options['max_redirects'] ?? 20)
             ? new MockResponse('final', ['response_headers' => ['Cache-Control' => 'max-age=300']])
             : new MockResponse('moved', ['http_code' => 301, 'response_headers' => ['Location' => '/final', 'Cache-Control' => 'max-age=300']])
         ), $this->cacheAdapter);
@@ -3148,6 +3148,66 @@ class CachingHttpClientTest extends TestCase
         $this->assertSame('http://proxy.example.com:3128', $requestOptions['proxy']);
         $this->assertSame(['pin-sha256' => ['AAAA']], $requestOptions['peer_fingerprint']);
         $this->assertSame('{"foo":"bar"}', $requestOptions['body']);
+    }
+
+    public function testDefaultOptionsOfTheDecoratedClientApply()
+    {
+        $requestOptions = null;
+        $mockClient = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestOptions) {
+            $requestOptions = $options;
+
+            return new MockResponse();
+        }))->withOptions([
+            'max_redirects' => 0,
+            'max_duration' => 2.5,
+            'proxy' => 'http://proxy.example.com:3128',
+            'peer_fingerprint' => ['pin-sha256' => ['AAAA']],
+            'headers' => ['Accept' => 'application/json'],
+        ]);
+
+        $client = new CachingHttpClient($mockClient, $this->cacheAdapter);
+        $client->request('GET', 'http://example.com/foo-bar')->getContent();
+
+        $this->assertSame(0, $requestOptions['max_redirects']);
+        $this->assertSame(2.5, $requestOptions['max_duration']);
+        $this->assertSame('http://proxy.example.com:3128', $requestOptions['proxy']);
+        $this->assertSame(['pin-sha256' => ['AAAA']], $requestOptions['peer_fingerprint']);
+        $this->assertSame(['Accept: application/json'], $requestOptions['normalized_headers']['accept']);
+
+        $client->request('POST', 'http://example.com/foo-bar', ['max_redirects' => 3, 'body' => 'foo'])->getContent();
+
+        $this->assertSame(3, $requestOptions['max_redirects']);
+        $this->assertSame('http://proxy.example.com:3128', $requestOptions['proxy']);
+
+        $client->request('GET', 'http://example.com/foo-bar', ['headers' => ['Cache-Control' => 'no-store']])->getContent();
+
+        $this->assertSame(0, $requestOptions['max_redirects']);
+        $this->assertSame('http://proxy.example.com:3128', $requestOptions['proxy']);
+        $this->assertSame(['Accept: application/json'], $requestOptions['normalized_headers']['accept']);
+    }
+
+    public function testOptionsGivenToTheConstructorOverrideTheOnesOfTheDecoratedClient()
+    {
+        $requestOptions = null;
+        $mockClient = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$requestOptions) {
+            $requestOptions = $options;
+
+            return new MockResponse();
+        }))->withOptions(['max_redirects' => 0, 'proxy' => 'http://proxy.example.com:3128', 'headers' => ['Accept' => 'application/json']]);
+
+        $client = new CachingHttpClient($mockClient, $this->cacheAdapter, ['max_redirects' => 5, 'headers' => ['Accept' => 'text/plain']]);
+        $client->request('GET', 'http://example.com/foo-bar')->getContent();
+
+        $this->assertSame(5, $requestOptions['max_redirects']);
+        $this->assertSame('http://proxy.example.com:3128', $requestOptions['proxy']);
+        $this->assertSame(['Accept: text/plain'], $requestOptions['normalized_headers']['accept']);
+
+        $client = $client->withOptions(['headers' => ['X-Foo' => 'bar']]);
+        $client->request('GET', 'http://example.com/foo')->getContent();
+
+        $this->assertSame(5, $requestOptions['max_redirects']);
+        $this->assertSame(['Accept: text/plain'], $requestOptions['normalized_headers']['accept']);
+        $this->assertSame(['X-Foo: bar'], $requestOptions['normalized_headers']['x-foo']);
     }
 
     public function testBypassCacheWhenBodyComesFromWithOptions()

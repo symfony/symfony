@@ -18,10 +18,16 @@ use GuzzleHttp\Promise\Promise;
 use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Promise\Utils as PromiseUtils;
 use GuzzleHttp\Psr7\Response as GuzzleResponse;
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriComparator;
+use GuzzleHttp\Psr7\UriResolver;
 use GuzzleHttp\Psr7\Utils as Psr7Utils;
 use GuzzleHttp\TransferStats;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\UriInterface;
+use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface as SymfonyResponseInterface;
@@ -54,12 +60,19 @@ final class GuzzleHttpHandler
     private readonly HttpClientInterface $client;
 
     /**
-     * Maps each Symfony response (key) to a 3-tuple:
-     *   [Psr7 RequestInterface, Guzzle options array, Guzzle Promise]
+     * Maps each Symfony response (key) to a 4-tuple:
+     *   [Psr7 RequestInterface, Guzzle options array, Guzzle Promise, URI of the first request of its redirects]
      *
-     * @var \SplObjectStorage<SymfonyResponseInterface, array{0: RequestInterface, 1: array, 2: Promise}>
+     * @var \SplObjectStorage<SymfonyResponseInterface, array{0: RequestInterface, 1: array, 2: Promise, 3: ?UriInterface}>
      */
     private readonly \SplObjectStorage $pending;
+
+    /**
+     * Maps each redirect response to the URL it redirects to and to the URI of the first request of its redirects.
+     *
+     * @var \WeakMap<ResponseInterface, array{0: string, 1: ?UriInterface}>
+     */
+    private readonly \WeakMap $redirects;
 
     /**
      * PSR-7 response created eagerly on the first chunk so that the same
@@ -82,6 +95,7 @@ final class GuzzleHttpHandler
         $this->autoUpgradeHttpVersion = $autoUpgradeHttpVersion;
         $this->pending = new \SplObjectStorage();
         $this->psr7Responses = new \SplObjectStorage();
+        $this->redirects = new \WeakMap();
     }
 
     /**
@@ -92,10 +106,22 @@ final class GuzzleHttpHandler
      */
     public function __invoke(RequestInterface $request, array $options): PromiseInterface
     {
+        // Guzzle's RedirectMiddleware follows redirects with new requests: credentials must go only to the origin of the first one
+        $origin = isset($options['__redirect_count']) ? $this->getRedirectOrigin($request) : $request->getUri();
+
+        if ($crossOrigin = !$origin || UriComparator::isCrossOrigin($origin, $request->getUri())) {
+            unset($options['auth']);
+        }
+
         $symfonyOptions = $this->buildSymfonyOptions($request, $options);
 
+        if ($crossOrigin) {
+            $symfonyOptions['extra']['skip_default_credentials'] = true;
+        }
+
         try {
-            $symfonyResponse = $this->client->request($request->getMethod(), (string) $request->getUri(), $symfonyOptions);
+            // PSR-7 URIs are not URI templates
+            $symfonyResponse = $this->client->request($request->getMethod(), strtr((string) $request->getUri(), ['{' => '%7B', '}' => '%7D']), $symfonyOptions);
         } catch (\Exception $e) {
             // Option validation errors surface here synchronously.
             $p = new Promise();
@@ -118,7 +144,7 @@ final class GuzzleHttpHandler
             },
         );
 
-        $this->pending[$symfonyResponse] = [$request, $options, $promise];
+        $this->pending[$symfonyResponse] = [$request, $options, $promise, $origin];
 
         if (isset($options['delay'])) {
             $pause = $symfonyResponse->getInfo('pause_handler');
@@ -274,9 +300,17 @@ final class GuzzleHttpHandler
 
     private function resolveResponse(SymfonyResponseInterface $response): void
     {
-        [$guzzleRequest, $options, $promise] = $this->pending[$response];
+        [$guzzleRequest, $options, $promise, $origin] = $this->pending[$response];
         $psrResponse = $this->psr7Responses[$response];
         unset($this->pending[$response], $this->psr7Responses[$response]);
+
+        if (300 <= $psrResponse->getStatusCode() && 400 > $psrResponse->getStatusCode() && $psrResponse->hasHeader('Location')) {
+            try {
+                $this->redirects[$psrResponse] = [(string) UriResolver::resolve($guzzleRequest->getUri(), new Uri($psrResponse->getHeaderLine('Location'))), $origin];
+            } catch (\InvalidArgumentException) {
+                // Guzzle won't follow an invalid location
+            }
+        }
 
         $body = $psrResponse->getBody();
         if ($body->isSeekable()) {
@@ -331,6 +365,29 @@ final class GuzzleHttpHandler
         }
 
         $this->settle($promise, $reason);
+    }
+
+    /**
+     * Returns the URI of the first request of the redirects that led to this request, or null when it is unknown.
+     */
+    private function getRedirectOrigin(RequestInterface $request): ?UriInterface
+    {
+        $url = (string) $request->getUri();
+        $origin = null;
+
+        foreach ($this->redirects as [$location, $redirectOrigin]) {
+            if ($url !== $location) {
+                continue;
+            }
+
+            if (!$redirectOrigin || ($origin && UriComparator::isCrossOrigin($origin, $redirectOrigin))) {
+                return null;
+            }
+
+            $origin = $redirectOrigin;
+        }
+
+        return $origin;
     }
 
     /**
@@ -418,8 +475,16 @@ final class GuzzleHttpHandler
             return;
         }
 
+        // Guzzle asks for a chunked body with this header, it doesn't encode the body
+        foreach (['Transfer-Encoding', 'transfer-encoding'] as $name) {
+            if (0 === strcasecmp('chunked', $options['headers'][$name][0] ?? '')) {
+                unset($options['headers'][$name]);
+            }
+        }
+
         if ($size < 0 || 1 << 21 < $size) {
-            $options['body'] = static function (int $size) use ($body) {
+            $length = 0 < $size ? (int) $size : null;
+            $options['body'] = static function (int $size) use ($body, $length) {
                 if ($body->isSeekable()) {
                     try {
                         $body->seek(0);
@@ -429,7 +494,17 @@ final class GuzzleHttpHandler
                 }
 
                 while (!$body->eof()) {
-                    yield $body->read($size);
+                    $data = $body->read($size);
+
+                    if (null !== $length && 0 > $length -= \strlen($data)) {
+                        throw new TransportException('Uploaded stream is longer than expected.');
+                    }
+
+                    yield $data;
+                }
+
+                if ($length) {
+                    throw new TransportException('Uploaded stream is shorter than expected.');
                 }
             };
         } else {
@@ -445,6 +520,8 @@ final class GuzzleHttpHandler
 
         if (0 < $size) {
             $options['headers'][$key] = [$size];
+        } else {
+            unset($options['headers'][$key]);
         }
     }
 
@@ -676,13 +753,22 @@ final class GuzzleHttpHandler
             \CURLINFO_REDIRECT_COUNT,
             \defined('CURLOPT_HTTP09_ALLOWED') ? \CURLOPT_HTTP09_ALLOWED : null,
             \defined('CURLOPT_HEADEROPT') ? \CURLOPT_HEADEROPT : null,
-            // Pinned public key: curl uses "sha256//base64" which is
-            // incompatible with Symfony's peer_fingerprint array format.
-            \defined('CURLOPT_PINNEDPUBLICKEY') ? \CURLOPT_PINNEDPUBLICKEY : null,
         ]));
 
         foreach ($curlOptions as $opt => $value) {
             if (isset($blocked[$opt])) {
+                continue;
+            }
+
+            if (\CURLOPT_PINNEDPUBLICKEY === $opt) {
+                if (null === $value) {
+                    continue;
+                }
+                // curl also accepts the path to a public key file, which peer_fingerprint cannot express
+                if (!str_starts_with($value, 'sha256//')) {
+                    throw new InvalidArgumentException(__CLASS__.' supports only "sha256//" hashes for CURLOPT_PINNEDPUBLICKEY.');
+                }
+                $options['peer_fingerprint'] = ['pin-sha256' => explode(';sha256//', substr($value, 8))];
                 continue;
             }
 

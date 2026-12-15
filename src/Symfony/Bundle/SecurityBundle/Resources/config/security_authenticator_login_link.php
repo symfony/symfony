@@ -51,6 +51,7 @@ return static function (ContainerConfigurator $container) {
                 abstract_arg('max signature uses'),
                 service('clock')->nullOnInvalid(),
             ])
+            ->arg('$purpose', 'login_link')
 
         ->set('security.authenticator.expired_login_link_storage', ExpiredSignatureStorage::class)
             ->abstract()

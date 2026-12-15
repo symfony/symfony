@@ -694,6 +694,25 @@ class CurrenciesTest extends ResourceBundleTestCase
         );
     }
 
+    #[DataProvider('provideCurrencyRoundingMetadata')]
+    public function testCurrencyRoundingMetadata(string $currency, int $digits, int $increment, int $cashDigits, int $cashIncrement)
+    {
+        $this->assertSame($digits, Currencies::getFractionDigits($currency));
+        $this->assertSame($increment, Currencies::getRoundingIncrement($currency));
+        $this->assertSame($cashDigits, Currencies::getCashFractionDigits($currency));
+        $this->assertSame($cashIncrement, Currencies::getCashRoundingIncrement($currency));
+    }
+
+    public static function provideCurrencyRoundingMetadata(): iterable
+    {
+        yield 'default metadata' => ['USD', 2, 0, 2, 0];
+        yield 'unknown currency' => ['ZZZ', 2, 0, 2, 0];
+        yield 'no fractional digits' => ['JPY', 0, 0, 0, 0];
+        yield 'three fractional digits' => ['KWD', 3, 0, 3, 0];
+        yield 'cash rounding' => ['CHF', 2, 0, 2, 5];
+        yield 'different cash precision' => ['TWD', 2, 0, 0, 0];
+    }
+
     #[DataProvider('provideCurrencies')]
     public function testGetFractionDigits($currency)
     {

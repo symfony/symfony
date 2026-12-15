@@ -80,38 +80,22 @@ final class Currencies extends ResourceBundle
 
     public static function getFractionDigits(string $currency): int
     {
-        try {
-            return self::readEntry(['Meta', $currency, self::INDEX_FRACTION_DIGITS], 'meta');
-        } catch (MissingResourceException) {
-            return self::readEntry(['Meta', 'DEFAULT', self::INDEX_FRACTION_DIGITS], 'meta');
-        }
+        return self::getMetadata($currency, self::INDEX_FRACTION_DIGITS);
     }
 
     public static function getRoundingIncrement(string $currency): int
     {
-        try {
-            return self::readEntry(['Meta', $currency, self::INDEX_ROUNDING_INCREMENT], 'meta');
-        } catch (MissingResourceException) {
-            return self::readEntry(['Meta', 'DEFAULT', self::INDEX_ROUNDING_INCREMENT], 'meta');
-        }
+        return self::getMetadata($currency, self::INDEX_ROUNDING_INCREMENT);
     }
 
     public static function getCashFractionDigits(string $currency): int
     {
-        try {
-            return self::readEntry(['Meta', $currency, self::INDEX_CASH_FRACTION_DIGITS], 'meta');
-        } catch (MissingResourceException) {
-            return self::readEntry(['Meta', 'DEFAULT', self::INDEX_CASH_FRACTION_DIGITS], 'meta');
-        }
+        return self::getMetadata($currency, self::INDEX_CASH_FRACTION_DIGITS);
     }
 
     public static function getCashRoundingIncrement(string $currency): int
     {
-        try {
-            return self::readEntry(['Meta', $currency, self::INDEX_CASH_ROUNDING_INCREMENT], 'meta');
-        } catch (MissingResourceException) {
-            return self::readEntry(['Meta', 'DEFAULT', self::INDEX_CASH_ROUNDING_INCREMENT], 'meta');
-        }
+        return self::getMetadata($currency, self::INDEX_CASH_ROUNDING_INCREMENT);
     }
 
     /**
@@ -265,5 +249,12 @@ final class Currencies extends ResourceBundle
     protected static function getPath(): string
     {
         return Intl::getDataDirectory().'/'.Intl::CURRENCY_DIR;
+    }
+
+    private static function getMetadata(string $currency, int $index): int
+    {
+        $meta = self::readEntry(['Meta'], 'meta', false);
+
+        return $meta[$currency][$index] ?? $meta['DEFAULT'][$index];
     }
 }

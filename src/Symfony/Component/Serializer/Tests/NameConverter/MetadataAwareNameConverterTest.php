@@ -165,6 +165,29 @@ final class MetadataAwareNameConverterTest extends TestCase
         $this->assertEquals($expected, $nameConverter->denormalize($propertyName, OtherSerializedNameDummy::class, null, $context));
     }
 
+    public function testCachedNamesWithoutGroupsAreScopedToTheClass()
+    {
+        $nameConverter = new MetadataAwareNameConverter(new ClassMetadataFactory(new AttributeLoader()));
+
+        $this->assertSame('baz', $nameConverter->normalize('foo', SerializedNameDummy::class));
+        $this->assertSame('foo', $nameConverter->normalize('foo', Dummy::class));
+        $this->assertSame('foo', $nameConverter->denormalize('baz', SerializedNameDummy::class));
+        $this->assertSame('baz', $nameConverter->denormalize('baz', Dummy::class));
+    }
+
+    public function testCachedNamesWithAndWithoutGroups()
+    {
+        $nameConverter = new MetadataAwareNameConverter(new ClassMetadataFactory(new AttributeLoader()));
+
+        $this->assertSame('duxi', $nameConverter->normalize('duux', OtherSerializedNameDummy::class));
+        $this->assertSame('duxa', $nameConverter->normalize('duux', OtherSerializedNameDummy::class, null, ['groups' => ['a']]));
+        $this->assertSame('duxi', $nameConverter->normalize('duux', OtherSerializedNameDummy::class, null, ['groups' => []]));
+
+        $this->assertSame('duux', $nameConverter->denormalize('duxa', OtherSerializedNameDummy::class, null, ['groups' => ['a']]));
+        $this->assertSame('duxa', $nameConverter->denormalize('duxa', OtherSerializedNameDummy::class));
+        $this->assertSame('duux', $nameConverter->denormalize('duxi', OtherSerializedNameDummy::class, null, ['groups' => []]));
+    }
+
     public function testDenormalizeWithAndWithoutDefaultGroups()
     {
         $nameConverter = new MetadataAwareNameConverter(new ClassMetadataFactory(new AttributeLoader()));

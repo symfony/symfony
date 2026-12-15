@@ -15,6 +15,8 @@
             <framework:global name="{url}" message="url" domain="global">
                 <framework:parameter name="scheme">https://</framework:parameter>
             </framework:global>
+            <framework:global name="{year}">2025</framework:global>
+            <framework:global name="{ratio}">0.5</framework:global>
         </framework:translator>
     </framework:config>
 </container>

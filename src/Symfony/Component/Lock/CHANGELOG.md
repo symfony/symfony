@@ -5,6 +5,7 @@ CHANGELOG
 ---
 
  * Make `DoctrineDbalStore` and `PdoStore` create the expiration column as a 64-bit integer, so that it can store timestamps after January 2038
+ * Add the `database` DSN parameter to `MongoDbStore`, and default its database to `app` and its collection to `locks`
 
 8.2
 ---

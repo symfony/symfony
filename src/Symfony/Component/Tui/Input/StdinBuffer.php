@@ -71,7 +71,8 @@ final class StdinBuffer
         // high bit set (byte | 0x80) instead of the standard ESC + key sequence.
         // Convert single high bytes to ESC + (byte & 0x7F) to normalize input.
         // This matches the Pi reference implementation.
-        if (1 === \strlen($data) && \ord($data) > 127) {
+        // A byte that goes into an open paste, or that continues a UTF-8 character started by a previous read, is kept as is.
+        if (1 === \strlen($data) && \ord($data) > 127 && !$this->inPaste && !$this->continuesUtf8Character($data)) {
             $data = "\x1b".\chr(\ord($data) - 128);
         }
 
@@ -462,5 +463,13 @@ final class StdinBuffer
             $ord < 0xF8 => 4,
             default => 1, // Invalid, treat as single byte
         };
+    }
+
+    /**
+     * Tell whether the byte continues the UTF-8 character that the buffer is waiting for.
+     */
+    private function continuesUtf8Character(string $byte): bool
+    {
+        return 0x80 === (\ord($byte) & 0xC0) && '' !== $this->buffer && \ord($this->buffer[0]) >= 0xC0;
     }
 }

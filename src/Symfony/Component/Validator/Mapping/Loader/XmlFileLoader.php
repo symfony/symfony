@@ -211,7 +211,7 @@ class XmlFileLoader extends FileLoader
         foreach ($classDescription->{'group-sequence'} as $groupSequence) {
             if (\count($groupSequence->value) > 0) {
                 $groups = $this->parseValues($groupSequence[0]->value);
-                $cascadeCurrentGroup = XmlUtils::phpize($groupSequence['cascade-current-group'] ?? false);
+                $cascadeCurrentGroup = XmlUtils::phpize($groupSequence['cascade-current-group'] ?? 'false');
 
                 $metadata->setGroupSequence($cascadeCurrentGroup ? new GroupSequence($groups, true) : $groups);
             }

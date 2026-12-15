@@ -81,11 +81,16 @@ final class DatePoint extends \DateTimeImmutable
 
         // copying $now goes through its local time, which is ambiguous during the DST fall-back hour
         if ($this != $now) {
-            // PHP picks the DST occurrence when the timezone is part of the string
-            $date = $now->format('Y-m-d H:i:s.u e');
+            // PHP picks the DST occurrence when the timezone is part of the string, the other one when the offset is also there
+            foreach (['Y-m-d H:i:s.u e', 'Y-m-d\TH:i:s.uP e'] as $format) {
+                $date = $now->format($format);
 
-            if ($now == new parent($date)) {
-                parent::__construct($date);
+                // returns false for the timezones that PHP cannot parse in a string, e.g. "US/Eastern"
+                if ($now == date_create_immutable($date)) {
+                    parent::__construct($date);
+
+                    break;
+                }
             }
         }
     }

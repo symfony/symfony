@@ -17,7 +17,13 @@ use Symfony\Component\HttpFoundation\ParameterBag;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\Routing\Exception\MissingMandatoryParametersException;
+use Symfony\Component\Routing\Generator\UrlGenerator;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Routing\RequestContext;
+use Symfony\Component\Routing\Route;
+use Symfony\Component\Routing\RouteCollection;
+use Symfony\Component\Routing\RouterInterface;
 
 /**
  * @author Marcin Sikon <marcin.sikon@gmail.com>
@@ -413,6 +419,155 @@ class RedirectControllerTest extends TestCase
         $this->assertRedirectUrl($controller($request), '/test?b.se=zouzou');
     }
 
+    /**
+     * @dataProvider provideKeptQueryParamsChoosingTheHost
+     */
+    public function testKeptQueryParamsCannotChooseTheHost(string $host, array $requirements, string $queryString, ?bool $strictRequirements, string $expectedUrl, string $path = '/')
+    {
+        $routes = new RouteCollection();
+        $routes->add('target', new Route($path, ['domain' => 'example.com', 'brand' => 'example'], $requirements, [], $host));
+
+        $generator = new UrlGenerator($routes, new RequestContext('', 'GET', 'www.example.com'));
+        $generator->setStrictRequirements($strictRequirements);
+
+        $request = $this->createRequestObject('http', 'www.example.com', 80, '', $queryString);
+        $request->attributes->set('_route_params', []);
+
+        $controller = new RedirectController(new RedirectControllerRouter($generator));
+
+        $this->assertRedirectUrl($controller->redirectAction($request, 'target', false, false, false, true), $expectedUrl);
+    }
+
+    public static function provideKeptQueryParamsChoosingTheHost(): iterable
+    {
+        // a host placeholder without a requirement takes any label, whatever strict_requirements is set to
+        yield 'no requirement, strict' => ['{brand}.com', [], 'brand=attacker', true, 'http://example.com/'];
+        yield 'no requirement, lax' => ['{brand}.com', [], 'brand=attacker', false, 'http://example.com/'];
+        yield 'no requirement, unchecked' => ['{brand}.com', [], 'brand=attacker', null, 'http://example.com/'];
+        yield 'digits' => ['{brand}.com', [], 'brand=2130706433', null, 'http://example.com/'];
+
+        // with a requirement, the check is skipped when strict_requirements is null
+        yield 'requirement, unchecked' => ['m.{domain}', ['domain' => 'example\\.com'], 'domain=attacker.test', null, 'http://m.example.com/'];
+        yield 'requirement, strict' => ['{brand}.com', ['brand' => '[a-z]{1,8}'], 'brand=attacker', true, 'http://example.com/'];
+
+        yield 'IPv4-mapped IPv6 literal, unchecked' => ['{domain}', ['domain' => '.+'], 'domain=[::ffff:185.199.108.153]', null, 'http://example.com/'];
+        yield 'IPv4-mapped IPv6 literal, strict' => ['{domain}', ['domain' => '.+'], 'domain=[::ffff:185.199.108.153]', true, 'http://example.com/'];
+        yield 'NAT64 IPv6 literal' => ['{domain}', [], 'domain=[64:ff9b::185.199.108.153]', null, 'http://example.com/'];
+        yield 'unspecified IPv6 literal' => ['{domain}', [], 'domain=[::]', null, 'http://example.com/'];
+        yield 'requirement rejects alternate values' => ['{domain}', ['domain' => 'example\\.com|[a-z]+[1-8]\\.[a-z.]+'], 'domain=evil8.example', true, 'http://example.com/'];
+
+        // a query parameter that the host of the target route does not use is kept
+        yield 'unrelated param' => ['m.{domain}', ['domain' => 'example\\.com'], 'utm_source=mail', null, 'http://m.example.com/?utm_source=mail'];
+        yield 'unrelated param and host param' => ['m.{domain}', ['domain' => 'example\\.com'], 'domain=attacker.test&utm_source=mail', null, 'http://m.example.com/?utm_source=mail'];
+        yield 'unrelated param found in the host' => ['m.{domain}', [], 'utm_source=example', null, 'http://m.example.com/?utm_source=example'];
+
+        // the query string can still fill a mandatory placeholder of the path, even one found in the host
+        yield 'mandatory path placeholder' => ['m.{domain}', ['id' => '\\d+'], 'domain=attacker.test&id=5', null, 'http://m.example.com/post/5', '/post/{id}'];
+        yield 'path placeholder found in the host' => ['m.{domain}', ['domain' => 'example\\.com', 'section' => '[a-z]+'], 'section=example', true, 'http://m.example.com/example', '/{section}'];
+    }
+
+    public function testKeptQueryParamsCannotFillAHostPlaceholderWithoutDefault()
+    {
+        $routes = new RouteCollection();
+        $routes->add('target', new Route('/', [], [], [], '{tenant}.example.com'));
+
+        $generator = new UrlGenerator($routes, new RequestContext('', 'GET', 'www.example.com'));
+
+        $request = $this->createRequestObject('http', 'www.example.com', 80, '', 'tenant=attacker');
+        $request->attributes->set('_route_params', []);
+
+        $controller = new RedirectController(new RedirectControllerRouter($generator));
+
+        $this->expectException(MissingMandatoryParametersException::class);
+
+        $controller->redirectAction($request, 'target', false, false, false, true);
+    }
+
+    /**
+     * @dataProvider provideKeptQueryParamsFillingThePath
+     */
+    public function testKeptQueryParamsStillFillThePath(string $path, array $defaults, array $requirements, string $queryString, string $expectedUrl)
+    {
+        $routes = new RouteCollection();
+        $routes->add('target', new Route($path, $defaults, $requirements));
+
+        $generator = new UrlGenerator($routes, new RequestContext('', 'GET', 'www.example.com'));
+
+        $request = $this->createRequestObject('http', 'www.example.com', 80, '', $queryString);
+        $request->attributes->set('_route_params', []);
+
+        $controller = new RedirectController(new RedirectControllerRouter($generator));
+
+        $this->assertRedirectUrl($controller->redirectAction($request, 'target', false, false, false, true), $expectedUrl);
+    }
+
+    public static function provideKeptQueryParamsFillingThePath(): iterable
+    {
+        // a mandatory placeholder of the target route is still filled from the query string
+        yield 'mandatory' => ['/post/{id}', [], ['id' => '\\d+'], 'id=5', 'http://www.example.com/post/5'];
+        yield 'with a default' => ['/post/{id}', ['id' => '1'], ['id' => '\\d+'], 'id=5', 'http://www.example.com/post/5'];
+        yield 'and an unrelated param' => ['/post/{id}', [], ['id' => '\\d+'], 'id=5&utm_source=mail', 'http://www.example.com/post/5?utm_source=mail'];
+        yield 'locale' => ['/{_locale}/home', ['_locale' => 'en'], ['_locale' => 'en|fr'], '_locale=fr', 'http://www.example.com/fr/home'];
+    }
+
+    /**
+     * @dataProvider provideParamsSelectingALocalizedRoute
+     */
+    public function testParamsSelectingALocalizedRoute(array $hosts, string $queryString, string $expectedUrl, array $routeParams = [])
+    {
+        $routes = new RouteCollection();
+        foreach (['en' => '/about', 'fr' => '/a-propos', 'fr_CA' => '/a-propos-ca'] as $locale => $path) {
+            $routes->add('target.'.$locale, new Route($path, ['_locale' => $locale, '_canonical_route' => 'target', 'market' => 'com'], ['_locale' => $locale], [], $hosts[$locale]));
+        }
+
+        $generator = new UrlGenerator($routes, new RequestContext('', 'GET', 'www.example.com'), null, 'en');
+        $generator->setStrictRequirements(null);
+
+        $request = $this->createRequestObject('http', 'www.example.com', 80, '', $queryString);
+        $request->attributes->set('_route_params', $routeParams);
+
+        $controller = new RedirectController(new RedirectControllerRouter($generator));
+
+        $this->assertRedirectUrl($controller->redirectAction($request, 'target', false, false, false, true), $expectedUrl);
+    }
+
+    public static function provideParamsSelectingALocalizedRoute(): iterable
+    {
+        $localeInHost = ['en' => 'example.{_locale}', 'fr' => 'example.{_locale}', 'fr_CA' => 'example.{_locale}'];
+        $hostPerLocale = ['en' => 'www.example.com', 'fr' => 'www.example.fr', 'fr_CA' => 'www.example.ca'];
+        $hostPerMarket = ['en' => 'shop.example.{market}', 'fr' => '{_locale}.example.com', 'fr_CA' => '{_locale}.example.com'];
+
+        yield 'locale in the host' => [$localeInHost, '_locale=fr', 'http://example.fr/a-propos'];
+        yield 'locale with a suffix in the host' => [$localeInHost, '_locale=fr_attacker.test', 'http://example.fr/a-propos'];
+        yield 'locale left to the default one in the host' => [$localeInHost, '_locale=0', 'http://example.en/about'];
+        yield 'regional locale in the host' => [$localeInHost, '_locale=fr_CA', 'http://example.fr_CA/a-propos-ca'];
+        yield 'regional locale with a suffix in the host' => [$localeInHost, '_locale=fr_CA_attacker.test', 'http://example.fr/a-propos'];
+        yield 'host per locale' => [$hostPerLocale, '_locale=fr', 'http://www.example.fr/a-propos'];
+        yield 'host per locale, locale with a region' => [$hostPerLocale, '_locale=fr_FR', 'http://www.example.fr/a-propos'];
+        yield 'host per regional locale' => [$hostPerLocale, '_locale=fr_CA', 'http://www.example.ca/a-propos-ca'];
+        yield 'host placeholder of the default locale' => [$hostPerMarket, 'market=attacker.test', 'http://shop.example.com/about'];
+        yield 'host placeholder of another locale' => [$hostPerMarket, '_locale=fr_FR&market=attacker.test', 'http://fr.example.com/a-propos?market=attacker.test'];
+        yield 'locale of the source route with a suffix' => [$localeInHost, '', 'http://example.fr/a-propos', ['_locale' => 'fr_attacker.test']];
+        yield 'locale of the source route with a suffix, and a query string' => [$localeInHost, 'utm_source=mail', 'http://example.fr/a-propos?utm_source=mail', ['_locale' => 'fr_attacker.test']];
+    }
+
+    public function testKeptQueryParamsAreCheckedAgainWhenOneIsLeftOut()
+    {
+        $routes = new RouteCollection();
+        $routes->add('target', new Route('/shop', ['market' => 'com'], [], [], 'shop.example.{market}'));
+        $routes->add('target.fr', new Route('/boutique', ['_locale' => 'fr', '_canonical_route' => 'target'], ['_locale' => 'fr'], [], '{_locale}.example.com'));
+
+        $generator = new UrlGenerator($routes, new RequestContext('', 'GET', 'www.example.com'), null, 'en');
+        $generator->setStrictRequirements(null);
+
+        $request = $this->createRequestObject('http', 'www.example.com', 80, '', '_locale=fr&market=attacker.test&utm_source=mail');
+        $request->attributes->set('_route_params', []);
+
+        $controller = new RedirectController(new RedirectControllerRouter($generator));
+
+        $this->assertRedirectUrl($controller->redirectAction($request, 'target', false, false, false, true), 'http://shop.example.com/shop?utm_source=mail');
+    }
+
     public function testMissingPathOrRouteParameter()
     {
         $this->expectException(\RuntimeException::class);
@@ -455,5 +610,40 @@ class RedirectControllerTest extends TestCase
     private function assertRedirectUrl(Response $returnResponse, $expectedUrl)
     {
         $this->assertTrue($returnResponse->isRedirect($expectedUrl), "Expected: $expectedUrl\nGot:      ".$returnResponse->headers->get('Location'));
+    }
+}
+
+class RedirectControllerRouter implements RouterInterface
+{
+    private $generator;
+
+    public function __construct(UrlGeneratorInterface $generator)
+    {
+        $this->generator = $generator;
+    }
+
+    public function getRouteCollection(): RouteCollection
+    {
+        throw new \LogicException('Loading the routes on each redirection is too slow.');
+    }
+
+    public function generate(string $name, array $parameters = [], int $referenceType = self::ABSOLUTE_PATH): string
+    {
+        return $this->generator->generate($name, $parameters, $referenceType);
+    }
+
+    public function match(string $pathinfo): array
+    {
+        throw new \LogicException('Not implemented.');
+    }
+
+    public function setContext(RequestContext $context)
+    {
+        $this->generator->setContext($context);
+    }
+
+    public function getContext(): RequestContext
+    {
+        return $this->generator->getContext();
     }
 }

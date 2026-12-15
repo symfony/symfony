@@ -708,10 +708,11 @@ class Connection
     }
 
     /**
-     * Makes a message that get() returned available again, unless another consumer claimed it since.
+     * Makes a message that get() returned eligible for claiming again, unless another consumer claimed it since.
      *
-     * The message stays in the pending list of the consumer and looks abandoned since long:
-     * this connection reads it again, and the other consumers claim it as soon as they look for abandoned messages.
+     * The message stays in the pending list of the consumer and looks idle since the Unix epoch: this connection reads it again,
+     * and the other consumers can claim it when they look for abandoned messages, subject to the existing scan order
+     * (the oldest pending message of the group first), claim_interval and redeliver_timeout.
      */
     public function release(string $id): void
     {

@@ -882,6 +882,25 @@ class RedisExtIntegrationTest extends TestCase
         $this->assertLessThan(60000, $pending[0][2]);
     }
 
+    public function testAReleasedMessageWaitsBehindAnOlderMessageThatIsStillHandled()
+    {
+        $this->connection->add('{"message": "1"}', ['type' => DummyMessage::class]);
+        $this->connection->add('{"message": "2"}', ['type' => DummyMessage::class]);
+        $busy = $this->createConsumer('busy-consumer');
+        $older = $busy->get()[0]['id'];
+        $released = $this->connection->get()[0]['id'];
+
+        $this->connection->release($released);
+
+        // a consumer looks only at the oldest pending message of the group, which is still handled
+        $other = $this->createConsumer('other-consumer', ['claim_interval' => 0]);
+        $this->assertNull($other->get());
+
+        $busy->ack($older);
+
+        $this->assertSame($released, $other->get()[0]['id']);
+    }
+
     public function testReleaseIgnoresMessagesThatWereNotDeliveredByThisConnection()
     {
         $this->connection->add('{"message": "1"}', ['type' => DummyMessage::class]);

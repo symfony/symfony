@@ -47,7 +47,7 @@ class MoneyType extends AbstractType
 
     public function buildView(FormView $view, FormInterface $form, array $options): void
     {
-        $view->vars['money_pattern'] = self::getPattern($options['currency']);
+        $view->vars['money_pattern'] = self::getPattern($options['currency'] ?: null);
 
         if ($options['html5']) {
             $view->vars['type'] = 'number';

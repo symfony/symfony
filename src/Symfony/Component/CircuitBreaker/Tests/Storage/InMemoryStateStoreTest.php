@@ -21,7 +21,7 @@ use Symfony\Component\Clock\MockClock;
 
 class InMemoryStateStoreTest extends TestCase
 {
-    public function testCountsConsecutiveFailuresInCompletionOrder(): void
+    public function testCountsConsecutiveFailuresInCompletionOrder()
     {
         $store = new InMemoryStateStore(2);
         $first = $store->acquire();
@@ -37,7 +37,7 @@ class InMemoryStateStoreTest extends TestCase
         $this->assertRejected($store);
     }
 
-    public function testOnlyOneProbeIsAdmittedAndOldOperationsCannotCloseTheCircuit(): void
+    public function testOnlyOneProbeIsAdmittedAndOldOperationsCannotCloseTheCircuit()
     {
         $store = new InMemoryStateStore(1, 10, 5, $clock = new MockClock());
         $late = $store->acquire();
@@ -58,7 +58,7 @@ class InMemoryStateStoreTest extends TestCase
         $this->assertSame('ok', (new CircuitBreaker($store))->execute(static fn () => 'ok'));
     }
 
-    public function testExpiredProbeCannotAffectItsReplacement(): void
+    public function testExpiredProbeCannotAffectItsReplacement()
     {
         $store = new InMemoryStateStore(1, 10, 5, $clock = new MockClock());
         $store->complete($store->acquire(), Outcome::Failure);
@@ -77,7 +77,7 @@ class InMemoryStateStoreTest extends TestCase
         $this->assertSame(1, (new CircuitBreaker($store))->execute(static fn () => 1));
     }
 
-    public function testSynchronousFailuresOpenTheSharedCircuit(): void
+    public function testSynchronousFailuresOpenTheSharedCircuit()
     {
         $store = new InMemoryStateStore(1);
         $exception = new \RuntimeException('Unavailable');
@@ -92,7 +92,7 @@ class InMemoryStateStoreTest extends TestCase
     }
 
     #[DataProvider('invalidOptions')]
-    public function testRejectsInvalidOptions(int $threshold, int $timeout, int $lease): void
+    public function testRejectsInvalidOptions(int $threshold, int $timeout, int $lease)
     {
         $this->expectException(\InvalidArgumentException::class);
         new InMemoryStateStore($threshold, $timeout, $lease);

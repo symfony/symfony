@@ -21,7 +21,7 @@ use Symfony\Component\CircuitBreaker\Storage\StateStoreInterface;
 
 class CircuitBreakerTest extends TestCase
 {
-    public function testReturnsTheOperationResult(): void
+    public function testReturnsTheOperationResult()
     {
         $store = $this->createMock(StateStoreInterface::class);
         $store->method('acquire')->willReturn($permit = new Permit());
@@ -30,7 +30,7 @@ class CircuitBreakerTest extends TestCase
         $this->assertSame(42, (new CircuitBreaker($store))->execute(static fn () => 42));
     }
 
-    public function testIgnoredExceptionIsRethrown(): void
+    public function testIgnoredExceptionIsRethrown()
     {
         $store = $this->createMock(StateStoreInterface::class);
         $store->method('acquire')->willReturn($permit = new Permit());
@@ -46,7 +46,7 @@ class CircuitBreakerTest extends TestCase
         $this->assertSame($exception, $e);
     }
 
-    public function testRejectionDoesNotRunOrCompleteTheOperation(): void
+    public function testRejectionDoesNotRunOrCompleteTheOperation()
     {
         $store = $this->createMock(StateStoreInterface::class);
         $store->method('acquire')->willThrowException(new CircuitOpenException());

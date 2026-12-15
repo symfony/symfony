@@ -31,6 +31,7 @@ use Symfony\Component\HttpClient\GuzzleHttpHandler;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpClient\Response\ResponseStream;
+use Symfony\Component\HttpClient\UriTemplateHttpClient;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface as SymfonyResponseInterface;
 use Symfony\Contracts\HttpClient\ResponseStreamInterface;
@@ -58,6 +59,21 @@ class GuzzleHttpHandlerTest extends TestCase
 
         $this->assertSame('DELETE', $spy->method);
         $this->assertSame('https://example.com/resource/42', $spy->url);
+    }
+
+    public function testUrisAreNotUriTemplates()
+    {
+        $urls = [];
+        $expander = static function (string $url) use (&$urls): string {
+            $urls[] = $url;
+
+            return 'https://example.com/';
+        };
+        $handler = new GuzzleHttpHandler(new UriTemplateHttpClient(new MockHttpClient(), $expander, ['secret' => 'secret-token']));
+
+        $handler(new Request('GET', 'https://{secret}.example.com/'), [])->wait();
+
+        $this->assertSame(['https://%7Bsecret%7D.example.com/'], $urls);
     }
 
     public function testRequestHeadersAreForwarded()

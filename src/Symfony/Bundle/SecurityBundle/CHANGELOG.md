@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Show in the profiler the access decisions a voter asks for under its own decision
+
 8.2
 ---
 

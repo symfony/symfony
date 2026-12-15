@@ -47,11 +47,14 @@ class TraceableAccessDecisionManager implements AccessDecisionManagerInterface, 
             $accessDecision = null;
         }
 
-        // Using a stack since decide can be called by voters
+        // Using a stack since decide can be called by voters, whose decisions are logged after this one, one level deeper
+        $logIndex = \count($this->decisionLog);
+        $this->decisionLog[$logIndex] = null;
         $this->currentLog[] = [
             'attributes' => $attributes,
             'object' => $object,
             'voterDetails' => [],
+            'depth' => \count($this->currentLog),
         ];
 
         $accessDecision ??= end($this->accessDecisionStack) ?: new AccessDecision();
@@ -66,7 +69,7 @@ class TraceableAccessDecisionManager implements AccessDecisionManagerInterface, 
             if (isset($accessDecision->isGranted)) {
                 $currentLog['result'] = $accessDecision->isGranted;
             }
-            $this->decisionLog[] = $currentLog;
+            $this->decisionLog[$logIndex] = $currentLog;
         }
     }
 

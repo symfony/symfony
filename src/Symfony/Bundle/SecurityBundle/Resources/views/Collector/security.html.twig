@@ -29,6 +29,15 @@
             padding: 0 0 8px 0;
         }
 
+        #collector-content .decision-log .nested-decision {
+            padding-left: calc(10px + var(--decision-depth) * 24px);
+        }
+
+        #collector-content .decision-log .nested-decision::before {
+            color: var(--color-muted);
+            content: '↳ ';
+        }
+
         #collector-content .authenticator-name {
             align-items: center;
             display: flex;
@@ -696,7 +705,7 @@
                                                 <span class="label status-warning same-width">ERROR</span>
                                             {% endif %}
                                         </td>
-                                        <td>
+                                        <td{% if decision.depth ?? 0 %} class="nested-decision" style="--decision-depth: {{ decision.depth }}"{% endif %}>
                                             {% if decision.attributes|length == 1 %}
                                                 {% set attribute = decision.attributes|first %}
                                                 {% if attribute.expression is defined %}

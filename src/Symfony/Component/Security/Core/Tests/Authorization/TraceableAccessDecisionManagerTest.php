@@ -67,6 +67,7 @@ class TraceableAccessDecisionManagerTest extends TestCase
             [[
                 'attributes' => ['ATTRIBUTE_1'],
                 'object' => null,
+                'depth' => 0,
                 'result' => true,
                 'voterDetails' => [
                     ['voter' => $voter1, 'attributes' => ['ATTRIBUTE_1'], 'vote' => VoterInterface::ACCESS_GRANTED, 'reasons' => []],
@@ -85,6 +86,7 @@ class TraceableAccessDecisionManagerTest extends TestCase
             [[
                 'attributes' => ['ATTRIBUTE_1', 'ATTRIBUTE_2'],
                 'object' => true,
+                'depth' => 0,
                 'result' => false,
                 'voterDetails' => [
                     ['voter' => $voter1, 'attributes' => ['ATTRIBUTE_1', 'ATTRIBUTE_2'], 'vote' => VoterInterface::ACCESS_ABSTAIN, 'reasons' => []],
@@ -103,6 +105,7 @@ class TraceableAccessDecisionManagerTest extends TestCase
             [[
                 'attributes' => [null],
                 'object' => 'jolie string',
+                'depth' => 0,
                 'result' => false,
                 'voterDetails' => [
                     ['voter' => $voter1, 'attributes' => [null], 'vote' => VoterInterface::ACCESS_ABSTAIN, 'reasons' => []],
@@ -121,6 +124,7 @@ class TraceableAccessDecisionManagerTest extends TestCase
             [[
                 'attributes' => [12],
                 'object' => 12345,
+                'depth' => 0,
                 'result' => true,
                 'voterDetails' => [],
             ]],
@@ -133,6 +137,7 @@ class TraceableAccessDecisionManagerTest extends TestCase
             [[
                 'attributes' => [new \stdClass()],
                 'object' => $x = fopen(__FILE__, 'r'),
+                'depth' => 0,
                 'result' => true,
                 'voterDetails' => [],
             ]],
@@ -145,6 +150,7 @@ class TraceableAccessDecisionManagerTest extends TestCase
             [[
                 'attributes' => ['ATTRIBUTE_2'],
                 'object' => $x = [],
+                'depth' => 0,
                 'result' => false,
                 'voterDetails' => [
                     ['voter' => $voter1, 'attributes' => ['ATTRIBUTE_2'], 'vote' => VoterInterface::ACCESS_ABSTAIN, 'reasons' => []],
@@ -163,6 +169,7 @@ class TraceableAccessDecisionManagerTest extends TestCase
             [[
                 'attributes' => [12.13],
                 'object' => new \stdClass(),
+                'depth' => 0,
                 'result' => false,
                 'voterDetails' => [
                     ['voter' => $voter1, 'attributes' => [12.13], 'vote' => VoterInterface::ACCESS_DENIED, 'reasons' => []],
@@ -237,6 +244,7 @@ class TraceableAccessDecisionManagerTest extends TestCase
             [
                 'attributes' => ['attr1'],
                 'object' => null,
+                'depth' => 0,
                 'voterDetails' => [
                     ['voter' => $voter1, 'attributes' => ['attr1'], 'vote' => VoterInterface::ACCESS_GRANTED, 'reasons' => []],
                 ],
@@ -244,16 +252,8 @@ class TraceableAccessDecisionManagerTest extends TestCase
             ],
             [
                 'attributes' => ['attr2'],
-                'object' => null,
-                'voterDetails' => [
-                    ['voter' => $voter1, 'attributes' => ['attr2'], 'vote' => VoterInterface::ACCESS_ABSTAIN, 'reasons' => []],
-                    ['voter' => $voter2, 'attributes' => ['attr2'], 'vote' => VoterInterface::ACCESS_GRANTED, 'reasons' => []],
-                ],
-                'result' => true,
-            ],
-            [
-                'attributes' => ['attr2'],
                 'object' => $obj,
+                'depth' => 0,
                 'voterDetails' => [
                     ['voter' => $voter1, 'attributes' => ['attr2'], 'vote' => VoterInterface::ACCESS_ABSTAIN, 'reasons' => []],
                     ['voter' => $voter2, 'attributes' => ['attr2'], 'vote' => VoterInterface::ACCESS_DENIED, 'reasons' => []],
@@ -261,7 +261,53 @@ class TraceableAccessDecisionManagerTest extends TestCase
                 ],
                 'result' => true,
             ],
+            [
+                'attributes' => ['attr2'],
+                'object' => null,
+                'depth' => 1,
+                'voterDetails' => [
+                    ['voter' => $voter1, 'attributes' => ['attr2'], 'vote' => VoterInterface::ACCESS_ABSTAIN, 'reasons' => []],
+                    ['voter' => $voter2, 'attributes' => ['attr2'], 'vote' => VoterInterface::ACCESS_GRANTED, 'reasons' => []],
+                ],
+                'result' => true,
+            ],
         ], $sut->getDecisionLog());
+    }
+
+    public function testDecisionsAskedForByVotersAreLoggedUnderTheirDecision()
+    {
+        $voter = $this->createStub(VoterInterface::class);
+        $sut = new TraceableAccessDecisionManager(new AccessDecisionManager([$voter]));
+
+        $voter->method('vote')->willReturnCallback(static function (TokenInterface $token, $subject, array $attributes) use ($sut) {
+            switch ($attributes[0]) {
+                case 'outer':
+                    $sut->decide($token, ['middle']);
+                    $sut->decide($token, ['sibling']);
+                    break;
+                case 'middle':
+                    try {
+                        $sut->decide($token, ['boom']);
+                    } catch (\LogicException) {
+                    }
+                    $sut->decide($token, ['inner']);
+                    break;
+                case 'boom':
+                    throw new \LogicException('boom');
+            }
+
+            return VoterInterface::ACCESS_GRANTED;
+        });
+
+        $sut->decide(new NullToken(), ['outer']);
+
+        $this->assertSame([
+            ['outer', 0, true],
+            ['middle', 1, true],
+            ['boom', 2, null],
+            ['inner', 2, true],
+            ['sibling', 1, true],
+        ], array_map(static fn (array $log) => [$log['attributes'][0], $log['depth'], $log['result'] ?? null], $sut->getDecisionLog()));
     }
 
     public function testAFinishedAccessDecisionIsNotReused()
@@ -372,6 +418,7 @@ class TraceableAccessDecisionManagerTest extends TestCase
             [
                 'attributes' => ['ROLE_ADMIN', 'ROLE_AUDITOR'],
                 'object' => null,
+                'depth' => 0,
                 'voterDetails' => [
                     ['voter' => $voter, 'attributes' => ['ROLE_ADMIN'], 'vote' => VoterInterface::ACCESS_GRANTED, 'reasons' => []],
                     ['voter' => $voter, 'attributes' => ['ROLE_AUDITOR'], 'vote' => VoterInterface::ACCESS_DENIED, 'reasons' => []],

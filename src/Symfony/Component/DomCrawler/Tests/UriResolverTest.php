@@ -35,6 +35,8 @@ class UriResolverTest extends TestCase
 
             ['foo', 'http://localhost/bar/foo/', 'http://localhost/bar/foo/foo'],
             ['foo', 'http://localhost/bar/foo', 'http://localhost/bar/foo'],
+            ['images//logo.svg', 'https://example.org/shop/page', 'https://example.org/shop/images//logo.svg'],
+            ['logo.svg', 'https://example.org/old/../shop/page', 'https://example.org/shop/logo.svg'],
 
             ['', 'http://localhost/bar/', 'http://localhost/bar/'],
             ['', 'http://localhost/bar#foo', 'http://localhost/bar'],
@@ -54,6 +56,8 @@ class UriResolverTest extends TestCase
             // tests schema relative URL (issue #7169)
             ['//login.foo.com/foo', 'http://localhost/bar/', 'http://login.foo.com/foo'],
             ['//login.foo.com/foo', 'https://localhost/bar/', 'https://login.foo.com/foo'],
+            ['//', 'https://localhost/bar/', '//'],
+            ['//?q=1', 'https://localhost/bar/', '//?q=1'],
 
             ['?foo=2', 'http://localhost?foo=1', 'http://localhost?foo=2'],
             ['?foo=2', 'http://localhost/?foo=1', 'http://localhost/?foo=2'],
@@ -80,6 +84,8 @@ class UriResolverTest extends TestCase
 
             ['/foo', 'http://localhost?bar=1', 'http://localhost/foo'],
             ['/foo', 'http://localhost#bar', 'http://localhost/foo'],
+            ['/a//b?lang=en#top', 'https://example.org:8443/path?old=1#old', 'https://example.org:8443/a//b?lang=en#top'],
+            ['/a/../b?lang=en#top', 'https://example.org/path', 'https://example.org/b?lang=en#top'],
             ['/foo', 'file:///', 'file:///foo'],
             ['/foo', 'file:///bar/baz', 'file:///foo'],
             ['foo', 'file:///', 'file:///foo'],

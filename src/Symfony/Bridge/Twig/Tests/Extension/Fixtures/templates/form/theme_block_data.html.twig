@@ -1,0 +1,17 @@
+{% block form_widget_simple %}
+    {%- guard function block_data -%}
+        {{- block_data('widget_attributes')|json_encode|raw -}}
+    {%- endguard -%}
+{%- endblock form_widget_simple %}
+
+{% block form_widget_compound %}
+    {%- guard function block_data -%}
+        {{- block_data('widget_container_attributes')|json_encode|raw -}}
+    {%- endguard -%}
+{%- endblock form_widget_compound %}
+
+{% block button_widget %}
+    {%- guard function block_data -%}
+        {{- block_data('button_attributes')|json_encode|raw -}}
+    {%- endguard -%}
+{%- endblock button_widget %}

@@ -178,6 +178,7 @@
         "symfony/webpack-encore-bundle": "^1.0|^2.0",
         "tempest/highlight": "^2.16",
         "twig/cssinliner-extra": "^3",
+        "twig/html-extra": "^3",
         "twig/inky-extra": "^3",
         "twig/markdown-extra": "^3",
         "web-token/jwt-library": "^3.3.2|^4.0",

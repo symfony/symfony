@@ -204,6 +204,22 @@ Process
    Commands that wait for data on their standard input with epoll can hang, for example Python scripts that use `loop.connect_read_pipe()` from `asyncio`.
    Call `setInput('')` to keep the pipe
 
+TwigBridge
+----------
+
+ * The `form_div_layout.html.twig` form theme now uses the `guard` tag.
+   If you render forms in a Twig sandbox, allow this tag in your security policy.
+   If `twig/html-extra` provides the `block_data()` and `block_export()` functions, allow them too.
+ * The `widget_attributes`, `widget_container_attributes`, `button_attributes` and `attributes` form theme blocks now export their attributes for `block_data()`.
+   If a form theme replaces one of these blocks without calling `parent()`, and another one reads it with `block_data()`, call `block_export()` in your block:
+
+   ```twig
+   {% block attributes %}
+       {% for name, value in attr %} {{ name }}="{{ value }}"{% endfor %}
+       {% do block_export(attr) %}
+   {% endblock %}
+   ```
+
 Validator
 ---------
 

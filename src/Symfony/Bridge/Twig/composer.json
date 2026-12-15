@@ -52,6 +52,7 @@
         "symfony/workflow": "^7.4|^8.0",
         "symfony/yaml": "^7.4|^8.0",
         "twig/cssinliner-extra": "^3",
+        "twig/html-extra": "^3",
         "twig/inky-extra": "^3",
         "twig/markdown-extra": "^3"
     },

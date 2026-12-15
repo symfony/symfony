@@ -472,27 +472,62 @@
     {%- if disabled %} disabled="disabled"{% endif -%}
     {%- if required %} required="required"{% endif -%}
     {{ block('attributes') }}
+    {%- guard function block_export -%}
+        {%- do block_export({
+            ...block_data('attributes'),
+            id: id,
+            name: full_name,
+            ...(disabled ? {disabled: 'disabled'} : {}),
+            ...(required ? {required: 'required'} : {}),
+        }) -%}
+    {%- endguard -%}
 {%- endblock widget_attributes -%}
 
 {%- block widget_container_attributes -%}
     {%- if id is not empty %}id="{{ id }}"{% endif -%}
     {{ block('attributes') }}
+    {%- guard function block_export -%}
+        {%- do block_export(id is not empty ? {...block_data('attributes'), id: id} : block_data('attributes')) -%}
+    {%- endguard -%}
 {%- endblock widget_container_attributes -%}
 
 {%- block button_attributes -%}
     id="{{ id }}" name="{{ full_name }}"{% if disabled %} disabled="disabled"{% endif -%}
     {{ block('attributes') }}
+    {%- guard function block_export -%}
+        {%- do block_export({
+            ...block_data('attributes'),
+            id: id,
+            name: full_name,
+            ...(disabled ? {disabled: 'disabled'} : {}),
+        }) -%}
+    {%- endguard -%}
 {%- endblock button_attributes -%}
 
 {% block attributes -%}
     {%- for attrname, attrvalue in attr -%}
         {{- ' ' -}}
         {%- if attrname in ['placeholder', 'title'] -%}
-            {{- attrname }}="{{ translation_domain is same as(false) or attrvalue is null ? attrvalue : attrvalue|trans(attr_translation_parameters, translation_domain) }}"
+            {%- if translation_domain is not same as(false) and attrvalue is not null -%}
+                {#- Translatable objects hold their own parameters -#}
+                {%- set attrvalue = attrvalue|trans(attrvalue.trans is defined ? {} : attr_translation_parameters, translation_domain) -%}
+                {%- guard function block_export -%}
+                    {%- set attr = attr|merge({(attrname): attrvalue}) -%}
+                {%- endguard -%}
+            {%- endif -%}
+            {{- attrname }}="{{ attrvalue }}"
         {%- elseif attrvalue is same as(true) -%}
             {{- attrname }}="{{ attrname }}"
         {%- elseif attrvalue is not same as(false) -%}
             {{- attrname }}="{{ attrvalue }}"
         {%- endif -%}
     {%- endfor -%}
+    {%- guard function block_export -%}
+        {%- do block_export((attr ?? {})
+            |filter((attrvalue, attrname) => attrname in ['placeholder', 'title'] or attrvalue is not same as(false))
+            |map((attrvalue, attrname) => attrvalue is null or attrvalue is same as(false) ? '' : (attrvalue is same as(true)
+                ? (attrname in ['placeholder', 'title'] ? '1' : attrname)
+                : attrvalue)),
+        ) -%}
+    {%- endguard -%}
 {%- endblock attributes -%}

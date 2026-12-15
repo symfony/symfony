@@ -152,7 +152,7 @@ class ExecutableFinderTest extends TestCase
             putenv('PATH='.$tempDir);
 
             $finder = new ExecutableFinder();
-            $result = $finder->find(basename($target), false);
+            $result = $finder->find(basename($target));
         } finally {
             unlink($target);
             unlink($target.'.BAT');

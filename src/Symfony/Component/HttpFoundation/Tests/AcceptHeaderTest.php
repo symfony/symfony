@@ -154,6 +154,8 @@ class AcceptHeaderTest extends TestCase
         yield 'flag param' => ['text/plain;flowed;q=0.9', 'text/plain;flowed', 0.9];
         yield 'empty param value' => ['text/plain;param=', 'text/plain;param=""', 1.0];
         yield 'missing required flag' => ['text/plain;flowed', 'text/plain', null];
+        yield 'flag param followed by a mismatching param' => ['text/plain;flowed;format=fixed', 'text/plain;flowed;format=flowed', null];
+        yield 'flag param versus param with a value' => ['text/plain;flowed=1', 'text/plain;flowed', null];
 
         // Extra params in query
         yield 'extra param in query' => ['text/plain;format=flowed', 'text/plain;format=flowed;charset=utf-8', 1.0];

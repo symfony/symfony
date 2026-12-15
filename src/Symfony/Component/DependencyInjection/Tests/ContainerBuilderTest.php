@@ -689,7 +689,7 @@ class ContainerBuilderTest extends TestCase
     {
         $container = new ContainerBuilder();
         $container->register('closure_proxy', SingleMethodInterface::class)
-            ->setPublic('true')
+            ->setPublic(true)
             ->setFactory(['Closure', 'fromCallable'])
             ->setArguments([[new Reference('foo'), 'cloneFoo']])
             ->setLazy(true);
@@ -704,7 +704,7 @@ class ContainerBuilderTest extends TestCase
     {
         $container = new ContainerBuilder();
         $container->register('closure_proxy', SingleMethodInterface::class)
-            ->setPublic('true')
+            ->setPublic(true)
             ->setFactory(['Closure', 'fromCallable'])
             ->setArguments([[MyCallable::class, 'theMethodImpl']]);
         $container->compile();
@@ -2350,7 +2350,7 @@ class ContainerBuilderTest extends TestCase
     {
         $container = new ContainerBuilder();
         $container->register('closure', 'Closure')
-            ->setPublic('true')
+            ->setPublic(true)
             ->setFactory(['Closure', 'fromCallable'])
             ->setLazy(true)
             ->setArguments([[new Reference('foo'), 'cloneFoo']]);

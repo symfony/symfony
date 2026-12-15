@@ -126,7 +126,7 @@ class UserValueResolverTest extends TestCase
 
     public function testResolveThrowsAccessDeniedWithWrongUserClass()
     {
-        $user = new CustomUser('John', ['ROLE_USER'], 'password', 'hash');
+        $user = new CustomUser('John', ['ROLE_USER'], 'password', true);
         $token = new UsernamePasswordToken($user, 'provider');
         $tokenStorage = new TokenStorage();
         $tokenStorage->setToken($token);

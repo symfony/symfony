@@ -817,7 +817,7 @@ class AmqpExtIntegrationTest extends TestCase
         usleep(100 * 1000); // 100ms
 
         $receivedEnvelopes = [];
-        foreach ($receiver->get() as $envelope) {
+        foreach ($receiver->get(2) as $envelope) {
             $queueName = $envelope->last(AmqpReceivedStamp::class)->getQueueName();
             $receivedEnvelopes[$queueName] = $envelope;
             $receiver->ack($envelope);

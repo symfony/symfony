@@ -30,6 +30,7 @@ use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 class AmqpReceiver implements QueueReceiverInterface, KeepaliveReceiverInterface, MessageCountAwareInterface
 {
     private SerializerInterface $serializer;
+    private ?string $lastQueueName = null;
 
     public function __construct(
         private Connection $connection,
@@ -54,7 +55,7 @@ class AmqpReceiver implements QueueReceiverInterface, KeepaliveReceiverInterface
     public function getFromQueues(array $queueNames/* , int $fetchSize = 1 */): iterable
     {
         $fetchSize = \func_num_args() > 1 ? max(1, func_get_arg(1)) : 1;
-        $queueNames = array_values(array_intersect($queueNames, $this->connection->getQueueNames()));
+        $queueNames = array_values(array_unique(array_intersect($queueNames, $this->connection->getQueueNames())));
 
         if (0 < $this->connection->getPrefetchCount()) {
             yield from $this->consumeFromQueues($queueNames, $fetchSize);
@@ -62,32 +63,24 @@ class AmqpReceiver implements QueueReceiverInterface, KeepaliveReceiverInterface
             return;
         }
 
-        $remaining = $fetchSize;
-        $activeQueues = $queueNames;
-        $firstRound = true;
+        if (false !== $i = array_search($this->lastQueueName, $queueNames, true)) {
+            $queueNames = [...\array_slice($queueNames, $i + 1), ...\array_slice($queueNames, 0, $i + 1)];
+        }
 
-        while ($activeQueues && ($remaining > 0 || $firstRound)) {
-            $exhausted = [];
-
-            foreach ($activeQueues as $i => $queueName) {
-                if (null === $envelope = $this->getEnvelope($queueName)) {
-                    $exhausted[] = $i;
-                    continue;
-                }
-
-                yield $envelope;
-                --$remaining;
-
-                if ($remaining <= 0 && !$firstRound) {
-                    return;
-                }
+        while (null !== $queueName = array_shift($queueNames)) {
+            if (null === $envelope = $this->getEnvelope($queueName)) {
+                continue;
             }
 
-            $firstRound = false;
+            $this->lastQueueName = $queueName;
 
-            foreach (array_reverse($exhausted) as $i) {
-                array_splice($activeQueues, $i, 1);
+            yield $envelope;
+
+            if (0 >= --$fetchSize) {
+                return;
             }
+
+            $queueNames[] = $queueName;
         }
     }
 

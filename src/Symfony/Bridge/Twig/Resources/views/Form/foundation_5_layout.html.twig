@@ -350,3 +350,24 @@
         {% if form is not rootform %}</small>{% else %}</div>{% endif %}
     {%- endif %}
 {%- endblock form_errors %}
+
+{# Flow #}
+
+{% block previous_flow_widget -%}
+    {{- form_widget(form, {attr: attr|merge({class: attr.class|default('secondary')})}) -}}
+{%- endblock previous_flow_widget %}
+
+{% block reset_flow_widget -%}
+    {{- form_widget(form, {attr: attr|merge({class: attr.class|default('secondary')})}) -}}
+{%- endblock reset_flow_widget %}
+
+{% block form_flow_stepper -%}
+    {%- set stepper_attr = stepper_attr|default({})|merge({class: (stepper_attr.class|default('') ~ ' breadcrumbs')|trim}) -%}
+    {{- parent() -}}
+{%- endblock form_flow_stepper %}
+
+{% block form_flow_stepper_item -%}
+    <li{% if step_is_current %} class="current" aria-current="step"{% elseif not step_is_completed %} class="unavailable"{% endif %}>
+        {{- block('form_flow_stepper_label') -}}
+    </li>
+{%- endblock form_flow_stepper_item %}

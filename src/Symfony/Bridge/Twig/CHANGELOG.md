@@ -5,6 +5,8 @@ CHANGELOG
 ---
 
  * Add the `csrf_input_field()` function to render a hidden CSRF field without the Form component
+ * Add default blocks for the `FormFlow` navigator and buttons to all form themes
+ * Add the `form_flow_stepper()` function to render the steps of a `FormFlow`
 
 8.2
 ---

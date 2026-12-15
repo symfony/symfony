@@ -264,6 +264,28 @@ class TranslationBundleTest extends TestCase
         $this->assertEquals(['addGlobalParameter', ['{url}', new Definition(TranslatableMessage::class, ['url', ['scheme' => 'https://'], 'global'])]], $calls[2]);
     }
 
+    public function testGlobalsAcceptScalarValues()
+    {
+        $configuration = new TranslationBundle()->getContainerExtension()->getConfiguration([], new ContainerBuilder());
+        $example = $configuration->getConfigTreeBuilder()->buildTree()->getChildren()['globals']->getExample();
+
+        $config = new Processor()->processConfiguration($configuration, [[
+            'globals' => $example + [
+                '{app_name}' => 'My application',
+                '{year}' => 2025,
+                '{ratio}' => 0.5,
+            ],
+        ]]);
+
+        $expected = [
+            'app_version' => ['value' => 3.14, 'parameters' => []],
+            '{app_name}' => ['value' => 'My application', 'parameters' => []],
+            '{year}' => ['value' => 2025, 'parameters' => []],
+            '{ratio}' => ['value' => 0.5, 'parameters' => []],
+        ];
+        $this->assertSame($expected, $config['globals']);
+    }
+
     public function testWithoutGlobals()
     {
         $calls = array_column($this->load(['globals' => []])->getDefinition('translator.default')->getMethodCalls(), 0);

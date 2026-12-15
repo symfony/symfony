@@ -395,7 +395,7 @@ final class EnglishInflector implements InflectorInterface
         ['xaoh', 4, true, false, 'hoaxes'],
 
         // indices (index)
-        ['xedni', 5, false, true, ['indicies', 'indexes']],
+        ['xedni', 5, false, true, ['indices', 'indexes']],
 
         // fax (faxes, faxxes)
         ['xaf', 3, true, true, ['faxes', 'faxxes']],

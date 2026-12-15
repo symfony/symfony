@@ -11,16 +11,23 @@
 
 namespace Symfony\Component\Mailer\Tests;
 
+use Opis\JsonSchema\Validator as JsonSchemaValidator;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Dumper\JsonSchemaDumper;
+use Symfony\Component\Config\Definition\Exception\InvalidTypeException;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\DependencyInjection\Compiler\AutowirePass;
+use Symfony\Component\DependencyInjection\Compiler\MergeExtensionConfigurationPass;
 use Symfony\Component\DependencyInjection\Compiler\RemoveMissingDependenciesPass as ContainerRemoveMissingDependenciesPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Kernel\AbstractKernel;
 use Symfony\Component\DependencyInjection\Kernel\KernelTrait;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\DependencyInjection\ParameterBag\EnvPlaceholderParameterBag;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Filesystem\Filesystem;
@@ -38,7 +45,9 @@ use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\Exception\RfcComplianceException;
+use Symfony\Component\Mime\Header\Headers;
 use Symfony\Component\Webhook\Client\RequestParserInterface;
+use Symfony\Component\Yaml\Schema\SchemaValidator;
 
 class MailerBundleTest extends TestCase
 {
@@ -213,7 +222,79 @@ class MailerBundleTest extends TestCase
         ]]);
 
         $calls = $container->getDefinition('mailer.message_listener')->getArgument(0)->getMethodCalls();
-        $this->assertSame([['addHeader', ['from', ['from@example.org']]], ['addHeader', ['X-Custom', 'foo']]], $calls);
+        $this->assertSame([['addHeader', ['from', 'from@example.org']], ['addHeader', ['X-Custom', 'foo']]], $calls);
+    }
+
+    public function testAHeaderAcceptsAListOfAddresses()
+    {
+        $container = $this->load(['dsn' => 'smtp://example.com', 'headers' => [
+            'bcc' => ['bcc1@example.org', 'bcc2@example.org'],
+        ]]);
+
+        $calls = $container->getDefinition('mailer.message_listener')->getArgument(0)->getMethodCalls();
+        $this->assertSame([['addHeader', ['bcc', ['bcc1@example.org', 'bcc2@example.org']]]], $calls);
+    }
+
+    public function testTheHeadersAcceptEnvVars()
+    {
+        $container = new ContainerBuilder(new EnvPlaceholderParameterBag([
+            'kernel.debug' => false,
+            'env(MAILER_FROM)' => 'from@example.org',
+            'env(MAILER_BCC)' => '["bcc1@example.org", "bcc2@example.org"]',
+        ]));
+        $container->registerExtension($extension = new MailerBundle()->getContainerExtension());
+        $container->loadFromExtension($extension->getAlias(), ['dsn' => 'smtp://example.com', 'headers' => [
+            'From' => '%env(MAILER_FROM)%',
+            'Bcc' => '%env(json:MAILER_BCC)%',
+        ]]);
+        new MergeExtensionConfigurationPass()->process($container);
+
+        $headers = new Headers();
+        foreach ($container->getDefinition('mailer.message_listener')->getArgument(0)->getMethodCalls() as [$method, $arguments]) {
+            $headers->$method(...$container->resolveEnvPlaceholders($arguments, true));
+        }
+
+        $this->assertSame('from@example.org', $headers->get('From')->getBodyAsString());
+        $this->assertSame('bcc1@example.org, bcc2@example.org', $headers->get('Bcc')->getBodyAsString());
+    }
+
+    #[TestWith([null, 'null'])]
+    #[TestWith([true, 'bool'])]
+    public function testAHeaderWithoutAValueIsRejected(?bool $value, string $type)
+    {
+        $this->expectException(InvalidTypeException::class);
+        $this->expectExceptionMessage(\sprintf('Invalid type for path "mailer.headers.X-Foo". Expected "array", but got "%s"', $type));
+
+        $this->load(['dsn' => 'smtp://example.com', 'headers' => ['X-Foo' => $value]]);
+    }
+
+    #[RequiresMethod(JsonSchemaValidator::class, 'validate')]
+    #[RequiresMethod(SchemaValidator::class, 'validate')]
+    #[DataProvider('provideHeadersConfigs')]
+    public function testTheJsonSchemaDescribesTheShapesOfHeaders(mixed $headers, bool $valid)
+    {
+        $tree = new MailerBundle()->getContainerExtension()->getConfiguration([], new ContainerBuilder())->getConfigTreeBuilder()->buildTree();
+        $schemaFile = tempnam(sys_get_temp_dir(), 'sf_mailer_schema_');
+
+        try {
+            file_put_contents($schemaFile, json_encode(new JsonSchemaDumper()->dump($tree)));
+            $errors = new SchemaValidator()->validate(['headers' => $headers], $schemaFile);
+        } finally {
+            unlink($schemaFile);
+        }
+
+        $this->assertSame($valid, [] === $errors, json_encode($errors));
+    }
+
+    public static function provideHeadersConfigs(): iterable
+    {
+        yield 'string' => [['From' => 'from@example.org', 'X-Custom' => 'foo'], true];
+        yield 'list of addresses' => [['Bcc' => ['bcc1@example.org', 'bcc2@example.org']], true];
+        yield 'value key' => [['Bcc' => ['value' => ['bcc1@example.org']]], true];
+        yield 'integer' => [['X-Priority' => 1], false];
+        yield 'null' => [['X-Foo' => null], false];
+        yield 'true' => [['X-Foo' => true], false];
+        yield 'scalar' => ['from@example.org', false];
     }
 
     public function testTheMessageListenerIsDroppedWhenNoHeaderIsConfigured()

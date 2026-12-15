@@ -275,7 +275,7 @@ class EnglishInflectorTest extends TestCase
             ['hoof', ['hoofs', 'hooves']],
             ['house', 'houses'],
             ['icon', 'icons'],
-            ['index', ['indicies', 'indexes']],
+            ['index', ['indices', 'indexes']],
             ['insigne', ['insignia', 'insignias']],
             ['ion', 'ions'],
             ['iris', 'irises'],

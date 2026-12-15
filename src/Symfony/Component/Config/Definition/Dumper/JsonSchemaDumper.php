@@ -474,8 +474,14 @@ final class JsonSchemaDumper
         $wrapped = $schema['properties'][$key];
         unset($schema['properties'][$key]);
 
+        $wrappedSchemas = $wrapped['anyOf'] ?? [$wrapped];
+        if ('#/$defs/types/variable' === ($wrapped['$ref'] ?? null)) {
+            // a variable child takes a list or a map as is
+            $wrappedSchemas = [['$ref' => '#/$defs/types/array'], ['$ref' => '#/$defs/types/object']];
+        }
+
         $schemas = [];
-        foreach ($wrapped['anyOf'] ?? [$wrapped] as $wrappedSchema) {
+        foreach ($wrappedSchemas as $wrappedSchema) {
             $ref = $wrappedSchema['$ref'] ?? '';
 
             if (str_starts_with($ref, '#/$defs/types/array')) {

@@ -316,6 +316,7 @@ final class EditorDocument
 
     public function moveToLineStart(): bool
     {
+        $this->killRing->resetAction();
         if (0 !== $this->cursorCol) {
             $this->cursorCol = 0;
 
@@ -327,6 +328,7 @@ final class EditorDocument
 
     public function moveToLineEnd(): bool
     {
+        $this->killRing->resetAction();
         if ($this->cursorCol !== $lineLength = \strlen($this->lines[$this->cursorLine])) {
             $this->cursorCol = $lineLength;
 
@@ -354,6 +356,7 @@ final class EditorDocument
      */
     public function moveCursorByRows(int $rows, int $columns): bool
     {
+        $this->killRing->resetAction();
         $line = $this->cursorLine;
         $chunks = TextWrapper::wrapLineIntoChunks($this->lines[$line], $columns);
         $row = 0;
@@ -405,6 +408,7 @@ final class EditorDocument
 
     public function moveCursorLeft(): bool
     {
+        $this->killRing->resetAction();
         $line = $this->currentLine();
         if ($line->moveCursorLeft()) {
             $this->cursorCol = $this->columnOutsidePasteMarkers($line->getCursor());
@@ -424,6 +428,7 @@ final class EditorDocument
 
     public function moveCursorRight(): bool
     {
+        $this->killRing->resetAction();
         $line = $this->currentLine();
         if ($line->moveCursorRight()) {
             $this->cursorCol = $this->columnOutsidePasteMarkers($line->getCursor());

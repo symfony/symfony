@@ -23,6 +23,9 @@ use Symfony\Component\Validator\Exception\InvalidArgumentException;
 #[\Attribute(\Attribute::TARGET_PROPERTY | \Attribute::TARGET_METHOD | \Attribute::IS_REPEATABLE)]
 class Url extends Constraint
 {
+    public const HTTP = 'http';
+    public const HTTPS = 'https';
+
     public const INVALID_URL_ERROR = '57c2f299-1154-4870-89bb-ef3b1f5ad229';
     public const MISSING_TLD_ERROR = '8a5d387f-0716-46b4-844b-67367faf435a';
 
@@ -33,7 +36,7 @@ class Url extends Constraint
 
     public string $message = 'This value is not a valid URL.';
     public string $tldMessage = 'This URL is missing a top-level domain.';
-    public array $protocols = ['http', 'https'];
+    public array $protocols = [self::HTTP, self::HTTPS];
     public bool $relativeProtocol = false;
     public bool $requireTld = false;
     /** @var callable|null */

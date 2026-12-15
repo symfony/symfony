@@ -17,6 +17,7 @@
     },
     "require-dev": {
         "symfony/http-client": "^8.3",
+        "symfony/mailer": "^8.3",
         "symfony/messenger": "^8.3"
     },
     "autoload": {

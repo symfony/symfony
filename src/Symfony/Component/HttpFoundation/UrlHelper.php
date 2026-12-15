@@ -79,6 +79,27 @@ final class UrlHelper
         return $request->getRelativeUriForPath($path);
     }
 
+    /**
+     * Tells whether the given URL is local, that is an absolute path on the current site.
+     *
+     * Use it to validate a redirect target taken from the request, e.g. a "return" query parameter:
+     * anything that a browser could resolve to another host is refused.
+     */
+    public static function isLocalUrl(string $url): bool
+    {
+        if ('' === $url || '/' !== $url[0]) {
+            return false;
+        }
+
+        // "//host" is protocol-relative, and browsers read "/\host" the same way
+        if (isset($url[1]) && ('/' === $url[1] || '\\' === $url[1])) {
+            return false;
+        }
+
+        // browsers strip tabs and line breaks before resolving a URL, which would turn "/\t/host" into "//host"
+        return !preg_match('/[\x00-\x1F\x7F]/', $url);
+    }
+
     private function getAbsoluteUrlFromContext(string $path): string
     {
         if (null === $context = $this->requestContext) {

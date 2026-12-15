@@ -209,6 +209,21 @@ class WorkflowTest extends TestCase
         $this->assertTrue($workflow->buildTransitionBlockerList($subject, 't6')->isEmpty());
     }
 
+    public function testBuildTransitionBlockerListChecksLaterTransitionsWithTheSameName()
+    {
+        $definition = new Definition(['new', 'paid', 'cancelled'], [
+            new Transition('cancel', 'new', 'cancelled'),
+            new Transition('cancel', 'paid', 'cancelled'),
+        ]);
+        $workflow = new Workflow($definition);
+
+        $this->assertTrue($workflow->buildTransitionBlockerList(new Subject(['paid' => 1]), 'cancel')->isEmpty());
+
+        $blockers = $workflow->buildTransitionBlockerList(new Subject(['cancelled' => 1]), 'cancel');
+        $this->assertCount(1, $blockers);
+        $this->assertTrue($blockers->has(TransitionBlocker::BLOCKED_BY_MARKING));
+    }
+
     public function testBuildTransitionBlockerListReturnsReasonsProvidedByMarking()
     {
         $definition = $this->createComplexWorkflowDefinition();

@@ -182,26 +182,28 @@ class Workflow implements WorkflowInterface
                 continue;
             }
 
-            $transitionBlockerList = $this->buildTransitionBlockerListForTransition($subject, $marking, $transition);
-
-            if ($transitionBlockerList->isEmpty()) {
-                return $transitionBlockerList;
+            if (!$this->isMarkingEnablingTransition($marking, $transition)) {
+                // A matching transition exists, but only build its marking blocker if no better reason is found.
+                $transitionBlockerList = false;
+                continue;
             }
 
-            // We prefer to return transitions blocker by something else than
-            // marking. Because it means the marking was OK. Transitions are
-            // deterministic: it's not possible to have many transitions enabled
-            // at the same time that match the same marking with the same name
+            $transitionBlockerList = $this->guardTransition($subject, $marking, $transition)?->getTransitionBlockerList();
+            if (null === $transitionBlockerList || $transitionBlockerList->isEmpty()) {
+                return new TransitionBlockerList();
+            }
+
+            // Prefer a guard explanation over a marking failure.
             if (!$transitionBlockerList->has(TransitionBlocker::BLOCKED_BY_MARKING)) {
                 return $transitionBlockerList;
             }
         }
 
-        if (!$transitionBlockerList) {
+        if (null === $transitionBlockerList) {
             throw new UndefinedTransitionException($subject, $transitionName, $this);
         }
 
-        return $transitionBlockerList;
+        return $transitionBlockerList ?: new TransitionBlockerList([TransitionBlocker::createBlockedByMarking($marking)]);
     }
 
     public function apply(object $subject, string $transitionName, array $context = []): Marking
@@ -337,27 +339,6 @@ class Workflow implements WorkflowInterface
         }
 
         return !$this->guardTransition($subject, $marking, $transition)->isBlocked();
-    }
-
-    private function buildTransitionBlockerListForTransition(object $subject, Marking $marking, Transition $transition): TransitionBlockerList
-    {
-        if (!$this->isMarkingEnablingTransition($marking, $transition)) {
-            return new TransitionBlockerList([
-                TransitionBlocker::createBlockedByMarking($marking),
-            ]);
-        }
-
-        if (null === $this->dispatcher) {
-            return new TransitionBlockerList();
-        }
-
-        $event = $this->guardTransition($subject, $marking, $transition);
-
-        if ($event->isBlocked()) {
-            return $event->getTransitionBlockerList();
-        }
-
-        return new TransitionBlockerList();
     }
 
     private function isMarkingEnablingTransition(Marking $marking, Transition $transition): bool

@@ -124,19 +124,21 @@ class Ulid extends AbstractUid implements TimeOrderedUidInterface
         $ulid = strtr($this->uid, 'ABCDEFGHJKMNPQRSTVWXYZ', 'abcdefghijklmnopqrstuv');
 
         if (\PHP_INT_SIZE >= 8) {
-            // 12 base-32 digits make 60 bits, which base_convert() handles exactly and which make 15 hex digits
-            $ulid = \sprintf('%02s%015s%015s', base_convert(substr($ulid, 0, 2), 32, 16), base_convert(substr($ulid, 2, 12), 32, 16), base_convert(substr($ulid, 14), 32, 16));
-        } else {
-            $ulid = \sprintf('%02s%05s%05s%05s%05s%05s%05s',
-                base_convert(substr($ulid, 0, 2), 32, 16),
-                base_convert(substr($ulid, 2, 4), 32, 16),
-                base_convert(substr($ulid, 6, 4), 32, 16),
-                base_convert(substr($ulid, 10, 4), 32, 16),
-                base_convert(substr($ulid, 14, 4), 32, 16),
-                base_convert(substr($ulid, 18, 4), 32, 16),
-                base_convert(substr($ulid, 22, 4), 32, 16)
-            );
+            // The first 13 digits hold 63 bits. Split the next digit across the two 64-bit words.
+            $middle = \intval($ulid[13], 32);
+
+            return pack('J2', (\intval(substr($ulid, 0, 13), 32) << 1) | ($middle >> 4), ($middle << 60) | \intval(substr($ulid, 14), 32));
         }
+
+        $ulid = \sprintf('%02s%05s%05s%05s%05s%05s%05s',
+            base_convert(substr($ulid, 0, 2), 32, 16),
+            base_convert(substr($ulid, 2, 4), 32, 16),
+            base_convert(substr($ulid, 6, 4), 32, 16),
+            base_convert(substr($ulid, 10, 4), 32, 16),
+            base_convert(substr($ulid, 14, 4), 32, 16),
+            base_convert(substr($ulid, 18, 4), 32, 16),
+            base_convert(substr($ulid, 22, 4), 32, 16)
+        );
 
         return hex2bin($ulid);
     }

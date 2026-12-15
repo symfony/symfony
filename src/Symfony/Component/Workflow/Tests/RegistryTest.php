@@ -58,10 +58,28 @@ class RegistryTest extends TestCase
         $this->assertSame('workflow2', $workflow->getName());
     }
 
+    public function testGetSkipsSupportStrategyForOtherNames()
+    {
+        $strategy = $this->createMock(WorkflowSupportStrategyInterface::class);
+        $strategy->expects($this->never())->method('supports');
+        $this->registry->addWorkflow(new Workflow(new Definition([], []), null, null, 'other'), $strategy);
+
+        $this->assertSame('workflow1', $this->registry->get(new Subject1(), 'workflow1')->getName());
+    }
+
     public function testGetWithMultipleMatch()
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Too many workflows (workflow2, workflow3) match this subject (Symfony\Component\Workflow\Tests\Subject2); set a different name on each and use the second (name) argument of this method.');
+        $this->registry->get(new Subject2());
+    }
+
+    public function testGetReportsAllMatchingWorkflowsInRegistrationOrder()
+    {
+        $this->registry->addWorkflow(new Workflow(new Definition([], []), null, null, 'extra'), $this->createWorkflowSupportStrategy(Subject2::class));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Too many workflows (workflow2, workflow3, extra)');
         $this->registry->get(new Subject2());
     }
 

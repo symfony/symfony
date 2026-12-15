@@ -64,67 +64,13 @@ class AmazonSqsIntegrationTest extends TestCase
         $this->executeBatch(getenv('MESSENGER_SQS_FIFO_QUEUE_DSN'));
     }
 
-    public function testAWorkerThatStopsInTheMiddleOfABatchLeavesTheRestVisible()
-    {
-        if (!getenv('MESSENGER_SQS_DSN')) {
-            $this->markTestSkipped('The "MESSENGER_SQS_DSN" environment variable is required.');
-        }
-
-        $this->executeWorkerStop(getenv('MESSENGER_SQS_DSN'));
-    }
-
     public function testAWorkerThatStopsInTheMiddleOfABatchLeavesTheRestVisibleOnAFifoQueue()
     {
         if (!getenv('MESSENGER_SQS_FIFO_QUEUE_DSN')) {
             $this->markTestSkipped('The "MESSENGER_SQS_FIFO_QUEUE_DSN" environment variable is required.');
         }
 
-        $this->executeWorkerStop(getenv('MESSENGER_SQS_FIFO_QUEUE_DSN'));
-    }
-
-    public function testReleaseMakesAMessageVisibleAgain()
-    {
-        if (!getenv('MESSENGER_SQS_DSN')) {
-            $this->markTestSkipped('The "MESSENGER_SQS_DSN" environment variable is required.');
-        }
-
-        $dsn = getenv('MESSENGER_SQS_DSN');
-        $connection = Connection::fromDsn($dsn, ['visibility_timeout' => 3, 'wait_time' => 0]);
-        $connection->setup();
-        $this->clearSqs($dsn);
-        $otherConnection = Connection::fromDsn($dsn, ['visibility_timeout' => 30, 'wait_time' => 0]);
-
-        $connection->send('{"message": "Hi"}', ['type' => DummyMessage::class]);
-        $connection->release($this->receive($connection)[0]['id']);
-
-        $this->assertNotNull($encoded = $this->receive($otherConnection, 1.0), 'The released message should be visible again');
-        $otherConnection->delete($encoded[0]['id']);
-    }
-
-    public function testReleaseLeavesAMessageThatAnotherWorkerReceivedSince()
-    {
-        if (!getenv('MESSENGER_SQS_DSN')) {
-            $this->markTestSkipped('The "MESSENGER_SQS_DSN" environment variable is required.');
-        }
-
-        $dsn = getenv('MESSENGER_SQS_DSN');
-        $connection = Connection::fromDsn($dsn, ['visibility_timeout' => 3, 'wait_time' => 0]);
-        $connection->setup();
-        $this->clearSqs($dsn);
-        $otherConnection = Connection::fromDsn($dsn, ['visibility_timeout' => 30, 'wait_time' => 0]);
-
-        $connection->send('{"message": "Hi"}', ['type' => DummyMessage::class]);
-        $id = $this->receive($connection)[0]['id'];
-
-        $otherId = $this->receive($otherConnection, 5.0)[0]['id'];
-        $connection->release($id);
-
-        $this->assertNull($this->receive(Connection::fromDsn($dsn, ['wait_time' => 0]), 1.0), 'The message received by the other worker should stay hidden');
-        $otherConnection->delete($otherId);
-    }
-
-    private function executeWorkerStop(string $dsn): void
-    {
+        $dsn = getenv('MESSENGER_SQS_FIFO_QUEUE_DSN');
         $connection = Connection::fromDsn($dsn, ['visibility_timeout' => 30]);
         $connection->setup();
         $this->clearSqs($dsn);
@@ -142,8 +88,7 @@ class AmazonSqsIntegrationTest extends TestCase
                 return $envelopes;
             }
         };
-        $messages = ['first', 'second', 'third'];
-        foreach ($messages as $message) {
+        foreach (['first', 'second', 'third'] as $message) {
             $transport->send(new Envelope(new DummyMessage($message)));
         }
         $handled = [];
@@ -156,10 +101,7 @@ class AmazonSqsIntegrationTest extends TestCase
         (new Worker(['sqs' => $transport], new MessageBus(), $dispatcher))->run(['sleep' => 0, 'fetch_size' => 2]);
 
         $this->assertSame([2], $transport->fetched, 'The worker should have fetched two messages at once');
-        $this->assertCount(1, $handled);
-        if (str_ends_with($dsn, '.fifo') || str_contains($dsn, '.fifo?')) {
-            $this->assertSame(['first'], $handled);
-        }
+        $this->assertSame(['first'], $handled);
 
         $otherConnection = Connection::fromDsn($dsn, ['visibility_timeout' => 30, 'wait_time' => 0]);
         $bodies = [];
@@ -171,9 +113,68 @@ class AmazonSqsIntegrationTest extends TestCase
             }
         }
 
-        sort($bodies);
-        $this->assertSame(array_values(array_diff($messages, $handled)), $bodies, 'The messages the worker did not handle should be visible again');
+        $this->assertSame(['second', 'third'], $bodies, 'The messages the worker did not handle should be visible again');
         $this->assertNull($this->receive($otherConnection), 'Each message should be delivered once');
+    }
+
+    public function testReleaseMakesAMessageVisibleAgain()
+    {
+        if (!getenv('MESSENGER_SQS_FIFO_QUEUE_DSN')) {
+            $this->markTestSkipped('The "MESSENGER_SQS_FIFO_QUEUE_DSN" environment variable is required.');
+        }
+
+        $dsn = getenv('MESSENGER_SQS_FIFO_QUEUE_DSN');
+        $connection = Connection::fromDsn($dsn, ['visibility_timeout' => 3, 'wait_time' => 0]);
+        $connection->setup();
+        $this->clearSqs($dsn);
+        $otherConnection = Connection::fromDsn($dsn, ['visibility_timeout' => 30, 'wait_time' => 0]);
+
+        $connection->send('{"message": "Hi"}', ['type' => DummyMessage::class]);
+        $connection->release($this->receive($connection)[0]['id']);
+
+        $this->assertNotNull($encoded = $this->receive($otherConnection, 1.0), 'The released message should be visible again');
+        $otherConnection->delete($encoded[0]['id']);
+    }
+
+    public function testReleaseLeavesAMessageThatAnotherWorkerReceivedSince()
+    {
+        if (!getenv('MESSENGER_SQS_FIFO_QUEUE_DSN')) {
+            $this->markTestSkipped('The "MESSENGER_SQS_FIFO_QUEUE_DSN" environment variable is required.');
+        }
+
+        $dsn = getenv('MESSENGER_SQS_FIFO_QUEUE_DSN');
+        $connection = Connection::fromDsn($dsn, ['visibility_timeout' => 3, 'wait_time' => 0]);
+        $connection->setup();
+        $this->clearSqs($dsn);
+        $otherConnection = Connection::fromDsn($dsn, ['visibility_timeout' => 30, 'wait_time' => 0]);
+
+        $connection->send('{"message": "Hi"}', ['type' => DummyMessage::class]);
+        $id = $this->receive($connection)[0]['id'];
+
+        $otherId = $this->receive($otherConnection, 5.0)[0]['id'];
+        $connection->release($id);
+
+        $this->assertNull($this->receive(Connection::fromDsn($dsn, ['wait_time' => 0]), 1.0), 'The message received by the other worker should stay hidden');
+        $otherConnection->delete($otherId);
+    }
+
+    public function testReleaseLeavesAMessageOfAStandardQueueHidden()
+    {
+        if (!getenv('MESSENGER_SQS_DSN')) {
+            $this->markTestSkipped('The "MESSENGER_SQS_DSN" environment variable is required.');
+        }
+
+        $dsn = getenv('MESSENGER_SQS_DSN');
+        $connection = Connection::fromDsn($dsn, ['visibility_timeout' => 30, 'wait_time' => 0]);
+        $connection->setup();
+        $this->clearSqs($dsn);
+
+        $connection->send('{"message": "Hi"}', ['type' => DummyMessage::class]);
+        $id = $this->receive($connection)[0]['id'];
+        $connection->release($id);
+
+        $this->assertNull($this->receive(Connection::fromDsn($dsn, ['wait_time' => 0]), 1.0), 'A message of a standard queue should not be released');
+        $connection->delete($id);
     }
 
     private function receive(Connection $connection, float $timeout = 1.0): ?array

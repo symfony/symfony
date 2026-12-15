@@ -276,7 +276,7 @@ class Connection
             return false;
         }
 
-        $releaseDeadline = null !== $this->configuration['visibility_timeout'] ? $this->receiveStartedAt + $this->configuration['visibility_timeout'] / 2 : null;
+        $releaseDeadline = null !== $this->configuration['visibility_timeout'] && self::isFifoQueue($this->configuration['queue_name']) ? $this->receiveStartedAt + $this->configuration['visibility_timeout'] / 2 : null;
         $now = hrtime(true) / 1e9;
         $this->releaseDeadlines = array_filter($this->releaseDeadlines, static fn (float $deadline) => $deadline > $now);
 
@@ -408,9 +408,10 @@ class Connection
     }
 
     /**
-     * Makes a recently received message visible again, on a best-effort basis.
+     * Makes a recently received message of a FIFO queue visible again, on a best-effort basis.
      *
-     * SQS cannot confirm that a receipt handle still owns the delivery.
+     * Standard queues accept the receipt handle of an earlier delivery, so a release could
+     * undo the claim of another worker: messages of standard queues are never released.
      * Only release messages within the first half of the configured visibility timeout,
      * before any keepalive or settlement attempt.
      */

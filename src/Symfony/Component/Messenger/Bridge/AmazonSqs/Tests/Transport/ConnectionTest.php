@@ -829,17 +829,27 @@ class ConnectionTest extends TestCase
     {
         $client = $this->createReceivingClient(['a', 'b']);
         $client->expects($this->once())->method('changeMessageVisibility')->with([
-            'QueueUrl' => 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue',
+            'QueueUrl' => 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue.fifo',
             'ReceiptHandle' => 'b',
             'VisibilityTimeout' => 0,
         ])->willReturn(ResultMockFactory::create(Result::class));
         $client->expects($this->once())->method('deleteMessage')->willReturn(ResultMockFactory::create(Result::class));
 
-        $connection = new Connection(['auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+        $connection = new Connection(['queue_name' => 'queue.fifo', 'auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue.fifo');
         $this->assertSame(['a', 'b'], array_column($connection->get(2), 'id'));
 
         $connection->delete('a');
         $connection->release('b');
+    }
+
+    public function testReleaseDoesNothingOnAStandardQueue()
+    {
+        $client = $this->createReceivingClient(['a']);
+        $client->expects($this->never())->method('changeMessageVisibility');
+
+        $connection = new Connection(['queue_name' => 'queue', 'auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/queue');
+        $connection->get();
+        $connection->release('a');
     }
 
     public function testReleaseDoesNothingWithoutAVisibilityTimeoutOption()
@@ -848,7 +858,7 @@ class ConnectionTest extends TestCase
         $client->expects($this->never())->method('changeMessageVisibility');
         $client->expects($this->never())->method('getQueueAttributes');
 
-        $connection = new Connection(['auto_setup' => false], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+        $connection = new Connection(['queue_name' => 'queue.fifo', 'auto_setup' => false], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue.fifo');
         $connection->get();
         $connection->release('a');
     }
@@ -859,7 +869,7 @@ class ConnectionTest extends TestCase
         $client = $this->createReceivingClient(['a', 'b']);
         $client->expects($this->once())->method('changeMessageVisibility')->with($this->callback(static fn (array $input) => 'a' === $input['ReceiptHandle']))->willReturn(ResultMockFactory::create(Result::class));
 
-        $connection = new Connection(['auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+        $connection = new Connection(['queue_name' => 'queue.fifo', 'auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue.fifo');
         ClockMock::withClockMock(1_700_000_000);
         $connection->get(2);
 
@@ -907,7 +917,7 @@ class ConnectionTest extends TestCase
             }
         };
         $client = new SqsClient(['region' => 'eu-west-1', 'accessKeyId' => 'key', 'accessKeySecret' => 'secret'], null, $httpClient);
-        $connection = new Connection(['queue_name' => 'queue', 'auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.eu-west-1.amazonaws.com/123456789012/queue');
+        $connection = new Connection(['queue_name' => 'queue.fifo', 'auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.eu-west-1.amazonaws.com/123456789012/queue.fifo');
 
         $this->assertNull($connection->get());
         // the worker handles a message of another transport meanwhile; SQS may have delivered the message any time since the request was sent
@@ -926,7 +936,7 @@ class ConnectionTest extends TestCase
             ResultMockFactory::createFailing(Result::class, 500, 'SQS is unavailable'),
         );
 
-        $connection = new Connection(['auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+        $connection = new Connection(['queue_name' => 'queue.fifo', 'auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue.fifo');
         $connection->get(3);
         $connection->keepalive('a');
 
@@ -952,7 +962,7 @@ class ConnectionTest extends TestCase
         $client = $this->createMock(SqsClient::class);
         $client->expects($this->never())->method($this->anything());
 
-        $connection = new Connection(['visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+        $connection = new Connection(['queue_name' => 'queue.fifo', 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue.fifo');
         $connection->release('a');
     }
 
@@ -967,7 +977,7 @@ class ConnectionTest extends TestCase
             return ResultMockFactory::create(Result::class);
         });
 
-        $connection = new Connection(['auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+        $connection = new Connection(['queue_name' => 'queue.fifo', 'auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue.fifo');
         $connection->get(3);
         $connection->delete('a');
         $connection->reject('b');
@@ -986,7 +996,7 @@ class ConnectionTest extends TestCase
         $client = $this->createReceivingClient(['a']);
         $client->expects($this->once())->method('changeMessageVisibility')->with($this->callback(static fn (array $input) => 5 === $input['VisibilityTimeout']))->willReturn(ResultMockFactory::create(Result::class));
 
-        $connection = new Connection(['auto_setup' => false, 'visibility_timeout' => 30, 'delete_on_rejection' => false, 'retry_delay' => 5], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+        $connection = new Connection(['queue_name' => 'queue.fifo', 'auto_setup' => false, 'visibility_timeout' => 30, 'delete_on_rejection' => false, 'retry_delay' => 5], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue.fifo');
         $connection->get();
         $connection->reject('a');
 
@@ -998,7 +1008,7 @@ class ConnectionTest extends TestCase
         $client = $this->createReceivingClient(['a']);
         $client->expects($this->once())->method('changeMessageVisibility')->willReturn(ResultMockFactory::createFailing(Result::class, 500, 'SQS is unavailable'));
 
-        $connection = new Connection(['auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+        $connection = new Connection(['queue_name' => 'queue.fifo', 'auto_setup' => false, 'visibility_timeout' => 30], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue.fifo');
         $connection->get();
 
         try {
@@ -1019,7 +1029,7 @@ class ConnectionTest extends TestCase
             ResultMockFactory::create(ReceiveMessageResult::class, ['Messages' => [new Message(['MessageId' => 'b', 'ReceiptHandle' => 'b', 'Body' => 'foo'])]]),
         );
 
-        $connection = new Connection(['auto_setup' => false, 'visibility_timeout' => 30, 'buffer_size' => 1], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue');
+        $connection = new Connection(['queue_name' => 'queue.fifo', 'auto_setup' => false, 'visibility_timeout' => 30, 'buffer_size' => 1], $client, 'https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue.fifo');
         $connection->get();
         sleep(15);
         $connection->get();
@@ -1261,7 +1271,7 @@ class ConnectionTest extends TestCase
 
             $httpClient = new MockHttpClient([...$previousResponses, new MockResponse($body)]);
             $client = new SqsClient(['region' => 'eu-west-1', 'accessKeyId' => 'key', 'accessKeySecret' => 'secret'], null, $httpClient);
-            $connection = new Connection(['queue_name' => 'queue', 'auto_setup' => false, 'visibility_timeout' => 30, 'delete_on_rejection' => false], $client, 'https://sqs.eu-west-1.amazonaws.com/123456789012/queue');
+            $connection = new Connection(['queue_name' => 'queue.fifo', 'auto_setup' => false, 'visibility_timeout' => 30, 'delete_on_rejection' => false], $client, 'https://sqs.eu-west-1.amazonaws.com/123456789012/queue.fifo');
 
             $call($connection);
 

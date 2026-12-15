@@ -22,6 +22,7 @@ use Symfony\Bundle\FullStack;
 use Symfony\Component\AssetMapper\Compressor\CompressorInterface;
 use Symfony\Component\Cache\Adapter\DoctrineAdapter;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\Config\Definition\Exception\InvalidTypeException;
 use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
@@ -1050,6 +1051,24 @@ class ConfigurationTest extends TestCase
 
         $config = self::processSmimeEncrypterConfig([]);
         $this->assertNull($config['mailer']['smime_encrypter']['cipher']);
+    }
+
+    #[TestWith([null, 'null'])]
+    #[TestWith([true, 'bool'])]
+    public function testMailerHeaderWithoutValue(?bool $value, string $type)
+    {
+        $this->expectException(InvalidTypeException::class);
+        $this->expectExceptionMessage(\sprintf('Invalid type for path "framework.mailer.headers.X-Foo". Expected "array", but got "%s"', $type));
+
+        (new Processor())->processConfiguration(new Configuration(true), [[
+            'http_method_override' => false,
+            'handle_all_throwables' => true,
+            'php_errors' => ['log' => true],
+            'mailer' => [
+                'dsn' => 'null://null',
+                'headers' => ['X-Foo' => $value],
+            ],
+        ]]);
     }
 
     private static function processSmimeEncrypterConfig(array $smimeEncrypter): array

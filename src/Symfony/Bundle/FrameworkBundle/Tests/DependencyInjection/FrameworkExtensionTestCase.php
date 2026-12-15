@@ -78,6 +78,7 @@ use Symfony\Component\Messenger\Bridge\Beanstalkd\Transport\BeanstalkdTransportF
 use Symfony\Component\Messenger\Bridge\Redis\Transport\RedisTransportFactory;
 use Symfony\Component\Messenger\Middleware\DeduplicateMiddleware;
 use Symfony\Component\Messenger\Transport\TransportFactory;
+use Symfony\Component\Mime\Header\Headers;
 use Symfony\Component\Notifier\ChatterInterface;
 use Symfony\Component\Notifier\TexterInterface;
 use Symfony\Component\PropertyAccess\PropertyAccessor;
@@ -2732,6 +2733,34 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $l = $container->getDefinition('mailer.message_listener');
         $h = $l->getArgument(0);
         $this->assertCount(3, $h->getMethodCalls());
+    }
+
+    public function testMailerHeadersFromEnvVars()
+    {
+        $container = $this->createContainerFromClosure(static function (ContainerBuilder $container) {
+            $container->setParameter('env(MAILER_FROM)', 'from@example.org');
+            $container->setParameter('env(MAILER_BCC)', '["bcc1@example.org", "bcc2@example.org"]');
+            $container->loadFromExtension('framework', [
+                'http_method_override' => false,
+                'handle_all_throwables' => true,
+                'php_errors' => ['log' => true],
+                'mailer' => [
+                    'dsn' => 'smtp://example.com',
+                    'headers' => [
+                        'From' => '%env(MAILER_FROM)%',
+                        'Bcc' => '%env(json:MAILER_BCC)%',
+                    ],
+                ],
+            ]);
+        });
+
+        $headers = new Headers();
+        foreach ($container->getDefinition('mailer.message_listener')->getArgument(0)->getMethodCalls() as [$method, $arguments]) {
+            $headers->$method(...$container->resolveEnvPlaceholders($arguments, true));
+        }
+
+        $this->assertSame('from@example.org', $headers->get('From')->getBodyAsString());
+        $this->assertSame('bcc1@example.org, bcc2@example.org', $headers->get('Bcc')->getBodyAsString());
     }
 
     public function testMailerWithDisabledMessageBus()

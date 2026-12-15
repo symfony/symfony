@@ -2390,6 +2390,8 @@ class Configuration implements ConfigurationInterface
                             ->useAttributeAsKey('name')
                             ->prototype('array')
                                 ->normalizeKeys(false)
+                                ->treatNullLike(null)
+                                ->treatTrueLike(true)
                                 ->acceptAndWrap(['string'], 'value')
                                 ->beforeNormalization()
                                     ->ifArray()

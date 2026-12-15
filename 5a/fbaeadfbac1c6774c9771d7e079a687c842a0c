@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-15T13:21:05Z
+
+I pushed a small update: `$matched` is now initialized before the loop instead of being checked with `isset()`. That is also what the PHPStan job reported. I squashed the two commits too.

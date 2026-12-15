@@ -71,3 +71,15 @@ key from the request, operation and header, and a fingerprint from all
 relevant request inputs. Check access on every request outside the controller
 because a replay skips its body. Keep response headers and cookies out of
 the stored result.
+
+Messenger
+---------
+
+Register Bridge\Messenger\IdempotentHandler for one explicit message class
+and pass a single handler closure, a key resolver and a fingerprint resolver.
+Use the same business scope, attempt ID, canonical input and result shape
+as the HTTP endpoint when both entry points represent the same operation.
+A redelivery can replay a stored result. A conflict, an unknown outcome or
+a failure to persist the outcome stops retries via Messenger's
+UnrecoverableMessageHandlingException. An active claim leaves the normal
+retry policy in place. The decorator does not acknowledge messages.

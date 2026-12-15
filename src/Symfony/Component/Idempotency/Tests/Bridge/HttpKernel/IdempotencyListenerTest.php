@@ -22,6 +22,7 @@ use Symfony\Component\HttpKernel\HttpKernel;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Idempotency\Bridge\HttpKernel\IdempotencyListener;
 use Symfony\Component\Idempotency\Bridge\HttpKernel\Idempotent;
+use Symfony\Component\Idempotency\Bridge\Messenger\IdempotentHandler;
 use Symfony\Component\Idempotency\Idempotency;
 use Symfony\Component\Idempotency\IdempotencyKey;
 use Symfony\Component\Idempotency\Storage\InMemoryStorage;
@@ -29,13 +30,14 @@ use Symfony\Component\Idempotency\Storage\InMemoryStorage;
 final class IdempotencyListenerTest extends TestCase
 {
     private HttpKernel $kernel;
+    private Idempotency $guard;
     private int $calls = 0;
 
     protected function setUp(): void
     {
         $dispatcher = new EventDispatcher();
         $dispatcher->addListener(KernelEvents::CONTROLLER_ARGUMENTS, new IdempotencyListener(
-            new Idempotency(new InMemoryStorage()),
+            $this->guard = new Idempotency(new InMemoryStorage()),
             static fn (Request $request, string $operation, string $key) => new IdempotencyKey($request->attributes->get('tenant').':'.$operation, $key),
             static fn (Request $request) => $request->getContent(),
         ));
@@ -51,6 +53,19 @@ final class IdempotencyListenerTest extends TestCase
 
         $this->expectException(ConflictHttpException::class);
         $this->send(body: '{"amount":2}');
+    }
+
+    public function testMessageCanRecoverAResultFromHttp()
+    {
+        $handler = new IdempotentHandler(
+            $this->guard,
+            static fn () => self::fail('The controller already charged the order.'),
+            static fn (\stdClass $message) => new IdempotencyKey('acme:charge', $message->attempt),
+            static fn (\stdClass $message) => $message->body,
+        );
+
+        $this->assertSame('{"id":1}', $this->send());
+        $this->assertSame(['id' => 1], $handler((object) ['attempt' => 'order', 'body' => '{"amount":1}']));
     }
 
     public function testMissingKey()

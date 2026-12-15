@@ -207,8 +207,17 @@ class HeaderUtils
     public static function parseQuery(string $query, bool $ignoreBrackets = false, string $separator = '&'): array
     {
         $q = [];
+        $glue = '&';
+
+        if ('&' === $separator && '&' !== $separators = \ini_get('arg_separator.input')) {
+            // PHP splits a query string on every character of arg_separator.input
+            $glue = $separator = $separators[0];
+            $query = strtr($query, $separators, str_repeat($separator, \strlen($separators)));
+        }
 
         foreach (explode($separator, $query) as $v) {
+            $isEmpty = '' === $v;
+
             if (false !== $i = strpos($v, "\0")) {
                 $v = substr($v, 0, $i);
             }
@@ -234,7 +243,8 @@ class HeaderUtils
             }
 
             if (false === $i = strpos($k, '[')) {
-                $q[] = bin2hex($k).$v;
+                // PHP counts a pair for max_input_vars even when it declares no parameter
+                $q[] = '' === $k.$v && !$isEmpty ? '=' : bin2hex($k).$v;
             } else {
                 $q[] = bin2hex(substr($k, 0, $i)).rawurlencode(substr($k, $i)).$v;
             }
@@ -244,7 +254,7 @@ class HeaderUtils
             return $q;
         }
 
-        parse_str(implode('&', $q), $q);
+        parse_str(implode($glue, $q), $q);
 
         $query = [];
 

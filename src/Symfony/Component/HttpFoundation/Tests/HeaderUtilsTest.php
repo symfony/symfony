@@ -175,6 +175,55 @@ class HeaderUtilsTest extends TestCase
         ];
     }
 
+    /**
+     * @dataProvider provideParseQueryWithMorePairsThanMaxInputVars
+     */
+    public function testParseQueryCountsPairsLikePhp(string $pair)
+    {
+        $query = 'a=1'.str_repeat('&'.$pair, (int) \ini_get('max_input_vars') - 1).'&a=2&b=3';
+
+        @parse_str($query, $expected);
+
+        $this->assertSame($expected, @HeaderUtils::parseQuery($query));
+    }
+
+    public static function provideParseQueryWithMorePairsThanMaxInputVars()
+    {
+        return [
+            'space' => ['+'],
+            'encoded space' => ['%20'],
+            'NUL byte' => ['%00'],
+            'name after a NUL byte' => ['%00x'],
+            'spaces with a value' => ['+=x'],
+            'value without name' => ['=x'],
+            'parameter' => ['x=1'],
+            'empty pair' => [''],
+        ];
+    }
+
+    /**
+     * @dataProvider provideParseQueryWithAnotherArgSeparator
+     */
+    public function testParseQuerySplitsPairsLikePhp(string $argSeparator, string $query, array $expected)
+    {
+        // arg_separator.input cannot be changed at run time
+        $output = shell_exec(\sprintf('%s -d %s %s %s', escapeshellarg(\PHP_BINARY), escapeshellarg('arg_separator.input='.$argSeparator), escapeshellarg(__DIR__.'/Fixtures/parse_query.php'), bin2hex($query)));
+
+        $this->assertSame([$expected, $expected], unserialize($output));
+    }
+
+    public static function provideParseQueryWithAnotherArgSeparator()
+    {
+        return [
+            'default separator' => ['&', 'a=1;b=2&c=3', ['a' => '1;b=2', 'c' => '3']],
+            'second separator' => [';&', 'a=1;b=2&c=3', ['a' => '1', 'b' => '2', 'c' => '3']],
+            'name that looks like an encoded one' => [';&', 'lang=xx;6c616e67=fr', ['lang' => 'xx', '6c616e67' => 'fr']],
+            'arrays' => [';&', 'a[]=1;a[]=2&a[k]=3;b', ['a' => ['1', '2', 'k' => '3'], 'b' => '']],
+            'pair without name' => [';&', 'a=1;=x;;b=2', ['a' => '1', 'b' => '2']],
+            'no ampersand' => [';', 'a=1&b=2;c=3', ['a' => '1&b=2', 'c' => '3']],
+        ];
+    }
+
     public function testParseCookie()
     {
         $query = 'a.b=c; def%5Bg%5D=h';

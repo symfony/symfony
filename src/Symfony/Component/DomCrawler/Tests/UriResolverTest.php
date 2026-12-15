@@ -104,6 +104,10 @@ class UriResolverTest extends TestCase
             ['g#s/./x', 'http://a/b/c/d;p?q', 'http://a/b/c/g#s/./x'],
             ['g#s/../x', 'http://a/b/c/d;p?q', 'http://a/b/c/g#s/../x'],
             ['download?file=docs/../readme.txt', 'http://localhost/foo/bar', 'http://localhost/foo/download?file=docs/../readme.txt'],
+
+            ['foo', "http://localhost/bar/baz\n", 'http://localhost/bar/foo'],
+            ['/foo', "http://localhost/bar\n", 'http://localhost/foo'],
+            ['//login.foo.com/foo', "http://localhost/bar\n", 'http://login.foo.com/foo'],
         ];
     }
 }

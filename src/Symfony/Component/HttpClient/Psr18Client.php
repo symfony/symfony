@@ -27,6 +27,7 @@ use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UriFactoryInterface;
 use Psr\Http\Message\UriInterface;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\Internal\HttplugWaitLoop;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -113,7 +114,8 @@ final class Psr18Client implements ClientInterface, RequestFactoryInterface, Str
 
                 $body = $body->getContents();
             } else {
-                $body = static function (int $size) use ($body) {
+                $length = 0 < $size ? (int) $size : null;
+                $body = static function (int $size) use ($body, $length) {
                     if ($body->isSeekable()) {
                         try {
                             $body->seek(0);
@@ -123,7 +125,17 @@ final class Psr18Client implements ClientInterface, RequestFactoryInterface, Str
                     }
 
                     while (!$body->eof()) {
-                        yield $body->read($size);
+                        $data = $body->read($size);
+
+                        if (null !== $length && 0 > $length -= \strlen($data)) {
+                            throw new TransportException('Uploaded stream is longer than expected.');
+                        }
+
+                        yield $data;
+                    }
+
+                    if ($length) {
+                        throw new TransportException('Uploaded stream is shorter than expected.');
                     }
                 };
             }

@@ -43,13 +43,13 @@ class DatePointTest extends TestCase
         Clock::set(new NativeClock('Europe/Madrid'));
         $timezone = null === $timezone ? null : new \DateTimeZone($timezone);
 
-        $reference = new \DateTimeImmutable('now', new \DateTimeZone('Europe/Madrid'));
-        $expected = new DatePoint($datetime, $timezone, $reference);
+        $before = new DatePoint($datetime, $timezone, new \DateTimeImmutable('now', new \DateTimeZone('Europe/Madrid')));
         $date = new DatePoint($datetime, $timezone);
+        $after = new DatePoint($datetime, $timezone, new \DateTimeImmutable('now', new \DateTimeZone('Europe/Madrid')));
 
-        $this->assertSame($expected->getTimezone()->getName(), $date->getTimezone()->getName());
-        $this->assertSame(0 === $expected->getMicrosecond(), 0 === $date->getMicrosecond());
-        $this->assertEqualsWithDelta($expected->getTimestamp(), $date->getTimestamp(), 1);
+        $this->assertSame($before->getTimezone()->getName(), $date->getTimezone()->getName());
+        $this->assertGreaterThanOrEqual($before, $date);
+        $this->assertLessThanOrEqual($after, $date);
     }
 
     public static function provideDatetimeStrings(): iterable

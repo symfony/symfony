@@ -52,6 +52,7 @@ use Symfony\Component\PropertyInfo\Tests\Fixtures\Php81Dummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Php82Dummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Php84DummyWithMagicGet;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\Php84DummyWithMagicSet;
+use Symfony\Component\PropertyInfo\Tests\Fixtures\ReadonlyPublicSet;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\SnakeCaseDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\UnderscoreDummy;
 use Symfony\Component\PropertyInfo\Tests\Fixtures\VirtualProperties;
@@ -952,6 +953,31 @@ class ReflectionExtractorTest extends TestCase
         yield ['publicPrivate', PropertyReadInfo::VISIBILITY_PUBLIC, PropertyWriteInfo::VISIBILITY_PRIVATE];
         yield ['publicProtected', PropertyReadInfo::VISIBILITY_PUBLIC, PropertyWriteInfo::VISIBILITY_PROTECTED];
         yield ['protectedPrivate', PropertyReadInfo::VISIBILITY_PROTECTED, PropertyWriteInfo::VISIBILITY_PRIVATE];
+    }
+
+    #[DataProvider('provideReadonlyPropertiesMutator')]
+    #[RequiresPhp('>=8.4.0')]
+    public function testReadonlyPropertiesMutator(string $property, string $type)
+    {
+        $writeMutator = $this->extractor->getWriteInfo(ReadonlyPublicSet::class, $property, [
+            'enable_constructor_extraction' => false,
+        ]);
+
+        $this->assertSame($type, $writeMutator->getType());
+
+        if (PropertyWriteInfo::TYPE_PROPERTY === $type) {
+            $this->assertSame($property, $writeMutator->getName());
+            $this->assertSame(PropertyWriteInfo::VISIBILITY_PUBLIC, $writeMutator->getVisibility());
+        }
+    }
+
+    public static function provideReadonlyPropertiesMutator(): iterable
+    {
+        yield ['publicSet', PropertyWriteInfo::TYPE_PROPERTY];
+        yield ['public', PropertyWriteInfo::TYPE_NONE];
+        yield ['privateSet', PropertyWriteInfo::TYPE_NONE];
+        yield ['promotedPublicSet', PropertyWriteInfo::TYPE_PROPERTY];
+        yield ['promoted', PropertyWriteInfo::TYPE_NONE];
     }
 
     #[DataProvider('provideVirtualPropertiesMutator')]

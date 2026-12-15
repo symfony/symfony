@@ -125,7 +125,9 @@ final class DomVisitor
 
         // Otherwise create the node
         $node = new Node($cursor->node, $domNodeName);
-        $this->setAttributes($domNodeName, $domNode, $node, $allowedAttributes);
+        if ($allowedAttributes && $domNode->hasAttributes()) {
+            $this->setAttributes($domNodeName, $domNode, $node, $allowedAttributes);
+        }
 
         // Force configured attributes
         foreach ($this->forcedAttributes[$domNodeName] ?? [] as $attribute => $value) {
@@ -140,8 +142,7 @@ final class DomVisitor
 
     private function visitChildren(\Dom\Node|\DOMNode $domNode, Cursor $cursor): void
     {
-        /** @var \Dom\Node|\DOMNode $child */
-        foreach ($domNode->childNodes ?? [] as $child) {
+        for ($child = $domNode->firstChild; null !== $child; $child = $child->nextSibling) {
             if ('#text' === $child->nodeName) {
                 // Add text directly for performance
                 $cursor->node->addChild(new TextNode($cursor->node, $child instanceof \Dom\Node ? ($child->textContent ?? '') : $child->nodeValue));

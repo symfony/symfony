@@ -22,7 +22,7 @@
         "symfony/messenger": "^8.3"
     },
     "require-dev": {
-        "symfony/event-dispatcher": "^7.4|^8.0"
+        "symfony/event-dispatcher": "^8.2"
     },
     "autoload": {
         "psr-4": { "Symfony\\Component\\Messenger\\Bridge\\MongoDb\\": "" },

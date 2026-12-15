@@ -326,7 +326,7 @@ class Connection
     }
 
     /**
-     * Makes a message that get() returned available again, unless another consumer claimed it since, e.g. after the redeliver timeout.
+     * Makes a message available again if it is still claimed by this connection.
      *
      * @throws TransportException
      */

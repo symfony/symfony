@@ -20,7 +20,7 @@ class ExpressionLanguageProvider implements ExpressionFunctionProviderInterface
     {
         return [
             new ExpressionFunction('is_valid', static fn (...$arguments) => \sprintf(
-                '0 === $context->getValidator()->inContext($context)->validate(%s)->getViolations()->count()',
+                '(0 === $context->getValidator()->inContext($context)->validate(%s)->getViolations()->count())',
                 implode(', ', $arguments)
             ), static fn (array $variables, ...$arguments): bool => 0 === $variables['context']->getValidator()->inContext($variables['context'])->validate(...$arguments)->getViolations()->count()),
         ];

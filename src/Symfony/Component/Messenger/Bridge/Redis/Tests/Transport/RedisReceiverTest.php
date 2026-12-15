@@ -359,9 +359,7 @@ class RedisReceiverTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())->method('release')->with('redisid-123');
 
-        $receiver = new RedisReceiver($connection, new Serializer(
-            new SerializerComponent\Serializer([new ObjectNormalizer()], ['json' => new JsonEncoder()])
-        ));
+        $receiver = new RedisReceiver($connection);
         $this->assertInstanceOf(ReleasableReceiverInterface::class, $receiver);
         $receiver->release(new Envelope(new DummyMessage('foo'), [new RedisReceivedStamp('redisid-123')]));
     }

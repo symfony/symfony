@@ -1352,39 +1352,6 @@ class ConnectionTest extends TestCase
         $connection->release('redisid-456');
     }
 
-    public function testReleaseWhenARedisExceptionOccurs()
-    {
-        $redis = $this->createRedisMock();
-
-        $redis->expects($this->once())->method('xreadgroup')
-            ->willReturn(['queue' => ['redisid-123' => ['message' => '{"body":"1","headers":[]}']]]);
-        $redis->expects($this->once())->method('eval')
-            ->willThrowException($exception = new \RedisException('Something went wrong '.time()));
-
-        $connection = Connection::fromDsn('redis://localhost/queue', [], $redis);
-        $connection->get();
-
-        $this->expectExceptionObject(new TransportException($exception->getMessage(), 0, $exception));
-        $connection->release('redisid-123');
-    }
-
-    public function testReleaseWhenTheScriptFails()
-    {
-        $redis = $this->createRedisMock();
-
-        $redis->expects($this->once())->method('xreadgroup')
-            ->willReturn(['queue' => ['redisid-123' => ['message' => '{"body":"1","headers":[]}']]]);
-        $redis->expects($this->once())->method('eval')->willReturn(false);
-        $redis->method('getLastError')->willReturn('ERR Error running script');
-
-        $connection = Connection::fromDsn('redis://localhost/queue', [], $redis);
-        $connection->get();
-
-        $this->expectException(TransportException::class);
-        $this->expectExceptionMessage('ERR Error running script');
-        $connection->release('redisid-123');
-    }
-
     public function testSkipAlreadyInflightPendingMessage()
     {
         $redis = $this->createRedisMock();

@@ -275,6 +275,28 @@ class RouteCompilerTest extends TestCase
     }
 
     /**
+     * @dataProvider provideControllerAndFirewallAsParameter
+     */
+    public function testRouteWithControllerOrFirewallAsParameter(string $path, string $host, string $message)
+    {
+        $route = new Route($path, ['_controller' => 'App\Controller\PageController::show'], [], [], $host);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        $route->compile();
+    }
+
+    public static function provideControllerAndFirewallAsParameter(): iterable
+    {
+        yield ['/page/{_controller}', '', 'Route pattern "/page/{_controller}" cannot contain "_controller" as a path parameter.'];
+        yield ['/page.{a<.*>}{_controller<passthru>}', '', 'cannot contain "_controller" as a path parameter'];
+        yield ['/page/{_firewall_context}', '', 'Route pattern "/page/{_firewall_context}" cannot contain "_firewall_context" as a path parameter.'];
+        yield ['/page', '{_controller}.example.com', 'Route host "{_controller}.example.com" cannot contain "_controller" as a host parameter.'];
+        yield ['/page', '{_firewall_context}.example.com', 'Route host "{_firewall_context}.example.com" cannot contain "_firewall_context" as a host parameter.'];
+    }
+
+    /**
      * @dataProvider getRedirectionsWithTargetAsParameter
      */
     public function testRouteWithTargetOfItsRedirectionAsParameter(string $path, string $host, array $defaults, string $message)

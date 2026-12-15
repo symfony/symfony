@@ -203,14 +203,14 @@ class MongoDbTransportIntegrationTest extends TestCase
 
     public function testReleaseMakesTheMessagesAvailableAgain()
     {
-        foreach (['first', 'second', 'third'] as $message) {
-            $this->transport->send(new Envelope(new DummyMessage($message)));
-        }
-        $envelopes = iterator_to_array($this->transport->get(3));
+        $clock = new MockClock();
+        $consumer = new MongoDbTransport($this->createConnection($clock), new PhpSerializer());
+        $this->sendMessages($consumer, $clock, 'first', 'second', 'third');
+        $envelopes = iterator_to_array($consumer->get(3));
         $this->assertCount(3, $envelopes);
 
-        $this->transport->release($envelopes[1]);
-        $this->transport->release($envelopes[2]);
+        $consumer->release($envelopes[1]);
+        $consumer->release($envelopes[2]);
 
         $this->assertArrayHasKey('deliveredAt', $this->findDocument($envelopes[0]));
         foreach ([$envelopes[1], $envelopes[2]] as $envelope) {
@@ -218,8 +218,34 @@ class MongoDbTransportIntegrationTest extends TestCase
             $this->assertArrayNotHasKey('deliveredAt', $document);
             $this->assertArrayNotHasKey('deliveredTo', $document);
         }
-        $otherConsumer = new MongoDbTransport(Connection::fromDsn('mongodb://localhost/'.self::DATABASE, [], $this->client), new PhpSerializer());
-        $this->assertSame(['second', 'third'], array_map(static fn (Envelope $envelope) => $envelope->getMessage()->getMessage(), iterator_to_array($otherConsumer->get(3))));
+        $otherConsumer = new MongoDbTransport($this->createConnection($clock), new PhpSerializer());
+        $this->assertSame(['second', 'third'], $this->getMessages($otherConsumer->get(3)));
+    }
+
+    public function testReleaseMakesAMessageReceivedFromAnotherQueueAvailableAgain()
+    {
+        $bar = Connection::fromDsn('mongodb://localhost/'.self::DATABASE, ['queue_name' => 'bar'], $this->client);
+        $bar->deleteAll();
+
+        try {
+            (new MongoDbTransport($bar, new PhpSerializer()))->send(new Envelope(new DummyMessage('from-bar')));
+
+            // the transport under test is bound to the "default" queue
+            $envelopes = iterator_to_array($this->transport->getFromQueues(['bar']));
+            $this->assertCount(1, $envelopes);
+            $this->assertSame(0, iterator_count($this->transport->getFromQueues(['bar'])));
+
+            $this->transport->release($envelopes[0]);
+
+            $document = $this->findDocument($envelopes[0]);
+            $this->assertSame('bar', $document['queueName']);
+            $this->assertArrayNotHasKey('deliveredAt', $document);
+            $this->assertArrayNotHasKey('deliveredTo', $document);
+            $otherConsumer = new MongoDbTransport(Connection::fromDsn('mongodb://localhost/'.self::DATABASE, [], $this->client), new PhpSerializer());
+            $this->assertSame(['from-bar'], $this->getMessages($otherConsumer->getFromQueues(['bar'])));
+        } finally {
+            $bar->deleteAll();
+        }
     }
 
     public function testReleaseLeavesAMessageThatAnotherConsumerReceivedSince()
@@ -279,42 +305,42 @@ class MongoDbTransportIntegrationTest extends TestCase
 
     public function testReleaseDoesNothingForAcknowledgedAndRejectedMessages()
     {
-        foreach (['first', 'second', 'third'] as $message) {
-            $this->transport->send(new Envelope(new DummyMessage($message)));
-        }
-        $envelopes = iterator_to_array($this->transport->get(3));
+        $clock = new MockClock();
+        $consumer = new MongoDbTransport($this->createConnection($clock), new PhpSerializer());
+        $this->sendMessages($consumer, $clock, 'first', 'second', 'third');
+        $envelopes = iterator_to_array($consumer->get(3));
         $this->assertCount(3, $envelopes);
-        $this->transport->ack($envelopes[0]);
-        $this->transport->reject($envelopes[1]);
+        $consumer->ack($envelopes[0]);
+        $consumer->reject($envelopes[1]);
 
         foreach ($envelopes as $envelope) {
-            $this->transport->release($envelope);
+            $consumer->release($envelope);
         }
 
         $this->assertNull($this->findDocument($envelopes[0]));
         $this->assertNull($this->findDocument($envelopes[1]));
-        $this->assertSame(['third'], array_map(static fn (Envelope $envelope) => $envelope->getMessage()->getMessage(), iterator_to_array($this->transport->all())));
+        $this->assertSame(['third'], $this->getMessages($consumer->all()));
     }
 
     public function testAWorkerThatStopsInTheMiddleOfABatchLeavesTheRestAvailable()
     {
-        foreach (['first', 'second', 'third'] as $message) {
-            $this->transport->send(new Envelope(new DummyMessage($message)));
-        }
+        $clock = new MockClock();
+        $consumer = new MongoDbTransport($this->createConnection($clock), new PhpSerializer());
+        $this->sendMessages($consumer, $clock, 'first', 'second', 'third');
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber(new StopWorkerOnMessageLimitListener(1));
 
-        (new Worker(['mongodb' => $this->transport], new MessageBus(), $dispatcher))->run(['sleep' => 0, 'fetch_size' => 3]);
+        (new Worker(['mongodb' => $consumer], new MessageBus(), $dispatcher))->run(['sleep' => 0, 'fetch_size' => 3]);
 
-        $otherConsumer = new MongoDbTransport(Connection::fromDsn('mongodb://localhost/'.self::DATABASE, [], $this->client), new PhpSerializer());
-        $this->assertSame(['second', 'third'], array_map(static fn (Envelope $envelope) => $envelope->getMessage()->getMessage(), iterator_to_array($otherConsumer->get(3))));
+        $otherConsumer = new MongoDbTransport($this->createConnection($clock), new PhpSerializer());
+        $this->assertSame(['second', 'third'], $this->getMessages($otherConsumer->get(3)));
     }
 
     public function testAWorkerThatFailsInTheMiddleOfABatchKeepsTheMessageItFailedOnHidden()
     {
-        foreach (['first', 'second', 'third'] as $message) {
-            $this->transport->send(new Envelope(new DummyMessage($message)));
-        }
+        $clock = new MockClock();
+        $consumer = new MongoDbTransport($this->createConnection($clock), new PhpSerializer());
+        $this->sendMessages($consumer, $clock, 'first', 'second', 'third');
         $dispatcher = new EventDispatcher();
         $dispatcher->addListener(WorkerMessageHandledEvent::class, static function (WorkerMessageHandledEvent $event) {
             if ('second' === $event->getEnvelope()->getMessage()->getMessage()) {
@@ -323,19 +349,19 @@ class MongoDbTransportIntegrationTest extends TestCase
         });
 
         try {
-            (new Worker(['mongodb' => $this->transport], new MessageBus(), $dispatcher))->run(['sleep' => 0, 'fetch_size' => 3]);
+            (new Worker(['mongodb' => $consumer], new MessageBus(), $dispatcher))->run(['sleep' => 0, 'fetch_size' => 3]);
             $this->fail('The worker should fail.');
         } catch (\LogicException) {
         }
 
-        $documents = $this->client->getCollection(self::DATABASE, 'messenger_messages')->find([], ['sort' => ['_id' => 1]])->toArray();
+        $documents = $this->client->getCollection(self::DATABASE, 'messenger_messages')->find(['queueName' => 'default'], ['sort' => ['availableAt' => 1]])->toArray();
         $this->assertCount(2, $documents);
         $this->assertStringContainsString('second', $documents[0]['body']);
         $this->assertArrayHasKey('deliveredAt', $documents[0]);
         $this->assertStringContainsString('third', $documents[1]['body']);
         $this->assertArrayNotHasKey('deliveredAt', $documents[1]);
-        $otherConsumer = new MongoDbTransport(Connection::fromDsn('mongodb://localhost/'.self::DATABASE, [], $this->client), new PhpSerializer());
-        $this->assertSame(['third'], array_map(static fn (Envelope $envelope) => $envelope->getMessage()->getMessage(), iterator_to_array($otherConsumer->get(3))));
+        $otherConsumer = new MongoDbTransport($this->createConnection($clock), new PhpSerializer());
+        $this->assertSame(['third'], $this->getMessages($otherConsumer->get(3)));
     }
 
     public function testAllAndFind()
@@ -521,6 +547,27 @@ class MongoDbTransportIntegrationTest extends TestCase
         }
 
         $this->assertContainsEquals(['availableAt' => 1, 'queueName' => 1, 'deliveredAt' => 1], $indexKeys);
+    }
+
+    /**
+     * Sends the messages with distinct availableAt values, as MongoDB does not guarantee an order between equal sort keys.
+     */
+    private function sendMessages(MongoDbTransport $transport, MockClock $clock, string ...$messages): void
+    {
+        foreach ($messages as $message) {
+            $transport->send(new Envelope(new DummyMessage($message)));
+            $clock->sleep(1);
+        }
+    }
+
+    /**
+     * @param iterable<Envelope> $envelopes
+     *
+     * @return list<string>
+     */
+    private function getMessages(iterable $envelopes): array
+    {
+        return array_map(static fn (Envelope $envelope) => $envelope->getMessage()->getMessage(), iterator_to_array($envelopes, false));
     }
 
     private function findDocument(Envelope $envelope): ?BSONDocument

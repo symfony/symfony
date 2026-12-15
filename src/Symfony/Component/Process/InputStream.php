@@ -79,7 +79,15 @@ class InputStream implements \IteratorAggregate
             $current = array_shift($this->input);
 
             if ($current instanceof \Iterator) {
-                yield from $current;
+                // Check for emptiness in a wrapping generator, because foreach would rewind generators and yield from doesn't
+                $current = (static fn () => yield from $current)();
+
+                if ($current->valid()) {
+                    yield from $current;
+                } elseif ($this->open && !$this->input) {
+                    // Give control back to the caller so that onEmpty isn't called again in a busy loop
+                    yield '';
+                }
             } else {
                 yield $current;
             }

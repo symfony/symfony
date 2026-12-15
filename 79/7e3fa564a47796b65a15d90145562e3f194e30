@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-15T07:37:03Z
+
+Thanks for the fix! I pushed one more change: `reply_to` now gets every Reply-To address, as a list. Before, the addresses after the first one were only sent through the header that this PR removes. Resend accepts a list there, like for `to`, `cc` and `bcc`.

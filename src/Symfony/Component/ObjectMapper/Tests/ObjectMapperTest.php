@@ -187,6 +187,17 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransfor
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ChildWithoutClassTransformerTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ParentSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMappingWithClassTransformer\ParentTarget;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\ChildDeliverySource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\DeliverySource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\DeliveryWithCitySource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\DeliveryWrapperSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\GetHookDeliverySource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\RedeclaredSetHookDelivery;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\RejectedCityDeliverySource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\RenamedCityDeliverySource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\RequiredCityDeliverySource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\ScheduleSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeConstructor\SetHookDeliverySource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeMultiTarget\AddressSource as NestedMergeMultiTargetAddressSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeMultiTarget\Order as NestedMergeMultiTargetOrder;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\NestedMergeMultiTarget\OrderSource as NestedMergeMultiTargetOrderSource;
@@ -2154,6 +2165,84 @@ final class ObjectMapperTest extends TestCase
         $order = (new ObjectMapper())->map($source, $target);
 
         $this->assertSame('Paris', $order->city);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNestedMergeKeepsTheConstructorPropertiesTheSourceDoesNotGive(?PropertyAccessorInterface $accessor)
+    {
+        $mapper = new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor);
+        $delivery = $mapper->map(new DeliverySource());
+
+        $this->assertSame('42', $delivery->number);
+        $this->assertSame('Paris', $delivery->city);
+        $this->assertSame('75001', $delivery->zip);
+        $this->assertSame('FR', $delivery->country);
+        $this->assertSame('Lyon', $mapper->map(new DeliveryWithCitySource())->city);
+        $this->assertSame('Lyon', $mapper->map(new RenamedCityDeliverySource())->city);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNestedMergeIntoALazyTargetKeepsTheConstructorPropertiesTheSourceDoesNotGive(?PropertyAccessorInterface $accessor)
+    {
+        $wrapper = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new DeliveryWrapperSource());
+
+        $this->assertSame('Paris', $wrapper->delivery->city);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNestedMergeGivesItsValueToARequiredConstructorParameter(?PropertyAccessorInterface $accessor)
+    {
+        $delivery = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new RequiredCityDeliverySource());
+
+        $this->assertSame('42', $delivery->number);
+        $this->assertSame('Paris', $delivery->city);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNestedMergeGivesItsValueToAConstructorPropertyThatTheSourceRejects(?PropertyAccessorInterface $accessor)
+    {
+        $delivery = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new RejectedCityDeliverySource());
+
+        $this->assertSame('Paris', $delivery->city);
+    }
+
+    public function testNestedMergeKeepsAPrivateConstructorPropertyOfAParentClass()
+    {
+        $delivery = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor()))->map(new ChildDeliverySource());
+
+        $this->assertSame('Paris', $delivery->getCity());
+        $this->assertSame('75001', $delivery->zip);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNestedMergeKeepsAPromotedPropertyWithAGetHook(?PropertyAccessorInterface $accessor)
+    {
+        $delivery = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new GetHookDeliverySource());
+
+        $this->assertSame('City of Paris', $delivery->city);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNestedMergeLeavesTheConstructorParametersThatAreNotPromotedToTheConstructor(?PropertyAccessorInterface $accessor)
+    {
+        $schedule = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new ScheduleSource());
+
+        $this->assertSame('2026-01-01', $schedule->startsAt->format('Y-m-d'));
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNestedMergeLeavesAPromotedPropertyWithASetHookToTheConstructor(?PropertyAccessorInterface $accessor)
+    {
+        $mapper = new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor);
+        $delivery = $mapper->map(new SetHookDeliverySource());
+
+        $this->assertSame('', $delivery->city);
+        $this->assertSame('75001', $delivery->zip);
+
+        $delivery = $mapper->map(new DeliverySource(), RedeclaredSetHookDelivery::class);
+
+        $this->assertSame('', $delivery->city);
+        $this->assertSame('75001', $delivery->zip);
     }
 
     #[DataProvider('provideAccessor')]

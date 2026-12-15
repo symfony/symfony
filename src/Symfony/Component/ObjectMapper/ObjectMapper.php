@@ -119,6 +119,8 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
         $objectMap[$source] = $mappedTarget;
         $ctorArguments = [];
+        $sourceArguments = [];
+        $mergedIntoTarget = false;
         $targetConstructor = $targetRefl->getConstructor();
         if (!$mappingToObject || $constructTarget) {
             foreach ($targetConstructor?->getParameters() ?? [] as $parameter) {
@@ -134,6 +136,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
                 if ($this->isReadable($source, $parameterName)) {
                     $ctorArguments[$parameterName] = $this->getRawValue($source, $parameterName);
+                    $sourceArguments[$parameterName] = true;
                 } elseif ($parameter->isDefaultValueAvailable()) {
                     $ctorArguments[$parameterName] = $parameter->getDefaultValue();
                 } else {
@@ -261,6 +264,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 && ($innerMetadata = $this->metadataFactory->create($rawValue))
                 && array_any($innerMetadata, static fn (Mapping $m): bool => \is_string($m->target) && is_a($targetName, $m->target, true))
             ) {
+                $mergedIntoTarget = true;
                 ($this->objectMapper ?? $this)->map($rawValue, $mappedTarget);
             }
         }
@@ -286,6 +290,33 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             foreach ($targetConstructor->getParameters() as $parameter) {
                 if ($parameter->isOptional() && isset($mappedProperties[$parameter->name]) && !isset($explicitTargets[$parameter->name])) {
                     unset($ctorArguments[$parameter->name]);
+                }
+            }
+        }
+
+        if ($mergedIntoTarget && (!$mappingToObject || $constructTarget) && !$map?->transform && $targetConstructor) {
+            foreach ($targetConstructor->getParameters() as $parameter) {
+                $parameterName = $parameter->name;
+                $givenBySource = \array_key_exists($parameterName, $ctorArguments) && (isset($sourceArguments[$parameterName]) || isset($explicitTargets[$parameterName]));
+                if (!$parameter->isPromoted() || $givenBySource) {
+                    continue;
+                }
+
+                $property = $targetConstructor->getDeclaringClass()->getProperty($parameterName);
+                if (!$property->isPrivate()) {
+                    // a child class can redeclare the property with a set hook
+                    $property = $targetRefl->getProperty($parameterName);
+                }
+
+                if ($property->hasHook(\PropertyHookType::Set) || !$property->isInitialized($mappedTarget)) {
+                    continue;
+                }
+
+                $value = $property->getRawValue($mappedTarget);
+
+                // an untyped property is null until a value is written to it
+                if (null !== $value || $property->hasType()) {
+                    $ctorArguments[$parameterName] = $value;
                 }
             }
         }

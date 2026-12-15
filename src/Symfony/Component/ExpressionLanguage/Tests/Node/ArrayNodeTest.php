@@ -29,6 +29,16 @@ class ArrayNodeTest extends AbstractNodeTestCase
         $this->assertNotEquals($this->createArrayNode(), $unserializedNode);
     }
 
+    public function testEvaluateWithDynamicAndRepeatedKeys()
+    {
+        $node = static::createArrayNode();
+        $node->addElement(new ConstantNode('first'), new NameNode('key'));
+        $node->addElement(new NameNode('value'));
+        $node->addElement(new ConstantNode('last'), new ConstantNode('status'));
+
+        $this->assertSame(['status' => 'last', 0 => 'paid'], $node->evaluate([], ['key' => 'status', 'value' => 'paid']));
+    }
+
     public static function getEvaluateData(): array
     {
         return [

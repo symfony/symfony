@@ -47,8 +47,8 @@ class ArrayNode extends Node
     public function evaluate(array $functions, array $values): array
     {
         $result = [];
-        foreach ($this->getKeyValuePairs() as $pair) {
-            $result[$pair['key']->evaluate($functions, $values)] = $pair['value']->evaluate($functions, $values);
+        for ($i = 0, $count = \count($this->nodes); $i < $count; $i += 2) {
+            $result[$this->nodes[$i]->evaluate($functions, $values)] = $this->nodes[$i + 1]->evaluate($functions, $values);
         }
 
         return $result;

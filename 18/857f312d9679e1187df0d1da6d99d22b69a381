@@ -1,0 +1,9 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-10-18T07:33:47Z
+
+Thanks @WedgeSama!
+
+I pushed a few changes. The line of each block now comes from the debug info of the compiled template. Lexing the themes on each request added 12ms to a 12-field form with `form_div_layout.html.twig`, and 26ms with `bootstrap_5_layout.html.twig`. It's now about 1ms. I also replaced the copy icons with the Tabler ones. The previous icons come from Lucide, and our icon license doesn't cover Lucide.
+
+One question before merging. The tracer resolves the themes by itself, so the panel can disagree with the engine. With `{{ form_label(form.email) }}{% form_theme form 'custom.html.twig' %}{{ form_widget(form.email) }}`, the default theme renders the widget, but the panel says `custom.html.twig`. Without `BlockChain`, the `$resource` passed to `renderBlock()` is `[$template, 'block_form_widget']`, the block actually used. With `BlockChain`, the resource is opaque, so we'd need an accessor in Twig. WDYT?

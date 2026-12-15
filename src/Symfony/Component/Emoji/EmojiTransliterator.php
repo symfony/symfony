@@ -122,7 +122,11 @@ final class EmojiTransliterator extends \Transliterator
         $this->quickCheck ??= str_starts_with(array_key_first($this->map), ':') ? ':' : self::QUICK_CHECK;
 
         if (0 === $start && -1 === $end && preg_match('//u', $string)) {
-            return \strlen($string) === strcspn($string, $this->quickCheck) ? $string : $this->replace($string);
+            if (':' === $this->quickCheck) {
+                return str_contains($string, ':') ? $this->replace($string) : $string;
+            }
+
+            return \strlen($string) === strcspn($string, self::QUICK_CHECK) ? $string : $this->replace($string);
         }
 
         // Here we rely on intl to validate the $string, $start and $end arguments

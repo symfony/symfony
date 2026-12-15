@@ -14,6 +14,7 @@ namespace Symfony\Component\Form\Extension\Core\Type;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Exception\LogicException;
 use Symfony\Component\Form\Extension\Core\DataTransformer\MoneyToLocalizedStringTransformer;
+use Symfony\Component\Form\Extension\Core\DataTransformer\NumericStringToLocalizedStringTransformer;
 use Symfony\Component\Form\Extension\Core\DataTransformer\StringToFloatTransformer;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormInterface;
@@ -29,19 +30,31 @@ class MoneyType extends AbstractType
     {
         // Values used in HTML5 number inputs should be formatted as in "1234.5", ie. 'en' format without grouping,
         // according to https://www.w3.org/TR/html51/sec-forms.html#date-time-and-number-formats
-        $builder
-            ->addViewTransformer(new MoneyToLocalizedStringTransformer(
+        $transformer = new MoneyToLocalizedStringTransformer(
+            $options['scale'],
+            $options['grouping'],
+            $options['rounding_mode'],
+            $options['divisor'],
+            $options['html5'] ? 'en' : null,
+            $options['input'],
+        );
+
+        if ('string' !== $options['input']) {
+            $builder->addViewTransformer($transformer);
+        } elseif (1 === $options['divisor']) {
+            // keeps the digits that a float cannot hold
+            $builder->addViewTransformer(new NumericStringToLocalizedStringTransformer(
+                $transformer,
                 $options['scale'],
                 $options['grouping'],
                 $options['rounding_mode'],
-                $options['divisor'],
-                $options['html5'] ? 'en' : null,
-                $options['input'],
-            ))
-        ;
-
-        if ('string' === $options['input']) {
-            $builder->addModelTransformer(new StringToFloatTransformer($options['scale']));
+                $options['html5'] ? 'en' : null
+            ));
+        } else {
+            $builder
+                ->addViewTransformer($transformer)
+                ->addModelTransformer(new StringToFloatTransformer($options['scale']))
+            ;
         }
     }
 

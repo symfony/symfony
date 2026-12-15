@@ -81,12 +81,14 @@ final class Path
 
         $path = self::normalize($path);
 
-        [$root, $pathWithoutRoot] = self::split($path);
+        if (str_starts_with($path, '/') && !str_contains($path, '/.') && !str_contains($path, '//') && !str_ends_with($path, '/')) {
+            $canonicalPath = $path;
+        } else {
+            [$root, $pathWithoutRoot] = self::split($path);
+            $canonicalPath = $root.implode('/', self::findCanonicalParts($root, $pathWithoutRoot));
+        }
 
-        $canonicalParts = self::findCanonicalParts($root, $pathWithoutRoot);
-
-        // Add the root directory again
-        self::$buffer[$path] = $canonicalPath = $root.implode('/', $canonicalParts);
+        self::$buffer[$path] = $canonicalPath;
         ++self::$bufferSize;
 
         // Clean up regularly to prevent memory leaks

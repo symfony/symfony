@@ -68,6 +68,11 @@ class PathTest extends TestCase
         yield ['../..', '../..'];
 
         // absolute paths (forward slash, UNIX)
+        yield ['/assets/v1.2/icons/logo.svg', '/assets/v1.2/icons/logo.svg'];
+        yield ['/assets/v1.2//icons/logo.svg', '/assets/v1.2/icons/logo.svg'];
+        yield ['/assets/v1.2/icons/', '/assets/v1.2/icons'];
+        yield ['/assets/v1.2/icons/..', '/assets/v1.2'];
+        yield ['/assets/.icons/./logo.svg', '/assets/.icons/logo.svg'];
         yield ['/css/style.css', '/css/style.css'];
         yield ['/css/./style.css', '/css/style.css'];
         yield ['/css/../style.css', '/style.css'];

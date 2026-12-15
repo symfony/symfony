@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-15T07:36:59Z
+
+Thanks @HypeMC. I pushed two fixes on top of yours. An untyped promoted parameter like `public $country = 'FR'` got `null` instead of its default as soon as something was merged into the target. And a set hook that a child class adds to a promoted property of its parent ran twice. I also added test cases for a source that gives the value through a renamed property.

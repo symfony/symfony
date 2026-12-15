@@ -1,0 +1,87 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T10:05:57Z
+
+Thanks @kevinonthebit. I pushed some fixes, please reset your branch before pushing again. Attachment uploads now work without the fileinfo extension, and they keep the file name of the `File`. An issue type can be set by name only. I moved `symfony/mime` to `require-dev`, like in Bluesky and Mastodon. The bridge only needs it for `File` attachments, and apps can't create a `File` without the package anyway.
+
+I also removed the `..` check on attachment paths. The app builds the `File`, so the path isn't user input, and an absolute path like `/etc/passwd` passes the check anyway. The check also rejects valid paths like `report..pdf`, and only after the issue is created.
+
+Three questions before approving:
+
+An attachment failure now throws after the issue exists. With Messenger, each retry creates the issue again, so one message can open 4 issues. Logging the failure, like in your previous version, avoids that. WDYT? `transition` and `watchers` errors could then be logged the same way.
+
+Which token did you test with? Atlassian documents personal API tokens with basic auth (email + token). Bearer on `api.atlassian.com` works with service account tokens. Should the README point to service accounts, or should the DSN accept `EMAIL:TOKEN` too?
+
+`api_version` is required, but the description is always built as ADF, and only v3 accepts ADF. What about dropping the option and always using 3?
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-14T11:33:45Z
+
+Hello @nicolas-grekas. Thank you again for the fixes (and your time).
+
+> An issue type can be set by name only.
+
+This is odd because I tried again and it works with only the issue type `id` too.
+
+> The app builds the `File`, so the path isn't user input, and an absolute path like `/etc/passwd` passes the check anyway. The check also rejects valid paths like `report..pdf`, and only after the issue is created.
+
+You're right, I was not sure about what to do with the Psalm error.
+
+However, I think the path could be a user input since it comes down to what the developer will decide to do with the bridge (regardless of the reason).
+
+> An attachment failure now throws after the issue exists. With Messenger, each retry creates the issue again, so one message can open 4 issues. Logging the failure, like in your previous version, avoids that. WDYT? `transition` and `watchers` errors could then be logged the same way.
+
+So an exception triggers a retry from `Messenger`, it's good to know.
+
+I'm good with the logging solution since, unlike other bridges, here we handle the file upload after the creation request.
+
+> Which token did you test with? Atlassian documents personal API tokens with basic auth (email + token). Bearer on `api.atlassian.com` works with service account tokens. Should the README point to service accounts, or should the DSN accept `EMAIL:TOKEN` too?
+
+From the documentation provided by `Account Settings > Security > API tokens`, I believe it's a service account token.
+
+On one hand, developers should be free to choose the authentication method that suits them, on the other, basic authentication is not the most secure one and does not ensure least privileges principle.
+
+Does Symfony has a strong opinion about this? I don't mind making the DSN flexible.
+
+> `api_version` is required, but the description is always built as ADF, and only v3 accepts ADF. What about dropping the option and always using 3?
+
+Could we make the `description` type as `string|array` instead? If the API version is lower than `3`, then `description` should be a `string`, else an `array`.
+
+There is two reasons for this:
+- supporting older self-hosted versions,
+- preventing an update when the version `3` is dropped.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-14T13:55:40Z
+
+Thanks! Logging works for me. The factory then needs the logger again, see how Bluesky gets it in `NotifierBundle`.
+
+About the issue type, I meant the name alone, without the id. Your version checked `key` instead of `name`, so `issue_type_name=Task` alone threw. The id alone works in both versions.
+
+About auth, what about accepting both, like the Ntfy bridge does? Tokens created in Account Settings > Security are personal tokens, and Atlassian documents them with basic auth only. Bearer is documented for service account tokens. `jira://EMAIL:TOKEN@default?cloud_id=CLOUD_ID` would use basic auth, and `jira://:TOKEN@default?cloud_id=CLOUD_ID` would use Bearer. The cloud id then needs to move to an option.
+
+For `api_version`, I'd still drop it and always use 3. The bridge only works with Jira Cloud. All its URLs start with `/ex/jira/{cloudId}`, and Data Center doesn't have this prefix. Data Center also has no `accountId` for users. And Atlassian stopped selling Data Center to new customers in March 2026. A v4 would likely change the payload too, so the option wouldn't save us an update.
+
+---------------------------------------------------------------------------
+
+by kevinonthebit at 2026-12-14T17:08:33Z
+
+Thank you, I was taking a break.
+
+> Tokens created in Account Settings > Security are personal tokens, and Atlassian documents them with basic auth only.
+
+Just in case, I currently use a personal token through Bearer authentication and it works.
+
+> `transition` and `watchers` errors could then be logged the same way.
+
+I will handle them tomorrow at the latest.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-15T09:36:12Z
+
+Thanks @kevinonthebit! I pushed a fix, please reset your branch again before pushing. The transition and watchers errors crashed when the transport had no logger, and when Jira sent no `errorCollection`. Both cases are now handled.
+
+Good to know Bearer also works with personal tokens. `jira://:TOKEN@default?cloud_id=CLOUD_ID` still sends the token that way.

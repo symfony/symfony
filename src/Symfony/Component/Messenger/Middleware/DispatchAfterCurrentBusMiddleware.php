@@ -41,10 +41,8 @@ use Symfony\Component\Messenger\Transport\Sender\SendersLocatorInterface;
  */
 class DispatchAfterCurrentBusMiddleware implements MiddlewareInterface
 {
-    /**
-     * @var QueuedEnvelope[] A queue of messages and next middleware
-     */
-    private array $queue = [];
+    private ?QueuedEnvelope $head = null;
+    private ?QueuedEnvelope $tail = null;
 
     /**
      * @var bool this property is used to signal if we are inside a the first/root call to
@@ -70,7 +68,13 @@ class DispatchAfterCurrentBusMiddleware implements MiddlewareInterface
         if (null !== $envelope->last(DispatchAfterCurrentBusStamp::class)) {
             if ($this->isRootDispatchCallRunning) {
                 if (null === $this->inboxTransportName) {
-                    $this->queue[] = new QueuedEnvelope($envelope, $stack);
+                    $queued = new QueuedEnvelope($envelope, $stack);
+                    if (null === $this->tail) {
+                        $this->head = $queued;
+                    } else {
+                        $this->tail->next = $queued;
+                    }
+                    $this->tail = $queued;
 
                     return $envelope;
                 }
@@ -88,12 +92,12 @@ class DispatchAfterCurrentBusMiddleware implements MiddlewareInterface
              * A call to MessageBusInterface::dispatch() was made from inside the main bus handling,
              * but the message does not have the stamp. So, process it like normal.
              */
-            $queueLengthBefore = \count($this->queue);
+            $tail = $this->tail;
             try {
                 return $stack->next()->handle($envelope, $stack);
             } catch (\Throwable $e) {
                 // drop the messages queued by the failed dispatch, they were likely dependent on it
-                $this->queue = \array_slice($this->queue, 0, $queueLengthBefore);
+                $this->truncate($tail);
 
                 throw $e;
             }
@@ -112,8 +116,8 @@ class DispatchAfterCurrentBusMiddleware implements MiddlewareInterface
              * This is intentional since the queued commands were likely dependent
              * on the preceding command.
              */
-            $hasDroppedMessages = (bool) $this->queue;
-            $this->queue = [];
+            $hasDroppedMessages = null !== $this->head;
+            $this->truncate(null);
             $this->isRootDispatchCallRunning = false;
             $this->inboxTransportName = null;
 
@@ -129,9 +133,12 @@ class DispatchAfterCurrentBusMiddleware implements MiddlewareInterface
 
         // "Root dispatch" call is finished, dispatch stored messages.
         $exceptions = [];
-        while (null !== $queueItem = array_shift($this->queue)) {
-            // Save how many messages are left in queue before handling the message
-            $queueLengthBefore = \count($this->queue);
+        while (null !== $queueItem = $this->head) {
+            if (null === $this->head = $queueItem->next) {
+                $this->tail = null;
+            }
+            $queueItem->next = null;
+            $tail = $this->tail;
             try {
                 // Execute the stored messages
                 $queueItem->getStack()->next()->handle($queueItem->getEnvelope(), $queueItem->getStack());
@@ -139,7 +146,7 @@ class DispatchAfterCurrentBusMiddleware implements MiddlewareInterface
                 // Gather all exceptions
                 $exceptions[] = $exception;
                 // Restore queue to previous state
-                $this->queue = \array_slice($this->queue, 0, $queueLengthBefore);
+                $this->truncate($tail);
             }
         }
 
@@ -149,6 +156,25 @@ class DispatchAfterCurrentBusMiddleware implements MiddlewareInterface
         }
 
         return $returnedEnvelope;
+    }
+
+    private function truncate(?QueuedEnvelope $tail): void
+    {
+        if (null === $tail) {
+            $discarded = $this->head;
+            $this->head = null;
+        } else {
+            $discarded = $tail->next;
+            $tail->next = null;
+        }
+        $this->tail = $tail;
+
+        // Unlink a long chain iteratively to avoid recursive destruction on failure.
+        while (null !== $discarded) {
+            $next = $discarded->next;
+            $discarded->next = null;
+            $discarded = $next;
+        }
     }
 
     private function isSentToOutboxesOnly(Envelope $envelope): bool
@@ -172,6 +198,7 @@ class DispatchAfterCurrentBusMiddleware implements MiddlewareInterface
  */
 final class QueuedEnvelope
 {
+    public ?self $next = null;
     private Envelope $envelope;
 
     public function __construct(

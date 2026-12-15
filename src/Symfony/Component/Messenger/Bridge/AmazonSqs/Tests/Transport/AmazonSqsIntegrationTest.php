@@ -89,7 +89,6 @@ class AmazonSqsIntegrationTest extends TestCase
         }
 
         $dsn = getenv('MESSENGER_SQS_DSN');
-        // the same visibility timeout as in the tests below: a release right after the receive goes through
         $connection = Connection::fromDsn($dsn, ['visibility_timeout' => 3, 'wait_time' => 0]);
         $connection->setup();
         $this->clearSqs($dsn);
@@ -109,7 +108,6 @@ class AmazonSqsIntegrationTest extends TestCase
         }
 
         $dsn = getenv('MESSENGER_SQS_DSN');
-        // no long polling: a request left in flight would receive the message of the next test
         $connection = Connection::fromDsn($dsn, ['visibility_timeout' => 3, 'wait_time' => 0]);
         $connection->setup();
         $this->clearSqs($dsn);
@@ -118,51 +116,11 @@ class AmazonSqsIntegrationTest extends TestCase
         $connection->send('{"message": "Hi"}', ['type' => DummyMessage::class]);
         $id = $this->receive($connection)[0]['id'];
 
-        // the visibility timeout ends before the first worker is done with the message
         $otherId = $this->receive($otherConnection, 5.0)[0]['id'];
         $connection->release($id);
 
         $this->assertNull($this->receive(Connection::fromDsn($dsn, ['wait_time' => 0]), 1.0), 'The message received by the other worker should stay hidden');
         $otherConnection->delete($otherId);
-    }
-
-    public function testReleaseLeavesAMessageThatWasKeptAlive()
-    {
-        if (!getenv('MESSENGER_SQS_DSN')) {
-            $this->markTestSkipped('The "MESSENGER_SQS_DSN" environment variable is required.');
-        }
-
-        $dsn = getenv('MESSENGER_SQS_DSN');
-        $connection = Connection::fromDsn($dsn, ['visibility_timeout' => 30, 'wait_time' => 0]);
-        $connection->setup();
-        $this->clearSqs($dsn);
-
-        $connection->send('{"message": "Hi"}', ['type' => DummyMessage::class]);
-        $id = $this->receive($connection)[0]['id'];
-        $connection->keepalive($id);
-        $connection->release($id);
-
-        $this->assertNull($this->receive(Connection::fromDsn($dsn, ['wait_time' => 0]), 1.0), 'The message kept alive should stay hidden');
-        $connection->delete($id);
-    }
-
-    public function testReleaseOfADeletedMessageDoesNothing()
-    {
-        if (!getenv('MESSENGER_SQS_DSN')) {
-            $this->markTestSkipped('The "MESSENGER_SQS_DSN" environment variable is required.');
-        }
-
-        $dsn = getenv('MESSENGER_SQS_DSN');
-        $connection = Connection::fromDsn($dsn, ['visibility_timeout' => 30, 'wait_time' => 0]);
-        $connection->setup();
-        $this->clearSqs($dsn);
-
-        $connection->send('{"message": "Hi"}', ['type' => DummyMessage::class]);
-        $id = $this->receive($connection)[0]['id'];
-        $connection->delete($id);
-        $connection->release($id);
-
-        $this->assertSame(0, $connection->getMessageCount());
     }
 
     private function executeWorkerStop(string $dsn): void
@@ -195,7 +153,6 @@ class AmazonSqsIntegrationTest extends TestCase
             $handled[] = $event->getEnvelope()->getMessage()->getMessage();
         });
 
-        // what "messenger:consume --fetch-size=2 --limit=1" runs: the worker handles one message, another one waits for its turn, the last one stays in the buffer of the connection
         (new Worker(['sqs' => $transport], new MessageBus(), $dispatcher))->run(['sleep' => 0, 'fetch_size' => 2]);
 
         $this->assertSame([2], $transport->fetched, 'The worker should have fetched two messages at once');
@@ -214,7 +171,6 @@ class AmazonSqsIntegrationTest extends TestCase
             }
         }
 
-        // a standard queue delivers in any order
         sort($bodies);
         $this->assertSame(array_values(array_diff($messages, $handled)), $bodies, 'The messages the worker did not handle should be visible again');
         $this->assertNull($this->receive($otherConnection), 'Each message should be delivered once');

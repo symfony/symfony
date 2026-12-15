@@ -241,10 +241,7 @@ class AmazonSqsTransportTest extends TestCase
 
     public function testRelease()
     {
-        $transport = $this->getTransport(
-            null,
-            $connection = $this->createMock(Connection::class),
-        );
+        $transport = $this->getTransport(null, $connection = $this->createMock(Connection::class));
 
         $this->assertInstanceOf(ReleasableReceiverInterface::class, $transport);
 
@@ -254,10 +251,7 @@ class AmazonSqsTransportTest extends TestCase
 
     public function testReleaseWhenASqsExceptionOccurs()
     {
-        $transport = $this->getTransport(
-            null,
-            $connection = $this->createMock(Connection::class),
-        );
+        $transport = $this->getTransport(null, $connection = $this->createMock(Connection::class));
 
         $exception = $this->createHttpException();
         $connection->expects($this->once())->method('release')->with('123')->willThrowException($exception);

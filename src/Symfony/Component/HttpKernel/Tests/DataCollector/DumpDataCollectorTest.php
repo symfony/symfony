@@ -208,6 +208,27 @@ class DumpDataCollectorTest extends TestCase
         $this->assertStringContainsString('<style nonce="shared-nonce">', $dumps[0]['data']);
     }
 
+    public function testResetClearsNonces()
+    {
+        $data = new Data([[123]]);
+
+        $collector = new DumpDataCollector();
+        $collector->setNonce('script-abc', 'style-xyz');
+        $collector->dump($data);
+
+        $collector->reset();
+
+        $collector->dump($data);
+        $dumps = $collector->getDumps('html');
+
+        $this->assertCount(1, $dumps);
+        $this->assertStringNotContainsString('script-abc', $dumps[0]['data']);
+        $this->assertStringNotContainsString('style-xyz', $dumps[0]['data']);
+        $this->assertStringNotContainsString('nonce=', $dumps[0]['data']);
+
+        $collector->reset();
+    }
+
     public function testDumpAndDieWritesDumpsBeforeTheScriptShutsDown()
     {
         $autoload = file_exists(__DIR__.'/../../vendor/autoload.php')

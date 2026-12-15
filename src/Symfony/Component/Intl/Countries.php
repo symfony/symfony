@@ -22,6 +22,7 @@ use Symfony\Component\Intl\Exception\MissingResourceException;
 final class Countries extends ResourceBundle
 {
     private static bool $withUserAssigned;
+    private static array $userAssignedRegions;
 
     /**
      * Returns all available countries.
@@ -85,9 +86,9 @@ final class Countries extends ResourceBundle
     public static function getAlpha3Code(string $alpha2Code): string
     {
         if (self::withUserAssigned()) {
-            try {
-                return self::readEntry(['UserAssignedAlpha2ToAlpha3', $alpha2Code], 'meta');
-            } catch (MissingResourceException) {
+            $codes = self::readEntry(['UserAssignedAlpha2ToAlpha3'], 'meta', false);
+            if (isset($codes[$alpha2Code])) {
+                return $codes[$alpha2Code];
             }
         }
 
@@ -97,9 +98,9 @@ final class Countries extends ResourceBundle
     public static function getAlpha2Code(string $alpha3Code): string
     {
         if (self::withUserAssigned()) {
-            try {
-                return self::readEntry(['UserAssignedAlpha3ToAlpha2', $alpha3Code], 'meta');
-            } catch (MissingResourceException) {
+            $codes = self::readEntry(['UserAssignedAlpha3ToAlpha2'], 'meta', false);
+            if (isset($codes[$alpha3Code])) {
+                return $codes[$alpha3Code];
             }
         }
 
@@ -109,9 +110,9 @@ final class Countries extends ResourceBundle
     public static function getNumericCode(string $alpha2Code): string
     {
         if (self::withUserAssigned()) {
-            try {
-                return self::readEntry(['UserAssignedAlpha2ToNumeric', $alpha2Code], 'meta');
-            } catch (MissingResourceException) {
+            $codes = self::readEntry(['UserAssignedAlpha2ToNumeric'], 'meta', false);
+            if (isset($codes[$alpha2Code])) {
+                return $codes[$alpha2Code];
             }
         }
 
@@ -121,9 +122,9 @@ final class Countries extends ResourceBundle
     public static function getAlpha2FromNumeric(string $numericCode): string
     {
         if (self::withUserAssigned()) {
-            try {
-                return self::readEntry(['UserAssignedNumericToAlpha2', '_'.$numericCode], 'meta');
-            } catch (MissingResourceException) {
+            $codes = self::readEntry(['UserAssignedNumericToAlpha2'], 'meta', false);
+            if (isset($codes['_'.$numericCode])) {
+                return $codes['_'.$numericCode];
             }
         }
 
@@ -172,9 +173,12 @@ final class Countries extends ResourceBundle
     public static function getName(string $country, ?string $displayLocale = null): string
     {
         if (self::withUserAssigned()) {
-            try {
-                return self::readEntry(['UserAssignedNames', $country], $displayLocale);
-            } catch (MissingResourceException) {
+            self::$userAssignedRegions ??= self::readEntry(['UserAssignedRegions'], 'meta', false);
+            if (\in_array($country, self::$userAssignedRegions, true)) {
+                try {
+                    return self::readEntry(['UserAssignedNames', $country], $displayLocale);
+                } catch (MissingResourceException) {
+                }
             }
         }
 

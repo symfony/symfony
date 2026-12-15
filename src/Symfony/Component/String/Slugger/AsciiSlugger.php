@@ -105,26 +105,29 @@ class AsciiSlugger implements SluggerInterface, LocaleAwareInterface
     {
         $locale ??= $this->defaultLocale;
 
-        $transliterator = [];
-        if ($locale && ('de' === $locale || str_starts_with($locale, 'de_') || str_starts_with($locale, 'de-'))) {
-            // Use the shortcut for German in UnicodeString::ascii() if possible (faster and no requirement on intl)
-            $transliterator = ['de-ASCII'];
-        } elseif (\function_exists('transliterator_transliterate') && $locale) {
-            $transliterator = (array) $this->createTransliterator($locale);
-        }
+        $unicodeString = new UnicodeString($string);
+        if (preg_match('/[\x80-\xFF]/', $string)) {
+            $transliterator = [];
+            if ($locale && ('de' === $locale || str_starts_with($locale, 'de_') || str_starts_with($locale, 'de-'))) {
+                // Use the shortcut for German in UnicodeString::ascii() if possible (faster and no requirement on intl)
+                $transliterator = ['de-ASCII'];
+            } elseif (\function_exists('transliterator_transliterate') && $locale) {
+                $transliterator = (array) $this->createTransliterator($locale);
+            }
 
-        if ($emojiTransliterator = $this->createEmojiTransliterator($locale)) {
-            $transliterator[] = $emojiTransliterator;
-        }
+            if (false !== $this->emoji && $emojiTransliterator = $this->createEmojiTransliterator($locale)) {
+                $transliterator[] = $emojiTransliterator;
+            }
 
-        if ($this->symbolsMap instanceof \Closure) {
-            // If the symbols map is passed as a closure, there is no need to fallback to the parent locale
-            // as the closure can just provide substitutions for all locales of interest.
-            $symbolsMap = $this->symbolsMap;
-            array_unshift($transliterator, static fn ($s) => $symbolsMap($s, $locale));
-        }
+            if ($this->symbolsMap instanceof \Closure) {
+                // If the symbols map is passed as a closure, there is no need to fallback to the parent locale
+                // as the closure can just provide substitutions for all locales of interest.
+                $symbolsMap = $this->symbolsMap;
+                array_unshift($transliterator, static fn ($s) => $symbolsMap($s, $locale));
+            }
 
-        $unicodeString = (new UnicodeString($string))->ascii($transliterator);
+            $unicodeString = $unicodeString->ascii($transliterator);
+        }
 
         if (\is_array($this->symbolsMap)) {
             $map = null;
@@ -179,8 +182,6 @@ class AsciiSlugger implements SluggerInterface, LocaleAwareInterface
     {
         if (\is_string($this->emoji)) {
             $locale = $this->emoji;
-        } elseif (!$this->emoji) {
-            return null;
         }
 
         $locale = null !== $locale ? str_replace('-', '_', $locale) : null;

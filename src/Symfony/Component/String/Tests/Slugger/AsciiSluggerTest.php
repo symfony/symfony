@@ -18,6 +18,22 @@ use Symfony\Component\String\Slugger\AsciiSlugger;
 
 class AsciiSluggerTest extends TestCase
 {
+    #[RequiresPhpExtension('intl')]
+    public function testDisablingEmojiRestoresPlainTransliteration()
+    {
+        $slugger = (new AsciiSlugger('en'))->withEmoji();
+
+        $this->assertSame('Hello', (string) $slugger->withEmoji(false)->slug('Hello 😄'));
+        $this->assertNotSame('Hello', (string) $slugger->slug('Hello 😄'));
+    }
+
+    public function testAsciiInputStillUsesParentSymbolsAndCustomSeparator()
+    {
+        $slugger = new AsciiSlugger('en-US', ['en' => ['&' => 'and']]);
+
+        $this->assertSame('Trail_and_City_42', (string) $slugger->slug('  Trail & City #42! ', '_'));
+    }
+
     #[DataProvider('provideSlugTests')]
     public function testSlug(string $expected, string $string, string $separator = '-', ?string $locale = null)
     {

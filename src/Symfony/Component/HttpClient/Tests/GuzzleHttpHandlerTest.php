@@ -11,8 +11,10 @@
 
 namespace Symfony\Component\HttpClient\Tests;
 
+use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Promise\RejectionException;
 use GuzzleHttp\Psr7\Request;
@@ -328,6 +330,57 @@ class GuzzleHttpHandlerTest extends TestCase
 
         // We must not pass max_redirects when allow_redirects=true so Symfony keeps its own default.
         $this->assertArrayNotHasKey('max_redirects', $spy->options);
+    }
+
+    public function testDefaultCredentialsAreSentOnlyToTheOriginOfTheFirstRequestOfRedirects()
+    {
+        $sent = [];
+        $client = (new MockHttpClient(static function (string $method, string $url, array $options) use (&$sent) {
+            $sent[] = [$url, $options['normalized_headers']['authorization'][0] ?? null];
+
+            return match ($url) {
+                'https://example.com/' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: https://evil.example.org/']]),
+                'https://evil.example.org/' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: /next']]),
+                'https://evil.example.org/next' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: https://example.com/back']]),
+                default => new MockResponse('ok'),
+            };
+        }))->withOptions(['auth_bearer' => 's3cr3t']);
+
+        $guzzle = new Client(['handler' => HandlerStack::create(new GuzzleHttpHandler($client))]);
+
+        $this->assertSame('ok', (string) $guzzle->get('https://example.com/')->getBody());
+        $this->assertSame([
+            ['https://example.com/', 'Authorization: Bearer s3cr3t'],
+            ['https://evil.example.org/', null],
+            ['https://evil.example.org/next', null],
+            ['https://example.com/back', 'Authorization: Bearer s3cr3t'],
+        ], $sent);
+    }
+
+    public function testAuthOptionIsNotAppliedToRedirectsToOtherOrigins()
+    {
+        [$handler, $spy] = $this->makeHandler(static fn (string $method, string $url) => match ($url) {
+            'https://example.com/' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: https://evil.example.org/']]),
+            'https://example.com/same' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: /next']]),
+            default => new MockResponse('ok'),
+        });
+        $options = ['auth' => ['user', 'pass']];
+
+        // Guzzle 7 keeps the "auth" option when its RedirectMiddleware follows a redirect to another origin
+        // Like the middleware, the test holds the redirect response while the next request is sent
+        $redirect = $handler(new Request('GET', 'https://example.com/'), $options)->wait();
+        $this->assertSame(['Authorization: Basic dXNlcjpwYXNz'], $spy->options['normalized_headers']['authorization']);
+
+        $handler(new Request('GET', 'https://evil.example.org/'), $options + ['__redirect_count' => 1])->wait();
+        $this->assertSame([], $spy->options['normalized_headers']['authorization'] ?? []);
+
+        $redirect = $handler(new Request('GET', 'https://example.com/same'), $options)->wait();
+        $handler(new Request('GET', 'https://example.com/next'), $options + ['__redirect_count' => 1])->wait();
+        $this->assertSame(['Authorization: Basic dXNlcjpwYXNz'], $spy->options['normalized_headers']['authorization']);
+
+        // A redirect that the handler did not see cannot be traced back to its origin
+        $handler(new Request('GET', 'https://example.com/other'), $options + ['__redirect_count' => 1])->wait();
+        $this->assertSame([], $spy->options['normalized_headers']['authorization'] ?? []);
     }
 
     public function testBufferIsAlwaysFalse()

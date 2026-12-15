@@ -35,7 +35,7 @@ class IntlFormatter implements IntlFormatterInterface
                 throw new LogicException('Cannot parse message translation: please install the "intl" PHP extension or the "symfony/polyfill-intl-messageformatter" package.');
             }
             // without argument, MessageFormatter returns the message as is, unless a quote is doubled or precedes "}"
-            if (false === strpbrk($message, "{'") || (!str_contains($message, '{') && !str_contains($message, "''") && !str_contains($message, "'}"))) {
+            if (!str_contains($message, '{') && (!str_contains($message, "'") || (!str_contains($message, "''") && !str_contains($message, "'}")))) {
                 return $message;
             }
             try {

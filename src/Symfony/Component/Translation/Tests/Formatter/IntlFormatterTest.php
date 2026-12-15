@@ -27,6 +27,16 @@ class IntlFormatterTest extends TestCase
         $this->assertEquals($expected, trim((new IntlFormatter())->formatIntl($message, 'en', $arguments)));
     }
 
+    public function testLiteralAndIcuMessagesAfterAnApostrophe()
+    {
+        $formatter = new IntlFormatter();
+
+        $this->assertSame("Your order's ready", $formatter->formatIntl("Your order's ready", 'en'));
+        $this->assertSame("Your order's ready, Alice", $formatter->formatIntl("Your order's ready, {name}", 'en', ['name' => 'Alice']));
+        $this->assertSame("It's John's order", $formatter->formatIntl("It's John''s order", 'en'));
+        $this->assertSame("It's a }", $formatter->formatIntl("It's a '}'", 'en'));
+    }
+
     public function testInvalidFormat()
     {
         $this->expectException(InvalidArgumentException::class);

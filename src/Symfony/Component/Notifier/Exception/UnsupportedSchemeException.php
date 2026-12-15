@@ -120,6 +120,10 @@ class UnsupportedSchemeException extends LogicException
             'class' => Bridge\Isendpro\IsendproTransportFactory::class,
             'package' => 'symfony/isendpro-notifier',
         ],
+        'jira' => [
+            'class' => Bridge\Jira\JiraTransportFactory::class,
+            'package' => 'symfony/jira-notifier',
+        ],
         'jolinotif' => [
             'class' => Bridge\JoliNotif\JoliNotifTransportFactory::class,
             'package' => 'symfony/joli-notif-notifier',

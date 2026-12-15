@@ -76,7 +76,15 @@ class InputStream implements \IteratorAggregate
                 yield '';
                 continue;
             }
-            $current = array_shift($this->input);
+            // Keys are consecutive, so the first key is computed from the last one without scanning the consumed slots
+            $key = array_key_last($this->input) - \count($this->input) + 1;
+            $current = $this->input[$key];
+            unset($this->input[$key]);
+
+            // Reindex only once the consumed slots are as many as the queued chunks
+            if ($key + 1 >= \count($this->input)) {
+                $this->input = array_values($this->input);
+            }
 
             if ($current instanceof \Iterator) {
                 yield from $current;

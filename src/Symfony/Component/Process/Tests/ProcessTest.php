@@ -1620,6 +1620,52 @@ class ProcessTest extends TestCase
         $this->assertSame('pingpangpong', $process->getOutput());
     }
 
+    public function testInputStreamRefilledWhileDraining()
+    {
+        $input = new InputStream();
+        $input->write('first');
+        $input->write('second');
+        $input->write('third');
+        $input->onEmpty(static function (InputStream $stream) {
+            $stream->close();
+        });
+
+        $received = [];
+        foreach ($input as $chunk) {
+            $this->assertIsString($chunk);
+            $received[] = $chunk;
+            if ('second' === $chunk) {
+                $input->write('fourth');
+                $input->write('fifth');
+            }
+        }
+
+        $this->assertSame(['first', 'second', 'third', 'fourth', 'fifth'], $received);
+    }
+
+    public function testInputStreamCanResumeAfterPartialConsumption()
+    {
+        $input = new InputStream();
+        $input->write('first');
+        $input->write('second');
+        $input->write('third');
+        $input->onEmpty(static function (InputStream $stream) {
+            $stream->close();
+        });
+
+        foreach ($input as $chunk) {
+            $this->assertSame('first', $chunk);
+            break;
+        }
+
+        $iterator = $input->getIterator();
+        $this->assertSame('second', $iterator->current());
+        $iterator->next();
+        $this->assertSame('third', $iterator->current());
+        $iterator->next();
+        $this->assertFalse($iterator->valid());
+    }
+
     public function testInputStreamWithCallable()
     {
         $i = 0;

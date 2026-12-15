@@ -90,6 +90,12 @@ class UlidTest extends TestCase
         $this->assertTrue($ulid->equals(Ulid::fromString(hex2bin('7fffffffffffffffffffffffffffffff'))));
     }
 
+    public function testBinaryAcrossWordBoundary()
+    {
+        $this->assertSame('80000000000000010000000000000000', bin2hex((new Ulid('4000000000000G000000000000'))->toBinary()));
+        $this->assertSame('00000000000000008000000000000001', bin2hex((new Ulid('00000000000008000000000001'))->toBinary()));
+    }
+
     public function toHex()
     {
         $ulid = Ulid::fromString('1BVXue8CnY8ogucrHX3TeF');

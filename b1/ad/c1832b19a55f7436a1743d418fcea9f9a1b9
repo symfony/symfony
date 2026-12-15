@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by skybleak333 at 2026-12-14T21:19:53Z
+
+The Psalm failure is a false positive: `getenv()` takes `?string $name = null` since PHP 7.1, and returns the array of all vars when the name is null.
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-15T13:09:24Z
+
+Thanks for the fix! `getenv()` without a name ignores its second argument. On PHP-FPM and php-cgi, it also returns the FastCGI params, which is what #69047 avoids. I pushed a version that calls `getenv($name, true)` by its string name instead. This skips the function that `composer dump-env` defines in the namespace.

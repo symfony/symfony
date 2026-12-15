@@ -622,7 +622,10 @@ final class AmpSqlTransportTest extends TestCase
         }
     }
 
-    private function getDeliveredAt(int|string|null $id): int
+    /**
+     * @return int|numeric-string a numeric string on 32-bit PHP
+     */
+    private function getDeliveredAt(int|string|null $id): int|string
     {
         $connection = (new SqliteConnector(new ProcessContextFactory(childConnectTimeout: 30)))->connect(new SqliteConfig($this->databasePath));
 

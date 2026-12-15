@@ -51,7 +51,11 @@ final class Connection
     private ?SqlConnection $connection = null;
     private ?Future $closing = null;
     /**
-     * @var array<int|string, int|numeric-string> Delivery timestamps in milliseconds, indexed by message ID
+     * The "delivered_at" this connection wrote for the messages it delivered and that were not acknowledged, rejected nor released since, by ID.
+     *
+     * A message whose "delivered_at" changed since was delivered again, e.g. to another consumer after the redeliver timeout.
+     *
+     * @var array<int|string, mixed>
      */
     private array $deliveredAt = [];
 

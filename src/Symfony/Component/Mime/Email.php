@@ -462,6 +462,10 @@ class Email extends Message
 
     private function prepareParts(): ?array
     {
+        if (\is_string($this->html) && (!$this->attachments || false === stripos($this->html, 'cid:'))) {
+            return [new TextPart($this->html, $this->htmlCharset, 'html'), $this->attachments, []];
+        }
+
         $names = [];
         $htmlPart = null;
         $html = $this->html;

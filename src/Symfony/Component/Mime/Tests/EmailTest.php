@@ -712,6 +712,7 @@ class EmailTest extends TestCase
         yield 'single quotes' => ["<img src='cid:test.gif'>"];
         yield 'no quotes' => ['<img src=cid:test.gif>'];
         yield 'no quotes before a slash' => ['<img src=cid:test.gif />'];
+        yield 'mixed case scheme' => ['<img src="CiD:test.gif">'];
         yield 'upper case' => ['<IMG SRC="cid:test.gif">'];
         yield 'other attributes' => ['<img alt="logo" src="cid:test.gif" width="10">'];
         yield 'white space' => ["<img\n  alt=\"logo\"\n  src = \"cid:test.gif\"\n>"];

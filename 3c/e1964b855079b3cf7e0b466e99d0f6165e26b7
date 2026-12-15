@@ -1,0 +1,341 @@
+---------------------------------------------------------------------------
+
+by KalimeroMK at 2026-12-05T15:52:24Z
+
+Two things I hit: the generated `<target>_redirect` name silently replaces a real route with that name (`#[Route('/real', name: 'show_redirect')]` disappears), and the "single #[Route]" check only sees routes that survive env filtering, so two `env: 'prod'` routes load fine in dev and only throw at prod warmup.
+
+---------------------------------------------------------------------------
+
+by Maxcastel at 2026-12-06T05:10:03Z
+
+Thanks @KalimeroMK, both are fixed:
+
+- a redirect route now throws when its name is already used, wherever the other route is declared (6460336, 0d43222);
+- the single `#[Route]` check now counts the attributes, so it throws in every env (663928a), and so does the `{route}` placeholder check (731fab5).
+
+Thanks also @nicolas-grekas for the two fixes and the review!
+
+I added a `name` argument to choose the name of the redirect route, e.g. when the generated one is already used, as the error suggests (5198e36).
+
+I updated the description.
+
+I made separate commits to ease the review, I can squash them if you prefer.
+
+---------------------------------------------------------------------------
+
+by Maxcastel at 2026-12-06T21:14:27Z
+
+Thanks for catching this, fixed in b6dbdc0. The redirect route now gets the defaults of the variables that both paths have, so `/old-blog` redirects to `/blog`. I added an example to the description.
+
+---------------------------------------------------------------------------
+
+by Maxcastel at 2026-12-06T22:07:57Z
+
+I found two more bugs with the examples of the docs, plus a `#[RedirectFrom]`. Both are fixed, and I added the examples to the description.
+
+The redirect route didn't get the priority of its route ([Priority Parameter](https://symfony.com/doc/current/routing.html#priority-parameter)), fixed in eee62fd:
+
+```php
+class BlogController
+{
+    #[Route('/blog/{slug}', name: 'blog_show')]
+    public function show(string $slug)
+    {
+    }
+
+    #[Route('/blog/list', name: 'blog_list', priority: 2)]
+    #[RedirectFrom('/blog/all')]
+    public function list()
+    {
+    }
+}
+```
+
+`/blog/all` now redirects to `/blog/list`, instead of matching `blog_show` with `slug: all`.
+
+When a localized route also has a path without locale ([Localized Routes](https://symfony.com/doc/current/routing.html#localized-routes-i18n)), its redirect only accepted the locales of the other paths, fixed in 2c6a34b:
+
+```php
+class CompanyController
+{
+    #[Route(path: [
+        'en' => '/about-us',
+        'nl' => '/over-ons',
+        '/about-us',
+    ], name: 'about_us')]
+    #[RedirectFrom('/{_locale}/company')]
+    public function about()
+    {
+    }
+}
+```
+
+`/de/company` now redirects to the path without locale instead of returning a 404, and `//company` returns a 404 instead of redirecting with an empty locale.
+
+---------------------------------------------------------------------------
+
+by Maxcastel at 2026-12-07T00:35:28Z
+
+Also, as the redirect route gets the condition of its route, a condition that reads `params` must handle the variables that the old path doesn't have:
+
+```php
+#[Route('/blog/{page}', name: 'blog_list', condition: "params['page'] < 100")]
+#[RedirectFrom('/blog-archive', keepQueryParams: true)]
+public function list(int $page = 1)
+{
+}
+```
+
+> Warning: Undefined array key "page"
+
+With `(params['page'] ?? 1) < 100` instead, `/blog-archive?page=3` redirects to `/blog/3`. I added this example to the description.
+
+---------------------------------------------------------------------------
+
+by Maxcastel at 2026-12-07T11:10:56Z
+
+You're right, dropped in 2d2d3b0e7ee. When its route has a path without locale, the redirect route now ignores `_locale`, so the generator takes the locale of the request from the router context, as set by the `LocaleListener`. `/de/company` now redirects to `/about-us` instead of `/about-us?_locale=de`. I updated the example in the description.
+
+---------------------------------------------------------------------------
+
+by Maxcastel at 2026-12-12T00:54:26Z
+
+I found 11 more bugs:
+
+The `{route}` check missed the mapping syntax, which defines a `{route}` placeholder too (fixed in f979056):
+
+```php
+class BlogController
+{
+    #[Route('/path', name: 'action')]
+    #[RedirectFrom('/go/{route:foo}')]
+    public function action()
+    {
+    }
+}
+```
+
+Every request to `/go/...` failed with a 500. The loader now rejects this path:
+
+> The path "/go/{route:foo}" of the #[RedirectFrom] attribute on "BlogController::action()" must not contain a "{route}" placeholder.
+
+I added this example to the description.
+
+The defaults of the variables of the host were not copied to the redirect route (fixed in a6adb2c):
+
+```php
+#[Route(host: '{tenant}.example.com', defaults: ['tenant' => 'www'])]
+class PageController
+{
+    #[Route('/new', name: 'new')]
+    #[RedirectFrom('/old')]
+    public function action()
+    {
+    }
+}
+```
+
+Generating `new_redirect` without a tenant threw:
+
+> Some mandatory parameters are missing ("tenant") to generate a URL for route "new_redirect".
+
+It now gives `www.example.com/old`, as `new` gives `www.example.com/new`. I added this example to the description.
+
+A redirect named like its localized route was accepted, and redirected to itself for the locales that the route doesn't have (fixed in 034bad9):
+
+```php
+class AboutController
+{
+    #[Route(['en' => '/about', 'fr' => '/a-propos'], name: 'about')]
+    #[RedirectFrom('/about-us', name: 'about')]
+    public function about()
+    {
+    }
+}
+```
+
+With the `de` locale, `/about-us` redirected to `/about-us` forever, as the generator falls back to the route named `about` when `about.de` doesn't exist. Loading this class now fails:
+
+> The route name "about" of the #[RedirectFrom] attribute on "AboutController::about()" is already used. Set the "name" argument of the attribute to choose another one.
+
+I added this example to the description.
+
+The redirect route didn't get the firewall and `stateless` option of its route (fixed in 57427bb):
+
+```php
+#[Route('/api/v2/orders', name: 'api_orders', stateless: true, firewall: 'api')]
+#[RedirectFrom('/api/v1/orders', permanent: true, keepRequestMethod: true)]
+public function orders()
+{
+}
+```
+
+`/api/v1/orders` is now handled by the `api` firewall without a session, like `/api/v2/orders`, instead of the firewall that matches its path, which could redirect an API client to the login form. I added this example to the description.
+
+A placeholder mapped to `route` made the router listener merge its value into the target of the redirect, which returned a 404 (fixed in 273c859):
+
+```php
+#[Route('/routes/{slug:route}', name: 'route_show')]
+#[RedirectFrom('/old-routes/{slug:route}')]
+public function show()
+{
+}
+```
+
+`/old-routes/mont-blanc` now redirects to `/routes/mont-blanc`, as the redirect route ignores the mapping of its path.
+
+A `{route}` placeholder in the host of the route let the `Host` header choose the target of the redirect (fixed in 213c646):
+
+```php
+#[Route(host: '{route}.shop.test')]
+class ShopController
+{
+    #[Route('/new', name: 'new')]
+    #[RedirectFrom('/old')]
+    public function action()
+    {
+    }
+}
+```
+
+It now throws, as `redirect_to_route` does:
+
+> The #[RedirectFrom] attribute on "ShopController::action()" cannot redirect to a route whose host "{route}.shop.test" contains a "{route}" placeholder.
+
+I added this example to the description.
+
+A route that reused the name of another route of its class lost its redirects (fixed in f400868):
+
+```php
+#[Route('/v1/items', name: 'items')]
+public function legacyList()
+{
+}
+
+#[Route('/v2/items', name: 'items')]
+#[RedirectFrom('/old-items')]
+public function list()
+{
+}
+```
+
+`/old-items` matched no route:
+
+> No routes found for "/old-items".
+
+It now redirects to `/v2/items`, which replaces the `items` route of `legacyList()`.
+
+An old path that reused a placeholder of the host of its route redirected to the wrong host (fixed in 40d5644):
+
+```php
+#[Route(host: '{tenant}.example.com')]
+class DashboardController
+{
+    #[Route('/dashboard', name: 'dashboard')]
+    #[RedirectFrom('/t/{tenant}/dashboard')]
+    public function dashboard()
+    {
+    }
+}
+```
+
+As both matchers keep the value of the host, `www.example.com/t/acme/dashboard` redirected to `www.example.com/dashboard` instead of `acme.example.com/dashboard`. It now throws:
+
+> The path "/t/{tenant}/dashboard" of the #[RedirectFrom] attribute on "DashboardController::dashboard()" must not contain the "{tenant}" placeholder of the host "{tenant}.example.com" of its route.
+
+I added this example to the description.
+
+A `_locale` that the route doesn't use still reached the URL generator (fixed in ed7f747):
+
+```php
+#[Route(['en' => '/about', 'fr' => '/a-propos'], name: 'about')]
+#[RedirectFrom('/about-us', keepQueryParams: true)]
+public function about()
+{
+}
+
+#[Route('/privacy', name: 'privacy')]
+#[RedirectFrom('/{_locale}/privacy-policy', permanent: true)]
+public function privacy()
+{
+}
+```
+
+`/about-us?_locale=xx` threw:
+
+> Unable to generate a URL for the named route "about" as such route does not exist.
+
+And `/fr/privacy-policy` redirected to `/privacy?_locale=fr` with a 301.
+
+As for a route with a fallback path, the redirect routes now ignore `_locale` unless their route has a `{_locale}` placeholder. `/about-us?_locale=xx` now redirects to `/about`, and `/fr/privacy-policy` to `/privacy`. I added the second example to the description.
+
+`addNamePrefix()` prefixed the `route` default of any route with a `redirect_from` option (fixed in cf6f39e):
+
+```yaml
+product:
+    path: /product/{id}
+    options: { redirect_from: ['/item/{id}'] }
+```
+
+Imported with `name_prefix: shop_`, this route got a `route` default set to `shop_`, which reached the request attributes. The target of a redirect is now only prefixed when it is a route of the collection. The `redirect_from` option still limits this to the routes of `#[RedirectFrom]`, so `redirect_to_route` routes are left alone.
+
+A redirect was added after all the routes of its class, so a later route that also matched the old path caught it (fixed in 49cd331):
+
+```php
+#[Route('/blog', name: 'blog_')]
+class BlogController
+{
+    #[Route('', name: 'index')]
+    #[RedirectFrom('/blog/archive')]
+    public function index()
+    {
+    }
+
+    #[Route('/{slug}', name: 'show')]
+    public function show(string $slug)
+    {
+    }
+}
+```
+
+`/blog/archive` matched `blog_show`, with `archive` as slug. The redirect routes now come right after their route, so `/blog/archive` redirects to `/blog`. Their names are still checked against all the routes of the class, including the ones declared below. I added this example to the description.
+
+---------------------------------------------------------------------------
+
+by Maxcastel at 2026-12-15T10:45:15Z
+
+The last commit (0b41c04) fixes a regression from 348a374: the aliases of an invokable class could point to a redirect route, when `__invoke()` reuses the name of a route declared above it:
+
+```php
+class ContactController
+{
+    #[Route('/contact-legacy', name: 'contact')]
+    #[RedirectFrom('/contact-us')]
+    public function legacy()
+    {
+    }
+
+    #[Route('/contact', name: 'contact')]
+    public function __invoke()
+    {
+    }
+}
+```
+
+`generate(ContactController::class)` gives `/contact` again, instead of `/contact-us`.
+
+For `_locale`, done in 232e6ba, with one more condition: when the old path has no `{_locale}`, the `_locale` is only ignored with `keepQueryParams`. Otherwise, a localized route imported with a localized prefix still needed the `LocaleListener`:
+
+```php
+#[Route('/blog', name: 'blog_')]
+class BlogController
+{
+    #[Route(['en' => '/about', 'fr' => '/a-propos'], name: 'about')]
+    #[RedirectFrom('/about-us')]
+    public function about()
+    {
+    }
+}
+```
+
+Imported with `prefix: {en: /en, fr: /fr}`, `/fr/about-us` now redirects to `/fr/blog/a-propos` without the `LocaleListener`, instead of throwing a `RouteNotFoundException`. I updated the docblock and the description.

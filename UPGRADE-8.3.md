@@ -8,6 +8,16 @@ Read more about this in the [Symfony documentation](https://symfony.com/doc/8.3/
 
 If you're upgrading from a version below 8.2, follow the [8.2 upgrade guide](UPGRADE-8.2.md) first.
 
+BrowserKit
+----------
+
+ * `Cookie::fromString()` rejects invalid reserved cookie prefixes and `SameSite=None` without `Secure`.
+   The reserved prefixes are `__Secure-`, `__Host-`, `__Http-` and `__Host-Http-`.
+   It also rejects `Secure` cookies received over HTTP.
+   `CookieJar` ignores these cookies and prevents HTTP responses from overwriting secure cookies.
+   Cookies added with `CookieJar::set()` are still accepted.
+ * `Cookie::fromString()` preserves `Secure` when no URL is given and ignores unknown `SameSite` values
+
 Cache
 -----
 

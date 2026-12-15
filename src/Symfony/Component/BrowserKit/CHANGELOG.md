@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.3
+---
+
+ * Enforce cookie prefixes, `SameSite=None` security and secure-cookie overwrite protection when receiving cookies
+
 8.2
 ---
 

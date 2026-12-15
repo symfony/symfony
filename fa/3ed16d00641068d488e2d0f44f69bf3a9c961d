@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-15T07:37:04Z
+
+I added a test that checks generate() leaves no garbage cycle behind, and I moved the private method to the end of the class.

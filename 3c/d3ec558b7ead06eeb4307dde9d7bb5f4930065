@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by JoppeDC at 2026-12-15T07:40:12Z
+
+Complements #69430: once both are merged, data passed via `$options` is kept and empty data is no longer sent as a JSON list.

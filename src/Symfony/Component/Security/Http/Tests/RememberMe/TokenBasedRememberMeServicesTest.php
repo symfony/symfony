@@ -196,6 +196,41 @@ class TokenBasedRememberMeServicesTest extends TestCase
         $this->assertSame(Cookie::SAMESITE_STRICT, $cookie->getSameSite());
     }
 
+    /**
+     * @dataProvider provideRealms
+     */
+    public function testAutoLoginChecksTheRealmOfTheCookie(?string $cookieRealm, ?string $realm, bool $accepted)
+    {
+        $userProvider = $this->getProvider();
+        $userProvider->createUser(new InMemoryUser('foouser', 'foopass'));
+        $options = ['name' => 'foo', 'path' => null, 'domain' => null, 'always_remember_me' => true, 'lifetime' => 3600];
+
+        $token = $this->createMock(TokenInterface::class);
+        $token->method('getUser')->willReturn(new InMemoryUser('foouser', 'foopass'));
+        $response = new Response();
+        (new TokenBasedRememberMeServices([$userProvider], 'foosecret', 'fookey', $options, null, $cookieRealm))->loginSuccess(new Request(), $response, $token);
+
+        $request = new Request();
+        $request->cookies->set('foo', $response->headers->getCookies()[0]->getValue());
+        $returnedToken = (new TokenBasedRememberMeServices([$userProvider], 'foosecret', 'fookey', $options, null, $realm))->autoLogin($request);
+
+        if ($accepted) {
+            $this->assertInstanceOf(RememberMeToken::class, $returnedToken);
+            $this->assertSame('foouser', $returnedToken->getUserIdentifier());
+        } else {
+            $this->assertNull($returnedToken);
+            $this->assertTrue($request->attributes->get(RememberMeServicesInterface::COOKIE_ATTR_NAME)->isCleared());
+        }
+    }
+
+    public static function provideRealms(): iterable
+    {
+        yield 'no realm' => [null, null, true];
+        yield 'same realm' => ['users', 'users', true];
+        yield 'another realm' => ['users', 'admins', false];
+        yield 'cookie without realm' => [null, 'users', false];
+    }
+
     protected function getCookie($class, $username, $expires, $password)
     {
         $service = $this->getService();

@@ -1,0 +1,41 @@
+imports:
+    - { resource: ./../config/framework.yml }
+
+services:
+    app.static_token_provider:
+        class: Symfony\Bundle\SecurityBundle\Tests\Functional\Bundle\RememberMeBundle\Security\StaticTokenProvider
+        arguments: ['@kernel']
+
+security:
+    enable_authenticator_manager: true
+    password_hashers:
+        Symfony\Component\Security\Core\User\InMemoryUser: plaintext
+
+    providers:
+        in_memory:
+            memory:
+                users:
+                    johannes: { password: test, roles: [ROLE_USER] }
+        admins:
+            memory:
+                users:
+                    johannes: { password: test, roles: [ROLE_ADMIN] }
+
+    firewalls:
+        admin:
+            pattern: ^/admin
+            provider: admins
+            http_basic: ~
+            remember_me:
+                token_provider: app.static_token_provider
+        default:
+            provider: in_memory
+            form_login:
+                check_path: login
+            remember_me:
+                always_remember_me: true
+                token_provider: app.static_token_provider
+
+    access_control:
+        - { path: ^/admin, roles: ROLE_ADMIN }
+        - { path: ^/profile, roles: ROLE_USER }

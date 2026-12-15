@@ -32,10 +32,22 @@ use Symfony\Component\Security\Core\User\UserProviderInterface;
  */
 final class PersistentRememberMeHandler extends AbstractRememberMeHandler
 {
+    /**
+     * Separates the random part of a token value from the digest of its realm.
+     *
+     * Token values are base64 encoded, so they never contain this character: a stored
+     * value without it was written before tokens were bound to a realm.
+     */
+    private const DIGEST_SEPARATOR = '.';
+
     private $tokenProvider;
     private $tokenVerifier;
+    private $realm;
 
-    public function __construct(TokenProviderInterface $tokenProvider, string $secret, UserProviderInterface $userProvider, RequestStack $requestStack, array $options, ?LoggerInterface $logger = null, ?TokenVerifierInterface $tokenVerifier = null)
+    /**
+     * @param string|null $realm The users the user provider loads, like its service id; tokens stored for another realm or without one are refused
+     */
+    public function __construct(TokenProviderInterface $tokenProvider, string $secret, UserProviderInterface $userProvider, RequestStack $requestStack, array $options, ?LoggerInterface $logger = null, ?TokenVerifierInterface $tokenVerifier = null, ?string $realm = null)
     {
         parent::__construct($userProvider, $requestStack, $options, $logger);
 
@@ -44,6 +56,7 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
         }
         $this->tokenProvider = $tokenProvider;
         $this->tokenVerifier = $tokenVerifier;
+        $this->realm = $realm;
     }
 
     /**
@@ -54,6 +67,9 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
         $series = random_bytes(66);
         $tokenValue = strtr(base64_encode(substr($series, 33)), '+/=', '-_~');
         $series = strtr(base64_encode(substr($series, 0, 33)), '+/=', '-_~');
+        if (null !== $this->realm) {
+            $tokenValue .= self::DIGEST_SEPARATOR.$this->hashRealm();
+        }
         $token = new PersistentToken(\get_class($user), method_exists($user, 'getUserIdentifier') ? $user->getUserIdentifier() : $user->getUsername(), $series, $tokenValue, new \DateTime());
 
         $this->tokenProvider->createNewToken($token);
@@ -94,7 +110,7 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
             $persistentToken->getClass(),
             $persistentToken->getUserIdentifier(),
             $expires,
-            $persistentToken->getLastUsed()->getTimestamp().':'.$series.':'.$tokenValue.':'.$persistentToken->getClass()
+            $persistentToken->getLastUsed()->getTimestamp().':'.$series.':'.$persistentToken->getTokenValue().':'.$persistentToken->getClass()
         ));
     }
 
@@ -103,6 +119,14 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
         [$lastUsed, $series, $tokenValue, $class] = explode(':', $rememberMeDetails->getValue(), 4);
         $persistentToken = new PersistentToken($class, $rememberMeDetails->getUserIdentifier(), $series, $tokenValue, new \DateTime('@'.$lastUsed));
 
+        if (null !== $this->realm) {
+            $storedDigest = false === ($i = strpos($tokenValue, self::DIGEST_SEPARATOR)) ? null : substr($tokenValue, $i + 1);
+
+            if (null === $storedDigest || !hash_equals($this->hashRealm(), $storedDigest)) {
+                throw new AuthenticationException('The cookie\'s hash is invalid.');
+            }
+        }
+
         // if a token was regenerated less than a minute ago, there is no need to regenerate it
         // if multiple concurrent requests reauthenticate a user we do not want to update the token several times
         if ($persistentToken->getLastUsed()->getTimestamp() + 60 >= time()) {
@@ -110,6 +134,9 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
         }
 
         $tokenValue = strtr(base64_encode(random_bytes(33)), '+/=', '-_~');
+        if (null !== $this->realm) {
+            $tokenValue .= self::DIGEST_SEPARATOR.$this->hashRealm();
+        }
         $tokenLastUsed = new \DateTime();
         if ($this->tokenVerifier) {
             $this->tokenVerifier->updateExistingToken($persistentToken, $tokenValue, $tokenLastUsed);
@@ -147,5 +174,11 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
     public function getTokenProvider(): TokenProviderInterface
     {
         return $this->tokenProvider;
+    }
+
+    private function hashRealm(): string
+    {
+        // 24 bytes keep the token value within the 88 characters of the documented "rememberme_token.value" column
+        return strtr(base64_encode(substr(hash('sha256', 'realm:'.base64_encode($this->realm), true), 0, 24)), '+/', '-_');
     }
 }

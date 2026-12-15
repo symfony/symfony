@@ -52,6 +52,7 @@ return static function (ContainerConfigurator $container) {
                 abstract_arg('options'),
                 service('logger')->nullOnInvalid(),
                 abstract_arg('token verifier'),
+                abstract_arg('realm'),
             ])
             ->tag('monolog.logger', ['channel' => 'security'])
 

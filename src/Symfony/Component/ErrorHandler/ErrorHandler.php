@@ -466,7 +466,7 @@ class ErrorHandler
 
             if ($throw || $this->tracedErrors & $type) {
                 $backtrace = $errorAsException->getTrace();
-                $backtrace = $this->cleanTrace($backtrace, $type, $file, $line, $throw);
+                $backtrace = $this->cleanTrace($backtrace, $type, $file, $line, (bool) $throw);
                 ($this->configureException)($errorAsException, $backtrace, $file, $line);
             } else {
                 ($this->configureException)($errorAsException, []);

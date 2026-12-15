@@ -154,11 +154,13 @@ class IpUtils
             $netmask = 32;
         }
 
-        if (false === ip2long($address)) {
+        if (false === $address = ip2long($address)) {
             return self::setCacheResult($cacheKey, false);
         }
 
-        return self::setCacheResult($cacheKey, 0 === substr_compare(\sprintf('%032b', ip2long($requestIp)), \sprintf('%032b', ip2long($address)), 0, $netmask));
+        $mask = -1 << (32 - $netmask);
+
+        return self::setCacheResult($cacheKey, (ip2long($requestIp) & $mask) === ($address & $mask));
     }
 
     /**

@@ -28,7 +28,7 @@ class CircuitBreakerHttpClientTest extends TestCase
 {
     private const URL = 'https://shipping.example/quote';
 
-    public function testCountsOnlyTheFinalStatusAfterRetries(): void
+    public function testCountsOnlyTheFinalStatusAfterRetries()
     {
         $mock = new MockHttpClient([
             new MockResponse('', ['http_code' => 503]),
@@ -50,7 +50,7 @@ class CircuitBreakerHttpClientTest extends TestCase
         $this->assertSame(4, $mock->getRequestsCount());
     }
 
-    public function testStreamingFailureAfterHeadersOpensCircuit(): void
+    public function testStreamingFailureAfterHeadersOpensCircuit()
     {
         $client = new CircuitBreakerHttpClient(new MockHttpClient(new MockResponse(['partial', new TransportException('connection lost')])), $breaker = new CircuitBreaker(new InMemoryStateStore(1)));
         $response = $client->request('GET', self::URL);
@@ -67,7 +67,7 @@ class CircuitBreakerHttpClientTest extends TestCase
         $breaker->acquire();
     }
 
-    public function testProbeRemainsPendingUntilTheLastChunk(): void
+    public function testProbeRemainsPendingUntilTheLastChunk()
     {
         $breaker = new CircuitBreaker(new InMemoryStateStore(1, 1, 10, $clock = new MockClock()));
         $client = new CircuitBreakerHttpClient(new MockHttpClient([
@@ -99,7 +99,7 @@ class CircuitBreakerHttpClientTest extends TestCase
         $this->assertSame('ok', $client->request('GET', self::URL)->getContent());
     }
 
-    public function testCancellationAndClientErrorsLeaveTheFailureCountUnchanged(): void
+    public function testCancellationAndClientErrorsLeaveTheFailureCountUnchanged()
     {
         $client = new CircuitBreakerHttpClient(new MockHttpClient([
             new MockResponse('down', ['http_code' => 503]),
@@ -116,7 +116,7 @@ class CircuitBreakerHttpClientTest extends TestCase
         $breaker->acquire();
     }
 
-    public function testImmediateTransportFailurePropagates(): void
+    public function testImmediateTransportFailurePropagates()
     {
         $exception = new TransportException('offline');
         $client = new CircuitBreakerHttpClient(new MockHttpClient(static fn () => throw $exception), $breaker = new CircuitBreaker(new InMemoryStateStore(1)));

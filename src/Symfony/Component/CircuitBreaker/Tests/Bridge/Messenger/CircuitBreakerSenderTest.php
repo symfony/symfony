@@ -24,7 +24,7 @@ use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
 
 class CircuitBreakerSenderTest extends TestCase
 {
-    public function testRejectsPublishesDuringCooldownAndPreservesTheEnvelopeOnRecovery(): void
+    public function testRejectsPublishesDuringCooldownAndPreservesTheEnvelopeOnRecovery()
     {
         $message = new Envelope(new \stdClass());
         $sent = $message->with(new TransportMessageIdStamp('42'));

@@ -15,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\Debug\TraceableEventDispatcher;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\DataCollector\EventDataCollector;
 use Symfony\Component\Stopwatch\Stopwatch;
@@ -38,5 +39,30 @@ class EventDataCollectorTest extends TestCase
         $this->assertCount(1, $collector->getCalledListeners());
         $this->assertCount(1, $collector->getNotCalledListeners());
         $this->assertCount(1, $collector->getOrphanedEvents());
+    }
+
+    public function testResetAndLateCollectReleaseCurrentRequest()
+    {
+        $requestStack = new RequestStack();
+        $requestStack->push(new Request());
+
+        $dispatcher = new TraceableEventDispatcher(new EventDispatcher(), new Stopwatch());
+        $collector = new EventDataCollector($dispatcher, $requestStack);
+
+        $subRequest = new Request();
+        $ref = \WeakReference::create($subRequest);
+        $collector->collect($subRequest, new Response());
+        unset($subRequest);
+        $collector->reset();
+
+        $this->assertNull($ref->get());
+
+        $subRequest = new Request();
+        $ref = \WeakReference::create($subRequest);
+        $collector->collect($subRequest, new Response());
+        unset($subRequest);
+        $collector->lateCollect();
+
+        $this->assertNull($ref->get());
     }
 }

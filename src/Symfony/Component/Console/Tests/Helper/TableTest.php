@@ -1330,6 +1330,30 @@ class TableTest extends TestCase
         $this->assertEquals($expected, $this->getOutputContent($output));
     }
 
+    public function testRenderHeaderCellWithColspanWithNamedKeys()
+    {
+        $table = new Table($output = $this->getOutputStream());
+        $table
+            ->setHeaders([['book' => new TableCell('Book', ['colspan' => 2])], ['isbn' => 'ISBN', 'title' => 'Title']])
+            ->setRows([['9971-5-0210-0', 'Divine Comedy']])
+        ;
+        $table->render();
+
+        $expected =
+            <<<'TABLE'
+                +-------------------------------+
+                | Book                          |
+                +---------------+---------------+
+                | ISBN          | Title         |
+                +---------------+---------------+
+                | 9971-5-0210-0 | Divine Comedy |
+                +---------------+---------------+
+
+                TABLE;
+
+        $this->assertSame($expected, $this->getOutputContent($output));
+    }
+
     public function testColumnStyle()
     {
         $table = new Table($output = $this->getOutputStream());
@@ -2533,6 +2557,17 @@ class TableTest extends TestCase
 
             EOTXT;
         yield [$headers, $rows, $expected];
+
+        $headers = [['foo' => 'foo', 'bar' => 'bar']];
+        $rows = [['one', 'two'], ['1', '2']];
+        $expected = <<<EOTXT
+            +-----+-----+---+
+            | foo | one | 1 |
+            | bar | two | 2 |
+            +-----+-----+---+
+
+            EOTXT;
+        yield [$headers, $rows, $expected];
     }
 
     #[DataProvider('provideRenderHorizontalTests')]
@@ -3065,6 +3100,21 @@ class TableTest extends TestCase
                 EOTXT,
             ['Name', 'C:\\'],
             [['foo', 'bar']],
+        ];
+
+        yield 'With named header cells' => [
+            <<<EOTXT
+                +-----------------------------+
+                |  ISBN: 99921-58-10-7        |
+                | Title: Divine Comedy        |
+                |-----------------------------|
+                |  ISBN: 9971-5-0210-0        |
+                | Title: A Tale of Two Cities |
+                +-----------------------------+
+
+                EOTXT,
+            [['isbn' => 'ISBN', 'title' => 'Title']],
+            [['99921-58-10-7', 'Divine Comedy'], ['9971-5-0210-0', 'A Tale of Two Cities']],
         ];
     }
 

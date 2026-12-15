@@ -520,6 +520,36 @@ class HtmlSanitizerCustomTest extends TestCase
         );
     }
 
+    public function testSiblingOrderIsPreservedAcrossIgnoredAndDroppedNodes()
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->allowElement('p')
+            ->allowElement('b')
+            ->blockElement('span')
+            ->dropElement('script')
+        ;
+
+        $this->assertSame(
+            '<p>One <b>two</b> three</p> four',
+            $this->sanitize($config, '<p>One <!-- ignored --><span><b>two</b></span><script>removed</script> three</p> four')
+        );
+    }
+
+    public function testForcedAttributesAreAppliedWhenNoInputAttributesCanBeCopied()
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->allowElement('p')
+            ->allowElement('span', ['title'])
+            ->forceAttribute('p', 'class', 'intro')
+            ->forceAttribute('span', 'lang', 'fr')
+        ;
+
+        $this->assertSame(
+            '<p class="intro"><span lang="fr">Bonjour</span><span title="Hello" lang="fr">Salut</span></p>',
+            $this->sanitize($config, '<p title="Ignored"><span>Bonjour</span><span title="Hello">Salut</span></p>')
+        );
+    }
+
     public function testForceAttribute()
     {
         $config = (new HtmlSanitizerConfig())

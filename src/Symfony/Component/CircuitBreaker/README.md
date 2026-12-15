@@ -50,3 +50,15 @@ Use a dedicated client for the protected operation. The prototype counts
 terminal transport errors and completed 5xx responses as failures. It
 ignores cancellation and 4xx responses. Read through the last chunk to
 record a status outcome. An idle timeout during streaming allows resumption.
+
+Messenger
+---------
+
+    use Symfony\Component\CircuitBreaker\Bridge\Messenger\CircuitBreakerSender;
+
+    $sender = new CircuitBreakerSender($brokerSender, $brokerBreaker);
+    $sentEnvelope = $sender->send($envelope);
+
+Wrap only the sender. A rejected publish throws a Messenger transport
+exception before the broker is contacted. The receiver and the worker
+retain responsibility for acknowledgements and retries.

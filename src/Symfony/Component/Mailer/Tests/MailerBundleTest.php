@@ -11,8 +11,12 @@
 
 namespace Symfony\Component\Mailer\Tests;
 
+use Opis\JsonSchema\Validator as JsonSchemaValidator;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Dumper\JsonSchemaDumper;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\DependencyInjection\Compiler\AutowirePass;
 use Symfony\Component\DependencyInjection\Compiler\RemoveMissingDependenciesPass as ContainerRemoveMissingDependenciesPass;
@@ -38,6 +42,7 @@ use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Webhook\Client\RequestParserInterface;
+use Symfony\Component\Yaml\Schema\SchemaValidator;
 
 class MailerBundleTest extends TestCase
 {
@@ -168,6 +173,43 @@ class MailerBundleTest extends TestCase
 
         $calls = $container->getDefinition('mailer.message_listener')->getArgument(0)->getMethodCalls();
         $this->assertSame([['addHeader', ['from', ['from@example.org']]], ['addHeader', ['X-Custom', 'foo']]], $calls);
+    }
+
+    public function testAHeaderAcceptsAListOfAddresses()
+    {
+        $container = $this->load(['dsn' => 'smtp://example.com', 'headers' => [
+            'bcc' => ['bcc1@example.org', 'bcc2@example.org'],
+        ]]);
+
+        $calls = $container->getDefinition('mailer.message_listener')->getArgument(0)->getMethodCalls();
+        $this->assertSame([['addHeader', ['bcc', ['bcc1@example.org', 'bcc2@example.org']]]], $calls);
+    }
+
+    #[RequiresMethod(JsonSchemaValidator::class, 'validate')]
+    #[RequiresMethod(SchemaValidator::class, 'validate')]
+    #[DataProvider('provideHeadersConfigs')]
+    public function testTheJsonSchemaDescribesTheShapesOfHeaders(mixed $headers, bool $valid)
+    {
+        $tree = new MailerBundle()->getContainerExtension()->getConfiguration([], new ContainerBuilder())->getConfigTreeBuilder()->buildTree();
+        $schemaFile = tempnam(sys_get_temp_dir(), 'sf_mailer_schema_');
+
+        try {
+            file_put_contents($schemaFile, json_encode(new JsonSchemaDumper()->dump($tree)));
+            $errors = new SchemaValidator()->validate(['headers' => $headers], $schemaFile);
+        } finally {
+            unlink($schemaFile);
+        }
+
+        $this->assertSame($valid, [] === $errors, json_encode($errors));
+    }
+
+    public static function provideHeadersConfigs(): iterable
+    {
+        yield 'string' => [['From' => 'from@example.org', 'X-Custom' => 'foo'], true];
+        yield 'list of addresses' => [['Bcc' => ['bcc1@example.org', 'bcc2@example.org']], true];
+        yield 'value key' => [['Bcc' => ['value' => ['bcc1@example.org']]], true];
+        yield 'integer' => [['X-Priority' => 1], false];
+        yield 'scalar' => ['from@example.org', false];
     }
 
     public function testTheMessageListenerIsDroppedWhenNoHeaderIsConfigured()

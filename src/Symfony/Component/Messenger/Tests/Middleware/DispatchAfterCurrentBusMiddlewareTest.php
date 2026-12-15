@@ -351,6 +351,35 @@ class DispatchAfterCurrentBusMiddlewareTest extends TestCase
         $messageBus->dispatch($message);
     }
 
+    public function testDispatchAfterNestedFailureAppendsToTheRestoredQueue()
+    {
+        $handled = [];
+        $stamps = [new DispatchAfterCurrentBusStamp()];
+        $bus = new MessageBus([
+            new DispatchAfterCurrentBusMiddleware(),
+            new CallbackMiddleware(static function (Envelope $envelope) use (&$bus, &$handled, $stamps) {
+                $handled[] = $name = $envelope->getMessage()->getMessage();
+                if ('root' === $name) {
+                    $bus->dispatch(new DummyMessage('first'), $stamps);
+                    try {
+                        $bus->dispatch(new DummyMessage('nested'));
+                    } catch (\RuntimeException) {
+                    }
+                    $bus->dispatch(new DummyMessage('second'), $stamps);
+                } elseif ('nested' === $name) {
+                    $bus->dispatch(new DummyMessage('discarded'), $stamps);
+                    throw new \RuntimeException('Nested dispatch failed.');
+                } elseif ('second' === $name) {
+                    $bus->dispatch(new DummyMessage('last'), $stamps);
+                }
+            }),
+        ]);
+
+        $bus->dispatch(new DummyMessage('root'));
+
+        $this->assertSame(['root', 'nested', 'first', 'second', 'last'], $handled);
+    }
+
     public function testErrorWhileHandlingAQueuedMessageDoesNotBreakNextDispatches()
     {
         $message = new DummyMessage('Hello');

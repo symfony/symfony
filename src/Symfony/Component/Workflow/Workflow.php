@@ -163,7 +163,7 @@ class Workflow implements WorkflowInterface
                 continue;
             }
 
-            if ($this->checkTransition($subject, $marking, $transition, false)) {
+            if ($this->isTransitionEnabled($subject, $marking, $transition)) {
                 return true;
             }
         }
@@ -182,7 +182,7 @@ class Workflow implements WorkflowInterface
                 continue;
             }
 
-            $transitionBlockerList = $this->checkTransition($subject, $marking, $transition);
+            $transitionBlockerList = $this->buildTransitionBlockerListForTransition($subject, $marking, $transition);
 
             if ($transitionBlockerList->isEmpty()) {
                 return $transitionBlockerList;
@@ -219,7 +219,7 @@ class Workflow implements WorkflowInterface
 
             $transitionExist = true;
 
-            $tmpTransitionBlockerList = $this->checkTransition($subject, $marking, $transition);
+            $tmpTransitionBlockerList = $this->buildTransitionBlockerListForTransition($subject, $marking, $transition);
 
             if ($tmpTransitionBlockerList->isEmpty()) {
                 $approvedTransitions[] = $transition;
@@ -275,7 +275,7 @@ class Workflow implements WorkflowInterface
         $marking = $this->getMarking($subject);
 
         foreach ($this->definition->getTransitions() as $transition) {
-            if ($this->checkTransition($subject, $marking, $transition, false)) {
+            if ($this->isTransitionEnabled($subject, $marking, $transition)) {
                 $enabledTransitions[] = $transition;
             }
         }
@@ -291,7 +291,7 @@ class Workflow implements WorkflowInterface
             if ($transition->getName() !== $name) {
                 continue;
             }
-            if (!$this->checkTransition($subject, $marking, $transition, false)) {
+            if (!$this->isTransitionEnabled($subject, $marking, $transition)) {
                 continue;
             }
 
@@ -321,24 +321,49 @@ class Workflow implements WorkflowInterface
         return $this->definition->getMetadataStore();
     }
 
-    /**
-     * @return ($collectBlockers is true ? TransitionBlockerList : bool)
-     */
-    private function checkTransition(object $subject, Marking $marking, Transition $transition, bool $collectBlockers = true): TransitionBlockerList|bool
+    private function isTransitionEnabled(object $subject, Marking $marking, Transition $transition): bool
+    {
+        if (!$this->isMarkingEnablingTransition($marking, $transition)) {
+            return false;
+        }
+
+        if (null === $this->dispatcher) {
+            return true;
+        }
+
+        return !$this->guardTransition($subject, $marking, $transition)->isBlocked();
+    }
+
+    private function buildTransitionBlockerListForTransition(object $subject, Marking $marking, Transition $transition): TransitionBlockerList
+    {
+        if (!$this->isMarkingEnablingTransition($marking, $transition)) {
+            return new TransitionBlockerList([
+                TransitionBlocker::createBlockedByMarking($marking),
+            ]);
+        }
+
+        if (null === $this->dispatcher) {
+            return new TransitionBlockerList();
+        }
+
+        $event = $this->guardTransition($subject, $marking, $transition);
+
+        if ($event->isBlocked()) {
+            return $event->getTransitionBlockerList();
+        }
+
+        return new TransitionBlockerList();
+    }
+
+    private function isMarkingEnablingTransition(Marking $marking, Transition $transition): bool
     {
         foreach ($transition->getFroms(true) as $arc) {
             if ($marking->getTokenCount($arc->place) < $arc->weight) {
-                return $collectBlockers ? new TransitionBlockerList([
-                    TransitionBlocker::createBlockedByMarking($marking),
-                ]) : false;
+                return false;
             }
         }
 
-        if (($event = $this->guardTransition($subject, $marking, $transition))?->isBlocked()) {
-            return $collectBlockers ? $event->getTransitionBlockerList() : false;
-        }
-
-        return $collectBlockers ? new TransitionBlockerList() : true;
+        return true;
     }
 
     private function guardTransition(object $subject, Marking $marking, Transition $transition): ?GuardEvent

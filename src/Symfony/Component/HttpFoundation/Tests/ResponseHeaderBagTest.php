@@ -155,6 +155,37 @@ class ResponseHeaderBagTest extends TestCase
         $this->assertEquals($bag1->allPreserveCase(), $bag2->allPreserveCase());
     }
 
+    public function testHasDoesNotStringifyCookies()
+    {
+        $cookie = new class('session', 'value') extends Cookie {
+            public function __toString(): string
+            {
+                throw new \LogicException('Checking header presence should not stringify cookies.');
+            }
+        };
+        $bag = new ResponseHeaderBag(['X-Empty' => []]);
+        $bag->setCookie($cookie);
+
+        $this->assertTrue($bag->has('X_EMPTY'));
+        $this->assertFalse($bag->has('X-Missing'));
+        $this->assertTrue($bag->has('SET_COOKIE'));
+
+        $bag->removeCookie('session');
+        $this->assertFalse($bag->has('Set-Cookie'));
+    }
+
+    public function testHasRespectsOverriddenAll()
+    {
+        $bag = new class extends ResponseHeaderBag {
+            public function all(?string $key = null): array
+            {
+                return null === $key ? ['x-virtual' => ['value']] + parent::all() : parent::all($key);
+            }
+        };
+
+        $this->assertTrue($bag->has('X-Virtual'));
+    }
+
     public function testToStringIncludesCookieHeaders()
     {
         $bag = new ResponseHeaderBag([]);

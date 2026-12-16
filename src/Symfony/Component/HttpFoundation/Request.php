@@ -457,7 +457,8 @@ class Request
                 $queryString = http_build_query($query, '', '&');
             } else {
                 $query = $qs;
-                $queryString = $components['query'];
+                // the query string must describe the same parameters as the query bag
+                $queryString = html_entity_decode($components['query']);
             }
         } elseif ($query) {
             $queryString = http_build_query($query, '', '&');
@@ -2265,6 +2266,7 @@ class Request
         }
         $clientIps[] = $ip; // Complete the IP chain with the IP the request actually came from
         $firstTrustedIp = null;
+        $isClientHidden = false;
 
         foreach ($clientIps as $key => $clientIp) {
             if (str_starts_with($clientIp, '[')) {
@@ -2281,6 +2283,12 @@ class Request
             if (!filter_var($clientIp, \FILTER_VALIDATE_IP)) {
                 unset($clientIps[$key]);
 
+                // A hop like "unknown", "_hidden" or "unix:" hides the client, so the values on its left can't be trusted
+                if ('' !== $clientIp) {
+                    $isClientHidden = true;
+                    $firstTrustedIp = null;
+                }
+
                 continue;
             }
 
@@ -2289,11 +2297,13 @@ class Request
 
                 // Fallback to this when the client IP falls into the range of trusted proxies
                 $firstTrustedIp ??= $clientIp;
+            } else {
+                $isClientHidden = false;
             }
         }
 
         // Now the IP chain contains only untrusted proxies and the client IP
-        return $clientIps ? array_reverse($clientIps) : [$firstTrustedIp];
+        return $clientIps && !$isClientHidden ? array_reverse($clientIps) : [$firstTrustedIp];
     }
 
     /**

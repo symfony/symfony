@@ -27,6 +27,13 @@ class PortRequestMatcher implements RequestMatcherInterface
 
     public function matches(Request $request): bool
     {
-        return $request->getPort() === $this->port;
+        // match the port the request was received on: Request::getPort() reads the Host header, whose port the client chooses
+        $port = $request->server->get('SERVER_PORT');
+
+        if (null === $port || $request->isFromTrustedProxy() && (Request::getTrustedHeaderSet() & Request::HEADER_X_FORWARDED_PORT) && $request->headers->has('X-Forwarded-Port')) {
+            $port = $request->getPort();
+        }
+
+        return (int) $port === $this->port;
     }
 }

@@ -11,7 +11,18 @@
 
 namespace Symfony\Component\Cache\Traits\Relay;
 
-if (version_compare(phpversion('relay'), '0.22.0', '>=')) {
+if (version_compare(phpversion('relay'), '0.63.0', '>=')) {
+    /**
+     * @internal
+     */
+    trait Relay22Trait
+    {
+        public function jsonStrAppend($key, $value, $path = null): \Relay\Relay|array|false
+        {
+            return $this->initializeLazyObject()->jsonStrAppend(...\func_get_args());
+        }
+    }
+} elseif (version_compare(phpversion('relay'), '0.22.0', '>=')) {
     /**
      * @internal
      */

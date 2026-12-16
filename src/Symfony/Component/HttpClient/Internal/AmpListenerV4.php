@@ -26,6 +26,7 @@ use Symfony\Component\HttpClient\Exception\TransportException;
 class AmpListenerV4 implements EventListener
 {
     private array $info;
+    private array $checkedAddresses = [];
 
     /**
      * @param resource|null $handle
@@ -35,6 +36,7 @@ class AmpListenerV4 implements EventListener
         private array $pinSha256,
         private \Closure $onProgress,
         private &$handle,
+        public ?\Closure $preConnect = null,
     ) {
         $info += [
             'connect_time' => 0.0,
@@ -47,6 +49,15 @@ class AmpListenerV4 implements EventListener
         ];
 
         $this->info = &$info;
+
+        if ($preConnect) {
+            // Connections that come from the pool are checked before sending the request, unless "pre_connect" accepted their address already
+            $checkedAddresses = &$this->checkedAddresses;
+            $this->preConnect = static function (string $ip, int $port, string $host) use ($preConnect, &$checkedAddresses): void {
+                $preConnect($ip, $port, $host);
+                $checkedAddresses[$ip.':'.$port] = true;
+            };
+        }
     }
 
     public function startRequest(Request $request): Promise
@@ -81,6 +92,11 @@ class AmpListenerV4 implements EventListener
     public function startSendingRequest(Request $request, Stream $stream): Promise
     {
         $host = $stream->getRemoteAddress()->getHost();
+
+        if ($this->preConnect && null !== ($port = $stream->getRemoteAddress()->getPort()) && !isset($this->checkedAddresses[$host.':'.$port])) {
+            ($this->preConnect)($host, $port, $request->getUri()->getHost());
+        }
+
         $this->info['primary_ip'] = $host;
 
         if (str_contains($host, ':')) {

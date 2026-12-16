@@ -30,6 +30,8 @@ class AmpBodyV4 implements RequestBody, InputStream
     private ?int $offset = 0;
     private int $length = -1;
     private ?int $uploaded = null;
+    /** @var resource|null */
+    private $resource;
 
     /**
      * @param \Closure|resource|string $body
@@ -45,6 +47,7 @@ class AmpBodyV4 implements RequestBody, InputStream
             $this->offset = ftell($body);
             $this->length = stream_get_meta_data($body)['seekable'] ? fstat($body)['size'] ?? -1 : -1;
             $this->body = new ResourceInputStream($body);
+            $this->resource = $body;
         } elseif (\is_string($body)) {
             $this->length = \strlen($body);
             $this->body = $body;
@@ -104,10 +107,11 @@ class AmpBodyV4 implements RequestBody, InputStream
 
         $body->uploaded = null;
 
-        if ($body->body instanceof ResourceInputStream) {
-            fseek($body->body->getResource(), $body->offset);
+        if (\is_resource($body->resource)) {
+            fseek($body->resource, $body->offset);
 
-            return new $body($body->body, $body->info, $body->onProgress);
+            // amphp closes its stream when it reaches the end of the resource, so a new one is created
+            return new $body($body->resource, $body->info, $body->onProgress);
         }
 
         if (\is_string($body->body)) {

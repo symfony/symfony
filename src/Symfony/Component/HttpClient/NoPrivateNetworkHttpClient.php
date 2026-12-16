@@ -109,7 +109,7 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
         $defaultMaxRedirects = null;
 
         if (!isset($givenOptions['max_redirects']) && !isset($this->configuredOptions['max_redirects'])) {
-            // The decorated client tells which limit it sets by default, since it must not follow redirects itself
+            // The decorated client tells which limit it sets by default, since it gets "max_redirects: 0"
             $options['extra']['on_default_max_redirects'] = static function (int $maxRedirects) use (&$defaultMaxRedirects): void {
                 $defaultMaxRedirects = $defaultMaxRedirects ?? $maxRedirects;
             };
@@ -125,6 +125,7 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
         self::ipCheck($ip, $this->subnets, $this->ipFlags, $host, $url);
 
         $onProgress = $options['on_progress'] ?? null;
+        $preConnect = $options['extra']['pre_connect'] ?? null;
         $subnets = $this->subnets;
         $ipFlags = $this->ipFlags;
 
@@ -139,15 +140,30 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
             null !== $onProgress && $onProgress($dlNow, $dlSize, $info);
         };
 
+        // Transports that support the "pre_connect" option call it before connecting to the IP of a host or of a proxy
+        $options['extra']['pre_connect'] = static function (string $ip, string $host, int $port, string $url) use ($preConnect, $subnets, $ipFlags): void {
+            self::ipCheck($ip, $subnets, $ipFlags, $host, $url);
+
+            null !== $preConnect && $preConnect($ip, $host, $port, $url);
+        };
+
         if (0 >= $maxRedirects = $options['max_redirects']) {
             return new AsyncResponse($this->client, $method, $url, $options);
         }
 
+        // Transports that support "pre_connect" follow redirects when they can check each connection, other clients return them to be followed here
+        $options['max_redirects'] = 0;
+        $options['extra']['pre_connect_max_redirects'] = $maxRedirects;
+
         // $url already contains the query: it must not be added again to redirect targets
         unset($options['query']);
-        $options['max_redirects'] = 0;
         $redirectHeaders['with_auth'] = $redirectHeaders['no_auth'] = $options['headers'];
         $bodyOffset = \is_resource($options['body']) && stream_get_meta_data($options['body'])['seekable'] ? ftell($options['body']) : false;
+
+        if (false !== $bodyOffset) {
+            // Some transports can't rewind a stream, so the redirects of requests with a stream body are followed here
+            unset($options['extra']['pre_connect_max_redirects']);
+        }
 
         if (isset($options['normalized_headers']['host']) || isset($options['normalized_headers']['authorization']) || isset($options['normalized_headers']['cookie'])) {
             $redirectHeaders['no_auth'] = array_filter($redirectHeaders['no_auth'], static fn ($h) => 0 !== stripos($h, 'Host:') && 0 !== stripos($h, 'Authorization:') && 0 !== stripos($h, 'Cookie:'));
@@ -166,7 +182,8 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
 
             $maxRedirects = $defaultMaxRedirects ?? $maxRedirects;
 
-            if ($statusCode < 300 || 400 <= $statusCode || 0 >= $maxRedirects || null === $url = $context->getInfo('redirect_url')) {
+            // Redirects followed by the decorated client are returned as is
+            if ($statusCode < 300 || 400 <= $statusCode || 0 >= $maxRedirects || 0 < $context->getResponse()->getInfo('redirect_count') || null === $url = $context->getInfo('redirect_url')) {
                 $context->passthru();
 
                 yield $chunk;
@@ -199,6 +216,10 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, LoggerAwa
             $port = parse_url($url, \PHP_URL_PORT);
             $sameOrigin = parse_url($url, \PHP_URL_SCHEME).':' === $redirectHeaders['scheme'] && $redirectHeaders['host'] === $host && ($redirectHeaders['port'] ?? null) === $port;
             $options['headers'] = $sameOrigin ? $redirectHeaders['with_auth'] : $redirectHeaders['no_auth'];
+
+            // Once a redirect is followed here, the next ones are followed here too
+            $options['extra']['pre_connect_max_redirects'] = 0;
+            unset($options['extra']['on_default_max_redirects']);
 
             static $redirectCount = 0;
             $context->setInfo('redirect_count', ++$redirectCount);

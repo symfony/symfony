@@ -77,6 +77,11 @@ final class AmpHttpClient implements HttpClientInterface, LoggerAwareInterface, 
     {
         [$url, $options] = self::prepareRequest($method, $url, $options, $this->defaultOptions);
 
+        if ($options['extra']['pre_connect'] ?? null) {
+            // Each connection is checked, so redirects can be followed up to the limit that comes with "pre_connect"
+            $options['max_redirects'] = $options['extra']['pre_connect_max_redirects'] ?? $options['max_redirects'];
+        }
+
         $options['proxy'] = self::getProxy($options['proxy'], $url, $options['no_proxy']);
 
         if (null !== $options['proxy'] && !class_exists(Http1TunnelConnector::class)) {

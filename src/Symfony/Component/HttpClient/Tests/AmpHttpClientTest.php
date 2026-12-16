@@ -23,6 +23,7 @@ use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpClient\AmpHttpClient;
 use Symfony\Component\HttpClient\Exception\TransportException;
+use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -515,5 +516,16 @@ class AmpHttpClientTest extends HttpClientTestCase
         do {
             usleep(50000);
         } while ($process->isRunning() && !@fsockopen('127.0.0.1', 8063));
+    }
+
+    public function testNoPrivateNetworkWithResolveAndRedirect()
+    {
+        // amphp follows the redirect and resolves its host itself, so DnsMock doesn't apply
+        $client = new NoPrivateNetworkHttpClient($this->getHttpClient(__FUNCTION__), '10.0.0.1/32');
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Host "symfony.com" is blocked');
+
+        $client->request('GET', 'http://localhost:'.self::port().'/302?location=https://symfony.com/', ['resolve' => ['symfony.com' => '10.0.0.1']])->getStatusCode();
     }
 }

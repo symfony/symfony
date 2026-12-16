@@ -392,6 +392,14 @@ class MockHttpClientTest extends HttpClientTestCase
                 $this->markTestSkipped("MockHttpClient doesn't use a DNS");
                 break;
 
+            case 'testPreConnect':
+            case 'testPreConnectPreventsTheConnection':
+            case 'testPreConnectWithProxy':
+            case 'testPreConnectMaxRedirects':
+            case 'testPreConnectIsNotCalledForRedirectsThatAreNotFollowed':
+                $this->markTestSkipped("MockHttpClient doesn't open connections");
+                break;
+
             case 'testGetRequest':
                 array_unshift($headers, 'HTTP/1.1 200 OK');
                 $responses[] = new MockResponse($body, ['response_headers' => $headers]);

@@ -256,7 +256,7 @@
             </trans-unit>
             <trans-unit id="67">
                 <source>This value should be greater than or equal to {{ compared_value }}.</source>
-                <target>Bu değer {{ compared_value }} ile eşit veya büyük olmalıdır.</target>
+                <target>Bu değer {{ compared_value }} değerinden büyük veya ona eşit olmalıdır.</target>
             </trans-unit>
             <trans-unit id="68">
                 <source>This value should be identical to {{ compared_value_type }} {{ compared_value }}.</source>
@@ -268,7 +268,7 @@
             </trans-unit>
             <trans-unit id="70">
                 <source>This value should be less than or equal to {{ compared_value }}.</source>
-                <target>.Bu değer {{ compared_value }} ile eşit veya düşük olmalıdır.</target>
+                <target>Bu değer {{ compared_value }} değerinden küçük veya ona eşit olmalıdır.</target>
             </trans-unit>
             <trans-unit id="71">
                 <source>This value should not be equal to {{ compared_value }}.</source>

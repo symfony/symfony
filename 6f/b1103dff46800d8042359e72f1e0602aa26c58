@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-16T06:48:55Z
+
+I pushed a check for targets whose constructor is private or protected. The mapper still skips that constructor, like before this PR. Without the check, a transform that returns `$value` for such a class fails with "Call to private method Invoice::__construct() from scope Symfony\Component\ObjectMapper\ObjectMapper". The docs use a private constructor in their class-level transform example, so I'd keep that case working.

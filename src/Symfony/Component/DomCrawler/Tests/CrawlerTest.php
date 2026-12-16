@@ -211,9 +211,7 @@ class CrawlerTest extends TestCase
 
     public static function provideXmlContentWithByteOrderMarksInKeywords(): iterable
     {
-        $utf32 = static function (string $content): string {
-            return mb_convert_encoding($content, 'UTF-32BE', 'UTF-8');
-        };
+        $utf32 = static fn (string $content): string => mb_convert_encoding($content, 'UTF-32BE', 'UTF-8');
 
         yield 'document type' => [$utf32('<!')."\0\0\xFE\xFF".$utf32('DOCTYPE a [<!ENTITY x "xx">]><a>&x;</a>')];
         yield 'attribute list' => [$utf32('<!DOCTYPE a [<!')."\0\0\xFE\xFF".$utf32('ATTLIST b c CDATA "d">]><a><b/></a>')];
@@ -244,7 +242,7 @@ class CrawlerTest extends TestCase
     public static function provideAmplifyingXmlContent(): iterable
     {
         yield 'parameter entity' => ['<!DOCTYPE r [<!ENTITY % a "'.str_repeat('<!--c-->', 800).'">'.str_repeat('%a;', 2000).']><r/>'];
-        yield 'attribute defaults' => ['<!DOCTYPE r ['.implode('', array_map(static function ($i) { return '<!ATTLIST e a'.$i.' CDATA "v">'; }, range(1, 500))).']><r>'.str_repeat('<e/>', 500).'</r>'];
+        yield 'attribute defaults' => ['<!DOCTYPE r ['.implode('', array_map(static fn ($i) => '<!ATTLIST e a'.$i.' CDATA "v">', range(1, 500))).']><r>'.str_repeat('<e/>', 500).'</r>'];
     }
 
     #[RequiresPhpExtension('iconv')]
@@ -1122,6 +1120,32 @@ class CrawlerTest extends TestCase
 
         $this->assertCount(1, $crawler->selectButton('FooBarValue'), '->selectButton() selects buttons with form attribute too');
         $this->assertCount(1, $crawler->selectButton('FooBarName'), '->selectButton() selects buttons with form attribute too');
+    }
+
+    public function testSelectButtonMatchesInputIdsAndNamesRegardlessOfType()
+    {
+        $crawler = $this->createCrawler('<form>
+            <input id="Save" value="Other">
+            <input id="choice" type="radio" name="Save">
+            <input id="text" type="text" value="Save">
+            <input id="hidden" type="hidden" value="Save">
+            <input id="submit" type="SuBmIt" value="Save changes">
+            <input id="button" type="BUTTON" value="Save">
+            <input id="image" type="Image" alt="Save">
+        </form>');
+
+        $this->assertSame(['Save', 'choice', 'submit', 'button', 'image'], $crawler->selectButton('Save')->extract(['id']));
+    }
+
+    public function testSelectButtonWithEmptyLabelMatchesImageWithoutAlt()
+    {
+        $crawler = $this->createCrawler('<form>
+            <input id="missing" type="image">
+            <input id="empty" type="image" alt="">
+            <input id="labelled" type="image" alt="Save">
+        </form>');
+
+        $this->assertSame(['missing', 'empty'], $crawler->selectButton('')->extract(['id']));
     }
 
     public function testSelectButtonWithSingleQuotesInNameAttribute()

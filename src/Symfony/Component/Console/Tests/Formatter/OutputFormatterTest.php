@@ -423,6 +423,13 @@ class OutputFormatterTest extends TestCase
         $this->assertSame("\e[31mfoo".str_repeat("\e[0m", 20000)."\n", $formatter->formatAndWrap("\e[31mfoo\n".str_repeat("\e[0m", 20000), 5));
     }
 
+    public function testFormatAndWrapContinuesFromTheWidthOfTheLastWrappedLine()
+    {
+        $formatter = new OutputFormatter();
+
+        $this->assertSame("字字\n字ab\ncd", $formatter->formatAndWrap('<info>字字字</info>abc<comment>d</comment>', 4));
+    }
+
     public function testFormatAndWrapWithWideCharacters()
     {
         $formatter = new OutputFormatter(true);

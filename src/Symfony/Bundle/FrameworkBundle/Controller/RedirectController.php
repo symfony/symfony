@@ -17,6 +17,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Routing\Exception\ExceptionInterface;
+use Symfony\Component\Routing\Exception\InvalidParameterException;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
@@ -93,7 +94,7 @@ class RedirectController
             $statusCode = $permanent ? 301 : 302;
         }
 
-        $url = $this->router->generate($route, $attributes, UrlGeneratorInterface::ABSOLUTE_URL);
+        $url = $this->generateUrl($route, $attributes);
 
         // the query string is chosen by the client: it may fill query parameters and path placeholders of the
         // target route, but not its host, which would make the redirection point to a site of its choosing;
@@ -101,10 +102,26 @@ class RedirectController
         while ($query && null !== ($host = parse_url($url, \PHP_URL_HOST)) && strtolower($host) !== $request->getHost() && $hostParameters = $this->getHostParameters($route, $attributes, $query, $host)) {
             $attributes = array_diff_key($attributes, $hostParameters);
             $query = array_diff_key($query, $hostParameters);
-            $url = $this->router->generate($route, $attributes, UrlGeneratorInterface::ABSOLUTE_URL);
+            $url = $this->generateUrl($route, $attributes);
         }
 
         return new RedirectResponse($url, $statusCode);
+    }
+
+    private function generateUrl(string $route, array $attributes): string
+    {
+        try {
+            $url = $this->router->generate($route, $attributes, UrlGeneratorInterface::ABSOLUTE_URL);
+        } catch (InvalidParameterException $e) {
+            throw new HttpException(404, $e->getMessage(), $e);
+        }
+
+        // the generator returns an empty string instead of throwing when requirements are not strict
+        if ('' === $url) {
+            throw new HttpException(404);
+        }
+
+        return $url;
     }
 
     /**

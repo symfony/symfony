@@ -34,6 +34,13 @@ class Vote
     public array $extraData = [];
 
     /**
+     * The votes cast on the checks that the voted expression or closure made.
+     *
+     * @var list<Vote>
+     */
+    public array $nestedVotes = [];
+
+    /**
      * The denied attribute a fresh authentication could grant, see {@see requestReAuthentication()}.
      */
     public private(set) ?string $reAuthenticationAttribute = null;

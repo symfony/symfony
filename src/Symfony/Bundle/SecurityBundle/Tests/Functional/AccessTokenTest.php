@@ -235,6 +235,16 @@ class AccessTokenTest extends AbstractWebTestCase
         $this->assertSame('Bearer realm="My API",error="insufficient_scope",error_description="The request requires higher privileges than provided by the access token.",scope="openid profile:read"', $response->headers->get('WWW-Authenticate'));
     }
 
+    public function testAllowIfDeniedOnTheScopesItsChecksRequire()
+    {
+        $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_scope_expression.yml']);
+        $client->request('GET', '/foo', [], [], ['HTTP_AUTHORIZATION' => 'Bearer SCOPED_ACCESS_TOKEN']);
+        $response = $client->getResponse();
+
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertSame('Bearer realm="My API",error="insufficient_scope",error_description="The request requires higher privileges than provided by the access token.",scope="profile:write admin:manage"', $response->headers->get('WWW-Authenticate'));
+    }
+
     public function testIsGrantedDeniedOnAMissingScope()
     {
         $client = $this->createClient(['test_case' => 'AccessToken', 'root_config' => 'config_scope.yml']);

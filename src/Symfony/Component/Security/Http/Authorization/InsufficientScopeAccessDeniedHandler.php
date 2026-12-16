@@ -13,6 +13,8 @@ namespace Symfony\Component\Security\Http\Authorization;
 
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Security\Core\Authorization\Voter\Vote;
+use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Http\AccessToken\SenderConstraintInterface;
 
@@ -49,12 +51,7 @@ class InsufficientScopeAccessDeniedHandler implements AccessDeniedHandlerInterfa
 
     public function handle(Request $request, AccessDeniedException $accessDeniedException): ?Response
     {
-        $scopes = [];
-        foreach ($accessDeniedException->getAttributes() as $attribute) {
-            if (\is_string($attribute) && null !== $requiredScopes = OAuth2ScopeVoter::getRequiredScopes($attribute)) {
-                $scopes = array_merge($scopes, $requiredScopes);
-            }
-        }
+        $scopes = self::getRequiredScopes($accessDeniedException->getAttributes()) ?: self::getDeniedScopes($accessDeniedException->getAccessDecision()->votes ?? []);
 
         if (!$scopes) {
             return $this->inner?->handle($request, $accessDeniedException);
@@ -68,6 +65,44 @@ class InsufficientScopeAccessDeniedHandler implements AccessDeniedHandlerInterfa
                 'WWW-Authenticate' => $this->getAuthenticateHeader($request, $scopes),
             ]
         );
+    }
+
+    /**
+     * Reads the scopes the denying OAuth2 votes list, down to the checks a denying expression or closure made, for a denial whose attributes require none.
+     *
+     * @param Vote[] $votes
+     *
+     * @return string[]
+     */
+    private static function getDeniedScopes(array $votes): array
+    {
+        $scopes = [];
+        foreach ($votes as $vote) {
+            if (VoterInterface::ACCESS_DENIED !== $vote->result) {
+                continue;
+            }
+
+            $scopes = array_merge($scopes, $vote->extraData[OAuth2ScopeVoter::REQUIRED_SCOPES] ?? [], self::getDeniedScopes($vote->nestedVotes));
+        }
+
+        return $scopes;
+    }
+
+    /**
+     * Reads the scopes the denied attributes require.
+     *
+     * @return string[]
+     */
+    private static function getRequiredScopes(array $attributes): array
+    {
+        $scopes = [];
+        foreach ($attributes as $attribute) {
+            if (\is_string($attribute) && null !== $requiredScopes = OAuth2ScopeVoter::getRequiredScopes($attribute)) {
+                $scopes = array_merge($scopes, $requiredScopes);
+            }
+        }
+
+        return $scopes;
     }
 
     /**

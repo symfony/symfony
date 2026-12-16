@@ -62,7 +62,7 @@ class ExpressionVoter implements CacheableVoterInterface
             }
 
             $variables ??= $this->getVariables($token, $subject);
-            $variables['auth_checker'] = $authChecker = new NestedAuthorizationChecker($this->accessDecisionManager ? new TokenAuthorizationChecker($token, $this->accessDecisionManager, $this->authChecker, $this->tokenStorage) : $this->authChecker);
+            $variables['auth_checker'] = $authChecker = new NestedAuthorizationChecker($this->accessDecisionManager ? new TokenAuthorizationChecker($token, $this->accessDecisionManager, $this->authChecker, $this->tokenStorage) : $this->authChecker, $vote);
 
             $result = VoterInterface::ACCESS_DENIED;
 

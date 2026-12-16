@@ -107,6 +107,20 @@ class ClosureVoterTest extends TestCase
         yield 'not an admin' => ['ROLE_USER', null];
     }
 
+    public function testAClosureKeepsTheVotesOfItsChecks()
+    {
+        $token = new UsernamePasswordToken(new InMemoryUser('john', 'password', ['ROLE_USER']), 'main', ['ROLE_USER']);
+        $tokenStorage = new TokenStorage();
+        $tokenStorage->setToken($token);
+        $voter = new ClosureVoter(new AuthorizationChecker($tokenStorage, new AccessDecisionManager([new RoleVoter()])));
+
+        $this->assertSame(VoterInterface::ACCESS_DENIED, $voter->vote($token, null, [static fn (IsGrantedContext $context): bool => $context->isGranted('ROLE_ADMIN') || $context->isGranted('ROLE_MANAGER')], $vote = new Vote()));
+        $this->assertSame([
+            [VoterInterface::ACCESS_DENIED, ['The user doesn\'t have ROLE_ADMIN.']],
+            [VoterInterface::ACCESS_DENIED, ['The user doesn\'t have ROLE_MANAGER.']],
+        ], array_map(static fn (Vote $nestedVote): array => [$nestedVote->result, $nestedVote->reasons], $vote->nestedVotes));
+    }
+
     public function testChecksDecideForTheVotedToken()
     {
         $tokenStorage = new TokenStorage();

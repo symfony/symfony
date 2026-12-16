@@ -187,6 +187,17 @@ class SymfonyStyleTest extends TestCase
         $this->assertStringNotContainsString("\e[", $display);
     }
 
+    public function testOutlineBlockPreservesLinesAndSeparatesMessages()
+    {
+        $output = new BufferedOutput();
+        $io = new SymfonyStyle(new ArrayInput([]), $output);
+        $io->outlineError(["Prénom\r\nAdresse", "Город\nИндекс"]);
+
+        preg_match_all('/^ │ (.*?) │\r?$/m', $output->fetch(), $matches);
+
+        $this->assertSame(['', 'Prénom', 'Adresse', '', 'Город', 'Индекс', ''], array_map('rtrim', $matches[1]));
+    }
+
     public function testOutlineBlockKeepsTheBackslashThatEndsAFullLine()
     {
         $this->command->setCode(static function (InputInterface $input, OutputInterface $output) {

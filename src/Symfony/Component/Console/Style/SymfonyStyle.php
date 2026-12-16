@@ -578,7 +578,9 @@ class SymfonyStyle extends OutputStyle
             }
 
             $message = str_replace("\r\n", "\n", $message);
-            $lines = array_merge($lines, explode("\n", $outputWrapper->wrap($message, $contentWidth, "\n")));
+            foreach (explode("\n", $outputWrapper->wrap($message, $contentWidth, "\n")) as $line) {
+                $lines[] = $line;
+            }
 
             if (\count($messages) > 1 && $key < \count($messages) - 1) {
                 $lines[] = '';

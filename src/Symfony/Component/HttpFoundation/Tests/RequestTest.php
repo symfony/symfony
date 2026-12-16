@@ -454,6 +454,16 @@ b'])]
         $this->assertSame($expected, $request->server->get('REQUEST_URI'), 'Normalize the request URI.');
     }
 
+    public function testCreateWithHtmlEntitiesInQueryString()
+    {
+        $request = Request::create('http://test.com/foo?a=1&amp;b=2&amp;c=%26amp%3B');
+
+        $this->assertSame(['a' => '1', 'b' => '2', 'c' => '&amp;'], $request->query->all());
+        $this->assertSame('a=1&b=2&c=%26amp%3B', $request->server->get('QUERY_STRING'));
+        $this->assertSame('/foo?a=1&b=2&c=%26amp%3B', $request->getRequestUri());
+        $this->assertSame(Request::create('http://test.com/foo?a=1&b=2&c=%26amp%3B')->getUri(), $request->getUri());
+    }
+
     public function testCreateCheckPrecedence()
     {
         // server is used by default
@@ -1254,6 +1264,8 @@ b'])]
         return [
             [['127.0.0.1'],                              '127.0.0.1', 'for="_gazonk"',                                      null],
             [['127.0.0.1'],                              '127.0.0.1', 'for="_gazonk"',                                      ['127.0.0.1']],
+            [['127.0.0.1'],                              '127.0.0.1', 'for=10.1.2.3, for=unknown',                          ['127.0.0.1']],
+            [['127.0.0.1'],                              '127.0.0.1', 'for=10.1.2.3, for="_hidden"',                        ['127.0.0.1']],
             [['88.88.88.88'],                            '127.0.0.1', 'for="88.88.88.88:80"',                               ['127.0.0.1']],
             [['192.0.2.60'],                             '::1',       'for=192.0.2.60;proto=http;by=203.0.113.43',          ['::1']],
             [['2620:0:1cfe:face:b00c::3', '192.0.2.43'], '::1',       'for=192.0.2.43, for="[2620:0:1cfe:face:b00c::3]"',   ['::1']],
@@ -1393,6 +1405,14 @@ b'])]
             // invalid forwarded IP is ignored
             [['88.88.88.88'], '127.0.0.1', 'unknown,88.88.88.88', ['127.0.0.1']],
             [['88.88.88.88'], '127.0.0.1', '}__test|O:21:&quot;JDatabaseDriverMysqli&quot;:3:{s:2,88.88.88.88', ['127.0.0.1']],
+
+            // a hop that isn't an IP hides the client, so the values on its left are ignored
+            [['127.0.0.1'], '127.0.0.1', '10.1.2.3, unknown', ['127.0.0.1']],
+            [['127.0.0.1'], '127.0.0.1', '10.1.2.3, _hidden', ['127.0.0.1']],
+            [['127.0.0.1'], '127.0.0.1', '10.1.2.3, unix:', ['127.0.0.1']],
+            [['127.0.0.1'], '127.0.0.1', '123.45.67.89, unknown', ['127.0.0.1', '123.45.67.89']],
+            [['123.45.67.89'], '127.0.0.1', '10.1.2.3, unknown, 123.45.67.89', ['127.0.0.1', '123.45.67.89']],
+            [['88.88.88.88', '10.1.2.3'], '127.0.0.1', '10.1.2.3, unknown, 88.88.88.88', ['127.0.0.1']],
         ];
     }
 

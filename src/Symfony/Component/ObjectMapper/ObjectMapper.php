@@ -149,10 +149,16 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         }
 
         if ($map && $map->transform) {
+            $targetBeforeTransform = $mappedTarget;
+            $valuesBeforeTransform = get_mangled_object_vars($mappedTarget);
             $mappedTarget = $this->applyTransforms($map, $mappedTarget, $source, null);
 
             if (!\is_object($mappedTarget)) {
                 throw new MappingTransformException(\sprintf('Cannot map "%s" to a non-object target of type "%s".', get_debug_type($source), get_debug_type($mappedTarget)));
+            }
+
+            if ($mappedTarget === $targetBeforeTransform && $targetRefl->getConstructor()?->isPublic() && get_mangled_object_vars($mappedTarget) === $valuesBeforeTransform) {
+                $map = null;
             }
         }
 

@@ -156,7 +156,7 @@ final class ReflectionPropertyMetadataFactory implements PropertyMetadataFactory
             return PropertyReadability::ALWAYS;
         }
 
-        if (!$lookupRefl->getProperty($property)->isPublic()) {
+        if (!$lookupRefl->getProperty($property)->isPublic() || $declared->isStatic()) {
             return $hasMagicGet ? PropertyReadability::ALWAYS : PropertyReadability::NEVER;
         }
 
@@ -212,7 +212,7 @@ final class ReflectionPropertyMetadataFactory implements PropertyMetadataFactory
             return $this->isWrittenDirectly($targetRefl, $property);
         }
 
-        if (!$targetRefl->hasProperty($property) || !($reflProperty = $targetRefl->getProperty($property))->isPublic()) {
+        if (!$targetRefl->hasProperty($property) || !($reflProperty = $targetRefl->getProperty($property))->isPublic() || $reflProperty->isStatic()) {
             return false;
         }
 

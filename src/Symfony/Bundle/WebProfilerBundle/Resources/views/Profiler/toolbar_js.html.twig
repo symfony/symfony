@@ -790,6 +790,16 @@
                     },
                 };
             })();
+
+            /* A Turbo morph puts the toolbar placeholder of the new request into the page but does not run this script, so load it here */
+            document.addEventListener('turbo:morph', function () {
+                /* The attempt counter stays empty until a loader starts, so this skips a placeholder that is already loading or was canceled */
+                var triesCounter = document.querySelector('.sf-toolbar [id^="sfLoadCounter-"]:empty');
+
+                if (triesCounter) {
+                    Sfjs.loadToolbar(triesCounter.id.replace(/^sfLoadCounter-/, ''));
+                }
+            });
         }
 
         Sfjs.loadToolbar('{{ token }}');

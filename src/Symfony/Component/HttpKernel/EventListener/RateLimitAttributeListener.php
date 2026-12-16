@@ -128,6 +128,17 @@ final class RateLimitAttributeListener implements EventSubscriberInterface
     }
 
     /**
+     * @internal
+     */
+    public function onKernelController(ControllerEvent|ControllerArgumentsEvent $event, string $eventName, EventDispatcherInterface $dispatcher): void
+    {
+        foreach ($event->getAttributes(RateLimit::class) as $attribute) {
+            $this->expressionLanguage ??= class_exists(ExpressionLanguage::class) ? new ExpressionLanguage() : null;
+            $this->onKernelControllerAttribute(new ControllerAttributeEvent($attribute, $event, $this->expressionLanguage), $eventName, $dispatcher);
+        }
+    }
+
+    /**
      * Adds the X-RateLimit-* headers to the response.
      */
     public function onKernelResponse(ResponseEvent $event): void
@@ -158,6 +169,14 @@ final class RateLimitAttributeListener implements EventSubscriberInterface
 
     public static function getSubscribedEvents(): array
     {
+        if (!class_exists(ControllerAttributesListener::class, false)) {
+            return [
+                KernelEvents::CONTROLLER => ['onKernelController', -10000],
+                KernelEvents::CONTROLLER_ARGUMENTS => ['onKernelController', -10000],
+                KernelEvents::RESPONSE => 'onKernelResponse',
+            ];
+        }
+
         return [
             KernelEvents::CONTROLLER.'.'.RateLimit::class => 'onKernelControllerAttribute',
             KernelEvents::CONTROLLER_ARGUMENTS.'.'.RateLimit::class => 'onKernelControllerAttribute',

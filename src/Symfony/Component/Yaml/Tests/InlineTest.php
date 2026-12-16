@@ -471,6 +471,18 @@ class InlineTest extends TestCase
             ['[ foo: [ bar: &anchor baz ], qux: *anchor ]', [['foo' => [['bar' => 'baz']]], ['qux' => 'baz']]],
             ['[ foo: [ '.str_repeat('bar:', 150).'baz"qux ] ]', [['foo' => [str_repeat('bar:', 150).'baz"qux']]]],
 
+            // single pair mappings with a quoted key
+            ['["foo": bar]', [['foo' => 'bar']]],
+            ["['foo' : bar]", [['foo' => 'bar']]],
+            ['["foo":bar]', [['foo' => 'bar']]],
+            ['[ "foo" : bar, baz ]', [['foo' => 'bar'], 'baz']],
+            ["[ 'foo': \"bar\", 'baz': 'qux' ]", [['foo' => 'bar'], ['baz' => 'qux']]],
+            ["[ 'foo' : [ bar, baz ], qux ]", [['foo' => ['bar', 'baz']], 'qux']],
+            ['[ "foo" : { bar: baz }, qux: quux ]', [['foo' => ['bar' => 'baz']], ['qux' => 'quux']]],
+            ['[ "foo" : bar, ]', [['foo' => 'bar']]],
+            ["[ 'foo, bar' : baz, [ 'qux' : quux ] ]", [['foo, bar' => 'baz'], [['qux' => 'quux']]]],
+            ['[ "foo": &anchor bar, "baz": *anchor ]', [['foo' => 'bar'], ['baz' => 'bar']]],
+
             // Binary string not utf8-compliant but starting with and utf8-equivalent "&" character
             ['{ uid: !!binary Ju0Yh+uqSXOagJZFTlUt8g== }', ['uid' => hex2bin('26ed1887ebaa49739a8096454e552df2')]],
         ];

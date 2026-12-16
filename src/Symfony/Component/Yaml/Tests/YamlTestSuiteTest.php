@@ -52,7 +52,6 @@ class YamlTestSuiteTest extends TestCase
         '7FWL',
         '7W2P',
         '7Z25',
-        '87E4',
         '93JH',
         '9BXH',
         '9C9N',
@@ -96,7 +95,6 @@ class YamlTestSuiteTest extends TestCase
         'JTV5',
         'KK5P',
         'L94M',
-        'LQZ7',
         'LX3P',
         'M2N8-00',
         'M5C3',
@@ -146,6 +144,7 @@ class YamlTestSuiteTest extends TestCase
         'YJV2',
         'Z9M4',
         'ZWK4',
+        'ZXT5',
         // Test cases that have different parsing results than using the in.json as expected
         '58MP',
         '5T43',

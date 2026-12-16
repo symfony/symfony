@@ -144,13 +144,25 @@ final class LockAttributeListener implements EventSubscriberInterface, ResetInte
     }
 
     /**
+     * @internal
+     */
+    public function onKernelController(ControllerEvent|ControllerArgumentsEvent $event): void
+    {
+        foreach ($event->getAttributes(Lock::class) as $attribute) {
+            $this->expressionLanguage ??= class_exists(ExpressionLanguage::class) ? new ExpressionLanguage() : null;
+            $this->onKernelControllerAttribute(new ControllerAttributeEvent($attribute, $event, $this->expressionLanguage));
+        }
+    }
+
+    /**
      * Releases the locks acquired for the request.
      *
-     * @param ControllerAttributeEvent<Lock, ResponseEvent|ExceptionEvent|FinishRequestEvent> $event
+     * @param ControllerAttributeEvent<Lock, ResponseEvent|ExceptionEvent|FinishRequestEvent>|ResponseEvent|ExceptionEvent|FinishRequestEvent $event
      */
-    public function releaseLocks(ControllerAttributeEvent $event): void
+    public function releaseLocks(ControllerAttributeEvent|ResponseEvent|ExceptionEvent|FinishRequestEvent $event): void
     {
-        $request = $event->kernelEvent->getRequest();
+        $kernelEvent = $event instanceof ControllerAttributeEvent ? $event->kernelEvent : $event;
+        $request = $kernelEvent->getRequest();
         $mainRequest = $this->requestStack->getMainRequest() ?? $request;
 
         // nothing to release for this request, or its locks are handed over to a streamed response that releases them once sent
@@ -160,8 +172,8 @@ final class LockAttributeListener implements EventSubscriberInterface, ResetInte
             return;
         }
 
-        if ($event->kernelEvent instanceof ResponseEvent
-            && ($response = $event->kernelEvent->getResponse()) instanceof StreamedResponse
+        if ($kernelEvent instanceof ResponseEvent
+            && ($response = $kernelEvent->getResponse()) instanceof StreamedResponse
             && $callback = $response->getCallback()
         ) {
             $this->streamedRequests[$request] = true;
@@ -208,6 +220,16 @@ final class LockAttributeListener implements EventSubscriberInterface, ResetInte
 
     public static function getSubscribedEvents(): array
     {
+        if (!class_exists(ControllerAttributesListener::class, false)) {
+            return [
+                KernelEvents::CONTROLLER => ['onKernelController', -10000],
+                KernelEvents::CONTROLLER_ARGUMENTS => ['onKernelController', -10000],
+                KernelEvents::RESPONSE => ['releaseLocks', 10000],
+                KernelEvents::EXCEPTION => ['releaseLocks', 10000],
+                KernelEvents::FINISH_REQUEST => ['releaseLocks', 10000],
+            ];
+        }
+
         return [
             KernelEvents::CONTROLLER.'.'.Lock::class => 'onKernelControllerAttribute',
             KernelEvents::CONTROLLER_ARGUMENTS.'.'.Lock::class => 'onKernelControllerAttribute',

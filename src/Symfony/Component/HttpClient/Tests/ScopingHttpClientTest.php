@@ -408,4 +408,28 @@ class ScopingHttpClientTest extends TestCase
         $this->assertSame('https://safe.example/foo?tag=c&scope=scope&page=2', $client->withOptions(['query' => ['tag' => 'c']])->withOptions(['query' => [['page' => 2]]])->request('GET', 'foo')->getInfo('url'));
         $this->assertSame('https://safe.example/foo?scope=scope', $client->withOptions(['query' => [['tag' => null]]])->request('GET', 'foo')->getInfo('url'));
     }
+
+    #[DataProvider('provideUrlsWithDotSegments')]
+    public function testScopesAreMatchedAgainstTheRequestedPath(string $url, string $expectedUrl, bool $inScope)
+    {
+        $client = new ScopingHttpClient(new MockHttpClient(), [
+            'https://safe\.example/public/' => ['auth_bearer' => 'scope-secret'],
+        ]);
+
+        $response = $client->request('GET', $url);
+
+        $this->assertSame($expectedUrl, $response->getInfo('url'));
+        $this->assertSame($inScope, \in_array('Authorization: Bearer scope-secret', $response->getRequestOptions()['headers'], true));
+    }
+
+    public static function provideUrlsWithDotSegments(): iterable
+    {
+        yield 'dot segments' => ['https://safe.example/public/../admin', 'https://safe.example/admin', false];
+        yield 'encoded dot segments' => ['https://safe.example/public/%2e%2E/admin', 'https://safe.example/admin', false];
+        yield 'dots encoded twice' => ['https://safe.example/public/%252e%252e/admin', 'https://safe.example/public/%252e%252e/admin', true];
+        yield 'encoded dots after a literal %' => ['https://safe.example/public/%%32%65%%32%65/admin', 'https://safe.example/public/%%32e%%32e/admin', true];
+        yield 'encoded digit inside a triplet' => ['https://safe.example/public/%2%65%2%65/admin', 'https://safe.example/public/%2%65%2%65/admin', true];
+        yield 'encoded digit after a literal %' => ['https://safe.example/public/%%32e%%32e/admin', 'https://safe.example/public/%%32e%%32e/admin', true];
+        yield 'nested literal %' => ['https://safe.example/public/%%%33%32%%36%35%%%33%32%%36%35/admin', 'https://safe.example/public/%%%332%%365%%%332%%365/admin', true];
+    }
 }

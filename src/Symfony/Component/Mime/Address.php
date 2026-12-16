@@ -45,6 +45,17 @@ final class Address
      */
     private const SIMPLE_ADDR_SPEC_PATTERN = '/^(?=[^@]{1,64}@[^@]{1,63}$)[a-zA-Z0-9_+-]++(?:\.[a-zA-Z0-9_+-]++)*+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,28}[a-zA-Z0-9])?\.)++[a-zA-Z](?:[a-zA-Z0-9-]{0,28}[a-zA-Z0-9])?$/D';
 
+    /**
+     * Specials (RFC 5322, 3.2.3) other than "." and the "@" separator can only appear in quoted strings,
+     * comments and a domain-literal.
+     */
+    private const ADDR_SPEC_STRUCTURE_PATTERN = '/^
+        (?(DEFINE)(?<comment>\((?:[^()\\\\]++|\\\\.)*+\)))
+        (?:"(?:[^"\\\\]++|\\\\.)*+"|(?&comment)|[^"()<>\[\]@,;:\\\\]++)++
+        @
+        (?:(?:(?&comment)|[^"()<>\[\]@,;:\\\\]++)++|(?:(?&comment)|[ ])*+\[[^\[\]\\\\]*+\](?:(?&comment)|[ ])*+)
+    $/xD';
+
     private static EmailValidator $validator;
     private static IdnAddressEncoder $encoder;
 
@@ -169,6 +180,10 @@ final class Address
         // the validator parses addresses one character at a time, which makes it the main cost of building simple emails
         if (preg_match(self::SIMPLE_ADDR_SPEC_PATTERN, $address)) {
             return true;
+        }
+
+        if (!preg_match(self::ADDR_SPEC_STRUCTURE_PATTERN, $address)) {
+            return false;
         }
 
         // the message id validation is needed as this class also holds the ids of the Message-ID,

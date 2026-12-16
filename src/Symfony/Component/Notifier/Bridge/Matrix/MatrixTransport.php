@@ -86,7 +86,7 @@ final class MatrixTransport extends AbstractTransport
             $options['body'] = strip_tags($message->getSubject());
         }
 
-        $response = $this->request('PUT', \sprintf('/_matrix/client/v3/rooms/%s/send/%s/%s', $recipient, 'm.room.message', Uuid::v4()), ['json' => $options]);
+        $response = $this->request('PUT', \sprintf('/_matrix/client/v3/rooms/%s/send/%s/%s', rawurlencode($recipient), 'm.room.message', Uuid::v4()), ['json' => $options]);
 
         $success = $response->toArray(false);
         $sentMessage = new SentMessage($message, (string) $this);

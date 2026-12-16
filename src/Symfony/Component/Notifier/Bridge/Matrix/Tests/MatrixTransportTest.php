@@ -11,7 +11,9 @@
 
 namespace Symfony\Component\Notifier\Bridge\Matrix\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\Notifier\Bridge\Matrix\MatrixOptions;
 use Symfony\Component\Notifier\Bridge\Matrix\MatrixTransport;
 use Symfony\Component\Notifier\Exception\LogicException;
@@ -57,5 +59,28 @@ final class MatrixTransportTest extends TransportTestCase
         $transport = self::createTransport();
         $this->expectException(LogicException::class);
         $transport->send(new ChatMessage('Hello!', new MatrixOptions(['recipient_id' => '@user:matrix.io', 'msgtype' => 'm.anything'])));
+    }
+
+    #[DataProvider('provideRoomIds')]
+    public function testSendPutsTheRoomIdInOnePathSegment(string $roomId, string $expectedUrlPrefix)
+    {
+        $requestedUrl = null;
+        $client = new MockHttpClient(static function (string $method, string $url) use (&$requestedUrl) {
+            $requestedUrl = $url;
+
+            return new JsonMockResponse(['event_id' => '$143273582443PhrSn:example.org']);
+        });
+        $transport = self::createTransport($client)->setHost('host.test');
+
+        $transport->send(new ChatMessage('Hello!', new MatrixOptions(['recipient_id' => $roomId, 'format' => 'org.matrix.custom.html'])));
+
+        $this->assertStringStartsWith($expectedUrlPrefix, $requestedUrl);
+    }
+
+    public static function provideRoomIds(): iterable
+    {
+        yield ['!room:example.org', 'http://host.test/_matrix/client/v3/rooms/%21room%3Aexample.org/send/m.room.message/'];
+        yield ['!room:example.org/state/m.room.power_levels#', 'http://host.test/_matrix/client/v3/rooms/%21room%3Aexample.org%2Fstate%2Fm.room.power_levels%23/send/m.room.message/'];
+        yield ['!room:example.org/redact/$event:example.org/1?', 'http://host.test/_matrix/client/v3/rooms/%21room%3Aexample.org%2Fredact%2F%24event%3Aexample.org%2F1%3F/send/m.room.message/'];
     }
 }

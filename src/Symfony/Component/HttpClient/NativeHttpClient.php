@@ -70,6 +70,18 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
     {
         [$url, $options] = self::prepareRequest($method, $url, $options, $this->defaultOptions);
 
+        if ($preConnectResolver = $options['extra']['pre_connect_resolver'] ?? null) {
+            // Hosts in the "resolve" option are not passed to the resolver, and the resolver works without "pre_connect" too
+            $resolve = $options['resolve'];
+            $options['extra']['pre_connect_resolver'] = static fn (string $host): ?string => $resolve[$host] ?? $preConnectResolver($host);
+            $options['extra']['pre_connect'] ??= static function () {};
+        }
+
+        if ($preConnect = $options['extra']['pre_connect'] ?? null) {
+            // Each connection is checked, so redirects can be followed up to the limit that comes with "pre_connect"
+            $options['max_redirects'] = $options['extra']['pre_connect_max_redirects'] ?? $options['max_redirects'];
+        }
+
         if ($options['bindto']) {
             if (file_exists($options['bindto'])) {
                 throw new TransportException(__CLASS__.' cannot bind to local Unix sockets, use e.g. CurlHttpClient instead.');
@@ -255,7 +267,7 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
 
         $context = stream_context_create($context, ['notification' => $notification]);
 
-        $resolver = static function ($multi) use ($context, $options, $url, &$info, $onProgress) {
+        $resolver = static function ($multi) use ($context, $options, $url, &$info, $onProgress, $preConnect) {
             $authority = $url['authority'];
             [$host, $port] = self::parseHostPort($url, $info);
 
@@ -266,8 +278,10 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
             $proxy = self::getProxy($options['proxy'], $url, $options['no_proxy']);
 
             if (!self::configureHeadersAndProxy($context, $host, $options['headers'], $proxy, 'https:' === $url['scheme'])) {
-                $ip = self::dnsResolve($host, $multi, $info, $onProgress);
+                $ip = self::dnsResolve($host, $multi, $info, $onProgress, $preConnect, resolver: $options['extra']['pre_connect_resolver'] ?? null);
                 $url['authority'] = substr_replace($url['authority'], $ip, -\strlen($host) - \strlen($port), \strlen($host));
+            } elseif ($preConnect) {
+                self::dnsResolve(parse_url($proxy['url'], \PHP_URL_HOST), $multi, $info, $onProgress, $preConnect, parse_url($proxy['url'], \PHP_URL_PORT));
             }
 
             // the fragment is for the client only, but the full URL is sent to proxies
@@ -335,15 +349,21 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
      * Resolves the IP of the host using the local DNS cache if possible.
      *
      * @param-immediately-invoked-callable $onProgress
+     *
+     * @param int|null      $proxyPort The port of the proxy, when $host is the host of a proxy
+     * @param \Closure|null $resolver  The "pre_connect_resolver" option, used before the local DNS cache
      */
-    private static function dnsResolve(string $host, NativeClientState $multi, array &$info, ?\Closure $onProgress): string
+    private static function dnsResolve(string $host, NativeClientState $multi, array &$info, ?\Closure $onProgress, ?callable $preConnect = null, ?int $proxyPort = null, ?\Closure $resolver = null): string
     {
+        $hostname = $host;
         $flag = '' !== $host && '[' === $host[0] && ']' === $host[-1] && str_contains($host, ':') ? \FILTER_FLAG_IPV6 : \FILTER_FLAG_IPV4;
         $ip = \FILTER_FLAG_IPV6 === $flag ? substr($host, 1, -1) : $host;
         $now = microtime(true);
 
         if (filter_var($ip, \FILTER_VALIDATE_IP, $flag)) {
             // The host is already an IP address
+        } elseif (null !== $ip = $resolver ? $resolver($host) : null) {
+            // The host was resolved by "pre_connect_resolver"
         } elseif (null === $ip = $multi->dnsCache[$host] ?? null) {
             $info['debug'] .= "* Hostname was NOT found in DNS cache\n";
 
@@ -375,6 +395,10 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
         $info['namelookup_time'] = microtime(true) - ($info['start_time'] ?: $now);
         $info['primary_ip'] = $ip;
 
+        if ($preConnect) {
+            $preConnect($ip, $hostname, $proxyPort ?? (int) $info['primary_port'], implode('', $info['url']));
+        }
+
         if ($onProgress) {
             // Notify DNS resolution
             $onProgress();
@@ -398,7 +422,10 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
             }
         }
 
-        return static function (NativeClientState $multi, ?string $location, $context) use (&$redirectHeaders, $proxy, &$info, $maxRedirects, $onProgress): ?string {
+        $preConnect = $options['extra']['pre_connect'] ?? null;
+        $resolver = $options['extra']['pre_connect_resolver'] ?? null;
+
+        return static function (NativeClientState $multi, ?string $location, $context) use (&$redirectHeaders, $proxy, &$info, $maxRedirects, $onProgress, $preConnect, $resolver): ?string {
             if (null === $location || $info['http_code'] < 300 || 400 <= $info['http_code']) {
                 $info['redirect_url'] = null;
 
@@ -453,8 +480,10 @@ final class NativeHttpClient implements HttpClientInterface, LoggerAwareInterfac
             }
 
             if ($dnsResolve) {
-                $ip = self::dnsResolve($host, $multi, $info, $onProgress);
+                $ip = self::dnsResolve($host, $multi, $info, $onProgress, $preConnect, resolver: $resolver);
                 $url['authority'] = substr_replace($url['authority'], $ip, -\strlen($host) - \strlen($port), \strlen($host));
+            } elseif ($preConnect) {
+                self::dnsResolve(parse_url($proxy['url'], \PHP_URL_HOST), $multi, $info, $onProgress, $preConnect, parse_url($proxy['url'], \PHP_URL_PORT));
             }
 
             unset($url['fragment']);

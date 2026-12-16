@@ -13,14 +13,11 @@ namespace Symfony\Component\HttpClient\Tests;
 
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Cache\Adapter\ArrayAdapter;
-use Symfony\Component\Cache\Adapter\TagAwareAdapter;
-use Symfony\Component\HttpClient\CachingHttpClient;
 use Symfony\Component\HttpClient\DnsResolvingHttpClient;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpClient\ScopingHttpClient;
-use Symfony\Component\HttpClient\UriTemplateHttpClient;
 use Symfony\Contracts\Service\ResetInterface;
 
 class DnsResolvingHttpClientTest extends TestCase
@@ -59,81 +56,77 @@ class DnsResolvingHttpClientTest extends TestCase
         $this->assertSame(200, $client->request('GET', 'http://example.com/')->getStatusCode());
     }
 
-    public function testResolverIsCalledOnRedirect()
-    {
-        $resolvedHosts = [];
-        $responses = [
-            new MockResponse('', ['http_code' => 302, 'redirect_url' => 'http://other.example.com/target']),
-            function (string $method, string $url, array $options) {
-                $this->assertSame('http://other.example.com/target', $url);
-                $this->assertSame('10.0.0.2', $options['resolve']['other.example.com'] ?? null);
-
-                return new MockResponse('Redirected');
-            },
-        ];
-
-        $client = new DnsResolvingHttpClient(new MockHttpClient($responses), static function (string $host) use (&$resolvedHosts): ?string {
-            $resolvedHosts[] = $host;
-
-            return '10.0.0.'.\count($resolvedHosts);
-        });
-        $response = $client->request('GET', 'http://example.com/');
-
-        $this->assertSame('Redirected', $response->getContent());
-        $this->assertSame(['example.com', 'other.example.com'], $resolvedHosts);
-    }
-
-    public function testPostBecomesGetOnRedirect()
-    {
-        $responses = [
-            new MockResponse('', ['http_code' => 302, 'redirect_url' => 'http://example.com/target']),
-            function (string $method, string $url, array $options) {
-                $this->assertSame('GET', $method);
-
-                return new MockResponse('Redirected');
-            },
-        ];
-
-        $client = new DnsResolvingHttpClient(new MockHttpClient($responses), static fn (string $host): ?string => '1.2.3.4');
-
-        $this->assertSame('Redirected', $client->request('POST', 'http://example.com/', ['body' => 'foo'])->getContent());
-    }
-
-    public function testRedirectToAnotherOriginDropsDefaultCredentials()
+    public function testRedirectsNeedAClientThatSupportsPreConnectResolver()
     {
         $requests = [];
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
-            $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null, $options['auth_ntlm'] ?? null];
+        $client = new DnsResolvingHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$url, $options['max_redirects'], $options['extra']['pre_connect_max_redirects'], $options['extra']['pre_connect_resolver']('other.example.com')];
 
-            return match (\count($requests) % 3) {
-                1 => new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://other.example.com/']),
-                2 => new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://example.com/back']),
-                default => new MockResponse('OK'),
-            };
+            return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'http://other.example.com/target']);
+        }), static fn (string $host): ?string => 'other.example.com' === $host ? '10.0.0.2' : '10.0.0.1');
+
+        $response = $client->request('GET', 'http://example.com/', ['max_redirects' => 3]);
+
+        try {
+            $response->getStatusCode();
+            $this->fail(TransportException::class.' expected');
+        } catch (TransportException $e) {
+            $this->assertSame('The client decorated by "Symfony\Component\HttpClient\DnsResolvingHttpClient" must support the "pre_connect_resolver" option to follow the redirect to "http://other.example.com/target".', $e->getMessage());
+        }
+
+        $this->assertSame([['http://example.com/', 0, 3, '10.0.0.2']], $requests);
+    }
+
+    public function testRedirectsAreReturnedWhenTheyShouldNotBeFollowed()
+    {
+        $client = new DnsResolvingHttpClient(new MockHttpClient([
+            new MockResponse('', ['http_code' => 302, 'redirect_url' => 'http://other.example.com/target']),
+            new MockResponse('', ['http_code' => 304]),
+        ]), static fn (string $host): ?string => '10.0.0.1');
+
+        $this->assertSame(302, $client->request('GET', 'http://example.com/', ['max_redirects' => 0])->getStatusCode());
+        $this->assertSame(304, $client->request('GET', 'http://example.com/')->getStatusCode());
+    }
+
+    public function testRedirectsFollowedByTheClientAreReturnedAsIs()
+    {
+        $client = new DnsResolvingHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) {
+            // Like the transports that support "pre_connect_resolver", call "pre_connect" before connecting
+            $options['extra']['pre_connect']('10.0.0.1', 'example.com', 80, $url);
+
+            return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'http://other.example.com/target', 'redirect_count' => 3]);
+        }), static fn (string $host): ?string => '10.0.0.1');
+
+        $response = $client->request('GET', 'http://example.com/', ['max_redirects' => 3]);
+
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame(3, $response->getInfo('redirect_count'));
+    }
+
+    public function testRedirectsFollowedOnPooledConnectionsAreReturnedAsIs()
+    {
+        // AmpHttpClient doesn't call "pre_connect" when the connections come from the pool
+        $client = new DnsResolvingHttpClient(new MockHttpClient(new MockResponse('', ['http_code' => 302, 'redirect_url' => 'http://other.example.com/target', 'redirect_count' => 3])), static fn (string $host): ?string => '10.0.0.1');
+
+        $response = $client->request('GET', 'http://example.com/', ['max_redirects' => 3]);
+
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame(3, $response->getInfo('redirect_count'));
+    }
+
+    public function testResolverOfTheOuterDecoratorComesFirst()
+    {
+        $resolved = [];
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$resolved) {
+            $resolved = array_map($options['extra']['pre_connect_resolver'], ['a.example.com', 'b.example.com', 'c.example.com']);
+
+            return new MockResponse('OK');
         });
-        $resolver = static fn (string $host): ?string => null;
+        $client = new DnsResolvingHttpClient($client, static fn (string $host): ?string => ['a.example.com' => '10.0.0.2', 'b.example.com' => '10.0.0.2'][$host] ?? null);
+        $client = new DnsResolvingHttpClient($client, static fn (string $host): ?string => ['a.example.com' => '10.0.0.1'][$host] ?? null);
 
-        $client = new DnsResolvingHttpClient($mockClient->withOptions([
-            'auth_basic' => 'foo:bar',
-            'headers' => ['Cookie' => 'a=b'],
-            'auth_ntlm' => 'foo:bar',
-        ]), $resolver);
-        $client->request('GET', 'https://example.com/')->getContent();
-
-        $client = (new DnsResolvingHttpClient($mockClient, $resolver))->withOptions([
-            'auth_bearer' => 'foo',
-            'headers' => ['Cookie' => 'a=b'],
-        ]);
-        $client->request('GET', 'https://example.com/')->getContent();
-
-        $this->assertSame([
-            ['https://example.com/', 'Authorization: Basic Zm9vOmJhcg==', 'Cookie: a=b', 'foo:bar'],
-            ['https://other.example.com/', null, null, null],
-            ['https://example.com/back', 'Authorization: Basic Zm9vOmJhcg==', 'Cookie: a=b', 'foo:bar'],
-            ['https://example.com/', 'Authorization: Bearer foo', 'Cookie: a=b', null],
-            ['https://other.example.com/', null, null, null],
-            ['https://example.com/back', 'Authorization: Bearer foo', 'Cookie: a=b', null],
-        ], $requests);
+        $this->assertSame('OK', $client->request('GET', 'http://example.com/')->getContent());
+        $this->assertSame(['10.0.0.1', '10.0.0.2', null], $resolved);
     }
 
     public function testDecoratedClientAppliesItsDefaultOptions()
@@ -142,7 +135,7 @@ class DnsResolvingHttpClientTest extends TestCase
         $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
             $requests[] = [$url, $options['cafile'] ?? null, $options['proxy'] ?? null, $options['timeout'], $options['max_redirects'], $options['normalized_headers']['accept']];
 
-            return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']) : new MockResponse('OK');
+            return new MockResponse('OK');
         });
         $resolver = static fn (string $host): ?string => null;
 
@@ -156,6 +149,7 @@ class DnsResolvingHttpClientTest extends TestCase
 
         $client = new DnsResolvingHttpClient(ScopingHttpClient::forBaseUri($mockClient, 'https://104.26.14.6/', ['cafile' => '/path/to/ca.pem']), $resolver);
         $client->request('GET', 'https://104.26.14.6/')->getContent();
+        $client->request('GET', 'https://104.26.14.7/')->getContent();
 
         $progress = false;
         $client = (new DnsResolvingHttpClient($mockClient, $resolver))->withOptions([
@@ -164,13 +158,12 @@ class DnsResolvingHttpClientTest extends TestCase
             'on_progress' => static function () use (&$progress) { $progress = true; },
         ]);
         $response = $client->request('GET', 'https://104.26.14.6/');
-        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
         $this->assertSame('foo', $response->getInfo('user_data'));
         $this->assertTrue($progress);
 
         $this->assertSame([
             ['https://104.26.14.6/', '/path/to/ca.pem', 'http://proxy.example:3128', 7.0, 0, ['Accept: application/json']],
-            ['https://104.26.14.7/', '/path/to/ca.pem', 'http://proxy.example:3128', 7.0, 0, ['Accept: application/json']],
             ['https://104.26.14.6/', '/path/to/ca.pem', null, (float) \ini_get('default_socket_timeout'), 0, ['Accept: */*']],
             ['https://104.26.14.7/', null, null, (float) \ini_get('default_socket_timeout'), 0, ['Accept: */*']],
             ['https://104.26.14.6/', null, null, (float) \ini_get('default_socket_timeout'), 0, ['Accept: */*']],
@@ -179,9 +172,11 @@ class DnsResolvingHttpClientTest extends TestCase
 
     public function testDecoratedClientAppliesItsDefaultMaxRedirects()
     {
-        $requests = 0;
-        $mockClient = new MockHttpClient(function () use (&$requests) {
-            ++$requests;
+        $limits = [];
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$limits) {
+            // Like the transports that support "pre_connect_resolver", call "pre_connect" before connecting
+            $options['extra']['pre_connect']('104.26.14.6', '104.26.14.6', 443, $url);
+            $limits[] = [$options['max_redirects'], $options['extra']['pre_connect_max_redirects']];
 
             return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']);
         });
@@ -189,67 +184,22 @@ class DnsResolvingHttpClientTest extends TestCase
 
         $client = new DnsResolvingHttpClient($mockClient->withOptions(['max_redirects' => 0]), $resolver);
         $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
-        $this->assertSame(1, $requests);
 
-        $requests = 0;
         $client = new DnsResolvingHttpClient(ScopingHttpClient::forBaseUri($mockClient->withOptions(['max_redirects' => 0]), 'https://104.26.14.6/', ['max_redirects' => 2]), $resolver);
         $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
-        $this->assertSame(3, $requests);
 
-        $requests = 0;
         $client = (new DnsResolvingHttpClient($mockClient->withOptions(['max_redirects' => 0]), $resolver))->withOptions(['max_redirects' => 1]);
         $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
-        $this->assertSame(2, $requests);
 
-        $requests = 0;
         $client = new DnsResolvingHttpClient($mockClient->withOptions(['max_redirects' => 3]), $resolver);
         $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/', ['max_redirects' => 1])->getStatusCode());
-        $this->assertSame(2, $requests);
-    }
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
 
-    public function testRedirectToAnotherOriginDropsDefaultCredentialsBehindOtherDecorators()
-    {
-        $requests = [];
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
-            $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null];
+        $this->assertSame([[0, 0], [0, 2], [0, 1], [0, 1], [0, 3]], $limits);
 
-            return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://other.example.com/']) : new MockResponse('OK');
-        });
-        $mockClient = $mockClient->withOptions([
-            'auth_bearer' => 'foo',
-            'headers' => ['Cookie' => 'a=b'],
-        ]);
-
-        $decorators = [
-            new ScopingHttpClient($mockClient, ['https://other\.example\.com/' => []]),
-            new CachingHttpClient($mockClient, new TagAwareAdapter(new ArrayAdapter())),
-        ];
-
-        foreach ($decorators as $decorator) {
-            $client = new DnsResolvingHttpClient($decorator, static fn (string $host): ?string => null);
-            $client->request('GET', 'https://example.com/', ['extra' => ['no_cache' => true]])->getContent();
-        }
-
-        $this->assertSame(array_merge(...array_fill(0, 2, [
-            ['https://example.com/', 'Authorization: Bearer foo', 'Cookie: a=b'],
-            ['https://other.example.com/', null, null],
-        ])), $requests);
-    }
-
-    public function testRedirectTargetsAreNotExpandedAsUriTemplates()
-    {
-        $requests = [];
-        $mockClient = new MockHttpClient(function (string $method, string $url) use (&$requests) {
-            $requests[] = $url;
-
-            return 1 === \count($requests) ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://other.example.com/{secret}']) : new MockResponse('OK');
-        });
-        $expander = static fn (string $url, array $vars): string => strtr($url, ['{secret}' => $vars['secret']]);
-        $client = new DnsResolvingHttpClient(new UriTemplateHttpClient($mockClient, $expander, ['secret' => 'secret-token']), static fn (string $host): ?string => null);
-
-        $client->request('GET', 'https://example.com/{secret}')->getContent();
-
-        $this->assertSame(['https://example.com/secret-token', 'https://other.example.com/%7Bsecret%7D'], $requests);
+        $mockClient = new MockHttpClient(new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']));
+        $client = new DnsResolvingHttpClient($mockClient->withOptions(['max_redirects' => 0]), $resolver);
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
     }
 
     #[TestWith([['auth_basic' => 'foo:bar'], ['auth_basic' => null]])]
@@ -262,7 +212,7 @@ class DnsResolvingHttpClientTest extends TestCase
         $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
             $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null];
 
-            return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://example.com/same-origin']) : new MockResponse('OK');
+            return new MockResponse('OK');
         });
         $resolver = static fn (string $host): ?string => null;
 
@@ -272,10 +222,7 @@ class DnsResolvingHttpClientTest extends TestCase
         $client = (new DnsResolvingHttpClient($mockClient, $resolver))->withOptions($defaultOptions);
         $client->request('GET', 'https://example.com/', $options)->getContent();
 
-        $this->assertSame(array_merge(...array_fill(0, 2, [
-            ['https://example.com/', null, null],
-            ['https://example.com/same-origin', null, null],
-        ])), $requests);
+        $this->assertSame(array_fill(0, 2, ['https://example.com/', null, null]), $requests);
     }
 
     #[TestWith(['http://93.184.216.34/'])]

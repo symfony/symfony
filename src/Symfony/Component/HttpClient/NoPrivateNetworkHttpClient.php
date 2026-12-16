@@ -12,8 +12,10 @@
 namespace Symfony\Component\HttpClient;
 
 use Symfony\Component\HttpClient\Exception\TransportException;
-use Symfony\Component\HttpClient\Internal\FollowRedirectsTrait;
+use Symfony\Component\HttpClient\Response\AsyncContext;
+use Symfony\Component\HttpClient\Response\AsyncResponse;
 use Symfony\Component\HttpFoundation\IpUtils;
+use Symfony\Contracts\HttpClient\ChunkInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 use Symfony\Contracts\Service\ResetInterface;
@@ -22,7 +24,8 @@ use Symfony\Contracts\Service\ResetInterface;
  * Decorator that blocks requests to private networks by default.
  *
  * Behind an HTTP proxy, the proxy resolves the hosts of the requests itself,
- * so it must block private destinations on its own.
+ * so it must block private destinations on its own. The IP of the proxy and
+ * the host of the request are checked, but not the hosts of redirects.
  *
  * @author Hallison Boaventura <hallisonboaventura@gmail.com>
  * @author Nicolas Grekas <p@tchwork.com>
@@ -30,7 +33,6 @@ use Symfony\Contracts\Service\ResetInterface;
 final class NoPrivateNetworkHttpClient implements HttpClientInterface, ResetInterface
 {
     use AsyncDecoratorTrait;
-    use FollowRedirectsTrait;
     use HttpClientTrait;
 
     private array $defaultOptions = self::OPTIONS_DEFAULTS;
@@ -101,22 +103,27 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, ResetInte
             $options['headers'] = array_merge([], ...array_values($options['normalized_headers']));
         }
 
+        $defaultMaxRedirects = null;
+
+        if (!isset($givenOptions['max_redirects']) && !isset($this->configuredOptions['max_redirects'])) {
+            // The decorated client tells which limit it sets by default, since it gets "max_redirects: 0"
+            $options['extra']['on_default_max_redirects'] = static function (int $maxRedirects) use (&$defaultMaxRedirects): void {
+                $defaultMaxRedirects ??= $maxRedirects;
+            };
+        }
+
         $host = parse_url($url['authority'], \PHP_URL_HOST);
         $url = implode('', $url);
 
-        $dnsCache = $this->dnsCache;
+        $ip = self::dnsResolve($this->dnsCache, $host, $this->ipFlags, $options);
+        self::ipCheck($ip, $this->subnets, $this->allowList, $this->ipFlags, $host, $url);
+
+        $onProgress = $options['on_progress'] ?? null;
+        $preConnect = $options['extra']['pre_connect'] ?? null;
         $subnets = $this->subnets;
         $allowList = $this->allowList;
         $ipFlags = $this->ipFlags;
 
-        $checkHost = static function (string $host, string $url, array &$options) use ($dnsCache, $subnets, $allowList, $ipFlags): void {
-            $ip = self::dnsResolve($dnsCache, $host, $ipFlags, $options);
-            self::ipCheck($ip, $subnets, $allowList, $ipFlags, $host, $url);
-        };
-
-        $checkHost($host, $url, $options);
-
-        $onProgress = $options['on_progress'] ?? null;
         $options['on_progress'] = static function (int $dlNow, int $dlSize, array $info) use ($onProgress, $subnets, $allowList, $ipFlags): void {
             static $lastPrimaryIp = '';
 
@@ -128,7 +135,41 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, ResetInte
             null !== $onProgress && $onProgress($dlNow, $dlSize, $info);
         };
 
-        return $this->followRedirects($method, $url, $host, $options, $checkHost, !isset($givenOptions['max_redirects']) && !isset($this->configuredOptions['max_redirects']));
+        // Transports that support the "pre_connect" option call it before connecting to the IP of a host or of a proxy
+        $preConnectCalled = false;
+        $options['extra']['pre_connect'] = static function (string $ip, string $host, int $port, string $url) use ($preConnect, $subnets, $allowList, $ipFlags, &$preConnectCalled): void {
+            $preConnectCalled = true;
+            self::ipCheck($ip, $subnets, $allowList, $ipFlags, $host, $url);
+
+            null !== $preConnect && $preConnect($ip, $host, $port, $url);
+        };
+
+        if (0 >= $maxRedirects = $options['max_redirects']) {
+            return new AsyncResponse($this->client, $method, $url, $options);
+        }
+
+        // Clients that don't support "pre_connect" don't check each connection, so they must not follow redirects
+        $options['max_redirects'] = 0;
+        $options['extra']['pre_connect_max_redirects'] = $maxRedirects;
+
+        return new AsyncResponse($this->client, $method, $url, $options, static function (ChunkInterface $chunk, AsyncContext $context) use ($maxRedirects, &$defaultMaxRedirects, &$preConnectCalled): \Generator {
+            if (null !== $chunk->getError() || $chunk->isTimeout() || !$chunk->isFirst()) {
+                yield $chunk;
+
+                return;
+            }
+
+            $statusCode = $context->getStatusCode();
+
+            // Only clients that support "pre_connect" follow redirects, and AmpHttpClient does not call "pre_connect" for pooled connections
+            if (0 < ($defaultMaxRedirects ?? $maxRedirects) && !$preConnectCalled && !$context->getInfo('redirect_count') && 300 <= $statusCode && $statusCode < 400 && null !== $redirectUrl = $context->getInfo('redirect_url')) {
+                throw new TransportException(\sprintf('The client decorated by "%s" must support the "pre_connect" option to follow the redirect to "%s".', self::class, $redirectUrl));
+            }
+
+            $context->passthru();
+
+            yield $chunk;
+        });
     }
 
     public function withOptions(array $options): static

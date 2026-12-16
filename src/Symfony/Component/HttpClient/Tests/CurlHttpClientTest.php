@@ -16,10 +16,12 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpClient\CurlHttpClient;
+use Symfony\Component\HttpClient\DnsResolvingHttpClient;
 use Symfony\Component\HttpClient\Exception\ClientException;
 use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\Internal\CurlClientState;
+use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Component\Process\Process;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 use Symfony\Contracts\HttpClient\Test\TestHttpServer;
@@ -707,6 +709,28 @@ class CurlHttpClientTest extends HttpClientTestCase
         $awaited->cancel();
 
         $this->assertSame(401, $response->getStatusCode());
+    }
+
+    public function testNoPrivateNetworkLetsCurlDropNtlmCredentialsOnRedirects()
+    {
+        $client = new NoPrivateNetworkHttpClient($this->getHttpClient(__FUNCTION__), '10.0.0.0/8');
+
+        $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/301/proxy', ['auth_ntlm' => 'foo:bar']);
+        $body = $response->toArray();
+
+        $this->assertSame('http://localhost:'.self::port().'/', $response->getInfo('url'));
+        $this->assertArrayNotHasKey('HTTP_AUTHORIZATION', $body);
+    }
+
+    public function testDnsResolvingLetsCurlDropNtlmCredentialsOnRedirects()
+    {
+        $client = new DnsResolvingHttpClient($this->getHttpClient(__FUNCTION__), static fn (): ?string => null);
+
+        $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/301/proxy', ['auth_ntlm' => 'foo:bar']);
+        $body = $response->toArray();
+
+        $this->assertSame('http://localhost:'.self::port().'/', $response->getInfo('url'));
+        $this->assertArrayNotHasKey('HTTP_AUTHORIZATION', $body);
     }
 
     #[Group('integration')]

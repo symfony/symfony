@@ -16,11 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\PhpUnit\DnsMock;
-use Symfony\Component\Cache\Adapter\ArrayAdapter;
-use Symfony\Component\Cache\Adapter\TagAwareAdapter;
-use Symfony\Component\HttpClient\CachingHttpClient;
 use Symfony\Component\HttpClient\CurlHttpClient;
-use Symfony\Component\HttpClient\DnsResolvingHttpClient;
 use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -28,8 +24,6 @@ use Symfony\Component\HttpClient\NativeHttpClient;
 use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpClient\ScopingHttpClient;
-use Symfony\Component\HttpClient\TraceableHttpClient;
-use Symfony\Component\HttpClient\UriTemplateHttpClient;
 use Symfony\Contracts\HttpClient\Test\TestHttpServer;
 
 class NoPrivateNetworkHttpClientTest extends TestCase
@@ -259,10 +253,12 @@ class NoPrivateNetworkHttpClientTest extends TestCase
     #[DataProvider('getIpv4MappedRequestData')]
     public function testIpv4MappedAddressIsCheckedAgainstCustomIpv4Subnets(string $url, array $options, string $message)
     {
-        $client = new NoPrivateNetworkHttpClient(new MockHttpClient([
-            new MockResponse('', ['http_code' => 302, 'redirect_url' => 'http://[::ffff:127.0.0.1]/']),
-            new MockResponse('internal'),
-        ]), ['10.0.0.0/8', '127.0.0.0/8', 'fc00::/7', '::1/128']);
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) {
+            // Like the transports that support "pre_connect", call it before following the redirect
+            $options['extra']['pre_connect']('::ffff:127.0.0.1', '[::ffff:127.0.0.1]', 80, 'http://[::ffff:127.0.0.1]/');
+
+            return new MockResponse('internal');
+        }), ['10.0.0.0/8', '127.0.0.0/8', 'fc00::/7', '::1/128']);
 
         $this->expectException(TransportException::class);
         $this->expectExceptionMessage($message);
@@ -351,85 +347,6 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         $this->assertArrayNotHasKey('cookie', $headers);
     }
 
-    public function testRedirectToAnotherOriginDropsDefaultCredentials()
-    {
-        $requests = [];
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
-            $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null, $options['auth_ntlm'] ?? null];
-
-            switch (\count($requests) % 4) {
-                case 1: return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.6/same-origin']);
-                case 2: return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/other-origin']);
-                case 3: return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.6/back']);
-                default: return new MockResponse('OK');
-            }
-        });
-
-        $client = new NoPrivateNetworkHttpClient($mockClient->withOptions([
-            'auth_basic' => 'foo:bar',
-            'headers' => ['Cookie' => 'a=b'],
-            'auth_ntlm' => 'foo:bar',
-        ]));
-        $client->request('GET', 'https://104.26.14.6/')->getContent();
-
-        $client = (new NoPrivateNetworkHttpClient($mockClient))->withOptions([
-            'auth_bearer' => 'foo',
-            'headers' => ['Cookie' => 'a=b'],
-        ]);
-        $client->request('GET', 'https://104.26.14.6/')->getContent();
-
-        $client = new NoPrivateNetworkHttpClient(new TraceableHttpClient($mockClient->withOptions(['headers' => ['Authorization' => 'Bearer foo']])));
-        $client->request('GET', 'https://104.26.14.6/', ['auth_ntlm' => 'foo:bar'])->getContent();
-
-        $this->assertSame([
-            ['https://104.26.14.6/', 'Authorization: Basic Zm9vOmJhcg==', 'Cookie: a=b', 'foo:bar'],
-            ['https://104.26.14.6/same-origin', 'Authorization: Basic Zm9vOmJhcg==', 'Cookie: a=b', 'foo:bar'],
-            ['https://104.26.14.7/other-origin', null, null, null],
-            ['https://104.26.14.6/back', 'Authorization: Basic Zm9vOmJhcg==', 'Cookie: a=b', 'foo:bar'],
-            ['https://104.26.14.6/', 'Authorization: Bearer foo', 'Cookie: a=b', null],
-            ['https://104.26.14.6/same-origin', 'Authorization: Bearer foo', 'Cookie: a=b', null],
-            ['https://104.26.14.7/other-origin', null, null, null],
-            ['https://104.26.14.6/back', 'Authorization: Bearer foo', 'Cookie: a=b', null],
-            ['https://104.26.14.6/', 'Authorization: Bearer foo', null, 'foo:bar'],
-            ['https://104.26.14.6/same-origin', 'Authorization: Bearer foo', null, 'foo:bar'],
-            ['https://104.26.14.7/other-origin', null, null, null],
-            ['https://104.26.14.6/back', 'Authorization: Bearer foo', null, 'foo:bar'],
-        ], $requests);
-    }
-
-    public function testRedirectToAnotherOriginDropsDefaultCredentialsBehindOtherDecorators()
-    {
-        $requests = [];
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
-            $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null, $options['auth_ntlm'] ?? null];
-
-            return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/other-origin']) : new MockResponse('OK');
-        });
-        $mockClient = $mockClient->withOptions([
-            'auth_bearer' => 'foo',
-            'headers' => ['Cookie' => 'a=b'],
-            'auth_ntlm' => 'foo:bar',
-        ]);
-
-        $decorators = [
-            new ScopingHttpClient($mockClient, ['https://104\.26\.14\.7/' => ['headers' => ['X-Scope' => 'b']]]),
-            new CachingHttpClient($mockClient, new TagAwareAdapter(new ArrayAdapter())),
-            new NoPrivateNetworkHttpClient($mockClient),
-            new NoPrivateNetworkHttpClient(new ScopingHttpClient($mockClient, ['https://104\.26\.14\.7/' => []])),
-            new DnsResolvingHttpClient($mockClient, static fn (string $host): ?string => null),
-        ];
-
-        foreach ($decorators as $decorator) {
-            $client = new NoPrivateNetworkHttpClient($decorator);
-            $client->request('GET', 'https://104.26.14.6/', ['extra' => ['no_cache' => true]])->getContent();
-        }
-
-        $this->assertSame(array_merge(...array_fill(0, 5, [
-            ['https://104.26.14.6/', 'Authorization: Bearer foo', 'Cookie: a=b', 'foo:bar'],
-            ['https://104.26.14.7/other-origin', null, null, null],
-        ])), $requests);
-    }
-
     public function testWithOptionsKeepsTheQueryOfPreviousCalls()
     {
         $client = (new NoPrivateNetworkHttpClient(new MockHttpClient()))->withOptions(['base_uri' => 'https://104.26.14.6/', 'query' => ['a' => 'a', 'b' => 'b']]);
@@ -445,7 +362,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
             $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null];
 
-            return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.6/same-origin']) : new MockResponse('OK');
+            return new MockResponse('OK');
         });
 
         $client = new NoPrivateNetworkHttpClient($mockClient->withOptions($defaultOptions));
@@ -454,10 +371,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         $client = (new NoPrivateNetworkHttpClient($mockClient))->withOptions($defaultOptions);
         $client->request('GET', 'https://104.26.14.6/', $options)->getContent();
 
-        $this->assertSame(array_merge(...array_fill(0, 2, [
-            ['https://104.26.14.6/', null, null],
-            ['https://104.26.14.6/same-origin', null, null],
-        ])), $requests);
+        $this->assertSame(array_fill(0, 2, ['https://104.26.14.6/', null, null]), $requests);
     }
 
     public static function provideClearedCredentials(): iterable
@@ -466,32 +380,6 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         yield 'auth_bearer' => [['auth_bearer' => 'foo'], ['auth_bearer' => null]];
         yield 'Authorization header' => [['headers' => ['Authorization' => 'Bearer foo']], ['headers' => ['Authorization' => []]]];
         yield 'Cookie header' => [['headers' => ['Cookie' => 'a=b']], ['headers' => ['Cookie' => null]]];
-    }
-
-    public function testRedirectTargetsAreNotExpandedAsUriTemplates()
-    {
-        $requests = [];
-        $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
-            $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null];
-
-            switch (\count($requests)) {
-                case 1: return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/{secret}?id={id}']);
-                case 3: return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7{+base}@104.26.14.6/']);
-                default: return new MockResponse('OK');
-            }
-        });
-        $expander = static fn (string $url, array $vars): string => strtr($url, ['{secret}' => $vars['secret'], '{+base}' => $vars['base'], '{id}' => $vars['id'] ?? '']);
-        $client = new NoPrivateNetworkHttpClient(new UriTemplateHttpClient($mockClient, $expander, ['secret' => 'secret-token', 'base' => '/v2']));
-
-        $client->request('GET', 'https://104.26.14.6/{id}', ['vars' => ['id' => '123']])->getContent();
-        $client->request('GET', 'https://104.26.14.6/', ['auth_bearer' => 'foo'])->getContent();
-
-        $this->assertSame([
-            ['https://104.26.14.6/123', null],
-            ['https://104.26.14.7/%7Bsecret%7D?id=%7Bid%7D', null],
-            ['https://104.26.14.6/', 'Authorization: Bearer foo'],
-            ['https://104.26.14.6/', 'Authorization: Bearer foo'],
-        ], $requests);
     }
 
     public function testRedirectDoesNotRepeatTheQueryOption()
@@ -511,7 +399,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         TestHttpServer::start();
 
         $clients = ['native' => new NativeHttpClient()];
-        if (\extension_loaded('curl')) {
+        if (\extension_loaded('curl') && \defined('CURLOPT_SEEKFUNCTION')) {
             $clients['curl'] = new CurlHttpClient();
         }
 
@@ -545,7 +433,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         $mockClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$requests) {
             $requests[] = [$url, $options['cafile'] ?? null, $options['proxy'] ?? null, $options['timeout'], $options['max_redirects'], $options['normalized_headers']['accept']];
 
-            return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']) : new MockResponse('OK');
+            return new MockResponse('OK');
         });
 
         $client = new NoPrivateNetworkHttpClient($mockClient->withOptions([
@@ -558,6 +446,7 @@ class NoPrivateNetworkHttpClientTest extends TestCase
 
         $client = new NoPrivateNetworkHttpClient(ScopingHttpClient::forBaseUri($mockClient, 'https://104.26.14.6/', ['cafile' => '/path/to/ca.pem']));
         $client->request('GET', 'https://104.26.14.6/')->getContent();
+        $client->request('GET', 'https://104.26.14.7/')->getContent();
 
         $progress = false;
         $client = (new NoPrivateNetworkHttpClient($mockClient))->withOptions([
@@ -566,13 +455,12 @@ class NoPrivateNetworkHttpClientTest extends TestCase
             'on_progress' => static function () use (&$progress) { $progress = true; },
         ]);
         $response = $client->request('GET', 'https://104.26.14.6/');
-        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame(200, $response->getStatusCode());
         $this->assertSame('foo', $response->getInfo('user_data'));
         $this->assertTrue($progress);
 
         $this->assertSame([
             ['https://104.26.14.6/', '/path/to/ca.pem', 'http://proxy.example:3128', 7.0, 0, ['Accept: application/json']],
-            ['https://104.26.14.7/', '/path/to/ca.pem', 'http://proxy.example:3128', 7.0, 0, ['Accept: application/json']],
             ['https://104.26.14.6/', '/path/to/ca.pem', null, (float) \ini_get('default_socket_timeout'), 0, ['Accept: */*']],
             ['https://104.26.14.7/', null, null, (float) \ini_get('default_socket_timeout'), 0, ['Accept: */*']],
             ['https://104.26.14.6/', null, null, (float) \ini_get('default_socket_timeout'), 0, ['Accept: */*']],
@@ -581,31 +469,33 @@ class NoPrivateNetworkHttpClientTest extends TestCase
 
     public function testDecoratedClientAppliesItsDefaultMaxRedirects()
     {
-        $requests = 0;
-        $mockClient = new MockHttpClient(function () use (&$requests) {
-            ++$requests;
+        $limits = [];
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$limits) {
+            // Like the transports that support "pre_connect", call it before connecting
+            $options['extra']['pre_connect']('104.26.14.6', '104.26.14.6', 443, $url);
+            $limits[] = [$options['max_redirects'], $options['extra']['pre_connect_max_redirects']];
 
             return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']);
         });
 
         $client = new NoPrivateNetworkHttpClient($mockClient->withOptions(['max_redirects' => 0]));
         $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
-        $this->assertSame(1, $requests);
 
-        $requests = 0;
         $client = new NoPrivateNetworkHttpClient(ScopingHttpClient::forBaseUri($mockClient->withOptions(['max_redirects' => 0]), 'https://104.26.14.6/', ['max_redirects' => 2]));
         $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
-        $this->assertSame(3, $requests);
 
-        $requests = 0;
         $client = (new NoPrivateNetworkHttpClient($mockClient->withOptions(['max_redirects' => 0])))->withOptions(['max_redirects' => 1]);
         $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
-        $this->assertSame(2, $requests);
 
-        $requests = 0;
         $client = new NoPrivateNetworkHttpClient($mockClient->withOptions(['max_redirects' => 3]));
         $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/', ['max_redirects' => 1])->getStatusCode());
-        $this->assertSame(2, $requests);
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
+
+        $this->assertSame([[0, 0], [0, 2], [0, 1], [0, 1], [0, 3]], $limits);
+
+        $mockClient = new MockHttpClient(new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']));
+        $client = new NoPrivateNetworkHttpClient($mockClient->withOptions(['max_redirects' => 0]));
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
     }
 
     #[RequiresPhpExtension('curl')]
@@ -656,26 +546,121 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         $client->request('GET', 'http://[::1%25x.example.com]/');
     }
 
-    public function testHeadersArePassedOnRedirect()
+    public function testRedirectsNeedAClientThatSupportsPreConnect()
     {
-        $ipAddr = '104.26.14.6';
-        $url = \sprintf('http://%s/', $ipAddr);
-        $content = 'foo';
+        $requests = [];
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$url, $options['max_redirects'], $options['extra']['pre_connect_max_redirects']];
 
-        $callback = function ($method, $url, $options) use ($content): MockResponse {
-            $this->assertArrayHasKey('headers', $options);
-            $this->assertNotContains('content-type: application/json', $options['headers']);
-            $this->assertContains('foo: bar', $options['headers']);
+            return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/next']);
+        }));
 
-            return new MockResponse($content);
-        };
-        $responses = [
-            new MockResponse('', ['http_code' => 302, 'redirect_url' => 'http://104.26.14.7']),
-            $callback,
-        ];
-        $client = new NoPrivateNetworkHttpClient(new MockHttpClient($responses));
-        $response = $client->request('POST', $url, ['headers' => ['foo' => 'bar', 'content-type' => 'application/json']]);
-        $this->assertEquals($content, $response->getContent());
+        $response = $client->request('GET', 'https://104.26.14.6/', ['max_redirects' => 3]);
+
+        try {
+            $response->getStatusCode();
+            $this->fail(TransportException::class.' expected');
+        } catch (TransportException $e) {
+            $this->assertSame('The client decorated by "Symfony\Component\HttpClient\NoPrivateNetworkHttpClient" must support the "pre_connect" option to follow the redirect to "https://104.26.14.7/next".', $e->getMessage());
+        }
+
+        $this->assertSame([['https://104.26.14.6/', 0, 3]], $requests);
+    }
+
+    public function testRedirectsAreReturnedWhenTheyShouldNotBeFollowed()
+    {
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient([
+            new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']),
+            new MockResponse('', ['http_code' => 304]),
+        ]));
+
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/', ['max_redirects' => 0])->getStatusCode());
+        $this->assertSame(304, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
+    }
+
+    public function testRedirectsFollowedByTheClientAreReturnedAsIs()
+    {
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) {
+            // Like the transports that support "pre_connect", call it before connecting
+            $options['extra']['pre_connect']('104.26.14.6', '104.26.14.6', 443, $url);
+
+            return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.8/', 'redirect_count' => 3]);
+        }));
+
+        $response = $client->request('GET', 'https://104.26.14.6/', ['max_redirects' => 3]);
+
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame(3, $response->getInfo('redirect_count'));
+    }
+
+    public function testRedirectsFollowedOnPooledConnectionsAreReturnedAsIs()
+    {
+        // AmpHttpClient doesn't call "pre_connect" when the connections come from the pool
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient(new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.8/', 'redirect_count' => 3])));
+
+        $response = $client->request('GET', 'https://104.26.14.6/', ['max_redirects' => 3]);
+
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame(3, $response->getInfo('redirect_count'));
+    }
+
+    public function testHostIsCheckedBehindAProxy()
+    {
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient());
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Host "127.0.0.1" is blocked for "http://127.0.0.1/".');
+
+        $client->request('GET', 'http://127.0.0.1/', ['proxy' => 'http://104.26.14.6:3128']);
+    }
+
+    public function testPrivateProxyIsBlocked()
+    {
+        $client = new NoPrivateNetworkHttpClient(new NativeHttpClient());
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Host "127.0.0.1" is blocked for "http://example.com/".');
+
+        $client->request('GET', 'http://example.com/', [
+            'proxy' => 'http://127.0.0.1:'.self::port(),
+            'resolve' => ['example.com' => '104.26.14.6'],
+        ])->getStatusCode();
+    }
+
+    public function testProxyIsCheckedAtRedirects()
+    {
+        TestHttpServer::start();
+        $client = new NoPrivateNetworkHttpClient(new NativeHttpClient(), '127.0.0.2/32');
+
+        $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/302?location=http://localhost:'.self::port().'/', [
+            'proxy' => 'http://127.0.0.2:'.self::port(),
+            'no_proxy' => '127.0.0.1',
+        ]);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Host "127.0.0.2" is blocked for "http://localhost:'.self::port().'/".');
+
+        $response->getStatusCode();
+    }
+
+    public function testIpOfTheProxyIsChecked()
+    {
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient(new MockResponse('OK', ['primary_ip' => '10.0.0.5'])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('IP "10.0.0.5" is blocked for "http://104.26.14.6/".');
+
+        $client->request('GET', 'http://104.26.14.6/', ['proxy' => 'http://10.0.0.5:3128'])->getContent();
+    }
+
+    public function testRedirectsThroughAProxyNeedAClientThatSupportsPreConnect()
+    {
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient(new MockResponse('', ['http_code' => 302, 'redirect_url' => 'http://104.26.14.7/'])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('must support the "pre_connect" option to follow the redirect to "http://104.26.14.7/".');
+
+        $client->request('GET', 'http://104.26.14.6/', ['proxy' => 'http://104.26.14.8:3128'])->getStatusCode();
     }
 
     private function getMockHttpClient(string $ipAddr, string $content)

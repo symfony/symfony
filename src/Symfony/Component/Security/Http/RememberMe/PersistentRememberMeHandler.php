@@ -180,11 +180,9 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
 
         $properties = $this->hashSignatureProperties($user);
         $digest = $this->hashTokenSignature($properties);
-        $storedDigest = false === ($i = strpos($tokenValue, self::DIGEST_SEPARATOR)) ? null : substr($tokenValue, $i + 1);
+        $storedDigest = '' === $tokenDigest ? null : $tokenDigest;
 
         if (null !== $this->realm) {
-            $storedDigest = '' === $tokenDigest ? null : $tokenDigest;
-
             // a token bound to the realm before its user had signature properties is still valid
             if (null === $storedDigest || (!hash_equals($storedDigest, $digest) && !hash_equals($storedDigest, $this->hashRealm()))) {
                 throw new AuthenticationException('The cookie\'s hash is invalid.');

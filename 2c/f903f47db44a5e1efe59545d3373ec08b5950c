@@ -1,0 +1,11 @@
+---------------------------------------------------------------------------
+
+by Parsa-Emami at 2026-12-14T06:14:10Z
+
+Thanks for keeping `reference.php` generation separate. One scope question from reading the diff (I haven't run the tests): should a PHP config that imports a YAML file outside `.kernel.config_dir` still get `schema.json`? The pass is registered only if the recursive scan finds a YAML file inside that directory, so an import alone would not count. If that case is intended to remain supported, a focused kernel test for a PHP-to-YAML import outside the scanned directory would make the expected behavior explicit.
+
+---------------------------------------------------------------------------
+
+by Parsa-Emami at 2026-12-16T09:17:31Z
+
+Thanks for switching the detection to the container's loaded file resources. The new kernel test for `config/services.php` importing `../etc/services.yaml` directly covers the case I raised. The routing-only case also makes the boundary clear: `reference.php` is still generated without `schema.json`. That resolves my concern from reviewing the diff.

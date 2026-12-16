@@ -41,43 +41,43 @@ trait DomCrawlerAssertionsTrait
     public static function assertSelectorTextContains(string $selector, string $text, string $message = ''): void
     {
         $crawler = self::getCrawler();
-        self::assertThat($crawler, new CrawlerSelectorExists($selector), $message);
-        self::assertThat($crawler, new DomCrawlerConstraint\CrawlerSelectorTextContains($selector, $text), $message);
+        self::assertThat($crawler, $exists = new CrawlerSelectorExists($selector, true), $message);
+        self::assertThat($crawler, new DomCrawlerConstraint\CrawlerSelectorTextContains($selector, $text, $exists->selection ?? null), $message);
     }
 
     public static function assertAnySelectorTextContains(string $selector, string $text, string $message = ''): void
     {
         $crawler = self::getCrawler();
-        self::assertThat($crawler, new CrawlerSelectorExists($selector), $message);
-        self::assertThat($crawler, new DomCrawlerConstraint\CrawlerAnySelectorTextContains($selector, $text), $message);
+        self::assertThat($crawler, $exists = new CrawlerSelectorExists($selector, true), $message);
+        self::assertThat($crawler, new DomCrawlerConstraint\CrawlerAnySelectorTextContains($selector, $text, $exists->selection ?? null), $message);
     }
 
     public static function assertSelectorTextSame(string $selector, string $text, string $message = ''): void
     {
         $crawler = self::getCrawler();
-        self::assertThat($crawler, new CrawlerSelectorExists($selector), $message);
-        self::assertThat($crawler, new DomCrawlerConstraint\CrawlerSelectorTextSame($selector, $text), $message);
+        self::assertThat($crawler, $exists = new CrawlerSelectorExists($selector, true), $message);
+        self::assertThat($crawler, new DomCrawlerConstraint\CrawlerSelectorTextSame($selector, $text, $exists->selection ?? null), $message);
     }
 
     public static function assertAnySelectorTextSame(string $selector, string $text, string $message = ''): void
     {
         $crawler = self::getCrawler();
-        self::assertThat($crawler, new CrawlerSelectorExists($selector), $message);
-        self::assertThat($crawler, new DomCrawlerConstraint\CrawlerAnySelectorTextSame($selector, $text), $message);
+        self::assertThat($crawler, $exists = new CrawlerSelectorExists($selector, true), $message);
+        self::assertThat($crawler, new DomCrawlerConstraint\CrawlerAnySelectorTextSame($selector, $text, $exists->selection ?? null), $message);
     }
 
     public static function assertSelectorTextNotContains(string $selector, string $text, string $message = ''): void
     {
         $crawler = self::getCrawler();
-        self::assertThat($crawler, new CrawlerSelectorExists($selector), $message);
-        self::assertThat($crawler, new LogicalNot(new DomCrawlerConstraint\CrawlerSelectorTextContains($selector, $text)), $message);
+        self::assertThat($crawler, $exists = new CrawlerSelectorExists($selector, true), $message);
+        self::assertThat($crawler, new LogicalNot(new DomCrawlerConstraint\CrawlerSelectorTextContains($selector, $text, $exists->selection ?? null)), $message);
     }
 
     public static function assertAnySelectorTextNotContains(string $selector, string $text, string $message = ''): void
     {
         $crawler = self::getCrawler();
-        self::assertThat($crawler, new CrawlerSelectorExists($selector), $message);
-        self::assertThat($crawler, new LogicalNot(new DomCrawlerConstraint\CrawlerAnySelectorTextContains($selector, $text)), $message);
+        self::assertThat($crawler, $exists = new CrawlerSelectorExists($selector, true), $message);
+        self::assertThat($crawler, new LogicalNot(new DomCrawlerConstraint\CrawlerAnySelectorTextContains($selector, $text, $exists->selection ?? null)), $message);
     }
 
     public static function assertPageTitleSame(string $expectedTitle, string $message = ''): void
@@ -93,15 +93,17 @@ trait DomCrawlerAssertionsTrait
     public static function assertInputValueSame(string $fieldName, string $expectedValue, string $message = ''): void
     {
         $crawler = self::getCrawler();
-        self::assertThat($crawler, new CrawlerSelectorExists("input[name=\"$fieldName\"]"), $message);
-        self::assertThat($crawler, new DomCrawlerConstraint\CrawlerSelectorAttributeValueSame("input[name=\"$fieldName\"]", 'value', $expectedValue), $message);
+        $selector = "input[name=\"$fieldName\"]";
+        self::assertThat($crawler, $exists = new CrawlerSelectorExists($selector, true), $message);
+        self::assertThat($crawler, new DomCrawlerConstraint\CrawlerSelectorAttributeValueSame($selector, 'value', $expectedValue, $exists->selection ?? null), $message);
     }
 
     public static function assertInputValueNotSame(string $fieldName, string $expectedValue, string $message = ''): void
     {
         $crawler = self::getCrawler();
-        self::assertThat($crawler, new CrawlerSelectorExists("input[name=\"$fieldName\"]"), $message);
-        self::assertThat($crawler, new LogicalNot(new DomCrawlerConstraint\CrawlerSelectorAttributeValueSame("input[name=\"$fieldName\"]", 'value', $expectedValue)), $message);
+        $selector = "input[name=\"$fieldName\"]";
+        self::assertThat($crawler, $exists = new CrawlerSelectorExists($selector, true), $message);
+        self::assertThat($crawler, new LogicalNot(new DomCrawlerConstraint\CrawlerSelectorAttributeValueSame($selector, 'value', $expectedValue, $exists->selection ?? null)), $message);
     }
 
     public static function assertCheckboxChecked(string $fieldName, string $message = ''): void

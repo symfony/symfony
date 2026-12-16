@@ -19,6 +19,7 @@ final class CrawlerSelectorTextSame extends Constraint
     public function __construct(
         private string $selector,
         private string $expectedText,
+        private ?Crawler $selection = null,
     ) {
     }
 
@@ -32,7 +33,7 @@ final class CrawlerSelectorTextSame extends Constraint
      */
     protected function matches($crawler): bool
     {
-        $crawler = $crawler->filter($this->selector);
+        $crawler = $this->selection ?? $crawler->filter($this->selector);
         if (!\count($crawler)) {
             return false;
         }

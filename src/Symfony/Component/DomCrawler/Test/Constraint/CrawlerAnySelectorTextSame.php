@@ -19,6 +19,7 @@ final class CrawlerAnySelectorTextSame extends Constraint
     public function __construct(
         private string $selector,
         private string $expectedText,
+        private ?Crawler $selection = null,
     ) {
     }
 
@@ -33,14 +34,18 @@ final class CrawlerAnySelectorTextSame extends Constraint
             throw new \InvalidArgumentException(\sprintf('"%s" constraint expected an argument of type "%s", got "%s".', self::class, Crawler::class, get_debug_type($other)));
         }
 
-        $other = $other->filter($this->selector);
-        if (!\count($other)) {
+        $other = $this->selection ?? $other->filter($this->selector);
+        if (!$count = \count($other)) {
             return false;
         }
 
-        $nodes = $other->each(static fn (Crawler $node) => trim($node->text(null, true)));
+        for ($i = 0; $i < $count; ++$i) {
+            if ($this->expectedText === trim($other->eq($i)->text(null, true))) {
+                return true;
+            }
+        }
 
-        return \in_array($this->expectedText, $nodes, true);
+        return false;
     }
 
     protected function failureDescription($other): string

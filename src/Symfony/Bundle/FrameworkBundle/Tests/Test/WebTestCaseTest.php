@@ -24,6 +24,7 @@ use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\BrowserKit\CookieJar;
 use Symfony\Component\BrowserKit\History;
 use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\DomCrawler\Test\Constraint\CrawlerSelectorExists;
 use Symfony\Component\HttpFoundation\Cookie as HttpFoundationCookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -299,6 +300,35 @@ class WebTestCaseTest extends TestCase
         $this->expectException(AssertionFailedError::class);
         $this->expectExceptionMessage('Failed asserting that the Crawler selector "p" was expected to be found 0 time(s) but was found 1 time(s).');
         $this->getCrawlerTester(new Crawler('<html><body><p>Hello</p></body></html>'))->assertSelectorCount(0, 'p');
+    }
+
+    public function testTextAndInputAssertionsFilterOncePerAssertion()
+    {
+        if (!property_exists(CrawlerSelectorExists::class, 'selection')) {
+            $this->markTestSkipped('Requires symfony/dom-crawler 8.3 or later.');
+        }
+
+        $crawler = new class('<ul><li>Foo</li><li>Bar</li></ul><input name="username" value="Foo">') extends Crawler {
+            public int $calls = 0;
+
+            public function filter(string $selector): static
+            {
+                ++$this->calls;
+
+                return parent::filter($selector);
+            }
+        };
+        $tester = $this->getCrawlerTester($crawler);
+        $tester->assertSelectorTextContains('ul li', 'Fo');
+        $tester->assertAnySelectorTextContains('ul li', 'Bar');
+        $tester->assertSelectorTextSame('ul li', 'Foo');
+        $tester->assertAnySelectorTextSame('ul li', 'Bar');
+        $tester->assertSelectorTextNotContains('ul li', 'Bar');
+        $tester->assertAnySelectorTextNotContains('ul li', 'Baz');
+        $tester->assertInputValueSame('username', 'Foo');
+        $tester->assertInputValueNotSame('username', 'Bar');
+
+        $this->assertSame(8, $crawler->calls);
     }
 
     public function testAssertSelectorTextContains()

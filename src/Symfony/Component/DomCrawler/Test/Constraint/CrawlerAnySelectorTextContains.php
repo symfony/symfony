@@ -21,6 +21,7 @@ final class CrawlerAnySelectorTextContains extends Constraint
     public function __construct(
         private string $selector,
         private string $expectedText,
+        private ?Crawler $selection = null,
     ) {
     }
 
@@ -39,8 +40,8 @@ final class CrawlerAnySelectorTextContains extends Constraint
             throw new \InvalidArgumentException(\sprintf('"%s" constraint expected an argument of type "%s", got "%s".', self::class, Crawler::class, get_debug_type($other)));
         }
 
-        $other = $other->filter($this->selector);
-        if (!\count($other)) {
+        $other = $this->selection ?? $other->filter($this->selector);
+        if (!$count = \count($other)) {
             $this->hasNode = false;
 
             return false;
@@ -48,10 +49,13 @@ final class CrawlerAnySelectorTextContains extends Constraint
 
         $this->hasNode = true;
 
-        $nodes = $other->each(static fn (Crawler $node) => $node->text(null, true));
-        $matches = array_filter($nodes, fn (string $node): bool => str_contains($node, $this->expectedText));
+        for ($i = 0; $i < $count; ++$i) {
+            if (str_contains($other->eq($i)->text(null, true), $this->expectedText)) {
+                return true;
+            }
+        }
 
-        return 0 < \count($matches);
+        return false;
     }
 
     protected function failureDescription($other): string

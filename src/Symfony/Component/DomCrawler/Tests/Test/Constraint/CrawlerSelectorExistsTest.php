@@ -30,4 +30,17 @@ class CrawlerSelectorExistsTest extends TestCase
 
         $constraint->evaluate(new Crawler('<html><head><title>'));
     }
+
+    public function testKeepsTheSelectionOnlyWhenAsked()
+    {
+        $crawler = new Crawler('<ul><li>Foo</li><li>Bar</li></ul>');
+
+        $constraint = new CrawlerSelectorExists('li');
+        $constraint->evaluate($crawler);
+        $this->assertNull($constraint->selection);
+
+        $constraint = new CrawlerSelectorExists('li', true);
+        $constraint->evaluate($crawler);
+        $this->assertSame(['Foo', 'Bar'], $constraint->selection->each(static fn (Crawler $node) => $node->text()));
+    }
 }

@@ -18,6 +18,30 @@ use Symfony\Component\DomCrawler\Test\Constraint\CrawlerAnySelectorTextContains;
 
 class CrawlerAnySelectorTextContainsTest extends TestCase
 {
+    public function testStopsReadingTextAfterFirstMatch()
+    {
+        $crawler = new class('<ul><li>Foo</li><li>Bar</li></ul>') extends Crawler {
+            public function text(?string $default = null, bool $normalizeWhitespace = true): string
+            {
+                $text = parent::text($default, $normalizeWhitespace);
+                if ('Bar' === $text) {
+                    throw new \LogicException('The second node should not be read.');
+                }
+
+                return $text;
+            }
+        };
+
+        $this->assertTrue((new CrawlerAnySelectorTextContains('li', 'Foo'))->evaluate($crawler, '', true));
+    }
+
+    public function testUsesTheGivenSelection()
+    {
+        $selection = (new Crawler('<ul><li>Bar</li><li>Foo'))->filter('li');
+
+        $this->assertTrue((new CrawlerAnySelectorTextContains('ul li', 'Foo', $selection))->evaluate(new Crawler('<html><body>'), '', true));
+    }
+
     public function testConstraint()
     {
         $constraint = new CrawlerAnySelectorTextContains('ul li', 'Foo');

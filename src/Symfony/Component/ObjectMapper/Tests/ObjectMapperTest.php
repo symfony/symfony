@@ -178,6 +178,8 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructorWithMetadat
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\Event as PromotedPropertiesWithInstanceHookEvent;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\EventSource as PromotedPropertiesWithInstanceHookEventSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\PlainSource as PromotedPropertiesWithInstanceHookPlainSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\Profile as PromotedPropertiesWithInstanceHookProfile;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\ProfileSource as PromotedPropertiesWithInstanceHookProfileSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\Source as PromotedPropertiesWithInstanceHookSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\Target as PromotedPropertiesWithInstanceHookTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\TargetReturnedAsIs as PromotedPropertiesWithInstanceHookTargetReturnedAsIs;
@@ -543,13 +545,30 @@ final class ObjectMapperTest extends TestCase
     }
 
     #[DataProvider('provideAccessor')]
-    public function testConstructorParameterThatIsNotPromotedIsLeftToTheClassTransform(?PropertyAccessorInterface $accessor)
+    public function testConstructorParameterOfAnotherTypeThanItsPropertyIsLeftToTheClassTransform(?PropertyAccessorInterface $accessor)
     {
         $event = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PromotedPropertiesWithInstanceHookEventSource());
 
         $this->assertInstanceOf(PromotedPropertiesWithInstanceHookEvent::class, $event);
         $this->assertSame('2026-01-01', $event->startsAt->format('Y-m-d'));
         $this->assertSame('Launch', $event->title);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testConstructorParameterOfTheSameTypeAsItsPropertyIsMappedOnATargetCreatedByAClassTransform(?PropertyAccessorInterface $accessor)
+    {
+        $profile = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PromotedPropertiesWithInstanceHookProfileSource());
+
+        $this->assertInstanceOf(PromotedPropertiesWithInstanceHookProfile::class, $profile);
+        $this->assertSame('Ana', $profile->fullName);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNullableConstructorParameterOfANonNullablePropertyIsLeftToTheClassTransform(?PropertyAccessorInterface $accessor)
+    {
+        $profile = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PromotedPropertiesWithInstanceHookProfileSource());
+
+        $this->assertSame('none', $profile->nickname);
     }
 
     public function testPromotedPropertyWithASetterIsMappedOnATargetCreatedByAClassTransform()

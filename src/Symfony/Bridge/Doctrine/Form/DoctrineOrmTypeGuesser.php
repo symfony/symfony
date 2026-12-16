@@ -12,6 +12,7 @@
 namespace Symfony\Bridge\Doctrine\Form;
 
 use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Mapping\AssociationMapping;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Mapping\ClassMetadataInfo;
 use Doctrine\ORM\Mapping\FieldMapping;
@@ -63,7 +64,7 @@ class DoctrineOrmTypeGuesser implements FormTypeGuesserInterface
             $multiple = $metadata->isCollectionValuedAssociation($property);
             $mapping = $metadata->getAssociationMapping($property);
 
-            return new TypeGuess(EntityType::class, ['em' => $name, 'class' => $mapping['targetEntity'], 'multiple' => $multiple], Guess::HIGH_CONFIDENCE);
+            return new TypeGuess(EntityType::class, ['em' => $name, 'class' => self::getMappingValue($mapping, 'targetEntity'), 'multiple' => $multiple], Guess::HIGH_CONFIDENCE);
         }
 
         return match ($metadata->getTypeOfField($property)) {
@@ -114,15 +115,15 @@ class DoctrineOrmTypeGuesser implements FormTypeGuesserInterface
         // Check whether the association exists, is a to-one association and its
         // join column is nullable or not
         if ($classMetadata->isAssociationWithSingleJoinColumn($property)) {
-            $mapping = $classMetadata->getAssociationMapping($property);
+            $joinColumn = self::getMappingValue($classMetadata->getAssociationMapping($property), 'joinColumns')[0];
 
-            if (null === self::getMappingValue($mapping['joinColumns'][0], 'nullable')) {
+            if (null === self::getMappingValue($joinColumn, 'nullable')) {
                 // The "nullable" option defaults to true, in that case the
                 // field should not be required.
                 return new ValueGuess(false, Guess::HIGH_CONFIDENCE);
             }
 
-            return new ValueGuess(!self::getMappingValue($mapping['joinColumns'][0], 'nullable'), Guess::HIGH_CONFIDENCE);
+            return new ValueGuess(!self::getMappingValue($joinColumn, 'nullable'), Guess::HIGH_CONFIDENCE);
         }
 
         return null;
@@ -199,9 +200,9 @@ class DoctrineOrmTypeGuesser implements FormTypeGuesserInterface
         return substr($class, $pos + Proxy::MARKER_LENGTH + 2);
     }
 
-    private static function getMappingValue(array|JoinColumnMapping $mapping, string $key): mixed
+    private static function getMappingValue(array|AssociationMapping|JoinColumnMapping $mapping, string $key): mixed
     {
-        if ($mapping instanceof JoinColumnMapping) {
+        if ($mapping instanceof AssociationMapping || $mapping instanceof JoinColumnMapping) {
             return $mapping->$key ?? null;
         }
 

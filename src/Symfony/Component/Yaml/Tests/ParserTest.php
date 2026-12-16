@@ -2033,6 +2033,36 @@ class ParserTest extends TestCase
         ];
     }
 
+    #[DataProvider('taggedMultiLineQuotedStringsProvider')]
+    public function testParseTaggedMultiLineQuotedString(string $yaml, array $expected)
+    {
+        $this->assertSameData($expected, $this->parser->parse($yaml, Yaml::PARSE_CUSTOM_TAGS));
+    }
+
+    public static function taggedMultiLineQuotedStringsProvider(): iterable
+    {
+        yield 'escaped line break' => [
+            "key: !!str \"foo\\\n  bar\"",
+            ['key' => 'foobar'],
+        ];
+        yield 'escaped line break in binary data' => [
+            "key: !!binary \"SGVsbG8g\\\n  d29ybGQ=\"",
+            ['key' => 'Hello world'],
+        ];
+        yield 'colon' => [
+            "key: !foo \"foo\n  bar: baz\"",
+            ['key' => new TaggedValue('foo', 'foo bar: baz')],
+        ];
+        yield 'comment character' => [
+            "key: !foo 'foo\n  # bar'\nbar: baz",
+            ['key' => new TaggedValue('foo', 'foo # bar'), 'bar' => 'baz'],
+        ];
+        yield 'anchored' => [
+            "key: &a !!str \"foo\\\n  bar\"\nbar: *a",
+            ['key' => 'foobar', 'bar' => 'foobar'],
+        ];
+    }
+
     #[DataProvider('wrappedUnquotedStringsProvider')]
     public function testWrappedUnquotedStringWithMultipleSpacesInValue(string $yaml, array $expected)
     {

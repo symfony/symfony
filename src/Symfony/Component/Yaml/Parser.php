@@ -1149,11 +1149,22 @@ class Parser
                 return Inline::parse($this->lexInlineSequence($cursor), $flags, $this->refs, $this->state);
             }
 
-            switch ($value[0] ?? '') {
+            // a tagged quoted string can span several lines, like an untagged one
+            $tag = '';
+            if ('!' === ($value[0] ?? '')) {
+                $tagLength = strcspn($value, " \t");
+                $tagLength += strspn($value, " \t", $tagLength);
+
+                if (\in_array($value[$tagLength] ?? '', ['"', "'"], true)) {
+                    $tag = substr($value, 0, $tagLength);
+                }
+            }
+
+            switch ($value[\strlen($tag)] ?? '') {
                 case '"':
                 case "'":
-                    $cursor = \strlen(rtrim($this->currentLine)) - \strlen(rtrim($value));
-                    $parsedValue = Inline::parse($this->lexInlineQuotedString($cursor), $flags, $this->refs, $this->state);
+                    $cursor = \strlen(rtrim($this->currentLine)) - \strlen(rtrim($value)) + \strlen($tag);
+                    $parsedValue = Inline::parse($tag.$this->lexInlineQuotedString($cursor), $flags, $this->refs, $this->state);
 
                     if (isset($this->currentLine[$cursor]) && preg_replace('/\s*(#.*)?$/A', '', substr($this->currentLine, $cursor))) {
                         throw new ParseException(\sprintf('Unexpected characters near "%s".', substr($this->currentLine, $cursor)));
@@ -1624,7 +1635,9 @@ class Parser
 
                         return $value.$line.$quotation;
                     default:
-                        $line .= $this->currentLine[$cursor];
+                        $length = strcspn($this->currentLine, '\\'.$quotation, $cursor);
+                        $line .= substr($this->currentLine, $cursor, $length);
+                        $cursor += $length - 1;
                 }
             }
 

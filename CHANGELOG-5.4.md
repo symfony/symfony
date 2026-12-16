@@ -7,6 +7,223 @@ in 5.4 minor versions.
 To get the diff for a specific change, go to https://github.com/symfony/symfony/commit/XXX where XXX is the change hash
 To get the diff between two versions, go to https://github.com/symfony/symfony/compare/v5.4.0...v5.4.1
 
+## 5.4.59 (2026-12-16)
+
+### BrowserKit
+
+ * security #cve-2026-151723 [BrowserKit] Don't let the client of HttpBrowser add its default credentials to redirects to other origins (alexandre-daubois)
+ * bug #68784 [BrowserKit] Strip the userinfo and the fragment from the Referer header (alexandre-daubois)
+
+### Cache
+
+ * security #cve-2026-149637 [Cache] Refuse Redis Cluster TLS with old phpredis (nicolas-grekas)
+ * security #cve-2026-149635 [Cache] Keep TLS when connecting to the master returned by Redis Sentinel (nicolas-grekas)
+
+### CssSelector
+
+ * bug #69065 [CssSelector] Limit selectors to 512 simple selectors and combinators (nicolas-grekas)
+ * bug #69040 [CssSelector] Fix quadratic token probing in Reader::findPattern() (nicolas-grekas)
+ * bug #69027 [CssSelector] Translate long chains of conditions and combinators in linear time (nicolas-grekas)
+ * minor #69096 [CssSelector] Widen the time limit of the long-chain translation test (nicolas-grekas)
+
+### DependencyInjection
+
+ * bug #69134 [DependencyInjection][Dotenv] Don't read request headers for HTTP_* env vars when Dotenv didn't run (nicolas-grekas)
+ * bug #69047 [DependencyInjection][Dotenv] Don't read HTTP_* env vars from request headers (nicolas-grekas)
+
+### DomCrawler
+
+ * security #cve-2026-151724 [DomCrawler] Don't load XML documents that declare entities or attribute lists in their document type (mtarld)
+ * bug #68981 [DomCrawler] Look up the namespaces of many context nodes in linear time (nicolas-grekas)
+ * bug #68961 [DomCrawler] Don't collect every in-scope namespace on each XPath query (nicolas-grekas)
+ * bug #68960 [DomCrawler] Speed up duplicate node checks for large selections (andreybolonin, nicolas-grekas)
+ * bug #68930 [DomCrawler] Look up namespace prefixes in linear time (nicolas-grekas)
+
+### Dotenv
+
+ * bug #69086 [Dotenv] Don't read request headers for HTTP_* vars listed in SYMFONY_DOTENV_VARS (nicolas-grekas)
+ * bug #69063 [Dotenv] Don't expose HTTP_* env vars as request headers (nicolas-grekas)
+
+### ErrorHandler
+
+ * security #cve-2026-149630 [ErrorHandler][HttpKernel][MonologBridge] Stop exception placeholders from expanding (wachterjohannes)
+
+### ExpressionLanguage
+
+ * security #cve-2026-149633 [ExpressionLanguage] Check the depth of the node tree while the parser builds it (nicolas-grekas)
+ * bug #69079 [ExpressionLanguage] Throw when PCRE fails in the "matches" operator instead of reporting no match (nicolas-grekas)
+
+### Form
+
+ * security #cve-2026-149616 [Form] Always validate the CSRF token, even when the size of the POST request exceeds post_max_size (mtarld)
+ * bug #69199 [Form] Map violations to child forms in linear time (nicolas-grekas)
+ * bug #69190 [Form] Reject datetime-local values with trailing data (nicolas-grekas)
+ * bug #69011 [Form] Stop the validity check at the first error (andreybolonin, nicolas-grekas)
+
+### FrameworkBundle
+
+ * security #cve-2026-149621 [FrameworkBundle][Routing] Keep query values from choosing redirect hosts (tucksaun)
+ * bug #68895 [FrameworkBundle][Routing] Reject a host or path parameter that would override the target of a redirection (tucksaun, nicolas-grekas)
+ * bug #68927 [FrameworkBundle] Disable HTTP/2 push on the default HTTP client (Amoifr)
+
+### HttpClient
+
+ * security #cve-2026-149626 [HttpClient] Reject hosts that transports read as another name (smnandre)
+ * security #cve-2026-149625 [HttpClient] Keep decorated client options on CachingHttpClient clones (smnandre)
+ * security #cve-2026-149634 [HttpClient] Send Proxy-Authorization first and only once with NativeHttpClient (nicolas-grekas)
+ * security #cve-2026-149631 [HttpClient] Don't report the user info of URLs (nicolas-grekas)
+ * security #cve-2026-149624 [HttpClient] Check the pinned public key of each connection in AmpHttpClient (smnandre)
+ * bug #69529 [HttpClient] Don't decode percent-encoded triplets that complete another one (smnandre)
+ * bug #69136 [HttpClient] Don't scan the pending event again for each chunk in EventSourceHttpClient (nicolas-grekas)
+ * bug #69114 [HttpClient] Read the queued activity of responses in linear time (nicolas-grekas)
+ * bug #69103 [HttpClient] Remove dot-segments from URL paths in linear time (nicolas-grekas)
+ * bug #69097 [HttpClient] Let the client decorated by NoPrivateNetworkHttpClient apply its default max_redirects option (nicolas-grekas)
+ * bug #69062 [HttpClient] Don't let decorated clients add back the credentials and headers that a request removes (nicolas-grekas)
+ * bug #68985 [HttpClient] Make withOptions() win over the options of a scope in ScopingHttpClient (smnandre)
+ * bug #68989 [HttpClient] Don't report the user info of URLs (nicolas-grekas)
+ * bug #68984 [HttpClient] Do not expose credentials in exception messages (nicolas-grekas)
+ * bug #68931 [HttpClient] Don't fail requests that receive a push when AmpHttpClient accepts none (nicolas-grekas)
+ * bug #68929 [HttpClient] Reject pushed responses for requests that use other TLS options (nicolas-grekas)
+ * bug #68775 [HttpClient] Add the headers of PSR-7 responses with one call per name (Spomky, nicolas-grekas)
+ * bug #68789 [HttpClient] Reject pushed responses of another origin in AmpHttpClient (smnandre)
+
+### HttpFoundation
+
+ * security #cve-2026-151726 [HttpFoundation] Keep the SSL options of PostgreSQL URLs in PdoSessionHandler (nicolas-grekas)
+ * security #cve-2026-151222 [HttpFoundation] Split and count the pairs of a query string like PHP in HeaderUtils::parseQuery() (nicolas-grekas)
+ * security #cve-2026-149602 [HttpFoundation] Avoid trusting the proxy when Forwarded cannot be parsed (nicolas-grekas)
+ * security #cve-2026-150267 [HttpFoundation] Marshall session data in MarshallingSessionHandler::updateTimestamp() (nicolas-grekas)
+ * security #cve-2026-149622 [HttpFoundation] Read all the lines of trusted forwarded headers (mtarld)
+ * security #cve-2026-149603 [HttpFoundation] Ignore the $_FILES entries that PHP built with only some of the file keys (nicolas-grekas)
+ * security #cve-2026-149601 [HttpFoundation] Don't let a concurrent request recreate a destroyed session (nicolas-grekas)
+ * bug #69531 [HttpFoundation] Match the port a request was received on in RequestMatcher (wachterjohannes)
+ * bug #69533 [HttpFoundation] Ignore client IPs on the left of a hop like "unknown" or "_hidden" (nicolas-grekas)
+ * bug #69528 [HttpFoundation] Use the decoded query in the URI of requests built by Request::create() (wachterjohannes)
+ * bug #69005 [HttpFoundation] Generate the fallback filename of BinaryFileResponse in linear time (wachterjohannes)
+ * bug #69004 [HttpFoundation] Throw when PCRE fails to match a request instead of reporting no match (wachterjohannes)
+ * bug #68996 [HttpFoundation] Read the scheme of the URI case-insensitively in Request::create() (nicolas-grekas)
+ * bug #68995 [HttpFoundation] Reject http and https URIs without a host in Request::create() (wachterjohannes)
+ * bug #68925 [HttpFoundation] Ignore a trusted `X-Forwarded-Prefix` that isn't a path (nicolas-grekas)
+ * bug #68764 [HttpFoundation] Don't let "$" match before a trailing newline in request matchers (yceruto)
+ * bug #68770 [HttpFoundation] Don't build a base URL that starts with a host after tabs or newlines (nicolas-grekas)
+
+### HttpKernel
+
+ * security #cve-2026-149628 [HttpKernel] Reject URIs that parse_url() rewrites (wachterjohannes)
+ * security #cve-2026-149623 [HttpKernel] Send only the validators of the cache entry when HttpCache revalidates it (wachterjohannes)
+ * security #cve-2026-149618 [HttpKernel] Don't apply the default TTL of HttpCache to responses marked private (wachterjohannes)
+ * security #cve-2026-149617 [HttpKernel] Skip comments and CDATA sections when processing ESI tags, and limit the depth of nested includes (wachterjohannes)
+ * bug #69135 [HttpKernel] Use random bytes for each body eval boundary of HttpCache (nicolas-grekas)
+ * bug #68953 [HttpKernel] Don't let inline fragments read the body of the main request (nicolas-grekas)
+ * bug #68905 [HttpKernel] Don't let HttpCache pass on requests with an invalid host or conflicting forwarded headers (wachterjohannes)
+ * bug #68902 [HttpKernel] Don't forward a client whose address isn't an IP as 127.0.0.1 (wachterjohannes)
+ * bug #68896 [HttpKernel] Don't store nor serve responses that vary on "*" in HttpCache (wachterjohannes)
+ * bug #68898 [HttpKernel] Don't let ESI and SSI sub-requests read the body of the main request (wachterjohannes)
+ * bug #68892 [HttpKernel] Add the Vary header of embedded responses to the main response (wachterjohannes)
+ * bug #68890 [HttpKernel] Forward the request headers to the sub-requests of HttpCache (mtarld)
+
+### Ldap
+
+ * bug #69139 [Ldap] Take the user identifier from the loaded entry only (nicolas-grekas)
+ * bug #69046 [Ldap] Fetch the uid key and the password attribute when extra_fields is set (nicolas-grekas)
+
+### Mailer
+
+ * security #cve-2026-149610 [Mailer] End the lines of SMTP data with CRLF and double their leading dot (Kocal)
+ * bug #69007 [Mailer] Keep Cc and Bcc recipients out of the To field of API transports when the envelope is set (nicolas-grekas)
+
+### Mime
+
+ * security #cve-2026-149608 [Mime] Sign the headers of the body part in DKIM signatures (Kocal)
+ * security #cve-2026-149607 [Mime] Keep an addr-spec that holds angle brackets whole in Address::create() (Kocal)
+ * security #cve-2026-149606 [Mime] Merge encoded words without splicing the token list (Kocal)
+ * security #cve-2026-149605 [Mime] Check display names against an unambiguous phrase pattern (Kocal)
+ * security #cve-2026-149604 [Mime] Don't read the rest of the data again after an invalid UTF-8 sequence (Kocal)
+ * bug #69534 [Mime] Reject specials outside of quoted strings, comments and domain-literals in Address (Kocal)
+ * bug #69026 [Mime] Find cid references in linear time without the PCRE JIT (nicolas-grekas)
+ * bug #69009 [Mime] Fix quadratic lookup of cid references when a tag has a long run of white space (nicolas-grekas)
+
+### Notifier
+
+ * bug #68978 [Notifier] Don't put credentials in the exception messages of the LightSms bridge (nicolas-grekas)
+ * bug #68889 [Notifier] Don't put URLs that contain credentials in exception messages (nicolas-grekas)
+
+### PropertyAccess
+
+ * bug #69198 [PropertyAccess] Parse property paths in linear time (nicolas-grekas)
+
+### Routing
+
+ * security #cve-2026-149620 [Routing] Inline the locale of localized routes spelled "{!_locale}" (tucksaun)
+ * security #cve-2026-149619 [Routing] Don't let the first variable of an all-optional path be empty (tucksaun)
+ * bug #69532 [Routing] Reject _controller and _firewall_context as route parameters (nicolas-grekas)
+ * bug #68891 [Routing] Don't let extra trailing slashes take the parameters of a shorter path (tucksaun, nicolas-grekas)
+ * bug #68900 [Routing] Check encoded slashes in parameters as slashes when generating URLs (nicolas-grekas)
+ * bug #68782 [Routing] Keep the order of routes sharing a variable-length requirement in compiled matchers (tucksaun)
+
+### Security
+
+ * security #cve-2026-149632 [Security][SecurityBundle] Bind remember-me tokens to the authenticating provider (nicolas-grekas)
+ * security #cve-2026-149629 [Security] Replace saved session IDs after login and remember-me (wachterjohannes)
+ * security #cve-2026-149627 [Security] Don't consider impersonations started from a remember-me token as fully authenticated (nicolas-grekas)
+ * security #cve-2026-149612 [Security][SecurityBundle] Sign login links with a key of their own (welcoMattic)
+ * bug #69156 [Security][SecurityBundle] Clear the remember-me cookies of all the firewalls of a context on logout (nicolas-grekas)
+ * bug #69078 [Security] Ignore remember-me cookies sent as arrays (nicolas-grekas)
+ * bug #69042 [Security] Clear pre-authenticated tokens on lazy firewalls when the request has no credentials (nicolas-grekas)
+ * bug #68977 [Security] Don't let the sub-requests of HttpUtils read the body of the main request (nicolas-grekas)
+ * bug #68899 [Security] Keep the usage counter of a signature until the signature expires (welcoMattic, nicolas-grekas)
+ * bug #68767 [Security][SecurityBundle] Encode the leading /\ of impersonation exit paths, like the leading // (nicolas-grekas)
+ * minor #69082 [Security] Document that `authenticateUser()` doesn't call `checkPreAuth()` (nicolas-grekas)
+
+### SecurityBundle
+
+ * bug #69118 [SecurityBundle] Pass the cookie options of the firewall to a custom remember-me handler (nicolas-grekas)
+ * bug #69041 [SecurityBundle] Restrict firewalls to their methods when they have no pattern or host (nicolas-grekas)
+ * bug #68776 [SecurityBundle] Keep falsy allow_if values of access control rules as expressions (welcoMattic)
+
+### Serializer
+
+ * security #cve-2026-151725 [Serializer] Limit how many times the types of nested unions denormalize the same values (nicolas-grekas)
+ * security #cve-2026-149611 [Serializer] Reject XML document types and malformed declarations before parsing (smnandre)
+ * security #cve-2026-149636 [Serializer] Stop denormalizing lists once enough errors are collected (nicolas-grekas)
+ * security #cve-2026-149615 [Serializer] Copy the attribute metadata that a class takes from its parent or interfaces (mtarld)
+ * security #cve-2026-149614 [Serializer] Don't denormalize constructor arguments twice when collecting errors (mtarld)
+ * security #cve-2026-149613 [Serializer] Don't build file objects from data in object normalizers (mtarld)
+ * security #cve-2026-149609 [Serializer] Handle collisions between flat and nested CSV headers (smnandre)
+ * bug #68904 [Serializer] Refuse XML comments that contain "--" or end with "-" in XmlEncoder (mtarld)
+ * bug #68910 [Serializer] Apply the context and the callbacks of an attribute to other spellings of its key (mtarld, nicolas-grekas)
+ * bug #68908 [Serializer] Take the attribute context into account in the cache key of children (mtarld)
+ * bug #68901 [Serializer] Read the namespaces of the root node without a quadratic XPath query in XmlEncoder (mtarld)
+ * bug #68793 [Serializer] Don't write excluded collections through another name of their adder (mtarld, nicolas-grekas)
+
+### String
+
+ * bug #69066 [String] Fix quadratic time of ensureStart() and ensureEnd() with many repetitions (nicolas-grekas)
+ * bug #69048 [String] Fix quadratic time of UnicodeString::replace() and split() with many matches (nicolas-grekas)
+
+### Validator
+
+ * bug #69138 [Validator] Make GreaterThan, LessThan and their variants fail when comparing numeric and non-numeric strings (nicolas-grekas)
+ * bug #69126 [Validator] Make GreaterThan, LessThan and their variants fail on arrays, booleans and objects compared with scalars (nicolas-grekas)
+ * bug #69080 [Validator] Regex bypass when match is false with too big input (vincent4vx)
+ * bug #69064 [Validator] Make GreaterThan, LessThan and their variants fail when the values can't be compared (nicolas-grekas)
+ * bug #69054 [Validator] Make the Range constraint fail when a limit can't be compared with the value (nicolas-grekas)
+ * bug #69024 [Validator] Make the Range constraint fail when a limit is NAN (nicolas-grekas)
+ * bug #69023 [Validator] Make the DivisibleBy constraint refuse NAN and INF (nicolas-grekas)
+ * bug #69001 [Validator] Validate every value passed to validatePropertyValue() in a context (nicolas-grekas)
+ * bug #69000 [Validator] Don't skip constraints when a scalar reference is found in a Traversable (nicolas-grekas)
+ * bug #68999 [Validator] Make the Range constraint refuse NAN (nicolas-grekas)
+ * bug #68796 [Validator] Use the client name of uploaded files in violations (xabbuh, nicolas-grekas)
+ * bug #68795 [Validator] Don't decode images that are already invalid in ImageValidator (xabbuh)
+ * bug #68800 [Validator] Check the format of locales before canonicalizing them (xabbuh)
+ * bug #68799 [Validator] Fix quadratic time in UniqueValidator (xabbuh)
+ * bug #68798 [Validator] Cascade groups that are also steps of the group sequence replacing Default (xabbuh)
+ * bug #68797 [Validator] Validate the groups that follow a group sequence on their own node (xabbuh)
+
+### WebLink
+
+ * bug #68778 [WebLink] Keep link targets, rels and attribute values inside their delimiters (Spomky)
+
 ## 5.4.58 (2026-11-27)
 
 ### Serializer

@@ -70,6 +70,24 @@ class CliDescriptorTest extends TestCase
         $this->assertStringContainsString('/app/<info>Foo</info>.php', $dump);
     }
 
+    public function testRemovingControlCharactersDoesNotCreateOthers()
+    {
+        $output = new BufferedOutput();
+        $descriptor = new CliDescriptor(new CliDumper(function ($s) {
+            return $s;
+        }));
+
+        $descriptor->describe($output, new Data([[123]]), [
+            'timestamp' => 1544804268.3668,
+            'cli' => [
+                'identifier' => 'd8bece1c',
+                'command_line' => "a\xC2\xC2\x9B\x9B31m b\xC2\x00\x9B31m c\xC2\x1B\x9B31m",
+            ],
+        ], 1);
+
+        $this->assertStringContainsString("$ a\xC231m b31m c31m", $output->fetch());
+    }
+
     public function testItEscapesTheDumpedController()
     {
         $output = new BufferedOutput();

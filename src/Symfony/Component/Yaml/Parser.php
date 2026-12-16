@@ -248,7 +248,8 @@ class Parser
                     if (
                         isset($values['leadspaces'])
                         && (
-                            '!' === $values['value'][0]
+                            // a tagged quoted string that is not a mapping key can span several lines, like an untagged one
+                            ('!' === $values['value'][0] && !self::preg_match('/^![^ \t]*+[ \t]++(?=["\'])(?!'.Inline::REGEX_QUOTED_STRING.' *+:(?:[ \t]|$))/', $values['value']))
                             || self::preg_match('#^(?P<key>'.Inline::REGEX_QUOTED_STRING.'|[^ \'"\{\[](?:[^ :]++| ++(?!:(?:\s|$))|:(?!\s|$))*+) *+\:(\s++(?P<value>(?:\s*+\S)++))?\s*+$#u', $this->trimTag($values['value']), $matches)
                         )
                     ) {
@@ -1749,6 +1750,7 @@ class Parser
                         break;
                     case '&':
                     case '*':
+                    case '!':
                         $value .= $this->lexInlineAnchorOrAlias($cursor);
                         break;
                     case $closingTag:

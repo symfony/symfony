@@ -387,7 +387,7 @@ class ArrayAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
 
     private function generateItems(array $keys, float $now, \Closure $f): \Generator
     {
-        foreach ($keys as $i => $key) {
+        foreach ($keys as $key) {
             if (!$isHit = isset($this->expiries[$key]) && ($this->expiries[$key] > $now || !$this->deleteItem($key))) {
                 $value = null;
 
@@ -405,13 +405,8 @@ class ArrayAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
 
                 $value = $this->deepClone ? $this->unfreeze($key, $isHit) : $this->values[$key];
             }
-            unset($keys[$i]);
 
             yield $key => $f($key, $value, $isHit, $this->tags[$key] ?? null, $this->explicitExpiries[$key] ?? null, $this->clock);
-        }
-
-        foreach ($keys as $key) {
-            yield $key => $f($key, null, false);
         }
     }
 

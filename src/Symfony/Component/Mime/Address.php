@@ -33,6 +33,17 @@ final class Address
      */
     private const FROM_STRING_PATTERN = '~(?<displayName>[^<]*)<(?<addrSpec>.*)>[^>]*~';
 
+    /**
+     * Specials (RFC 5322, 3.2.3) other than "." and the "@" separator can only appear in quoted strings,
+     * comments and a domain-literal.
+     */
+    private const ADDR_SPEC_STRUCTURE_PATTERN = '/^
+        (?(DEFINE)(?<comment>\((?:[^()\\\\]++|\\\\.)*+\)))
+        (?:"(?:[^"\\\\]++|\\\\.)*+"|(?&comment)|[^"()<>\[\]@,;:\\\\]++)++
+        @
+        (?:(?:(?&comment)|[^"()<>\[\]@,;:\\\\]++)++|(?:(?&comment)|[ ])*+\[[^\[\]\\\\]*+\](?:(?&comment)|[ ])*+)
+    $/xD';
+
     private static EmailValidator $validator;
     private static IdnAddressEncoder $encoder;
 
@@ -129,6 +140,10 @@ final class Address
 
     private static function isValidAddrSpec(string $address): bool
     {
+        if (!preg_match(self::ADDR_SPEC_STRUCTURE_PATTERN, $address)) {
+            return false;
+        }
+
         // the message id validation is needed as this class also holds the ids of the Message-ID,
         // In-Reply-To and References headers, but it accepts an unquoted "@" in the local part
         if (!self::$validator->isValid($address, class_exists(MessageIDValidation::class) ? new MessageIDValidation() : new RFCValidation())) {

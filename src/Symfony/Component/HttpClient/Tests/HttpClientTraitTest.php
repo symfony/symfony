@@ -422,6 +422,23 @@ class HttpClientTraitTest extends TestCase
         yield [[null, null, 'bar', '?a=b&a[b%20c]=d&e%3Df=%E2%9C%93', null], 'bar?a=b', ['a' => ['b c' => 'd'], 'e=f' => '✓']];
         // IDNA 2008 compliance
         yield [['https:', '//xn--fuball-cta.test', null, null, null], 'https://fußball.test'];
+        // a "%" that doesn't start a percent-encoded triplet is a literal one, decoding must not make it start one
+        yield [[null, null, '/100%', '?a=%&b=%z', '#%'], '/100%?a=%&b=%z#%'];
+        yield [[null, '//a%:b%c@foo', '/', null, null], '//a%:b%c@foo/'];
+        yield [[null, null, '/%%32e%%32e/%2%45/%%32E/%%32E', null, null], '/%%32%65%%32%65/%2%45/%%32E/%%32%45'];
+        yield [[null, null, '/%25.%2F%25%2f', null, null], '/%25%2E%2F%25%2f'];
+    }
+
+    /**
+     * @testWith ["http://example.com/a/%%32%65%%32%65/b?%%32%65=%%34%31#%%32%65"]
+     *           ["http://u%%34%31:p%%34%31@example.com/%2%45%2%65/%%%32%32%65"]
+     *           ["/%%%%32%35%32%65/%25%32%65/%2525%2e/% %32%65"]
+     */
+    public function testParseUrlIsIdempotent(string $url)
+    {
+        $parsed = self::parseUrl($url);
+
+        $this->assertSame($parsed, self::parseUrl(implode('', $parsed)));
     }
 
     /**

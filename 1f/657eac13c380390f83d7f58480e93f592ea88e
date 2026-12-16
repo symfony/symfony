@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-16T09:52:00Z
+
+I pushed a small change. The type check now also accepts a property that has the nullable version of the parameter's type, like `__construct(Address $address)` for a `public ?Address $address = null` property. That's a common shape for hand-written classes. I updated the merge-up notes for it.

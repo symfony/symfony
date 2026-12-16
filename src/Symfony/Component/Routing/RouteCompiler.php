@@ -56,10 +56,15 @@ class RouteCompiler implements RouteCompilerInterface
     ];
 
     /**
+     * The request attributes that select the controller and the firewall of the route.
+     */
+    private const RESERVED_ATTRIBUTES = ['_controller', '_firewall_context'];
+
+    /**
      * {@inheritdoc}
      *
-     * @throws \InvalidArgumentException if a path variable is named _fragment, or if a host or path variable is named
-     *                                   like the default that holds the target of a redirection
+     * @throws \InvalidArgumentException if a path variable is named _fragment, or if a host or path variable is named _controller
+     *                                   or _firewall_context, or like the default that holds the target of a redirection
      * @throws \LogicException           if a variable is referenced more than once
      * @throws \DomainException          if a variable name starts with a digit or if it is too long to be successfully used as
      *                                   a PCRE subpattern
@@ -79,6 +84,10 @@ class RouteCompiler implements RouteCompilerInterface
             $variables = $hostVariables;
 
             foreach ($hostVariables as $hostParam) {
+                // "_controller" and "_firewall_context" select the controller and the firewall of the route; as host parameters they would let the Host header choose them
+                if (\in_array($hostParam, self::RESERVED_ATTRIBUTES, true)) {
+                    throw new \InvalidArgumentException(sprintf('Route host "%s" cannot contain "%s" as a host parameter.', $host, $hostParam));
+                }
                 // a matched parameter replaces the default of the same name; as a host parameter it would let the Host header choose where the route redirects to
                 if ($redirectTarget === $hostParam) {
                     throw new \InvalidArgumentException(sprintf('Route host "%s" cannot contain "%s" as a host parameter: it would override the target of the redirection.', $host, $hostParam));
@@ -106,8 +115,9 @@ class RouteCompiler implements RouteCompilerInterface
         $pathVariables = $result['variables'];
 
         foreach ($pathVariables as $pathParam) {
-            if ('_fragment' === $pathParam) {
-                throw new \InvalidArgumentException(sprintf('Route pattern "%s" cannot contain "_fragment" as a path parameter.', $route->getPath()));
+            // "_controller" and "_firewall_context" select the controller and the firewall of the route; as path parameters they would let the URL choose them
+            if ('_fragment' === $pathParam || \in_array($pathParam, self::RESERVED_ATTRIBUTES, true)) {
+                throw new \InvalidArgumentException(sprintf('Route pattern "%s" cannot contain "%s" as a path parameter.', $route->getPath(), $pathParam));
             }
             // a matched parameter replaces the default of the same name; as a path parameter it would let the URL choose where the route redirects to
             if ($redirectTarget === $pathParam) {

@@ -928,6 +928,7 @@ class InlineTest extends TestCase
             'misplaced equals character' => ['!!binary "SGVsbG8gd29ybG=Q"', '/The base64 encoded data \(.*\) contains invalid characters/'],
             'unparsable scalar value' => ['!!binary !php/object a', '/The base64 encoded data \(!php\/objecta\) contains invalid characters/'],
             'not a number' => ['!!binary .nan', '/The base64 encoded data \(\.nan\) contains invalid characters/'],
+            'characters after the closing quote' => ['!!binary "SGVsbG8=" d29ybGQ=', '/Unexpected characters near "d29ybGQ="/'],
         ];
     }
 
@@ -1377,6 +1378,22 @@ class InlineTest extends TestCase
     public function testParseDoubleQuotedTaggedString()
     {
         $this->assertSame('foo', Inline::parse('!!str "foo"'));
+    }
+
+    #[DataProvider('getQuotedTaggedStringsFollowedByUnexpectedCharacters')]
+    public function testParseQuotedTaggedStringFollowedByUnexpectedCharacters(string $yaml)
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage('Unexpected characters near " bar"');
+
+        Inline::parse($yaml);
+    }
+
+    public static function getQuotedTaggedStringsFollowedByUnexpectedCharacters(): iterable
+    {
+        yield 'scalar' => ['!!str "foo" bar'];
+        yield 'in a sequence' => ["[!!str 'foo' bar]"];
+        yield 'in a mapping' => ['{foo: !!str "foo" bar}'];
     }
 
     public function testParseQuotedReferenceLikeStringsInMapping()

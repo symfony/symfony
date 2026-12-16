@@ -11,8 +11,12 @@
 
 namespace Symfony\Component\Notifier\Bridge\FakeChat\Tests;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Symfony\Bridge\PhpUnit\ExpectUserDeprecationMessageTrait;
 use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mailer\Transport\NullTransport;
@@ -24,10 +28,23 @@ use Symfony\Component\Notifier\Test\MissingRequiredOptionTestTrait;
 use Symfony\Component\Notifier\Transport\Dsn;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
+#[Group('legacy')]
+#[IgnoreDeprecations]
 final class FakeChatTransportFactoryTest extends AbstractTransportFactoryTestCase
 {
+    use ExpectUserDeprecationMessageTrait;
     use IncompleteDsnTestTrait;
     use MissingRequiredOptionTestTrait;
+
+    #[TestWith(['fakechat+email://default?to=recipient@email.net&from=sender@email.net', 'mailer'])]
+    #[TestWith(['fakechat+logger://default', 'logger'])]
+    public function testCreateIsDeprecated(string $dsn, string $replacement)
+    {
+        $dsn = new Dsn($dsn);
+        $this->expectUserDeprecationMessage(\sprintf('Since symfony/fake-chat-notifier 8.3: The "%s" scheme is deprecated, use the "%s" scheme from "symfony/%s-chat-notifier" instead.', $dsn->getScheme(), $replacement, $replacement));
+
+        $this->createFactory()->create($dsn);
+    }
 
     public function testMissingRequiredMailerDependency()
     {

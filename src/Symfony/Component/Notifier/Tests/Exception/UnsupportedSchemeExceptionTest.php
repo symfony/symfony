@@ -59,7 +59,9 @@ final class UnsupportedSchemeExceptionTest extends TestCase
             Bridge\LineBot\LineBotTransportFactory::class => false,
             Bridge\LineNotify\LineNotifyTransportFactory::class => false,
             Bridge\LinkedIn\LinkedInTransportFactory::class => false,
+            Bridge\LoggerChat\LoggerChatTransportFactory::class => false,
             Bridge\Lox24\Lox24TransportFactory::class => false,
+            Bridge\MailerChat\MailerChatTransportFactory::class => false,
             Bridge\Mailjet\MailjetTransportFactory::class => false,
             Bridge\Mastodon\MastodonTransportFactory::class => false,
             Bridge\Matrix\MatrixTransportFactory::class => false,
@@ -154,6 +156,8 @@ final class UnsupportedSchemeExceptionTest extends TestCase
             'fakechat+logger' => Bridge\FakeChat\FakeChatTransportFactory::class,
             'fakesms+email' => Bridge\FakeSms\FakeSmsTransportFactory::class,
             'fakesms+logger' => Bridge\FakeSms\FakeSmsTransportFactory::class,
+            'logger' => Bridge\LoggerChat\LoggerChatTransportFactory::class,
+            'mailer' => Bridge\MailerChat\MailerChatTransportFactory::class,
             'mercure' => Bridge\Mercure\MercureTransportFactory::class,
         ] as $scheme => $factoryClass) {
             yield $scheme.' fromDsn' => [$scheme, $factoryClass, false];
@@ -205,7 +209,9 @@ final class UnsupportedSchemeExceptionTest extends TestCase
         yield ['linebot', 'symfony/line-bot-notifier'];
         yield ['linenotify', 'symfony/line-notify-notifier'];
         yield ['linkedin', 'symfony/linked-in-notifier'];
+        yield ['logger', 'symfony/logger-chat-notifier'];
         yield ['lox24', 'symfony/lox24-notifier'];
+        yield ['mailer', 'symfony/mailer-chat-notifier'];
         yield ['mailjet', 'symfony/mailjet-notifier'];
         yield ['mastodon', 'symfony/mastodon-notifier'];
         yield ['matrix', 'symfony/matrix-notifier'];

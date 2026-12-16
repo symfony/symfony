@@ -4,6 +4,8 @@ CHANGELOG
 8.3
 ---
 
+ * Add the Mailer Chat and Logger Chat bridges
+ * Deprecate the Fake Chat bridge in favor of the Mailer Chat and Logger Chat bridges
  * Add a `$dispatcher` argument to `EmailChannel` to dispatch a queued Mailer `MessageEvent` before sending an email to the message bus
 
 8.2

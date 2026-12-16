@@ -23,6 +23,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 /**
  * @author Oskar Stark <oskarstark@googlemail.com>
  * @author Antoine Makdessi <amakdessi@me.com>
+ *
+ * @deprecated since Symfony 8.3, use the Mailer Chat or Logger Chat bridge instead
  */
 final class FakeChatTransportFactory extends AbstractTransportFactory
 {
@@ -40,6 +42,8 @@ final class FakeChatTransportFactory extends AbstractTransportFactory
         $scheme = $dsn->getScheme();
 
         if ('fakechat+email' === $scheme) {
+            trigger_deprecation('symfony/fake-chat-notifier', '8.3', 'The "fakechat+email" scheme is deprecated, use the "mailer" scheme from "symfony/mailer-chat-notifier" instead.');
+
             if (null === $this->mailer) {
                 $this->throwMissingDependencyException($scheme, MailerInterface::class, 'symfony/mailer');
             }
@@ -52,6 +56,8 @@ final class FakeChatTransportFactory extends AbstractTransportFactory
         }
 
         if ('fakechat+logger' === $scheme) {
+            trigger_deprecation('symfony/fake-chat-notifier', '8.3', 'The "fakechat+logger" scheme is deprecated, use the "logger" scheme from "symfony/logger-chat-notifier" instead.');
+
             if (null === $this->logger) {
                 $this->throwMissingDependencyException($scheme, LoggerInterface::class, 'psr/log');
             }

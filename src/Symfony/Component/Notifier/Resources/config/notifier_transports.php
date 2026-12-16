@@ -38,6 +38,8 @@ return static function (ContainerConfigurator $container) {
         'line-bot' => Bridge\LineBot\LineBotTransportFactory::class,
         'line-notify' => Bridge\LineNotify\LineNotifyTransportFactory::class,
         'linked-in' => Bridge\LinkedIn\LinkedInTransportFactory::class,
+        'logger-chat' => Bridge\LoggerChat\LoggerChatTransportFactory::class,
+        'mailer-chat' => Bridge\MailerChat\MailerChatTransportFactory::class,
         'mastodon' => Bridge\Mastodon\MastodonTransportFactory::class,
         'matrix' => Bridge\Matrix\MatrixTransportFactory::class,
         'mattermost' => Bridge\Mattermost\MattermostTransportFactory::class,

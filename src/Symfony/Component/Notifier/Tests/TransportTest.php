@@ -61,6 +61,8 @@ class TransportTest extends TestCase
         $factoryClasses = array_values(array_diff($factoryClasses, [
             Bridge\FakeChat\FakeChatTransportFactory::class,
             Bridge\FakeSms\FakeSmsTransportFactory::class,
+            Bridge\LoggerChat\LoggerChatTransportFactory::class,
+            Bridge\MailerChat\MailerChatTransportFactory::class,
             Bridge\Mercure\MercureTransportFactory::class,
         ]));
         $listedFactories = (new \ReflectionClass(Transport::class))->getConstant('FACTORY_CLASSES');

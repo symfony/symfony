@@ -148,9 +148,17 @@ class UnsupportedSchemeException extends LogicException
             'class' => Bridge\LinkedIn\LinkedInTransportFactory::class,
             'package' => 'symfony/linked-in-notifier',
         ],
+        'logger' => [
+            'class' => Bridge\LoggerChat\LoggerChatTransportFactory::class,
+            'package' => 'symfony/logger-chat-notifier',
+        ],
         'lox24' => [
             'class' => Bridge\Lox24\Lox24TransportFactory::class,
             'package' => 'symfony/lox24-notifier',
+        ],
+        'mailer' => [
+            'class' => Bridge\MailerChat\MailerChatTransportFactory::class,
+            'package' => 'symfony/mailer-chat-notifier',
         ],
         'mailjet' => [
             'class' => Bridge\Mailjet\MailjetTransportFactory::class,
@@ -390,7 +398,7 @@ class UnsupportedSchemeException extends LogicException
             return;
         }
 
-        if (!$name && $package && \in_array($dsn->getScheme(), ['fakechat+email', 'fakechat+logger', 'fakesms+email', 'fakesms+logger', 'mercure'], true)) {
+        if (!$name && $package && \in_array($dsn->getScheme(), ['fakechat+email', 'fakechat+logger', 'fakesms+email', 'fakesms+logger', 'logger', 'mailer', 'mercure'], true)) {
             parent::__construct(\sprintf('The "%s" scheme requires a configured "%s" factory. When using "Transport::fromDsn()" or "Transport::fromDsns()", pass it to "new Transport([$factory])" instead.', $dsn->getScheme(), $package['class']), 0, $previous);
 
             return;

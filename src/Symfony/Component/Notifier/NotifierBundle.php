@@ -236,6 +236,23 @@ class NotifierBundle extends AbstractBundle
             $container->removeDefinition('notifier.transport_factory.mercure');
         }
 
+        foreach ([
+            'logger-chat' => [NotifierBridge\LoggerChat\LoggerChatTransportFactory::class, 'logger'],
+            'mailer-chat' => [NotifierBridge\MailerChat\MailerChatTransportFactory::class, 'mailer'],
+        ] as $name => [$class, $dependency]) {
+            $id = 'notifier.transport_factory.'.$name;
+            if (!class_exists($class)) {
+                $container->removeDefinition($id);
+
+                continue;
+            }
+
+            $container->getDefinition($id)
+                ->replaceArgument(0, new Reference($dependency, ContainerBuilder::NULL_ON_INVALID_REFERENCE))
+                ->replaceArgument(1, new Reference('event_dispatcher', ContainerBuilder::NULL_ON_INVALID_REFERENCE))
+                ->addArgument(new Reference('http_client', ContainerBuilder::NULL_ON_INVALID_REFERENCE));
+        }
+
         // don't use ContainerBuilder::willBeAvailable() as these are not needed in production
         if (class_exists(FakeChatTransportFactory::class)) {
             $container->getDefinition('notifier.transport_factory.fake-chat')

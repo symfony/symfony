@@ -24,6 +24,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * @author Oskar Stark <oskarstark@googlemail.com>
+ *
+ * @deprecated since Symfony 8.3, use MailerChatTransport instead
  */
 final class FakeChatEmailTransport extends AbstractTransport
 {

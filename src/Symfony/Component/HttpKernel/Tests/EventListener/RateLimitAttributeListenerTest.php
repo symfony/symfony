@@ -157,6 +157,23 @@ class RateLimitAttributeListenerTest extends TestCase
         $this->assertFalse($response->headers->hasCacheControlDirective('public'));
     }
 
+    public function testAddingHeadersMarksTargetedCacheControlFieldsPrivate()
+    {
+        $listener = $this->makeListener();
+        $request = Request::create('/');
+
+        $listener->onKernelControllerAttribute($this->makeEvent(new RateLimit('api', exposeHeaders: true), $request));
+
+        $response = new Response();
+        $response->setPublic();
+        $response->headers->set('CDN-Cache-Control', 'public, max-age=3600');
+
+        $listener->onKernelResponse($this->makeResponseEvent($request, $response));
+
+        $this->assertSame('private', $response->headers->get('Cache-Control'));
+        $this->assertSame('private', $response->headers->get('CDN-Cache-Control'));
+    }
+
     public function testResponseWithoutHeadersKeepsItsCacheControl()
     {
         $listener = $this->makeListener();
@@ -487,7 +504,14 @@ class RateLimitAttributeListenerTest extends TestCase
         $this->assertFalse($a->headers->hasCacheControlDirective('public'));
     }
 
-    public function testCacheAttributeCannotReShareThePerClientHeaders()
+    public static function provideCachedRateLimitedControllers(): iterable
+    {
+        yield 'Cache-Control' => [new CachedRateLimitedController(), null];
+        yield 'CDN-Cache-Control' => [new CdnCachedRateLimitedController(), 'private'];
+    }
+
+    #[DataProvider('provideCachedRateLimitedControllers')]
+    public function testCacheAttributeCannotReShareThePerClientHeaders(object $controller, ?string $expectedCdnCacheControl)
     {
         $factory = new RateLimiterFactory(['id' => 'api', 'policy' => 'fixed_window', 'limit' => 5, 'interval' => '1 minute'], new InMemoryStorage());
 
@@ -505,12 +529,13 @@ class RateLimitAttributeListenerTest extends TestCase
         $dispatcher->addSubscriber(new RateLimitAttributeListener($locator));
 
         $kernel = new HttpKernel($dispatcher, new ControllerResolver(), null, new ArgumentResolver());
-        $response = $this->handleThrough($kernel, new CachedRateLimitedController());
+        $response = $this->handleThrough($kernel, $controller);
 
         // #[Cache] processes the response at priority 10000, so the listener runs after it and privacy wins
         $this->assertSame('4', $response->headers->get('X-RateLimit-Remaining'));
         $this->assertTrue($response->headers->hasCacheControlDirective('private'));
         $this->assertFalse($response->headers->hasCacheControlDirective('public'));
+        $this->assertSame($expectedCdnCacheControl, $response->headers->get('CDN-Cache-Control'));
     }
 
     #[DataProvider('policyProvider')]
@@ -1257,6 +1282,16 @@ class RateLimitedControllerWithArgument
 class CachedRateLimitedController
 {
     #[Cache(smaxage: 3600)]
+    #[RateLimit('api', exposeHeaders: true)]
+    public function __invoke(): Response
+    {
+        return new Response('ok');
+    }
+}
+
+class CdnCachedRateLimitedController
+{
+    #[Cache(maxage: 3600, target: 'CDN')]
     #[RateLimit('api', exposeHeaders: true)]
     public function __invoke(): Response
     {

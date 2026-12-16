@@ -141,6 +141,19 @@ class HttpFoundationFactoryTest extends TestCase
         yield [['X-Forwarded-For' => ['203.0.113.9'], 'X_Forwarded_For' => ['127.0.0.1']], ['203.0.113.9'], ['HTTP_X_FORWARDED_FOR' => '127.0.0.1']];
     }
 
+    public function testCreateRequestIgnoresContentHeaderNamesWithUnderscoresInServerParams()
+    {
+        $headers = ['Content-Type' => ['text/plain'], 'Content_Type' => ['application/json'], 'Content_Length' => ['999']];
+        $serverRequest = new ServerRequest('1.1', $headers, new Stream(), '/', 'POST', null, ['CONTENT_TYPE' => 'application/json', 'CONTENT_LENGTH' => '999']);
+
+        $request = $this->factory->createRequest($serverRequest);
+
+        $this->assertSame('text/plain', $request->headers->get('Content-Type'));
+        $this->assertNull($request->headers->get('Content-Length'));
+        $this->assertFalse($request->server->has('CONTENT_TYPE'));
+        $this->assertFalse($request->server->has('CONTENT_LENGTH'));
+    }
+
     public function testCreateRequestWithStreamedBody()
     {
         $serverRequest = new ServerRequest(

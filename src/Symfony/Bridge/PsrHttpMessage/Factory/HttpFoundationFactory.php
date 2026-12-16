@@ -72,9 +72,14 @@ class HttpFoundationFactory implements HttpFoundationFactoryInterface
 
         foreach ($headers as $name => $values) {
             // HeaderBag reads "_" as "-": like web servers, ignore these names so that they can't stand in for others,
-            // also when the server copied them to the HTTP_* parameters
+            // also when the server copied them to the HTTP_* parameters, or to CONTENT_TYPE and CONTENT_LENGTH
             if (str_contains($name, '_')) {
-                unset($headers[$name], $server['HTTP_'.strtoupper(strtr($name, '-', '_'))]);
+                $key = strtoupper(strtr($name, '-', '_'));
+                unset($headers[$name], $server['HTTP_'.$key]);
+
+                if ('CONTENT_TYPE' === $key || 'CONTENT_LENGTH' === $key) {
+                    unset($server[$key]);
+                }
             }
         }
 

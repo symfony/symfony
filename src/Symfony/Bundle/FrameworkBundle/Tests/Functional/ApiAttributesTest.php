@@ -266,6 +266,22 @@ class ApiAttributesTest extends AbstractWebTestCase
         }
     }
 
+    public function testMapRequestPayloadWithUploadedFilesAndAnObjectNormalizerOfTheApp()
+    {
+        $client = self::createClient(['test_case' => 'ApiAttributesWithAppNormalizerTest', 'debug' => false]);
+
+        $path = tempnam(sys_get_temp_dir(), 'php');
+        file_put_contents($path, 'Lyon');
+
+        try {
+            $client->request('POST', '/map-request-with-uploaded-files', ['title' => 'Lyon'], ['gallery' => [new UploadedFile($path, 'paris.txt', null, null, true)]], ['HTTP_ACCEPT' => 'application/json']);
+            self::assertSame(200, $client->getResponse()->getStatusCode());
+            self::assertSame('{"title":"Lyon","image":null,"gallery":["paris.txt"]}', $client->getResponse()->getContent());
+        } finally {
+            @unlink($path);
+        }
+    }
+
     public static function mapRequestPayloadProvider(): iterable
     {
         yield 'empty request mapping nullable attribute' => [

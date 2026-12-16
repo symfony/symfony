@@ -813,6 +813,82 @@ class ConnectionTest extends TestCase
         );
     }
 
+    public function testItReadsTheVerifyOptionAsABoolean()
+    {
+        $factory = $this->createMock(AmqpFactory::class);
+        $factory->method('createConnection')->willReturnCallback(function (array $credentials) use (&$connectionOptions) {
+            $connectionOptions = $credentials;
+
+            return $this->createMock(\AMQPConnection::class);
+        });
+        $factory->method('createChannel')->willReturn($this->createMock(\AMQPChannel::class));
+
+        $cases = [
+            'verify=true' => true,
+            'verify=yes' => true,
+            'verify=on' => true,
+            'verify=1' => true,
+            'verify=false' => false,
+            'verify=no' => false,
+            'verify=off' => false,
+            'verify=0' => false,
+            'verify=' => false,
+        ];
+
+        foreach ($cases as $query => $verify) {
+            Connection::fromDsn('amqps://localhost?cacert=/etc/ssl/certs&'.$query, [], $factory)->channel();
+            $this->assertSame($verify, $connectionOptions['verify'], $query);
+        }
+
+        Connection::fromDsn('amqps://localhost?cacert=/etc/ssl/certs', ['verify' => 'true'], $factory)->channel();
+        $this->assertTrue($connectionOptions['verify']);
+
+        Connection::fromDsn('amqps://localhost?cacert=/etc/ssl/certs', ['verify' => null], $factory)->channel();
+        $this->assertArrayNotHasKey('verify', $connectionOptions);
+    }
+
+    public function testItRejectsInvalidVerifyOptions()
+    {
+        foreach (['verify=ture', 'verify=2', 'verify[]=1'] as $query) {
+            try {
+                Connection::fromDsn('amqps://localhost?cacert=/etc/ssl/certs&'.$query);
+                $this->fail('"'.$query.'" should have been rejected.');
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame('Option "verify" of the AMQP Messenger transport must be a boolean.', $e->getMessage());
+            }
+        }
+    }
+
+    public function testTheAmqpExtensionGetsTheVerifyOption()
+    {
+        $factory = $this->createMock(AmqpFactory::class);
+        $factory->method('createConnection')->willReturnCallback(function (array $credentials) use (&$verify) {
+            $verify = (new AmqpFactory())->createConnection($credentials)->getVerify();
+
+            return $this->createMock(\AMQPConnection::class);
+        });
+        $factory->method('createChannel')->willReturn($this->createMock(\AMQPChannel::class));
+
+        $cases = [
+            'verify=true' => true,
+            'verify=yes' => true,
+            'verify=on' => true,
+            'verify=1' => true,
+            'verify=false' => false,
+            'verify=no' => false,
+            'verify=off' => false,
+            'verify=0' => false,
+        ];
+
+        foreach ($cases as $query => $expected) {
+            Connection::fromDsn('amqps://localhost?cacert=/etc/ssl/certs&'.$query, [], $factory)->channel();
+            $this->assertSame($expected, $verify, $query);
+        }
+
+        Connection::fromDsn('amqps://localhost?cacert=/etc/ssl/certs', ['verify' => null], $factory)->channel();
+        $this->assertSame((new AmqpFactory())->createConnection([])->getVerify(), $verify);
+    }
+
     public function testItCanRetryPublishWhenAMQPConnectionExceptionIsThrown()
     {
         $factory = new TestAmqpFactory(

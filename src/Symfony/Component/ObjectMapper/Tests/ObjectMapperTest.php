@@ -207,6 +207,13 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\Source as S
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\Lead as SourceCarriesMetadataLead;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\LeadDto as SourceCarriesMetadataLeadDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\TypeDto as SourceCarriesMetadataTypeDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\StaticProperty\Label as StaticPropertyLabel;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\StaticProperty\LabelInput as StaticPropertyLabelInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\StaticProperty\MagicLabelInput as StaticPropertyMagicLabelInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\StaticProperty\Settings as StaticPropertySettings;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\StaticProperty\SettingsInput as StaticPropertySettingsInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\StaticProperty\Tag as StaticPropertyTag;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\StaticProperty\TagInput as StaticPropertyTagInput;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SubclassTargetWithTransform\ChildTarget as SubclassTargetWithTransformChildTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SubclassTargetWithTransform\ParentTarget as SubclassTargetWithTransformParentTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SubclassTargetWithTransform\Source as SubclassTargetWithTransformSource;
@@ -1055,6 +1062,37 @@ final class ObjectMapperTest extends TestCase
         $this->assertInstanceOf(MagicGetUserView::class, $view);
         $this->assertSame(1, $view->id);
         $this->assertSame('magic-value', $view->name);
+    }
+
+    public function testStaticSourcePropertyFallsBackToConstructorDefaultWithoutAPropertyAccessor()
+    {
+        $label = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory()))->map(new StaticPropertyLabelInput());
+
+        $this->assertInstanceOf(StaticPropertyLabel::class, $label);
+        $this->assertSame('none', $label->prefix);
+    }
+
+    public function testStaticSourcePropertyIsIgnoredByAMappingOfTheTargetWithoutAPropertyAccessor()
+    {
+        $tag = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory()))->map(new StaticPropertyTagInput(), StaticPropertyTag::class);
+
+        $this->assertSame('none', $tag->name);
+    }
+
+    public function testStaticSourcePropertyExposedByMagicGetIsMappedWithoutAPropertyAccessor()
+    {
+        $label = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory()))->map(new StaticPropertyMagicLabelInput());
+
+        $this->assertSame('from-magic', $label->prefix);
+    }
+
+    public function testStaticTargetPropertyIsNotWrittenWithoutAPropertyAccessor()
+    {
+        $settings = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory()))->map(new StaticPropertySettingsInput());
+
+        $this->assertSame('app', $settings->name);
+        $this->assertSame('v1', StaticPropertySettings::$version);
+        $this->assertArrayNotHasKey('version', get_object_vars($settings));
     }
 
     #[DataProvider('provideAccessor')]

@@ -7,6 +7,385 @@ in 8.1 minor versions.
 To get the diff for a specific change, go to https://github.com/symfony/symfony/commit/XXX where XXX is the change hash
 To get the diff between two versions, go to https://github.com/symfony/symfony/compare/v8.1.0...v8.1.1
 
+## 8.1.15 (2026-12-16)
+
+### Asset
+
+ * bug #69272 [Asset] Fix relative asset URLs with a URL in the query string (ahbaqdadi)
+
+### BrowserKit
+
+ * security #cve-2026-151723 [BrowserKit] Don't let the client of HttpBrowser add its default credentials to redirects to other origins (alexandre-daubois)
+ * security #cve-2026-149651 [BrowserKit][HttpClient][Webhook] Don't let UriTemplateHttpClient expand URLs that aren't templates (nicolas-grekas)
+
+### Cache
+
+ * security #cve-2026-149637 [Cache] Refuse Redis Cluster TLS with old phpredis (nicolas-grekas)
+ * security #cve-2026-149635 [Cache] Keep TLS when connecting to the master returned by Redis Sentinel (nicolas-grekas)
+ * bug #69537 [Cache] Add support for relay 0.63 (nicolas-grekas)
+ * bug #69443 [Cache] Fix `ArrayAdapter` reporting a hit with null after a value fails to unserialize (nicolas-grekas)
+ * bug #69295 [Cache] Reclaim expired ArrayAdapter entries before evicting live ones (kremnyi)
+
+### Config
+
+ * bug #69355 [Config] Reject fractional numeric strings for int-backed enums in EnumNode (prateekbhujel)
+
+### Console
+
+ * bug #69415 [Console] Render tables with named header cells (nicolas-grekas)
+ * bug #69451 [Console] Cancel the pending alarm when the last SIGALRM handler is removed (farikd)
+ * bug #69410 [Console] Preserve table cell styles on wrapped lines (kremnyi)
+ * bug #69409 [Console] Keep graphemes together when wrapping output (kremnyi)
+ * bug #69408 [Console] Render tables with named rows (kremnyi)
+ * bug #69312 [Console] Preserve existing nodes when building a tree (ahbaqdadi)
+ * bug #69283 [Console] Reject fractional and out-of-range numeric strings for int and int-backed enum inputs (prateekbhujel)
+ * bug #69285 [Console] Fix resolving `InputFile` parameters from a file named `0` (nicolas-grekas)
+ * bug #69282 [Console] Fix DateTimeValueResolver for epoch "0" and same-named arguments and options (prateekbhujel)
+ * bug #69210 [Console] Avoid displaying inactive progress indicators when setting a message (malekkadri)
+
+### DependencyInjection
+
+ * bug #69396 [DependencyInjection] Fix dumped container building a shared service twice in some circular references (wilfi00)
+ * bug #69284 [DependencyInjection] Reject out-of-range numbers in the `int:` env var processor (nicolas-grekas)
+ * bug #69279 [DependencyInjection] Reject fractional and out-of-range numeric strings in the enum env var processor (prateekbhujel)
+
+### DomCrawler
+
+ * security #cve-2026-151724 [DomCrawler] Don't load XML documents that declare entities or attribute lists in their document type (mtarld)
+ * bug #69488 [DomCrawler] Fix form field names that are `0` or that start with a space or a bracket (nicolas-grekas)
+ * bug #69485 [DomCrawler] Fix resolving URIs against a base URI that ends with a line feed (nicolas-grekas)
+
+### Dotenv
+
+ * bug #69423 [Dotenv] Fix composer dump-env losing the values of HTTP_* vars (skybleak333)
+ * bug #69344 [Dotenv] Fix stray brace after a default value that contains a variable (skybleak333)
+
+### ErrorHandler
+
+ * security #cve-2026-149630 [ErrorHandler][HttpKernel][MonologBridge] Stop exception placeholders from expanding (wachterjohannes)
+ * bug #69288 [ErrorHandler] Fix rendering of trace arguments that exceed 10000 entries (binaryfire)
+
+### ExpressionLanguage
+
+ * security #cve-2026-149633 [ExpressionLanguage] Check the depth of the node tree while the parser builds it (nicolas-grekas)
+
+### Filesystem
+
+ * bug #69473 [Filesystem] Fix `Path::makeRelative()` when the roots differ only by case (nicolas-grekas)
+
+### Finder
+
+ * bug #69274 [Finder] Skip the UTF-8 BOM at the start of .gitignore files (bardrop)
+ * bug #69236 [Finder] Honor the != operator in depth filters (ahbaqdadi)
+ * bug #69211 [Finder] Reject date comparisons without a date expression (malekkadri)
+
+### Form
+
+ * security #cve-2026-151734 [Form] Keep the collection entries that keep_as_list renumbers submitted (mtarld)
+ * security #cve-2026-149649 [Form][SecurityBundle] Reset the pending passwords of PasswordHasherListener between requests (KevinMartinsDev)
+ * security #cve-2026-149616 [Form] Always validate the CSRF token, even when the size of the POST request exceeds post_max_size (mtarld)
+ * bug #69420 [Form] Reject fractions in integer fields (nicolas-grekas)
+ * bug #69427 [Form] Release the collected forms in FormDataCollector::reset() (ssolianyk-kodano)
+ * bug #69411 [Form] Reject nonexistent local dates and times (kremnyi)
+ * bug #69404 [Form] Parse percentages with negative exponents as floats (kremnyi)
+ * bug #69416 [Form] Translate the timezone choices in the current locale (nicolas-grekas)
+ * bug #69417 [Form] Reject NaN and infinity in number fields (nicolas-grekas)
+ * bug #69407 [Form] Keep locale choices with identical display names (kremnyi)
+ * bug #69403 [Form] Preserve integer amounts when applying money divisors (kremnyi)
+ * bug #69402 [Form] Vary Intl choice loaders by the effective locale (kremnyi)
+ * minor #69374 [Form][Validator] Review Romanian (ro) translations (Kiwi-toor)
+ * minor #69229 [Form] Run the intl type tests on every ICU version (nicolas-grekas)
+ * minor #69225 [Form] Fix the Arabic locale tests of IntegerTypeTest with ICU 76 and newer (kremnyi)
+ * minor #69224 [Form] Fix the zero-valued date test of DateType (kremnyi)
+
+### FrameworkBundle
+
+ * security #cve-2026-149621 [FrameworkBundle][Routing] Keep query values from choosing redirect hosts (tucksaun)
+ * bug #69503 [FrameworkBundle] Reject mailer headers without a value and accept env var lists for address headers (nicolas-grekas)
+ * bug #69501 [FrameworkBundle] Accept int and float values in `translator.globals` again (nicolas-grekas)
+ * bug #69426 [FrameworkBundle] Reset the default logger between requests (ssolianyk-kodano)
+ * bug #69375 [FrameworkBundle][Translation] Force HTTP/1.1 for the Loco HTTP client (Florian-B)
+ * bug #69251 [FrameworkBundle] Keep the methods of a retry_failed.http_codes entry given as a string (dylanpulver)
+ * bug #69245 [FrameworkBundle] Clean up the state of test cases even when shutting the kernel down fails (nicolas-grekas)
+
+### HtmlSanitizer
+
+ * security #cve-2026-151736 [HtmlSanitizer] Don't let unclosed formatting elements exhaust the memory in NativeParser (nicolas-grekas)
+ * security #cve-2026-151732 [HtmlSanitizer] Apply the URL policy to xlink:href (Kocal)
+ * security #cve-2026-151731 [HtmlSanitizer] Apply the dropped and blocked elements in every context (Kocal)
+ * security #cve-2026-151727 [HtmlSanitizer] Drop the SVG animations that set a link (nicolas-grekas)
+ * security #cve-2026-146979 [HtmlSanitizer] Attach the fragment parsed by MastermindsParser to its document (nicolas-grekas)
+ * security #cve-2026-149645 [HtmlSanitizer] Drop srcset candidates whose rebuilt URL ends with a comma (Kocal)
+
+### HttpClient
+
+ * security #cve-2026-149651 [HttpClient] Don't expand PSR-7 URIs as URI templates in GuzzleHttpHandler (nicolas-grekas)
+ * security #cve-2026-151741 [HttpClient] Map CURLOPT_PINNEDPUBLICKEY to peer_fingerprint in GuzzleHttpHandler (nicolas-grekas)
+ * security #cve-2026-151740 [HttpClient] Don't add credentials to redirects that Guzzle follows to other origins (nicolas-grekas)
+ * security #cve-2026-151737 [HttpClient] Fix the Content-Length of PSR-7 request bodies that forward response streams (nicolas-grekas)
+ * security #cve-2026-149626 [HttpClient] Reject hosts that transports read as another name (smnandre)
+ * security #cve-2026-149625 [HttpClient] Keep decorated client options on CachingHttpClient clones (smnandre)
+ * security #cve-2026-149652 [HttpClient] Fix the Content-Length of multipart bodies that forward response streams (nicolas-grekas)
+ * security #cve-2026-149634 [HttpClient] Send Proxy-Authorization first and only once with NativeHttpClient (nicolas-grekas)
+ * security #cve-2026-149631 [HttpClient] Don't report the user info of URLs (nicolas-grekas)
+ * security #cve-2026-149624 [HttpClient] Check the pinned public key of each connection in AmpHttpClient (smnandre)
+ * bug #69529 [HttpClient] Don't decode percent-encoded triplets that complete another one (smnandre)
+ * bug #69316 [HttpClient] Fix CachingHttpClient reusing a response for longer than the redirects that led to it (skybleak333)
+ * bug #69291 [HttpClient] Apply the trace_content option when it is set in the default options (kremnyi)
+ * bug #69317 [HttpClient] Fix CachingHttpClient mixing up followed and unfollowed redirects (skybleak333)
+ * bug #69315 [HttpClient] Fix CachingHttpClient letting vary fields expire before the response (skybleak333)
+ * bug #69314 [HttpClient] Fix variants of a URL evicting each other from CachingHttpClient (skybleak333)
+ * bug #69313 [HttpClient] Fix CachingHttpClient updating the Content-Length of a stored response from a 304 (skybleak333)
+ * bug #69290 [HttpClient] Ignore negative and overflowing Retry-After delays (kremnyi)
+ * bug #69275 [HttpClient] Fix leaking the curl share handle when a response outlives the request (jwage)
+
+### HttpFoundation
+
+ * security #cve-2026-151726 [HttpFoundation] Keep the SSL options of PostgreSQL URLs in PdoSessionHandler (nicolas-grekas)
+ * security #cve-2026-151222 [HttpFoundation] Split and count the pairs of a query string like PHP in HeaderUtils::parseQuery() (nicolas-grekas)
+ * security #cve-2026-149602 [HttpFoundation] Avoid trusting the proxy when Forwarded cannot be parsed (nicolas-grekas)
+ * security #cve-2026-150267 [HttpFoundation] Marshall session data in MarshallingSessionHandler::updateTimestamp() (nicolas-grekas)
+ * security #cve-2026-149622 [HttpFoundation] Read all the lines of trusted forwarded headers (mtarld)
+ * security #cve-2026-149603 [HttpFoundation] Ignore the $_FILES entries that PHP built with only some of the file keys (nicolas-grekas)
+ * security #cve-2026-149601 [HttpFoundation] Don't let a concurrent request recreate a destroyed session (nicolas-grekas)
+ * bug #69531 [HttpFoundation] Match the port a request was received on in RequestMatcher (wachterjohannes)
+ * bug #69533 [HttpFoundation] Ignore client IPs on the left of a hop like "unknown" or "_hidden" (nicolas-grekas)
+ * bug #69528 [HttpFoundation] Use the decoded query in the URI of requests built by Request::create() (wachterjohannes)
+ * bug #69388 [HttpFoundation] Reject empty HTTP method overrides (nicolas-grekas)
+ * bug #69352 [HttpFoundation] Reject non-integer numeric values in ParameterBag::getEnum() (prateekbhujel)
+ * bug #69298 [HttpFoundation] Prevent precision loss when changing JSON encoding options (kremnyi)
+ * bug #69297 [HttpFoundation] Fix `StreamedJsonResponse` when the data holds references or the placeholder text (kremnyi)
+ * bug #69296 [HttpFoundation] Honor JSON_FORCE_OBJECT for streamed iterables (kremnyi)
+ * bug #69292 [HttpFoundation] Fix unsatisfiable ranges in BinaryFileResponse (kremnyi)
+ * bug #69214 [HttpFoundation] Clear pending messages in AutoExpireFlashBag (malekkadri)
+
+### HttpKernel
+
+ * security #cve-2026-150097 [HttpKernel] Evaluate #[Cache] once all the attributes of the controller have been handled (wachterjohannes)
+ * security #cve-2026-149628 [HttpKernel] Reject URIs that parse_url() rewrites (wachterjohannes)
+ * security #cve-2026-149636 [HttpKernel][Serializer] Stop denormalizing lists once enough errors are collected (wachterjohannes)
+ * security #cve-2026-149646 [HttpKernel] Use a collision resistant hash for the content digest of the HttpCache store (wachterjohannes)
+ * security #cve-2026-149623 [HttpKernel] Send only the validators of the cache entry when HttpCache revalidates it (wachterjohannes)
+ * security #cve-2026-149618 [HttpKernel] Don't apply the default TTL of HttpCache to responses marked private (wachterjohannes)
+ * security #cve-2026-149617 [HttpKernel] Skip comments and CDATA sections when processing ESI tags, and limit the depth of nested includes (wachterjohannes)
+ * bug #69530 [HttpKernel] Apply `#[RateLimit]` on kernels without `ControllerAttributesListener` (nicolas-grekas)
+ * bug #69456 [HttpKernel] Reset CSP nonces in DumpDataCollector::reset() (prateekbhujel)
+ * bug #69455 [HttpKernel] Reset cached state in LoggerDataCollector and EventDataCollector (prateekbhujel)
+ * bug #69351 [HttpKernel] Reject fractional and out-of-range numeric values for int parameters in RequestAttributeValueResolver (prateekbhujel)
+ * bug #69354 [HttpKernel] Handle TypeError and fractional numeric strings for BackedEnum in QueryParameterValueResolver (prateekbhujel)
+ * bug #69280 [HttpKernel] Reject non-integer numeric strings for int-backed enums in BackedEnumValueResolver (prateekbhujel)
+ * bug #69281 [HttpKernel] Handle Unix epoch "0" in DateTimeValueResolver (prateekbhujel)
+
+### Intl
+
+ * bug #69306 [Intl] Fix a deprecation in Timezones::getGmtOffset() for offsets with seconds (kremnyi)
+
+### JsonPath
+
+ * security #cve-2026-151730 [JsonPath] Bound the work of unions and filters in find() (alexandre-daubois)
+ * security #cve-2026-151729 [JsonPath] Don't copy the arrays and objects of the document again for each node (alexandre-daubois)
+ * bug #69457 [JsonPath] Validate escape sequences and surrogate pairs during tokenization (prateekbhujel)
+ * bug #69329 [JsonPath] Fix relative queries with several brackets or whitespace in filters (skybleak333)
+ * bug #69332 [JsonPath] Fix reading streams when a value is not of the type a selector expects (skybleak333)
+ * bug #69330 [JsonPath] Fix valid filters being rejected and invalid operands being accepted (skybleak333)
+ * bug #69331 [JsonPath] Fix nested filters combining several conditions (skybleak333)
+ * bug #69299 [JsonPath] Reject trailing whitespace in queries (kremnyi)
+
+### Mailer
+
+ * security #cve-2026-151733 [Mailer] Reject S/MIME encryption of a blind copy shared with other recipients (Kocal)
+ * security #cve-2026-149610 [Mailer] End the lines of SMTP data with CRLF and double their leading dot (Kocal)
+ * bug #69525 [Mailer] Encode the sender in the URL of MicrosoftGraphApiTransport (Kocal)
+ * bug #69449 [Mailer][Resend] Fix sending tags, folded headers, `Sender` and `Return-Path` (nicolas-grekas)
+ * bug #69441 [Mailer][Infobip] Match `X-Infobip-*` header names case-insensitively (nicolas-grekas)
+ * bug #69437 [Mailer] Do not send the Reply-To header twice in ResendApiTransport (prakash)
+ * bug #69429 [Mailer] Fix collecting messages after `MessageLoggerListener` is reset (nicolas-grekas)
+ * bug #69359 [Mailer][Mime] Throw exception when domain cannot be converted to ASCII (tunterreitmeier)
+
+### Messenger
+
+ * security #cve-2026-149653 [Messenger] Keep TLS for Redis Sentinel master connections (nicolas-grekas)
+ * security #cve-2026-149654 [Messenger] Keep TLS when connecting to Redis Cluster nodes (nicolas-grekas)
+ * bug #69310 [Messenger] Poll the receivers right away when a PostgreSQL NOTIFY wakes the worker up (mattleads)
+ * bug #69269 [Messenger] Fix serialization of invalid UTF-8 exception messages (dalerazimov)
+ * bug #69252 [Messenger] Deduplicate messages that reuse a `DeduplicateStamp` instance (nicolas-grekas)
+
+### Mime
+
+ * security #cve-2026-149608 [Mime] Sign the headers of the body part in DKIM signatures (Kocal)
+ * security #cve-2026-149607 [Mime] Keep an addr-spec that holds angle brackets whole in Address::create() (Kocal)
+ * security #cve-2026-149606 [Mime] Merge encoded words without splicing the token list (Kocal)
+ * security #cve-2026-149605 [Mime] Check display names against an unambiguous phrase pattern (Kocal)
+ * security #cve-2026-149604 [Mime] Don't read the rest of the data again after an invalid UTF-8 sequence (Kocal)
+ * bug #69534 [Mime] Reject specials outside of quoted strings, comments and domain-literals in Address (Kocal)
+ * bug #69345 [Mime] Encode backslashes in the names of addresses with non-ASCII characters (skybleak333)
+ * bug #69301 [Mime] Fix Address::create() with a quoted display name (kremnyi)
+
+### MonologBridge
+
+ * bug #69361 [MonologBridge] Keep the quotes of context values replaced in ConsoleFormatter (wfatih)
+
+### Notifier
+
+ * security #cve-2026-151735 [Notifier][Smsense] Encode the sender, the text and the phone number in the request URL (Kocal)
+ * bug #69526 [Notifier] Encode the account id in the URL of BandwidthTransport (Kocal)
+ * bug #69524 [Notifier] Encode the recipient id in the URL of the Discord bot and Matrix transports (Kocal)
+ * bug #69343 [Notifier][Ntfy] Pass HTTP client and dispatcher to transport (Roman3349)
+ * bug #69242 [Notifier] Fix Transport::fromDsn() with failover and round-robin DSNs (nicolas-grekas)
+
+### ObjectMapper
+
+ * bug #69515 [ObjectMapper] Fix source getters being ignored when a class-level transform creates the target (HypeMC)
+ * bug #69510 [ObjectMapper] Fix the constructor being skipped when a class-level transform returns the target as is (HypeMC)
+ * bug #69516 [ObjectMapper] Fix static properties being read and written as instance properties without a property accessor (HypeMC)
+ * bug #69433 [ObjectMapper] Fix the target's constructor resetting the values merged from a nested object (HypeMC)
+ * bug #69432 [ObjectMapper] Fix promoted properties not being mapped when a class-level transform creates the target (HypeMC)
+ * bug #69333 [ObjectMapper] Fix the reverse class map applying a target `#[Map]` without `source` when the source declares the mapping (HypeMC)
+ * bug #69369 [ObjectMapper] Fix lazy ghosts replacing already mapped objects and preventing nested merges (nicolas-grekas)
+ * bug #69368 [ObjectMapper] Fix a self-reference reusing the target when the property maps to another class (kian0417)
+ * bug #69308 [ObjectMapper] Fix the reverse class map applying the outgoing `#[Map]` of a target property (HypeMC)
+ * bug #69307 [ObjectMapper] Fix closures throwing when used as conditions or transforms (HypeMC)
+ * bug #69334 [ObjectMapper] Fix applying a target's `#[Map]` meant for other mappings when the source has none (HypeMC)
+ * bug #69318 [ObjectMapper] Fix objects that are referenced several times being mapped several times (skybleak333)
+
+### Process
+
+ * bug #69504 [Process] Throw a LogicException when proc_get_status() or proc_close() is disabled (nicolas-grekas)
+ * bug #69498 [Process] Fix busy loop when an InputStream onEmpty callback returns an empty iterator (nicolas-grekas)
+ * bug #69287 [Process] Always restore the error handler in UnixPipes::readAndWrite() (binaryfire)
+
+### PropertyAccess
+
+ * bug #69517 [PropertyAccess] Fix reading and writing public static properties as instance properties (HypeMC)
+ * bug #69506 [PropertyAccess][PropertyInfo] Fix writing uninitialized public(set) readonly properties (nicolas-grekas)
+
+### PsrHttpMessageBridge
+
+ * security #cve-2026-149648 [PsrHttpMessageBridge] Ignore the header names that contain underscores (mtarld)
+ * security #cve-2026-149647 [PsrHttpMessageBridge] Keep the query string in sync with the query params (mtarld)
+ * bug #69360 [PsrHttpMessageBridge] Keep the protocol version when converting requests (wfatih)
+
+### Routing
+
+ * security #cve-2026-149620 [Routing] Inline the locale of localized routes spelled "{!_locale}" (tucksaun)
+ * security #cve-2026-149619 [Routing] Don't let the first variable of an all-optional path be empty (tucksaun)
+ * bug #69532 [Routing] Reject _controller and _firewall_context as route parameters (nicolas-grekas)
+ * bug #69389 [Routing] Skip the FQCN alias when the `__invoke()` route is excluded by `env` (nicolas-grekas)
+
+### Security
+
+ * security #cve-2026-151739 [Security] Check `#[IsCsrfTokenValid]` on kernels without `ControllerAttributesListener` (nicolas-grekas)
+ * security #cve-2026-149632 [Security][SecurityBundle] Bind remember-me tokens to the authenticating provider (nicolas-grekas)
+ * security #cve-2026-149629 [Security] Replace saved session IDs after login and remember-me (wachterjohannes)
+ * security #cve-2026-151728 [Security] Start the session before invalidating it on logout (nicolas-grekas)
+ * security #cve-2026-149627 [Security] Don't consider impersonations started from a remember-me token as fully authenticated (nicolas-grekas)
+ * security #cve-2026-149612 [Security][SecurityBundle] Sign login links with a key of their own (welcoMattic)
+
+### SecurityBundle
+
+ * security #cve-2026-149650 [SecurityBundle] Migrate the session when Security::login() logs in on another firewall (wachterjohannes)
+
+### Semaphore
+
+ * bug #69234 [Semaphore] Release locks from incomplete acquisitions (skybleak333)
+
+### Serializer
+
+ * security #cve-2026-151725 [Serializer] Limit how many times the types of nested unions denormalize the same values (nicolas-grekas)
+ * security #cve-2026-149611 [Serializer] Reject XML document types and malformed declarations before parsing (smnandre)
+ * security #cve-2026-149636 [Serializer] Stop denormalizing lists once enough errors are collected (nicolas-grekas)
+ * security #cve-2026-149615 [Serializer] Copy the attribute metadata that a class takes from its parent or interfaces (mtarld)
+ * security #cve-2026-149614 [Serializer] Don't denormalize constructor arguments twice when collecting errors (mtarld)
+ * security #cve-2026-149613 [Serializer] Don't build file objects from data in object normalizers (mtarld)
+ * security #cve-2026-149609 [Serializer] Handle collisions between flat and nested CSV headers (smnandre)
+ * bug #69483 [Serializer] Keep columns added after the first row of headerless CSV (kremnyi)
+ * bug #69353 [Serializer] Reject fractional numeric strings for int-backed enums in BackedEnumNormalizer (prateekbhujel)
+ * bug #69293 [Serializer] Fix negative fractional Unix timestamps in DateTimeNormalizer (kremnyi)
+ * bug #69348 [Serializer] Fix XmlEncoder losing carriage returns in CDATA sections (skybleak333)
+ * bug #69294 [Serializer] Reject CSV columns that collide when flattened (kremnyi)
+ * bug #69289 [Serializer] Reject conflicting nested CSV headers (kremnyi)
+
+### String
+
+ * bug #69487 [String] Fix the misspelled "indicies" plural of "index" (eafshary)
+ * bug #69419 [String] Fix camel() and snake() of the words after the first one in unicode strings (skybleak333)
+
+### Translation
+
+ * bug #69450 [Translation] Preserve literal values when dumping INI translations (ahbaqdadi)
+ * bug #69405 [Translation] Resolve translatable global parameters independently of their registration order (kremnyi)
+ * bug #69406 [Translation] Refresh dependent translations when resources change (kremnyi)
+ * bug #69381 [Translation][Validator] Add the missing plural forms of translated messages (nicolas-grekas)
+ * bug #69305 [Translation] Don't unescape the messages of MO files (kremnyi)
+
+### Tui
+
+ * security #cve-2026-151803 [Tui] Strip the control characters that entities decode to in MarkdownWidget (nicolas-grekas)
+ * bug #69494 [Tui] Stop merging kills across cursor moves in the editor (nicolas-grekas)
+ * bug #69413 [Tui] Keep the messages of loaders and progress bars on one row (nicolas-grekas)
+ * bug #69400 [Tui] Keep UTF-8 characters and pastes split across reads intact (nicolas-grekas)
+ * bug #69399 [Tui] Read the F1 to F5 keys of the Linux console (nicolas-grekas)
+ * bug #69391 [Tui] Wrap the description of a setting instead of cutting it (phcorp)
+ * bug #69397 [Tui] Keep words and wide characters whole in Markdown tables (phcorp)
+ * bug #69395 [Tui] Match Alt+Shift+letter without the Kitty protocol (phcorp)
+ * bug #69398 [Tui] Don't type a split escape sequence as text (phcorp)
+ * bug #69394 [Tui] Keep labels with line breaks on their row in select and settings lists (phcorp)
+ * bug #69390 [Tui] Move through the rows of wrapped lines in the editor (phcorp)
+ * bug #69392 [Tui] Show empty list items in Markdown (phcorp)
+ * bug #69385 [Tui] Move the cursor below the frame on stop when a repaint is pending (nicolas-grekas)
+ * bug #69376 [Tui] Match key bindings that use a double quote (nicolas-grekas)
+ * bug #69379 [Tui] Don't draw after the Tui is stopped (phcorp)
+ * bug #69386 [Tui] Yank the pasted content of a killed paste marker (nicolas-grekas)
+ * bug #69383 [Tui] Resume widget animations when a stopped Tui starts again (nicolas-grekas)
+ * bug #69378 [Tui] Redraw the screen when a stopped Tui starts again (phcorp)
+ * bug #69380 [Tui] Keep paste markers whole when editing around them (phcorp)
+ * bug #69370 [Tui] Match key bindings that name a shifted symbol (phcorp)
+ * bug #69372 [Tui] Don't leak key releases to the shell on exit (phcorp)
+ * bug #69371 [Tui] Match Latin key bindings on non-Latin keyboard layouts (phcorp)
+ * bug #69373 [Tui] Name the configured keys in the hint of SettingsListWidget (phcorp)
+ * bug #69367 [Tui] Keep the color of multi-line tokens in Markdown code blocks (nicolas-grekas)
+ * bug #69357 [Tui] Wrap long code lines in Markdown instead of cutting them (phcorp)
+ * bug #69337 [Tui] Don't repeat the URL of a Markdown autolink (phcorp)
+ * bug #69336 [Tui] Read every key sent in xterm's modifyOtherKeys format (phcorp)
+ * bug #69335 [Tui] Forget the last kill and yank when the text of an editor is replaced (phcorp)
+ * bug #69243 [Tui] Fix loading non-ASCII characters from FIGlet fonts (nicolas-grekas)
+ * bug #69231 [Tui] Remove newlines from values given to InputWidget::setValue() (nicolas-grekas)
+
+### Validator
+
+ * security #cve-2026-151738 [Validator] Don't parse XML documents that declare entities or attribute lists in their document type in XmlValidator (mtarld)
+ * bug #69536 [Validator] Fix typos in Turkish translations (nicolas-grekas)
+ * minor #69513 [Validator] Fix Turkish messages for inclusive comparisons (ozhantr)
+
+### VarExporter
+
+ * bug #69304 [VarExporter] Fix exporting a root object that needs its children in __unserialize() (kremnyi)
+ * bug #69347 [VarExporter] Fix exporting the key 0 after a negative key (skybleak333)
+
+### WebLink
+
+ * bug #69302 [WebLink] Fix unescaping of quoted values in HttpHeaderParser (kremnyi)
+ * minor #69538 [WebLink] Make the linear-time tests robust to timing noise (nicolas-grekas)
+
+### WebProfilerBundle
+
+ * bug #69508 [WebProfilerBundle] Load the toolbar a Turbo morph leaves in the page (arturbordignon)
+ * bug #69505 [WebProfilerBundle] Parse Content-Security-Policy headers like browsers do (wfatih)
+ * minor #69540 [WebProfilerBundle] Make MinifyTest check toolbar_js.html.twig too (nicolas-grekas)
+
+### Yaml
+
+ * bug #69543 [Yaml] Fix ignoring characters after the closing quote of `!!str` and `!!binary` scalars (nicolas-grekas)
+ * bug #69542 [Yaml] Fix parsing flow mapping values that start with a colon (nicolas-grekas)
+ * bug #69522 [Yaml] Parse single pair mappings with a quoted key in flow sequences (dmitriybabichev)
+ * bug #69346 [Yaml] Fix parsing unquoted multi-line scalars containing an empty line (mjmconvento)
+ * bug #69300 [Yaml] Keep the tag of a top-level value written on the next line (kremnyi)
+
+### Other
+
+ * bug #69452 Fix lossy conversions to and from bool (nicolas-grekas)
+ * minor #69484 Add rules on resource use to the review skill (nicolas-grekas)
+
 ## 8.1.14 (2026-12-10)
 
 ### AssetMapper

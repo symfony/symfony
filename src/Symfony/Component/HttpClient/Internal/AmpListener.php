@@ -44,6 +44,7 @@ class AmpListener implements EventListener
         private float $maxConnectDuration,
         private DeferredCancellation $canceller,
         public ?\Closure $preConnect = null,
+        public ?\Closure $preConnectResolver = null,
     ) {
         $info += [
             'connect_time' => 0.0,

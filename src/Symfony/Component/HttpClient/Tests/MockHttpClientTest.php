@@ -396,6 +396,8 @@ class MockHttpClientTest extends HttpClientTestCase
             case 'testPreConnectPreventsTheConnection':
             case 'testPreConnectWithProxy':
             case 'testPreConnectMaxRedirects':
+            case 'testPreConnectResolver':
+            case 'testPreConnectResolverBeforePreConnect':
             case 'testPreConnectIsNotCalledForRedirectsThatAreNotFollowed':
                 $this->markTestSkipped("MockHttpClient doesn't open connections");
                 break;

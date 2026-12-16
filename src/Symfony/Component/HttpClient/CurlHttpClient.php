@@ -100,6 +100,11 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
         $noProxy = $options['no_proxy'] ?? $_SERVER['no_proxy'] ?? $_SERVER['NO_PROXY'] ?? '';
         self::checkHttpsProxySupport($proxy, $url, $noProxy);
 
+        if (isset($options['extra']['pre_connect_resolver'])) {
+            // Without "pre_connect", the resolver still makes curl resolve hosts in PHP and pin their IP
+            $options['extra']['pre_connect'] ??= static function () {};
+        }
+
         if ($preConnect = \defined('CURLOPT_CONNECT_TO') ? $options['extra']['pre_connect'] ?? null : null) {
             // Each connection is checked, so redirects can be followed up to the limit that comes with "pre_connect"
             $options['max_redirects'] = $options['extra']['pre_connect_max_redirects'] ?? $options['max_redirects'];
@@ -222,7 +227,7 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
         $curlopts[\CURLOPT_CUSTOMREQUEST] = $method;
 
         if ($preConnect) {
-            $curlopts[\CURLOPT_CONNECT_TO] = self::preConnect($preConnect, $urlParts, $proxy, $options['resolve'], $this->multi);
+            $curlopts[\CURLOPT_CONNECT_TO] = self::preConnect($preConnect, $options['extra']['pre_connect_resolver'] ?? null, $urlParts, $proxy, $options['resolve'], $this->multi);
         }
 
         if ('POST' === $method) {
@@ -499,7 +504,7 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
 
             if ($preConnect && curl_getinfo($ch, \CURLINFO_REDIRECT_COUNT) < $options['max_redirects']) {
                 $proxy = self::willUseProxy($proxy, $noProxy, parse_url($url['authority'], \PHP_URL_HOST)) ? $proxy : null;
-                curl_setopt($ch, \CURLOPT_CONNECT_TO, self::preConnect($preConnect, $url, $proxy, $options['resolve'], $multi));
+                curl_setopt($ch, \CURLOPT_CONNECT_TO, self::preConnect($preConnect, $options['extra']['pre_connect_resolver'] ?? null, $url, $proxy, $options['resolve'], $multi));
             }
 
             curl_setopt($ch, \CURLOPT_PROXY, $proxy ?? '');
@@ -515,9 +520,11 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
     /**
      * Resolves the host of the URL, or the proxy when one is used, and lets "pre_connect" check its IP.
      *
+     * Since curl connects to proxies by their name, "pre_connect_resolver" is used only for the host of the URL.
+     *
      * @return string[] The value of CURLOPT_CONNECT_TO that pins the checked IP
      */
-    private static function preConnect(callable $preConnect, array $url, ?string $proxy, array $resolve, CurlClientState $multi): array
+    private static function preConnect(callable $preConnect, ?callable $resolver, array $url, ?string $proxy, array $resolve, CurlClientState $multi): array
     {
         if (null !== $proxy) {
             $proxy = (parse_url(str_contains($proxy, '://') ? $proxy : 'http://'.$proxy) ?: []) + ['scheme' => 'http'];
@@ -535,7 +542,7 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
 
         if (filter_var($ip = trim($host, '[]'), \FILTER_VALIDATE_IP)) {
             // The host is already an IP address
-        } elseif (null === $ip = $resolve[$host] ?? $multi->dnsCache->hostnames[$host] ?? null) {
+        } elseif (null === $ip = $resolve[$host] ?? (null === $proxy && $resolver ? $resolver($host) : null) ?? $multi->dnsCache->hostnames[$host] ?? null) {
             if ($ip = gethostbynamel($host)) {
                 $ip = $ip[0];
             } elseif ($ip = @dns_get_record($host, \DNS_AAAA)) {

@@ -77,6 +77,13 @@ final class AmpHttpClient implements HttpClientInterface, LoggerAwareInterface, 
     {
         [$url, $options] = self::prepareRequest($method, $url, $options, $this->defaultOptions);
 
+        if ($preConnectResolver = $options['extra']['pre_connect_resolver'] ?? null) {
+            // Hosts in the "resolve" option are not passed to the resolver, and the resolver works without "pre_connect" too
+            $resolve = $options['resolve'];
+            $options['extra']['pre_connect_resolver'] = static fn (string $host): ?string => $resolve[$host] ?? $preConnectResolver($host);
+            $options['extra']['pre_connect'] ??= static function () {};
+        }
+
         if ($options['extra']['pre_connect'] ?? null) {
             // Each connection is checked, so redirects can be followed up to the limit that comes with "pre_connect"
             $options['max_redirects'] = $options['extra']['pre_connect_max_redirects'] ?? $options['max_redirects'];

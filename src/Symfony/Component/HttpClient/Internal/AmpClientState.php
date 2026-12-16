@@ -101,7 +101,7 @@ final class AmpClientState extends ClientState
             };
         }
 
-        $request->addEventListener(new AmpListener($info, $options['peer_fingerprint']['pin-sha256'] ?? [], $onProgress, $handle, $options['max_connect_duration'], $canceller, $preConnect));
+        $request->addEventListener(new AmpListener($info, $options['peer_fingerprint']['pin-sha256'] ?? [], $onProgress, $handle, $options['max_connect_duration'], $canceller, $preConnect, $options['extra']['pre_connect_resolver'] ?? null));
 
         if (0 < $this->maxPendingPushes) {
             $origin = $request->getUri()->getScheme().'://'.$request->getUri()->getAuthority();
@@ -156,6 +156,7 @@ final class AmpClientState extends ClientState
             public $handle;
             public AmpResolver $resolver;
             public ?\Closure $preConnect = null;
+            public ?\Closure $preConnectResolver = null;
 
             public function connect(SocketAddress|string $uri, ?ConnectContext $context = null, ?Cancellation $cancellation = null): Socket
             {
@@ -168,6 +169,8 @@ final class AmpClientState extends ClientState
                 $url = parse_url(str_contains($uri, '://') ? $uri : 'tcp://'.$uri);
 
                 if (filter_var($ip = trim($url['host'], '[]'), \FILTER_VALIDATE_IP)) {
+                    $ips = [$ip];
+                } elseif ($this->preConnectResolver && null !== $ip = ($this->preConnectResolver)($url['host'])) {
                     $ips = [$ip];
                 } else {
                     try {
@@ -257,6 +260,7 @@ final class AmpClientState extends ClientState
                         $connector = clone $this->handleConnector;
                         $connector->handle = &$this->handleConnector->handle;
                         $connector->preConnect = $listener->preConnect;
+                        $connector->preConnectResolver = $listener->preConnectResolver;
 
                         return (new DefaultConnectionFactory(($this->createConnector)($connector), $this->context))->create($request, $cancellation);
                     }

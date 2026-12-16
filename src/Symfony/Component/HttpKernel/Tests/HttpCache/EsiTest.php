@@ -214,14 +214,16 @@ class EsiTest extends TestCase
         $this->assertSame(['', '<?php <? <% <script language=php>', ''], $content);
     }
 
-    public function testProcessWhenNoSrcInAnEsi()
+    public function testProcessLeavesTagsWithoutSrcAsIs()
     {
-        $this->expectException(\RuntimeException::class);
         $esi = new Esi();
 
         $request = Request::create('/');
-        $response = new Response('foo <esi:include />');
+        $response = new Response('foo <esi:include /> <script>var bio = '.json_encode('<esi:include src="/x" />').';</script> <esi:include src="/a" />');
         $this->assertSame($response, $esi->process($request, $response));
+
+        $content = explode(substr($response->getContent(), 0, 24), $response->getContent());
+        $this->assertSame(['', 'foo <esi:include /> <script>var bio = "<esi:include src=\\"\\/x\\" \\/>";</script> ', "/a\n\n\n", ''], $content);
     }
 
     public function testProcessRemoveSurrogateControlHeader()

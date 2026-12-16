@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-16T06:48:53Z
+
+I pushed a small change. The listener now skips a placeholder whose attempt counter isn't empty. When a morph inserts the toolbar instead of updating it, Turbo runs the toolbar script itself. This happens on a page that had no toolbar before, and the listener then loaded the same toolbar twice. On a toolbar kept with `data-turbo-permanent`, the listener also restarted a load that the user canceled.

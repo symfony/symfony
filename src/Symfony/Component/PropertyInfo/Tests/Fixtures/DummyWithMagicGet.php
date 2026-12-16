@@ -14,6 +14,7 @@ namespace Symfony\Component\PropertyInfo\Tests\Fixtures;
 class DummyWithMagicGet
 {
     public $public;
+    public static $static;
     protected $protected;
     private $private;
 

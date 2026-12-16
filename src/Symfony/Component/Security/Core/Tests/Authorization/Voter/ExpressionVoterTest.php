@@ -86,6 +86,30 @@ class ExpressionVoterTest extends TestCase
         $this->assertSame(['The user is not authenticated recently enough.', "Expression (is_granted('ROLE_ADMIN') and is_recently_authenticated()) is false."], $vote->reasons);
     }
 
+    #[DataProvider('provideNestedVotes')]
+    public function testAnExpressionKeepsTheVotesOfItsChecks(string $expression, int $expectedResult, array $expectedNestedVotes)
+    {
+        $token = new UsernamePasswordToken(new InMemoryUser('john', 'password', ['ROLE_USER']), 'main', ['ROLE_USER']);
+        $tokenStorage = new TokenStorage();
+        $tokenStorage->setToken($token);
+        $voter = new ExpressionVoter(new ExpressionLanguage(), new AuthenticationTrustResolver(), new AuthorizationChecker($tokenStorage, new AccessDecisionManager([new RoleVoter()])));
+
+        $this->assertSame($expectedResult, $voter->vote($token, null, [new Expression($expression)], $vote = new Vote()));
+        $this->assertSame($expectedNestedVotes, array_map(static fn (Vote $nestedVote): array => [$nestedVote->result, $nestedVote->reasons], $vote->nestedVotes));
+    }
+
+    public static function provideNestedVotes(): iterable
+    {
+        yield 'denied' => ["is_granted('ROLE_ADMIN') or is_granted('ROLE_MANAGER')", VoterInterface::ACCESS_DENIED, [
+            [VoterInterface::ACCESS_DENIED, ['The user doesn\'t have ROLE_ADMIN.']],
+            [VoterInterface::ACCESS_DENIED, ['The user doesn\'t have ROLE_MANAGER.']],
+        ]];
+        yield 'granted' => ["is_granted('ROLE_ADMIN') or is_granted('ROLE_USER')", VoterInterface::ACCESS_GRANTED, [
+            [VoterInterface::ACCESS_DENIED, ['The user doesn\'t have ROLE_ADMIN.']],
+            [VoterInterface::ACCESS_GRANTED, ['The user has ROLE_USER.']],
+        ]];
+    }
+
     public function testAnExpressionCanStillCheckAnotherUser()
     {
         $token = new UsernamePasswordToken(new InMemoryUser('john', 'password', ['ROLE_USER']), 'main', ['ROLE_USER']);

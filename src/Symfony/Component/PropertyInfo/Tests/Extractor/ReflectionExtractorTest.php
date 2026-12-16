@@ -572,6 +572,15 @@ class ReflectionExtractorTest extends TestCase
         $this->assertTrue($readAccessor->canBeReference());
     }
 
+    public function testGetReadAccessorPrefersMagicGetOverPublicStaticProperties()
+    {
+        $readAccessor = $this->extractor->getReadInfo(DummyWithMagicGet::class, 'static');
+
+        $this->assertSame(PropertyReadInfo::TYPE_PROPERTY, $readAccessor->getType());
+        $this->assertFalse($readAccessor->isStatic());
+        $this->assertFalse($readAccessor->canBeReference());
+    }
+
     public function testGetReadAccessorKeepsTheNonPublicPropertyWhenMagicGetIsDisabled()
     {
         $extractor = new ReflectionExtractor(null, null, null, true, ReflectionExtractor::ALLOW_PUBLIC | ReflectionExtractor::ALLOW_PROTECTED | ReflectionExtractor::ALLOW_PRIVATE);

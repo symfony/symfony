@@ -145,29 +145,33 @@ class LinkTemplateHeaderParserTest extends TestCase
     #[DataProvider('provideHeadersOfGrowingSize')]
     public function testParseTimeGrowsLinearly(string $input, string $sixteenTimesLongerInput, int $linkCount)
     {
-        $time = function (string $input): int {
-            $best = \PHP_INT_MAX;
-            for ($i = 0; $i < 3; ++$i) {
-                $start = hrtime(true);
+        $time = function (string $input, int $times): int {
+            $start = hrtime(true);
+            for ($i = 0; $i < $times; ++$i) {
                 $this->parser->parse($input);
-                $best = min($best, hrtime(true) - $start);
             }
 
-            return $best;
+            return hrtime(true) - $start;
         };
 
         self::assertCount($linkCount, $this->parser->parse($sixteenTimesLongerInput)->getLinks());
 
-        // 16 times more input: linear parsing takes about 16 times longer, quadratic parsing 256 times longer
-        self::assertLessThan(64 * $time($input), $time($sixteenTimesLongerInput));
+        // Linear parsing takes as long for the long input as for 16 short ones, quadratic parsing takes 16 times longer
+        $shortTime = $longTime = \INF;
+        for ($i = 0; $i < 5 && $longTime >= 4 * $shortTime; ++$i) {
+            $shortTime = min($shortTime, $time($input, 16));
+            $longTime = min($longTime, $time($sixteenTimesLongerInput, 1));
+        }
+
+        self::assertLessThan(4 * $shortTime, $longTime);
     }
 
     public static function provideHeadersOfGrowingSize(): iterable
     {
         yield 'links' => [implode(', ', array_fill(0, 1250, '"/a"')), implode(', ', array_fill(0, 20000, '"/a"')), 20000];
 
-        $parameters = static fn (int $count) => '"/a"'.implode('', array_map(static fn ($i) => ';p'.$i, range(1, $count)));
-        yield 'parameters' => [$parameters(250), $parameters(4000), 1];
+        $parameters = static fn (int $count) => implode(', ', array_fill(0, 20, '"/a"'.implode('', array_map(static fn ($i) => ';p'.$i, range(1, $count)))));
+        yield 'parameters' => [$parameters(250), $parameters(4000), 20];
     }
 
     public function testRoundTrip()

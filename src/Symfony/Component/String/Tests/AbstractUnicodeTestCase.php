@@ -907,6 +907,7 @@ END'],
         return array_merge(
             parent::providePadBoth(),
             [
+                [' é山  ', 'é山', 5, ' '],
                 ['äußerst', 'äußerst', 7, '+'],
                 ['+äußerst+', 'äußerst', 9, '+'],
                 ['äö.äöä', '.', 6, 'äö'],
@@ -919,6 +920,7 @@ END'],
         return array_merge(
             parent::providePadEnd(),
             [
+                ['é山   ', 'é山', 5, ' '],
                 ['äußerst', 'äußerst', 7, '+'],
                 ['äußerst+', 'äußerst', 8, '+'],
                 ['.äöä', '.', 4, 'äö'],
@@ -931,6 +933,7 @@ END'],
         return array_merge(
             parent::providePadStart(),
             [
+                ['   é山', 'é山', 5, ' '],
                 ['äußerst', 'äußerst', 7, '+'],
                 ['+äußerst', 'äußerst', 8, '+'],
                 ['äöä.', '.', 4, 'äö'],

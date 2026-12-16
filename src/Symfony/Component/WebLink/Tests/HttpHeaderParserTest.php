@@ -83,29 +83,33 @@ class HttpHeaderParserTest extends TestCase
     public function testParseTimeGrowsLinearly(string $header, string $sixteenTimesLongerHeader, int $linkCount)
     {
         $parser = new HttpHeaderParser();
-        $time = static function (string $header) use ($parser): int {
-            $best = \PHP_INT_MAX;
-            for ($i = 0; $i < 3; ++$i) {
-                $start = hrtime(true);
+        $time = static function (string $header, int $times) use ($parser): int {
+            $start = hrtime(true);
+            for ($i = 0; $i < $times; ++$i) {
                 $parser->parse($header);
-                $best = min($best, hrtime(true) - $start);
             }
 
-            return $best;
+            return hrtime(true) - $start;
         };
 
         self::assertCount($linkCount, $parser->parse($sixteenTimesLongerHeader)->getLinks());
 
-        // 16 times more input: linear parsing takes about 16 times longer, quadratic parsing 256 times longer
-        self::assertLessThan(64 * $time($header), $time($sixteenTimesLongerHeader));
+        // Linear parsing takes as long for the long header as for 16 short ones, quadratic parsing takes 16 times longer
+        $shortTime = $longTime = \INF;
+        for ($i = 0; $i < 5 && $longTime >= 4 * $shortTime; ++$i) {
+            $shortTime = min($shortTime, $time($header, 16));
+            $longTime = min($longTime, $time($sixteenTimesLongerHeader, 1));
+        }
+
+        self::assertLessThan(4 * $shortTime, $longTime);
     }
 
     public static function provideHeadersOfGrowingSize(): iterable
     {
         yield 'links' => [str_repeat('<>', 1250), str_repeat('<>', 20000), 20000];
 
-        $parameters = static fn (int $count) => '<>'.implode('', array_map(static fn ($i) => ';p'.$i, range(1, $count)));
-        yield 'parameters' => [$parameters(250), $parameters(4000), 1];
+        $parameters = static fn (int $count) => implode(', ', array_fill(0, 20, '<>'.implode('', array_map(static fn ($i) => ';p'.$i, range(1, $count)))));
+        yield 'parameters' => [$parameters(250), $parameters(4000), 20];
     }
 
     /**

@@ -29,7 +29,7 @@ class JsonSchemaConfigDumpPass implements CompilerPassInterface
 
     public function process(ContainerBuilder $container): void
     {
-        if (!class_exists(Yaml::class) || !class_exists(JsonSchemaDumper::class)) {
+        if (!class_exists(Yaml::class) || !class_exists(JsonSchemaDumper::class) || !$this->loadsYamlConfig($container)) {
             return;
         }
 
@@ -108,5 +108,16 @@ class JsonSchemaConfigDumpPass implements CompilerPassInterface
 
             $container->addResource(new FileResource($this->schemaFile));
         }
+    }
+
+    private function loadsYamlConfig(ContainerBuilder $container): bool
+    {
+        foreach ($container->getResources() as $resource) {
+            if ($resource instanceof FileResource && preg_match('/\.ya?ml$/', $resource->getResource())) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

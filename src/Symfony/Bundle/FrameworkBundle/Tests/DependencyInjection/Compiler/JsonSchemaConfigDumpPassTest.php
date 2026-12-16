@@ -75,7 +75,7 @@ class JsonSchemaConfigDumpPassTest extends TestCase
 
     public function testProcessGeneratesSchemaFile()
     {
-        $container = new ContainerBuilder();
+        $container = $this->createContainer();
 
         $pass = new JsonSchemaConfigDumpPass($this->tempDir.'/schema.json', new ExtensionConfigTrees([
             JsonSchemaTestBundle::class => ['all' => true],
@@ -94,12 +94,12 @@ class JsonSchemaConfigDumpPassTest extends TestCase
         $this->assertArrayNotHasKey('when@all', $schema['properties']);
         // patternProperties allows any when@<custom-env> with 'all' bundles
         $this->assertSame(['$ref' => '#/$defs/nodes/json_schema_test'], $schema['patternProperties']['^when@[a-zA-Z0-9]+$']['properties']['json_schema_test']);
-        $this->assertEquals([new FileResource(realpath($this->tempDir).'/schema.json')], $container->getResources());
+        $this->assertEquals([new FileResource(realpath($this->tempDir).'/config.yaml'), new FileResource(realpath($this->tempDir).'/schema.json')], $container->getResources());
     }
 
     public function testProcessCreatesWhenEnvProperties()
     {
-        $container = new ContainerBuilder();
+        $container = $this->createContainer();
 
         $pass = new JsonSchemaConfigDumpPass($this->tempDir.'/schema_env.json', new ExtensionConfigTrees([
             JsonSchemaTestBundle::class => ['dev' => true, 'test' => true],
@@ -116,7 +116,7 @@ class JsonSchemaConfigDumpPassTest extends TestCase
 
     public function testProcessMixedEnvs()
     {
-        $container = new ContainerBuilder();
+        $container = $this->createContainer();
 
         $pass = new JsonSchemaConfigDumpPass($this->tempDir.'/schema_mixed.json', new ExtensionConfigTrees([
             JsonSchemaTestBundle::class => ['all' => true],
@@ -142,7 +142,7 @@ class JsonSchemaConfigDumpPassTest extends TestCase
 
     public function testProcessWhenEnvNotNested()
     {
-        $container = new ContainerBuilder();
+        $container = $this->createContainer();
 
         $pass = new JsonSchemaConfigDumpPass($this->tempDir.'/schema_nested.json', new ExtensionConfigTrees([
             JsonSchemaTestBundle::class => ['all' => true],
@@ -161,7 +161,7 @@ class JsonSchemaConfigDumpPassTest extends TestCase
     public function testGeneratedSchemaKeepsTheListFormOfNormalizedKeyedMaps()
     {
         $schemaFile = $this->tempDir.'/framework_schema.json';
-        $container = new ContainerBuilder();
+        $container = $this->createContainer();
         $container->setParameter('kernel.debug', true);
 
         (new JsonSchemaConfigDumpPass($schemaFile, new ExtensionConfigTrees([FrameworkBundle::class => ['all' => true], AssetMapperBundle::class => ['all' => true]])))->process($container);
@@ -183,7 +183,7 @@ class JsonSchemaConfigDumpPassTest extends TestCase
     public function testGeneratedSchemaRejectsTheListFormOfPlainKeyedMaps()
     {
         $schemaFile = $this->tempDir.'/framework_schema.json';
-        $container = new ContainerBuilder();
+        $container = $this->createContainer();
         $container->setParameter('kernel.debug', true);
 
         (new JsonSchemaConfigDumpPass($schemaFile, new ExtensionConfigTrees([SerializerBundle::class => ['all' => true]])))->process($container);
@@ -203,7 +203,7 @@ class JsonSchemaConfigDumpPassTest extends TestCase
     public function testGeneratedSchemaAcceptsTheConfigOfTheRecipes()
     {
         $schemaFile = $this->tempDir.'/recipes_schema.json';
-        $container = new ContainerBuilder();
+        $container = $this->createContainer();
         $container->setParameter('kernel.debug', true);
 
         (new JsonSchemaConfigDumpPass($schemaFile, new ExtensionConfigTrees([FrameworkBundle::class => ['all' => true], CacheBundle::class => ['all' => true], MessengerBundle::class => ['all' => true]])))->process($container);
@@ -227,7 +227,7 @@ class JsonSchemaConfigDumpPassTest extends TestCase
     public function testGeneratedSchemaAcceptsWhatNormalizationOrAnotherFileCompletes()
     {
         $schemaFile = $this->tempDir.'/completed_schema.json';
-        $container = new ContainerBuilder();
+        $container = $this->createContainer();
 
         (new JsonSchemaConfigDumpPass($schemaFile, new ExtensionConfigTrees([JsonSchemaShortcutBundle::class => ['all' => true]])))->process($container);
 
@@ -250,7 +250,7 @@ class JsonSchemaConfigDumpPassTest extends TestCase
     public function testGeneratedSchemaAcceptsImportsParametersAndServicesInTheBlockOfAnEnvironment()
     {
         $schemaFile = $this->tempDir.'/when_schema.json';
-        $container = new ContainerBuilder();
+        $container = $this->createContainer();
 
         (new JsonSchemaConfigDumpPass($schemaFile, new ExtensionConfigTrees([JsonSchemaTestBundle::class => ['all' => true], JsonSchemaDevBundle::class => ['dev' => true]])))->process($container);
 
@@ -281,7 +281,7 @@ class JsonSchemaConfigDumpPassTest extends TestCase
     public function testGeneratedSchemaAcceptsTheDocumentedPlacesAndTransitionsOfWorkflows()
     {
         $schemaFile = $this->tempDir.'/workflow_schema.json';
-        $container = new ContainerBuilder();
+        $container = $this->createContainer();
 
         (new JsonSchemaConfigDumpPass($schemaFile, new ExtensionConfigTrees([WorkflowBundle::class => ['all' => true]])))->process($container);
 
@@ -319,7 +319,7 @@ class JsonSchemaConfigDumpPassTest extends TestCase
     public function testGeneratedSchemaAcceptsTheDocumentedShapesOfRetriedHttpCodes()
     {
         $schemaFile = $this->tempDir.'/http_client_schema.json';
-        $container = new ContainerBuilder();
+        $container = $this->createContainer();
 
         (new JsonSchemaConfigDumpPass($schemaFile, new ExtensionConfigTrees([HttpClientBundle::class => ['all' => true]])))->process($container);
 
@@ -419,7 +419,7 @@ class JsonSchemaConfigDumpPassTest extends TestCase
     public function testGeneratedSchemaAcceptsTheDocumentedShapesOfProfilerExcludedHttpCodes()
     {
         $schemaFile = $this->tempDir.'/profiler_excluded_http_codes_schema.json';
-        $container = new ContainerBuilder();
+        $container = $this->createContainer();
         $container->setParameter('kernel.debug', true);
 
         (new JsonSchemaConfigDumpPass($schemaFile, new ExtensionConfigTrees([FrameworkBundle::class => ['all' => true]])))->process($container);
@@ -531,7 +531,7 @@ class JsonSchemaConfigDumpPassTest extends TestCase
     public function testGeneratedSchemaAcceptsAListOfTheScalarsWrappedIntoAListByAcceptAndWrap()
     {
         $schemaFile = $this->tempDir.'/wrapped_scalars_schema.json';
-        $container = new ContainerBuilder();
+        $container = $this->createContainer();
 
         (new JsonSchemaConfigDumpPass($schemaFile, new ExtensionConfigTrees([RateLimiterBundle::class => ['all' => true], SecurityBundle::class => ['all' => true]])))->process($container);
 
@@ -561,7 +561,7 @@ class JsonSchemaConfigDumpPassTest extends TestCase
     public function testGeneratedSchemaRejectsUnknownKeysInPlacesAndTransitionsGivenAsMaps()
     {
         $schemaFile = $this->tempDir.'/workflow_schema.json';
-        $container = new ContainerBuilder();
+        $container = $this->createContainer();
 
         (new JsonSchemaConfigDumpPass($schemaFile, new ExtensionConfigTrees([WorkflowBundle::class => ['all' => true]])))->process($container);
 
@@ -594,7 +594,7 @@ class JsonSchemaConfigDumpPassTest extends TestCase
     public function testGeneratedSchemaAcceptsTheCollectionOfASectionGivenDirectlyUnderItsRoot()
     {
         $schemaFile = $this->tempDir.'/shorthand_schema.json';
-        $container = new ContainerBuilder();
+        $container = $this->createContainer();
 
         (new JsonSchemaConfigDumpPass($schemaFile, new ExtensionConfigTrees([RateLimiterBundle::class => ['all' => true], LockBundle::class => ['all' => true], SemaphoreBundle::class => ['all' => true], WorkflowBundle::class => ['all' => true]])))->process($container);
 
@@ -633,7 +633,7 @@ class JsonSchemaConfigDumpPassTest extends TestCase
     public function testGeneratedSchemaRejectsUnknownKeysNextToTheCollectionOfASection()
     {
         $schemaFile = $this->tempDir.'/shorthand_schema.json';
-        $container = new ContainerBuilder();
+        $container = $this->createContainer();
 
         (new JsonSchemaConfigDumpPass($schemaFile, new ExtensionConfigTrees([RateLimiterBundle::class => ['all' => true], LockBundle::class => ['all' => true], WorkflowBundle::class => ['all' => true]])))->process($container);
 
@@ -672,7 +672,7 @@ class JsonSchemaConfigDumpPassTest extends TestCase
     #[Group('not-root')]
     public function testProcessIgnoresFileWriteErrors()
     {
-        $container = new ContainerBuilder();
+        $container = $this->createContainer();
 
         $pass = new JsonSchemaConfigDumpPass($this->readOnlyDir.'/schema.json', new ExtensionConfigTrees([
             JsonSchemaTestBundle::class => ['all' => true],
@@ -680,7 +680,16 @@ class JsonSchemaConfigDumpPassTest extends TestCase
         $pass->process($container);
 
         $this->assertFileDoesNotExist($this->readOnlyDir.'/schema.json');
-        $this->assertEmpty($container->getResources());
+        $this->assertEquals([new FileResource(realpath($this->tempDir).'/config.yaml')], $container->getResources());
+    }
+
+    private function createContainer(): ContainerBuilder
+    {
+        touch($this->tempDir.'/config.yaml');
+        $container = new ContainerBuilder();
+        $container->addResource(new FileResource($this->tempDir.'/config.yaml'));
+
+        return $container;
     }
 }
 

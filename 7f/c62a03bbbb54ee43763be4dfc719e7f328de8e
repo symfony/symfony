@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-16T06:52:59Z
+
+Thanks @Neirda24. I made `Vote::$nestedVotes` a regular property, since security-http reads it and we don't use `@internal` across packages. The docs now use `allow_if` for "one of several scopes", in symfony/symfony-docs#23702.

@@ -93,7 +93,7 @@ class Inline
         }
 
         // some comments are allowed at the end
-        if (preg_replace('/\s*#.*$/A', '', substr($value, $i))) {
+        if ('' !== preg_replace('/\s*#.*$/A', '', substr($value, $i))) {
             throw new ParseException(\sprintf('Unexpected characters near "%s".', substr($value, $i)), self::$parsedLineNumber + 1, $value, self::$parsedFilename);
         }
 
@@ -875,7 +875,14 @@ class Inline
                                 throw new ParseException('Missing value for tag "!php/object".', self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
                             }
 
-                            return unserialize(self::parseScalar(substr($scalar, 12)), ['allowed_classes' => true]);
+                            $i = 12;
+                            $serialized = self::parseScalar($scalar, 0, null, $i);
+
+                            if (isset($scalar[$i])) {
+                                throw new ParseException(\sprintf('Unexpected characters near "%s".', substr($scalar, $i)), self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
+                            }
+
+                            return unserialize($serialized, ['allowed_classes' => true]);
                         }
 
                         if (self::$exceptionOnInvalidType) {
@@ -889,8 +896,14 @@ class Inline
                                 throw new ParseException('Missing value for tag "!php/const".', self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
                             }
 
-                            $i = 0;
-                            if (\defined($const = self::parseScalar(substr($scalar, 11), 0, null, $i, false))) {
+                            $i = 11;
+                            $const = self::parseScalar($scalar, 0, null, $i, false);
+
+                            if (isset($scalar[$i])) {
+                                throw new ParseException(\sprintf('Unexpected characters near "%s".', substr($scalar, $i)), self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
+                            }
+
+                            if (\defined($const)) {
                                 return \constant($const);
                             }
 
@@ -907,8 +920,13 @@ class Inline
                                 throw new ParseException('Missing value for tag "!php/enum".', self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
                             }
 
-                            $i = 0;
-                            $enumName = self::parseScalar(substr($scalar, 10), 0, null, $i, false);
+                            $i = 10;
+                            $enumName = self::parseScalar($scalar, 0, null, $i, false);
+
+                            if (isset($scalar[$i])) {
+                                throw new ParseException(\sprintf('Unexpected characters near "%s".', substr($scalar, $i)), self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
+                            }
+
                             $useName = str_contains($enumName, '::');
                             $enum = $useName ? strstr($enumName, '::', true) : $enumName;
 

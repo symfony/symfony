@@ -235,6 +235,29 @@ class RedisTraitTest extends TestCase
         }
     }
 
+    #[RequiresPhpExtension('relay')]
+    public function testRelayClusterStreamContextIsSetOnlyWithSslOptions()
+    {
+        $relayClusterClass = new class extends RelayCluster {
+            public static array $context = [];
+
+            public function __construct(...$args)
+            {
+                self::$context = $args['context'] ?? [];
+            }
+        };
+
+        $mock = new class {
+            use RedisTrait;
+        };
+
+        $mock::createConnection('rediss://localhost:1', ['class' => $relayClusterClass::class]);
+        $this->assertArrayNotHasKey('stream', $relayClusterClass::$context);
+
+        $mock::createConnection('rediss://localhost:1?ssl[verify_peer]=0', ['class' => $relayClusterClass::class]);
+        $this->assertSame(['verify_peer' => false], $relayClusterClass::$context['stream']);
+    }
+
     #[DataProvider('providePredisMasterAuthResolution')]
     public function testPredisMasterAuthResolution(string $dsn, array $options, string|array|null $expectedMasterAuth)
     {

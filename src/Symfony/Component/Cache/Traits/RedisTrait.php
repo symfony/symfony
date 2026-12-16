@@ -405,7 +405,11 @@ trait RedisTrait
 
                 try {
                     $context = $params['cluster_relay_context'];
-                    $context['stream'] = self::filterSslOptions($params['ssl'] ?? []) ?: null;
+                    unset($context['stream']);
+
+                    if ($ssl = self::filterSslOptions($params['ssl'] ?? [])) {
+                        $context['stream'] = $ssl;
+                    }
 
                     foreach ($context as $name => $value) {
                         match ($name) {

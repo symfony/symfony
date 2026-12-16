@@ -1101,6 +1101,84 @@ class FormTest extends TestCase
         $registry->set('bar', ['baz']);
     }
 
+    public function testHasChecksNestedFieldsWithoutChangingTheRegistry()
+    {
+        $registry = new FormFieldRegistry();
+        $registry->add($field = $this->getFormFieldMock('answers[0]'));
+
+        $this->assertTrue($registry->has('answers'));
+        $this->assertTrue($registry->has('answers[0]'));
+        $this->assertFalse($registry->has('answers[1]'));
+        $this->assertFalse($registry->has('answers[0][missing]'));
+        $this->assertFalse($registry->has('missing'));
+        $this->assertSame(['answers[0]' => $field], $registry->all());
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unreachable field "1".');
+        $registry->get('answers[1]');
+    }
+
+    public function testRadioButtonsWithoutANonEmptyNameAreIgnored()
+    {
+        $dom = new \DOMDocument();
+        $dom->loadHTML('
+            <form>
+                <input type="radio" value="a" checked>
+                <input type="radio" name="" value="b" checked>
+                <input type="radio" name="0" value="c" checked>
+            </form>
+        ');
+        $form = new Form($dom->getElementsByTagName('form')->item(0), 'http://example.com');
+
+        $this->assertSame([0 => 'c'], $form->getValues());
+    }
+
+    public function testNestedRadioGroupsKeepTheirOwnChoices()
+    {
+        $dom = new \DOMDocument();
+        $dom->loadHTML('
+            <form>
+                <input type="radio" name="answers[0]" value="a">
+                <input type="radio" name="answers[1]" value="b" checked>
+                <input type="radio" name="answers[0]" value="c" checked>
+            </form>
+        ');
+        $form = new Form($dom->getElementsByTagName('form')->item(0), 'http://example.com');
+
+        $this->assertSame(['answers' => ['c', 'b']], $form->getPhpValues());
+        $form['answers[0]']->select('a');
+        $this->assertSame(['answers' => ['a', 'b']], $form->getPhpValues());
+    }
+
+    public function testRadioGroupsRespectOverriddenFieldLookup()
+    {
+        $dom = new \DOMDocument();
+        $dom->loadHTML('
+            <form>
+                <input type="radio" name="answer" value="a">
+                <input type="radio" name="alias" value="b" checked>
+            </form>
+        ');
+        $form = new class($dom->getElementsByTagName('form')->item(0), 'http://example.com') extends Form {
+            public int $lookups = 0;
+
+            public function has(string $name): bool
+            {
+                return 'alias' === $name || parent::has($name);
+            }
+
+            public function get(string $name): FormField|array
+            {
+                ++$this->lookups;
+
+                return parent::get('alias' === $name ? 'answer' : $name);
+            }
+        };
+
+        $this->assertSame(1, $form->lookups);
+        $this->assertSame(['answer' => 'b'], $form->getValues());
+    }
+
     public function testDifferentFieldTypesWithSameName()
     {
         $dom = new \DOMDocument();

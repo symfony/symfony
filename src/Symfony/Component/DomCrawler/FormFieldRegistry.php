@@ -96,13 +96,15 @@ class FormFieldRegistry
      */
     public function has(string $name): bool
     {
-        try {
-            $this->get($name);
-
-            return true;
-        } catch (\InvalidArgumentException) {
-            return false;
+        $target = $this->fields;
+        foreach ($this->getSegments($name) as $path) {
+            if (!\is_array($target) || !\array_key_exists($path, $target)) {
+                return false;
+            }
+            $target = $target[$path];
         }
+
+        return true;
     }
 
     /**

@@ -478,7 +478,7 @@ class Form extends Link implements \ArrayAccess
 
     private function addField(\DOMElement $node): void
     {
-        if (!$node->hasAttribute('name') || '' === $node->getAttribute('name')) {
+        if (!$node->hasAttribute('name') || '' === $name = $node->getAttribute('name')) {
             return;
         }
 
@@ -488,8 +488,8 @@ class Form extends Link implements \ArrayAccess
         } elseif ('input' == $nodeName && 'radio' == strtolower($node->getAttribute('type'))) {
             // there may be other fields with the same name that are no choice
             // fields already registered (see https://github.com/symfony/symfony/issues/11689)
-            if ($this->has($node->getAttribute('name')) && $this->get($node->getAttribute('name')) instanceof ChoiceFormField) {
-                $this->get($node->getAttribute('name'))->addChoice($node);
+            if ($this->has($name) && ($field = $this->get($name)) instanceof ChoiceFormField) {
+                $field->addChoice($node);
             } else {
                 $this->set(new ChoiceFormField($node));
             }

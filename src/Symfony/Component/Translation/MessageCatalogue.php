@@ -116,6 +116,14 @@ class MessageCatalogue implements MessageCatalogueInterface, MetadataAwareInterf
     public function add(array $messages, string $domain = 'messages'): void
     {
         $altDomain = str_ends_with($domain, self::INTL_DOMAIN_SUFFIX) ? substr($domain, 0, -\strlen(self::INTL_DOMAIN_SUFFIX)) : $domain.self::INTL_DOMAIN_SUFFIX;
+        if (!isset($this->messages[$altDomain])) {
+            foreach ($messages as $id => $message) {
+                $this->messages[$domain][$id] = $message;
+            }
+
+            return;
+        }
+
         foreach ($messages as $id => $message) {
             unset($this->messages[$altDomain][$id]);
             $this->messages[$domain][$id] = $message;

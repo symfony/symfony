@@ -118,6 +118,20 @@ class MessageCatalogueTest extends TestCase
         $this->assertEquals('bar', $catalogue->get('foo', 'domain88'));
     }
 
+    public function testAddPreservesKeysAndOrderWhenSwitchingBetweenPlainAndIcuMessages()
+    {
+        $catalogue = new MessageCatalogue('en');
+        $catalogue->add([5 => 'five', 'title' => 'old']);
+        $catalogue->add(['title' => 'new', 2 => 'two']);
+        $this->assertSame([5 => 'five', 'title' => 'new', 2 => 'two'], $catalogue->all('messages'));
+
+        $catalogue->add(['title' => 'icu'], 'messages+intl-icu');
+        $this->assertSame('icu', $catalogue->get('title'));
+        $catalogue->add(['title' => 'plain']);
+        $this->assertSame([], $catalogue->all('messages+intl-icu'));
+        $this->assertSame([5 => 'five', 2 => 'two', 'title' => 'plain'], $catalogue->all('messages'));
+    }
+
     public function testAddIntlIcu()
     {
         $catalogue = new MessageCatalogue('en', ['domain1+intl-icu' => ['foo' => 'foo']]);

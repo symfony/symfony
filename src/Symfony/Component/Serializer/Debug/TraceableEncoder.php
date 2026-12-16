@@ -15,6 +15,7 @@ use Symfony\Component\Serializer\DataCollector\SerializerDataCollector;
 use Symfony\Component\Serializer\Encoder\DecoderInterface;
 use Symfony\Component\Serializer\Encoder\EncoderInterface;
 use Symfony\Component\Serializer\Encoder\NormalizationAwareInterface;
+use Symfony\Component\Serializer\Encoder\XmlEncoder;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerAwareInterface;
@@ -92,7 +93,7 @@ class TraceableEncoder implements EncoderInterface, DecoderInterface, Serializer
 
     public function setSerializer(SerializerInterface $serializer): void
     {
-        if (!$this->encoder instanceof SerializerAwareInterface || $this->encoder instanceof NormalizerAwareInterface || $this->encoder instanceof DenormalizerAwareInterface) {
+        if (!$this->encoder instanceof SerializerAwareInterface || $this->encoder instanceof XmlEncoder) {
             return;
         }
 

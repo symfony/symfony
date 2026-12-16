@@ -97,6 +97,7 @@ parameters:
             message: '#^Call to method .+ of deprecated interface .+SerializerAwareInterface:#'
             paths:
                 - src/Symfony/Component/Serializer/*.php
+                - src/Symfony/Component/Serializer/*/*.php
         # the schema-API guards every DBAL integration carries, kept in step with Cache, Lock and
         # Messenger; they go away together, once doctrine/dbal ^4.5 and doctrine/orm >= 3.6.8 are the minimum
         -

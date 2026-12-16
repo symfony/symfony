@@ -12,10 +12,13 @@
 namespace Symfony\Component\Serializer\Tests\Normalizer;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Serializer\Exception\LogicException;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
 use Symfony\Component\Serializer\Normalizer\ChainDenormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
+use Symfony\Component\Serializer\SerializerAwareInterface;
+use Symfony\Component\Serializer\SerializerInterface;
 
 class ChainDenormalizerTest extends TestCase
 {
@@ -85,8 +88,9 @@ class ChainDenormalizerTest extends TestCase
             }
         };
 
-        $leaf = new class implements DenormalizerInterface, DenormalizerAwareInterface {
+        $leaf = new class implements DenormalizerInterface, DenormalizerAwareInterface, SerializerAwareInterface {
             public ?DenormalizerInterface $denormalizer = null;
+            public ?SerializerInterface $serializer = null;
 
             public function getSupportedTypes(?string $format): array
             {
@@ -96,6 +100,11 @@ class ChainDenormalizerTest extends TestCase
             public function setDenormalizer(DenormalizerInterface $denormalizer): void
             {
                 $this->denormalizer = $denormalizer;
+            }
+
+            public function setSerializer(SerializerInterface $serializer): void
+            {
+                $this->serializer = $serializer;
             }
 
             public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
@@ -111,8 +120,22 @@ class ChainDenormalizerTest extends TestCase
 
         $inner = new ChainDenormalizer([$leaf]);
         $outer = new ChainDenormalizer([$childDenormalizer, $inner]);
+        $serializer = $this->createStub(SerializerInterface::class);
+        $outer->setSerializer($serializer);
 
         $this->assertSame($outer, $leaf->denormalizer);
+        $this->assertSame($serializer, $leaf->serializer);
         $this->assertSame(['child' => ['child']], $outer->denormalize(['isParent' => true, 'child' => 'value'], 'Parent'));
+    }
+
+    public function testDenormalizeRejectsPreexistingErrorContext()
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Passing a value for "not_normalizable_value_exceptions" context key is not allowed.');
+
+        (new ChainDenormalizer())->denormalize([], 'Foo', null, [
+            DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+            'not_normalizable_value_exceptions' => [],
+        ]);
     }
 }

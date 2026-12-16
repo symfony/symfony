@@ -11,13 +11,13 @@
 
 namespace Symfony\Component\Serializer;
 
-use Symfony\Component\Serializer\Debug\TraceableEncoder;
 use Symfony\Component\Serializer\Encoder\ChainDecoder;
 use Symfony\Component\Serializer\Encoder\ChainEncoder;
 use Symfony\Component\Serializer\Encoder\ContextAwareDecoderInterface;
 use Symfony\Component\Serializer\Encoder\ContextAwareEncoderInterface;
 use Symfony\Component\Serializer\Encoder\DecoderInterface;
 use Symfony\Component\Serializer\Encoder\EncoderInterface;
+use Symfony\Component\Serializer\Encoder\XmlEncoder;
 use Symfony\Component\Serializer\Exception\InvalidArgumentException;
 use Symfony\Component\Serializer\Exception\LogicException;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
@@ -111,7 +111,7 @@ class Serializer implements SerializerInterface, NormalizerInterface, Denormaliz
         $decoders = [];
         $realEncoders = [];
         foreach ($encoders as $encoder) {
-            if ($encoder instanceof SerializerAwareInterface && (!($encoder instanceof NormalizerAwareInterface || $encoder instanceof DenormalizerAwareInterface) || $encoder instanceof TraceableEncoder)) {
+            if ($encoder instanceof SerializerAwareInterface && !$encoder instanceof XmlEncoder) {
                 $encoder->setSerializer($this);
             }
             if ($encoder instanceof NormalizerAwareInterface) {
@@ -282,7 +282,7 @@ class Serializer implements SerializerInterface, NormalizerInterface, Denormaliz
         }
 
         foreach ($this->encoders as $encoder) {
-            if ($encoder instanceof SerializerAwareInterface && (!($encoder instanceof NormalizerAwareInterface || $encoder instanceof DenormalizerAwareInterface) || $encoder instanceof TraceableEncoder)) {
+            if ($encoder instanceof SerializerAwareInterface && !$encoder instanceof XmlEncoder) {
                 $encoder->setSerializer($serializer);
             }
 

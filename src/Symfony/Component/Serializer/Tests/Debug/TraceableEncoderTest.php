@@ -97,7 +97,8 @@ class TraceableEncoderTest extends TestCase
 
     public function testForwardsAwareInterfaces()
     {
-        $encoder = new class implements EncoderInterface, NormalizerAwareInterface, DenormalizerAwareInterface {
+        $encoder = new class implements EncoderInterface, SerializerAwareInterface, NormalizerAwareInterface, DenormalizerAwareInterface {
+            public ?SerializerInterface $serializer = null;
             public ?NormalizerInterface $normalizer = null;
             public ?DenormalizerInterface $denormalizer = null;
 
@@ -111,6 +112,11 @@ class TraceableEncoderTest extends TestCase
                 return true;
             }
 
+            public function setSerializer(SerializerInterface $serializer): void
+            {
+                $this->serializer = $serializer;
+            }
+
             public function setNormalizer(NormalizerInterface $normalizer): void
             {
                 $this->normalizer = $normalizer;
@@ -122,15 +128,51 @@ class TraceableEncoderTest extends TestCase
             }
         };
 
+        $serializer = $this->createStub(SerializerInterface::class);
         $normalizer = $this->createStub(NormalizerInterface::class);
         $denormalizer = $this->createStub(DenormalizerInterface::class);
 
         $traceableEncoder = new TraceableEncoder($encoder, new SerializerDataCollector());
+        $traceableEncoder->setSerializer($serializer);
         $traceableEncoder->setNormalizer($normalizer);
         $traceableEncoder->setDenormalizer($denormalizer);
 
+        $this->assertSame($serializer, $encoder->serializer);
         $this->assertSame($normalizer, $encoder->normalizer);
         $this->assertSame($denormalizer, $encoder->denormalizer);
+    }
+
+    public function testForwardsSerializerAwareToDualAwareEncoderInSerializer()
+    {
+        $encoder = new class implements EncoderInterface, SerializerAwareInterface, NormalizerAwareInterface {
+            public ?SerializerInterface $serializer = null;
+            public ?NormalizerInterface $normalizer = null;
+
+            public function encode(mixed $data, string $format, array $context = []): string
+            {
+                return '';
+            }
+
+            public function supportsEncoding(string $format, array $context = []): bool
+            {
+                return true;
+            }
+
+            public function setSerializer(SerializerInterface $serializer): void
+            {
+                $this->serializer = $serializer;
+            }
+
+            public function setNormalizer(NormalizerInterface $normalizer): void
+            {
+                $this->normalizer = $normalizer;
+            }
+        };
+
+        $serializer = new Serializer([], [$encoder]);
+
+        $this->assertSame($serializer, $encoder->serializer);
+        $this->assertNotNull($encoder->normalizer);
     }
 
     public function testForwardsSerializerAwareToLegacyEncoderInSerializer()

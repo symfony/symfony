@@ -13,6 +13,8 @@ namespace Symfony\Component\HttpClient\Tests;
 
 use Symfony\Component\HttpClient\AmpHttpClient;
 use Symfony\Component\HttpClient\Exception\TransportException;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -48,6 +50,16 @@ class AmpHttpClientTest extends HttpClientTestCase
     {
         $client = $this->getHttpClient(__FUNCTION__);
         $body = fopen('compress.zlib://data:application/gzip;base64,'.base64_encode(gzencode('foo=0123456789')), 'r');
+
+        $response = $client->request('POST', 'http://localhost:8057/post', ['body' => $body]);
+
+        $this->assertSame(['foo' => '0123456789', 'REQUEST_METHOD' => 'POST'], $response->toArray());
+    }
+
+    public function testEncodedResponseStreamBody()
+    {
+        $client = $this->getHttpClient(__FUNCTION__);
+        $body = (new MockHttpClient(new MockResponse('foo=0123456789', ['response_headers' => ['Content-Length' => '10', 'Content-Encoding' => 'gzip']])))->request('GET', 'http://example.com/')->toStream();
 
         $response = $client->request('POST', 'http://localhost:8057/post', ['body' => $body]);
 

@@ -15,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\Exception\InvalidArgumentException;
 use Symfony\Component\HttpClient\Exception\JsonException;
 use Symfony\Component\HttpClient\Exception\TransportException;
+use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
@@ -166,6 +167,21 @@ class MockResponseTest extends TestCase
         $mockResponse->cancel();
 
         $this->assertTrue($mockResponse->getInfo('canceled'));
+    }
+
+    public function testStreamSizeIsReadFromContentLength()
+    {
+        $client = new MockHttpClient([
+            new MockResponse('body', ['response_headers' => ['Content-Length' => '4']]),
+            new MockResponse('body'),
+            new MockResponse('body', ['response_headers' => ['Content-Length' => '4', 'Content-Encoding' => 'gzip']]),
+            new MockResponse('body', ['response_headers' => ['Content-Length' => '4', 'Transfer-Encoding' => 'chunked']]),
+        ]);
+
+        $this->assertSame(4, fstat($client->request('GET', 'http://example.com/')->toStream())['size']);
+        $this->assertFalse(fstat($client->request('GET', 'http://example.com/')->toStream()));
+        $this->assertFalse(fstat($client->request('GET', 'http://example.com/')->toStream()));
+        $this->assertFalse(fstat($client->request('GET', 'http://example.com/')->toStream()));
     }
 
     public function testMustBeIssuedByMockHttpClient()

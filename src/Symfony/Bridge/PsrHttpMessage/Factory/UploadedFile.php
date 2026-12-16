@@ -22,6 +22,7 @@ use Symfony\Component\HttpFoundation\File\UploadedFile as BaseUploadedFile;
 class UploadedFile extends BaseUploadedFile
 {
     private bool $test = false;
+    private ?string $temporaryPath = null;
 
     public function __construct(
         private readonly UploadedFileInterface $psrUploadedFile,
@@ -34,7 +35,7 @@ class UploadedFile extends BaseUploadedFile
             $path = $psrUploadedFile->getStream()->getMetadata('uri') ?? '';
 
             if ($this->test = !\is_string($path) || !is_uploaded_file($path)) {
-                $path = $getTemporaryPath();
+                $path = $this->temporaryPath = $getTemporaryPath();
                 $psrUploadedFile->moveTo($path);
             }
         }
@@ -46,6 +47,13 @@ class UploadedFile extends BaseUploadedFile
             $psrUploadedFile->getError(),
             $this->test
         );
+    }
+
+    public function __destruct()
+    {
+        if (null !== $this->temporaryPath && is_file($this->temporaryPath)) {
+            @unlink($this->temporaryPath);
+        }
     }
 
     public function move(string $directory, ?string $name = null): File

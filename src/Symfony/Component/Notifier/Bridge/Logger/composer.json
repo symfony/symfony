@@ -1,0 +1,40 @@
+{
+    "name": "symfony/logger-notifier",
+    "type": "symfony-notifier-bridge",
+    "description": "Write Symfony Notifier chat and SMS messages to a PSR-3 logger.",
+    "keywords": ["chat", "logging", "notifier", "sms", "symfony"],
+    "homepage": "https://symfony.com",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "James Hemery",
+            "homepage": "https://github.com/JamesHemery"
+        },
+        {
+            "name": "Oskar Stark",
+            "homepage": "https://github.com/OskarStark"
+        },
+        {
+            "name": "Antoine Makdessi",
+            "email": "amakdessi@me.com",
+            "homepage": "http://antoine.makdessi.free.fr"
+        },
+        {
+            "name": "Symfony Community",
+            "homepage": "https://symfony.com/contributors"
+        }
+    ],
+    "require": {
+        "php": ">=8.4.1",
+        "psr/log": "^1|^2|^3",
+        "symfony/http-client": "^7.4|^8.0",
+        "symfony/notifier": "^8.3"
+    },
+    "autoload": {
+        "psr-4": { "Symfony\\Component\\Notifier\\Bridge\\Logger\\": "" },
+        "exclude-from-classmap": [
+            "/Tests/"
+        ]
+    },
+    "minimum-stability": "dev"
+}

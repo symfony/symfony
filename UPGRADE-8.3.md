@@ -196,6 +196,12 @@ Messenger
    The transport now ignores the value `1` (`\Redis::SERIALIZER_PHP`) and still consumes the messages queued with it.
    With another value, consume the queued messages before removing the option, or they will fail to decode.
 
+Notifier
+--------
+
+ * Deprecate `symfony/fake-chat-notifier` and `symfony/fake-sms-notifier`, use `symfony/mailer-notifier` or `symfony/logger-notifier` instead.
+   Replace `fakechat+email://` or `fakesms+email://` with `mailer://`, and `fakechat+logger://` or `fakesms+logger://` with `logger://`. Keep the DSN host and query options.
+
 Process
 -------
 

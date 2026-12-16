@@ -441,6 +441,7 @@ class InlineTest extends TestCase
             ['{"foo:bar": "baz"}', ['foo:bar' => 'baz']],
             ['{"foo":"bar"}', ['foo' => 'bar']],
             ['{foo bar: baz, foo qux: quux}', ['foo bar' => 'baz', 'foo qux' => 'quux']],
+            ['{foo: :bar, "baz"::qux}', ['foo' => ':bar', 'baz' => ':qux']],
 
             // nested sequences and mappings
             ['[foo, [bar, foo]]', ['foo', ['bar', 'foo']]],
@@ -471,6 +472,7 @@ class InlineTest extends TestCase
             ['[ foo: [ \'bar\'\'s, baz\', "qux\\", quux" ] ]', [['foo' => ["bar's, baz", 'qux", quux']]]],
             ['[ foo: [ bar: &anchor baz ], qux: *anchor ]', [['foo' => [['bar' => 'baz']]], ['qux' => 'baz']]],
             ['[ foo: [ '.str_repeat('bar:', 150).'baz"qux ] ]', [['foo' => [str_repeat('bar:', 150).'baz"qux']]]],
+            ['[ foo: :bar, "baz"::qux ]', [['foo' => ':bar'], ['baz' => ':qux']]],
 
             // single pair mappings with a quoted key
             ['["foo": bar]', [['foo' => 'bar']]],

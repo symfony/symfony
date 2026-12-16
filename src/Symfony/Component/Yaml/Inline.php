@@ -670,8 +670,10 @@ class Inline
                     $allowOverwrite = true;
                 }
 
+                ++$i;
+
                 while ($i < $len) {
-                    if (':' === $mapping[$i] || ' ' === $mapping[$i] || "\n" === $mapping[$i]) {
+                    if (' ' === $mapping[$i] || "\n" === $mapping[$i]) {
                         ++$i;
 
                         continue;

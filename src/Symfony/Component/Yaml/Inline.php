@@ -680,8 +680,10 @@ class Inline
                     $allowOverwrite = true;
                 }
 
+                ++$i;
+
                 while ($i < $len) {
-                    if (':' === $mapping[$i] || ' ' === $mapping[$i] || "\n" === $mapping[$i]) {
+                    if (' ' === $mapping[$i] || "\n" === $mapping[$i]) {
                         ++$i;
 
                         continue;
@@ -865,6 +867,10 @@ class Inline
                         $s = substr($scalar, 6);
                         $i = 0;
                         $parsed = self::parseQuotedScalar($s, $i, $isQuotedString);
+
+                        if (null !== $parsed && isset($s[$i])) {
+                            throw new ParseException(\sprintf('Unexpected characters near "%s".', substr($s, $i)), self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
+                        }
 
                         return $parsed ?? $s;
                     case str_starts_with($scalar, '! '):
@@ -1109,7 +1115,13 @@ class Inline
         $parsedBinaryData = preg_replace('/\s/', '', $scalar);
 
         if (\in_array($parsedBinaryData[0] ?? '', ['"', "'"], true)) {
-            $parsedBinaryData = self::parseQuotedScalar($parsedBinaryData);
+            $quotedBinaryData = $parsedBinaryData;
+            $i = 0;
+            $parsedBinaryData = self::parseQuotedScalar($quotedBinaryData, $i);
+
+            if (isset($quotedBinaryData[$i])) {
+                throw new ParseException(\sprintf('Unexpected characters near "%s".', substr($quotedBinaryData, $i)), self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
+            }
         }
 
         if ('' === $parsedBinaryData) {

@@ -173,11 +173,14 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         $this->initializeLazyObject($source);
         $sourceVars = null;
         $ctorArguments = [];
+        $promotedNames = [];
         $sourceArguments = [];
         $mergedIntoTarget = false;
         if (!$mappingToObject || $constructTarget) {
             foreach ($classMetadata['constructorParameters'] as $parameterName => $parameter) {
                 if ($map?->transform && ($parameter['promoted'] ?? false)) {
+                    $promotedNames[] = $parameterName;
+
                     continue;
                 }
 
@@ -315,6 +318,16 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         foreach ($implicitValues as $propertyName => [$value, $writable, $setter]) {
             if (!isset($explicitTargets[$propertyName])) {
                 $this->storeValue($propertyName, $mapToProperties, $ctorArguments, $value, $writable, $setter, $targetName);
+            }
+        }
+
+        foreach ($promotedNames as $propertyName) {
+            $propertyMetadata = $pairMetadata[$propertyName] ??= $this->propertyMetadataFactory->create($source, $declaredTarget, $propertyName);
+            if (!isset($explicitTargets[$propertyName]) && !isset($rejectedTargets[$propertyName]) && !isset($mappedProperties[$propertyName]) && !\array_key_exists($propertyName, $implicitValues)
+                && ($this->propertyAccessor ? $this->propertyAccessor->isWritable($mappedTarget, $propertyName) : $propertyMetadata['targetWritable'])
+                && $this->isReadable($source, $propertyName, $propertyMetadata['readability'], $sourceVars)
+            ) {
+                $this->storeValue($propertyName, $mapToProperties, $ctorArguments, $this->getRawValue($source, $propertyName, $propertyMetadata['sourceDeclared'], $propertyMetadata['readability']), $writeDirectly && $propertyMetadata['targetWritable'], $propertyMetadata['targetSetter'], $targetName);
             }
         }
 

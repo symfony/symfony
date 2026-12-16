@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-16T06:48:58Z
+
+Thank you @HypeMC. I added one more case to your commit. An untyped public static property next to `__get()` threw "is not initialized" instead of calling `__get()`.

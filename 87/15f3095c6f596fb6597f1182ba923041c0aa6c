@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-16T06:48:56Z
+
+I pushed a test for the `$implicitValues` check. Without that check, a nested object read through a getter loses its mapping when the target declares the transform.
+
+What about collecting all promoted parameters, not only the undeclared ones? The checks in the loop already skip what the main loop handled. The difference is on declared properties that the main loop skips, for example an uninitialized property with a getter. Without a transform, the constructor gets the getter value. With this PR, the value set by the transform is kept. Static properties would then rely on #69516. WDYT?
+
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-16T07:12:49Z
+
+Now that #69516 is merged, we went ahead and dropped the filter on the properties that the source declares. The transform path now reads promoted properties like the path without a transform does. I added a test for it, with an uninitialized property that has a getter.

@@ -27,14 +27,17 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Security\Core\Authentication\Token\AnonymousToken;
+use Symfony\Component\Security\Core\Authentication\Token\RememberMeToken;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\UsageTrackingTokenStorage;
+use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Exception\UnsupportedUserException;
 use Symfony\Component\Security\Core\Exception\UserNotFoundException;
 use Symfony\Component\Security\Core\User\InMemoryUser;
+use Symfony\Component\Security\Core\User\InMemoryUserProvider;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Core\User\UserProviderInterface;
 use Symfony\Component\Security\Http\Event\DeauthenticatedEvent;
@@ -440,6 +443,178 @@ class ContextListenerTest extends TestCase
         $this->assertEmpty($dispatcher->getListeners());
     }
 
+    public function testTokenIsNotStoredInANewSessionWhenTheSessionWasDestroyedAfterBeingSaved()
+    {
+        $storage = new StrictModeMockArraySessionStorage();
+        [$listener, $request] = $this->authenticateFromSession($storage);
+        $session = $request->getSession();
+        $sessionId = $session->getId();
+
+        $session->save();
+        $storage->destroy();
+        $this->onKernelResponse($listener, $request);
+
+        $this->assertNotSame($sessionId, $session->getId());
+        $this->assertSame([], $session->all());
+    }
+
+    public function testTokenIsNotStoredWhenTheSessionWasDestroyedAndStartedAgainDuringTheRequest()
+    {
+        $storage = new StrictModeMockArraySessionStorage();
+        [$listener, $request] = $this->authenticateFromSession($storage);
+        $session = $request->getSession();
+
+        $session->save();
+        $storage->destroy();
+        $session->set('foo', 'bar');
+        $this->onKernelResponse($listener, $request);
+
+        $this->assertSame(['foo' => 'bar'], $session->all());
+    }
+
+    public function testTokenIsStoredWhenTheSessionWasSavedDuringTheRequest()
+    {
+        [$listener, $request, $tokenStorage] = $this->authenticateFromSession(new StrictModeMockArraySessionStorage());
+        $session = $request->getSession();
+        $sessionId = $session->getId();
+
+        $session->save();
+        $tokenStorage->getToken()->setAttribute('foo', 'bar');
+        $usageIndex = $session->getUsageIndex();
+        $this->onKernelResponse($listener, $request);
+
+        $this->assertSame($sessionId, $session->getId());
+        $this->assertSame($usageIndex, $session->getUsageIndex());
+        $this->assertSame('bar', unserialize($session->get('_security_context_key'))->getAttribute('foo'));
+    }
+
+    public function testTokenIsStoredWhenTheSessionWasMigratedDuringTheRequest()
+    {
+        [$listener, $request, $tokenStorage] = $this->authenticateFromSession(new StrictModeMockArraySessionStorage());
+        $session = $request->getSession();
+        $sessionId = $session->getId();
+
+        $session->migrate(true);
+        $session->save();
+        $tokenStorage->getToken()->setAttribute('foo', 'bar');
+        $this->onKernelResponse($listener, $request);
+
+        $this->assertNotSame($sessionId, $session->getId());
+        $this->assertSame('bar', unserialize($session->get('_security_context_key'))->getAttribute('foo'));
+    }
+
+    public function testTokenIsStoredWhenTheSessionWasClearedDuringTheRequest()
+    {
+        [$listener, $request] = $this->authenticateFromSession(new StrictModeMockArraySessionStorage());
+        $session = $request->getSession();
+
+        $session->clear();
+        $this->onKernelResponse($listener, $request);
+
+        $this->assertSame('foo', unserialize($session->get('_security_context_key'))->getUserIdentifier());
+    }
+
+    /**
+     * @dataProvider provideTokenChanges
+     */
+    public function testTokenSetDuringTheRequestIsStored(\Closure $changeToken, string $expectedClass, string $expectedUserIdentifier)
+    {
+        [$listener, $request, $tokenStorage] = $this->authenticateFromSession(new StrictModeMockArraySessionStorage(), new SwitchUserToken(new InMemoryUser('foo', 'bar'), 'context_key', ['ROLE_USER'], new UsernamePasswordToken(new InMemoryUser('admin', 'bar'), 'context_key', ['ROLE_ADMIN'])));
+        $session = $request->getSession();
+
+        $changeToken($session, $tokenStorage);
+        $this->onKernelResponse($listener, $request);
+
+        $token = unserialize($session->get('_security_context_key'));
+        $this->assertInstanceOf($expectedClass, $token);
+        $this->assertSame($expectedUserIdentifier, $token->getUserIdentifier());
+    }
+
+    public static function provideTokenChanges(): iterable
+    {
+        yield 'login that migrates the session' => [static function (Session $session, TokenStorageInterface $tokenStorage) {
+            $session->migrate(true);
+            $tokenStorage->setToken(new UsernamePasswordToken(new InMemoryUser('bar', 'bar'), 'context_key', ['ROLE_USER']));
+        }, UsernamePasswordToken::class, 'bar'];
+
+        yield 'login that invalidates the session' => [static function (Session $session, TokenStorageInterface $tokenStorage) {
+            $session->invalidate();
+            $tokenStorage->setToken(new UsernamePasswordToken(new InMemoryUser('bar', 'bar'), 'context_key', ['ROLE_USER']));
+        }, UsernamePasswordToken::class, 'bar'];
+
+        yield 'impersonation' => [static function (Session $session, TokenStorageInterface $tokenStorage) {
+            $tokenStorage->setToken(new SwitchUserToken(new InMemoryUser('bar', 'bar'), 'context_key', ['ROLE_USER'], $tokenStorage->getToken()));
+        }, SwitchUserToken::class, 'bar'];
+
+        yield 'exit of impersonation' => [static function (Session $session, TokenStorageInterface $tokenStorage) {
+            $tokenStorage->setToken($tokenStorage->getToken()->getOriginalToken());
+        }, UsernamePasswordToken::class, 'admin'];
+    }
+
+    public function testTokenSetDuringTheRequestIsStoredInTheNewSessionOfAnExpiredSessionCookie()
+    {
+        $storage = new StrictModeMockArraySessionStorage();
+        $storage->setId('expired');
+        $storage->destroy();
+        $session = new Session($storage);
+        $request = new Request([], [], [], ['MOCKSESSID' => 'expired']);
+        $request->setSession($session);
+
+        $tokenStorage = new TokenStorage();
+        $listener = new ContextListener($tokenStorage, [], 'context_key');
+        $listener->authenticate(new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST));
+        $this->assertNull($tokenStorage->getToken());
+        $sessionId = $session->getId();
+
+        $tokenStorage->setToken(new RememberMeToken(new InMemoryUser('foo', 'bar'), 'context_key', 'secret'));
+        $session->save();
+        $storage->destroy();
+        $this->onKernelResponse($listener, $request);
+
+        $this->assertNotSame($sessionId, $session->getId());
+        $this->assertInstanceOf(RememberMeToken::class, unserialize($session->get('_security_context_key')));
+    }
+
+    public function testTokenSetDuringTheRequestIsStoredWithoutSessionCookie()
+    {
+        $session = new Session(new StrictModeMockArraySessionStorage());
+        $request = new Request();
+        $request->setSession($session);
+
+        $tokenStorage = new TokenStorage();
+        $listener = new ContextListener($tokenStorage, [], 'context_key');
+        $listener->authenticate(new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST));
+
+        $tokenStorage->setToken(new UsernamePasswordToken(new InMemoryUser('foo', 'bar'), 'context_key', ['ROLE_USER']));
+        $this->onKernelResponse($listener, $request);
+
+        $this->assertSame('foo', unserialize($session->get('_security_context_key'))->getUserIdentifier());
+    }
+
+    public function testTokenIsRemovedOnLogout()
+    {
+        [$listener, $request, $tokenStorage] = $this->authenticateFromSession(new StrictModeMockArraySessionStorage());
+        $session = $request->getSession();
+
+        $tokenStorage->setToken(null);
+        $session->invalidate();
+        $this->onKernelResponse($listener, $request);
+
+        $this->assertFalse($session->has('_security_context_key'));
+    }
+
+    public function testTokenIsRemovedWhenTheUserChanged()
+    {
+        [$listener, $request, $tokenStorage] = $this->authenticateFromSession(new StrictModeMockArraySessionStorage(), null, ['foo' => ['password' => 'changed']]);
+        $session = $request->getSession();
+        $this->assertNull($tokenStorage->getToken());
+
+        $session->save();
+        $this->onKernelResponse($listener, $request);
+
+        $this->assertFalse($session->has('_security_context_key'));
+    }
+
     protected function runSessionOnKernelResponse($newToken, $original = null)
     {
         $session = new Session(new MockArraySessionStorage());
@@ -526,6 +701,51 @@ class ContextListenerTest extends TestCase
         $this->assertSame(1 + $usageIndex, $session->getUsageIndex());
 
         return $tokenStorage;
+    }
+
+    private function authenticateFromSession(StrictModeMockArraySessionStorage $storage, ?TokenInterface $token = null, array $users = ['foo' => ['password' => 'bar'], 'admin' => ['password' => 'bar']])
+    {
+        $session = new Session($storage);
+        $session->set('_security_context_key', serialize($token ?? new UsernamePasswordToken(new InMemoryUser('foo', 'bar'), 'context_key', ['ROLE_USER'])));
+        $session->save();
+
+        $request = new Request([], [], [], ['MOCKSESSID' => $session->getId()]);
+        $request->setSession($session);
+
+        $tokenStorage = new TokenStorage();
+        $listener = new ContextListener($tokenStorage, [new InMemoryUserProvider($users)], 'context_key', null, null, null, static function () {});
+        $listener->authenticate(new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST));
+
+        return [$listener, $request, $tokenStorage];
+    }
+
+    private function onKernelResponse(ContextListener $listener, Request $request)
+    {
+        $listener->onKernelResponse(new ResponseEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST, new Response()));
+    }
+}
+
+/**
+ * Starts a session destroyed by another request under a new id, as PHP does in strict mode.
+ */
+class StrictModeMockArraySessionStorage extends MockArraySessionStorage
+{
+    private $destroyed = false;
+
+    public function destroy(): void
+    {
+        $this->destroyed = true;
+    }
+
+    public function start(): bool
+    {
+        if (!$this->started && $this->destroyed) {
+            $this->destroyed = false;
+            $this->id = $this->generateId();
+            $this->data = [];
+        }
+
+        return parent::start();
     }
 }
 

@@ -194,6 +194,10 @@ class OutputFormatter implements WrappableOutputFormatterInterface
             return $this->styles[$lowerString];
         }
 
+        if (str_starts_with($lowerString, 'fg=') && !str_contains($lowerString, ';') && $color = substr($lowerString, 3)) {
+            return new OutputFormatterStyle($color);
+        }
+
         if (!preg_match_all('/([^=]+)=([^;]+)(;|$)/', $string, $matches, \PREG_SET_ORDER)) {
             return null;
         }

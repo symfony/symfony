@@ -15,6 +15,10 @@ use Symfony\Component\Serializer\DataCollector\SerializerDataCollector;
 use Symfony\Component\Serializer\Encoder\DecoderInterface;
 use Symfony\Component\Serializer\Encoder\EncoderInterface;
 use Symfony\Component\Serializer\Encoder\NormalizationAwareInterface;
+use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
+use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
+use Symfony\Component\Serializer\Normalizer\NormalizerAwareInterface;
+use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 use Symfony\Component\Serializer\SerializerAwareInterface;
 use Symfony\Component\Serializer\SerializerInterface;
 
@@ -25,7 +29,7 @@ use Symfony\Component\Serializer\SerializerInterface;
  *
  * @final
  */
-class TraceableEncoder implements EncoderInterface, DecoderInterface, SerializerAwareInterface
+class TraceableEncoder implements EncoderInterface, DecoderInterface, SerializerAwareInterface, NormalizerAwareInterface, DenormalizerAwareInterface
 {
     public function __construct(
         private EncoderInterface|DecoderInterface $encoder,
@@ -88,11 +92,29 @@ class TraceableEncoder implements EncoderInterface, DecoderInterface, Serializer
 
     public function setSerializer(SerializerInterface $serializer): void
     {
-        if (!$this->encoder instanceof SerializerAwareInterface) {
+        if (!$this->encoder instanceof SerializerAwareInterface || $this->encoder instanceof NormalizerAwareInterface || $this->encoder instanceof DenormalizerAwareInterface) {
             return;
         }
 
         $this->encoder->setSerializer($serializer);
+    }
+
+    public function setNormalizer(NormalizerInterface $normalizer): void
+    {
+        if (!$this->encoder instanceof NormalizerAwareInterface) {
+            return;
+        }
+
+        $this->encoder->setNormalizer($normalizer);
+    }
+
+    public function setDenormalizer(DenormalizerInterface $denormalizer): void
+    {
+        if (!$this->encoder instanceof DenormalizerAwareInterface) {
+            return;
+        }
+
+        $this->encoder->setDenormalizer($denormalizer);
     }
 
     public function needsNormalization(): bool

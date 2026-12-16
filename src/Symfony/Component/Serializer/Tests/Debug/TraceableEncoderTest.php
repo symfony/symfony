@@ -17,6 +17,13 @@ use Symfony\Component\Serializer\Debug\TraceableEncoder;
 use Symfony\Component\Serializer\Debug\TraceableSerializer;
 use Symfony\Component\Serializer\Encoder\DecoderInterface;
 use Symfony\Component\Serializer\Encoder\EncoderInterface;
+use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
+use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
+use Symfony\Component\Serializer\Normalizer\NormalizerAwareInterface;
+use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
+use Symfony\Component\Serializer\Serializer;
+use Symfony\Component\Serializer\SerializerAwareInterface;
+use Symfony\Component\Serializer\SerializerInterface;
 
 class TraceableEncoderTest extends TestCase
 {
@@ -86,6 +93,81 @@ class TraceableEncoderTest extends TestCase
         $this->expectException(\BadMethodCallException::class);
 
         (new TraceableEncoder($this->createStub(EncoderInterface::class), new SerializerDataCollector(), 'default'))->decode('data', 'format');
+    }
+
+    public function testForwardsAwareInterfaces()
+    {
+        $encoder = new class implements EncoderInterface, NormalizerAwareInterface, DenormalizerAwareInterface {
+            public ?NormalizerInterface $normalizer = null;
+            public ?DenormalizerInterface $denormalizer = null;
+
+            public function encode(mixed $data, string $format, array $context = []): string
+            {
+                return '';
+            }
+
+            public function supportsEncoding(string $format, array $context = []): bool
+            {
+                return true;
+            }
+
+            public function setNormalizer(NormalizerInterface $normalizer): void
+            {
+                $this->normalizer = $normalizer;
+            }
+
+            public function setDenormalizer(DenormalizerInterface $denormalizer): void
+            {
+                $this->denormalizer = $denormalizer;
+            }
+        };
+
+        $normalizer = $this->createStub(NormalizerInterface::class);
+        $denormalizer = $this->createStub(DenormalizerInterface::class);
+
+        $traceableEncoder = new TraceableEncoder($encoder, new SerializerDataCollector());
+        $traceableEncoder->setNormalizer($normalizer);
+        $traceableEncoder->setDenormalizer($denormalizer);
+
+        $this->assertSame($normalizer, $encoder->normalizer);
+        $this->assertSame($denormalizer, $encoder->denormalizer);
+    }
+
+    public function testForwardsSerializerAwareToLegacyEncoderInSerializer()
+    {
+        $encoder = new class implements EncoderInterface, SerializerAwareInterface {
+            public ?SerializerInterface $serializer = null;
+
+            public function encode(mixed $data, string $format, array $context = []): string
+            {
+                return '';
+            }
+
+            public function supportsEncoding(string $format, array $context = []): bool
+            {
+                return true;
+            }
+
+            public function setSerializer(SerializerInterface $serializer): void
+            {
+                $this->serializer = $serializer;
+            }
+        };
+
+        $serializer = new Serializer([], [new TraceableEncoder($encoder, new SerializerDataCollector())]);
+
+        $this->assertSame($serializer, $encoder->serializer);
+    }
+
+    public function testAwareSettersIgnoreEncodersWithoutAwareness()
+    {
+        $traceableEncoder = new TraceableEncoder($this->createStub(EncoderInterface::class), new SerializerDataCollector());
+
+        $traceableEncoder->setSerializer($this->createStub(SerializerInterface::class));
+        $traceableEncoder->setNormalizer($this->createStub(NormalizerInterface::class));
+        $traceableEncoder->setDenormalizer($this->createStub(DenormalizerInterface::class));
+
+        $this->assertSame('', $traceableEncoder->encode('data', 'format'));
     }
 
     public function testSupports()

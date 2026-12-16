@@ -12,6 +12,8 @@
 namespace Symfony\Component\Serializer\Tests\Encoder;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Serializer\Encoder\XmlEncoder;
@@ -39,7 +41,23 @@ class XmlEncoderTest extends TestCase
     {
         $this->encoder = new XmlEncoder();
         $serializer = new Serializer([new CustomNormalizer()], ['xml' => new XmlEncoder()]);
-        $this->encoder->setSerializer($serializer);
+        $this->encoder->setNormalizer($serializer);
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testEncodeWithDeprecatedSetSerializer()
+    {
+        $serializer = new Serializer([new CustomNormalizer()], ['xml' => new XmlEncoder()]);
+        $encoder = new XmlEncoder();
+
+        $this->expectUserDeprecationMessage('Since symfony/serializer 8.3: The "Symfony\\Component\\Serializer\\Encoder\\XmlEncoder::setSerializer()" method is deprecated, use "Symfony\\Component\\Serializer\\Encoder\\XmlEncoder::setNormalizer()" instead.');
+        $encoder->setSerializer($serializer);
+
+        $obj = new ScalarDummy();
+        $obj->xmlFoo = 'foo';
+
+        $this->assertSame("<?xml version=\"1.0\"?>\n<response>foo</response>\n", $encoder->encode($obj, 'xml'));
     }
 
     #[DataProvider('validEncodeProvider')]
@@ -274,7 +292,7 @@ class XmlEncoderTest extends TestCase
         $options = ['xml_root_node_name' => 'test'];
         $this->encoder = new XmlEncoder();
         $serializer = new Serializer([], ['xml' => new XmlEncoder()]);
-        $this->encoder->setSerializer($serializer);
+        $this->encoder->setNormalizer($serializer);
 
         $array = [
             'person' => ['@eye-color' => 'brown', '#' => 'Peter'],
@@ -290,7 +308,7 @@ class XmlEncoderTest extends TestCase
     {
         $this->encoder = new XmlEncoder();
         $serializer = new Serializer([new CustomNormalizer()], ['xml' => new XmlEncoder()]);
-        $this->encoder->setSerializer($serializer);
+        $this->encoder->setNormalizer($serializer);
 
         $expected = <<<'XML'
             <?xml version="1.0"?>
@@ -863,7 +881,7 @@ class XmlEncoderTest extends TestCase
             XmlEncoder::DECODER_IGNORED_NODE_TYPES => [\XML_PI_NODE],
         ]);
         $serializer = new Serializer([new CustomNormalizer()], ['xml' => new XmlEncoder()]);
-        $this->encoder->setSerializer($serializer);
+        $this->encoder->setNormalizer($serializer);
 
         $expected = ['person' => [
             ['firstname' => 'Benjamin', 'lastname' => 'Alexandre', '#comment' => ' This comment should be decoded. '],
@@ -877,7 +895,7 @@ class XmlEncoderTest extends TestCase
     {
         $this->encoder = new XmlEncoder([XmlEncoder::ROOT_NODE_NAME => 'response']);
         $serializer = new Serializer([new CustomNormalizer()], ['xml' => new XmlEncoder()]);
-        $this->encoder->setSerializer($serializer);
+        $this->encoder->setNormalizer($serializer);
 
         $source = <<<'XML'
             <?xml version="1.0"?>
@@ -1360,7 +1378,7 @@ class XmlEncoderTest extends TestCase
 
         $encoder = new XmlEncoder();
         $serializer = new Serializer($normalizers, ['xml' => $encoder]);
-        $encoder->setSerializer($serializer);
+        $encoder->setNormalizer($serializer);
         $envelopeNormalizer->setSerializer($serializer);
 
         return $encoder;
@@ -1370,7 +1388,7 @@ class XmlEncoderTest extends TestCase
     {
         $encoder = new XmlEncoder();
         $serializer = new Serializer([$this->createMockDateTimeNormalizer()], ['xml' => new XmlEncoder()]);
-        $encoder->setSerializer($serializer);
+        $encoder->setNormalizer($serializer);
 
         return $encoder;
     }

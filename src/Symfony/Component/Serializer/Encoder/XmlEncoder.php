@@ -14,9 +14,11 @@ namespace Symfony\Component\Serializer\Encoder;
 use Symfony\Component\Serializer\Exception\BadMethodCallException;
 use Symfony\Component\Serializer\Exception\InvalidArgumentException;
 use Symfony\Component\Serializer\Exception\NotEncodableValueException;
+use Symfony\Component\Serializer\Normalizer\NormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 use Symfony\Component\Serializer\SerializerAwareInterface;
 use Symfony\Component\Serializer\SerializerAwareTrait;
+use Symfony\Component\Serializer\SerializerInterface;
 
 /**
  * @author Jordi Boggiano <j.boggiano@seld.be>
@@ -25,9 +27,11 @@ use Symfony\Component\Serializer\SerializerAwareTrait;
  * @author Kévin Dunglas <dunglas@gmail.com>
  * @author Dany Maillard <danymaillard93b@gmail.com>
  */
-class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwareInterface, SerializerAwareInterface
+class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwareInterface, SerializerAwareInterface, NormalizerAwareInterface
 {
     use SerializerAwareTrait;
+
+    private ?NormalizerInterface $normalizer = null;
 
     public const FORMAT = 'xml';
 
@@ -98,6 +102,21 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
     public function __construct(array $defaultContext = [])
     {
         $this->defaultContext = array_merge($this->defaultContext, $defaultContext);
+    }
+
+    public function setNormalizer(NormalizerInterface $normalizer): void
+    {
+        $this->normalizer = $normalizer;
+    }
+
+    /**
+     * @deprecated since Symfony 8.3, use setNormalizer() instead
+     */
+    public function setSerializer(SerializerInterface $serializer): void
+    {
+        trigger_deprecation('symfony/serializer', '8.3', 'The "%s()" method is deprecated, use "%s::setNormalizer()" instead.', __METHOD__, self::class);
+
+        $this->serializer = $serializer;
     }
 
     public function encode(mixed $data, string $format, array $context = []): string
@@ -395,13 +414,14 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
         $removeEmptyTags = $context[self::REMOVE_EMPTY_TAGS] ?? $this->defaultContext[self::REMOVE_EMPTY_TAGS] ?? false;
         $preserveNumericKeys = $context[self::PRESERVE_NUMERIC_KEYS] ?? $this->defaultContext[self::PRESERVE_NUMERIC_KEYS] ?? false;
         $encoderIgnoredNodeTypes = $context[self::ENCODER_IGNORED_NODE_TYPES] ?? $this->defaultContext[self::ENCODER_IGNORED_NODE_TYPES];
+        $normalizer = $this->normalizer ?? ($this->serializer instanceof NormalizerInterface ? $this->serializer : null);
 
-        if (\is_array($data) || ($data instanceof \Traversable && (null === $this->serializer || !$this->serializer->supportsNormalization($data, $format)))) {
+        if (\is_array($data) || ($data instanceof \Traversable && (null === $normalizer || !$normalizer->supportsNormalization($data, $format)))) {
             foreach ($data as $key => $data) {
                 // Ah this is the magic @ attribute types.
                 if (str_starts_with($key, '@') && $this->isElementNameValid($attributeName = substr($key, 1))) {
                     if (!\is_scalar($data)) {
-                        $data = $this->serializer->normalize($data, $format, $context);
+                        $data = $normalizer->normalize($data, $format, $context);
                     }
                     if (\is_bool($data)) {
                         $data = null !== ($booleanRepr = $this->getBooleanRepr($context)) ? $booleanRepr[$data ? 0 : 1] : (int) $data;
@@ -445,11 +465,11 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
         }
 
         if (\is_object($data)) {
-            if (null === $this->serializer) {
-                throw new BadMethodCallException(\sprintf('The serializer needs to be set to allow "%s()" to be used with object data.', __METHOD__));
+            if (null === $normalizer) {
+                throw new BadMethodCallException(\sprintf('The serializer or normalizer needs to be set to allow "%s()" to be used with object data.', __METHOD__));
             }
 
-            $data = $this->serializer->normalize($data, $format, $context);
+            $data = $normalizer->normalize($data, $format, $context);
             if (null !== $data && !\is_scalar($data)) {
                 return $this->buildXml($parentNode, $data, $format, $context, $xmlRootNodeName);
             }
@@ -527,22 +547,24 @@ class XmlEncoder implements EncoderInterface, DecoderInterface, NormalizationAwa
      */
     private function selectNodeType(\DOMNode $node, mixed $val, string $format, array $context): bool
     {
+        $normalizer = $this->normalizer ?? ($this->serializer instanceof NormalizerInterface ? $this->serializer : null);
+
         if (\is_array($val)) {
             return $this->buildXml($node, $val, $format, $context);
         } elseif ($val instanceof \SimpleXMLElement) {
             $child = $node->ownerDocument->importNode(dom_import_simplexml($val), true);
             $node->appendChild($child);
-        } elseif ($val instanceof \Traversable && (!$this->serializer instanceof NormalizerInterface || !$this->serializer->supportsNormalization($val, $format))) {
+        } elseif ($val instanceof \Traversable && (!$normalizer instanceof NormalizerInterface || !$normalizer->supportsNormalization($val, $format))) {
             $this->buildXml($node, $val, $format, $context);
         } elseif ($val instanceof \DOMNode) {
             $child = $node->ownerDocument->importNode($val, true);
             $node->appendChild($child);
         } elseif (\is_object($val)) {
-            if (null === $this->serializer) {
-                throw new BadMethodCallException(\sprintf('The serializer needs to be set to allow "%s()" to be used with object data.', __METHOD__));
+            if (null === $normalizer) {
+                throw new BadMethodCallException(\sprintf('The serializer or normalizer needs to be set to allow "%s()" to be used with object data.', __METHOD__));
             }
 
-            return $this->selectNodeType($node, $this->serializer->normalize($val, $format, $context), $format, $context);
+            return $this->selectNodeType($node, $normalizer->normalize($val, $format, $context), $format, $context);
         } elseif (is_numeric($val)) {
             return $this->appendText($node, is_nan($val) ? 'NAN' : (string) $val);
         } elseif (\is_string($val) && $this->needsCdataWrapping($node->nodeName, $val, $context)) {

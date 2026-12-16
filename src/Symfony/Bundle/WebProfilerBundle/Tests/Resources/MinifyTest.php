@@ -25,8 +25,8 @@ class MinifyTest extends TestCase
         $dir = \dirname(__DIR__, 2).'/Resources/views/Profiler';
 
         foreach (glob($dir.'/*js.html.twig') as $jsFile) {
-            $fileContents = file_get_contents($dir.'/base_js.html.twig');
-            $fileContents = str_replace('\'//\'', '', $fileContents);
+            $fileContents = file_get_contents($jsFile);
+            $fileContents = str_replace(['\'//\'', 'http://', 'https://'], '', $fileContents);
 
             $this->assertEquals(0, substr_count($fileContents, '//'), 'There cannot be any single line comment in "'.$jsFile.'". Consider using multiple line comment. ');
         }

@@ -182,8 +182,6 @@ class YamlTestSuiteTest extends TestCase
         '2G84-03',
         '3R3P',
         '4Q9F',
-        '58MP',
-        '5T43',
         '6FWR',
         '6JQW',
         '6PBE',

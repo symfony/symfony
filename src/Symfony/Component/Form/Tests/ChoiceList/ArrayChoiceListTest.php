@@ -120,6 +120,15 @@ class ArrayChoiceListTest extends AbstractChoiceListTestCase
         $this->assertSame([2 => 'value2'], $choiceList->getValuesForChoices([2 => (object) ['value' => 'value2']]));
     }
 
+    public function testGetValuesForChoicesReturnsFirstIdenticalObject()
+    {
+        $first = new \stdClass();
+        $second = new \stdClass();
+        $choiceList = new ArrayChoiceList([$first, $second, $first]);
+
+        $this->assertSame([2 => '0', 7 => '1'], $choiceList->getValuesForChoices([2 => $first, 4 => clone $first, 7 => $second]));
+    }
+
     public function testGetValuesForChoicesWithValueCallbackIgnoresNonExistingChoices()
     {
         $choiceList = new ArrayChoiceList([null, 1, 'foo'], static fn ($choice) => $choice ?? 'none');

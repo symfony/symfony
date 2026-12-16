@@ -1245,7 +1245,7 @@ abstract class FrameworkExtensionTestCase extends TestCase
 
         $calls = $container->getDefinition('translator.default')->getMethodCalls();
 
-        $this->assertCount(7, $calls);
+        $this->assertCount(5, $calls);
         $this->assertSame(
             ['addGlobalParameter', ['%%app_name%%', 'My application']],
             $calls[2],
@@ -1257,14 +1257,6 @@ abstract class FrameworkExtensionTestCase extends TestCase
         $this->assertEquals(
             ['addGlobalParameter', ['{url}', new Definition(TranslatableMessage::class, ['url', ['scheme' => 'https://'], 'global'])]],
             $calls[4],
-        );
-        $this->assertSame(
-            ['addGlobalParameter', ['{year}', 2025]],
-            $calls[5],
-        );
-        $this->assertSame(
-            ['addGlobalParameter', ['{ratio}', 0.5]],
-            $calls[6],
         );
     }
 

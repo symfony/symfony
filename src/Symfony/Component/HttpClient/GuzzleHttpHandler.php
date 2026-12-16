@@ -22,6 +22,7 @@ use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriComparator;
 use GuzzleHttp\Psr7\UriResolver;
 use GuzzleHttp\Psr7\Utils as Psr7Utils;
+use GuzzleHttp\RedirectMiddleware;
 use GuzzleHttp\TransferStats;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -106,6 +107,19 @@ final class GuzzleHttpHandler
      */
     public function __invoke(RequestInterface $request, array $options): PromiseInterface
     {
+        if (self::needsRedirectMiddleware($options)) {
+            return (new RedirectMiddleware($this->send(...)))($request, $options);
+        }
+
+        return $this->send($request, $options);
+    }
+
+    private function send(RequestInterface $request, array $options): PromiseInterface
+    {
+        if (null !== ($protocols = self::getProtocols($options, isset($options['__redirect_count']))) && !\in_array($scheme = $request->getUri()->getScheme(), $protocols, true)) {
+            throw new RequestException(\sprintf('The scheme "%s" is not allowed by the "protocols" or "curl" request options.', $scheme), $request);
+        }
+
         // Guzzle's RedirectMiddleware follows redirects with new requests: credentials must go only to the origin of the first one
         $origin = isset($options['__redirect_count']) ? $this->getRedirectOrigin($request) : $request->getUri();
 
@@ -433,6 +447,10 @@ final class GuzzleHttpHandler
             $this->applyCurlOptions($guzzleOptions['curl'], $options);
         }
 
+        if (self::needsRedirectMiddleware($guzzleOptions)) {
+            $options['max_redirects'] = 0;
+        }
+
         return $options;
     }
 
@@ -657,6 +675,53 @@ final class GuzzleHttpHandler
     }
 
     /**
+     * Tells whether Guzzle's RedirectMiddleware should follow redirects, because Symfony can't honor some of their options.
+     */
+    private static function needsRedirectMiddleware(array $guzzleOptions): bool
+    {
+        // without the option, the client follows redirects on its own
+        if (!$ar = $guzzleOptions['allow_redirects'] ?? true) {
+            return false;
+        }
+
+        $ar = \is_array($ar) ? $ar : [];
+
+        return isset($ar['on_redirect'])
+            || ($ar['strict'] ?? false)
+            || ($ar['referer'] ?? false)
+            || ($ar['track_redirects'] ?? false)
+            || array_diff(['http', 'https'], $ar['protocols'] ?? ['http', 'https'])
+            || array_diff(['http', 'https'], self::getProtocols($guzzleOptions, true) ?? ['http', 'https']);
+    }
+
+    /**
+     * Returns the schemes allowed by the "protocols" option and by CURLOPT_PROTOCOLS(_STR), or null when none is set.
+     *
+     * CURLOPT_REDIR_PROTOCOLS(_STR) apply to redirects as well.
+     */
+    private static function getProtocols(array $guzzleOptions, bool $redirect = false): ?array
+    {
+        $protocols = $guzzleOptions['protocols'] ?? null;
+        $curl = $guzzleOptions['curl'] ?? [];
+
+        foreach ($redirect ? ['CURLOPT_PROTOCOLS', 'CURLOPT_REDIR_PROTOCOLS'] : ['CURLOPT_PROTOCOLS'] as $name) {
+            if (\defined($name.'_STR') && isset($curl[$opt = \constant($name.'_STR')]) && 'all' !== $allowed = strtolower($curl[$opt])) {
+                $protocols = array_intersect($protocols ?? ['http', 'https'], explode(',', $allowed));
+            }
+
+            if (\defined($name) && null !== $mask = $curl[\constant($name)] ?? null) {
+                $protocols = array_filter($protocols ?? ['http', 'https'], static fn ($protocol) => match ($protocol) {
+                    'http' => (bool) ($mask & \CURLPROTO_HTTP),
+                    'https' => (bool) ($mask & \CURLPROTO_HTTPS),
+                    default => false,
+                });
+            }
+        }
+
+        return $protocols;
+    }
+
+    /**
      * Miscellaneous options that do not fit a dedicated category.
      */
     private function applyMisc(RequestInterface $request, array $guzzleOptions, array &$options): void
@@ -739,6 +804,9 @@ final class GuzzleHttpHandler
             \CURLINFO_REDIRECT_COUNT,
             \defined('CURLOPT_HTTP09_ALLOWED') ? \CURLOPT_HTTP09_ALLOWED : null,
             \defined('CURLOPT_HEADEROPT') ? \CURLOPT_HEADEROPT : null,
+            // Checked by send(), like the "protocols" option.
+            \defined('CURLOPT_PROTOCOLS_STR') ? \CURLOPT_PROTOCOLS_STR : null,
+            \defined('CURLOPT_REDIR_PROTOCOLS_STR') ? \CURLOPT_REDIR_PROTOCOLS_STR : null,
         ]));
 
         foreach ($curlOptions as $opt => $value) {

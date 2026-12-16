@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\Serializer\Normalizer;
 
+use Symfony\Component\Serializer\Exception\ExtraAttributesException;
 use Symfony\Component\Serializer\Exception\LogicException;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
 use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
@@ -92,7 +93,9 @@ final class ChainDenormalizer implements DenormalizerInterface, DenormalizerAwar
         $collectNotNormalizable = ($context[DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS] ?? $this->defaultContext[DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS] ?? false) && !isset($context['not_normalizable_value_exceptions']);
         $collectExtraAttributes = ($context[DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS] ?? $this->defaultContext[DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS] ?? false) && !isset($context['extra_attributes_exceptions']);
 
+        /** @var NotNormalizableValueException[] $notNormalizableErrors */
         $notNormalizableErrors = [];
+        /** @var ExtraAttributesException[] $extraAttributesExceptions */
         $extraAttributesExceptions = [];
 
         if ($collectNotNormalizable) {

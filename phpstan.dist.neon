@@ -80,6 +80,23 @@ parameters:
         -
             identifier: class.extendsFinalByPhpDoc
             path: src/Symfony/Component/HttpKernel/DependencyInjection/ServicesResetter.php
+        # SerializerAwareInterface and SerializerAwareTrait are kept on core classes for BC until 9.0.
+        -
+            message: '#^Class .+ implements deprecated interface .+SerializerAwareInterface:#'
+            paths:
+                - src/Symfony/Component/Serializer/*/*.php
+        -
+            message: '#^Usage of deprecated trait .+SerializerAwareTrait in class #'
+            paths:
+                - src/Symfony/Component/Serializer/*/*.php
+        -
+            message: '#^Access to constant on deprecated interface .+SerializerAwareInterface:#'
+            paths:
+                - src/Symfony/Component/Serializer/*/*.php
+        -
+            message: '#^Call to method .+ of deprecated interface .+SerializerAwareInterface:#'
+            paths:
+                - src/Symfony/Component/Serializer/*.php
         # the schema-API guards every DBAL integration carries, kept in step with Cache, Lock and
         # Messenger; they go away together, once doctrine/dbal ^4.5 and doctrine/orm >= 3.6.8 are the minimum
         -

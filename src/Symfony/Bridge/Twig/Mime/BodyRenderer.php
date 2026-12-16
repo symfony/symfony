@@ -100,6 +100,23 @@ final class BodyRenderer implements BodyRendererInterface
             return $this->converter->convert($html);
         }
 
-        return strip_tags(preg_replace('{<(head|style)\b.*?</\1>}is', '', $html));
+        $text = '';
+        $offset = 0;
+        $tags = ['head' => true, 'style' => true];
+
+        while ($tags && preg_match('{<('.implode('|', array_keys($tags)).')\b}i', $html, $m, \PREG_OFFSET_CAPTURE, $offset)) {
+            $tag = strtolower($m[1][0]);
+
+            // when a tag isn't closed, the next ones with the same name aren't either
+            if (false === $end = stripos($html, '</'.$tag.'>', $m[1][1] + \strlen($tag))) {
+                unset($tags[$tag]);
+                continue;
+            }
+
+            $text .= substr($html, $offset, $m[0][1] - $offset);
+            $offset = $end + \strlen($tag) + 3;
+        }
+
+        return strip_tags($text.substr($html, $offset));
     }
 }

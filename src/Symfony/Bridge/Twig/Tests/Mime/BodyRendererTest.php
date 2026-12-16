@@ -54,6 +54,17 @@ HTML;
         $this->assertEquals(str_replace(['=', "\n"], ['=3D', "\r\n"], $html), $body->getParts()[1]->bodyToString());
     }
 
+    public function testRenderHtmlOnlyWithManyUnclosedTags()
+    {
+        $html = str_repeat('<style>', 40000).'<head>head</head><b>HTML</b>';
+
+        $start = microtime(true);
+        $email = $this->prepareEmail(null, $html);
+
+        $this->assertLessThan(1, microtime(true) - $start);
+        $this->assertEquals('HTML', $email->getBody()->getParts()[0]->bodyToString());
+    }
+
     public function testRenderHtmlOnlyWithTextSet()
     {
         $email = $this->prepareEmail(null, '<b>HTML</b>');

@@ -126,11 +126,11 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         $ctorArguments = [];
         $sourceArguments = [];
         $targetConstructor = $targetRefl->getConstructor();
-        $promotedNames = [];
+        $propertyParameters = [];
         if (!$mappingToObject || $constructTarget) {
             foreach ($targetConstructor?->getParameters() ?? [] as $parameter) {
-                if ($map?->transform && $parameter->isPromoted()) {
-                    $promotedNames[] = $parameter->name;
+                if ($map?->transform && ($parameter->isPromoted() || $this->hasPropertyOfTheSameType($targetRefl, $parameter))) {
+                    $propertyParameters[] = $parameter->name;
 
                     continue;
                 }
@@ -267,7 +267,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             }
         }
 
-        foreach ($promotedNames as $propertyName) {
+        foreach ($propertyParameters as $propertyName) {
             if (!isset($explicitTargets[$propertyName]) && !isset($rejectedTargets[$propertyName]) && !isset($mappedProperties[$propertyName]) && !\array_key_exists($propertyName, $implicitValues)
                 && ($this->propertyAccessor ? $this->propertyAccessor->isWritable($mappedTarget, $propertyName) : $this->propertyIsMappable($targetRefl, $mappedTarget, $propertyName))
                 && $this->isReadable($source, $propertyName)

@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-16T06:49:00Z
+
+Thanks @dmitriybabichev. I pushed a change to how the quoted key is detected. The pattern ending with `:` made PCRE look up to 5000 bytes ahead for a colon on every quoted item. A 1 MB sequence of quoted strings took 1.1s instead of 0.27s.
+
+On 8.1 and up, `ZXT5` of the YAML test suite (`[ "key"\n  :value ]`) now parses instead of failing. The parser joins the lines of a flow collection before `Inline` sees them. `DK4H`, the same input with a plain key, already parses and is skipped. I added `ZXT5` to the merge-up note.

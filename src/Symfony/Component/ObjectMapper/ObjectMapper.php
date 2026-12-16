@@ -106,10 +106,16 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         }
 
         if ($map && $map->transform) {
+            $targetBeforeTransform = $mappedTarget;
+            $valuesBeforeTransform = get_mangled_object_vars($mappedTarget);
             $mappedTarget = $this->applyTransforms($map, $mappedTarget, $source, null);
 
             if (!\is_object($mappedTarget)) {
                 throw new MappingTransformException(\sprintf('Cannot map "%s" to a non-object target of type "%s".', get_debug_type($source), get_debug_type($mappedTarget)));
+            }
+
+            if ($mappedTarget === $targetBeforeTransform && $targetRefl->getConstructor()?->isPublic() && get_mangled_object_vars($mappedTarget) === $valuesBeforeTransform) {
+                $map = null;
             }
         }
 
@@ -383,8 +389,8 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
         $property = $refl->getProperty($propertyName);
 
-        if (!$property->isPublic()) {
-            // a non-public property can only be read through magic __get()
+        if (!$property->isPublic() || $property->isStatic()) {
+            // a non-public or static property can only be read through magic __get()
             return method_exists($source, '__get');
         }
 
@@ -750,7 +756,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
     private function propertyIsMappable(\ReflectionClass $targetRefl, object $target, int|string $property): bool
     {
-        if (!$targetRefl->hasProperty($property) || !($reflProperty = $targetRefl->getProperty($property))->isPublic()) {
+        if (!$targetRefl->hasProperty($property) || !($reflProperty = $targetRefl->getProperty($property))->isPublic() || $reflProperty->isStatic()) {
             return false;
         }
 

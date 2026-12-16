@@ -235,6 +235,13 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\OutgoingTransform\Source as Ou
 use Symfony\Component\ObjectMapper\Tests\Fixtures\OutgoingTransform\Target as OutgoingTransformTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PartialInput\FinalInput;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PartialInput\PartialInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PassThroughTransform\Event as PassThroughTransformEvent;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PassThroughTransform\EventInput as PassThroughTransformEventInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PassThroughTransform\InvoiceInput as PassThroughTransformInvoiceInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PassThroughTransform\Order as PassThroughTransformOrder;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PassThroughTransform\OrderInput as PassThroughTransformOrderInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PassThroughTransform\PlainOrderInput as PassThroughTransformPlainOrderInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PassThroughTransform\PreparedOrderInput as PassThroughTransformPreparedOrderInput;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\ChildEntity;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\ChildEntityDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PrivateParentProperty\ConstructorlessChildEntityDto;
@@ -320,6 +327,13 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\SkippedPromotedMap\Source as S
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\Lead as SourceCarriesMetadataLead;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\LeadDto as SourceCarriesMetadataLeadDto;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SourceCarriesMetadata\TypeDto as SourceCarriesMetadataTypeDto;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\StaticProperty\Label as StaticPropertyLabel;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\StaticProperty\LabelInput as StaticPropertyLabelInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\StaticProperty\MagicLabelInput as StaticPropertyMagicLabelInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\StaticProperty\Settings as StaticPropertySettings;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\StaticProperty\SettingsInput as StaticPropertySettingsInput;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\StaticProperty\Tag as StaticPropertyTag;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\StaticProperty\TagInput as StaticPropertyTagInput;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SubclassTargetWithTransform\ChildTarget as SubclassTargetWithTransformChildTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SubclassTargetWithTransform\ParentTarget as SubclassTargetWithTransformParentTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\SubclassTargetWithTransform\Source as SubclassTargetWithTransformSource;
@@ -663,6 +677,47 @@ final class ObjectMapperTest extends TestCase
         $target = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PromotedPropertiesWithInstanceHookSource(), PromotedPropertiesWithInstanceHookTargetReturnedAsIs::class);
 
         $this->assertSame('Ana', $target->name);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testPromotedPropertiesGetTheirConstructorValuesWhenAClassTransformReturnsTheTargetAsIs(?PropertyAccessorInterface $accessor)
+    {
+        $mapper = new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor);
+
+        foreach ([$mapper->map(new PassThroughTransformOrderInput()), $mapper->map(new PassThroughTransformPlainOrderInput(), PassThroughTransformOrder::class)] as $order) {
+            $this->assertInstanceOf(PassThroughTransformOrder::class, $order);
+            $this->assertSame('Ana', $order->customer);
+            $this->assertSame(1, $order->quantity);
+            $this->assertSame('new', $order->status);
+            $this->assertSame('FR', $order->country);
+        }
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testConstructorRunsWhenAClassTransformReturnsTheTargetAsIs(?PropertyAccessorInterface $accessor)
+    {
+        $event = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PassThroughTransformEventInput());
+
+        $this->assertInstanceOf(PassThroughTransformEvent::class, $event);
+        $this->assertSame('2026-12-24', $event->startsAt->format('Y-m-d'));
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testConstructorIsNotCalledWhenAClassTransformChangesTheTargetItReceives(?PropertyAccessorInterface $accessor)
+    {
+        $order = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PassThroughTransformPreparedOrderInput());
+
+        $this->assertSame('Ana', $order->customer);
+        $this->assertSame(5, $order->quantity);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testPrivateConstructorIsNotCalledWhenAClassTransformReturnsTheTargetAsIs(?PropertyAccessorInterface $accessor)
+    {
+        $invoice = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PassThroughTransformInvoiceInput());
+
+        $this->assertSame('INV-1', $invoice->number);
+        $this->assertFalse($invoice->paid);
     }
 
     public function testMapStruct()
@@ -1465,6 +1520,37 @@ final class ObjectMapperTest extends TestCase
         $this->assertInstanceOf(MagicGetUserView::class, $view);
         $this->assertSame(1, $view->id);
         $this->assertSame('magic-value', $view->name);
+    }
+
+    public function testStaticSourcePropertyFallsBackToConstructorDefaultWithoutAPropertyAccessor()
+    {
+        $label = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory()))->map(new StaticPropertyLabelInput());
+
+        $this->assertInstanceOf(StaticPropertyLabel::class, $label);
+        $this->assertSame('none', $label->prefix);
+    }
+
+    public function testStaticSourcePropertyIsIgnoredByAMappingOfTheTargetWithoutAPropertyAccessor()
+    {
+        $tag = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory()))->map(new StaticPropertyTagInput(), StaticPropertyTag::class);
+
+        $this->assertSame('none', $tag->name);
+    }
+
+    public function testStaticSourcePropertyExposedByMagicGetIsMappedWithoutAPropertyAccessor()
+    {
+        $label = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory()))->map(new StaticPropertyMagicLabelInput());
+
+        $this->assertSame('from-magic', $label->prefix);
+    }
+
+    public function testStaticTargetPropertyIsNotWrittenWithoutAPropertyAccessor()
+    {
+        $settings = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory()))->map(new StaticPropertySettingsInput());
+
+        $this->assertSame('app', $settings->name);
+        $this->assertSame('v1', StaticPropertySettings::$version);
+        $this->assertArrayNotHasKey('version', get_object_vars($settings));
     }
 
     #[DataProvider('provideAccessor')]

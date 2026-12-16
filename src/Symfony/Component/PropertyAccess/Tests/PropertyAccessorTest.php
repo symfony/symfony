@@ -36,6 +36,10 @@ use Symfony\Component\PropertyAccess\Tests\Fixtures\TestClassIsWritable;
 use Symfony\Component\PropertyAccess\Tests\Fixtures\TestClassMagicCall;
 use Symfony\Component\PropertyAccess\Tests\Fixtures\TestClassMagicGet;
 use Symfony\Component\PropertyAccess\Tests\Fixtures\TestClassSetValue;
+use Symfony\Component\PropertyAccess\Tests\Fixtures\TestClassStaticProperty;
+use Symfony\Component\PropertyAccess\Tests\Fixtures\TestClassStaticPropertyArrayObject;
+use Symfony\Component\PropertyAccess\Tests\Fixtures\TestClassStaticPropertyWithAccessors;
+use Symfony\Component\PropertyAccess\Tests\Fixtures\TestClassStaticPropertyWithMagicMethods;
 use Symfony\Component\PropertyAccess\Tests\Fixtures\TestClassTypedProperty;
 use Symfony\Component\PropertyAccess\Tests\Fixtures\TestClassTypeErrorInsideCall;
 use Symfony\Component\PropertyAccess\Tests\Fixtures\TestIgnoreVoidAccessor;
@@ -1457,6 +1461,112 @@ class PropertyAccessorTest extends TestCase
 
         $this->assertTrue($this->propertyAccessor->isReadable($object, 'virtualNull'));
         $this->assertNull($this->propertyAccessor->getValue($object, 'virtualNull'));
+    }
+
+    public function testGetValueOnStaticPropertyThrows()
+    {
+        $object = new TestClassStaticProperty();
+        $parent = new \stdClass();
+        $parent->child = $object;
+
+        $this->assertFalse($this->propertyAccessor->isReadable($object, 'staticProperty'));
+        $this->assertFalse($this->propertyAccessor->isReadable($parent, 'child.staticProperty'));
+
+        $this->expectException(NoSuchPropertyException::class);
+        $this->expectExceptionMessage(\sprintf('The property "staticProperty" in class "%s" is static.', TestClassStaticProperty::class));
+
+        $this->propertyAccessor->getValue($object, 'staticProperty');
+    }
+
+    public function testSetValueOnStaticPropertyThrows()
+    {
+        $object = new TestClassStaticProperty();
+
+        $this->assertFalse($this->propertyAccessor->isWritable($object, 'staticProperty'));
+
+        try {
+            $this->propertyAccessor->setValue($object, 'staticProperty', 'instance');
+            $this->fail('Writing a static property from an instance should throw.');
+        } catch (NoSuchPropertyException $e) {
+            $this->assertSame(\sprintf('The property "staticProperty" in class "%s" is static.', TestClassStaticProperty::class), $e->getMessage());
+        }
+
+        $this->assertSame('static', TestClassStaticProperty::$staticProperty);
+        $this->assertSame([], get_object_vars($object));
+    }
+
+    public function testSetValueIgnoresStaticPropertyIfExceptionIsDisabled()
+    {
+        $this->propertyAccessor = PropertyAccess::createPropertyAccessorBuilder()->disableExceptionOnInvalidPropertyPath()->getPropertyAccessor();
+        $object = new TestClassStaticProperty();
+
+        $this->propertyAccessor->setValue($object, 'staticProperty', 'instance');
+
+        $this->assertSame('static', TestClassStaticProperty::$staticProperty);
+        $this->assertSame([], get_object_vars($object));
+    }
+
+    public function testStaticPropertyIsAccessedThroughItsAccessorsOrMagicMethods()
+    {
+        $object = new TestClassStaticPropertyWithAccessors();
+
+        $this->assertSame('from-getter', $this->propertyAccessor->getValue($object, 'staticProperty'));
+        $this->propertyAccessor->setValue($object, 'staticProperty', 'instance');
+        $this->assertSame(['instance'], $object->written);
+
+        $object = new TestClassStaticPropertyWithMagicMethods();
+
+        $this->assertSame('from-magic', $this->propertyAccessor->getValue($object, 'staticProperty'));
+        $this->propertyAccessor->setValue($object, 'staticProperty', 'instance');
+        $this->assertSame(['instance'], $object->written);
+        $this->assertSame('static', TestClassStaticPropertyWithMagicMethods::$staticProperty);
+    }
+
+    public function testStaticPropertyIsNotAccessedThroughDisabledMagicMethods()
+    {
+        $propertyAccessor = new PropertyAccessor(0);
+        $object = new TestClassStaticPropertyWithMagicMethods();
+
+        $this->assertFalse($propertyAccessor->isReadable($object, 'staticProperty'));
+        $this->assertFalse($propertyAccessor->isWritable($object, 'staticProperty'));
+
+        try {
+            $propertyAccessor->setValue($object, 'staticProperty', 'instance');
+            $this->fail('Writing a static property from an instance should throw when __set() is disabled.');
+        } catch (NoSuchPropertyException $e) {
+            $this->assertSame(\sprintf('The property "staticProperty" in class "%s" is static.', TestClassStaticPropertyWithMagicMethods::class), $e->getMessage());
+        }
+
+        $this->assertSame([], $object->written);
+    }
+
+    public function testUntypedStaticPropertyIsReadThroughMagicGet()
+    {
+        $object = new class {
+            public static $staticProperty = 'static';
+
+            public function __get(string $name): mixed
+            {
+                return 'from-magic';
+            }
+        };
+
+        $this->assertTrue($this->propertyAccessor->isReadable($object, 'staticProperty'));
+        $this->assertSame('from-magic', $this->propertyAccessor->getValue($object, 'staticProperty'));
+    }
+
+    public function testStaticPropertyOfArrayObjectWithArrayAsPropsIsAccessedAsArrayKey()
+    {
+        $object = new TestClassStaticPropertyArrayObject(['staticProperty' => 'array'], \ArrayObject::ARRAY_AS_PROPS);
+
+        $this->assertTrue($this->propertyAccessor->isReadable($object, 'staticProperty'));
+        $this->assertTrue($this->propertyAccessor->isWritable($object, 'staticProperty'));
+        $this->assertSame('array', $this->propertyAccessor->getValue($object, 'staticProperty'));
+
+        $this->propertyAccessor->setValue($object, 'staticProperty', 'instance');
+
+        $this->assertSame(['staticProperty' => 'instance'], $object->getArrayCopy());
+        $this->assertSame('static', TestClassStaticPropertyArrayObject::$staticProperty);
     }
 
     public function testGetValueOnPropertyThatIsNotPubliclyReadableThrows()

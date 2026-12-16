@@ -678,6 +678,15 @@ class ParserTest extends TestCase
         $this->assertSame($expected, $this->parser->parse($yaml));
     }
 
+    public function testSinglePairMappingsWithQuotedKeysInMultiLineFlowSequences()
+    {
+        $expected = ['implicit block key' => [['implicit flow key' => 'value']]];
+
+        $this->assertSame($expected, $this->parser->parse("'implicit block key' : [\n  'implicit flow key' : value,\n ]"));
+        $this->assertSame($expected, $this->parser->parse("\"implicit block key\" : [\n  \"implicit flow key\" : value,\n ]"));
+        $this->assertSame(['a' => [['b' => 1], ['c' => 2], 'd']], $this->parser->parse("a: [ 'b' : 1,\n  \"c\":2,\n  d ]"));
+    }
+
     public function testBlockScalarsWithoutContent()
     {
         $this->assertSame(['strip' => '', 'clip' => '', 'keep' => "\n"], $this->parser->parse("strip: >-\n\nclip: >\n\nkeep: |+\n\n"));

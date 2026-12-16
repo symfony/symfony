@@ -300,6 +300,52 @@ class ResponseCacheStrategyTest extends TestCase
         $this->assertFalse($mainResponse->headers->hasCacheControlDirective('public'));
     }
 
+    #[TestWith(['private, max-age=60', 'private, s-maxage=60'])]
+    #[TestWith(['no-store', 'must-revalidate, no-cache, no-store, private'])]
+    #[TestWith([null, 'must-revalidate, no-cache, private'])]
+    public function testEmbeddingPrivateOrNotCacheableResponseRestrictsTargetedFields(?string $embeddedCacheControl, string $expectedCacheControl)
+    {
+        $cacheStrategy = new ResponseCacheStrategy();
+
+        $mainResponse = new Response();
+        $mainResponse->setSharedMaxAge(600);
+        $mainResponse->cacheControl('CDN')->setMaxAge(3600);
+        $mainResponse->headers->set('Cloudflare-CDN-Cache-Control', 'max-age=7200');
+
+        $embeddedResponse = new Response();
+        if (null !== $embeddedCacheControl) {
+            $embeddedResponse->headers->set('Cache-Control', $embeddedCacheControl);
+        }
+
+        $cacheStrategy->add($embeddedResponse);
+        $cacheStrategy->update($mainResponse);
+
+        $this->assertSame($expectedCacheControl, $mainResponse->headers->get('Cache-Control'));
+        $this->assertSame($expectedCacheControl, $mainResponse->headers->get('CDN-Cache-Control'));
+        $this->assertSame($expectedCacheControl, $mainResponse->headers->get('Cloudflare-CDN-Cache-Control'));
+    }
+
+    #[TestWith(['public, s-maxage=600'])]
+    #[TestWith(['private, max-age=600'])]
+    #[TestWith(['no-store'])]
+    public function testTargetedFieldsOfMainResponseAreKeptWhenEmbeddedResponsesArePublic(string $mainCacheControl)
+    {
+        $cacheStrategy = new ResponseCacheStrategy();
+
+        $mainResponse = new Response();
+        $mainResponse->headers->set('Cache-Control', $mainCacheControl);
+        $mainResponse->cacheControl('CDN')->setMaxAge(3600);
+
+        $embeddedResponse = new Response();
+        $embeddedResponse->setPublic();
+        $embeddedResponse->setSharedMaxAge(60);
+
+        $cacheStrategy->add($embeddedResponse);
+        $cacheStrategy->update($mainResponse);
+
+        $this->assertSame('max-age=3600', $mainResponse->headers->get('CDN-Cache-Control'));
+    }
+
     public function testEmbeddingPublicResponseDoesNotMakeMainResponsePublic()
     {
         $cacheStrategy = new ResponseCacheStrategy();

@@ -375,4 +375,24 @@ class MicrosoftGraphApiTransportTest extends TestCase
 
         $transport->send($mail);
     }
+
+    public function testSendPutsTheSenderInOnePathSegment()
+    {
+        $requestedUrl = null;
+        $client = new MockHttpClient(static function (string $method, string $url) use (&$requestedUrl): ResponseInterface {
+            $requestedUrl = $url;
+
+            return new MockResponse('', ['http_code' => 202]);
+        });
+        $transport = new MicrosoftGraphApiTransport('graph', new TokenManagerMock(), false, $client);
+        $mail = (new Email())
+            ->from('jane%40example.org/messages/1/forward#@symfony.com')
+            ->to('bob@symfony.com')
+            ->subject('Hello!')
+            ->text('Hello There!');
+
+        $transport->send($mail);
+
+        $this->assertSame('https://graph/v1.0/users/jane%2540example.org%2Fmessages%2F1%2Fforward%23@symfony.com/sendMail', $requestedUrl);
+    }
 }

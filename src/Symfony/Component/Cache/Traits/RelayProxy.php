@@ -20,6 +20,7 @@ use Symfony\Component\Cache\Traits\Relay\Relay50Trait;
 use Symfony\Component\Cache\Traits\Relay\Relay502Trait;
 use Symfony\Component\Cache\Traits\Relay\Relay61Trait;
 use Symfony\Component\Cache\Traits\Relay\Relay62Trait;
+use Symfony\Component\Cache\Traits\Relay\Relay63Trait;
 use Symfony\Component\VarExporter\LazyObjectInterface;
 use Symfony\Contracts\Service\ResetInterface;
 
@@ -44,6 +45,7 @@ class RelayProxy extends \Relay\Relay implements ResetInterface, LazyObjectInter
     use Relay502Trait;
     use Relay61Trait;
     use Relay62Trait;
+    use Relay63Trait;
 
     public function _compress($value): string
     {
@@ -120,11 +122,6 @@ class RelayProxy extends \Relay\Relay implements ResetInterface, LazyObjectInter
         return $this->initializeLazyObject()->bgsave(...\func_get_args());
     }
 
-    public function bitcount($key, $start = 0, $end = -1, $by_bit = false): \Relay\Relay|false|int
-    {
-        return $this->initializeLazyObject()->bitcount(...\func_get_args());
-    }
-
     public function bitfield($key, ...$args): \Relay\Relay|array|false
     {
         return $this->initializeLazyObject()->bitfield(...\func_get_args());
@@ -133,11 +130,6 @@ class RelayProxy extends \Relay\Relay implements ResetInterface, LazyObjectInter
     public function bitop($operation, $dstkey, $srckey, ...$other_keys): \Relay\Relay|false|int
     {
         return $this->initializeLazyObject()->bitop(...\func_get_args());
-    }
-
-    public function bitpos($key, $bit, $start = null, $end = null, $bybit = false): \Relay\Relay|false|int
-    {
-        return $this->initializeLazyObject()->bitpos(...\func_get_args());
     }
 
     public function blmove($srckey, $dstkey, $srcpos, $dstpos, $timeout): mixed
@@ -223,11 +215,6 @@ class RelayProxy extends \Relay\Relay implements ResetInterface, LazyObjectInter
     public function cmsInitByProb($key, $error, $probability): \Relay\Relay|bool
     {
         return $this->initializeLazyObject()->cmsInitByProb(...\func_get_args());
-    }
-
-    public function cmsMerge($dstkey, $keys, $weights = []): \Relay\Relay|bool
-    {
-        return $this->initializeLazyObject()->cmsMerge(...\func_get_args());
     }
 
     public function cmsQuery($key, ...$fields): \Relay\Relay|array|false
@@ -1080,11 +1067,6 @@ class RelayProxy extends \Relay\Relay implements ResetInterface, LazyObjectInter
         return $this->initializeLazyObject()->renamenx(...\func_get_args());
     }
 
-    public function replicaof($host = null, $port = 0): \Relay\Relay|bool
-    {
-        return $this->initializeLazyObject()->replicaof(...\func_get_args());
-    }
-
     public function restore($key, $ttl, $value, $options = null): \Relay\Relay|bool
     {
         return $this->initializeLazyObject()->restore(...\func_get_args());
@@ -1335,29 +1317,9 @@ class RelayProxy extends \Relay\Relay implements ResetInterface, LazyObjectInter
         return $this->initializeLazyObject()->vdim(...\func_get_args());
     }
 
-    public function vemb($key, $element, $raw = false): \Relay\Relay|array|false
-    {
-        return $this->initializeLazyObject()->vemb(...\func_get_args());
-    }
-
-    public function vgetattr($key, $element, $raw = false): \Relay\Relay|array|false|string
-    {
-        return $this->initializeLazyObject()->vgetattr(...\func_get_args());
-    }
-
-    public function vinfo($key): \Relay\Relay|array|false
-    {
-        return $this->initializeLazyObject()->vinfo(...\func_get_args());
-    }
-
     public function vismember($key, $element): \Relay\Relay|bool
     {
         return $this->initializeLazyObject()->vismember(...\func_get_args());
-    }
-
-    public function vrandmember($key, $count = 0): \Relay\Relay|array|false|string
-    {
-        return $this->initializeLazyObject()->vrandmember(...\func_get_args());
     }
 
     public function vrange($key, $min, $max, $count = -1): \Relay\Relay|array|false

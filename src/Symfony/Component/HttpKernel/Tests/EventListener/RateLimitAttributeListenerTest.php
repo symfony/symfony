@@ -12,11 +12,13 @@
 namespace Symfony\Component\HttpKernel\Tests\EventListener;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\Cache;
 use Symfony\Component\HttpKernel\Attribute\RateLimit;
@@ -1162,6 +1164,57 @@ class RateLimitAttributeListenerTest extends TestCase
         $anonymousAgain = $handle(false);
         $this->assertSame('2', $anonymousAgain->headers->get('X-RateLimit-Limit'));
         $this->assertSame('0', $anonymousAgain->headers->get('X-RateLimit-Remaining'));
+    }
+
+    #[RunInSeparateProcess]
+    public function testKernelWithoutControllerAttributesListenerConsumesTokens()
+    {
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber($this->makeListener(accept: false));
+        $kernel = new HttpKernel($dispatcher, new ControllerResolver(), new RequestStack(), new ArgumentResolver());
+
+        $request = Request::create('/');
+        $request->attributes->set('_controller', #[RateLimit('api', key: new Expression('request.getPathInfo()'))] static fn () => new Response('done'));
+
+        $this->expectException(TooManyRequestsHttpException::class);
+
+        $kernel->handle($request, HttpKernelInterface::MAIN_REQUEST, false);
+    }
+
+    #[RunInSeparateProcess]
+    public function testKernelWithoutControllerAttributesListenerConsumesTokensOnce()
+    {
+        $factory = new RateLimiterFactory(['id' => 'api', 'policy' => 'fixed_window', 'limit' => 1, 'interval' => '1 minute'], new InMemoryStorage());
+        $locator = $this->createStub(ServiceProviderInterface::class);
+        $locator->method('has')->willReturn(true);
+        $locator->method('get')->willReturn($factory);
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber(new RateLimitAttributeListener($locator));
+        $kernel = new HttpKernel($dispatcher, new ControllerResolver(), new RequestStack(), new ArgumentResolver());
+
+        $controllers = [
+            'key not reading the arguments' => #[RateLimit('api', key: 'foo')] static fn (string $id) => new Response($id),
+            'key reading the arguments' => #[RateLimit('api', key: new Expression('args["id"]'))] static fn (string $id) => new Response($id),
+        ];
+
+        foreach ($controllers as $name => $controller) {
+            $handle = static function () use ($kernel, $controller): Response {
+                $request = Request::create('/');
+                $request->attributes->set('_controller', $controller);
+                $request->attributes->set('id', '42');
+
+                return $kernel->handle($request, HttpKernelInterface::MAIN_REQUEST, false);
+            };
+
+            $this->assertSame('42', $handle()->getContent(), $name);
+
+            try {
+                $handle();
+                $this->fail(\sprintf('The second request should be rejected (%s).', $name));
+            } catch (TooManyRequestsHttpException) {
+            }
+        }
     }
 }
 

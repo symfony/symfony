@@ -50,7 +50,7 @@ class MicrosoftGraphApiTransport extends AbstractApiTransport
 
     protected function doSendApi(SentMessage $sentMessage, Email $email, Envelope $envelope): ResponseInterface
     {
-        $endpoint = \sprintf('https://'.self::USER_ENDPOINT, $this->graphEndpoint, $envelope->getSender()->getAddress());
+        $endpoint = \sprintf('https://'.self::USER_ENDPOINT, $this->graphEndpoint, str_replace('%40', '@', rawurlencode($envelope->getSender()->getAddress())));
         $payload = $this->getPayload($email, $envelope);
 
         $response = $this->client->request('POST', $endpoint, [

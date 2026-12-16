@@ -12,6 +12,7 @@
 namespace Symfony\Component\HttpKernel\Tests\EventListener;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\ExpressionLanguage\Expression;
@@ -344,6 +345,27 @@ class LockAttributeListenerTest extends TestCase
         } catch (\RuntimeException $e) {
             $this->assertSame('Controller failed.', $e->getMessage());
         }
+
+        $this->assertTrue($lockedInController);
+        $this->assertFalse($this->isLocked('foo'));
+    }
+
+    #[RunInSeparateProcess]
+    public function testKernelWithoutControllerAttributesListenerAcquiresAndReleasesTheLock()
+    {
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber($this->makeListener());
+        $kernel = new HttpKernel($dispatcher, new ControllerResolver(), $this->requestStack, new ArgumentResolver());
+
+        $lockedInController = null;
+        $request = Request::create('/');
+        $request->attributes->set('_controller', #[Lock('foo')] function () use (&$lockedInController) {
+            $lockedInController = $this->isLocked('foo');
+
+            return new Response();
+        });
+
+        $kernel->handle($request);
 
         $this->assertTrue($lockedInController);
         $this->assertFalse($this->isLocked('foo'));
@@ -1021,6 +1043,39 @@ class LockAttributeListenerTest extends TestCase
         $factory->expects($this->never())->method('createLock');
 
         $this->makeListener(['default' => $factory])->onKernelControllerAttribute($this->makeEvent(new Lock('foo', methods: ['POST']), Request::create('/', 'GET')));
+    }
+
+    #[RunInSeparateProcess]
+    public function testKernelWithoutControllerAttributesListenerLocksTheController()
+    {
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addSubscriber($this->makeListener());
+        $kernel = new HttpKernel($dispatcher, new ControllerResolver(), $this->requestStack, new ArgumentResolver());
+
+        $locked = null;
+        $request = Request::create('/');
+        $request->attributes->set('_controller', #[Lock('foo')] function () use (&$locked) {
+            $locked = $this->isLocked('foo');
+
+            return new Response();
+        });
+
+        $kernel->handle($request);
+
+        $this->assertTrue($locked);
+        $this->assertFalse($this->isLocked('foo'));
+
+        $request = Request::create('/');
+        $request->attributes->set('_controller', #[Lock(new Expression('"foo"'))] static fn () => throw new \RuntimeException('Boom.'));
+
+        try {
+            $kernel->handle($request);
+            $this->fail('The exception should be rethrown.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Boom.', $e->getMessage());
+        }
+
+        $this->assertFalse($this->isLocked('foo'));
     }
 }
 

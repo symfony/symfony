@@ -522,9 +522,9 @@ class PropertyAccessor implements PropertyAccessorInterface
                         throw $e;
                     }
                 } elseif (PropertyReadInfo::TYPE_PROPERTY === $type) {
-                    if (PropertyReadInfo::VISIBILITY_PUBLIC !== $access->getVisibility()) {
+                    if ($access->isStatic() && !$this->hasMagicGet($object) && !self::hasArrayAsProps($object) || PropertyReadInfo::VISIBILITY_PUBLIC !== $access->getVisibility()) {
                         if (!$isNullSafe && !$ignoreInvalidProperty) {
-                            throw new NoSuchPropertyException(\sprintf('The property "%s" in class "%s" is not publicly readable.', $name, get_debug_type($object)));
+                            throw new NoSuchPropertyException(\sprintf($access->isStatic() ? 'The property "%s" in class "%s" is static.' : 'The property "%s" in class "%s" is not publicly readable.', $name, get_debug_type($object)));
                         }
 
                         return $valueOnly ? null : $result;
@@ -534,7 +534,7 @@ class PropertyAccessor implements PropertyAccessorInterface
                         try {
                             $r = new \ReflectionProperty($class, $name);
 
-                            if ($r->isPublic() && !$r->hasType() && !$r->isVirtual()) {
+                            if ($r->isPublic() && !$r->isStatic() && !$r->hasType() && !$r->isVirtual()) {
                                 throw new UninitializedPropertyException(\sprintf('The property "%s::$%s" is not initialized.', $class, $name));
                             }
                         } catch (\ReflectionException $e) {
@@ -665,7 +665,11 @@ class PropertyAccessor implements PropertyAccessorInterface
                 if (PropertyWriteInfo::TYPE_METHOD === $type) {
                     $object->{$mutator->getName()}($value);
                 } elseif (PropertyWriteInfo::TYPE_PROPERTY === $type) {
-                    if (PropertyWriteInfo::VISIBILITY_PUBLIC === $mutator->getVisibility() && !self::isInitializedReadonlyProperty($object, $mutator->getName())) {
+                    if ($mutator->isStatic() && !$this->hasMagicSet($object) && !self::hasArrayAsProps($object)) {
+                        if (!$this->ignoreInvalidProperty) {
+                            throw new NoSuchPropertyException(\sprintf('The property "%s" in class "%s" is static.', $mutator->getName(), get_debug_type($object)));
+                        }
+                    } elseif (PropertyWriteInfo::VISIBILITY_PUBLIC === $mutator->getVisibility() && !self::isInitializedReadonlyProperty($object, $mutator->getName())) {
                         $object->{$mutator->getName()} = $value;
                     } elseif (!$this->ignoreInvalidProperty) {
                         throw new NoSuchPropertyException(\sprintf(PropertyWriteInfo::VISIBILITY_PUBLIC === $mutator->getVisibility() ? 'The property "%s" in class "%s" is readonly and already initialized.' : 'The property "%s" in class "%s" is not publicly writable.', $mutator->getName(), get_debug_type($object)));
@@ -782,7 +786,7 @@ class PropertyAccessor implements PropertyAccessorInterface
         $class = $object::class;
         $mutatorForArray = $this->getWriteInfo($class, $property, []);
         if (PropertyWriteInfo::TYPE_PROPERTY === $mutatorForArray->getType()) {
-            return 'public' === $mutatorForArray->getVisibility() && !self::isInitializedReadonlyProperty($object, $mutatorForArray->getName());
+            return 'public' === $mutatorForArray->getVisibility() && !self::isInitializedReadonlyProperty($object, $mutatorForArray->getName()) && (!$mutatorForArray->isStatic() || $this->hasMagicSet($object) || self::hasArrayAsProps($object));
         }
 
         if (PropertyWriteInfo::TYPE_NONE !== $mutatorForArray->getType()) {
@@ -853,6 +857,30 @@ class PropertyAccessor implements PropertyAccessorInterface
         }
 
         return (self::$dynamicPropertiesCache[$class] ??= self::allowsDynamicProperties($class)) && !property_exists($class, $property) && property_exists($object, $property);
+    }
+
+    /**
+     * Returns whether reading a property calls __get(), as PHP does for a static property read from an instance.
+     */
+    private function hasMagicGet(object $object): bool
+    {
+        return (bool) ($this->magicMethodsFlags & self::MAGIC_GET) && method_exists($object, '__get');
+    }
+
+    /**
+     * Returns whether writing a property calls __set(), as PHP does for a static property written from an instance.
+     */
+    private function hasMagicSet(object $object): bool
+    {
+        return (bool) ($this->magicMethodsFlags & self::MAGIC_SET) && method_exists($object, '__set');
+    }
+
+    /**
+     * Returns whether properties are read and written as array keys, so a static property doesn't get in the way.
+     */
+    private static function hasArrayAsProps(object $object): bool
+    {
+        return ($object instanceof \ArrayObject || $object instanceof \ArrayIterator) && $object->getFlags() & \ArrayObject::ARRAY_AS_PROPS;
     }
 
     /**

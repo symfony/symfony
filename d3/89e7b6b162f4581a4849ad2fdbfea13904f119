@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-17T17:34:55Z
+
+Thanks for the numbers. I measured the same gain. Each text assertion now costs half as much, about 0.3ms less on a page with 900 elements.
+
+I pushed tests for the new arguments to the DomCrawler test suite. I also removed `@internal` from `CrawlerSelectorExists::$selection`, because FrameworkBundle reads it and we don't use internal API across packages.

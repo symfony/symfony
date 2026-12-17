@@ -40,6 +40,9 @@ class Acknowledger
         $this->ack = $ack ?? static function () {};
     }
 
+    /**
+     * @param mixed $result
+     */
     public function ack($result = null): void
     {
         $this->doAck(null, $result);

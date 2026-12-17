@@ -225,7 +225,7 @@ class UriSigner
 
         // PHP rewrites names like "user.id" to "user_id". Reject these aliases,
         // including aliases of the hash parameter, because sign() never emits them.
-        if (array_keys($params) !== array_keys(HeaderUtils::parseQuery($url['query'] ?? ''))) {
+        if (array_keys($params) !== array_keys(HeaderUtils::parseQuery(isset($url['query']) ? $url['query'] : ''))) {
             return self::STATUS_INVALID;
         }
 

@@ -702,7 +702,7 @@ final class AnsiUtils
     /**
      * Iterate over the graphemes of a string without splitting all of it upfront.
      *
-     * The string is split a chunk at a time. grapheme_extract() would walk it one grapheme at a time, but without the intl extension, its polyfill takes a time that grows with the offset.
+     * The string is split a chunk at a time, which is faster than walking it one grapheme at a time with grapheme_extract().
      *
      * @return \Generator<int, string>
      */

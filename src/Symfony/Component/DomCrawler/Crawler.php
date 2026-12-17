@@ -1081,15 +1081,34 @@ class Crawler implements \Countable, \IteratorAggregate
         $internalErrors = libxml_use_internal_errors(true);
 
         try {
-            $document = \Dom\HTMLDocument::createFromString($htmlContent, \Dom\HTML_NO_DEFAULT_NS, $charset);
+            $charset = \Dom\HTMLDocument::createFromString('', \Dom\HTML_NO_DEFAULT_NS, $charset)->inputEncoding;
         } catch (\ValueError) {
-            $document = \Dom\HTMLDocument::createFromString($htmlContent, \Dom\HTML_NO_DEFAULT_NS);
+            // When the charset is unknown, the parser guesses the encoding from the first 1024 bytes and skips the byte order mark
+            $charset = \Dom\HTMLDocument::createFromString(substr($htmlContent, 0, 1024), \Dom\HTML_NO_DEFAULT_NS)->inputEncoding;
+            $htmlContent = preg_replace('/^(?:\xEF\xBB\xBF|\xFE\xFF|\xFF\xFE)/', '', $htmlContent);
         }
+
+        // The renaming below works on bytes, so it needs an ASCII-compatible encoding
+        $encoding = \in_array($charset, ['UTF-16BE', 'UTF-16LE', 'ISO-2022-JP'], true) ? 'UTF-8' : $charset;
+
+        if ($encoding !== $charset) {
+            $htmlContent = mb_convert_encoding($htmlContent, $encoding, $charset);
+        }
+
+        // The parser creates unclosed formatting elements like <b> again before each block that follows them, which can exhaust the memory
+        // Renaming these elements makes the parser handle them as ordinary elements, as the parsers used before PHP 8.4 do
+        // <a> and <nobr> are left out because the parser closes the previous one before opening another
+        do {
+            $alias = 'x'.bin2hex(random_bytes(8));
+        } while (false !== stripos($htmlContent, $alias));
+
+        $htmlContent = preg_replace('~<(/?)(?=(?:b|big|code|em|font|i|s|small|strike|strong|tt|u)[\t\n\f\r />])~i', '<$1'.$alias, $htmlContent);
+        $document = \Dom\HTMLDocument::createFromString($htmlContent, \Dom\HTML_NO_DEFAULT_NS, $encoding);
 
         libxml_use_internal_errors($internalErrors);
 
-        $dom = new \DOMDocument('1.0', $document->inputEncoding);
-        $this->copyFromHtml5ToDom($document->documentElement, $dom);
+        $dom = new \DOMDocument('1.0', $charset);
+        $this->copyFromHtml5ToDom($document->documentElement, $dom, $alias);
 
         return $dom;
     }
@@ -1377,7 +1396,7 @@ class Crawler implements \Countable, \IteratorAggregate
         return $node;
     }
 
-    private function copyFromHtml5ToDom(\Dom\Node $source, \DOMDocument $target): void
+    private function copyFromHtml5ToDom(\Dom\Node $source, \DOMDocument $target, string $alias): void
     {
         /** @var list<array{0: iterable<\Dom\Node>, 1: \DOMNode}> $stack */
         $stack = [[[$source], $target]];
@@ -1387,11 +1406,14 @@ class Crawler implements \Countable, \IteratorAggregate
 
             foreach ($children as $source) {
                 if ($source instanceof \Dom\CharacterData) {
+                    // The alias is also found where the input contained formatting tags in text
+                    $data = str_replace($alias, '', $source->data);
+
                     $parent->appendChild(match (true) {
-                        $source instanceof \Dom\Text => $target->createTextNode($source->data),
-                        $source instanceof \Dom\Comment => $target->createComment($source->data),
-                        $source instanceof \Dom\CDATASection => $target->createCDATASection($source->data),
-                        $source instanceof \Dom\ProcessingInstruction => $target->createProcessingInstruction($source->target, $source->data),
+                        $source instanceof \Dom\Text => $target->createTextNode($data),
+                        $source instanceof \Dom\Comment => $target->createComment($data),
+                        $source instanceof \Dom\CDATASection => $target->createCDATASection($data),
+                        $source instanceof \Dom\ProcessingInstruction => $target->createProcessingInstruction($source->target, $data),
                     });
                     continue;
                 }
@@ -1401,14 +1423,14 @@ class Crawler implements \Countable, \IteratorAggregate
                 }
 
                 try {
-                    $element = $target->createElement($source->tagName);
+                    $element = $target->createElement(str_replace($alias, '', $source->tagName));
                 } catch (\DOMException) {
                     continue;
                 }
 
                 foreach ($source->attributes as $attr) {
                     try {
-                        $element->setAttribute($attr->name, $attr->value);
+                        $element->setAttribute($attr->name, str_replace($alias, '', $attr->value));
                     } catch (\DOMException) {
                         // ignore invalid attribute name
                     }

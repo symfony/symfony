@@ -597,6 +597,11 @@ final class CurlHttpClient implements HttpClientInterface, LoggerAwareInterface,
             \CURLINFO_REDIRECT_COUNT,
         ];
 
+        if (\defined('CURLOPT_PROTOCOLS_STR')) {
+            $curloptsToCheck[] = \CURLOPT_PROTOCOLS_STR;
+            $curloptsToCheck[] = \CURLOPT_REDIR_PROTOCOLS_STR;
+        }
+
         if (\defined('CURLOPT_HTTP09_ALLOWED')) {
             $curloptsToCheck[] = \CURLOPT_HTTP09_ALLOWED;
         }

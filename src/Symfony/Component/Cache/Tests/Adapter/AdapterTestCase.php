@@ -477,6 +477,12 @@ abstract class AdapterTestCase extends CachePoolTest
 
         $derived = $cache->withSubNamespace('derived');
         $this->assertTrue($derived->getItem('foo')->isHit());
+
+        $cache->saveDeferred($cache->getItem('baz')->set('Baz'));
+        $derived = $cache->withSubNamespace('derived');
+
+        $this->assertFalse($derived->getItem('baz')->isHit());
+        $this->assertTrue($cache->getItem('baz')->isHit());
     }
 
     public function testClearWithSubNamespaceContainingSql()

@@ -212,7 +212,7 @@ final class HttpClientDataCollector extends DataCollector implements LateDataCol
         $command = ['curl', '--compressed'];
 
         if (isset($trace['options']['resolve'])) {
-            $port = parse_url($url, \PHP_URL_PORT) ?: (str_starts_with('http:', $url) ? 80 : 443);
+            $port = parse_url($url, \PHP_URL_PORT) ?: (str_starts_with($url, 'http:') ? 80 : 443);
             foreach ($trace['options']['resolve'] as $host => $ip) {
                 if (null !== $ip) {
                     $command[] = '--resolve '.$this->escapeArgument("$host:$port:$ip");
@@ -249,17 +249,17 @@ final class HttpClientDataCollector extends DataCollector implements LateDataCol
         foreach (explode("\n", $trace['info']['debug']) as $line) {
             $line = substr($line, 0, -1);
 
-            if (str_starts_with('< ', $line)) {
+            if ('' === $line || str_starts_with($line, '< ')) {
                 // End of the request, beginning of the response. Stop parsing.
                 break;
             }
 
-            if (str_starts_with('Due to a bug in curl ', $line)) {
+            if (str_starts_with($line, 'Due to a bug in curl ')) {
                 // When the curl client disables debug info due to a curl bug, we cannot build the command.
                 return null;
             }
 
-            if ('' === $line || preg_match('/^[*<]|(Host: )/', $line)) {
+            if (preg_match('/^[*<]|(Host: )/', $line)) {
                 continue;
             }
 

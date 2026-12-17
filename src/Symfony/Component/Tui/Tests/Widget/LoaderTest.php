@@ -240,7 +240,7 @@ class LoaderTest extends TestCase
         $tui->start();
         $frame = $loader->getSpinnerFrame();
 
-        usleep(2_000);
+        usleep(50_000); // On Windows, usleep() can return about 15 ms early
         $tui->tick();
 
         $this->assertNotSame($frame, $loader->getSpinnerFrame());

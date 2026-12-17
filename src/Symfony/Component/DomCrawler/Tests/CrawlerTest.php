@@ -137,6 +137,41 @@ class CrawlerTest extends TestCase
         $this->assertEquals('中文', $crawler->filterXPath('//p')->text());
     }
 
+    #[RequiresPhpExtension('mbstring')]
+    public function testAddHtmlContentWithUnclosedFormattingElements()
+    {
+        $html = '<p>';
+        for ($i = 0; $i < 400; ++$i) {
+            $html .= '<b id='.$i.'>';
+        }
+        $html .= str_repeat('<p>x', 1000);
+
+        $crawler = $this->createCrawler();
+        $crawler->addHtmlContent($html);
+        $this->assertCount(400, $crawler->filterXPath('//b'));
+
+        $crawler = $this->createCrawler();
+        $crawler->addHtmlContent(mb_convert_encoding($html, 'UTF-16LE', 'UTF-8'), 'UTF-16LE');
+        $this->assertCount(400, $crawler->filterXPath('//b'));
+
+        $crawler = $this->createCrawler();
+        $crawler->addContent('<meta charset="ISO-2022-JP">'.str_replace('<b', "<\e(Bb", $html));
+        $this->assertCount(400, $crawler->filterXPath('//b'));
+    }
+
+    public function testAddHtmlContentKeepsFormattingElements()
+    {
+        $crawler = $this->createCrawler();
+        $crawler->addHtmlContent('<p><B class="a"><i title="<b>x</b>">y</i></B> <A href="/"><u>z</u></a><textarea><b></textarea><!-- <b> --><script>"</b>"</script></p>');
+
+        $this->assertSame('<b class="a"><i title="&lt;b&gt;x&lt;/b&gt;">y</i></b> <a href="/"><u>z</u></a><textarea>&lt;b&gt;</textarea><!-- <b> --><script>"</b>"</script>', $crawler->filterXPath('//p')->html());
+
+        $crawler = $this->createCrawler();
+        $crawler->addHtmlContent('<p><a href="1">x<a href="2">y</a>');
+
+        $this->assertSame('<a href="1">x</a><a href="2">y</a>', $crawler->filterXPath('//p')->html());
+    }
+
     public function testAddXmlContent()
     {
         $crawler = $this->createCrawler();

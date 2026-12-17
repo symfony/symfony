@@ -26,6 +26,18 @@ class PdoAdapterTest extends AbstractPdoAdapterTestCase
         return new PdoAdapter('sqlite:'.self::$dbFile, 'ns', $defaultLifetime);
     }
 
+    public function testLongKeysWithTheSameXxh128HashDoNotCollide()
+    {
+        $key1 = "\xb8\xfe\x6c\x39\1\0\0\0".str_repeat('-', 56)."\x7c\x01\x81\x2c\2\0\0\0".str_repeat('-', 184);
+        $key2 = "\xb8\xfe\x6c\x39\2\0\0\0".str_repeat('-', 56)."\x7c\x01\x81\x2c\1\0\0\0".str_repeat('-', 184);
+        $this->assertSame(hash('xxh128', $key1), hash('xxh128', $key2));
+
+        $cache = $this->createCachePool();
+        $cache->save($cache->getItem($key1)->set('value 1'));
+
+        $this->assertFalse($cache->getItem($key2)->isHit());
+    }
+
     public function testShutdownResetKeepsAConnectionPassedToTheConstructor()
     {
         $cache = new PdoAdapter($pdo = new \PDO('sqlite:'.self::$dbFile));
@@ -57,6 +69,75 @@ class PdoAdapterTest extends AbstractPdoAdapterTestCase
             $this->assertTrue($pool->prune());
             $this->assertSame(1, (int) $pdo->query('SELECT COUNT(*) FROM cache_items')->fetchColumn());
         } finally {
+            $pdo->exec('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
+    public function testSaveCreatesTheTableInsidePostgreSQLTransaction()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $pdo = new \PDO('pgsql:host='.$host.';user=postgres;password=password');
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $pdo->exec('DROP TABLE IF EXISTS cache_items');
+
+        try {
+            $pool = new PdoAdapter($pdo);
+            $item = $pool->getItem('key');
+
+            $pdo->beginTransaction();
+            $this->assertTrue($pool->save($item->set('value')));
+            $this->assertSame('alive', $pdo->query("SELECT 'alive'")->fetchColumn());
+            $pdo->commit();
+
+            $this->assertSame('value', $pool->getItem('key')->get());
+        } finally {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $pdo->exec('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
+    public function testFailedSaveDoesNotAbortPostgreSQLTransaction()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $dsn = 'pgsql:host='.$host.';user=postgres;password=password';
+        $pdo = new \PDO($dsn);
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $other = new \PDO($dsn);
+        $other->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $pdo->exec('DROP TABLE IF EXISTS cache_items');
+
+        try {
+            $pool = new PdoAdapter($pdo);
+            $pool->createTable();
+            $otherPool = new PdoAdapter($other);
+
+            $other->beginTransaction();
+            $this->assertTrue($otherPool->save($otherPool->getItem('key')->set('other')));
+
+            $pdo->beginTransaction();
+            $pdo->exec("SET LOCAL lock_timeout = '100ms'");
+            $this->assertFalse($pool->save($pool->getItem('key')->set('value')));
+            $this->assertSame('alive', $pdo->query("SELECT 'alive'")->fetchColumn());
+            $pdo->commit();
+        } finally {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            if ($other->inTransaction()) {
+                $other->rollBack();
+            }
             $pdo->exec('DROP TABLE IF EXISTS cache_items');
         }
     }

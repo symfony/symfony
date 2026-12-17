@@ -58,6 +58,7 @@ abstract class AbstractBrowser
     private bool $isMainRequest = true;
     private ?string $mainRequestOrigin = null;
     private bool $isCrossOriginRedirect = false;
+    private bool $isMetaRefresh = false;
 
     /**
      * @param array $server The server parameters (equivalent of $_SERVER)
@@ -416,6 +417,7 @@ abstract class AbstractBrowser
         if ($this->followMetaRefresh && null !== $redirect = $this->getMetaRefreshUrl()) {
             $this->redirect = $redirect;
             $this->redirects[serialize($this->history->current())] = true;
+            $this->isMetaRefresh = true;
             $this->crawler = $this->followRedirect();
         }
 
@@ -558,6 +560,9 @@ abstract class AbstractBrowser
      */
     public function followRedirect(): Crawler
     {
+        $isMetaRefresh = $this->isMetaRefresh;
+        $this->isMetaRefresh = false;
+
         if (!isset($this->redirect)) {
             throw new LogicException('The request was not redirected.');
         }
@@ -571,7 +576,7 @@ abstract class AbstractBrowser
 
         $request = $this->internalRequest;
 
-        if (\in_array($this->internalResponse->getStatusCode(), [301, 302, 303], true)) {
+        if ($isMetaRefresh || \in_array($this->internalResponse->getStatusCode(), [301, 302, 303], true)) {
             $method = 'GET';
             $files = [];
             $content = null;

@@ -409,4 +409,15 @@ class FormDataPartTest extends TestCase
 
         $this->assertSame('8bit', $f->getParts()[0]->getPreparedHeaders()->getHeaderBody('Content-Transfer-Encoding'));
     }
+
+    public function testLongInvalidUtf8FileName()
+    {
+        $part = new FormDataPart(['file' => new DataPart('content', str_repeat("\xE9", 256000))]);
+
+        $start = microtime(true);
+        $string = $part->toString();
+
+        $this->assertLessThan(1, microtime(true) - $start);
+        $this->assertStringContainsString("filename*=utf-8''", $string);
+    }
 }

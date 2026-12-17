@@ -65,6 +65,11 @@ class UnicodeString extends AbstractUnicodeString
         return $str;
     }
 
+    public function camel(): static
+    {
+        return parent::camel()->renormalize();
+    }
+
     public function chunk(int $length = 1): array
     {
         if (1 > $length) {
@@ -141,6 +146,11 @@ class UnicodeString extends AbstractUnicodeString
         return $string === $this->string;
     }
 
+    public function folded(bool $compat = true): static
+    {
+        return parent::folded($compat)->renormalize();
+    }
+
     public function indexOf(string|iterable|AbstractString $needle, int $offset = 0): ?int
     {
         if ($needle instanceof AbstractString) {
@@ -214,6 +224,41 @@ class UnicodeString extends AbstractUnicodeString
         return grapheme_strlen($this->string);
     }
 
+    /**
+     * @param string      $locale In the format language_region (e.g. tr_TR)
+     * @param string|null $regexp A pattern matching the parts to convert, or null to convert the whole string
+     */
+    public function localeLower(string $locale /* , ?string $regexp = null */): static
+    {
+        return parent::localeLower(...\func_get_args())->renormalize();
+    }
+
+    /**
+     * @param string      $locale In the format language_region (e.g. tr_TR)
+     * @param string|null $regexp A pattern matching the parts to convert, or null to convert the whole string
+     */
+    public function localeTitle(string $locale /* , ?string $regexp = null */): static
+    {
+        return parent::localeTitle(...\func_get_args())->renormalize();
+    }
+
+    /**
+     * @param string      $locale In the format language_region (e.g. tr_TR)
+     * @param string|null $regexp A pattern matching the parts to convert, or null to convert the whole string
+     */
+    public function localeUpper(string $locale /* , ?string $regexp = null */): static
+    {
+        return parent::localeUpper(...\func_get_args())->renormalize();
+    }
+
+    /**
+     * @param string|null $regexp A pattern matching the parts to convert, or null to convert the whole string
+     */
+    public function lower(/* ?string $regexp = null */): static
+    {
+        return parent::lower(...\func_get_args())->renormalize();
+    }
+
     public function normalize(int $form = self::NFC): static
     {
         $str = clone $this;
@@ -246,6 +291,11 @@ class UnicodeString extends AbstractUnicodeString
         $str->string = $string;
 
         return $str;
+    }
+
+    public function repeat(int $multiplier): static
+    {
+        return parent::repeat($multiplier)->renormalize();
     }
 
     public function replace(string $from, string $to): static
@@ -294,6 +344,11 @@ class UnicodeString extends AbstractUnicodeString
         return $str;
     }
 
+    public function reverse(): static
+    {
+        return parent::reverse()->renormalize();
+    }
+
     public function slice(int $start = 0, ?int $length = null): static
     {
         $str = clone $this;
@@ -304,6 +359,11 @@ class UnicodeString extends AbstractUnicodeString
         $str->string = (string) grapheme_substr($this->string, $start, $length);
 
         return $str;
+    }
+
+    public function snake(): static
+    {
+        return parent::snake()->renormalize();
     }
 
     public function splice(string $replacement, int $start = 0, ?int $length = null): static
@@ -390,6 +450,15 @@ class UnicodeString extends AbstractUnicodeString
         return $prefix === $grapheme;
     }
 
+    /**
+     * @param string|null $regexp A pattern matching the parts to convert, or null to convert the whole string;
+     *                            when set, every match is converted and $allWords is ignored
+     */
+    public function title(bool $allWords = false /* , ?string $regexp = null */): static
+    {
+        return parent::title(...\func_get_args())->renormalize();
+    }
+
     public function trim(string $chars = " \t\n\r\0\x0B\x0C\u{A0}\u{FEFF}"): static
     {
         return $this->trimGraphemes($chars, true, true);
@@ -461,6 +530,19 @@ class UnicodeString extends AbstractUnicodeString
         $str = parent::trimSuffix($suffix);
 
         return $this->isGraphemeBoundary(\strlen($str->string)) ? $str : clone $this;
+    }
+
+    /**
+     * @param string|null $regexp A pattern matching the parts to convert, or null to convert the whole string
+     */
+    public function upper(/* ?string $regexp = null */): static
+    {
+        return parent::upper(...\func_get_args())->renormalize();
+    }
+
+    public function wordwrap(int $width = 75, string $break = "\n", bool $cut = false): static
+    {
+        return parent::wordwrap($width, $break, $cut)->renormalize();
     }
 
     public function __unserialize(array $data): void
@@ -772,5 +854,15 @@ class UnicodeString extends AbstractUnicodeString
         }
 
         return [$rx, $graphemes, $ranges];
+    }
+
+    private function renormalize(): static
+    {
+        // Without chars from U+0300 (combining accents, Hangul jamo...), a string is always in NFC
+        if (preg_match('/[\xCC-\xFF]/', $this->string) && !normalizer_is_normalized($this->string)) {
+            $this->string = normalizer_normalize($this->string);
+        }
+
+        return $this;
     }
 }

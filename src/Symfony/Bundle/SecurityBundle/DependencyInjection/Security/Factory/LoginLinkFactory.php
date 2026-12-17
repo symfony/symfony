@@ -130,6 +130,10 @@ class LoginLinkFactory extends AbstractFactory
             ->replaceArgument(4, $config['max_uses'] ?? null)
         ;
 
+        if ($container->hasDefinition('security.user_providers')) {
+            $container->getDefinition($signatureHasherId)->setArgument('$purpose', 'login_link:'.$userProviderId);
+        }
+
         $linkerId = 'security.authenticator.login_link_handler.'.$firewallName;
         $linkerOptions = [
             'route_name' => $config['check_route'],

@@ -31,9 +31,8 @@ class RouterTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->cacheDir = tempnam(sys_get_temp_dir(), 'sf_router_');
-        unlink($this->cacheDir);
-        mkdir($this->cacheDir);
+        $this->cacheDir = sys_get_temp_dir().'/sf_routing_'.hash('xxh32', __FILE__);
+        array_map('unlink', glob($this->cacheDir.\DIRECTORY_SEPARATOR.'*'));
     }
 
     protected function tearDown(): void

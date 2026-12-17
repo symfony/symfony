@@ -23,6 +23,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\ErrorHandler\ErrorRenderer\ErrorRendererInterface;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\DependencyInjection\ServicesResetterInterface;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\WebpackEncoreBundle\Asset\EntrypointLookupInterface;
 
@@ -41,6 +42,7 @@ final class ErrorDumpCommand extends Command
         private readonly Filesystem $filesystem,
         private readonly ErrorRendererInterface $errorRenderer,
         private readonly ?EntrypointLookupInterface $entrypointLookup = null,
+        private readonly ?ServicesResetterInterface $servicesResetter = null,
     ) {
         parent::__construct();
     }
@@ -87,6 +89,7 @@ final class ErrorDumpCommand extends Command
         foreach ($statusCodes as $statusCode) {
             // Avoid assets to be included only on the first dumped page
             $this->entrypointLookup?->reset();
+            $this->servicesResetter?->reset();
 
             $this->filesystem->dumpFile($path.\DIRECTORY_SEPARATOR.$statusCode.'.html', $this->errorRenderer->render(new HttpException((int) $statusCode))->getAsString());
         }

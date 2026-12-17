@@ -23,6 +23,14 @@ use Symfony\Component\Security\Http\Event\LogoutEvent;
  */
 class SessionLogoutListener implements EventSubscriberInterface
 {
+    /**
+     * @param bool $invalidate Set to false to keep the attributes of the session and only change its id
+     */
+    public function __construct(
+        private bool $invalidate = true,
+    ) {
+    }
+
     public function onLogout(LogoutEvent $event): void
     {
         $request = $event->getRequest();
@@ -38,7 +46,11 @@ class SessionLogoutListener implements EventSubscriberInterface
             $session->start();
         }
 
-        $session->invalidate();
+        if ($this->invalidate) {
+            $session->invalidate();
+        } else {
+            $session->migrate(true);
+        }
     }
 
     public static function getSubscribedEvents(): array

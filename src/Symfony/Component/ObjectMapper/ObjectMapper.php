@@ -173,13 +173,13 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         $this->initializeLazyObject($source);
         $sourceVars = null;
         $ctorArguments = [];
-        $promotedNames = [];
+        $propertyParameters = [];
         $sourceArguments = [];
         $mergedIntoTarget = false;
         if (!$mappingToObject || $constructTarget) {
             foreach ($classMetadata['constructorParameters'] as $parameterName => $parameter) {
-                if ($map?->transform && ($parameter['promoted'] ?? false)) {
-                    $promotedNames[] = $parameterName;
+                if ($map?->transform && (($parameter['promoted'] ?? false) || ($parameter['propertyOfTheSameType'] ?? false))) {
+                    $propertyParameters[] = $parameterName;
 
                     continue;
                 }
@@ -191,7 +191,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 $propertyMetadata = $pairMetadata[$parameterName] ??= $this->propertyMetadataFactory->create($source, $declaredTarget, $parameterName);
                 if ($this->isReadable($source, $parameterName, $propertyMetadata['readability'], $sourceVars)) {
                     $ctorArguments[$parameterName] = $this->getRawValue($source, $parameterName, $propertyMetadata['sourceDeclared'], $propertyMetadata['readability']);
-                    $sourceArguments[$parameterName] = true;
+                    $sourceArguments[$parameterName] = $parameter;
                 } elseif ($parameter['hasDefault']) {
                     $ctorArguments[$parameterName] = $parameter['default'];
                 } else {
@@ -321,13 +321,27 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             }
         }
 
-        foreach ($promotedNames as $propertyName) {
+        foreach ($sourceArguments as $propertyName => $parameter) {
+            $propertyMetadata = $pairMetadata[$propertyName];
+            if (!$map?->transform && \array_key_exists($propertyName, $ctorArguments) && !isset($explicitTargets[$propertyName]) && !isset($mappedProperties[$propertyName]) && !\array_key_exists($propertyName, $implicitValues)
+                && (($parameter['promoted'] ?? false) || ($parameter['propertyOfTheSameType'] ?? false))
+                && (\is_object($ctorArguments[$propertyName]) || $propertyMetadata['sameNameMapping']?->transform)
+            ) {
+                $ctorArguments[$propertyName] = $this->getSourceValue($source, $mappedTarget, $ctorArguments[$propertyName], $objectMap, $propertyMetadata['sameNameMapping'], $propertyMetadata['targetPropertyClass'], $declaredTarget, $propertyName, $ctorArguments, $writeDirectly && $propertyMetadata['targetWritable']);
+            }
+        }
+
+        foreach ($propertyParameters as $propertyName) {
             $propertyMetadata = $pairMetadata[$propertyName] ??= $this->propertyMetadataFactory->create($source, $declaredTarget, $propertyName);
             if (!isset($explicitTargets[$propertyName]) && !isset($rejectedTargets[$propertyName]) && !isset($mappedProperties[$propertyName]) && !\array_key_exists($propertyName, $implicitValues)
                 && ($this->propertyAccessor ? $this->propertyAccessor->isWritable($mappedTarget, $propertyName) : $propertyMetadata['targetWritable'])
                 && $this->isReadable($source, $propertyName, $propertyMetadata['readability'], $sourceVars)
             ) {
-                $this->storeValue($propertyName, $mapToProperties, $ctorArguments, $this->getRawValue($source, $propertyName, $propertyMetadata['sourceDeclared'], $propertyMetadata['readability']), $writeDirectly && $propertyMetadata['targetWritable'], $propertyMetadata['targetSetter'], $targetName);
+                $value = $this->getRawValue($source, $propertyName, $propertyMetadata['sourceDeclared'], $propertyMetadata['readability']);
+                if (\is_object($value) || $propertyMetadata['sameNameMapping']?->transform) {
+                    $value = $this->getSourceValue($source, $mappedTarget, $value, $objectMap, $propertyMetadata['sameNameMapping'], $propertyMetadata['targetPropertyClass'], $declaredTarget, $propertyName, $ctorArguments, $writeDirectly && $propertyMetadata['targetWritable']);
+                }
+                $this->storeValue($propertyName, $mapToProperties, $ctorArguments, $value, $writeDirectly && $propertyMetadata['targetWritable'], $propertyMetadata['targetSetter'], $targetName);
             }
         }
 

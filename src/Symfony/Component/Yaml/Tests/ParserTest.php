@@ -2005,6 +2005,40 @@ class ParserTest extends TestCase
         $this->assertSame(['foo' => 'bar baz foobar foo', 'bar' => 'baz'], $this->parser->parse($yaml));
     }
 
+    #[DataProvider('quotedScalarsFollowedByUnexpectedCharactersProvider')]
+    public function testQuotedScalarFollowedByUnexpectedCharacters(string $yaml, string $expectedMessage)
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $this->parser->parse($yaml);
+    }
+
+    public static function quotedScalarsFollowedByUnexpectedCharactersProvider(): iterable
+    {
+        yield 'same line' => ['"foo" bar', 'Unexpected characters near " bar" at line 1 (near ""foo" bar").'];
+        yield 'single quoted' => ["'foo' bar", 'Unexpected characters near " bar" at line 1 (near "\'foo\' bar").'];
+        yield 'next line' => ["\"foo\"\nbar: baz", 'Unexpected characters near "bar: baz" at line 2 (near "bar: baz").'];
+        yield 'nested block' => ["key:\n  'foo'\n  bar: baz", 'Unexpected characters near "bar: baz" at line 3 (near "bar: baz").'];
+        yield 'multi-line quoted scalar' => ["key:\n  \"foo\n  bar\" baz", 'Unexpected characters near " baz" at line 3 (near "bar" baz").'];
+        yield 'zero' => ['"foo"0', 'Unexpected characters near "0" at line 1 (near ""foo"0").'];
+        yield 'zero in a mapping' => ['key: "foo"0', 'Unexpected characters near "0" at line 1 (near "key: "foo"0").'];
+    }
+
+    #[DataProvider('quotedScalarsFollowedByCommentsProvider')]
+    public function testQuotedScalarFollowedByComments(string $yaml, string|array $expected)
+    {
+        $this->assertSame($expected, $this->parser->parse($yaml));
+    }
+
+    public static function quotedScalarsFollowedByCommentsProvider(): iterable
+    {
+        yield 'comments' => ["\"foo\" # bar\n# baz\n", 'foo'];
+        yield 'nested block' => ["key:\n  'foo' # bar\n\n  # baz\nqux: quux", ['key' => 'foo', 'qux' => 'quux']];
+        yield 'multi-line quoted scalar' => ["key:\n  \"foo\n  bar\" # baz\nqux: quux", ['key' => 'foo bar', 'qux' => 'quux']];
+        yield 'blank line with a tab' => ["key:\n  \"foo\"\n  \t\nqux: quux", ['key' => 'foo', 'qux' => 'quux']];
+    }
+
     public function testMultiLineQuotedStringWithTrailingBackslash()
     {
         $yaml = <<<YAML
@@ -2164,6 +2198,94 @@ class ParserTest extends TestCase
                 "key: 'foo   bar'",
                 ['key' => 'foo   bar'],
             ],
+        ];
+    }
+
+    #[DataProvider('taggedMultiLineQuotedStringsProvider')]
+    public function testParseTaggedMultiLineQuotedString(string $yaml, array $expected)
+    {
+        $this->assertSameData($expected, $this->parser->parse($yaml, Yaml::PARSE_CUSTOM_TAGS));
+    }
+
+    public static function taggedMultiLineQuotedStringsProvider(): iterable
+    {
+        yield 'escaped line break' => [
+            "key: !!str \"foo\\\n  bar\"",
+            ['key' => 'foobar'],
+        ];
+        yield 'escaped line break in binary data' => [
+            "key: !!binary \"SGVsbG8g\\\n  d29ybGQ=\"",
+            ['key' => 'Hello world'],
+        ];
+        yield 'colon' => [
+            "key: !foo \"foo\n  bar: baz\"",
+            ['key' => new TaggedValue('foo', 'foo bar: baz')],
+        ];
+        yield 'comment character' => [
+            "key: !foo 'foo\n  # bar'\nbar: baz",
+            ['key' => new TaggedValue('foo', 'foo # bar'), 'bar' => 'baz'],
+        ];
+        yield 'anchored' => [
+            "key: &a !!str \"foo\\\n  bar\"\nbar: *a",
+            ['key' => 'foobar', 'bar' => 'foobar'],
+        ];
+        yield 'colon in a sequence item' => [
+            "- !foo \"foo\n  bar: baz\"",
+            [new TaggedValue('foo', 'foo bar: baz')],
+        ];
+        yield 'comment character in a sequence item' => [
+            "- !!str 'foo\n  # bar'\n- baz",
+            ['foo # bar', 'baz'],
+        ];
+        yield 'escaped line break in a flow sequence' => [
+            "key: [!!str \"foo\\\n  bar\", !foo 'baz\n  # qux']",
+            ['key' => ['foobar', new TaggedValue('foo', 'baz # qux')]],
+        ];
+    }
+
+    #[DataProvider('taggedQuotedStringsProvider')]
+    public function testParseTaggedQuotedString(string $yaml, array $expected)
+    {
+        $this->assertSameData($expected, $this->parser->parse($yaml, Yaml::PARSE_CUSTOM_TAGS));
+    }
+
+    public static function taggedQuotedStringsProvider(): iterable
+    {
+        yield 'comment character' => [
+            "key: !!str 'foo #bar'",
+            ['key' => 'foo #bar'],
+        ];
+        yield 'comment character in a sequence item' => [
+            '- !!str "foo #bar" # comment',
+            ['foo #bar'],
+        ];
+        yield 'comment character in a flow sequence' => [
+            "key: [!!str 'foo #bar', !foo \"foo #bar\"]",
+            ['key' => ['foo #bar', new TaggedValue('foo', 'foo #bar')]],
+        ];
+        yield 'comma in a flow sequence' => [
+            "key: [!!str 'foo, bar', !!str 'foo] bar']",
+            ['key' => ['foo, bar', 'foo] bar']],
+        ];
+        yield 'comma in a flow mapping' => [
+            "key: {foo: !!str 'foo, bar', bar: !!str 'foo} bar'}",
+            ['key' => ['foo' => 'foo, bar', 'bar' => 'foo} bar']],
+        ];
+        yield 'several spaces after the tag' => [
+            "key: !!str  \"foo\"\nbar: !foo  'bar'",
+            ['key' => 'foo', 'bar' => new TaggedValue('foo', 'bar')],
+        ];
+        yield 'tab after the tag' => [
+            "key: !!str\t\"foo\"\nbar: !foo\t'bar'",
+            ['key' => 'foo', 'bar' => new TaggedValue('foo', 'bar')],
+        ];
+        yield 'tab after the tag in a sequence item' => [
+            "- !!str\t\"foo\"\n- !foo\t'bar'",
+            ['foo', new TaggedValue('foo', 'bar')],
+        ];
+        yield 'tab after the tag in a flow sequence' => [
+            "key: [!!str\t\"foo\", !foo\t'bar']",
+            ['key' => ['foo', new TaggedValue('foo', 'bar')]],
         ];
     }
 
@@ -2547,6 +2669,20 @@ class ParserTest extends TestCase
     public function testParseMultiLineString()
     {
         $this->assertSame("foo bar\nbaz", $this->parser->parse("foo\nbar\n\nbaz"));
+    }
+
+    #[DataProvider('multiLineStringWithIndentedLinesProvider')]
+    public function testParseMultiLineStringWithIndentedLines(mixed $expected, string $yaml)
+    {
+        $this->assertSameData($expected, $this->parser->parse($yaml, Yaml::PARSE_CUSTOM_TAGS));
+    }
+
+    public static function multiLineStringWithIndentedLinesProvider(): iterable
+    {
+        yield 'indented line' => ['foo bar baz', "foo\n  bar\nbaz"];
+        yield 'empty line' => ["foo\nbar baz", "foo\n\n bar \n  baz"];
+        yield 'dash' => ['foo - bar', "foo\n  - bar"];
+        yield 'tagged' => [new TaggedValue('foo', 'bar baz'), "!foo bar\n  baz"];
     }
 
     #[DataProvider('multiLineStringWithFlagsProvider')]
@@ -4255,8 +4391,8 @@ class ParserTest extends TestCase
         yield 'mapping key followed by a tab' => [['a' => 'c'], 'a'.$spaces."\t: c"];
         yield 'mapping key in a sequence' => [[['a'.$spaces.'b' => 'c']], '- a'.$spaces.'b: c'];
         yield 'mapping value in a sequence' => [[['a' => 'b'.$spaces.'c']], '- a: b'.$spaces.'c'];
-        yield 'tagged scalar' => [substr($spaces, 1).'x', '!!str'.$spaces.'x'];
-        yield 'tagged mapping value' => [['a' => substr($spaces, 1).'x'], 'a: !!str'.$spaces.'x'];
+        yield 'tagged scalar' => ['x', '!!str'.$spaces.'x'];
+        yield 'tagged mapping value' => [['a' => 'x'], 'a: !!str'.$spaces.'x'];
     }
 
     public function testParseAnchorsNamedZero()

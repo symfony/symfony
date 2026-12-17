@@ -254,7 +254,8 @@ class Parser
                     if (
                         isset($values['leadspaces'])
                         && (
-                            '!' === $values['value'][0]
+                            // a tagged quoted string that is not a mapping key can span several lines, like an untagged one
+                            ('!' === $values['value'][0] && !self::preg_match('/^![^ \t]*+[ \t]++(?=["\'])(?!'.Inline::REGEX_QUOTED_STRING.' *+:(?:[ \t]|$))/', $values['value']))
                             || self::preg_match('#^(?P<key>'.Inline::REGEX_QUOTED_STRING.'|[^ \'"\{\[](?:[^ :]++| ++(?!:(?:\s|$))|:(?!\s|$))*+) *+\:(\s++(?P<value>(?:\s*+\S)++))?\s*+$#', $this->trimTag($values['value']), $matches)
                         )
                     ) {
@@ -485,7 +486,16 @@ class Parser
                 }
 
                 try {
-                    $value = Inline::parse($this->lexInlineQuotedString(), $flags, $this->refs, $this->state);
+                    $cursor = 0;
+                    $value = Inline::parse($this->lexInlineQuotedString($cursor), $flags, $this->refs, $this->state);
+
+                    do {
+                        if ('' !== preg_replace('/\s*(#.*)?$/A', '', $rest = substr($this->currentLine, $cursor))) {
+                            throw new ParseException(\sprintf('Unexpected characters near "%s".', $rest));
+                        }
+
+                        $cursor = 0;
+                    } while ($this->moveToNextLine());
 
                     return null !== $tag ? new TaggedValue($tag, $value) : $value;
                 } catch (ParseException $e) {
@@ -570,8 +580,8 @@ class Parser
                         if ('#' === ($trimmedLine[0] ?? '')) {
                             continue;
                         }
-                        // If the indentation is not consistent at offset 0, it is to be considered as a ParseError
-                        if (0 === $this->offset && isset($line[0]) && ' ' === $line[0]) {
+                        // at offset 0, an indented line can continue the string, but neither start it nor be a mapping key
+                        if (0 === $this->offset && isset($line[0]) && ' ' === $line[0] && ('' === $value || str_ends_with($trimmedLine, ':'))) {
                             throw new ParseException('Unable to parse.', $this->getRealCurrentLineNb() + 1, $this->currentLine, $this->filename);
                         }
 
@@ -1132,13 +1142,24 @@ class Parser
                 return Inline::parse($this->lexInlineSequence($cursor), $flags, $this->refs, $this->state);
             }
 
-            switch ($value[0] ?? '') {
+            // a tagged quoted string can span several lines, like an untagged one
+            $tag = '';
+            if ('!' === ($value[0] ?? '')) {
+                $tagLength = strcspn($value, " \t");
+                $tagLength += strspn($value, " \t", $tagLength);
+
+                if (\in_array($value[$tagLength] ?? '', ['"', "'"], true)) {
+                    $tag = substr($value, 0, $tagLength);
+                }
+            }
+
+            switch ($value[\strlen($tag)] ?? '') {
                 case '"':
                 case "'":
-                    $cursor = \strlen(rtrim($this->currentLine)) - \strlen(rtrim($value));
-                    $parsedValue = Inline::parse($this->lexInlineQuotedString($cursor), $flags, $this->refs, $this->state);
+                    $cursor = \strlen(rtrim($this->currentLine)) - \strlen(rtrim($value)) + \strlen($tag);
+                    $parsedValue = Inline::parse($tag.$this->lexInlineQuotedString($cursor), $flags, $this->refs, $this->state);
 
-                    if (isset($this->currentLine[$cursor]) && preg_replace('/\s*(#.*)?$/A', '', substr($this->currentLine, $cursor))) {
+                    if (isset($this->currentLine[$cursor]) && '' !== preg_replace('/\s*(#.*)?$/A', '', substr($this->currentLine, $cursor))) {
                         throw new ParseException(\sprintf('Unexpected characters near "%s".', substr($this->currentLine, $cursor)));
                     }
 
@@ -1625,7 +1646,9 @@ class Parser
 
                         return $value.$line.$quotation;
                     default:
-                        $line .= $this->currentLine[$cursor];
+                        $length = strcspn($this->currentLine, '\\'.$quotation, $cursor);
+                        $line .= substr($this->currentLine, $cursor, $length);
+                        $cursor += $length - 1;
                 }
             }
 
@@ -1737,6 +1760,7 @@ class Parser
                         break;
                     case '&':
                     case '*':
+                    case '!':
                         $value .= $this->lexInlineAnchorOrAlias($cursor);
                         break;
                     case $closingTag:

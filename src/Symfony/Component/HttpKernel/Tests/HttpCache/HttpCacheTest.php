@@ -2490,6 +2490,35 @@ class HttpCacheTest extends HttpCacheTestCase
         $this->assertSame('main version 2', $this->response->getContent());
     }
 
+    #[DataProvider('provideConditionalHeaders')]
+    public function testEsiFragmentsAreNotCheckedAgainstTheConditionalHeadersOfTheClient(array $server)
+    {
+        $this->setNextResponse(200, [], '', function (Request $request, Response $response) {
+            if ('/' === $request->getPathInfo()) {
+                $response->headers->set('Surrogate-Control', 'content="ESI/1.0"');
+                $response->setContent('main <esi:include src="/foo" />');
+
+                return;
+            }
+
+            $response->setContent('fragment');
+            $response->setEtag('v1');
+            $response->setLastModified(new \DateTime('2024-08-12 10:00:00'));
+        });
+
+        $this->request('GET', '/', $server, [], true);
+
+        $this->assertSame(200, $this->response->getStatusCode());
+        $this->assertSame('main fragment', $this->response->getContent());
+    }
+
+    public static function provideConditionalHeaders(): iterable
+    {
+        yield 'If-None-Match: *' => [['HTTP_IF_NONE_MATCH' => '*']];
+        yield 'If-None-Match with the ETag of the fragment' => [['HTTP_IF_NONE_MATCH' => 'W/"v1"']];
+        yield 'If-Modified-Since in the future' => [['HTTP_IF_MODIFIED_SINCE' => 'Mon, 01 Jan 2124 00:00:00 GMT']];
+    }
+
     public function testEsiCacheRemoveValidationHeadersIfEmbeddedResponses()
     {
         $time = \DateTimeImmutable::createFromTimestamp(time());

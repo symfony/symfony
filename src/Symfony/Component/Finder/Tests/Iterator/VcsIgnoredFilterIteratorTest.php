@@ -12,6 +12,7 @@
 namespace Symfony\Component\Finder\Tests\Iterator;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\Finder\Iterator\VcsIgnoredFilterIterator;
 
@@ -776,6 +777,36 @@ class VcsIgnoredFilterIteratorTest extends IteratorTestCase
         } finally {
             unlink($this->tmpDir.'/link.txt');
             $this->removeDirectory($outsideDir);
+        }
+    }
+
+    #[RequiresPhpExtension('phar')]
+    public function testStreamWrapper()
+    {
+        $archive = new \PharData($this->tmpDir.'/archive.tar');
+        $archive['.gitignore'] = "a.txt\n";
+        $archive['a.txt'] = 'a';
+        $archive['b.txt'] = 'b';
+        $archive['nested/.gitignore'] = "b.txt\n";
+        $archive['nested/a.txt'] = 'a';
+        $archive['nested/b.txt'] = 'b';
+        $archive['nested/c.txt'] = 'c';
+        unset($archive);
+
+        mkdir($this->tmpDir.'/repository/.git', 0o777, true);
+        $workingDir = getcwd();
+        chdir($this->tmpDir.'/repository');
+
+        try {
+            $finder = Finder::create()
+                ->files()
+                ->in('phar://'.$this->tmpDir.'/archive.tar')
+                ->ignoreVCSIgnored(true)
+                ->sortByName();
+
+            $this->assertSame(['b.txt', 'nested'.\DIRECTORY_SEPARATOR.'c.txt'], array_map(static fn ($file) => $file->getRelativePathname(), iterator_to_array($finder, false)));
+        } finally {
+            chdir($workingDir);
         }
     }
 

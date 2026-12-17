@@ -25,7 +25,7 @@ final class InMemoryUser implements UserInterface, PasswordAuthenticatedUserInte
 
     public function __construct(
         ?string $username,
-        private readonly ?string $password,
+        private ?string $password,
         private readonly array $roles = [],
         private bool $enabled = true,
     ) {

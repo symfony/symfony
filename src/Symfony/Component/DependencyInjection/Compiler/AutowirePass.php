@@ -46,7 +46,7 @@ class AutowirePass extends AbstractRecursivePass
     private ?string $lastFailure = null;
     private ?string $decoratedClass = null;
     private ?string $decoratedId = null;
-    private readonly object $defaultArgument;
+    private object $defaultArgument;
     private ?\Closure $restorePreviousValue = null;
     private ?self $typesClone = null;
 

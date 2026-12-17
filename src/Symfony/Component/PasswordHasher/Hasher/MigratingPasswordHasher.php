@@ -24,7 +24,7 @@ use Symfony\Component\PasswordHasher\PasswordHasherInterface;
  */
 final class MigratingPasswordHasher implements PasswordHasherInterface
 {
-    private readonly array $extraHashers;
+    private array $extraHashers;
 
     public function __construct(
         private readonly PasswordHasherInterface $bestHasher,

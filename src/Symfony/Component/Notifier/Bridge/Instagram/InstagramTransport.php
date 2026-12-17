@@ -200,13 +200,13 @@ final class InstagramTransport extends AbstractTransport
         }
 
         if ($statusCode < 200 || $statusCode >= 300) {
-            throw new TransportException(\sprintf('%s: %s', $failurePrefix, $this->formatGraphError($response, $statusCode)), $response);
+            throw new TransportException(\sprintf('"%s": "%s"', $failurePrefix, $this->formatGraphError($response, $statusCode)), $response);
         }
 
         try {
             $content = $response->toArray(false);
         } catch (DecodingExceptionInterface $e) {
-            throw new TransportException(\sprintf('%s: malformed response from the Instagram Graph API.', $failurePrefix), $response, 0, $e);
+            throw new TransportException(\sprintf('"%s": malformed response from the Instagram Graph API.', $failurePrefix), $response, 0, $e);
         }
 
         return $content;

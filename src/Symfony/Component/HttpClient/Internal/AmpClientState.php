@@ -177,7 +177,7 @@ final class AmpClientState extends ClientState
                     try {
                         $records = $this->resolver->resolve($url['host'], $context->getDnsTypeRestriction(), $cancellation);
                     } catch (DnsException $e) {
-                        throw new ConnectException(\sprintf('DNS resolution for %s failed: %s', $url['host'], $e->getMessage()), 0, $e);
+                        throw new ConnectException(\sprintf('DNS resolution for "%s" failed: "%s"', $url['host'], $e->getMessage()), 0, $e);
                     }
 
                     usort($records, static fn (DnsRecord $a, DnsRecord $b) => $a->getType() - $b->getType());

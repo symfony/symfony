@@ -85,7 +85,7 @@ final class TwilioTransport extends AbstractTransport
         if (201 !== $statusCode) {
             $error = $response->toArray(false);
 
-            throw new TransportException('Unable to send the SMS: '.$error['message'].\sprintf(' (see %s).', $error['more_info']), $response);
+            throw new TransportException('Unable to send the SMS: '.$error['message'].\sprintf(' (see "%s").', $error['more_info']), $response);
         }
 
         $success = $response->toArray(false);

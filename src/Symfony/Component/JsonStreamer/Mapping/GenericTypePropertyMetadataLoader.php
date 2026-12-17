@@ -56,7 +56,7 @@ final class GenericTypePropertyMetadataLoader implements PropertyMetadataLoaderI
                 $metadata = $metadata->withType($this->replaceVariableTypes($type, $variableTypes));
             }
         } catch (ExceptionInterface $e) {
-            throw new UnsupportedException(\sprintf('Cannot resolve the generic types of "%s": %s', $className, $e->getMessage()), 0, $e);
+            throw new UnsupportedException(\sprintf('Cannot resolve the generic types of "%s": "%s"', $className, $e->getMessage()), 0, $e);
         }
 
         return $result;

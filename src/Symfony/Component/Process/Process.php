@@ -388,7 +388,7 @@ class Process implements \IteratorAggregate
         }
 
         $lastError = null;
-        set_error_handler(static function ($type, $msg) use (&$lastError): bool {
+        set_error_handler(static function ($type, $msg) use (&$lastError) {
             $lastError = $msg;
 
             return true;
@@ -1820,7 +1820,7 @@ class Process implements \IteratorAggregate
      */
     private function replacePlaceholders(string $commandline, array $env): string
     {
-        return preg_replace_callback('/"\$\{:([_a-zA-Z]++[_a-zA-Z0-9]*+)\}"/', function ($matches) use ($commandline, $env): string {
+        return preg_replace_callback('/"\$\{:([_a-zA-Z]++[_a-zA-Z0-9]*+)\}"/', function ($matches) use ($commandline, $env) {
             if (!isset($env[$matches[1]]) || false === $env[$matches[1]]) {
                 throw new InvalidArgumentException(\sprintf('Command line is missing a value for parameter "%s": ', $matches[1]).$commandline);
             }

@@ -54,9 +54,7 @@ class AbstractApiTransportTest extends TestCase
             ->cc('carol@example.com')
             ->bcc('dave@example.com', 'bob@example.com');
 
-        $envelope = null === $envelopeRecipients ? Envelope::create($email) : new Envelope(new Address('bounces@example.com'), array_map(static function (string $address): Address {
-            return new Address($address);
-        }, $envelopeRecipients));
+        $envelope = null === $envelopeRecipients ? Envelope::create($email) : new Envelope(new Address('bounces@example.com'), array_map(static fn (string $address): Address => new Address($address), $envelopeRecipients));
 
         $transport = new class(new MockHttpClient()) extends AbstractApiTransport {
             public function getRecipients(Email $email, Envelope $envelope): array
@@ -75,9 +73,7 @@ class AbstractApiTransportTest extends TestCase
             }
         };
 
-        $this->assertSame($expected, array_map(static function (Address $address): string {
-            return $address->toString();
-        }, $transport->getRecipients($email, $envelope)));
+        $this->assertSame($expected, array_map(static fn (Address $address): string => $address->toString(), $transport->getRecipients($email, $envelope)));
     }
 
     public static function provideGetRecipients(): iterable

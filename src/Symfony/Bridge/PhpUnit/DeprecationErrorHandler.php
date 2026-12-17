@@ -364,7 +364,7 @@ class DeprecationErrorHandler
             } else {
                 // PHPUnit is not loadable in this process, so there is no handler to
                 // delegate to; leave the error to PHP
-                return static function (): bool { return false; };
+                return static fn (): bool => false;
             }
         }
 

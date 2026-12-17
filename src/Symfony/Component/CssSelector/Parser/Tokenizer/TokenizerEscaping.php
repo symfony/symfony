@@ -48,7 +48,7 @@ class TokenizerEscaping
 
     private function replaceEscapeSequences(string $pattern, string $value): string
     {
-        return preg_replace_callback($pattern, static function ($match): string {
+        return preg_replace_callback($pattern, static function ($match) {
             if ('' === ($match[1] ?? '')) {
                 return $match[2] ?? '';
             }

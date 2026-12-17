@@ -58,7 +58,7 @@ abstract class DataCollector implements DataCollectorInterface
     protected function getCasters(): array
     {
         return [
-            '*' => static function ($v, array $a, Stub $s, $isNested): array {
+            '*' => static function ($v, array $a, Stub $s, $isNested) {
                 if (!$v instanceof Stub) {
                     $b = $a;
                     foreach ($a as $k => $v) {

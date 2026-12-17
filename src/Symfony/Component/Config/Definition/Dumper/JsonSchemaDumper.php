@@ -311,7 +311,7 @@ final class JsonSchemaDumper
             'type' => array_values(
                 array_unique(
                     array_merge(
-                        ...array_map(static fn ($type): array => match ($type) {
+                        ...array_map(static fn ($type) => match ($type) {
                             ExprBuilder::TYPE_INT => ['integer'],
                             ExprBuilder::TYPE_STRING => ['string'],
                             ExprBuilder::TYPE_BOOL => ['boolean'],

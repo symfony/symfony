@@ -938,7 +938,7 @@ class Connection
             $total += \count($range);
 
             if ($useExclusiveRangeInterval) {
-                $lastDeliveredId = preg_replace_callback('#\d+$#', static fn (array $matches): int => (int) $matches[0] + 1, array_key_last($range));
+                $lastDeliveredId = preg_replace_callback('#\d+$#', static fn (array $matches) => (int) $matches[0] + 1, array_key_last($range));
             } else {
                 $lastDeliveredId = '('.array_key_last($range);
             }

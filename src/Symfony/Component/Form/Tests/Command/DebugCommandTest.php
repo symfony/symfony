@@ -368,7 +368,7 @@ class FooType extends AbstractType
         });
         $resolver->setAllowedTypes('foo', 'string');
         $resolver->setAllowedValues('foo', ['bar', 'baz']);
-        $resolver->setNormalizer('foo', static fn (Options $options, $value): string => (string) $value);
+        $resolver->setNormalizer('foo', static fn (Options $options, $value) => (string) $value);
         $resolver->setInfo('foo', 'Info');
     }
 }

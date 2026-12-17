@@ -610,7 +610,7 @@ class AutowirePass extends AbstractRecursivePass
     {
         $currentId = $this->currentId;
 
-        return (fn (): string => $this->createTypeNotFoundMessage($reference, $label, $currentId))->bindTo($this->getTypesClone());
+        return (fn () => $this->createTypeNotFoundMessage($reference, $label, $currentId))->bindTo($this->getTypesClone());
     }
 
     private function createTypeNotFoundMessage(TypedReference $reference, string $label, string $currentId): string

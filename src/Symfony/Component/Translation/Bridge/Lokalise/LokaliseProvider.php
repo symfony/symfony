@@ -163,7 +163,7 @@ final class LokaliseProvider implements ProviderInterface
         $files = $response->toArray(false)['files'];
 
         // Lokalise returns languages with "-" separator, we need to reformat them to "_" separator.
-        $reformattedLanguages = array_map(static fn ($language): array|string => str_replace('-', '_', $language), array_keys($files));
+        $reformattedLanguages = array_map(static fn ($language): string => str_replace('-', '_', $language), array_keys($files));
 
         return array_combine($reformattedLanguages, $files);
     }

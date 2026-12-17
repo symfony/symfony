@@ -69,7 +69,7 @@ class SerializerBundle extends AbstractBundle
 
     public function configure(DefinitionConfigurator $definition): void
     {
-        $defaultContextNode = static fn (): ?NodeParentInterface => (new NodeBuilder())
+        $defaultContextNode = static fn (): NodeParentInterface => (new NodeBuilder())
             ->arrayNode('default_context')
                 ->useAttributeAsKey('key')
                 ->normalizeKeys(false)

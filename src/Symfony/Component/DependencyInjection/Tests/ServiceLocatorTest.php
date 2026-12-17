@@ -90,7 +90,7 @@ class ServiceLocatorTest extends ServiceLocatorTestCase
     public function testProvidesServicesInformation()
     {
         $locator = new ServiceLocator([
-            'foo' => static fn (): string => 'bar',
+            'foo' => static fn () => 'bar',
             'bar' => static fn (): string => 'baz',
             'baz' => static fn (): ?string => 'zaz',
         ]);

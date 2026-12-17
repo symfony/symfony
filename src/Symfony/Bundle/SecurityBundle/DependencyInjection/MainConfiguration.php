@@ -164,6 +164,14 @@ class MainConfiguration implements ConfigurationInterface
                                 ->defaultNull()
                                 ->info('Use the urldecoded format.')
                                 ->example('^/path to resource/')
+                                ->validate()
+                                    ->ifTrue(static fn ($v) => null !== self::findRoutePlaceholder($v))
+                                    ->then(static function (string $v) {
+                                        trigger_deprecation('symfony/security-bundle', '8.3', 'Using a route placeholder like "%1$s" in the "path" of an access control rule is deprecated: it is a regular expression in which placeholders are not replaced, so the rule only matches URLs containing "%1$s" verbatim. Use a regular expression instead, like "[^/]+" for a whole path segment.', self::findRoutePlaceholder($v));
+
+                                        return $v;
+                                    })
+                                ->end()
                             ->end()
                             ->scalarNode('host')->defaultNull()->end()
                             ->integerNode('port')->resolvesAtCompileTime()->defaultNull()->end()
@@ -228,6 +236,14 @@ class MainConfiguration implements ConfigurationInterface
                 ->beforeNormalization()
                     ->ifArray()
                     ->then(static fn ($v) => \sprintf('(?:%s)', implode('|', $v)))
+                ->end()
+                ->validate()
+                    ->ifTrue(static fn ($v) => null !== self::findRoutePlaceholder($v))
+                    ->then(static function (string $v) {
+                        trigger_deprecation('symfony/security-bundle', '8.3', 'Using a route placeholder like "%1$s" in the "pattern" of a firewall is deprecated: it is a regular expression in which placeholders are not replaced, so the firewall only matches URLs containing "%1$s" verbatim. Use a regular expression instead, like "[^/]+" for a whole path segment.', self::findRoutePlaceholder($v));
+
+                        return $v;
+                    })
                 ->end()
             ->end()
             ->scalarNode('host')->end()
@@ -531,5 +547,21 @@ class MainConfiguration implements ConfigurationInterface
             self::STRATEGY_UNANIMOUS,
             self::STRATEGY_PRIORITY,
         ];
+    }
+
+    /**
+     * Returns the first route placeholder (e.g. "{_locale}") found in a regular expression, if any.
+     *
+     * PCRE treats such braces as literal characters, so a rule using them only matches URLs that contain
+     * them verbatim. Quantifiers ("{2,3}"), escaped braces and escape sequences ("\p{L}", "\x{263A}") are ignored;
+     * so is a placeholder that follows an escaped backslash ("\\{_locale}"), which is too rare to justify parsing the expression.
+     */
+    private static function findRoutePlaceholder(mixed $regexp): ?string
+    {
+        if (!\is_string($regexp) || !preg_match('/(?<!\\\\)(?<!\\\\[pPxgkNo])\{[a-zA-Z_]\w*\}/', $regexp, $matches)) {
+            return null;
+        }
+
+        return $matches[0];
     }
 }

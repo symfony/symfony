@@ -431,4 +431,69 @@ class MainConfigurationTest extends TestCase
 
         $processor->processConfiguration($configuration, [$config]);
     }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testRoutePlaceholderInAccessControlPathIsDeprecated()
+    {
+        $config = array_merge(static::$minimalConfig, [
+            'access_control' => [['path' => '^/{_locale}/admin', 'roles' => 'ROLE_ADMIN']],
+        ]);
+
+        $this->expectUserDeprecationMessage('Since symfony/security-bundle 8.3: Using a route placeholder like "{_locale}" in the "path" of an access control rule is deprecated: it is a regular expression in which placeholders are not replaced, so the rule only matches URLs containing "{_locale}" verbatim. Use a regular expression instead, like "[^/]+" for a whole path segment.');
+
+        (new Processor())->processConfiguration(new MainConfiguration([], []), [$config]);
+    }
+
+    #[Group('legacy')]
+    #[IgnoreDeprecations]
+    public function testRoutePlaceholderInFirewallPatternIsDeprecated()
+    {
+        $config = [
+            'providers' => ['stub' => ['id' => 'foo']],
+            'firewalls' => ['main' => ['pattern' => '^/{_locale}/admin']],
+        ];
+
+        $this->expectUserDeprecationMessage('Since symfony/security-bundle 8.3: Using a route placeholder like "{_locale}" in the "pattern" of a firewall is deprecated: it is a regular expression in which placeholders are not replaced, so the firewall only matches URLs containing "{_locale}" verbatim. Use a regular expression instead, like "[^/]+" for a whole path segment.');
+
+        (new Processor())->processConfiguration(new MainConfiguration([], []), [$config]);
+    }
+
+    #[DataProvider('provideRegexpsWithoutRoutePlaceholder')]
+    public function testRegexpsWithoutRoutePlaceholderAreNotDeprecated(string $regexp)
+    {
+        $config = [
+            'providers' => ['stub' => ['id' => 'foo']],
+            'firewalls' => ['main' => ['pattern' => $regexp]],
+            'access_control' => [['path' => $regexp, 'roles' => 'ROLE_USER']],
+        ];
+
+        $deprecations = [];
+        set_error_handler(static function (int $type, string $message) use (&$deprecations) {
+            $deprecations[] = $message;
+
+            return true;
+        }, \E_USER_DEPRECATED);
+
+        try {
+            $processedConfig = (new Processor())->processConfiguration(new MainConfiguration([], []), [$config]);
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $deprecations);
+        $this->assertSame($regexp, $processedConfig['access_control'][0]['path']);
+        $this->assertSame($regexp, $processedConfig['firewalls']['main']['pattern']);
+    }
+
+    public static function provideRegexpsWithoutRoutePlaceholder(): iterable
+    {
+        yield 'quantifier' => ['^/[a-z]{2,3}/admin'];
+        yield 'exact quantifier' => ['^/[a-z]{2}/'];
+        yield 'escaped braces' => ['^/\{_locale\}/'];
+        yield 'unicode property' => ['^/\p{Lu}'];
+        yield 'negated unicode property' => ['^/\P{L}'];
+        yield 'hexadecimal code point' => ['^/\x{263A}'];
+        yield 'named back reference' => ['^/(?<a>x)\k{a}'];
+    }
 }

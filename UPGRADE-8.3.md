@@ -204,6 +204,20 @@ Process
    Commands that wait for data on their standard input with epoll can hang, for example Python scripts that use `loop.connect_read_pipe()` from `asyncio`.
    Call `setInput('')` to keep the pipe
 
+SecurityBundle
+--------------
+
+ * Deprecate route placeholders like `{_locale}` in the `path` of `access_control` rules and in the `pattern` of firewalls.
+   These options are regular expressions in which placeholders are not replaced, so such a rule or firewall only matches
+   URLs that contain the placeholder verbatim. Use a regular expression that covers every value of the placeholder instead:
+
+   ```diff
+    security:
+        access_control:
+   -        - { path: '^/{_locale}/admin', roles: ROLE_ADMIN }
+   +        - { path: '^/[^/]+/admin', roles: ROLE_ADMIN }
+   ```
+
 Validator
 ---------
 

@@ -940,6 +940,37 @@ class SecurityExtensionTest extends TestCase
     }
 
     /**
+     * @dataProvider provideLoginLinkPurposes
+     */
+    public function testLoginLinkSignaturesAreBoundToTheUserProviderWhenThereAreSeveral(array $providers, string $expectedPurpose)
+    {
+        $container = $this->getRawContainer();
+
+        $container->register('cache.app', \stdClass::class);
+        $container->loadFromExtension('security', [
+            'enable_authenticator_manager' => true,
+            'providers' => $providers,
+            'firewalls' => [
+                'main' => [
+                    'provider' => 'first',
+                    'login_link' => ['check_route' => 'login_check', 'signature_properties' => ['id']],
+                ],
+            ],
+        ]);
+
+        $container->compile();
+
+        $arguments = $container->getDefinition('security.authenticator.login_link_signature_hasher.main')->getArguments();
+        $this->assertSame($expectedPurpose, $arguments['$purpose'] ?? $arguments[5]);
+    }
+
+    public static function provideLoginLinkPurposes(): iterable
+    {
+        yield 'one provider' => [['first' => ['id' => 'foo']], 'login_link'];
+        yield 'several providers' => [['first' => ['id' => 'foo'], 'second' => ['id' => 'bar']], 'login_link:foo'];
+    }
+
+    /**
      * @dataProvider providePersistentRememberMeRealms
      */
     public function testPersistentRememberMeTokensAreBoundToTheUserProviderWhenThereAreSeveral(array $providers, ?string $expectedRealm)

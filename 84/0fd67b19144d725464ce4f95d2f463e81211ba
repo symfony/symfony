@@ -1,0 +1,7 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-17T20:48:47Z
+
+I prefer the Process fix. Apps that call `start()` then `waitUntil()` can hit the same race, not only our test server. On a CPU shared with a busy loop, `waitUntil()` missed the first line of `sh -c 'echo ready; sleep 0.3'` 12 times in 600 runs on 7.4. With the fix, it missed it 0 times.
+
+I dropped the second commit, and `wait()` now drops the kept output, so that `run()` doesn't keep a copy of it. Thanks for the analysis!

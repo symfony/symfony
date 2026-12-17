@@ -162,6 +162,98 @@ class PdoStoreTest extends AbstractStoreTestCase
 
     #[RequiresPhpExtension('pdo_pgsql')]
     #[Group('integration')]
+    #[DataProvider('provideKeyNamesThatPostgreSqlCannotStore')]
+    public function testKeyNamesThatPostgreSqlCannotStore(array $resources)
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $dsn = 'pgsql:host='.$host.';user=postgres;password=password';
+        $pdo = new \PDO($dsn);
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+
+        try {
+            $store = new PdoStore($pdo);
+            $store->createTable();
+
+            $keys = [];
+            foreach ($resources as $resource) {
+                $store->save($keys[] = new Key($resource));
+            }
+
+            foreach ($keys as $key) {
+                $this->assertTrue($store->exists($key));
+            }
+        } finally {
+            $pdo->exec('DROP TABLE IF EXISTS lock_keys');
+        }
+    }
+
+    public static function provideKeyNamesThatPostgreSqlCannotStore(): iterable
+    {
+        yield 'not UTF-8' => [["caf\xE9"]];
+        yield 'null byte' => [["report\0a", "report\0b"]];
+    }
+
+    #[RequiresPhpExtension('pdo_mysql')]
+    #[Group('integration')]
+    public function testMysqlKeyNamesThatTheCollationComparesAsEqualAreDifferentLocks()
+    {
+        if (!$host = getenv('MYSQL_HOST')) {
+            $this->markTestSkipped('Missing MYSQL_HOST env variable');
+        }
+
+        $params = [
+            'host' => $host,
+            'user' => getenv('MYSQL_USERNAME') ?: 'root',
+            'password' => getenv('MYSQL_PASSWORD') ?: '',
+            'dbname' => 'symfony_lock_test',
+        ];
+        $pdo = new \PDO('mysql:host='.$host, $params['user'], $params['password']);
+        $pdo->exec('CREATE DATABASE IF NOT EXISTS symfony_lock_test');
+
+        try {
+            [$store] = $this->createMysqlStore($params);
+
+            $keys = [];
+            foreach (['report', 'Report', 'cafe', 'café', "caf\xE9"] as $resource) {
+                $store->save($keys[] = new Key($resource));
+            }
+
+            foreach ($keys as $key) {
+                $this->assertTrue($store->exists($key));
+            }
+        } finally {
+            $pdo->exec('DROP DATABASE IF EXISTS symfony_lock_test');
+        }
+    }
+
+    #[DataProvider('provideKeyNamesThatAreHashed')]
+    public function testKeyNamedAfterTheHashOfAnotherKeyIsADifferentLock(string $resource)
+    {
+        $store = $this->getStore();
+        $key = new Key($resource);
+        $hashKey = new Key(hash('sha256', $resource));
+
+        $store->save($key);
+        $store->save($hashKey);
+
+        $this->assertTrue($store->exists($key));
+        $this->assertTrue($store->exists($hashKey));
+
+        $store->delete($key);
+        $store->delete($hashKey);
+    }
+
+    public static function provideKeyNamesThatAreHashed(): iterable
+    {
+        yield 'uppercase' => ['Report'];
+        yield 'longer than 64 chars' => [str_repeat('a', 65)];
+    }
+
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
     public function testSaveDoesNotAbortSurroundingPostgresTransactionOnLockContention()
     {
         if (!$host = getenv('POSTGRES_HOST')) {

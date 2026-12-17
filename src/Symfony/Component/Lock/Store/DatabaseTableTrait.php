@@ -48,13 +48,15 @@ trait DatabaseTableTrait
     /**
      * Returns the key name in the database.
      *
-     * It returns a sha256 hash, if the original key name is longer than 64 chars.
+     * Names of up to 63 lowercase ASCII letters, digits and "._:-" are kept as is.
+     * Other names are hashed with sha256, because the database could reject these names, truncate them at a null byte or ignore case and accents.
+     * A hash has 64 chars, so it can't be equal to a name kept as is.
      */
     private function getKeyName(Key $key): string
     {
         $key = (string) $key;
 
-        return \strlen($key) <= 64 ? $key : hash('sha256', $key);
+        return \strlen($key) < 64 && \strlen($key) === strspn($key, 'abcdefghijklmnopqrstuvwxyz0123456789._:-') ? $key : hash('sha256', $key);
     }
 
     private function getUniqueToken(Key $key): string

@@ -1153,8 +1153,9 @@ class Crawler implements \Countable, \IteratorAggregate
         // The parser creates unclosed formatting elements like <b> again before each block that follows them, which can exhaust the memory
         // Renaming these elements makes the parser handle them as ordinary elements, as the parsers used before PHP 8.4 do
         // <a> and <nobr> are left out because the parser closes the previous one before opening another
+        // The alias has no digits: before PHP 8.4.18 and 8.5.3, the parser drops the letters that follow "</" in a script when a digit comes next
         do {
-            $alias = 'x'.bin2hex(random_bytes(8));
+            $alias = 'x'.strtr(bin2hex(random_bytes(8)), '0123456789', 'ghijklmnop');
         } while (false !== stripos($htmlContent, $alias));
 
         $htmlContent = preg_replace('~<(/?)(?=(?:b|big|code|em|font|i|s|small|strike|strong|tt|u)[\t\n\f\r />])~i', '<$1'.$alias, $htmlContent);

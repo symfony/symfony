@@ -8,6 +8,7 @@ CHANGELOG
  * Add the `token_handlers` section to declare reusable token handlers that `access_token` firewalls reference by name
  * Add the `is_granted` option to access control rules and deprecate their `roles` option
  * Add the `request_attributes` option to access control rules and deprecate their `attributes` option
+ * Deprecate route placeholders like `{_locale}` in the `path` and `host` of `access_control` rules and in the `pattern` and `host` of firewalls
  * Add the `normalize_backed_enum_attributes` option to pass string-backed enum attributes to voters as their value
  * Register the methods and invokable classes marked with `#[AsVoter]` as voters
  * Show the name of the voters that implement `\Stringable` in the security profiler panel

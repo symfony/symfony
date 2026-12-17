@@ -105,7 +105,7 @@ class ResponseHeaderBagTest extends TestCase
         $bag = new class($headers) extends ResponseHeaderBag {
             public function getCacheControlDirectives(): array
             {
-                return [$this->cacheControl, $this->computedCacheControl];
+                return [$this->getRawCacheControlDirectives(), $this->computedCacheControl];
             }
         };
 
@@ -137,6 +137,7 @@ class ResponseHeaderBagTest extends TestCase
         yield [[], [['123', true], ['0', '1']], '0=1, 123, private', [0 => '1', 123 => true], [0 => '1', 123 => true, 'private' => true]];
         yield [[], [['private', 'set-cookie']], 'private=set-cookie', ['private' => 'set-cookie'], ['private' => 'set-cookie']];
         yield [[], [['foo', null]], 'no-cache, private', [], ['no-cache' => true, 'private' => true]];
+        yield [['Cache-Control' => 'no-cache, private'], [], 'no-cache, private', ['no-cache' => true, 'private' => true], ['no-cache' => true, 'private' => true]];
         yield [['Cache-Control' => 'max-age=10'], [['max-age', null]], 'no-cache, private', [], ['no-cache' => true, 'private' => true]];
         yield [['Cache-Control' => 'max-age=10', 'Last-Modified' => 'Wed, 16 Feb 2011 14:17:43 GMT'], [['max-age', null]], 'private, must-revalidate', [], ['private' => true, 'must-revalidate' => true]];
         yield [['Cache-Control' => 'public', 'Expires' => 'Wed, 16 Feb 2011 14:17:43 GMT', 'Set-Cookie' => 'foo=bar'], [['public', null]], 'private, must-revalidate', [], ['private' => true, 'must-revalidate' => true]];

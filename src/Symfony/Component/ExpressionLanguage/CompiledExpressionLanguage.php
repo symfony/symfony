@@ -263,25 +263,37 @@ final class CompiledExpressionLanguage extends ExpressionLanguage
         return $this->compiledExpressions[(string) $expression] ?? null;
     }
 
-    private static function renameVariable(Node\Node $node, string $from, string $to): void
+    private static function renameVariable(Node\Node $node, string $from, string $to, \SplObjectStorage $visited = new \SplObjectStorage()): void
     {
+        // "a ?: b" uses the node of "a" twice, visit it once
+        if (isset($visited[$node])) {
+            return;
+        }
+        $visited[$node] = true;
+
         if ($node instanceof Node\NameNode && $from === $node->attributes['name']) {
             $node->attributes['name'] = $to;
         }
 
         foreach ($node->nodes as $child) {
-            self::renameVariable($child, $from, $to);
+            self::renameVariable($child, $from, $to, $visited);
         }
     }
 
-    private static function hasCalls(Node\Node $node): bool
+    private static function hasCalls(Node\Node $node, \SplObjectStorage $visited = new \SplObjectStorage()): bool
     {
+        // "a ?: b" uses the node of "a" twice, visit it once
+        if (isset($visited[$node])) {
+            return false;
+        }
+        $visited[$node] = true;
+
         if ($node instanceof Node\FunctionNode || ($node instanceof Node\GetAttrNode && Node\GetAttrNode::METHOD_CALL === $node->attributes['type'])) {
             return true;
         }
 
         foreach ($node->nodes as $child) {
-            if (self::hasCalls($child)) {
+            if (self::hasCalls($child, $visited)) {
                 return true;
             }
         }

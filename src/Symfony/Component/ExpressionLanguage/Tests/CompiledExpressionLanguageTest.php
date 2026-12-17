@@ -243,6 +243,19 @@ class CompiledExpressionLanguageTest extends TestCase
         $expressionLanguage->evaluate('twice(');
     }
 
+    public function testDumpCompiledNestedShortTernaries()
+    {
+        $expression = str_repeat('(', 24).'this'.str_repeat(' ?: b)', 24);
+
+        $start = hrtime(true);
+        $file = $this->dumpCompiled([$expression]);
+        $elapsed = (hrtime(true) - $start) / 1e9;
+
+        $this->assertLessThan(1, $elapsed, \sprintf('Dumping nested short ternaries took %.3fs.', $elapsed));
+        $this->assertStringContainsString(var_export($expression, true), file_get_contents($file));
+        $this->assertSame(3, self::createLanguage($file)->evaluate($expression, ['this' => 0, 'b' => 3]));
+    }
+
     public function testCompiledExpressionsCanBeLoadedTwice()
     {
         $file = $this->dumpCompiled(['twice(2)']);

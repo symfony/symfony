@@ -47,7 +47,7 @@ final class ProgressBar
     private float $lastWriteTime = 0;
     private float $minSecondsBetweenRedraws = 0;
     private float $maxSecondsBetweenRedraws = 1;
-    private OutputInterface $output;
+    private readonly OutputInterface $output;
     private int $step = 0;
     private int $startingStep = 0;
     private ?int $max = null;
@@ -56,7 +56,7 @@ final class ProgressBar
     private float $percent = 0.0;
     private array $messages = [];
     private bool $overwrite = true;
-    private Terminal $terminal;
+    private readonly Terminal $terminal;
     private ?string $previousMessage = null;
     private int $lastDrawnStep = 0;
     private ?int $lastDrawnMax = null;

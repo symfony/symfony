@@ -26,7 +26,7 @@ class ContentSecurityPolicyHandler
     private bool $cspDisabled = false;
 
     public function __construct(
-        private NonceGenerator $nonceGenerator,
+        private readonly NonceGenerator $nonceGenerator,
     ) {
     }
 

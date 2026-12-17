@@ -39,7 +39,7 @@ use Symfony\Component\PropertyAccess\PropertyPath;
 
 class SimpleFormTest_Countable implements \Countable
 {
-    private int $count;
+    private readonly int $count;
 
     public function __construct($count)
     {
@@ -54,7 +54,7 @@ class SimpleFormTest_Countable implements \Countable
 
 class SimpleFormTest_Traversable implements \IteratorAggregate
 {
-    private \ArrayIterator $iterator;
+    private readonly \ArrayIterator $iterator;
 
     public function __construct($count)
     {

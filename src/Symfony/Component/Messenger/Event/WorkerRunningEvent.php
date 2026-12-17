@@ -23,8 +23,8 @@ final class WorkerRunningEvent
     private bool $skipSleep = false;
 
     public function __construct(
-        private Worker $worker,
-        private bool $isWorkerIdle,
+        private readonly Worker $worker,
+        private readonly bool $isWorkerIdle,
     ) {
     }
 

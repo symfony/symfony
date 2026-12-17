@@ -22,7 +22,7 @@ class ParsedExpression extends Expression
 {
     public function __construct(
         string $expression,
-        private Node $nodes,
+        private readonly Node $nodes,
     ) {
         parent::__construct($expression);
     }

@@ -127,7 +127,7 @@ class WorkerTest extends TestCase
             });
 
         $dispatcher = new class implements EventDispatcherInterface {
-            private StopWorkerOnMessageLimitListener $listener;
+            private readonly StopWorkerOnMessageLimitListener $listener;
 
             public function __construct()
             {
@@ -224,7 +224,7 @@ class WorkerTest extends TestCase
         ]);
 
         $dispatcher = new class implements EventDispatcherInterface {
-            private StopWorkerOnMessageLimitListener $listener;
+            private readonly StopWorkerOnMessageLimitListener $listener;
             public array $handledEnvelopes = [];
 
             public function __construct()
@@ -269,7 +269,7 @@ class WorkerTest extends TestCase
         ]);
 
         $dispatcher = new class implements EventDispatcherInterface {
-            private StopWorkerOnMessageLimitListener $listener;
+            private readonly StopWorkerOnMessageLimitListener $listener;
 
             public function __construct()
             {
@@ -586,8 +586,8 @@ class WorkerTest extends TestCase
 
             public function __construct(
                 private MockClock $clock,
-                private float $waited,
-                private bool $handled,
+                private readonly float $waited,
+                private readonly bool $handled,
             ) {
             }
 
@@ -1272,7 +1272,7 @@ class WorkerTest extends TestCase
         $receiver = new class([$envelopes], 'ack' === $failure ? $failing : null) extends DummyReleasableKeepaliveReceiver {
             public function __construct(
                 array $deliveriesOfEnvelopes,
-                private ?string $failingAck,
+                private readonly ?string $failingAck,
             ) {
                 parent::__construct($deliveriesOfEnvelopes);
             }
@@ -2945,7 +2945,7 @@ class WorkerTest extends TestCase
 
         $bus = new class(new HandlerDescriptor(new DummyBatchHandler())) implements MessageBusInterface {
             public function __construct(
-                private HandlerDescriptor $batchHandler,
+                private readonly HandlerDescriptor $batchHandler,
             ) {
             }
 
@@ -3167,7 +3167,7 @@ class WorkerTest extends TestCase
 
         $bus = new class(new HandlerDescriptor(new DummyBatchHandler())) implements MessageBusInterface {
             public function __construct(
-                private HandlerDescriptor $batchHandler,
+                private readonly HandlerDescriptor $batchHandler,
             ) {
             }
 
@@ -3208,7 +3208,7 @@ class WorkerTest extends TestCase
 
         $bus = new class(new HandlerDescriptor(new DummyBatchHandler())) implements MessageBusInterface {
             public function __construct(
-                private HandlerDescriptor $batchHandler,
+                private readonly HandlerDescriptor $batchHandler,
             ) {
             }
 
@@ -3634,7 +3634,7 @@ class WorkerTest extends TestCase
         $handler = new class($error) implements BatchHandlerInterface {
             private array $acks = [];
 
-            public function __construct(private ?\Throwable $error)
+            public function __construct(private readonly ?\Throwable $error)
             {
             }
 
@@ -3773,7 +3773,7 @@ class WorkerTest extends TestCase
     {
         $receiver = new DummyKeepaliveReceiver([[new Envelope(new DummyMessage('Hey'))]]);
         $bus = new MessageBus([new class(new HandlerDescriptor(new DummyBatchHandler())) implements MiddlewareInterface {
-            public function __construct(private HandlerDescriptor $batchHandler)
+            public function __construct(private readonly HandlerDescriptor $batchHandler)
             {
             }
 
@@ -4306,7 +4306,7 @@ class WorkerTest extends TestCase
             public int $calls = 0;
 
             public function __construct(
-                private int $batchSize,
+                private readonly int $batchSize,
                 public bool $fails,
             ) {
             }
@@ -4350,7 +4350,7 @@ class WorkerTest extends TestCase
             private array $jobs = [];
 
             public function __construct(
-                private int $batchSize,
+                private readonly int $batchSize,
                 private \Closure $process,
             ) {
             }
@@ -4523,7 +4523,7 @@ class FollowUpBatchHandler implements BatchHandlerInterface
     use BatchHandlerTrait;
 
     public function __construct(
-        private AppendableReceiver $receiver,
+        private readonly AppendableReceiver $receiver,
     ) {
     }
 
@@ -4554,7 +4554,7 @@ class DeferringExecutionStrategy implements MessageExecutionStrategyInterface
     private array $inFlight = [];
 
     public function __construct(
-        private \Closure $handler,
+        private readonly \Closure $handler,
     ) {
     }
 
@@ -4658,7 +4658,7 @@ class DummyCloseableReceiver extends DummyReceiver implements CloseableTransport
 
     public function __construct(
         array $deliveriesOfEnvelopes,
-        private ?\Throwable $closeException = null,
+        private readonly ?\Throwable $closeException = null,
     ) {
         parent::__construct($deliveriesOfEnvelopes);
     }
@@ -4679,7 +4679,7 @@ class DummyReleasableReceiver extends DummyReceiver implements ReleasableReceive
 
     public function __construct(
         array $deliveriesOfEnvelopes,
-        private ?\Throwable $releaseException = null,
+        private readonly ?\Throwable $releaseException = null,
     ) {
         parent::__construct($deliveriesOfEnvelopes);
     }
@@ -4716,9 +4716,9 @@ class DummyBatchHandler implements BatchHandlerInterface
     public array $processedMessages;
 
     public function __construct(
-        private ?int $delay = null,
-        private int $batchSize = 2,
-        private ?int $idleTimeout = null,
+        private readonly ?int $delay = null,
+        private readonly int $batchSize = 2,
+        private readonly ?int $idleTimeout = null,
     ) {
     }
 

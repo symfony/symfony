@@ -91,7 +91,7 @@ class Connection
         'binding_arguments',
     ];
 
-    private AmqpFactory $amqpFactory;
+    private readonly AmqpFactory $amqpFactory;
     private mixed $autoSetupExchange;
     private mixed $autoSetupDelayExchange;
     private \AMQPChannel $amqpChannel;
@@ -119,7 +119,7 @@ class Connection
     public function __construct(
         #[\SensitiveParameter] private array $connectionOptions,
         private array $exchangeOptions,
-        private array $queuesOptions,
+        private readonly array $queuesOptions,
         ?AmqpFactory $amqpFactory = null,
     ) {
         if (!\extension_loaded('amqp')) {

@@ -39,8 +39,8 @@ class CachePoolClearCommand extends Command
      */
     public function __construct(
         private \Closure|ContainerInterface $container,
-        private Psr6CacheClearer $poolClearer,
-        private ?array $poolNames = null,
+        private readonly Psr6CacheClearer $poolClearer,
+        private readonly ?array $poolNames = null,
     ) {
         parent::__construct();
     }

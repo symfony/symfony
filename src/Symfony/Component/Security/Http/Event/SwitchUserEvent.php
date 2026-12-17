@@ -24,8 +24,8 @@ use Symfony\Contracts\EventDispatcher\Event;
 final class SwitchUserEvent extends Event
 {
     public function __construct(
-        private Request $request,
-        private UserInterface $targetUser,
+        private readonly Request $request,
+        private readonly UserInterface $targetUser,
         private ?TokenInterface $token = null,
     ) {
     }

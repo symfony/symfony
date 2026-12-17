@@ -41,9 +41,9 @@ class CheckLdapCredentialsListener implements EventSubscriberInterface
      * @param string                              $userClass     The class whose password hasher is used
      */
     public function __construct(
-        private ContainerInterface $ldapLocator,
-        private ?PasswordHasherFactoryInterface $hasherFactory = null,
-        private string $userClass = PasswordAuthenticatedUserInterface::class,
+        private readonly ContainerInterface $ldapLocator,
+        private readonly ?PasswordHasherFactoryInterface $hasherFactory = null,
+        private readonly string $userClass = PasswordAuthenticatedUserInterface::class,
     ) {
     }
 

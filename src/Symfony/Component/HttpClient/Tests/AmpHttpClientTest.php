@@ -734,8 +734,8 @@ class AmpHttpClientTest extends HttpClientTestCase
     {
         return new AmpHttpClient([], static fn () => new class($pushedUrl, $pushedHeaders) {
             public function __construct(
-                private string $pushedUrl,
-                private array $pushedHeaders,
+                private readonly string $pushedUrl,
+                private readonly array $pushedHeaders,
             ) {
             }
 

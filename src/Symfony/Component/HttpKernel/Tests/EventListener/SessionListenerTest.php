@@ -241,7 +241,7 @@ class SessionListenerTest extends TestCase
         $request->cookies->set('PHPSESSID', 'OLD-SESSION-ID');
 
         $listener = $this->createListener($request, new class($newSessionId) implements SessionStorageFactoryInterface {
-            public function __construct(private string $sessionId)
+            public function __construct(private readonly string $sessionId)
             {
             }
 

@@ -35,7 +35,7 @@ class InlineServiceDefinitionsPass extends AbstractRecursivePass
     private ?ServiceReferenceGraph $graph = null;
 
     public function __construct(
-        private ?AnalyzeServiceReferencesPass $analyzingPass = null,
+        private readonly ?AnalyzeServiceReferencesPass $analyzingPass = null,
     ) {
     }
 

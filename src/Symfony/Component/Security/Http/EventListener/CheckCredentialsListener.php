@@ -32,7 +32,7 @@ use Symfony\Component\Security\Http\Event\CheckPassportEvent;
 class CheckCredentialsListener implements EventSubscriberInterface
 {
     public function __construct(
-        private PasswordHasherFactoryInterface $hasherFactory,
+        private readonly PasswordHasherFactoryInterface $hasherFactory,
     ) {
     }
 

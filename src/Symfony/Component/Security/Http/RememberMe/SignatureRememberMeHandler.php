@@ -34,7 +34,7 @@ use Symfony\Component\Security\Core\User\UserProviderInterface;
 final class SignatureRememberMeHandler extends AbstractRememberMeHandler
 {
     public function __construct(
-        private SignatureHasher $signatureHasher,
+        private readonly SignatureHasher $signatureHasher,
         UserProviderInterface $userProvider,
         RequestStack $requestStack,
         array $options,

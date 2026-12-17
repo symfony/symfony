@@ -123,7 +123,7 @@ interface CustomRouteLoader
 class TestObjectLoaderRouteService
 {
     private RouteCollection $collection;
-    private ?string $env;
+    private readonly ?string $env;
 
     public function __construct($collection, ?string $env = null)
     {

@@ -30,10 +30,10 @@ class HIncludeFragmentRenderer extends RoutableFragmentRenderer
      * @param string|null $globalDefaultTemplate The global default content (it can be a template name or the content)
      */
     public function __construct(
-        private ?Environment $twig = null,
-        private ?UriSigner $signer = null,
-        private ?string $globalDefaultTemplate = null,
-        private string $charset = 'utf-8',
+        private readonly ?Environment $twig = null,
+        private readonly ?UriSigner $signer = null,
+        private readonly ?string $globalDefaultTemplate = null,
+        private readonly string $charset = 'utf-8',
     ) {
         trigger_deprecation('symfony/http-kernel', '8.2', 'The "%s" class is deprecated and will be removed in 9.0; use the "esi" or "inline" fragment renderer, or Symfony UX Turbo, instead.', self::class);
     }

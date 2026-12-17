@@ -30,7 +30,7 @@ class CliDescriptor implements DumpDescriptorInterface
     private mixed $lastIdentifier = null;
 
     public function __construct(
-        private CliDumper $dumper,
+        private readonly CliDumper $dumper,
     ) {
     }
 

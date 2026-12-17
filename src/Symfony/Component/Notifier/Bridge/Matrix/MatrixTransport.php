@@ -33,7 +33,7 @@ final class MatrixTransport extends AbstractTransport
     private const SUPPORTED_MSG_TYPES_BY_API = ['m.text', 'm.emote', 'm.notice', 'm.image', 'm.file', 'm.audio', 'm.video', 'm.key.verification'];
 
     public function __construct(
-        #[\SensitiveParameter] private string $accessToken,
+        #[\SensitiveParameter] private readonly string $accessToken,
         bool $ssl = true,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,

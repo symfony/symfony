@@ -38,9 +38,9 @@ use Symfony\Component\Security\Http\SecurityRequestAttributes;
 abstract class AbstractPreAuthenticatedAuthenticator implements InteractiveAuthenticatorInterface
 {
     public function __construct(
-        private UserProviderInterface $userProvider,
-        private TokenStorageInterface $tokenStorage,
-        private string $firewallName,
+        private readonly UserProviderInterface $userProvider,
+        private readonly TokenStorageInterface $tokenStorage,
+        private readonly string $firewallName,
         private ?LoggerInterface $logger = null,
     ) {
     }

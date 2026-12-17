@@ -30,9 +30,9 @@ final class FakeChatEmailTransport extends AbstractTransport
     protected const HOST = 'default';
 
     public function __construct(
-        private MailerInterface $mailer,
+        private readonly MailerInterface $mailer,
         private string $to,
-        private string $from,
+        private readonly string $from,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

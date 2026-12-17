@@ -42,10 +42,10 @@ class InsufficientScopeAccessDeniedHandler implements AccessDeniedHandlerInterfa
      *                                                         one of a 401 (RFC 9449, Section 7.1)
      */
     public function __construct(
-        private ?string $realm = null,
-        private ?AccessDeniedHandlerInterface $inner = null,
-        private ?string $resourceMetadataUri = null,
-        private ?SenderConstraintInterface $senderConstraint = null,
+        private readonly ?string $realm = null,
+        private readonly ?AccessDeniedHandlerInterface $inner = null,
+        private readonly ?string $resourceMetadataUri = null,
+        private readonly ?SenderConstraintInterface $senderConstraint = null,
     ) {
     }
 

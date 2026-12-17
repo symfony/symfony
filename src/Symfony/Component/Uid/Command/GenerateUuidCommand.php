@@ -28,7 +28,7 @@ use Symfony\Component\Uid\Uuid;
 class GenerateUuidCommand extends Command
 {
     public function __construct(
-        private UuidFactory $factory = new UuidFactory(),
+        private readonly UuidFactory $factory = new UuidFactory(),
     ) {
         parent::__construct();
     }

@@ -28,9 +28,9 @@ class ConfirmationQuestion extends Question
     public function __construct(
         string $question,
         bool $default = true,
-        private ?string $trueAnswerRegex = null,
-        private string $trueLabel = 'yes',
-        private string $falseLabel = 'no',
+        private readonly ?string $trueAnswerRegex = null,
+        private readonly string $trueLabel = 'yes',
+        private readonly string $falseLabel = 'no',
     ) {
         parent::__construct($question, $default);
 

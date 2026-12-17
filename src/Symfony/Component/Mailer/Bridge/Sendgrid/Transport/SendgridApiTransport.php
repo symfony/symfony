@@ -44,7 +44,7 @@ class SendgridApiTransport extends AbstractApiTransport implements RemoteTemplat
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
         ?LoggerInterface $logger = null,
-        private ?string $region = null,
+        private readonly ?string $region = null,
     ) {
         parent::__construct($client, $dispatcher, $logger);
     }

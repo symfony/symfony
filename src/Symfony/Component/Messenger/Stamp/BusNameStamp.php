@@ -19,7 +19,7 @@ namespace Symfony\Component\Messenger\Stamp;
 final class BusNameStamp implements StampInterface
 {
     public function __construct(
-        private string $busName,
+        private readonly string $busName,
     ) {
     }
 

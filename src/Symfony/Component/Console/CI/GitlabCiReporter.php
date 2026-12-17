@@ -30,8 +30,8 @@ class GitlabCiReporter
     private array $issues = [];
 
     public function __construct(
-        private OutputInterface $output,
-        private string $checkName = 'lint',
+        private readonly OutputInterface $output,
+        private readonly string $checkName = 'lint',
     ) {
     }
 

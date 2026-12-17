@@ -23,7 +23,7 @@ use Symfony\Component\Ldap\Exception\DriverNotFoundException;
 final class Ldap implements LdapInterface
 {
     public function __construct(
-        private AdapterInterface $adapter,
+        private readonly AdapterInterface $adapter,
     ) {
     }
 

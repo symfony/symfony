@@ -258,7 +258,7 @@ class TestSchedulerKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir, private array $schedulerConfig = [])
+    public function __construct(string $env, bool $debug, private readonly string $dir, private readonly array $schedulerConfig = [])
     {
         parent::__construct($env, $debug);
     }
@@ -308,7 +308,7 @@ class TestSchedulerWithoutMessengerKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir, private bool $withSchedule = false)
+    public function __construct(string $env, bool $debug, private readonly string $dir, private readonly bool $withSchedule = false)
     {
         parent::__construct($env, $debug);
     }
@@ -337,7 +337,7 @@ class TestSchedulerWithMessengerBundleKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }

@@ -21,7 +21,7 @@ final class TranslationProviderCollection
     /**
      * @var array<string, ProviderInterface>
      */
-    private array $providers;
+    private readonly array $providers;
 
     /**
      * @param array<string, ProviderInterface> $providers

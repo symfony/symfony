@@ -25,7 +25,7 @@ class ProcessTimedOutException extends RuntimeException
 
     public function __construct(
         private Process $process,
-        private int $timeoutType,
+        private readonly int $timeoutType,
     ) {
         parent::__construct(\sprintf(
             'The process "%s" exceeded the timeout of %s seconds.',

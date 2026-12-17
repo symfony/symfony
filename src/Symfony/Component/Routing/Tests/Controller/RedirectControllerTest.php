@@ -630,7 +630,7 @@ class RedirectControllerTest extends TestCase
 class RedirectControllerRouter implements RouterInterface
 {
     public function __construct(
-        private UrlGeneratorInterface $generator,
+        private readonly UrlGeneratorInterface $generator,
     ) {
     }
 

@@ -21,8 +21,8 @@ use Symfony\Component\DependencyInjection\ServiceLocator as BaseServiceLocator;
 class ServiceLocator extends BaseServiceLocator
 {
     public function __construct(
-        private \Closure $factory,
-        private array $serviceMap,
+        private readonly \Closure $factory,
+        private readonly array $serviceMap,
         private ?array $serviceTypes = null,
     ) {
         parent::__construct($serviceMap);

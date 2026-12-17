@@ -27,7 +27,7 @@ class ApcuAdapter extends AbstractAdapter
         string $namespace = '',
         int $defaultLifetime = 0,
         ?string $version = null,
-        private ?MarshallerInterface $marshaller = null,
+        private readonly ?MarshallerInterface $marshaller = null,
     ) {
         if (!static::isSupported()) {
             throw new CacheException('APCu is not enabled.');

@@ -52,7 +52,7 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
     private static int $propertyValueCount = 0;
 
     private string $defaultPropertyPath;
-    private array $defaultGroups;
+    private readonly array $defaultGroups;
 
     /**
      * Creates a validator for the given context.
@@ -61,11 +61,11 @@ class RecursiveContextualValidator implements ContextualValidatorInterface
      */
     public function __construct(
         private ExecutionContextInterface $context,
-        private MetadataFactoryInterface $metadataFactory,
-        private ConstraintValidatorFactoryInterface $validatorFactory,
-        private array $objectInitializers = [],
-        private ?ContainerInterface $groupProviderLocator = null,
-        private bool $propertyMetadataExistenceCheck = false,
+        private readonly MetadataFactoryInterface $metadataFactory,
+        private readonly ConstraintValidatorFactoryInterface $validatorFactory,
+        private readonly array $objectInitializers = [],
+        private readonly ?ContainerInterface $groupProviderLocator = null,
+        private readonly bool $propertyMetadataExistenceCheck = false,
     ) {
         $this->defaultPropertyPath = $context->getPropertyPath();
         $this->defaultGroups = [$context->getGroup() ?: Constraint::DEFAULT_GROUP];

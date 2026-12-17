@@ -179,7 +179,7 @@ class TestJsonStreamerKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir, private array $config = [], private bool $withTypeInfo = true)
+    public function __construct(string $env, bool $debug, private readonly string $dir, private array $config = [], private readonly bool $withTypeInfo = true)
     {
         parent::__construct($env, $debug);
     }

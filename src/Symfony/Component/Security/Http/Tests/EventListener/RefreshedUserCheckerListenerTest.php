@@ -101,8 +101,8 @@ class ThrowingUserChecker implements UserCheckerInterface
     public array $postAuthCalls = [];
 
     public function __construct(
-        private ?AuthenticationException $preAuthException = null,
-        private ?AuthenticationException $postAuthException = null,
+        private readonly ?AuthenticationException $preAuthException = null,
+        private readonly ?AuthenticationException $postAuthException = null,
     ) {
     }
 

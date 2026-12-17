@@ -24,7 +24,7 @@ use Symfony\Component\Form\Exception\TransformationFailedException;
 class IntlTimeZoneToStringTransformer implements DataTransformerInterface
 {
     public function __construct(
-        private bool $multiple = false,
+        private readonly bool $multiple = false,
     ) {
     }
 

@@ -21,8 +21,8 @@ final class PersistentToken implements PersistentTokenInterface
     private \DateTimeImmutable $lastUsed;
 
     public function __construct(
-        private string $userIdentifier,
-        private string $series,
+        private readonly string $userIdentifier,
+        private readonly string $series,
         #[\SensitiveParameter] private string $tokenValue,
         \DateTimeInterface $lastUsed,
     ) {

@@ -33,7 +33,7 @@ class SerializedParsedExpression extends ParsedExpression
      */
     public function __construct(
         string $expression,
-        private string $nodes,
+        private readonly string $nodes,
     ) {
         $this->expression = $expression;
     }

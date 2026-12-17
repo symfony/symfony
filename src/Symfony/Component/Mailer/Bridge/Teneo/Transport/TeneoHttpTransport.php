@@ -34,7 +34,7 @@ final class TeneoHttpTransport extends AbstractHttpTransport
 
     private const HOST = 'tlsrelay.teneo.be';
 
-    private string $mailClass;
+    private readonly string $mailClass;
 
     public function __construct(
         #[\SensitiveParameter] private string $username,

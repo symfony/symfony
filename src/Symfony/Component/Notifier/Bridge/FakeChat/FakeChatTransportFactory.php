@@ -27,7 +27,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 final class FakeChatTransportFactory extends AbstractTransportFactory
 {
     public function __construct(
-        private ?MailerInterface $mailer = null,
+        private readonly ?MailerInterface $mailer = null,
         private ?LoggerInterface $logger = null,
         ?EventDispatcherInterface $dispatcher = null,
         ?HttpClientInterface $client = null,

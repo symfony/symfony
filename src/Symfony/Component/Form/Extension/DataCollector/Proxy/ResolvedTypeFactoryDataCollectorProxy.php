@@ -25,8 +25,8 @@ use Symfony\Component\Form\ResolvedFormTypeInterface;
 class ResolvedTypeFactoryDataCollectorProxy implements ResolvedFormTypeFactoryInterface
 {
     public function __construct(
-        private ResolvedFormTypeFactoryInterface $proxiedFactory,
-        private FormDataCollectorInterface $dataCollector,
+        private readonly ResolvedFormTypeFactoryInterface $proxiedFactory,
+        private readonly FormDataCollectorInterface $dataCollector,
     ) {
     }
 

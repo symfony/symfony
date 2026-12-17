@@ -32,10 +32,10 @@ class X509Authenticator extends AbstractPreAuthenticatedAuthenticator
         UserProviderInterface $userProvider,
         TokenStorageInterface $tokenStorage,
         string $firewallName,
-        private string $userKey = 'SSL_CLIENT_S_DN_Email',
-        private string $credentialsKey = 'SSL_CLIENT_S_DN',
+        private readonly string $userKey = 'SSL_CLIENT_S_DN_Email',
+        private readonly string $credentialsKey = 'SSL_CLIENT_S_DN',
         ?LoggerInterface $logger = null,
-        private string $credentialUserIdentifier = 'emailAddress',
+        private readonly string $credentialUserIdentifier = 'emailAddress',
     ) {
         parent::__construct($userProvider, $tokenStorage, $firewallName, $logger);
     }

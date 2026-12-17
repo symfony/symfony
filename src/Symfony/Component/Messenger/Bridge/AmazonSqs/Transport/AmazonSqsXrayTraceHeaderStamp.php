@@ -16,7 +16,7 @@ use Symfony\Component\Messenger\Stamp\SenderStampInterface;
 final class AmazonSqsXrayTraceHeaderStamp implements SenderStampInterface
 {
     public function __construct(
-        private string $traceId,
+        private readonly string $traceId,
     ) {
     }
 

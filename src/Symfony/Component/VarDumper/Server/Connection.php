@@ -34,7 +34,7 @@ class Connection
      */
     public function __construct(
         string $host,
-        private array $contextProviders = [],
+        private readonly array $contextProviders = [],
     ) {
         if (!str_contains($host, '://')) {
             $host = 'tcp://'.$host;

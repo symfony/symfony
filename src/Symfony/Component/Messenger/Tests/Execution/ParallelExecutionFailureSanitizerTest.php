@@ -194,7 +194,7 @@ class ParallelExecutionFailureSanitizerTest extends TestCase
 
 class NotSerializableException extends \RuntimeException
 {
-    private \Closure $callback;
+    private readonly \Closure $callback;
 
     public function __construct(string $message = '', int $code = 0, ?\Throwable $previous = null)
     {

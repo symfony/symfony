@@ -25,10 +25,10 @@ final class RocketChatOptions implements MessageOptionsInterface
     private ?string $channel = null;
 
     /** @var string[]|string[][] */
-    private array $attachments;
+    private readonly array $attachments;
 
     /** @var string[] */
-    private array $payload;
+    private readonly array $payload;
 
     /**
      * @param string[]|string[][] $attachments

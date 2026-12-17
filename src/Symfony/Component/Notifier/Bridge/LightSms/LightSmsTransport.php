@@ -73,9 +73,9 @@ final class LightSmsTransport extends AbstractTransport
     ];
 
     public function __construct(
-        private string $login,
-        #[\SensitiveParameter] private string $password,
-        private string $from,
+        private readonly string $login,
+        #[\SensitiveParameter] private readonly string $password,
+        private readonly string $from,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

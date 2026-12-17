@@ -35,9 +35,9 @@ final class UserNotFoundPasswordCheckListener implements EventSubscriberInterfac
      * @param bool $hashLdapPasswords Whether to also hash the password of LDAP logins, as needed when some users are not checked by the LDAP server
      */
     public function __construct(
-        private PasswordHasherFactoryInterface $hasherFactory,
-        private string $userClass,
-        private bool $hashLdapPasswords = false,
+        private readonly PasswordHasherFactoryInterface $hasherFactory,
+        private readonly string $userClass,
+        private readonly bool $hashLdapPasswords = false,
     ) {
     }
 

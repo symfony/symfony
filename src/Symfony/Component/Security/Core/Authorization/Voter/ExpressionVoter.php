@@ -31,12 +31,12 @@ use Symfony\Component\Security\Core\Role\RoleHierarchyInterface;
 class ExpressionVoter implements CacheableVoterInterface
 {
     public function __construct(
-        private ExpressionLanguage $expressionLanguage,
-        private ?AuthenticationTrustResolverInterface $trustResolver,
-        private AuthorizationCheckerInterface $authChecker,
-        private ?RoleHierarchyInterface $roleHierarchy = null,
-        private ?AccessDecisionManagerInterface $accessDecisionManager = null,
-        private ?TokenStorageInterface $tokenStorage = null,
+        private readonly ExpressionLanguage $expressionLanguage,
+        private readonly ?AuthenticationTrustResolverInterface $trustResolver,
+        private readonly AuthorizationCheckerInterface $authChecker,
+        private readonly ?RoleHierarchyInterface $roleHierarchy = null,
+        private readonly ?AccessDecisionManagerInterface $accessDecisionManager = null,
+        private readonly ?TokenStorageInterface $tokenStorage = null,
     ) {
     }
 

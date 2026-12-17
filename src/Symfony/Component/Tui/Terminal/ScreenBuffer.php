@@ -34,7 +34,7 @@ final class ScreenBuffer
     private int $cursorCol = 0;
     private int $width;
     private int $height;
-    private AnsiCodeTracker $styleTracker;
+    private readonly AnsiCodeTracker $styleTracker;
 
     public function __construct(int $width = 80, int $height = 24)
     {

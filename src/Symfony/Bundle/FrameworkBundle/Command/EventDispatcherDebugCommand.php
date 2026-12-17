@@ -38,7 +38,7 @@ class EventDispatcherDebugCommand extends Command
     private const DEFAULT_DISPATCHER = 'event_dispatcher';
 
     public function __construct(
-        private ContainerInterface $dispatchers,
+        private readonly ContainerInterface $dispatchers,
     ) {
         parent::__construct();
     }

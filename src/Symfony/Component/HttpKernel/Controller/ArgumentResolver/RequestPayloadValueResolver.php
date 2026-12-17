@@ -79,8 +79,8 @@ class RequestPayloadValueResolver implements ValueResolverInterface, EventSubscr
         private readonly SerializerInterface&DenormalizerInterface $serializer,
         private readonly ?ValidatorInterface $validator = null,
         private readonly ?TranslatorInterface $translator = null,
-        private string $translationDomain = 'validators',
-        private ?ExpressionLanguage $expressionLanguage = null,
+        private readonly string $translationDomain = 'validators',
+        private readonly ?ExpressionLanguage $expressionLanguage = null,
         private readonly ?ContainerInterface $serializers = null,
     ) {
     }

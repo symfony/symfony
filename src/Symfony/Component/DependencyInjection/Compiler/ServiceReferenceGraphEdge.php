@@ -21,14 +21,14 @@ namespace Symfony\Component\DependencyInjection\Compiler;
 class ServiceReferenceGraphEdge
 {
     public function __construct(
-        private ServiceReferenceGraphNode $sourceNode,
-        private ServiceReferenceGraphNode $destNode,
+        private readonly ServiceReferenceGraphNode $sourceNode,
+        private readonly ServiceReferenceGraphNode $destNode,
         private mixed $value = null,
-        private bool $lazy = false,
-        private bool $weak = false,
-        private bool $byConstructor = false,
-        private bool $byMultiUseArgument = false,
-        private bool $fromExpression = false,
+        private readonly bool $lazy = false,
+        private readonly bool $weak = false,
+        private readonly bool $byConstructor = false,
+        private readonly bool $byMultiUseArgument = false,
+        private readonly bool $fromExpression = false,
     ) {
     }
 

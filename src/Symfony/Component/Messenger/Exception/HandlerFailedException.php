@@ -21,7 +21,7 @@ class HandlerFailedException extends RuntimeException implements WrappedExceptio
      * @param \Throwable[] $exceptions The name of the handler should be given as key
      */
     public function __construct(
-        private Envelope $envelope,
+        private readonly Envelope $envelope,
         array $exceptions,
     ) {
         $firstFailure = current($exceptions);

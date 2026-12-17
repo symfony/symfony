@@ -21,10 +21,10 @@ use Symfony\Component\Messenger\Event\WorkerRunningEvent;
  */
 class StopWorkerOnMemoryLimitListener implements EventSubscriberInterface
 {
-    private \Closure $memoryResolver;
+    private readonly \Closure $memoryResolver;
 
     public function __construct(
-        private int $memoryLimit,
+        private readonly int $memoryLimit,
         private ?LoggerInterface $logger = null,
         ?callable $memoryResolver = null,
     ) {

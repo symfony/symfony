@@ -57,9 +57,9 @@ class AttributeLoader implements LoaderChainAwareInterface
      *                                                                                     maps, or null when contributions are not wired at all
      */
     public function __construct(
-        private bool $allowAnyClass = true,
+        private readonly bool $allowAnyClass = true,
         private array $mappedClasses = [],
-        private ?array $discriminatorMapTypes = null,
+        private readonly ?array $discriminatorMapTypes = null,
     ) {
     }
 

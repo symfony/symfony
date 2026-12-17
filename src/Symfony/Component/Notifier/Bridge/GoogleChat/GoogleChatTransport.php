@@ -40,10 +40,10 @@ final class GoogleChatTransport extends AbstractTransport
      *                                 {@see https://developers.google.com/hangouts/chat/reference/rest/v1/spaces.messages/create#query-parameters}
      */
     public function __construct(
-        private string $space,
-        #[\SensitiveParameter] private string $accessKey,
-        #[\SensitiveParameter] private string $accessToken,
-        private ?string $threadKey = null,
+        private readonly string $space,
+        #[\SensitiveParameter] private readonly string $accessKey,
+        #[\SensitiveParameter] private readonly string $accessToken,
+        private readonly ?string $threadKey = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

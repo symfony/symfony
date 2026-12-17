@@ -23,12 +23,12 @@ use Symfony\Component\Console\Formatter\OutputFormatterInterface;
  */
 final class TestOutput implements ConsoleOutputInterface
 {
-    private OutputInterface $innerOutput;
-    private OutputInterface $innerErrorOutput;
-    private OutputInterface $displayOutput;
-    private CombinedOutput $output;
-    private CombinedOutput $errorOutput;
-    private OutputFormatterInterface $formatter;
+    private readonly OutputInterface $innerOutput;
+    private readonly OutputInterface $innerErrorOutput;
+    private readonly OutputInterface $displayOutput;
+    private readonly CombinedOutput $output;
+    private readonly CombinedOutput $errorOutput;
+    private readonly OutputFormatterInterface $formatter;
     /** @var ConsoleSectionOutput[] */
     private array $sections = [];
 
@@ -37,7 +37,7 @@ final class TestOutput implements ConsoleOutputInterface
      */
     public function __construct(
         private bool $decorated,
-        private int $verbosity,
+        private readonly int $verbosity,
         ?OutputFormatterInterface $formatter = null,
     ) {
         $this->formatter = $formatter ?? new OutputFormatter($decorated);
@@ -94,7 +94,7 @@ final class TestOutput implements ConsoleOutputInterface
         }
 
         return new class($stream, $this->sections, $this->verbosity, $this->decorated, $this->formatter, $this->output) extends ConsoleSectionOutput {
-            public function __construct($stream, array &$sections, int $verbosity, bool $decorated, OutputFormatterInterface $formatter, private OutputInterface $target)
+            public function __construct($stream, array &$sections, int $verbosity, bool $decorated, OutputFormatterInterface $formatter, private readonly OutputInterface $target)
             {
                 parent::__construct($stream, $sections, $verbosity, $decorated, $formatter);
             }

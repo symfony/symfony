@@ -21,7 +21,7 @@ use Symfony\Component\Routing\RouteCollection;
 abstract class MatcherDumper implements MatcherDumperInterface
 {
     public function __construct(
-        private RouteCollection $routes,
+        private readonly RouteCollection $routes,
     ) {
     }
 

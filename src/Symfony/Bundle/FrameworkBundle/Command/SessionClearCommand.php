@@ -28,7 +28,7 @@ use Symfony\Component\HttpFoundation\Session\Storage\Handler\ClearableSessionHan
 final class SessionClearCommand extends Command
 {
     public function __construct(
-        private \SessionHandlerInterface $sessionHandler,
+        private readonly \SessionHandlerInterface $sessionHandler,
     ) {
         parent::__construct();
     }

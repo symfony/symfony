@@ -39,10 +39,10 @@ final class LokaliseProvider implements ProviderInterface
 
     public function __construct(
         private HttpClientInterface $client,
-        private LoaderInterface $loader,
+        private readonly LoaderInterface $loader,
         private LoggerInterface $logger,
         private string $defaultLocale,
-        private string $endpoint,
+        private readonly string $endpoint,
     ) {
     }
 

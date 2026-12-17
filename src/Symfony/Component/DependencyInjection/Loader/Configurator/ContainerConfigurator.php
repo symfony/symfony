@@ -38,11 +38,11 @@ class ContainerConfigurator extends AbstractConfigurator
 
     public function __construct(
         private ContainerBuilder $container,
-        private PhpFileLoader $loader,
+        private readonly PhpFileLoader $loader,
         array &$instanceof,
         private string $path,
         private string $file,
-        private ?string $env = null,
+        private readonly ?string $env = null,
     ) {
         $this->instanceof = &$instanceof;
     }

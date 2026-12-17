@@ -39,7 +39,7 @@ final class TraceableAuthenticator implements AuthenticatorInterface, Interactiv
     private ?bool $authenticated = null;
     private ?AuthenticationException $exception = null;
 
-    public function __construct(private AuthenticatorInterface $authenticator)
+    public function __construct(private readonly AuthenticatorInterface $authenticator)
     {
     }
 

@@ -34,8 +34,8 @@ use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
 final class ConsensusStrategy implements AccessDecisionStrategyInterface, \Stringable
 {
     public function __construct(
-        private bool $allowIfAllAbstainDecisions = false,
-        private bool $allowIfEqualGrantedDeniedDecisions = true,
+        private readonly bool $allowIfAllAbstainDecisions = false,
+        private readonly bool $allowIfEqualGrantedDeniedDecisions = true,
     ) {
     }
 

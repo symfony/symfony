@@ -61,8 +61,8 @@ class InputOption
     public const HIDDEN = 64;
 
     private string $name;
-    private ?string $shortcut;
-    private int $mode;
+    private readonly ?string $shortcut;
+    private readonly int $mode;
     private mixed $default;
 
     /**
@@ -77,9 +77,9 @@ class InputOption
         string $name,
         string|array|null $shortcut = null,
         ?int $mode = null,
-        private string $description = '',
+        private readonly string $description = '',
         mixed $default = null,
-        private array|\Closure $suggestedValues = [],
+        private readonly array|\Closure $suggestedValues = [],
     ) {
         if (str_starts_with($name, '--')) {
             $name = substr($name, 2);

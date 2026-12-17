@@ -30,8 +30,8 @@ final class RocketChatTransport extends AbstractTransport
     protected const HOST = 'rocketchat.com';
 
     public function __construct(
-        #[\SensitiveParameter] private string $accessToken,
-        private ?string $chatChannel = null,
+        #[\SensitiveParameter] private readonly string $accessToken,
+        private readonly ?string $chatChannel = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

@@ -28,7 +28,7 @@ class TraceableValidator implements ValidatorInterface, ResetInterface
     private array $collectedData = [];
 
     public function __construct(
-        private ValidatorInterface $validator,
+        private readonly ValidatorInterface $validator,
         protected readonly ?\Closure $disabled = null,
     ) {
     }

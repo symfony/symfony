@@ -24,7 +24,7 @@ use Symfony\Component\Yaml\Yaml;
 class YamlFileDumper extends FileDumper
 {
     public function __construct(
-        private string $extension = 'yml',
+        private readonly string $extension = 'yml',
     ) {
     }
 

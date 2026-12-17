@@ -23,7 +23,7 @@ class WebhookSenderController
 {
     public function __construct(
         private TransportInterface $transport,
-        private MessageBusInterface $bus,
+        private readonly MessageBusInterface $bus,
     ) {
     }
 

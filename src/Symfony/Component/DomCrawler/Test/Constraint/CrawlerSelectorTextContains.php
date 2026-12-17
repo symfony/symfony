@@ -20,9 +20,9 @@ final class CrawlerSelectorTextContains extends Constraint
     private string $nodeText;
 
     public function __construct(
-        private string $selector,
-        private string $expectedText,
-        private ?Crawler $selection = null,
+        private readonly string $selector,
+        private readonly string $expectedText,
+        private readonly ?Crawler $selection = null,
     ) {
     }
 

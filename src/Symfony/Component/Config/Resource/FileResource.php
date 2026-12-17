@@ -22,7 +22,7 @@ namespace Symfony\Component\Config\Resource;
  */
 class FileResource implements SelfCheckingResourceInterface
 {
-    private string $resource;
+    private readonly string $resource;
     private ?string $hash = null;
 
     /**

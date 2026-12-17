@@ -28,7 +28,7 @@ class ZookeeperStore implements PersistingStoreInterface
     use ExpiringStoreTrait;
 
     public function __construct(
-        private \Zookeeper $zookeeper,
+        private readonly \Zookeeper $zookeeper,
     ) {
     }
 

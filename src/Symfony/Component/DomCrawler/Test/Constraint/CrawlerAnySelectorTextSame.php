@@ -17,9 +17,9 @@ use Symfony\Component\DomCrawler\Crawler;
 final class CrawlerAnySelectorTextSame extends Constraint
 {
     public function __construct(
-        private string $selector,
-        private string $expectedText,
-        private ?Crawler $selection = null,
+        private readonly string $selector,
+        private readonly string $expectedText,
+        private readonly ?Crawler $selection = null,
     ) {
     }
 

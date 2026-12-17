@@ -21,7 +21,7 @@ use Symfony\Component\HttpFoundation\Response;
 class LazyResponseException extends \Exception implements ExceptionInterface
 {
     public function __construct(
-        private Response $response,
+        private readonly Response $response,
     ) {
     }
 

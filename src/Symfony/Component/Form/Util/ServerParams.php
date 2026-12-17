@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 class ServerParams
 {
     public function __construct(
-        private ?RequestStack $requestStack = null,
+        private readonly ?RequestStack $requestStack = null,
     ) {
     }
 

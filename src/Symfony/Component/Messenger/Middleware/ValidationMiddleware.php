@@ -22,7 +22,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 class ValidationMiddleware implements MiddlewareInterface
 {
     public function __construct(
-        private ValidatorInterface $validator,
+        private readonly ValidatorInterface $validator,
     ) {
     }
 

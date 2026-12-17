@@ -26,7 +26,7 @@ use Symfony\Component\Mime\RawMessage;
  */
 class SendgridSmtpTransport extends EsmtpTransport
 {
-    public function __construct(#[\SensitiveParameter] string $key, ?EventDispatcherInterface $dispatcher = null, ?LoggerInterface $logger = null, private ?string $region = null)
+    public function __construct(#[\SensitiveParameter] string $key, ?EventDispatcherInterface $dispatcher = null, ?LoggerInterface $logger = null, private readonly ?string $region = null)
     {
         $host = 'smtp.sendgrid.net';
 

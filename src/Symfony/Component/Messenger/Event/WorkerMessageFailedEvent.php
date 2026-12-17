@@ -20,7 +20,7 @@ use Symfony\Component\Messenger\Envelope;
  */
 final class WorkerMessageFailedEvent extends AbstractWorkerMessageEvent
 {
-    private \Throwable $throwable;
+    private readonly \Throwable $throwable;
     private bool $willRetry = false;
 
     public function __construct(Envelope $envelope, string $receiverName, \Throwable $error)

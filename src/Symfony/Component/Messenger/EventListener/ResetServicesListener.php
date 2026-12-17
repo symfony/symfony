@@ -28,7 +28,7 @@ class ResetServicesListener implements EventSubscriberInterface
 
     public function __construct(
         #[Autowire(service: ServicesResetterInterface::class)]
-        private ResetInterface $servicesResetter,
+        private readonly ResetInterface $servicesResetter,
     ) {
     }
 

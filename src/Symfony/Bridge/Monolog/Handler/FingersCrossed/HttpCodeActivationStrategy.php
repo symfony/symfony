@@ -28,9 +28,9 @@ final class HttpCodeActivationStrategy implements ActivationStrategyInterface
      * @param array $exclusions each exclusion must have a "code" and "urls" keys
      */
     public function __construct(
-        private RequestStack $requestStack,
-        private array $exclusions,
-        private ActivationStrategyInterface $inner,
+        private readonly RequestStack $requestStack,
+        private readonly array $exclusions,
+        private readonly ActivationStrategyInterface $inner,
     ) {
         foreach ($exclusions as $exclusion) {
             if (!\array_key_exists('code', $exclusion)) {

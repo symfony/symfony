@@ -38,7 +38,7 @@ final class EditorDocument
     private int $cursorLine = 0;
     private int $cursorCol = 0;
 
-    private KillRing $killRing;
+    private readonly KillRing $killRing;
 
     // Undo/Redo
     /** @var array<int, array{lines: string[], cursor_line: int, cursor_col: int}> */

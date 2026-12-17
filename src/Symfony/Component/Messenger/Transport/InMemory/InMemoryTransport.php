@@ -55,7 +55,7 @@ class InMemoryTransport implements TransportInterface, ListableReceiverInterface
     private array $availableAt = [];
 
     public function __construct(
-        private ?SerializerInterface $serializer = null,
+        private readonly ?SerializerInterface $serializer = null,
         private ?ClockInterface $clock = null,
     ) {
     }

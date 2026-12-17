@@ -3159,7 +3159,7 @@ class ObjectWithPropertyIsserAndHasser
 class ObjectWithIsPrefixedPropertyOnly
 {
     public function __construct(
-        private bool $isPublished,
+        private readonly bool $isPublished,
     ) {
     }
 
@@ -3172,8 +3172,8 @@ class ObjectWithIsPrefixedPropertyOnly
 class ObjectWithIsPrefixedPropertyAndPublishedGetter
 {
     public function __construct(
-        private bool $isPublished,
-        private string $published,
+        private readonly bool $isPublished,
+        private readonly string $published,
     ) {
     }
 
@@ -3223,7 +3223,7 @@ class ObjectWithPublicPublishedPropertyAndIsser
 class ObjectWithPrivatePublishedAndIsser
 {
     public function __construct(
-        private bool $published,
+        private readonly bool $published,
     ) {
     }
 
@@ -3238,7 +3238,7 @@ class ObjectWithIsserAndPublicPropertyNoGetter
     public string $published;
 
     public function __construct(
-        private bool $isPublished,
+        private readonly bool $isPublished,
         string $published,
     ) {
         $this->published = $published;
@@ -3468,7 +3468,7 @@ class SerializerConstructorTypeConversionDummy
 
 class ObjectWithMetadata
 {
-    private int $foo;
+    private readonly int $foo;
     private string $name;
 
     public function __construct()

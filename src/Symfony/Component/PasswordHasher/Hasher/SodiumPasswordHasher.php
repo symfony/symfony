@@ -26,8 +26,8 @@ final class SodiumPasswordHasher implements PasswordHasherInterface
 {
     use CheckPasswordLengthTrait;
 
-    private int $opsLimit;
-    private int $memLimit;
+    private readonly int $opsLimit;
+    private readonly int $memLimit;
 
     public function __construct(?int $opsLimit = null, ?int $memLimit = null)
     {

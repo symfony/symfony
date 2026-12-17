@@ -99,7 +99,7 @@ class ConsumeRemoteEventHandlerTest extends TestCase
     {
         $exception = new \RuntimeException('Boom.');
         $consumer = new class($exception) implements ConsumerInterface {
-            public function __construct(private \Throwable $exception)
+            public function __construct(private readonly \Throwable $exception)
             {
             }
 

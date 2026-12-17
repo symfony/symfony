@@ -23,7 +23,7 @@ use Symfony\Component\Security\Http\Event\TokenDeauthenticatedEvent;
 class SecurityDataCollectorListener implements EventSubscriberInterface
 {
     public function __construct(
-        private SecurityDataCollector $dataCollector,
+        private readonly SecurityDataCollector $dataCollector,
     ) {
     }
 

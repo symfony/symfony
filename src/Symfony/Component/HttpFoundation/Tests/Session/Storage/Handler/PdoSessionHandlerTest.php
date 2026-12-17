@@ -613,9 +613,9 @@ class PdoSessionHandlerTest extends TestCase
 class MockPdo extends \PDO
 {
     public \Closure|\PDOStatement|false $prepareResult;
-    private ?string $driverName;
-    private bool|int $errorMode;
-    private ?string $serverVersion;
+    private readonly ?string $driverName;
+    private readonly bool|int $errorMode;
+    private readonly ?string $serverVersion;
 
     public function __construct(?string $driverName = null, ?int $errorMode = null, ?string $serverVersion = null)
     {

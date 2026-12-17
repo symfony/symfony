@@ -36,7 +36,7 @@ class Entry
      * @param array<string, array> $attributes
      */
     public function __construct(
-        private string $dn,
+        private readonly string $dn,
         array $attributes = [],
     ) {
         foreach ($attributes as $key => $attribute) {

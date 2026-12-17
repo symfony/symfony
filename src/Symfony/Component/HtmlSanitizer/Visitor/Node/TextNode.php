@@ -19,8 +19,8 @@ use Symfony\Component\HtmlSanitizer\TextSanitizer\StringSanitizer;
 final class TextNode implements NodeInterface
 {
     public function __construct(
-        private NodeInterface $parentNode,
-        private string $text,
+        private readonly NodeInterface $parentNode,
+        private readonly string $text,
     ) {
     }
 

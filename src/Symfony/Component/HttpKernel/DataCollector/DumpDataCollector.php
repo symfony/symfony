@@ -31,24 +31,24 @@ use Symfony\Component\VarDumper\Server\Connection;
  */
 class DumpDataCollector extends DataCollector implements DataDumperInterface
 {
-    private string|FileLinkFormatter|false $fileLinkFormat;
+    private readonly string|FileLinkFormatter|false $fileLinkFormat;
     private int $dataCount = 0;
     private bool $isCollected = true;
     private int $clonesCount = 0;
     private int $clonesIndex = 0;
-    private array $rootRefs;
-    private string $charset;
-    private mixed $sourceContextProvider;
-    private bool $webMode;
+    private readonly array $rootRefs;
+    private readonly string $charset;
+    private readonly mixed $sourceContextProvider;
+    private readonly bool $webMode;
     private ?string $scriptNonce = null;
     private ?string $styleNonce = null;
 
     public function __construct(
-        private ?Stopwatch $stopwatch = null,
+        private readonly ?Stopwatch $stopwatch = null,
         string|FileLinkFormatter|null $fileLinkFormat = null,
         ?string $charset = null,
-        private ?RequestStack $requestStack = null,
-        private DataDumperInterface|Connection|null $dumper = null,
+        private readonly ?RequestStack $requestStack = null,
+        private readonly DataDumperInterface|Connection|null $dumper = null,
         ?bool $webMode = null,
     ) {
         $fileLinkFormat = $fileLinkFormat ?: \ini_get('xdebug.file_link_format') ?: get_cfg_var('xdebug.file_link_format');

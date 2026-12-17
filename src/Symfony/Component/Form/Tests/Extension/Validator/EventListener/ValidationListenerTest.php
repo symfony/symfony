@@ -129,7 +129,7 @@ class SubmittedNotSynchronizedForm extends Form
 
 class DummyValidator implements ValidatorInterface
 {
-    private ConstraintViolationInterface $violation;
+    private readonly ConstraintViolationInterface $violation;
 
     public function __construct(ConstraintViolationInterface $violation)
     {

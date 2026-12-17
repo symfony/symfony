@@ -540,7 +540,7 @@ class DummyEvent
 class DispatchingMiddleware implements MiddlewareInterface
 {
     public function __construct(
-        private MessageBusInterface $bus,
+        private readonly MessageBusInterface $bus,
         private array $messages,
     ) {
     }
@@ -557,7 +557,7 @@ class DispatchingMiddleware implements MiddlewareInterface
 
 class FailingDispatchingMiddleware implements MiddlewareInterface
 {
-    private MessageBusInterface $bus;
+    private readonly MessageBusInterface $bus;
     private object $message;
 
     public function __construct(MessageBusInterface $bus, object $message)
@@ -580,7 +580,7 @@ class FailingDispatchingMiddleware implements MiddlewareInterface
 class CallbackMiddleware implements MiddlewareInterface
 {
     public function __construct(
-        private \Closure $callback,
+        private readonly \Closure $callback,
     ) {
     }
 

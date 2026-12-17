@@ -27,7 +27,7 @@ class SessionLogoutListener implements EventSubscriberInterface
      * @param bool $invalidate Set to false to keep the attributes of the session and only change its id
      */
     public function __construct(
-        private bool $invalidate = true,
+        private readonly bool $invalidate = true,
     ) {
     }
 

@@ -30,8 +30,8 @@ final class RateLimiterFactory implements RateLimiterFactoryInterface
 
     public function __construct(
         array $config,
-        private StorageInterface $storage,
-        private ?LockFactory $lockFactory = null,
+        private readonly StorageInterface $storage,
+        private readonly ?LockFactory $lockFactory = null,
     ) {
         $options = new OptionsResolver();
         self::configureOptions($options);

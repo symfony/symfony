@@ -16,7 +16,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 
 class TestAbstractController extends AbstractController
 {
-    private bool $throwOnUnexpectedService;
+    private readonly bool $throwOnUnexpectedService;
 
     public function __construct($throwOnUnexpectedService = true)
     {

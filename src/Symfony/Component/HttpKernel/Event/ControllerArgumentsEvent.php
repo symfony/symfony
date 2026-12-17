@@ -30,7 +30,7 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
  */
 final class ControllerArgumentsEvent extends KernelEvent
 {
-    private ControllerEvent $controllerEvent;
+    private readonly ControllerEvent $controllerEvent;
     private array $namedArguments;
 
     public function __construct(

@@ -243,7 +243,7 @@ final class ChaCha20Poly1305Test extends TestCase
     private static function client(\Closure $handler): RequestClientInterface
     {
         return new class($handler) implements RequestClientInterface {
-            public function __construct(private \Closure $handler)
+            public function __construct(private readonly \Closure $handler)
             {
             }
 

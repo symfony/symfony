@@ -21,9 +21,9 @@ use Symfony\Component\JsonPath\JsonPath;
 class JsonPathContains extends Constraint
 {
     public function __construct(
-        private JsonPath|string $jsonPath,
-        private string $json,
-        private bool $strict = true,
+        private readonly JsonPath|string $jsonPath,
+        private readonly string $json,
+        private readonly bool $strict = true,
     ) {
     }
 

@@ -25,7 +25,7 @@ use Symfony\Component\Security\Http\RememberMe\RememberMeHandlerInterface;
 final class DecoratedRememberMeHandler implements RememberMeHandlerInterface
 {
     public function __construct(
-        private RememberMeHandlerInterface $handler,
+        private readonly RememberMeHandlerInterface $handler,
     ) {
     }
 

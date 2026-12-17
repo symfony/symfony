@@ -25,7 +25,7 @@ final class AttributeServicesLoader extends Loader
      * @param class-string[] $taggedClasses
      */
     public function __construct(
-        private array $taggedClasses = [],
+        private readonly array $taggedClasses = [],
     ) {
     }
 

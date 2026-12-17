@@ -39,10 +39,10 @@ final class PropertyInfoLoader implements LoaderInterface
     use AutoMappingTrait;
 
     public function __construct(
-        private PropertyListExtractorInterface $listExtractor,
-        private PropertyTypeExtractorInterface $typeExtractor,
-        private PropertyAccessExtractorInterface $accessExtractor,
-        private ?string $classValidatorRegexp = null,
+        private readonly PropertyListExtractorInterface $listExtractor,
+        private readonly PropertyTypeExtractorInterface $typeExtractor,
+        private readonly PropertyAccessExtractorInterface $accessExtractor,
+        private readonly ?string $classValidatorRegexp = null,
     ) {
     }
 

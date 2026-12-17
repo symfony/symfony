@@ -25,7 +25,7 @@ final class ProfilerLinkLogListener implements EventSubscriberInterface
 {
     public function __construct(
         private ?LoggerInterface $logger = null,
-        private ?UrlGeneratorInterface $urlGenerator = null,
+        private readonly ?UrlGeneratorInterface $urlGenerator = null,
     ) {
     }
 

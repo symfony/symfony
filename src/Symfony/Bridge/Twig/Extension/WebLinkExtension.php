@@ -26,7 +26,7 @@ use Twig\TwigFunction;
 final class WebLinkExtension extends AbstractExtension
 {
     public function __construct(
-        private RequestStack $requestStack,
+        private readonly RequestStack $requestStack,
     ) {
     }
 

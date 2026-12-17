@@ -26,7 +26,7 @@ class Package implements PackageInterface
     private ContextInterface $context;
 
     public function __construct(
-        private VersionStrategyInterface $versionStrategy,
+        private readonly VersionStrategyInterface $versionStrategy,
         ?ContextInterface $context = null,
     ) {
         $this->context = $context ?? new NullContext();

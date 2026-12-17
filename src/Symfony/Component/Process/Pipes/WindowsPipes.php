@@ -36,8 +36,8 @@ class WindowsPipes extends AbstractPipes
 
     public function __construct(
         mixed $input,
-        private bool $haveReadSupport,
-        private bool $stdioInherited = false,
+        private readonly bool $haveReadSupport,
+        private readonly bool $stdioInherited = false,
     ) {
         if ($this->haveReadSupport && !$this->stdioInherited) {
             // Fix for PHP bug #51800: reading from STDOUT pipe hangs forever on Windows if the output is too big.

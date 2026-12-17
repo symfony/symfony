@@ -19,7 +19,7 @@ namespace Symfony\Component\Messenger\Stamp;
 final class SentToFailureTransportStamp implements StampInterface
 {
     public function __construct(
-        private string $originalReceiverName,
+        private readonly string $originalReceiverName,
     ) {
     }
 

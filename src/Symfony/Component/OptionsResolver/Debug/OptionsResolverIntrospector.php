@@ -22,7 +22,7 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
  */
 class OptionsResolverIntrospector
 {
-    private \Closure $get;
+    private readonly \Closure $get;
 
     public function __construct(OptionsResolver $optionsResolver)
     {

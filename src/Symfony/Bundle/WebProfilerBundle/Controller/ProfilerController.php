@@ -36,12 +36,12 @@ class ProfilerController
     private TemplateManager $templateManager;
 
     public function __construct(
-        private UrlGeneratorInterface $generator,
-        private ?Profiler $profiler,
-        private Environment $twig,
-        private array $templates,
-        private ?ContentSecurityPolicyHandler $cspHandler = null,
-        private ?string $baseDir = null,
+        private readonly UrlGeneratorInterface $generator,
+        private readonly ?Profiler $profiler,
+        private readonly Environment $twig,
+        private readonly array $templates,
+        private readonly ?ContentSecurityPolicyHandler $cspHandler = null,
+        private readonly ?string $baseDir = null,
     ) {
     }
 

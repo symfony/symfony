@@ -13,8 +13,8 @@ namespace Symfony\Bundle\FrameworkBundle\Tests\Functional\Bundle\TestBundle\Test
 
 class PublicService
 {
-    private NonPublicService $nonPublicService;
-    private PrivateService $privateService;
+    private readonly NonPublicService $nonPublicService;
+    private readonly PrivateService $privateService;
     private PrivateService $decorated;
     public object $nonSharedService;
     public object $nonSharedAlias;

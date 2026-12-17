@@ -34,9 +34,9 @@ class TraceableResponse implements ResponseInterface, StreamableInterface
 {
     public function __construct(
         private HttpClientInterface $client,
-        private ResponseInterface $response,
+        private readonly ResponseInterface $response,
         private mixed &$content = false,
-        private ?StopwatchEvent $event = null,
+        private readonly ?StopwatchEvent $event = null,
     ) {
         $this->canary = new Canary(static function () use ($event) {
             if ($event?->isStarted()) {
@@ -46,7 +46,7 @@ class TraceableResponse implements ResponseInterface, StreamableInterface
     }
 
     // Declared after the constructor, which promotes $response, so that the event includes the time spent destructing it
-    private Canary $canary;
+    private readonly Canary $canary;
 
     public function __serialize(): array
     {

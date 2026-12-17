@@ -61,16 +61,16 @@ if (!interface_exists(RequestFactoryInterface::class)) {
 final class HttplugClient implements ClientInterface, HttpAsyncClient, RequestFactoryInterface, StreamFactoryInterface, UriFactoryInterface, ShutdownInterface
 {
     private HttpClientInterface $client;
-    private ResponseFactoryInterface $responseFactory;
-    private StreamFactoryInterface $streamFactory;
+    private readonly ResponseFactoryInterface $responseFactory;
+    private readonly StreamFactoryInterface $streamFactory;
     private bool $autoUpgradeHttpVersion = true;
 
     /**
      * @var \SplObjectStorage<ResponseInterface, array{RequestInterface, Promise}>|null
      */
-    private ?\SplObjectStorage $promisePool;
+    private readonly ?\SplObjectStorage $promisePool;
 
-    private HttplugWaitLoop $waitLoop;
+    private readonly HttplugWaitLoop $waitLoop;
 
     public function __construct(?HttpClientInterface $client = null, ?ResponseFactoryInterface $responseFactory = null, ?StreamFactoryInterface $streamFactory = null)
     {

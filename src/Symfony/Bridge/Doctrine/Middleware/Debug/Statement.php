@@ -26,7 +26,7 @@ use Symfony\Component\Stopwatch\Stopwatch;
  */
 final class Statement extends AbstractStatementMiddleware
 {
-    private Query $query;
+    private readonly Query $query;
 
     public function __construct(
         StatementInterface $statement,

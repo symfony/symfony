@@ -22,10 +22,10 @@ use Symfony\Component\Messenger\Envelope;
 final class SyncMessageFailedEvent
 {
     public function __construct(
-        private Envelope $envelope,
-        private string $transportName,
-        private \Throwable $throwable,
-        private bool $willRetry,
+        private readonly Envelope $envelope,
+        private readonly string $transportName,
+        private readonly \Throwable $throwable,
+        private readonly bool $willRetry,
     ) {
     }
 

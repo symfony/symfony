@@ -25,8 +25,8 @@ use Symfony\Component\Finder\SplFileInfo;
 class ExcludeDirectoryFilterIterator extends \FilterIterator implements \RecursiveIterator
 {
     /** @var \Iterator<string, SplFileInfo> */
-    private \Iterator $iterator;
-    private bool $isRecursive;
+    private readonly \Iterator $iterator;
+    private readonly bool $isRecursive;
     /** @var array<string, true> */
     private array $excludedDirs = [];
     private ?string $excludedPattern = null;

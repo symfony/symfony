@@ -25,7 +25,7 @@ use Symfony\Component\Messenger\Middleware\StackInterface;
 class DoctrineDbalOpenTransactionLoggerMiddleware extends AbstractDoctrineDbalMiddleware
 {
     /** @var list<string> */
-    private array $connectionNames;
+    private readonly array $connectionNames;
 
     private bool $isHandling = false;
 

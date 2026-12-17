@@ -24,9 +24,9 @@ namespace Symfony\Component\CssSelector\Node;
 class CombinedSelectorNode extends AbstractNode
 {
     public function __construct(
-        private NodeInterface $selector,
-        private string $combinator,
-        private NodeInterface $subSelector,
+        private readonly NodeInterface $selector,
+        private readonly string $combinator,
+        private readonly NodeInterface $subSelector,
     ) {
     }
 

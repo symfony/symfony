@@ -34,7 +34,7 @@ class SessionTokenStorage implements ClearableTokenStorageInterface
      * @param string $namespace The namespace under which the token is stored in the requestStack
      */
     public function __construct(
-        private RequestStack $requestStack,
+        private readonly RequestStack $requestStack,
         private string $namespace = self::SESSION_NAMESPACE,
     ) {
     }

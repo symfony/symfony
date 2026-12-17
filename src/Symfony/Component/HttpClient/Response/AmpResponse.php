@@ -50,9 +50,9 @@ final class AmpResponse implements ResponseInterface, StreamableInterface
 
     private static string $nextId = 'a';
 
-    private Canary $countCanary;
+    private readonly Canary $countCanary;
     private ?array $options;
-    private \Closure $onProgress;
+    private readonly \Closure $onProgress;
 
     /**
      * @internal

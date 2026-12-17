@@ -1077,7 +1077,7 @@ class RequestPayloadValueResolverTest extends TestCase
     public function testPayloadFormatSupportedByTheSerializerIsNotNormalized(string $format, string $contentType, string $content, ?string $acceptFormat, DecoderInterface $decoder)
     {
         $decoder = new class($format, $decoder) implements DecoderInterface {
-            public function __construct(private string $format, private DecoderInterface $decoder)
+            public function __construct(private readonly string $format, private readonly DecoderInterface $decoder)
             {
             }
 
@@ -2314,9 +2314,9 @@ class User
 {
     public function __construct(
         #[Assert\NotBlank, Assert\Email]
-        private string $email,
+        private readonly string $email,
         #[Assert\NotBlank]
-        private string $password,
+        private readonly string $password,
     ) {
     }
 
@@ -2374,7 +2374,7 @@ class FormPayloadWithBool
 
 class RequestPayloadDenormalizer implements DenormalizerInterface
 {
-    public function __construct(private RequestPayload $payload)
+    public function __construct(private readonly RequestPayload $payload)
     {
     }
 

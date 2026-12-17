@@ -60,7 +60,7 @@ use Symfony\Component\RateLimiter\LimiterInterface;
 class Worker
 {
     private bool $shouldStop = false;
-    private WorkerMetadata $metadata;
+    private readonly WorkerMetadata $metadata;
     private array $acks = [];
     private ?DeferredBatchMessageQueue $unacks = null;
     /**
@@ -81,14 +81,14 @@ class Worker
      * @param CooldownStrategyInterface[] $cooldownStrategies Where the key is the transport name
      */
     public function __construct(
-        private array $receivers,
-        private MessageBusInterface $bus,
-        private ?EventDispatcherInterface $eventDispatcher = null,
+        private readonly array $receivers,
+        private readonly MessageBusInterface $bus,
+        private readonly ?EventDispatcherInterface $eventDispatcher = null,
         private ?LoggerInterface $logger = null,
-        private ?array $rateLimiters = null,
+        private readonly ?array $rateLimiters = null,
         private ClockInterface $clock = new Clock(),
         ?MessageExecutionStrategyInterface $messageExecutionStrategy = null,
-        private array $cooldownStrategies = [],
+        private readonly array $cooldownStrategies = [],
     ) {
         $this->metadata = new WorkerMetadata([
             'transportNames' => array_keys($receivers),

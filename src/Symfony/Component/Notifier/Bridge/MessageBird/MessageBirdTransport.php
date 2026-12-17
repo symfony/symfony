@@ -29,8 +29,8 @@ final class MessageBirdTransport extends AbstractTransport
     protected const HOST = 'rest.messagebird.com';
 
     public function __construct(
-        #[\SensitiveParameter] private string $token,
-        private string $from,
+        #[\SensitiveParameter] private readonly string $token,
+        private readonly string $from,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

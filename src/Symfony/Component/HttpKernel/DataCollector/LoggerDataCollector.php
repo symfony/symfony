@@ -34,8 +34,8 @@ class LoggerDataCollector extends DataCollector implements LateDataCollectorInte
 
     public function __construct(
         ?object $logger = null,
-        private ?string $containerPathPrefix = null,
-        private ?RequestStack $requestStack = null,
+        private readonly ?string $containerPathPrefix = null,
+        private readonly ?RequestStack $requestStack = null,
     ) {
         $this->logger = DebugLoggerConfigurator::getDebugLogger($logger);
     }

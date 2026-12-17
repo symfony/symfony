@@ -105,14 +105,14 @@ class DoctrinePostgreSqlKeepaliveIntegrationTest extends TestCase
     private function createAlarmOnCommitMiddleware(\stdClass $alarm): Middleware
     {
         return new class($alarm) implements Middleware {
-            public function __construct(private \stdClass $alarm)
+            public function __construct(private readonly \stdClass $alarm)
             {
             }
 
             public function wrap(Driver $driver): Driver
             {
                 return new class($driver, $this->alarm) extends AbstractDriverMiddleware {
-                    public function __construct(Driver $driver, private \stdClass $alarm)
+                    public function __construct(Driver $driver, private readonly \stdClass $alarm)
                     {
                         parent::__construct($driver);
                     }
@@ -120,7 +120,7 @@ class DoctrinePostgreSqlKeepaliveIntegrationTest extends TestCase
                     public function connect(#[\SensitiveParameter] array $params): Driver\Connection
                     {
                         return new class(parent::connect($params), $this->alarm) extends AbstractConnectionMiddleware {
-                            public function __construct(Driver\Connection $connection, private \stdClass $alarm)
+                            public function __construct(Driver\Connection $connection, private readonly \stdClass $alarm)
                             {
                                 parent::__construct($connection);
                             }

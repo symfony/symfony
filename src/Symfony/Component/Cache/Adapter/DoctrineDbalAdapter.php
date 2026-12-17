@@ -40,7 +40,7 @@ class DoctrineDbalAdapter extends AbstractAdapter implements PruneableInterface
 {
     private const MAX_KEY_LENGTH = 255;
 
-    private MarshallerInterface $marshaller;
+    private readonly MarshallerInterface $marshaller;
     private Connection $conn;
     private bool $closeOnShutdown = false;
     private bool $useWal = false;

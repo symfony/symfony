@@ -33,7 +33,7 @@ use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 final class DispatchOnFailureMiddleware implements MiddlewareInterface
 {
     public function __construct(
-        private MessageBusInterface $bus,
+        private readonly MessageBusInterface $bus,
         private ?LoggerInterface $logger = null,
     ) {
     }

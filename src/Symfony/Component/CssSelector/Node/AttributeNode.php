@@ -24,10 +24,10 @@ namespace Symfony\Component\CssSelector\Node;
 class AttributeNode extends AbstractNode
 {
     public function __construct(
-        private NodeInterface $selector,
+        private readonly NodeInterface $selector,
         private ?string $namespace,
-        private string $attribute,
-        private string $operator,
+        private readonly string $attribute,
+        private readonly string $operator,
         private ?string $value,
     ) {
     }

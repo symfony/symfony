@@ -30,7 +30,7 @@ class LoggingMiddleware implements MiddlewareInterface
     /**
      * @var \Closure(): int
      */
-    private \Closure $memoryResolver;
+    private readonly \Closure $memoryResolver;
 
     /**
      * @param ?(callable(): int) $memoryResolver

@@ -53,15 +53,15 @@ class TranslationExtractCommand extends Command
      * @param \Closure():KernelInterface|KernelInterface $kernel
      */
     public function __construct(
-        private \Closure|KernelInterface $kernel,
-        private TranslationWriterInterface $writer,
-        private TranslationReaderInterface $reader,
-        private ExtractorInterface $extractor,
+        private readonly \Closure|KernelInterface $kernel,
+        private readonly TranslationWriterInterface $writer,
+        private readonly TranslationReaderInterface $reader,
+        private readonly ExtractorInterface $extractor,
         private string $defaultLocale,
-        private ?string $defaultTransPath = null,
-        private ?string $defaultViewsPath = null,
-        private array $transPaths = [],
-        private array $codePaths = [],
+        private readonly ?string $defaultTransPath = null,
+        private readonly ?string $defaultViewsPath = null,
+        private readonly array $transPaths = [],
+        private readonly array $codePaths = [],
         private array $enabledLocales = [],
     ) {
         $this->enabledLocales = array_filter($enabledLocales);

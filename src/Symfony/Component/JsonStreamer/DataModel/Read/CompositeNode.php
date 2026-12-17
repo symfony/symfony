@@ -36,7 +36,7 @@ final class CompositeNode implements DataModelNodeInterface
     /**
      * @var list<DataModelNodeInterface>
      */
-    private array $nodes;
+    private readonly array $nodes;
 
     /**
      * @param list<DataModelNodeInterface> $nodes

@@ -46,12 +46,12 @@ class DebugCommand extends Command
      * @param iterable<LoaderInterface>|null $loaders
      */
     public function __construct(
-        private Environment $twig,
-        private ?string $projectDir = null,
-        private array $bundlesMetadata = [],
-        private ?string $twigDefaultPath = null,
-        private ?FileLinkFormatter $fileLinkFormatter = null,
-        private ?iterable $loaders = null,
+        private readonly Environment $twig,
+        private readonly ?string $projectDir = null,
+        private readonly array $bundlesMetadata = [],
+        private readonly ?string $twigDefaultPath = null,
+        private readonly ?FileLinkFormatter $fileLinkFormatter = null,
+        private readonly ?iterable $loaders = null,
     ) {
         parent::__construct();
     }

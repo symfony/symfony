@@ -806,7 +806,7 @@ class TestKernel extends AbstractKernel
         registerBundles as public;
     }
 
-    public function __construct(string $env, bool $debug, private string $dir = '')
+    public function __construct(string $env, bool $debug, private readonly string $dir = '')
     {
         parent::__construct($env, $debug);
     }
@@ -842,7 +842,7 @@ class BuildHookKernel extends TestKernel
 
 class BuildCallbackKernel extends TestKernel
 {
-    public function __construct(string $env, bool $debug, string $dir, private ?\Closure $buildCallback = null)
+    public function __construct(string $env, bool $debug, string $dir, private readonly ?\Closure $buildCallback = null)
     {
         parent::__construct($env, $debug, $dir);
     }
@@ -871,7 +871,7 @@ class PublicConfigurationKernel extends AbstractKernel
         registerContainerConfiguration as public;
     }
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }
@@ -973,7 +973,7 @@ class BundleTestKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(private array $testBundles, private string $dir)
+    public function __construct(private readonly array $testBundles, private readonly string $dir)
     {
         parent::__construct('test', true);
     }
@@ -1115,7 +1115,7 @@ class RequiredBundleKernel extends TestKernel
         registerBundles as public;
     }
 
-    public function __construct(string $env, bool $debug, private string $testDir, private array $bundlesDefinition)
+    public function __construct(string $env, bool $debug, private readonly string $testDir, private readonly array $bundlesDefinition)
     {
         parent::__construct($env, $debug, $testDir);
     }

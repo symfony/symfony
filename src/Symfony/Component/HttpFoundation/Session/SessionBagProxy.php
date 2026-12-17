@@ -20,7 +20,7 @@ final class SessionBagProxy implements SessionBagInterface
 {
     private array $data;
     private ?int $usageIndex;
-    private ?\Closure $usageReporter;
+    private readonly ?\Closure $usageReporter;
 
     public function __construct(
         private SessionBagInterface $bag,

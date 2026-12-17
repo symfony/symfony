@@ -21,7 +21,7 @@ use Symfony\Component\RateLimiter\LimiterInterface;
  */
 final class WorkerRateLimitedEvent
 {
-    public function __construct(private LimiterInterface $limiter, private string $transportName)
+    public function __construct(private readonly LimiterInterface $limiter, private readonly string $transportName)
     {
     }
 

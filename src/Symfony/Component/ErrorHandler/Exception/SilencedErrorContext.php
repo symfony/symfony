@@ -21,7 +21,7 @@ class SilencedErrorContext implements \JsonSerializable
     public int $count = 1;
 
     public function __construct(
-        private int $severity,
+        private readonly int $severity,
         private string $file,
         private int $line,
         private array $trace = [],

@@ -87,7 +87,7 @@ class Application implements ResetInterface
     private HelperSet $helperSet;
     private ?EventDispatcherInterface $dispatcher = null;
     private ?ArgumentResolverInterface $argumentResolver = null;
-    private Terminal $terminal;
+    private readonly Terminal $terminal;
     private string $defaultCommand;
     private bool $singleCommand = false;
     private bool $initialized = false;

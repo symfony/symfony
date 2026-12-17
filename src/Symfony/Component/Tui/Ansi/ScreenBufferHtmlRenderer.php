@@ -23,8 +23,8 @@ use Symfony\Component\Tui\Terminal\ScreenBuffer;
  */
 final class ScreenBufferHtmlRenderer
 {
-    private Color $defaultForeground;
-    private Color $defaultBackground;
+    private readonly Color $defaultForeground;
+    private readonly Color $defaultBackground;
 
     public function __construct(
         ?Color $defaultForeground = null,

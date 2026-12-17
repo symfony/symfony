@@ -43,7 +43,7 @@ class FormFactoryBuilder implements FormFactoryBuilderInterface
     private array $typeGuessers = [];
 
     public function __construct(
-        private bool $forceCoreExtension = false,
+        private readonly bool $forceCoreExtension = false,
     ) {
     }
 

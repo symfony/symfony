@@ -1147,7 +1147,7 @@ class InvokableListenerService
 
 final class DecoratingListener
 {
-    public function __construct(private TaggedInvokableListener $inner)
+    public function __construct(private readonly TaggedInvokableListener $inner)
     {
     }
 
@@ -1158,7 +1158,7 @@ final class DecoratingListener
 
 final class SubscribingDecorator implements EventSubscriberInterface
 {
-    public function __construct(private object $inner)
+    public function __construct(private readonly object $inner)
     {
     }
 

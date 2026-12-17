@@ -91,7 +91,7 @@ class ErrorHandler
     private int $screamedErrors = 0x55; // E_ERROR + E_CORE_ERROR + E_COMPILE_ERROR + E_PARSE
     private int $loggedErrors = 0;
     private array $installedLoggers = [];
-    private \Closure $configureException;
+    private readonly \Closure $configureException;
 
     private bool $isRecursive = false;
     private bool $isRoot = false;
@@ -189,7 +189,7 @@ class ErrorHandler
 
     public function __construct(
         ?BufferingLogger $bootstrappingLogger = null,
-        private bool $debug = false,
+        private readonly bool $debug = false,
     ) {
         if ($bootstrappingLogger) {
             $this->bootstrappingLogger = $bootstrappingLogger;

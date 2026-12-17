@@ -20,7 +20,7 @@ use Symfony\Component\Notifier\Message\MessageInterface;
 final class NotificationTransportIsEqual extends Constraint
 {
     public function __construct(
-        private ?string $expectedText,
+        private readonly ?string $expectedText,
     ) {
     }
 

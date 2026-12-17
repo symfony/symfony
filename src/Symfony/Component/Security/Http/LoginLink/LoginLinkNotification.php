@@ -30,7 +30,7 @@ use Symfony\Component\Notifier\Recipient\SmsRecipientInterface;
 class LoginLinkNotification extends Notification implements EmailNotificationInterface, SmsNotificationInterface
 {
     public function __construct(
-        private LoginLinkDetails $loginLinkDetails,
+        private readonly LoginLinkDetails $loginLinkDetails,
         string $subject,
         array $channels = [],
     ) {

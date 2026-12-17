@@ -30,8 +30,8 @@ final class FreeMobileTransport extends AbstractTransport
     protected const HOST = 'smsapi.free-mobile.fr/sendmsg';
 
     public function __construct(
-        private string $login,
-        #[\SensitiveParameter] private string $password,
+        private readonly string $login,
+        #[\SensitiveParameter] private readonly string $password,
         private string $phone,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,

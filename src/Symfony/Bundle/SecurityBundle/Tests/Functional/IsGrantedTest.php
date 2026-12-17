@@ -115,7 +115,7 @@ class IsGrantedPostVoter extends Voter
 class IsGrantedDecoratingValueResolver implements ValueResolverInterface, EventSubscriberInterface
 {
     public function __construct(
-        private RequestPayloadValueResolver $inner,
+        private readonly RequestPayloadValueResolver $inner,
     ) {
     }
 

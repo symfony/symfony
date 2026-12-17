@@ -30,10 +30,10 @@ final class OctopushTransport extends AbstractTransport
     protected const HOST = 'www.octopush-dm.com';
 
     public function __construct(
-        private string $userLogin,
-        #[\SensitiveParameter] private string $apiKey,
-        private string $from,
-        private string $type,
+        private readonly string $userLogin,
+        #[\SensitiveParameter] private readonly string $apiKey,
+        private readonly string $from,
+        private readonly string $type,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

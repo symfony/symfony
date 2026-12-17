@@ -44,7 +44,7 @@ class AssetsInstallCommand extends Command
 
     public function __construct(
         private Filesystem $filesystem,
-        private string $projectDir,
+        private readonly string $projectDir,
     ) {
         parent::__construct();
     }

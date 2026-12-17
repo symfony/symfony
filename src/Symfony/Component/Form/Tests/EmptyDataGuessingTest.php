@@ -353,7 +353,7 @@ class EmptyDataGuessingTest extends FormIntegrationTestCase
     protected function getTypeGuessers(): array
     {
         return [new class($this) implements FormTypeGuesserInterface {
-            public function __construct(private EmptyDataGuessingTest $test)
+            public function __construct(private readonly EmptyDataGuessingTest $test)
             {
             }
 

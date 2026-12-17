@@ -23,8 +23,8 @@ use Symfony\Component\Form\Exception\TransformationFailedException;
  */
 class DateTimeToArrayTransformer extends BaseDateTimeTransformer
 {
-    private array $fields;
-    private \DateTimeInterface $referenceDate;
+    private readonly array $fields;
+    private readonly \DateTimeInterface $referenceDate;
 
     /**
      * @param string|null   $inputTimezone  The input timezone
@@ -36,7 +36,7 @@ class DateTimeToArrayTransformer extends BaseDateTimeTransformer
         ?string $inputTimezone = null,
         ?string $outputTimezone = null,
         ?array $fields = null,
-        private bool $pad = false,
+        private readonly bool $pad = false,
         ?\DateTimeInterface $referenceDate = null,
     ) {
         parent::__construct($inputTimezone, $outputTimezone);

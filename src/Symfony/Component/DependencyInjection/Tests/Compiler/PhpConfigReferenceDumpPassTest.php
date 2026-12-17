@@ -172,7 +172,7 @@ class TestBundle extends AbstractBundle
 
 class TestExtension extends Extension
 {
-    public function __construct(private bool $fromBundle)
+    public function __construct(private readonly bool $fromBundle)
     {
     }
 
@@ -203,7 +203,7 @@ class TestExtension extends Extension
 
 class TestConfiguration implements ConfigurationInterface
 {
-    public function __construct(private bool $fromBundle)
+    public function __construct(private readonly bool $fromBundle)
     {
     }
 

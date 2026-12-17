@@ -23,7 +23,7 @@ final class SlackSentMessage extends SentMessage
     public function __construct(
         MessageInterface $original,
         string $transport,
-        private string $channelId,
+        private readonly string $channelId,
         string $messageId,
     ) {
         parent::__construct($original, $transport);

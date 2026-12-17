@@ -30,9 +30,9 @@ final class VonageTransport extends AbstractTransport
     protected const HOST = 'rest.nexmo.com';
 
     public function __construct(
-        #[\SensitiveParameter] private string $apiKey,
-        #[\SensitiveParameter] private string $apiSecret,
-        private string $from,
+        #[\SensitiveParameter] private readonly string $apiKey,
+        #[\SensitiveParameter] private readonly string $apiSecret,
+        private readonly string $from,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

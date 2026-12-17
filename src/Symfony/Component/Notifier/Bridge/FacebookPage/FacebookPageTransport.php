@@ -35,9 +35,9 @@ final class FacebookPageTransport extends AbstractTransport
     protected const HOST = 'graph.facebook.com';
 
     public function __construct(
-        #[\SensitiveParameter] private string $pageAccessToken,
-        private string $pageId,
-        private string $apiVersion,
+        #[\SensitiveParameter] private readonly string $pageAccessToken,
+        private readonly string $pageId,
+        private readonly string $apiVersion,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

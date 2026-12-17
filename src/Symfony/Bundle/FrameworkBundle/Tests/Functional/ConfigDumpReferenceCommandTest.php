@@ -226,7 +226,7 @@ class ConfigDumpReferenceCommandTest extends AbstractWebTestCase
         };
 
         $bundle = new class($extension) extends Bundle {
-            public function __construct(private Extension $markupExtension)
+            public function __construct(private readonly Extension $markupExtension)
             {
                 $this->name = 'MarkupTestBundle';
             }
@@ -238,7 +238,7 @@ class ConfigDumpReferenceCommandTest extends AbstractWebTestCase
         };
 
         $kernel = new class($bundle) extends Kernel {
-            public function __construct(private Bundle $markupBundle)
+            public function __construct(private readonly Bundle $markupBundle)
             {
                 parent::__construct('test', false);
             }

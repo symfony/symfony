@@ -25,8 +25,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
 class ResponseListener implements EventSubscriberInterface
 {
     public function __construct(
-        private string $charset,
-        private bool $addContentLanguageHeader = false,
+        private readonly string $charset,
+        private readonly bool $addContentLanguageHeader = false,
     ) {
     }
 

@@ -30,7 +30,7 @@ class RoundRobinTransport implements TransportInterface
      */
     private \SplObjectStorage $deadTransports;
     private array $transports = [];
-    private int $retryPeriod;
+    private readonly int $retryPeriod;
     private int $cursor = -1;
 
     /**

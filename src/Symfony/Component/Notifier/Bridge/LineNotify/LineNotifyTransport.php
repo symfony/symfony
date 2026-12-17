@@ -30,7 +30,7 @@ final class LineNotifyTransport extends AbstractTransport
     protected const HOST = 'notify-api.line.me';
 
     public function __construct(
-        #[\SensitiveParameter] private string $token,
+        #[\SensitiveParameter] private readonly string $token,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

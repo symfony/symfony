@@ -59,11 +59,11 @@ class Cookie
         ?string $value,
         string|int|null $expires = null,
         ?string $path = null,
-        private string $domain = '',
-        private bool $secure = false,
-        private bool $httponly = true,
+        private readonly string $domain = '',
+        private readonly bool $secure = false,
+        private readonly bool $httponly = true,
         bool $encodedValue = false,
-        private ?string $samesite = null,
+        private readonly ?string $samesite = null,
     ) {
         if ($encodedValue) {
             $this->rawValue = $value ?? '';

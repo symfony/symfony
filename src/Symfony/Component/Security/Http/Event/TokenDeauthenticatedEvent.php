@@ -37,11 +37,11 @@ final class TokenDeauthenticatedEvent extends Event
      * @param AuthenticationException|null $exception       The reason a listener of CheckRefreshedUserEvent gave to deauthenticate
      */
     public function __construct(
-        private TokenInterface $originalToken,
-        private Request $request,
-        private ?string $reason = null,
-        private array $providerClasses = [],
-        private ?AuthenticationException $exception = null,
+        private readonly TokenInterface $originalToken,
+        private readonly Request $request,
+        private readonly ?string $reason = null,
+        private readonly array $providerClasses = [],
+        private readonly ?AuthenticationException $exception = null,
     ) {
     }
 

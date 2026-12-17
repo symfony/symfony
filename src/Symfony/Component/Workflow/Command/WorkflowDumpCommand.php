@@ -48,7 +48,7 @@ class WorkflowDumpCommand extends Command
     ];
 
     public function __construct(
-        private ServiceProviderInterface $workflows,
+        private readonly ServiceProviderInterface $workflows,
         ?ListenerIntrospectionInterface $dispatcher = null,
     ) {
         parent::__construct();

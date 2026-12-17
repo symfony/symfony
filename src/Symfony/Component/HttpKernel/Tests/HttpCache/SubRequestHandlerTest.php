@@ -226,7 +226,7 @@ class SubRequestHandlerTest extends TestCase
 class TestSubRequestHandlerKernel implements HttpKernelInterface
 {
     public function __construct(
-        private \Closure $assertCallback,
+        private readonly \Closure $assertCallback,
     ) {
     }
 

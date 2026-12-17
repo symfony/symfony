@@ -19,7 +19,7 @@ final class TaggedClassMapArgument implements ArgumentInterface
     use ArgumentTrait;
 
     private array $values = [];
-    private string $indexAttribute;
+    private readonly string $indexAttribute;
 
     /**
      * @param string      $tag            The tag name identifying the target classes
@@ -28,9 +28,9 @@ final class TaggedClassMapArgument implements ArgumentInterface
      * @param string[]    $exclude        FQCNs to exclude from the class map
      */
     public function __construct(
-        private string $tag,
+        private readonly string $tag,
         ?string $indexAttribute = null,
-        private array $exclude = [],
+        private readonly array $exclude = [],
     ) {
         $this->indexAttribute = $indexAttribute ?? (preg_match('/[^.]++$/', $tag, $matches) ? $matches[0] : $tag);
     }

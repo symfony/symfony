@@ -978,7 +978,7 @@ class GuzzleHttpHandlerTest extends TestCase
         $response->method('getInfo')->willReturnCallback(static fn (?string $type = null) => null === $type ? [] : null);
 
         $client = new class($response) implements HttpClientInterface {
-            public function __construct(private SymfonyResponseInterface $response)
+            public function __construct(private readonly SymfonyResponseInterface $response)
             {
             }
 

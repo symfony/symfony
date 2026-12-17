@@ -23,10 +23,10 @@ class RoutingConfigurator
 
     public function __construct(
         RouteCollection $collection,
-        private PhpFileLoader $loader,
+        private readonly PhpFileLoader $loader,
         private string $path,
         private string $file,
-        private ?string $env = null,
+        private readonly ?string $env = null,
     ) {
         $this->collection = $collection;
     }

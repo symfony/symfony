@@ -16,7 +16,7 @@ use Symfony\Component\Serializer\SerializerInterface;
 final class SerializerPayloadSerializer implements PayloadSerializerInterface
 {
     public function __construct(
-        private SerializerInterface $serializer,
+        private readonly SerializerInterface $serializer,
     ) {
     }
 

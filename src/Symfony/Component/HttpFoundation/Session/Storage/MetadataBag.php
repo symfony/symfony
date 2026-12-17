@@ -38,9 +38,9 @@ class MetadataBag implements SessionBagInterface
      * @param int|null $cookieLifetime  The configured cookie lifetime; null to read from php.ini
      */
     public function __construct(
-        private string $storageKey = '_sf2_meta',
-        private int $updateThreshold = 0,
-        private ?int $cookieLifetime = null,
+        private readonly string $storageKey = '_sf2_meta',
+        private readonly int $updateThreshold = 0,
+        private readonly ?int $cookieLifetime = null,
         private ?ClockInterface $clock = null,
     ) {
     }

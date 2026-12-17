@@ -24,7 +24,7 @@ class MissingConstructorArgumentsException extends RuntimeException
         string $message,
         int $code = 0,
         ?\Throwable $previous = null,
-        private array $missingArguments = [],
+        private readonly array $missingArguments = [],
         private ?string $class = null,
     ) {
         parent::__construct($message, $code, $previous);

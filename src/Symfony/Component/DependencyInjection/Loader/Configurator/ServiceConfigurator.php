@@ -48,12 +48,12 @@ class ServiceConfigurator extends AbstractServiceConfigurator
     public function __construct(
         private ContainerBuilder $container,
         private array $instanceof,
-        private bool $allowParent,
+        private readonly bool $allowParent,
         ServicesConfigurator $parent,
         Definition $definition,
         ?string $id,
         array $defaultTags,
-        private ?string $path = null,
+        private readonly ?string $path = null,
     ) {
         parent::__construct($parent, $definition, $id, $defaultTags);
     }

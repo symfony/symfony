@@ -223,7 +223,7 @@ class DispatchOnFailureIntegrationTest extends TestCase
         $this->senders->set('flaky', new class($flaky) implements SenderInterface {
             private int $failures = 1;
 
-            public function __construct(private SenderInterface $sender)
+            public function __construct(private readonly SenderInterface $sender)
             {
             }
 

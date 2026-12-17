@@ -518,7 +518,7 @@ class TestMessengerKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }
@@ -550,7 +550,7 @@ class TestDeduplicationKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir, private string $lockFactory = 'lock.dedup.factory', private bool $withDefaultLockFactory = false)
+    public function __construct(string $env, bool $debug, private readonly string $dir, private string $lockFactory = 'lock.dedup.factory', private readonly bool $withDefaultLockFactory = false)
     {
         parent::__construct($env, $debug);
     }
@@ -592,7 +592,7 @@ class TestSyncRetryKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }
@@ -632,7 +632,7 @@ class TestFlowContextKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }
@@ -668,7 +668,7 @@ class TestMessageIdGeneratorKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }
@@ -710,7 +710,7 @@ class FlowContextHandler
     public static array $handled = [];
 
     public function __construct(
-        private MessageBusInterface $bus,
+        private readonly MessageBusInterface $bus,
     ) {
     }
 
@@ -769,7 +769,7 @@ class TestSigningKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }
@@ -818,7 +818,7 @@ class TestSignedSyncRetryKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }
@@ -860,7 +860,7 @@ class TestSignedFailureTransportKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }
@@ -896,7 +896,7 @@ class TestAttributeMiddlewareKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }
@@ -929,7 +929,7 @@ class TestTypedBusesKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }
@@ -1016,7 +1016,7 @@ class TestInteropSerializerKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }
@@ -1062,7 +1062,7 @@ class TestOutboxDsnKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }
@@ -1096,7 +1096,7 @@ class TestCloseableTransportKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }
@@ -1178,7 +1178,7 @@ class TestHandlersLocatorCompilerPassKernel extends AbstractKernel
     /** @var list<string> */
     public array $handledMessages = [];
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }
@@ -1196,7 +1196,7 @@ class TestHandlersLocatorCompilerPassKernel extends AbstractKernel
     protected function build(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new class($this) implements CompilerPassInterface {
-            public function __construct(private TestHandlersLocatorCompilerPassKernel $kernel)
+            public function __construct(private readonly TestHandlersLocatorCompilerPassKernel $kernel)
             {
             }
 
@@ -1233,7 +1233,7 @@ class TestTracedMessengerKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }

@@ -22,7 +22,7 @@ use Symfony\Component\Messenger\Stamp\NonSendableStampInterface;
  */
 final class MongoDbSessionStamp implements NonSendableStampInterface
 {
-    public function __construct(private Session $session)
+    public function __construct(private readonly Session $session)
     {
     }
 

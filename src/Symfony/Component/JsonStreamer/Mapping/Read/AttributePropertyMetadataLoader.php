@@ -34,8 +34,8 @@ final class AttributePropertyMetadataLoader implements PropertyMetadataLoaderInt
 {
     public function __construct(
         private PropertyMetadataLoaderInterface $decorated,
-        private ContainerInterface $transformers,
-        private TypeResolverInterface $typeResolver,
+        private readonly ContainerInterface $transformers,
+        private readonly TypeResolverInterface $typeResolver,
     ) {
     }
 

@@ -30,8 +30,8 @@ use Symfony\Component\Messenger\Middleware\HandleMessageMiddleware;
 final class HandledStamp implements StampInterface
 {
     public function __construct(
-        private mixed $result,
-        private string $handlerName,
+        private readonly mixed $result,
+        private readonly string $handlerName,
     ) {
     }
 

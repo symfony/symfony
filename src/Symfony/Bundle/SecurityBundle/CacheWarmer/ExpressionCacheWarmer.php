@@ -24,8 +24,8 @@ final class ExpressionCacheWarmer implements CacheWarmerInterface
      * @param iterable<mixed, Expression|string> $expressions
      */
     public function __construct(
-        private iterable $expressions,
-        private ExpressionLanguage $expressionLanguage,
+        private readonly iterable $expressions,
+        private readonly ExpressionLanguage $expressionLanguage,
     ) {
         trigger_deprecation('symfony/security-bundle', '8.2', 'The "%s" class is deprecated, as the expressions of "access_control" rules are compiled when warming up the cache.', self::class);
     }

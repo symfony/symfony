@@ -26,7 +26,7 @@ use Symfony\Component\Security\Http\Event\CheckPassportEvent;
 class UserProviderListener
 {
     public function __construct(
-        private UserProviderInterface $userProvider,
+        private readonly UserProviderInterface $userProvider,
     ) {
     }
 

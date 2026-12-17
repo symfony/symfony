@@ -34,8 +34,8 @@ class MessageBus implements MessageBusInterface
      */
     public function __construct(
         iterable $middlewareHandlers = [],
-        private array $messageTypes = [],
-        private bool $unwrapExceptions = false,
+        private readonly array $messageTypes = [],
+        private readonly bool $unwrapExceptions = false,
     ) {
         if ($middlewareHandlers instanceof \IteratorAggregate) {
             $this->middlewareAggregate = $middlewareHandlers;
@@ -48,7 +48,7 @@ class MessageBus implements MessageBusInterface
                 private \ArrayObject $cachedIterator;
 
                 public function __construct(
-                    private \Traversable $middlewareHandlers,
+                    private readonly \Traversable $middlewareHandlers,
                 ) {
                 }
 

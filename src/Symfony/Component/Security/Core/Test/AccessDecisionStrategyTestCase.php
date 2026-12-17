@@ -68,7 +68,7 @@ abstract class AccessDecisionStrategyTestCase extends TestCase
     {
         return new class($vote) implements VoterInterface {
             public function __construct(
-                private int $vote,
+                private readonly int $vote,
             ) {
             }
 

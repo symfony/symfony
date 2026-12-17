@@ -20,7 +20,7 @@ final class ZulipOptions implements MessageOptionsInterface
 {
     public function __construct(
         private ?string $topic = null,
-        private ?string $recipient = null,
+        private readonly ?string $recipient = null,
     ) {
     }
 

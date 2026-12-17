@@ -37,7 +37,7 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
     private ?int $remaining = null;
 
     private ?Dechunker $dechunker;
-    private Canary $countCanary;
+    private readonly Canary $countCanary;
 
     /**
      * @internal
@@ -47,7 +47,7 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
     public function __construct(
         private NativeClientState $multi,
         private $context,
-        private string $url,
+        private readonly string $url,
         array $options,
         array &$info,
         callable $resolver,

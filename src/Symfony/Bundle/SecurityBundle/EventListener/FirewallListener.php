@@ -25,13 +25,13 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  */
 class FirewallListener extends Firewall
 {
-    private LogoutUrlGenerator $logoutUrlGenerator;
+    private readonly LogoutUrlGenerator $logoutUrlGenerator;
 
     /**
      * @param LogoutUrlGenerator $logoutUrlGenerator Passing the removed "EventDispatcherInterface $dispatcher" as 2nd argument (pre-8.2 signature) is deprecated since Symfony 8.2
      */
     public function __construct(
-        private FirewallMapInterface $map,
+        private readonly FirewallMapInterface $map,
         LogoutUrlGenerator|EventDispatcherInterface $logoutUrlGenerator,
     ) {
         if ($logoutUrlGenerator instanceof EventDispatcherInterface) {

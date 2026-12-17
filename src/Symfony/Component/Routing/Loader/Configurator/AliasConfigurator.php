@@ -17,7 +17,7 @@ use Symfony\Component\Routing\Alias;
 class AliasConfigurator
 {
     public function __construct(
-        private Alias $alias,
+        private readonly Alias $alias,
     ) {
     }
 

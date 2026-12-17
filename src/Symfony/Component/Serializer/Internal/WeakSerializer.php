@@ -31,7 +31,7 @@ final class WeakSerializer implements SerializerInterface, NormalizerInterface, 
     /**
      * @var \WeakReference<Serializer>
      */
-    private \WeakReference $serializer;
+    private readonly \WeakReference $serializer;
 
     public function __construct(Serializer $serializer)
     {

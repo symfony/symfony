@@ -28,7 +28,7 @@ use Symfony\Component\Security\Http\Event\LoginSuccessEvent;
 class PasswordMigratingListener implements EventSubscriberInterface
 {
     public function __construct(
-        private PasswordHasherFactoryInterface $hasherFactory,
+        private readonly PasswordHasherFactoryInterface $hasherFactory,
     ) {
     }
 

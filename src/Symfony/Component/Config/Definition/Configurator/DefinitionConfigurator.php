@@ -34,9 +34,9 @@ class DefinitionConfigurator
      * @param TreeBuilder<T> $treeBuilder
      */
     public function __construct(
-        private TreeBuilder $treeBuilder,
-        private DefinitionFileLoader $loader,
-        private string $path,
+        private readonly TreeBuilder $treeBuilder,
+        private readonly DefinitionFileLoader $loader,
+        private readonly string $path,
         private string $file,
     ) {
     }

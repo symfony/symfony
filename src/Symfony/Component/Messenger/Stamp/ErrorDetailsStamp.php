@@ -21,10 +21,10 @@ use Symfony\Component\Messenger\Exception\RecoverableExceptionInterface;
 final class ErrorDetailsStamp implements StampInterface
 {
     public function __construct(
-        private string $exceptionClass,
-        private int|string $exceptionCode,
-        private string $exceptionMessage,
-        private ?FlattenException $flattenException = null,
+        private readonly string $exceptionClass,
+        private readonly int|string $exceptionCode,
+        private readonly string $exceptionMessage,
+        private readonly ?FlattenException $flattenException = null,
     ) {
     }
 

@@ -46,12 +46,12 @@ class AutowirePass extends AbstractRecursivePass
     private ?string $lastFailure = null;
     private ?string $decoratedClass = null;
     private ?string $decoratedId = null;
-    private object $defaultArgument;
+    private readonly object $defaultArgument;
     private ?\Closure $restorePreviousValue = null;
     private ?self $typesClone = null;
 
     public function __construct(
-        private bool $throwOnAutowiringException = true,
+        private readonly bool $throwOnAutowiringException = true,
     ) {
         $this->defaultArgument = new class {
             public $value;

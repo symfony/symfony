@@ -116,7 +116,7 @@ final class NotifierTest extends TestCase
             public function __construct(
                 private string $name,
                 private \ArrayObject $log,
-                private bool $supports,
+                private readonly bool $supports,
             ) {
             }
 

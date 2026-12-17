@@ -30,8 +30,8 @@ class FormRenderer implements FormRendererInterface
     private array $variableStack = [];
 
     public function __construct(
-        private FormRendererEngineInterface $engine,
-        private ?CsrfTokenManagerInterface $csrfTokenManager = null,
+        private readonly FormRendererEngineInterface $engine,
+        private readonly ?CsrfTokenManagerInterface $csrfTokenManager = null,
     ) {
     }
 

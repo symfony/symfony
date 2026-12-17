@@ -36,8 +36,8 @@ class ResizeFormListener implements EventSubscriberInterface
 {
     protected array $prototypeOptions;
 
-    private \Closure|bool $deleteEmpty;
-    private ?\Closure $entryName;
+    private readonly \Closure|bool $deleteEmpty;
+    private readonly ?\Closure $entryName;
     private array $preSetDataChildrenStack = [];
     /** @var \WeakMap<FormInterface, array<int|string, bool>> */
     private \WeakMap $initialKeys;
@@ -50,14 +50,14 @@ class ResizeFormListener implements EventSubscriberInterface
      * @param string|PropertyPathInterface|callable|null $entryName         Names the form of each entry from the entry itself instead of its key: a property path read from the entry, or a callable taking the entry and its key
      */
     public function __construct(
-        private string|array $type,
+        private readonly string|array $type,
         private array $options = [],
-        private bool $allowAdd = false,
-        private bool $allowDelete = false,
+        private readonly bool $allowAdd = false,
+        private readonly bool $allowDelete = false,
         bool|callable $deleteEmpty = false,
         ?array $prototypeOptions = null,
-        private bool $keepAsList = false,
-        private ?EntryTypeProviderInterface $entryTypeProvider = null,
+        private readonly bool $keepAsList = false,
+        private readonly ?EntryTypeProviderInterface $entryTypeProvider = null,
         string|PropertyPathInterface|callable|null $entryName = null,
     ) {
         $this->deleteEmpty = \is_bool($deleteEmpty) ? $deleteEmpty : $deleteEmpty(...);

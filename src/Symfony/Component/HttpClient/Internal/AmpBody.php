@@ -41,7 +41,7 @@ class AmpBody implements HttpContent, ReadableStream, \IteratorAggregate
     public function __construct(
         $body,
         &$info,
-        private \Closure $onProgress,
+        private readonly \Closure $onProgress,
     ) {
         $this->info = &$info;
 

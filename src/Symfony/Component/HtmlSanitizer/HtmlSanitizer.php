@@ -22,7 +22,7 @@ use Symfony\Component\HtmlSanitizer\Visitor\DomVisitor;
  */
 final class HtmlSanitizer implements HtmlSanitizerInterface
 {
-    private ParserInterface $parser;
+    private readonly ParserInterface $parser;
 
     /**
      * @var array<string, DomVisitor>

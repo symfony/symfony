@@ -462,8 +462,8 @@ class ContextListenerTest extends TestCase
 
         $provider = new class($impersonated, $impersonator) implements UserProviderInterface {
             public function __construct(
-                private CustomUser $impersonated,
-                private CustomUser $impersonator,
+                private readonly CustomUser $impersonated,
+                private readonly CustomUser $impersonator,
             ) {
             }
 
@@ -1047,7 +1047,7 @@ class StrictModeMockArraySessionStorage extends MockArraySessionStorage
 
 class NotSupportingUserProvider implements UserProviderInterface
 {
-    private bool $throwsUnsupportedException;
+    private readonly bool $throwsUnsupportedException;
 
     public function __construct($throwsUnsupportedException)
     {
@@ -1081,7 +1081,7 @@ class NotSupportingUserProvider implements UserProviderInterface
 
 class SupportingUserProvider implements UserProviderInterface
 {
-    private ?InMemoryUser $refreshedUser;
+    private readonly ?InMemoryUser $refreshedUser;
 
     public function __construct(?InMemoryUser $refreshedUser = null)
     {

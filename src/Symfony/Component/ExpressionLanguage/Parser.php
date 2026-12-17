@@ -32,8 +32,8 @@ class Parser
     private const MAX_NESTING_LEVEL = 256;
 
     private TokenStream $stream;
-    private array $unaryOperators;
-    private array $binaryOperators;
+    private readonly array $unaryOperators;
+    private readonly array $binaryOperators;
     private array $names;
     private int $flags = 0;
     private int $nestingLevel = 0;
@@ -41,7 +41,7 @@ class Parser
     private ?\SplObjectStorage $depths = null;
 
     public function __construct(
-        private array $functions,
+        private readonly array $functions,
     ) {
         $this->unaryOperators = [
             'not' => ['precedence' => 50],

@@ -37,9 +37,9 @@ final class ClaimCheckSerializer implements SerializerInterface, MessageTypeAwar
      * @param int                    $maxSize Maximum encoded envelope size in bytes
      */
     public function __construct(
-        private SerializerInterface $inner,
+        private readonly SerializerInterface $inner,
         private CacheItemPoolInterface $pool,
-        private int $maxSize,
+        private readonly int $maxSize,
     ) {
         if (0 >= $maxSize) {
             throw new InvalidArgumentException('The claim check maximum size must be greater than zero.');

@@ -27,7 +27,7 @@ final class UsageTrackingTokenStorage implements TokenStorageInterface, ServiceS
     private bool $enableUsageTracking = false;
 
     public function __construct(
-        private TokenStorageInterface $storage,
+        private readonly TokenStorageInterface $storage,
         private ContainerInterface $container,
     ) {
     }

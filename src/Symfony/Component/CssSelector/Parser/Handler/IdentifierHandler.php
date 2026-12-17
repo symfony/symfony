@@ -30,8 +30,8 @@ use Symfony\Component\CssSelector\Parser\TokenStream;
 class IdentifierHandler implements HandlerInterface
 {
     public function __construct(
-        private TokenizerPatterns $patterns,
-        private TokenizerEscaping $escaping,
+        private readonly TokenizerPatterns $patterns,
+        private readonly TokenizerEscaping $escaping,
     ) {
     }
 

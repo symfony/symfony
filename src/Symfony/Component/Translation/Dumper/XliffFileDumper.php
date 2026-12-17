@@ -22,7 +22,7 @@ use Symfony\Component\Translation\MessageCatalogue;
 class XliffFileDumper extends FileDumper
 {
     public function __construct(
-        private string $extension = 'xlf',
+        private readonly string $extension = 'xlf',
     ) {
     }
 

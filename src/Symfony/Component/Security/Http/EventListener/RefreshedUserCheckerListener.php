@@ -33,7 +33,7 @@ use Symfony\Component\Security\Http\Event\CheckRefreshedUserEvent;
 final class RefreshedUserCheckerListener
 {
     public function __construct(
-        private UserCheckerInterface $userChecker,
+        private readonly UserCheckerInterface $userChecker,
     ) {
     }
 

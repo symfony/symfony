@@ -3309,7 +3309,7 @@ class PhpDumperTest_TaggedIteratorService
 class PhpDumperTest_TaggedIteratorWrapper
 {
     public function __construct(
-        private iterable $taggedServices,
+        private readonly iterable $taggedServices,
     ) {
     }
 
@@ -3322,7 +3322,7 @@ class PhpDumperTest_TaggedIteratorWrapper
 class PhpDumperTest_TaggedIteratorWrapperFactory
 {
     public function __construct(
-        private iterable $taggedServices,
+        private readonly iterable $taggedServices,
     ) {
     }
 

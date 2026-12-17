@@ -26,11 +26,11 @@ use Symfony\Component\ExpressionLanguage\ExpressionFunctionProviderInterface;
  */
 class ExpressionLanguageProvider implements ExpressionFunctionProviderInterface
 {
-    private ?\Closure $serviceCompiler;
+    private readonly ?\Closure $serviceCompiler;
 
     public function __construct(
         ?callable $serviceCompiler = null,
-        private ?\Closure $getEnv = null,
+        private readonly ?\Closure $getEnv = null,
     ) {
         $this->serviceCompiler = null === $serviceCompiler ? null : $serviceCompiler(...);
     }

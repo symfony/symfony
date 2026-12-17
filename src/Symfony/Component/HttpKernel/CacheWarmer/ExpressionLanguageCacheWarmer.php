@@ -28,9 +28,9 @@ final class ExpressionLanguageCacheWarmer extends CacheWarmer
      * @param array<string, string>                        $files               The files to compile the expressions into, indexed by the service id of their expression language
      */
     public function __construct(
-        private iterable $expressionLanguages,
-        private array $files,
-        private ExpressionCollector $collector,
+        private readonly iterable $expressionLanguages,
+        private readonly array $files,
+        private readonly ExpressionCollector $collector,
     ) {
     }
 

@@ -24,7 +24,7 @@ final class WcswidthDataGenerator
     private HttpClientInterface $client;
 
     public function __construct(
-        private string $outDir,
+        private readonly string $outDir,
     ) {
         $this->client = HttpClient::createForBaseUri('https://www.unicode.org/Public/UNIDATA/');
     }

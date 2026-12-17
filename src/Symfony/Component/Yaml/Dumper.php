@@ -25,7 +25,7 @@ class Dumper
     /**
      * @param int $indentation The amount of spaces to use for indentation of nested nodes
      */
-    public function __construct(private int $indentation = 4)
+    public function __construct(private readonly int $indentation = 4)
     {
         if ($indentation < 1) {
             throw new \InvalidArgumentException('The indentation must be greater than zero.');

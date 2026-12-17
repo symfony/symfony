@@ -37,8 +37,8 @@ final class InboxMiddleware implements MiddlewareInterface
      * @param string[]           $failureTransportNames The names of the failure transports
      */
     public function __construct(
-        private ContainerInterface $inboxes,
-        private array $failureTransportNames = [],
+        private readonly ContainerInterface $inboxes,
+        private readonly array $failureTransportNames = [],
         private ?LoggerInterface $logger = null,
     ) {
     }

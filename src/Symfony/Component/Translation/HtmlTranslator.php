@@ -26,8 +26,8 @@ class HtmlTranslator
     private const RAW_TEXT_ELEMENTS = ['script', 'style', 'iframe', 'noembed', 'noframes', 'noscript', 'xmp', 'plaintext'];
 
     public function __construct(
-        private TranslatorInterface $translator,
-        private string $charset = 'UTF-8',
+        private readonly TranslatorInterface $translator,
+        private readonly string $charset = 'UTF-8',
     ) {
     }
 

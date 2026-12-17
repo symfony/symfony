@@ -29,14 +29,14 @@ use Symfony\Component\VarDumper\Cloner\Stub;
  */
 class DoctrineDataCollector extends DataCollector implements LateDataCollectorInterface
 {
-    private array $connections;
-    private array $managers;
+    private readonly array $connections;
+    private readonly array $managers;
     private ?\stdClass $collectState = null;
     private int $collectIndex = 0;
 
     public function __construct(
         private ManagerRegistry $registry,
-        private DebugDataHolder $debugDataHolder,
+        private readonly DebugDataHolder $debugDataHolder,
     ) {
         $this->connections = $registry->getConnectionNames();
         $this->managers = $registry->getManagerNames();

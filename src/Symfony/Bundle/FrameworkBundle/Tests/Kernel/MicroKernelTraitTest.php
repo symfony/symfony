@@ -530,7 +530,7 @@ class AllowedEnvsKernel extends Kernel
         getKernelParameters as public;
     }
 
-    public function __construct(string $environment, private array $allowedEnvs)
+    public function __construct(string $environment, private readonly array $allowedEnvs)
     {
         parent::__construct($environment, false);
     }

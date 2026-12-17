@@ -44,7 +44,7 @@ class PostmarkApiTransport extends AbstractApiTransport implements RemoteTemplat
     public function __construct(
         #[\SensitiveParameter] private string $key,
         ?HttpClientInterface $client = null,
-        private ?EventDispatcherInterface $dispatcher = null,
+        private readonly ?EventDispatcherInterface $dispatcher = null,
         ?LoggerInterface $logger = null,
     ) {
         parent::__construct($client, $dispatcher, $logger);

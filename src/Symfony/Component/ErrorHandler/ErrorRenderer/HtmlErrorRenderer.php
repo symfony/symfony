@@ -34,10 +34,10 @@ class HtmlErrorRenderer implements ErrorRendererInterface
     private const GHOST_HEART = 'M125.91386369681868,8.305165958366445 C128.95033202169043,-0.40540639102854037 140.8469835342744,8.305165958366445 125.91386369681868,19.504526138305664 C110.98208663272044,8.305165958366445 122.87795231771452,-0.40540639102854037 125.91386369681868,8.305165958366445 z';
     private const GHOST_PLUS = 'M111.36824226379395,8.969108581542969 L118.69175148010254,8.969108581542969 L118.69175148010254,1.6455793380737305 L126.20429420471191,1.6455793380737305 L126.20429420471191,8.969108581542969 L133.52781105041504,8.969108581542969 L133.52781105041504,16.481630325317383 L126.20429420471191,16.481630325317383 L126.20429420471191,23.805158615112305 L118.69175148010254,23.805158615112305 L118.69175148010254,16.481630325317383 L111.36824226379395,16.481630325317383 z';
 
-    private bool|\Closure $debug;
-    private string $charset;
-    private FileLinkFormatter $fileLinkFormat;
-    private string|\Closure $outputBuffer;
+    private readonly bool|\Closure $debug;
+    private readonly string $charset;
+    private readonly FileLinkFormatter $fileLinkFormat;
+    private readonly string|\Closure $outputBuffer;
     private string|\Closure|null $scriptNonce = null;
     private string|\Closure|null $styleNonce = null;
     private array $nonces = [null, null];
@@ -52,7 +52,7 @@ class HtmlErrorRenderer implements ErrorRendererInterface
         bool|callable $debug = false,
         ?string $charset = null,
         string|FileLinkFormatter|null $fileLinkFormat = null,
-        private ?string $projectDir = null,
+        private readonly ?string $projectDir = null,
         string|callable $outputBuffer = '',
         private ?LoggerInterface $logger = null,
     ) {

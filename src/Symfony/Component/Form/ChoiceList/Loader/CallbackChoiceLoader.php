@@ -18,7 +18,7 @@ namespace Symfony\Component\Form\ChoiceList\Loader;
  */
 class CallbackChoiceLoader extends AbstractChoiceLoader
 {
-    private \Closure $callback;
+    private readonly \Closure $callback;
 
     /**
      * @param callable $callback The callable returning iterable choices

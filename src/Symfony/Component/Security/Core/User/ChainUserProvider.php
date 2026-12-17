@@ -30,7 +30,7 @@ class ChainUserProvider implements AttributesBasedUserProviderInterface, Passwor
      * @param iterable<array-key, UserProviderInterface> $providers
      */
     public function __construct(
-        private iterable $providers,
+        private readonly iterable $providers,
     ) {
     }
 

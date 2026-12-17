@@ -19,7 +19,7 @@ use Symfony\Component\Notifier\Exception\InvalidArgumentException;
 final class ChannelPolicy implements ChannelPolicyInterface
 {
     public function __construct(
-        private array $policy,
+        private readonly array $policy,
     ) {
     }
 

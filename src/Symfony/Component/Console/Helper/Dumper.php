@@ -24,7 +24,7 @@ final class Dumper
     private \Closure $handler;
 
     public function __construct(
-        private OutputInterface $output,
+        private readonly OutputInterface $output,
         private ?CliDumper $dumper = null,
         private ?ClonerInterface $cloner = null,
     ) {

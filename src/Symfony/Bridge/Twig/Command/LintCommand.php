@@ -44,8 +44,8 @@ class LintCommand extends Command
     private string $format;
 
     public function __construct(
-        private Environment $twig,
-        private array $namePatterns = ['*.twig'],
+        private readonly Environment $twig,
+        private readonly array $namePatterns = ['*.twig'],
     ) {
         parent::__construct();
     }

@@ -29,8 +29,8 @@ final class ClickatellTransport extends AbstractTransport
     protected const HOST = 'api.clickatell.com';
 
     public function __construct(
-        #[\SensitiveParameter] private string $authToken,
-        private ?string $from = null,
+        #[\SensitiveParameter] private readonly string $authToken,
+        private readonly ?string $from = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

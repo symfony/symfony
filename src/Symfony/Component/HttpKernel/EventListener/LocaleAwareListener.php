@@ -39,7 +39,7 @@ class LocaleAwareListener implements EventSubscriberInterface
      */
     public function __construct(
         private iterable $localeAwareServices,
-        private RequestStack $requestStack,
+        private readonly RequestStack $requestStack,
     ) {
         $this->storedLocales = new \WeakMap();
     }

@@ -47,8 +47,8 @@ abstract class AbstractSessionListener implements EventSubscriberInterface, Rese
      */
     public function __construct(
         private ?ContainerInterface $container = null,
-        private bool $debug = false,
-        private array $sessionOptions = [],
+        private readonly bool $debug = false,
+        private readonly array $sessionOptions = [],
     ) {
     }
 

@@ -81,7 +81,7 @@ class DebugCommandTest extends TestCase
     {
         $type = new DataClassType(UserData::class, FormType::class, 'user_data', [], []);
         $extension = new class($type) implements FormExtensionInterface {
-            public function __construct(private DataClassType $type)
+            public function __construct(private readonly DataClassType $type)
             {
             }
 

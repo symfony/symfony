@@ -26,7 +26,7 @@ class ContainerParametersResource implements ResourceInterface
      * @param array $parameters The container parameters to track
      */
     public function __construct(
-        private array $parameters,
+        private readonly array $parameters,
     ) {
     }
 

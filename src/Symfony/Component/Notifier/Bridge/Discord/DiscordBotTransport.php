@@ -32,7 +32,7 @@ final class DiscordBotTransport extends AbstractTransport
     protected const HOST = 'discord.com';
 
     public function __construct(
-        #[\SensitiveParameter] private string $token,
+        #[\SensitiveParameter] private readonly string $token,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

@@ -18,8 +18,8 @@ final class BrowserHasCookie extends Constraint
 {
     public function __construct(
         private string $name,
-        private string $path = '/',
-        private ?string $domain = null,
+        private readonly string $path = '/',
+        private readonly ?string $domain = null,
     ) {
     }
 

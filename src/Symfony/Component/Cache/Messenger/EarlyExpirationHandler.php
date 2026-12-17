@@ -24,7 +24,7 @@ class EarlyExpirationHandler
     private array $processedNonces = [];
 
     public function __construct(
-        private ReverseContainer $reverseContainer,
+        private readonly ReverseContainer $reverseContainer,
     ) {
     }
 

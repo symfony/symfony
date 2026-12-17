@@ -23,8 +23,8 @@ final class TranslatableMoney implements TranslatableInterface
     private static array $formatters = [];
 
     public function __construct(
-        private int|float $amount,
-        private string $currency,
+        private readonly int|float $amount,
+        private readonly string $currency,
     ) {
     }
 

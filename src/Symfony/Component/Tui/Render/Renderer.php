@@ -43,10 +43,10 @@ use Symfony\Component\Tui\Widget\Figlet\FontRegistry;
 final class Renderer implements WidgetRendererInterface
 {
     private StyleSheet $styleSheet;
-    private FontRegistry $fontRegistry;
-    private PositionTracker $positionTracker;
-    private LayoutEngine $layoutEngine;
-    private ChromeApplier $chromeApplier;
+    private readonly FontRegistry $fontRegistry;
+    private readonly PositionTracker $positionTracker;
+    private readonly LayoutEngine $layoutEngine;
+    private readonly ChromeApplier $chromeApplier;
 
     /** @var array<class-string, bool> */
     private array $postRenderOverridden = [];

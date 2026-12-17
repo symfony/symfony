@@ -29,9 +29,9 @@ final class FortySixElksTransport extends AbstractTransport
     protected const HOST = 'api.46elks.com';
 
     public function __construct(
-        private string $apiUsername,
-        #[\SensitiveParameter] private string $apiPassword,
-        private string $from,
+        private readonly string $apiUsername,
+        #[\SensitiveParameter] private readonly string $apiPassword,
+        private readonly string $from,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

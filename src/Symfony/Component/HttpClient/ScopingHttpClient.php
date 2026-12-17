@@ -36,8 +36,8 @@ class ScopingHttpClient implements HttpClientInterface, ResetInterface
      */
     public function __construct(
         private HttpClientInterface $client,
-        private array $defaultOptionsByRegexp,
-        private ?string $defaultRegexp = null,
+        private readonly array $defaultOptionsByRegexp,
+        private readonly ?string $defaultRegexp = null,
     ) {
         if (null !== $defaultRegexp && !isset($defaultOptionsByRegexp[$defaultRegexp])) {
             throw new InvalidArgumentException(\sprintf('No options are mapped to the provided "%s" default regexp.', $defaultRegexp));

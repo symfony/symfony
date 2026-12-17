@@ -25,7 +25,7 @@ use Symfony\Component\Form\FormEvents;
 class FormTypePasswordHasherExtension extends AbstractTypeExtension
 {
     public function __construct(
-        private PasswordHasherListener $passwordHasherListener,
+        private readonly PasswordHasherListener $passwordHasherListener,
     ) {
         trigger_deprecation('symfony/form', '8.2', 'The "%s" class is deprecated, passwords are hashed during the "form.post_validate" event instead.', self::class);
     }

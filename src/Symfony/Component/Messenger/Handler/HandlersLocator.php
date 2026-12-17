@@ -28,7 +28,7 @@ class HandlersLocator implements HandlersLocatorInterface
      * @param HandlerDescriptor[][]|callable[][] $handlers
      */
     public function __construct(
-        private array $handlers,
+        private readonly array $handlers,
     ) {
     }
 

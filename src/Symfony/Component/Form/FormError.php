@@ -46,7 +46,7 @@ class FormError
         ?string $messageTemplate = null,
         protected array $messageParameters = [],
         protected ?int $messagePluralization = null,
-        private mixed $cause = null,
+        private readonly mixed $cause = null,
     ) {
         $this->messageTemplate = $messageTemplate ?: $message;
     }

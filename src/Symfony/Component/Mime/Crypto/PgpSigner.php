@@ -28,9 +28,9 @@ use Symfony\Component\Mime\Part\PgpSignaturePart;
  */
 final class PgpSigner
 {
-    private PgpProcess $pgpProcess;
+    private readonly PgpProcess $pgpProcess;
 
-    private string $digestAlgorithm;
+    private readonly string $digestAlgorithm;
 
     /**
      * @param array{binary?: string, cipher_algorithm?: string, digest_algorithm?: string, temp_prefix?: string, timeout?: float|null} $options

@@ -42,9 +42,9 @@ final class DoctrineInbox implements InboxInterface, SetupableTransportInterface
      */
     public function __construct(
         private Connection $connection,
-        private string $tableName = 'messenger_inbox',
-        private int $retention = 604800,
-        private float $gcProbability = 0.001,
+        private readonly string $tableName = 'messenger_inbox',
+        private readonly int $retention = 604800,
+        private readonly float $gcProbability = 0.001,
     ) {
     }
 

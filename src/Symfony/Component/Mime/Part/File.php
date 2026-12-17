@@ -21,7 +21,7 @@ class File
     private static MimeTypes $mimeTypes;
 
     public function __construct(
-        private string $path,
+        private readonly string $path,
         private ?string $filename = null,
     ) {
     }

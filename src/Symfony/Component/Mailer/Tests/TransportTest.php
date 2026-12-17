@@ -156,7 +156,7 @@ class TransportTest extends TestCase
 
 class DummyTransport implements TransportInterface
 {
-    private string $host;
+    private readonly string $host;
 
     public function __construct(string $host)
     {

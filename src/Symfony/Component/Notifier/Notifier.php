@@ -33,7 +33,7 @@ final class Notifier implements NotifierInterface, AdminRecipientsProviderInterf
      */
     public function __construct(
         private array|ContainerInterface $channels,
-        private ?ChannelPolicyInterface $policy = null,
+        private readonly ?ChannelPolicyInterface $policy = null,
     ) {
     }
 

@@ -30,7 +30,7 @@ final class MicrosoftTeamsTransport extends AbstractTransport
     protected const ENDPOINT = 'outlook.office.com';
 
     public function __construct(
-        private string $path,
+        private readonly string $path,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

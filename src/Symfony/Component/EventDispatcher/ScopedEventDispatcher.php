@@ -32,7 +32,7 @@ final class ScopedEventDispatcher extends EventDispatcher
     private array $merged = [];
 
     public function __construct(
-        private ContractsEventDispatcherInterface&ListenerIntrospectionInterface $dispatcher,
+        private readonly ContractsEventDispatcherInterface&ListenerIntrospectionInterface $dispatcher,
     ) {
         parent::__construct();
     }

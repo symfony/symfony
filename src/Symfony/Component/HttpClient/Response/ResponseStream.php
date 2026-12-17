@@ -21,7 +21,7 @@ use Symfony\Contracts\HttpClient\ResponseStreamInterface;
 final class ResponseStream implements ResponseStreamInterface
 {
     public function __construct(
-        private \Generator $generator,
+        private readonly \Generator $generator,
     ) {
     }
 

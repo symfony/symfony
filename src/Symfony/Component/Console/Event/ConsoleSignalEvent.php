@@ -24,7 +24,7 @@ final class ConsoleSignalEvent extends ConsoleEvent
         Command $command,
         InputInterface $input,
         OutputInterface $output,
-        private int $handlingSignal,
+        private readonly int $handlingSignal,
         private int|false $exitCode = 0,
     ) {
         parent::__construct($command, $input, $output);

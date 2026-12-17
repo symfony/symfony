@@ -36,11 +36,11 @@ class SignatureHasher
      * @param string                        $purpose                  What the hashes are used for, e.g. "login_link"; hashes made for another purpose are rejected
      */
     public function __construct(
-        private PropertyAccessorInterface $propertyAccessor,
-        private array $signatureProperties,
+        private readonly PropertyAccessorInterface $propertyAccessor,
+        private readonly array $signatureProperties,
         #[\SensitiveParameter] string|array $secret,
-        private ?ExpiredSignatureStorage $expiredSignaturesStorage = null,
-        private ?int $maxUses = null,
+        private readonly ?ExpiredSignatureStorage $expiredSignaturesStorage = null,
+        private readonly ?int $maxUses = null,
         private ?ClockInterface $clock = null,
         string $purpose = '',
     ) {

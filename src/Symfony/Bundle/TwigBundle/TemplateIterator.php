@@ -35,12 +35,12 @@ class TemplateIterator implements \IteratorAggregate
      * @param string[]    $formThemes     The default form themes
      */
     public function __construct(
-        private KernelInterface $kernel,
-        private array $paths = [],
-        private ?string $defaultPath = null,
-        private array $namePatterns = [],
-        private ?string $formThemesPath = null,
-        private array $formThemes = [],
+        private readonly KernelInterface $kernel,
+        private readonly array $paths = [],
+        private readonly ?string $defaultPath = null,
+        private readonly array $namePatterns = [],
+        private readonly ?string $formThemesPath = null,
+        private readonly array $formThemes = [],
     ) {
     }
 

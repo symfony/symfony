@@ -16,8 +16,8 @@ use Symfony\Component\Messenger\Stamp\SenderStampInterface;
 final class AmazonSqsFifoStamp implements SenderStampInterface
 {
     public function __construct(
-        private ?string $messageGroupId = null,
-        private ?string $messageDeduplicationId = null,
+        private readonly ?string $messageGroupId = null,
+        private readonly ?string $messageDeduplicationId = null,
     ) {
     }
 

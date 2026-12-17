@@ -24,8 +24,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 class ExecutionContextFactory implements ExecutionContextFactoryInterface
 {
     public function __construct(
-        private TranslatorInterface $translator,
-        private string|false|null $translationDomain = null,
+        private readonly TranslatorInterface $translator,
+        private readonly string|false|null $translationDomain = null,
     ) {
     }
 

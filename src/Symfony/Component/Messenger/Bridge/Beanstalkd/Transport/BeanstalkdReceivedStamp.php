@@ -20,7 +20,7 @@ class BeanstalkdReceivedStamp implements NonSendableStampInterface
 {
     public function __construct(
         private string $id,
-        private string $tube,
+        private readonly string $tube,
     ) {
     }
 

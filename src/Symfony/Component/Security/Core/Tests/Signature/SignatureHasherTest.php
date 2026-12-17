@@ -452,8 +452,8 @@ enum TestUserRole: string
 class TestSignatureUser implements UserInterface
 {
     public function __construct(
-        private string $username,
-        private string $password,
+        private readonly string $username,
+        private readonly string $password,
     ) {
     }
 
@@ -476,7 +476,7 @@ class TestSignatureUser implements UserInterface
 class TestSignatureUserWithDate implements UserInterface
 {
     public function __construct(
-        private string $username,
+        private readonly string $username,
         private \DateTimeInterface $createdAt,
     ) {
     }
@@ -500,8 +500,8 @@ class TestSignatureUserWithDate implements UserInterface
 class TestSignatureUserWithEnum implements UserInterface
 {
     public function __construct(
-        private string $username,
-        private TestUserStatus $status,
+        private readonly string $username,
+        private readonly TestUserStatus $status,
     ) {
     }
 
@@ -524,8 +524,8 @@ class TestSignatureUserWithEnum implements UserInterface
 class TestSignatureUserWithBackedEnum implements UserInterface
 {
     public function __construct(
-        private string $username,
-        private TestUserRole $role,
+        private readonly string $username,
+        private readonly TestUserRole $role,
     ) {
     }
 
@@ -548,8 +548,8 @@ class TestSignatureUserWithBackedEnum implements UserInterface
 class TestSignatureUserWithStringable implements UserInterface
 {
     public function __construct(
-        private string $username,
-        private \Stringable $data,
+        private readonly string $username,
+        private readonly \Stringable $data,
     ) {
     }
 
@@ -572,8 +572,8 @@ class TestSignatureUserWithStringable implements UserInterface
 class TestSignatureUserWithNullable implements UserInterface
 {
     public function __construct(
-        private string $username,
-        private ?string $optionalValue,
+        private readonly string $username,
+        private readonly ?string $optionalValue,
     ) {
     }
 
@@ -596,8 +596,8 @@ class TestSignatureUserWithNullable implements UserInterface
 class TestSignatureUserWithArray implements UserInterface
 {
     public function __construct(
-        private string $username,
-        private array $data,
+        private readonly string $username,
+        private readonly array $data,
     ) {
     }
 

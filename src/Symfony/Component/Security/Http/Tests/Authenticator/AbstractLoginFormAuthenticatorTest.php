@@ -122,7 +122,7 @@ class AbstractLoginFormAuthenticatorTest extends TestCase
 
 class ConcreteFormAuthenticator extends AbstractLoginFormAuthenticator
 {
-    private string $loginUrl;
+    private readonly string $loginUrl;
 
     public function __construct(string $loginUrl)
     {

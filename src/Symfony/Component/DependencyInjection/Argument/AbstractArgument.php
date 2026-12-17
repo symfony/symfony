@@ -18,7 +18,7 @@ final class AbstractArgument
 {
     use ArgumentTrait;
 
-    private string $text;
+    private readonly string $text;
     private string $context = '';
 
     public function __construct(string $text = '')

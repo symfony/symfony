@@ -23,7 +23,7 @@ use Twig\Node\Node;
 final class DumpNode extends Node
 {
     public function __construct(
-        private LocalVariable|string $varPrefix,
+        private readonly LocalVariable|string $varPrefix,
         ?Node $values,
         int $lineno,
     ) {

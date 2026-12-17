@@ -20,8 +20,8 @@ final class ResponseCookieValueSame extends Constraint
     public function __construct(
         private string $name,
         private string $value,
-        private string $path = '/',
-        private ?string $domain = null,
+        private readonly string $path = '/',
+        private readonly ?string $domain = null,
     ) {
     }
 

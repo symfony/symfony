@@ -35,8 +35,8 @@ class AuthorizationChecker implements AuthorizationCheckerInterface, GuestAuthor
     private array $accessDecisionStack = [];
 
     public function __construct(
-        private TokenStorageInterface $tokenStorage,
-        private AccessDecisionManagerInterface $accessDecisionManager,
+        private readonly TokenStorageInterface $tokenStorage,
+        private readonly AccessDecisionManagerInterface $accessDecisionManager,
     ) {
     }
 

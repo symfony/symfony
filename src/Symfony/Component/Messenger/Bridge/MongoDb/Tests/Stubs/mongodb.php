@@ -107,7 +107,7 @@ namespace MongoDB\BSON {
     if (!class_exists(ObjectId::class, \extension_loaded('mongodb'))) {
         class ObjectId
         {
-            private string $oid;
+            private readonly string $oid;
 
             public function __construct(?string $id = null)
             {
@@ -193,7 +193,7 @@ namespace MongoDB\Driver {
         class WriteError
         {
             public function __construct(
-                private int $index,
+                private readonly int $index,
                 private string $message,
             ) {
             }
@@ -217,9 +217,9 @@ namespace MongoDB\Driver {
              * @param list<WriteError> $writeErrors
              */
             public function __construct(
-                private int $insertedCount,
-                private ?WriteConcernError $writeConcernError = null,
-                private array $writeErrors = [],
+                private readonly int $insertedCount,
+                private readonly ?WriteConcernError $writeConcernError = null,
+                private readonly array $writeErrors = [],
             ) {
             }
 
@@ -264,7 +264,7 @@ namespace MongoDB\Driver\Exception {
         {
             public function __construct(
                 string $message,
-                private WriteResult $writeResult,
+                private readonly WriteResult $writeResult,
             ) {
                 parent::__construct($message);
             }

@@ -36,7 +36,7 @@ class Form extends Link implements \ArrayAccess
         \DOMElement $node,
         ?string $currentUri = null,
         ?string $method = null,
-        private ?string $baseHref = null,
+        private readonly ?string $baseHref = null,
     ) {
         parent::__construct($node, $currentUri, $method);
 

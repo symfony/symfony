@@ -27,7 +27,7 @@ use Twig\Environment;
 class TemplateAttributeListener implements EventSubscriberInterface
 {
     public function __construct(
-        private Environment $twig,
+        private readonly Environment $twig,
     ) {
     }
 

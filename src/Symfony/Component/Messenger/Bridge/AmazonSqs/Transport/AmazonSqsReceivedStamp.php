@@ -20,7 +20,7 @@ class AmazonSqsReceivedStamp implements NonSendableStampInterface
 {
     public function __construct(
         private string $id,
-        private array $systemAttributes = [],
+        private readonly array $systemAttributes = [],
     ) {
     }
 

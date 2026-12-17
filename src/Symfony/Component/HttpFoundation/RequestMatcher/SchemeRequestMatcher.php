@@ -24,7 +24,7 @@ class SchemeRequestMatcher implements RequestMatcherInterface
     /**
      * @var string[]
      */
-    private array $schemes;
+    private readonly array $schemes;
 
     /**
      * @param string[]|string $schemes A scheme or a list of schemes

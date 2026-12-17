@@ -29,7 +29,7 @@ use Symfony\Component\CssSelector\Parser\TokenStream;
 class NumberHandler implements HandlerInterface
 {
     public function __construct(
-        private TokenizerPatterns $patterns,
+        private readonly TokenizerPatterns $patterns,
     ) {
     }
 

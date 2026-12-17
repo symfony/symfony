@@ -227,7 +227,7 @@ class ExpressionVoterTest extends TestCase
 final class RecencyCheckingOwnerVoter extends Voter
 {
     public function __construct(
-        private AuthorizationCheckerInterface $authorizationChecker,
+        private readonly AuthorizationCheckerInterface $authorizationChecker,
     ) {
     }
 

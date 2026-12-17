@@ -50,7 +50,7 @@ final class OutputWrapper
     private const WIDE_CHAR_FILLER = "\u{FDD0}";
 
     public function __construct(
-        private bool $allowCutUrls = false,
+        private readonly bool $allowCutUrls = false,
     ) {
     }
 

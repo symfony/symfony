@@ -41,11 +41,11 @@ class Connection
         'body_only' => false,
     ];
 
-    private TubeName $tube;
-    private int $timeout;
-    private int $ttr;
-    private bool $buryOnReject;
-    private bool $bodyOnly;
+    private readonly TubeName $tube;
+    private readonly int $timeout;
+    private readonly int $ttr;
+    private readonly bool $buryOnReject;
+    private readonly bool $bodyOnly;
 
     private ?string $usedTube = null;
     private bool $watchingTube = false;

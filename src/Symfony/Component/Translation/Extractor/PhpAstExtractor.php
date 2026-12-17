@@ -30,7 +30,7 @@ use Symfony\Component\Translation\MessageCatalogue;
  */
 final class PhpAstExtractor extends AbstractFileExtractor implements ExtractorInterface
 {
-    private Parser $parser;
+    private readonly Parser $parser;
 
     /**
      * @var array<string, Node[]>

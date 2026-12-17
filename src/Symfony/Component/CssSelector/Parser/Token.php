@@ -35,7 +35,7 @@ class Token
      * @param self::TYPE_*|null $type
      */
     public function __construct(
-        private ?string $type,
+        private readonly ?string $type,
         private ?string $value,
         private ?int $position,
     ) {

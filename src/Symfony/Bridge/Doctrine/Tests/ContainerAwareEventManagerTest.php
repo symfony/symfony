@@ -339,7 +339,7 @@ class MyListener
 class MySubscriber extends MyListener implements EventSubscriber
 {
     public int $calledSubscribedEventsCount = 0;
-    private array $listenedEvents;
+    private readonly array $listenedEvents;
 
     public function __construct(array $listenedEvents)
     {

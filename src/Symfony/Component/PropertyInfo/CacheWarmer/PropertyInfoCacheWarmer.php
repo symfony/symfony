@@ -30,10 +30,10 @@ final class PropertyInfoCacheWarmer extends AbstractPhpFileCacheWarmer
      * @param iterable<iterable<class-string>> $classProviders
      */
     public function __construct(
-        private PropertyInfoExtractorInterface $extractor,
+        private readonly PropertyInfoExtractorInterface $extractor,
         private array $classes,
         string $phpArrayFile,
-        private iterable $classProviders = [],
+        private readonly iterable $classProviders = [],
     ) {
         parent::__construct($phpArrayFile);
     }

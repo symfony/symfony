@@ -119,7 +119,7 @@ class DebugClassLoader
      * @var callable
      */
     private $classLoader;
-    private bool $isFinder;
+    private readonly bool $isFinder;
     private array $loaded = [];
     private array $patchTypes = [];
 

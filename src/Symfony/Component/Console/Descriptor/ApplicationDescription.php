@@ -37,9 +37,9 @@ class ApplicationDescription
     private array $aliases = [];
 
     public function __construct(
-        private Application $application,
+        private readonly Application $application,
         private ?string $namespace = null,
-        private bool $showHidden = false,
+        private readonly bool $showHidden = false,
     ) {
     }
 

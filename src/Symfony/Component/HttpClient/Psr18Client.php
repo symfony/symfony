@@ -53,8 +53,8 @@ if (!interface_exists(RequestFactoryInterface::class)) {
 final class Psr18Client implements ClientInterface, RequestFactoryInterface, StreamFactoryInterface, UriFactoryInterface, ShutdownInterface
 {
     private HttpClientInterface $client;
-    private ResponseFactoryInterface $responseFactory;
-    private StreamFactoryInterface $streamFactory;
+    private readonly ResponseFactoryInterface $responseFactory;
+    private readonly StreamFactoryInterface $streamFactory;
     private bool $autoUpgradeHttpVersion = true;
 
     public function __construct(?HttpClientInterface $client = null, ?ResponseFactoryInterface $responseFactory = null, ?StreamFactoryInterface $streamFactory = null)
@@ -239,7 +239,7 @@ class Psr18NetworkException extends \RuntimeException implements NetworkExceptio
 {
     public function __construct(
         TransportExceptionInterface $e,
-        private RequestInterface $request,
+        private readonly RequestInterface $request,
     ) {
         parent::__construct($e->getMessage(), 0, $e);
     }
@@ -257,7 +257,7 @@ class Psr18RequestException extends \InvalidArgumentException implements Request
 {
     public function __construct(
         TransportExceptionInterface $e,
-        private RequestInterface $request,
+        private readonly RequestInterface $request,
     ) {
         parent::__construct($e->getMessage(), 0, $e);
     }

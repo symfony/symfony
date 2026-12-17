@@ -17,7 +17,7 @@ final class OptionConfigurator
 {
     public function __construct(
         private string $name,
-        private OptionsResolver $resolver,
+        private readonly OptionsResolver $resolver,
     ) {
         $this->resolver->setDefined($name);
     }

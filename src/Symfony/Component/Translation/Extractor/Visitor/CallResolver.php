@@ -31,7 +31,7 @@ final class CallResolver extends NodeVisitorAbstract
 
     private const RETURNED_EXPRESSIONS = 'returnedExpressions';
 
-    private NodeFinder $finder;
+    private readonly NodeFinder $finder;
 
     /**
      * @var list<string|null>
@@ -52,7 +52,7 @@ final class CallResolver extends NodeVisitorAbstract
      * @param \Closure(string): Node[] $parse Returns the annotated nodes of a file, or none when the methods it declares must not be resolved
      */
     public function __construct(
-        private \Closure $parse,
+        private readonly \Closure $parse,
     ) {
         $this->finder = new NodeFinder();
         $this->variableClassNames = new \WeakMap();

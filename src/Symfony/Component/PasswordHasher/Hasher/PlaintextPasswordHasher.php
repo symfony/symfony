@@ -29,7 +29,7 @@ class PlaintextPasswordHasher implements LegacyPasswordHasherInterface
      * @param bool $ignorePasswordCase Compare password case-insensitive
      */
     public function __construct(
-        private bool $ignorePasswordCase = false,
+        private readonly bool $ignorePasswordCase = false,
     ) {
     }
 

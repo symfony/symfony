@@ -18,14 +18,14 @@ namespace Symfony\Component\Asset\VersionStrategy;
  */
 class StaticVersionStrategy implements VersionStrategyInterface
 {
-    private string $format;
+    private readonly string $format;
 
     /**
      * @param string $version Version number
      * @param string $format  Url format
      */
     public function __construct(
-        private string $version,
+        private readonly string $version,
         ?string $format = null,
     ) {
         $this->format = $format ?: '%s?%s';

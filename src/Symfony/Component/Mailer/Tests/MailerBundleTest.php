@@ -486,7 +486,7 @@ class TestMailerKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir, private string|array $recipients = ['redirected@example.org'])
+    public function __construct(string $env, bool $debug, private readonly string $dir, private readonly string|array $recipients = ['redirected@example.org'])
     {
         parent::__construct($env, $debug);
     }
@@ -524,7 +524,7 @@ class TestShutdownMailerKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }

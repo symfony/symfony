@@ -25,7 +25,7 @@ use Symfony\Component\Security\Core\Exception\LazyResponseException;
 final class LazyResponseEvent extends RequestEvent
 {
     public function __construct(
-        private parent $event,
+        private readonly parent $event,
     ) {
     }
 

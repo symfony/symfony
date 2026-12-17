@@ -19,7 +19,7 @@ use Symfony\Component\Messenger\Handler\HandlerDescriptor;
 final class NoAutoAckStamp implements NonSendableStampInterface
 {
     public function __construct(
-        private HandlerDescriptor $handlerDescriptor,
+        private readonly HandlerDescriptor $handlerDescriptor,
     ) {
     }
 

@@ -25,7 +25,7 @@ use Symfony\Component\Security\Http\SecurityRequestAttributes;
 class AuthenticationUtils
 {
     public function __construct(
-        private RequestStack $requestStack,
+        private readonly RequestStack $requestStack,
     ) {
     }
 

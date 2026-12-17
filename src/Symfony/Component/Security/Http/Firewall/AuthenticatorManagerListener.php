@@ -23,7 +23,7 @@ use Symfony\Component\Security\Http\Authentication\AuthenticatorManagerInterface
 class AuthenticatorManagerListener extends AbstractListener
 {
     public function __construct(
-        private AuthenticatorManagerInterface $authenticatorManager,
+        private readonly AuthenticatorManagerInterface $authenticatorManager,
     ) {
     }
 

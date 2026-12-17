@@ -41,7 +41,7 @@ class GithubActionReporter
     ];
 
     public function __construct(
-        private OutputInterface $output,
+        private readonly OutputInterface $output,
     ) {
     }
 

@@ -34,12 +34,12 @@ class Session implements FlashBagAwareSessionInterface, \IteratorAggregate, \Cou
 {
     protected SessionStorageInterface $storage;
 
-    private string $flashName;
-    private string $attributeName;
-    private AttributeBagInterface $attributeBag;
+    private readonly string $flashName;
+    private readonly string $attributeName;
+    private readonly AttributeBagInterface $attributeBag;
     private array $data = [];
     private int $usageIndex = 0;
-    private ?\Closure $usageReporter;
+    private readonly ?\Closure $usageReporter;
 
     public function __construct(?SessionStorageInterface $storage = null, ?AttributeBagInterface $attributes = null, ?FlashBagInterface $flashes = null, ?callable $usageReporter = null)
     {

@@ -57,8 +57,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class JsonStreamReader implements StreamReaderInterface
 {
-    private StreamReaderGenerator $streamReaderGenerator;
-    private LazyInstantiator $lazyInstantiator;
+    private readonly StreamReaderGenerator $streamReaderGenerator;
+    private readonly LazyInstantiator $lazyInstantiator;
 
     /**
      * @var array<string, callable>
@@ -69,7 +69,7 @@ final class JsonStreamReader implements StreamReaderInterface
      * @param Options $defaultOptions
      */
     public function __construct(
-        private ContainerInterface $transformers,
+        private readonly ContainerInterface $transformers,
         PropertyMetadataLoaderInterface $propertyMetadataLoader,
         string $streamReadersDir,
         ?ConfigCacheFactoryInterface $configCacheFactory = null,
@@ -108,7 +108,7 @@ final class JsonStreamReader implements StreamReaderInterface
 
         $transformersContainer = new class($transformers) implements ContainerInterface {
             public function __construct(
-                private array $transformers,
+                private readonly array $transformers,
             ) {
             }
 

@@ -36,11 +36,11 @@ final class TerminalInputHelper
 {
     /** @var resource */
     private $inputStream;
-    private bool $isStdin;
+    private readonly bool $isStdin;
     private string $initialState = '';
     private int $signalToKill = 0;
     private array $signalHandlers = [];
-    private bool $withStty;
+    private readonly bool $withStty;
 
     /**
      * @param resource $inputStream

@@ -25,7 +25,7 @@ class StopWorkerOnMessageLimitListener implements EventSubscriberInterface
     private int $receivedMessages = 0;
 
     public function __construct(
-        private int $maximumNumberOfMessages,
+        private readonly int $maximumNumberOfMessages,
         private ?LoggerInterface $logger = null,
     ) {
         if ($maximumNumberOfMessages <= 0) {

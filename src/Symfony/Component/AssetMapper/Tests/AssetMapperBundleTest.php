@@ -378,9 +378,9 @@ class TestAssetMapperKernel extends AbstractKernel
     public function __construct(
         string $env,
         bool $debug,
-        private string $dir,
-        private bool $withHttpClient = true,
-        private array $assetMapperConfig = [],
+        private readonly string $dir,
+        private readonly bool $withHttpClient = true,
+        private readonly array $assetMapperConfig = [],
     ) {
         parent::__construct($env, $debug);
     }

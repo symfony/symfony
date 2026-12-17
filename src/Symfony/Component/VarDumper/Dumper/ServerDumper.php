@@ -31,7 +31,7 @@ class ServerDumper implements DataDumperInterface
      */
     public function __construct(
         string $host,
-        private ?DataDumperInterface $wrappedDumper = null,
+        private readonly ?DataDumperInterface $wrappedDumper = null,
         array $contextProviders = [],
     ) {
         $this->connection = new Connection($host, $contextProviders);

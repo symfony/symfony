@@ -20,9 +20,9 @@ use Symfony\Component\Form\FormInterface;
 class MappingRule
 {
     public function __construct(
-        private FormInterface $origin,
-        private string $propertyPath,
-        private string $targetPath,
+        private readonly FormInterface $origin,
+        private readonly string $propertyPath,
+        private readonly string $targetPath,
     ) {
     }
 

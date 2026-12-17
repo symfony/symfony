@@ -28,11 +28,11 @@ use Symfony\Component\Security\Http\Firewall\SwitchUserListener;
 class ImpersonateUrlGenerator
 {
     public function __construct(
-        private RequestStack $requestStack,
-        private FirewallMap $firewallMap,
-        private TokenStorageInterface $tokenStorage,
-        private ?UrlGeneratorInterface $urlGenerator = null,
-        private ?CsrfTokenManagerInterface $csrfTokenManager = null,
+        private readonly RequestStack $requestStack,
+        private readonly FirewallMap $firewallMap,
+        private readonly TokenStorageInterface $tokenStorage,
+        private readonly ?UrlGeneratorInterface $urlGenerator = null,
+        private readonly ?CsrfTokenManagerInterface $csrfTokenManager = null,
     ) {
     }
 

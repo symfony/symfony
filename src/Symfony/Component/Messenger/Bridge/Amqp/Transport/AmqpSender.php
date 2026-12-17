@@ -31,7 +31,7 @@ use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
  */
 class AmqpSender implements BatchSenderInterface
 {
-    private SerializerInterface $serializer;
+    private readonly SerializerInterface $serializer;
 
     public function __construct(
         private Connection $connection,

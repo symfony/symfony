@@ -53,7 +53,7 @@ class LoaderWidget extends AbstractWidget
     private int $frame = 0;
     private bool $running = false;
     private bool $finished = false;
-    private PeriodicStepper $frameStepper;
+    private readonly PeriodicStepper $frameStepper;
 
     private string $message;
 

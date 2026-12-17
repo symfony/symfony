@@ -58,7 +58,7 @@ use Symfony\Component\Validator\Mapping\Factory\MetadataFactoryInterface;
 class ValidatorTypeGuesser implements FormTypeGuesserInterface
 {
     public function __construct(
-        private MetadataFactoryInterface $metadataFactory,
+        private readonly MetadataFactoryInterface $metadataFactory,
     ) {
     }
 

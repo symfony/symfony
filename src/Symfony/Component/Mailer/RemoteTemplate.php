@@ -23,8 +23,8 @@ final class RemoteTemplate
      * @param array<string, mixed> $variables The variables used by the provider to render the template
      */
     public function __construct(
-        private string $reference,
-        private array $variables = [],
+        private readonly string $reference,
+        private readonly array $variables = [],
     ) {
     }
 

@@ -32,7 +32,7 @@ use Symfony\Component\HttpKernel\CacheWarmer\WarmableInterface;
 class CacheWarmupCommand extends Command
 {
     public function __construct(
-        private CacheWarmerAggregate $cacheWarmer,
+        private readonly CacheWarmerAggregate $cacheWarmer,
     ) {
         parent::__construct();
     }

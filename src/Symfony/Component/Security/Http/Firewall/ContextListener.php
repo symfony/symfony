@@ -46,9 +46,9 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  */
 class ContextListener extends AbstractListener
 {
-    private string $sessionKey;
-    private AuthenticationTrustResolverInterface $trustResolver;
-    private ?\Closure $sessionTrackerEnabler;
+    private readonly string $sessionKey;
+    private readonly AuthenticationTrustResolverInterface $trustResolver;
+    private readonly ?\Closure $sessionTrackerEnabler;
     private ?TokenInterface $tokenFromSession = null;
     private ?string $tokenSessionId = null;
 
@@ -56,11 +56,11 @@ class ContextListener extends AbstractListener
      * @param iterable<mixed, UserProviderInterface> $userProviders
      */
     public function __construct(
-        private TokenStorageInterface $tokenStorage,
-        private iterable $userProviders,
+        private readonly TokenStorageInterface $tokenStorage,
+        private readonly iterable $userProviders,
         string $contextKey,
         private ?LoggerInterface $logger = null,
-        private ?EventDispatcherInterface $dispatcher = null,
+        private readonly ?EventDispatcherInterface $dispatcher = null,
         ?AuthenticationTrustResolverInterface $trustResolver = null,
         ?callable $sessionTrackerEnabler = null,
     ) {

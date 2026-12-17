@@ -33,8 +33,8 @@ class DelegatingLoader extends BaseDelegatingLoader
     public function __construct(
         LoaderResolverInterface $resolver,
         private array $defaultOptions = [],
-        private array $defaultRequirements = [],
-        private iterable $processors = [],
+        private readonly array $defaultRequirements = [],
+        private readonly iterable $processors = [],
     ) {
         parent::__construct($resolver);
     }

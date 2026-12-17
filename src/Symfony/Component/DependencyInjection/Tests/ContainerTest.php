@@ -411,7 +411,7 @@ class ContainerTest extends TestCase
         };
         $resetter = new ServicesResetter(new \ArrayIterator(['tagged' => $tagged, 'disabled' => $disabled, 'custom' => $custom]), ['tagged' => [['reset', false, 'flag']], 'disabled' => [['reset', false, null]], 'custom' => [['clear', false, 'flag']]]);
         $container = new class($resetter) extends Container {
-            public function __construct(private ServicesResetter $resetter)
+            public function __construct(private readonly ServicesResetter $resetter)
             {
                 parent::__construct();
                 $this->methodMap['services_resetter'] = 'getServicesResetterService';

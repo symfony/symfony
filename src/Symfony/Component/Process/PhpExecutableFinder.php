@@ -19,7 +19,7 @@ namespace Symfony\Component\Process;
  */
 class PhpExecutableFinder
 {
-    private ExecutableFinder $executableFinder;
+    private readonly ExecutableFinder $executableFinder;
 
     public function __construct()
     {

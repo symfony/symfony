@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class ResponseHeaderLocationSame extends Constraint
 {
-    public function __construct(private Request $request, private string $expectedValue)
+    public function __construct(private readonly Request $request, private readonly string $expectedValue)
     {
     }
 

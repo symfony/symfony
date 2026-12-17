@@ -39,9 +39,9 @@ class ProblemNormalizer implements NormalizerInterface, SerializerAwareInterface
     public const STATUS = 'status';
 
     public function __construct(
-        private bool $debug = false,
+        private readonly bool $debug = false,
         private array $defaultContext = [],
-        private ?TranslatorInterface $translator = null,
+        private readonly ?TranslatorInterface $translator = null,
     ) {
     }
 

@@ -22,7 +22,7 @@ use Symfony\Component\VarExporter\ProxyHelper;
 final class LazyServiceDumper implements DumperInterface
 {
     public function __construct(
-        private string $salt = '',
+        private readonly string $salt = '',
     ) {
     }
 

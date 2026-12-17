@@ -20,8 +20,8 @@ use Symfony\Component\Stopwatch\Stopwatch;
 class TraceableControllerResolver implements ControllerResolverInterface
 {
     public function __construct(
-        private ControllerResolverInterface $resolver,
-        private Stopwatch $stopwatch,
+        private readonly ControllerResolverInterface $resolver,
+        private readonly Stopwatch $stopwatch,
     ) {
     }
 

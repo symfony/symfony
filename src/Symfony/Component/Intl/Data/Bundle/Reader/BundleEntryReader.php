@@ -47,7 +47,7 @@ class BundleEntryReader implements BundleEntryReaderInterface
      * Creates an entry reader based on the given resource bundle reader.
      */
     public function __construct(
-        private BundleReaderInterface $reader,
+        private readonly BundleReaderInterface $reader,
     ) {
     }
 

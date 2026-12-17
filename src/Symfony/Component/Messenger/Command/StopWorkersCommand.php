@@ -28,7 +28,7 @@ use Symfony\Component\Messenger\WorkerRestarter;
 class StopWorkersCommand extends Command
 {
     public function __construct(
-        private CacheItemPoolInterface $restartSignalCachePool,
+        private readonly CacheItemPoolInterface $restartSignalCachePool,
     ) {
         parent::__construct();
     }

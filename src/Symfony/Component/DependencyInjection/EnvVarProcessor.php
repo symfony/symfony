@@ -25,7 +25,7 @@ class EnvVarProcessor implements EnvVarProcessorInterface, ResetInterface
     /** @var \Traversable<EnvVarLoaderInterface> */
     private \Traversable $loaders;
     /** @var \Traversable<EnvVarLoaderInterface> */
-    private \Traversable $originalLoaders;
+    private readonly \Traversable $originalLoaders;
     private array $loadedVars = [];
     private ?bool $resolvesPlainEnvVars = null;
 

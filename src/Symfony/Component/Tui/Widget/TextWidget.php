@@ -74,7 +74,7 @@ class TextWidget extends AbstractWidget
      */
     public function __construct(
         private string $text = '',
-        private bool $truncate = false,
+        private readonly bool $truncate = false,
     ) {
     }
 

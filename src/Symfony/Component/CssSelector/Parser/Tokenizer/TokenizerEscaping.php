@@ -24,7 +24,7 @@ namespace Symfony\Component\CssSelector\Parser\Tokenizer;
 class TokenizerEscaping
 {
     public function __construct(
-        private TokenizerPatterns $patterns,
+        private readonly TokenizerPatterns $patterns,
     ) {
     }
 

@@ -45,8 +45,8 @@ final class SigningSerializer implements SerializerInterface
     private const CONTENT_TYPE_HEADER = 'Content-Type';
 
     private array $signingKeys;
-    private string $algorithm;
-    private bool $acceptUnverified;
+    private readonly string $algorithm;
+    private readonly bool $acceptUnverified;
 
     /**
      * The message types that require a signature, when not every message is signed.
@@ -63,7 +63,7 @@ final class SigningSerializer implements SerializerInterface
      * @param bool|string                                           $acceptUnverified Whether to accept the messages signed as unverified, as the serializer of a failure transport does
      */
     public function __construct(
-        private SerializerInterface $inner,
+        private readonly SerializerInterface $inner,
         #[\SensitiveParameter] string|\Stringable|array $signingKey,
         array|string $algorithm = 'sha256',
         string|bool $acceptUnverified = false,

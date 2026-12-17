@@ -28,9 +28,9 @@ class SodiumVault extends AbstractVault implements EnvVarLoaderInterface
 
     private ?string $encryptionKey = null;
     private string|\Stringable|null $decryptionKey = null;
-    private string $pathPrefix;
+    private readonly string $pathPrefix;
     private ?string $secretsDir;
-    private bool $xwing;
+    private readonly bool $xwing;
 
     /**
      * @param $decryptionKey A string or a stringable object that defines the private key to use to decrypt the vault
@@ -40,7 +40,7 @@ class SodiumVault extends AbstractVault implements EnvVarLoaderInterface
     public function __construct(
         string $secretsDir,
         #[\SensitiveParameter] string|\Stringable|null $decryptionKey = null,
-        private ?string $derivedSecretEnvVar = null,
+        private readonly ?string $derivedSecretEnvVar = null,
         string $algorithm = 'x25519',
     ) {
         if ('x25519' !== $algorithm && 'xwing' !== $algorithm) {

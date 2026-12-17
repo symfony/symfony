@@ -26,7 +26,7 @@ use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
 final class BatchStamp implements NonSendableStampInterface
 {
     public function __construct(
-        private BatchCollector $collector,
+        private readonly BatchCollector $collector,
         private int $id,
     ) {
     }

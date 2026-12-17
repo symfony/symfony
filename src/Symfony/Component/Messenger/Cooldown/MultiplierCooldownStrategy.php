@@ -58,11 +58,11 @@ final class MultiplierCooldownStrategy implements CooldownStrategyInterface
      * @param float $jitter               Randomness to apply to the duration (between 0 and 1)
      */
     public function __construct(
-        private int $failureThreshold = 5,
-        private int $delayMilliseconds = 1000,
-        private float $multiplier = 2,
-        private int $maxDelayMilliseconds = 60000,
-        private float $jitter = 0.1,
+        private readonly int $failureThreshold = 5,
+        private readonly int $delayMilliseconds = 1000,
+        private readonly float $multiplier = 2,
+        private readonly int $maxDelayMilliseconds = 60000,
+        private readonly float $jitter = 0.1,
         private ?LoggerInterface $logger = null,
         private ClockInterface $clock = new Clock(),
     ) {

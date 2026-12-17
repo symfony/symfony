@@ -67,13 +67,13 @@ class PhpDocExtractor implements PropertyDescriptionExtractorInterface, Property
      */
     private array $contexts = [];
 
-    private DocBlockFactoryInterface $docBlockFactory;
-    private ContextFactory $contextFactory;
-    private TypeContextFactory $typeContextFactory;
-    private PhpDocTypeHelper $phpDocTypeHelper;
-    private array $mutatorPrefixes;
-    private array $accessorPrefixes;
-    private array $arrayMutatorPrefixes;
+    private readonly DocBlockFactoryInterface $docBlockFactory;
+    private readonly ContextFactory $contextFactory;
+    private readonly TypeContextFactory $typeContextFactory;
+    private readonly PhpDocTypeHelper $phpDocTypeHelper;
+    private readonly array $mutatorPrefixes;
+    private readonly array $accessorPrefixes;
+    private readonly array $arrayMutatorPrefixes;
 
     /**
      * @param string[]|null $mutatorPrefixes

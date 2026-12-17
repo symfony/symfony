@@ -37,7 +37,7 @@ final class ExceptionEvent extends RequestEvent
         Request $request,
         int $requestType,
         \Throwable $e,
-        private bool $isKernelTerminating = false,
+        private readonly bool $isKernelTerminating = false,
         public readonly ?ControllerMetadata $controllerMetadata = null,
     ) {
         parent::__construct($kernel, $request, $requestType);

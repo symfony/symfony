@@ -32,9 +32,9 @@ class MessageDigestPasswordHasher implements LegacyPasswordHasherInterface
      * @param int    $iterations         The number of iterations to use to stretch the password hash
      */
     public function __construct(
-        private string $algorithm = 'sha512',
-        private bool $encodeHashAsBase64 = true,
-        private int $iterations = 5000,
+        private readonly string $algorithm = 'sha512',
+        private readonly bool $encodeHashAsBase64 = true,
+        private readonly int $iterations = 5000,
     ) {
         try {
             $this->hashLength = \strlen($this->hash('', 'salt'));

@@ -146,7 +146,7 @@ class PropertiesMarkingStoreTest extends TestCase
     {
         return new class($markingValue) {
             public function __construct(
-                private string $markingValue,
+                private readonly string $markingValue,
             ) {
             }
 

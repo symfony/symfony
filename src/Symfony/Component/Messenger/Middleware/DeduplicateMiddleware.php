@@ -20,7 +20,7 @@ use Symfony\Component\Messenger\Stamp\TrustStamp;
 
 final class DeduplicateMiddleware implements MiddlewareInterface
 {
-    public function __construct(private LockFactory $lockFactory)
+    public function __construct(private readonly LockFactory $lockFactory)
     {
     }
 

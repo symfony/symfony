@@ -19,7 +19,7 @@ use Symfony\Component\Mime\RawMessage;
  */
 class SentMessage
 {
-    private RawMessage $original;
+    private readonly RawMessage $original;
     private RawMessage $raw;
     private string $messageId = '';
     private string $debug = '';
@@ -29,7 +29,7 @@ class SentMessage
      */
     public function __construct(
         RawMessage $message,
-        private Envelope $envelope,
+        private readonly Envelope $envelope,
     ) {
         $message->ensureValidity();
 

@@ -21,7 +21,7 @@ use Symfony\Component\Config\FileLocator as BaseFileLocator;
 class FileLocator extends BaseFileLocator
 {
     public function __construct(
-        private KernelInterface $kernel,
+        private readonly KernelInterface $kernel,
     ) {
         parent::__construct();
     }

@@ -23,7 +23,7 @@ use Symfony\Component\Form\Exception\TransformationFailedException;
 class ChoicesToValuesTransformer implements DataTransformerInterface
 {
     public function __construct(
-        private ChoiceListInterface $choiceList,
+        private readonly ChoiceListInterface $choiceList,
     ) {
     }
 

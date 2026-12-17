@@ -64,7 +64,7 @@ class WhenWithSecurityTest extends TestCase
         $whenValidator = new WhenValidator($expressionLanguage);
 
         $factory = new class($whenValidator) extends ConstraintValidatorFactory {
-            public function __construct(private WhenValidator $whenValidator)
+            public function __construct(private readonly WhenValidator $whenValidator)
             {
             }
 

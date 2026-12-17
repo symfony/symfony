@@ -21,12 +21,12 @@ namespace Symfony\Component\Security\Core\User;
  */
 final class InMemoryUser implements UserInterface, PasswordAuthenticatedUserInterface, EquatableInterface, \Stringable
 {
-    private string $username;
+    private readonly string $username;
 
     public function __construct(
         ?string $username,
-        private ?string $password,
-        private array $roles = [],
+        private readonly ?string $password,
+        private readonly array $roles = [],
         private bool $enabled = true,
     ) {
         if ('' === $username || null === $username) {

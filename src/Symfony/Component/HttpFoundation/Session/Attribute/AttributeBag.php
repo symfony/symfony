@@ -30,8 +30,8 @@ class AttributeBag implements AttributeBagInterface, \IteratorAggregate, \Counta
      * @param bool   $debug      Whether to report changes saved without calling set() when $isolate is false
      */
     public function __construct(
-        private string $storageKey = '_sf2_attributes',
-        private bool $isolate = false,
+        private readonly string $storageKey = '_sf2_attributes',
+        private readonly bool $isolate = false,
         private bool $debug = false,
     ) {
         $this->debug = $debug && !$isolate;

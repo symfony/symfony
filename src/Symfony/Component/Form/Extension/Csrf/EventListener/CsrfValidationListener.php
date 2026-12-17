@@ -25,7 +25,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  */
 class CsrfValidationListener implements EventSubscriberInterface
 {
-    private ServerParams $serverParams;
+    private readonly ServerParams $serverParams;
 
     public static function getSubscribedEvents(): array
     {
@@ -35,12 +35,12 @@ class CsrfValidationListener implements EventSubscriberInterface
     }
 
     public function __construct(
-        private string $fieldName,
-        private CsrfTokenManagerInterface $tokenManager,
-        private string $tokenId,
-        private string $errorMessage,
-        private ?TranslatorInterface $translator = null,
-        private ?string $translationDomain = null,
+        private readonly string $fieldName,
+        private readonly CsrfTokenManagerInterface $tokenManager,
+        private readonly string $tokenId,
+        private readonly string $errorMessage,
+        private readonly ?TranslatorInterface $translator = null,
+        private readonly ?string $translationDomain = null,
         ?ServerParams $serverParams = null,
     ) {
         $this->serverParams = $serverParams ?? new ServerParams();

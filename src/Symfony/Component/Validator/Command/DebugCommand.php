@@ -39,7 +39,7 @@ use Symfony\Component\Validator\Mapping\TraversalStrategy;
 class DebugCommand extends Command
 {
     public function __construct(
-        private MetadataFactoryInterface $validator,
+        private readonly MetadataFactoryInterface $validator,
     ) {
         parent::__construct();
     }

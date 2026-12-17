@@ -35,7 +35,7 @@ class ProgressIndicator
     private int $startTime;
     private ?string $format = null;
     private ?string $message = null;
-    private array $indicatorValues;
+    private readonly array $indicatorValues;
     private int $indicatorCurrent;
     private string $finishedIndicatorValue;
     private float $indicatorUpdateTime;
@@ -52,9 +52,9 @@ class ProgressIndicator
      * @param array|null $indicatorValues         Animated indicator characters
      */
     public function __construct(
-        private OutputInterface $output,
+        private readonly OutputInterface $output,
         ?string $format = null,
-        private int $indicatorChangeInterval = 100,
+        private readonly int $indicatorChangeInterval = 100,
         ?array $indicatorValues = null,
         ?string $finishedIndicatorValue = null,
     ) {

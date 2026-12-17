@@ -52,11 +52,11 @@ class Translator implements TranslatorInterface, TranslatorBagInterface, LocaleA
 
     private array $resources = [];
 
-    private MessageFormatterInterface $formatter;
+    private readonly MessageFormatterInterface $formatter;
 
     private ?ConfigCacheFactoryInterface $configCacheFactory;
 
-    private bool $hasIntlFormatter;
+    private readonly bool $hasIntlFormatter;
 
     private LocaleFallbackProvider $localeFallbackProvider;
 
@@ -76,8 +76,8 @@ class Translator implements TranslatorInterface, TranslatorBagInterface, LocaleA
     public function __construct(
         string $locale,
         ?MessageFormatterInterface $formatter = null,
-        private ?string $cacheDir = null,
-        private bool $debug = false,
+        private readonly ?string $cacheDir = null,
+        private readonly bool $debug = false,
         private array $cacheVary = [],
     ) {
         $this->setLocale($locale);

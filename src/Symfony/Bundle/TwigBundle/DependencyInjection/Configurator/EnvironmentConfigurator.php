@@ -23,12 +23,12 @@ use Twig\Extension\CoreExtension;
 class EnvironmentConfigurator
 {
     public function __construct(
-        private string $dateFormat,
-        private string $intervalFormat,
-        private ?string $timezone,
-        private int $decimals,
-        private string $decimalPoint,
-        private string $thousandsSeparator,
+        private readonly string $dateFormat,
+        private readonly string $intervalFormat,
+        private readonly ?string $timezone,
+        private readonly int $decimals,
+        private readonly string $decimalPoint,
+        private readonly string $thousandsSeparator,
     ) {
     }
 

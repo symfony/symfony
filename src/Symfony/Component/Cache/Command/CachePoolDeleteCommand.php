@@ -33,8 +33,8 @@ final class CachePoolDeleteCommand extends Command
      * @param string[]|null $poolNames
      */
     public function __construct(
-        private Psr6CacheClearer $poolClearer,
-        private ?array $poolNames = null,
+        private readonly Psr6CacheClearer $poolClearer,
+        private readonly ?array $poolNames = null,
     ) {
         parent::__construct();
     }

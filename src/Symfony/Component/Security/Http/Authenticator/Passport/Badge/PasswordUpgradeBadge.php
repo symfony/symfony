@@ -33,7 +33,7 @@ class PasswordUpgradeBadge implements BadgeInterface
      */
     public function __construct(
         #[\SensitiveParameter] string $plaintextPassword,
-        private ?PasswordUpgraderInterface $passwordUpgrader = null,
+        private readonly ?PasswordUpgraderInterface $passwordUpgrader = null,
     ) {
         $this->plaintextPassword = $plaintextPassword;
     }

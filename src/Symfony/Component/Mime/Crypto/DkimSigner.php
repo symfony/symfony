@@ -39,8 +39,8 @@ final class DkimSigner
      */
     public function __construct(
         string $pk,
-        private string $domainName,
-        private string $selector,
+        private readonly string $domainName,
+        private readonly string $selector,
         private array $defaultOptions = [],
         string $passphrase = '',
     ) {

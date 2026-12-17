@@ -21,7 +21,7 @@ class SendEmailMessage
 {
     public function __construct(
         private RawMessage $message,
-        private ?Envelope $envelope = null,
+        private readonly ?Envelope $envelope = null,
     ) {
     }
 

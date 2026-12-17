@@ -28,7 +28,7 @@ final class TokenBucketLimiter implements LimiterInterface
     public function __construct(
         string $id,
         private int $maxBurst,
-        private Rate $rate,
+        private readonly Rate $rate,
         StorageInterface $storage,
         ?LockInterface $lock = null,
     ) {

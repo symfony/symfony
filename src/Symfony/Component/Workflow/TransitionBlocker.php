@@ -29,7 +29,7 @@ final class TransitionBlocker
     public function __construct(
         private string $message,
         private string $code,
-        private array $parameters = [],
+        private readonly array $parameters = [],
     ) {
     }
 

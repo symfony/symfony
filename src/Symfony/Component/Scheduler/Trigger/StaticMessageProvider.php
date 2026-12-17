@@ -21,7 +21,7 @@ final class StaticMessageProvider implements MessageProviderInterface, \Stringab
     public function __construct(
         private array $messages,
         private string $id = '',
-        private string $description = '',
+        private readonly string $description = '',
     ) {
     }
 

@@ -65,7 +65,7 @@ class TestPropertyAccessKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir, private array $config = [])
+    public function __construct(string $env, bool $debug, private readonly string $dir, private array $config = [])
     {
         parent::__construct($env, $debug);
     }

@@ -31,10 +31,10 @@ class DumpListener implements EventSubscriberInterface
      *                                             If null, the default $dumper will be used instead.
      */
     public function __construct(
-        private ClonerInterface $cloner,
-        private DataDumperInterface $dumper,
+        private readonly ClonerInterface $cloner,
+        private readonly DataDumperInterface $dumper,
         private ?Connection $connection = null,
-        private ?DataDumperInterface $profilerDumper = null,
+        private readonly ?DataDumperInterface $profilerDumper = null,
     ) {
     }
 

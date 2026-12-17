@@ -26,7 +26,7 @@ use Twig\Environment;
 class TemplateController
 {
     public function __construct(
-        private ?Environment $twig = null,
+        private readonly ?Environment $twig = null,
     ) {
     }
 

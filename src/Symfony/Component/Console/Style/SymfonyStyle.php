@@ -48,13 +48,13 @@ class SymfonyStyle extends OutputStyle
 
     private SymfonyQuestionHelper $questionHelper;
     private ProgressBar $progressBar;
-    private int $lineLength;
-    private TrimmedBufferOutput $bufferedOutput;
+    private readonly int $lineLength;
+    private readonly TrimmedBufferOutput $bufferedOutput;
 
     public function __construct(
-        private InputInterface $input,
-        private OutputInterface $output,
-        private ?EventDispatcherInterface $dispatcher = null,
+        private readonly InputInterface $input,
+        private readonly OutputInterface $output,
+        private readonly ?EventDispatcherInterface $dispatcher = null,
     ) {
         $this->bufferedOutput = new TrimmedBufferOutput(\DIRECTORY_SEPARATOR === '\\' ? 4 : 2, $output->getVerbosity(), false, clone $output->getFormatter());
         // Windows cmd wraps lines as soon as the terminal width is reached, whether there are following chars or not.

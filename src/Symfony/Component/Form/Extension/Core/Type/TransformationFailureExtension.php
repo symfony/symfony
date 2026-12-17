@@ -22,7 +22,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 class TransformationFailureExtension extends AbstractTypeExtension
 {
     public function __construct(
-        private ?TranslatorInterface $translator = null,
+        private readonly ?TranslatorInterface $translator = null,
     ) {
     }
 

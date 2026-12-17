@@ -35,9 +35,9 @@ final class TranslationPushCommand extends Command
     use TranslationTrait;
 
     public function __construct(
-        private TranslationProviderCollection $providers,
-        private TranslationReaderInterface $reader,
-        private array $transPaths = [],
+        private readonly TranslationProviderCollection $providers,
+        private readonly TranslationReaderInterface $reader,
+        private readonly array $transPaths = [],
         private array $enabledLocales = [],
     ) {
         $this->enabledLocales = array_filter($enabledLocales);

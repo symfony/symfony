@@ -56,12 +56,12 @@ class MailjetApiTransport extends AbstractApiTransport implements RemoteTemplate
     ];
 
     public function __construct(
-        private string $publicKey,
-        #[\SensitiveParameter] private string $privateKey,
+        private readonly string $publicKey,
+        #[\SensitiveParameter] private readonly string $privateKey,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
         ?LoggerInterface $logger = null,
-        private bool $sandbox = false,
+        private readonly bool $sandbox = false,
     ) {
         parent::__construct($client, $dispatcher, $logger);
     }

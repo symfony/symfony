@@ -17,7 +17,7 @@ class ProfilerStateChecker
 {
     public function __construct(
         private ContainerInterface $container,
-        private bool $defaultEnabled,
+        private readonly bool $defaultEnabled,
     ) {
     }
 

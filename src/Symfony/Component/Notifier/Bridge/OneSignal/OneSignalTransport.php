@@ -30,9 +30,9 @@ final class OneSignalTransport extends AbstractTransport
     protected const HOST = 'onesignal.com';
 
     public function __construct(
-        private string $appId,
-        #[\SensitiveParameter] private string $apiKey,
-        private ?string $defaultRecipientId = null,
+        private readonly string $appId,
+        #[\SensitiveParameter] private readonly string $apiKey,
+        private readonly ?string $defaultRecipientId = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

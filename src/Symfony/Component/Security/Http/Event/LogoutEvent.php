@@ -24,8 +24,8 @@ class LogoutEvent extends Event
     private ?Response $response = null;
 
     public function __construct(
-        private Request $request,
-        private ?TokenInterface $token,
+        private readonly Request $request,
+        private readonly ?TokenInterface $token,
     ) {
     }
 

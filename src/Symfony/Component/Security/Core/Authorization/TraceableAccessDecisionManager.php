@@ -33,7 +33,7 @@ class TraceableAccessDecisionManager implements AccessDecisionManagerInterface, 
     private array $accessDecisionStack = [];
 
     public function __construct(
-        private AccessDecisionManagerInterface $manager,
+        private readonly AccessDecisionManagerInterface $manager,
     ) {
     }
 

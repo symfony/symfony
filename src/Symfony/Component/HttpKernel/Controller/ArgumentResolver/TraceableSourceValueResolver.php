@@ -22,7 +22,7 @@ use Symfony\Component\Stopwatch\Stopwatch;
  */
 final class TraceableSourceValueResolver implements ValueResolverInterface, SourceValueResolverInterface
 {
-    private TraceableValueResolver $resolver;
+    private readonly TraceableValueResolver $resolver;
 
     public function __construct(ValueResolverInterface&SourceValueResolverInterface $inner, Stopwatch $stopwatch)
     {

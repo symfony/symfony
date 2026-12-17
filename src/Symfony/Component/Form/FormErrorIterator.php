@@ -53,7 +53,7 @@ class FormErrorIterator implements \RecursiveIterator, \SeekableIterator, \Array
      * @throws InvalidArgumentException If the errors are invalid
      */
     public function __construct(
-        private FormInterface $form,
+        private readonly FormInterface $form,
         array $errors,
     ) {
         foreach ($errors as $error) {

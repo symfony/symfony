@@ -27,16 +27,16 @@ use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
  */
 class ExpressionLanguageProvider implements ExpressionFunctionProviderInterface
 {
-    private bool $hasServices;
+    private readonly bool $hasServices;
 
     /**
      * @param RequestStack|null $requestStack Makes the functions throw outside of a request rather than
      *                                        report that nobody is authenticated
      */
     public function __construct(
-        private ?AuthorizationCheckerInterface $authorizationChecker = null,
-        private ?TokenStorageInterface $tokenStorage = null,
-        private ?RequestStack $requestStack = null,
+        private readonly ?AuthorizationCheckerInterface $authorizationChecker = null,
+        private readonly ?TokenStorageInterface $tokenStorage = null,
+        private readonly ?RequestStack $requestStack = null,
     ) {
         $this->hasServices = $authorizationChecker || $tokenStorage || $requestStack;
     }

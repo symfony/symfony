@@ -16,7 +16,7 @@ namespace Symfony\Component\Messenger\Stamp;
  */
 final class TransportNamesStamp implements StampInterface
 {
-    private array $transportNames;
+    private readonly array $transportNames;
 
     /**
      * @param string[]|string $transportNames Transport names to be used for the message

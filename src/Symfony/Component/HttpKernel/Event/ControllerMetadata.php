@@ -21,7 +21,7 @@ use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 class ControllerMetadata
 {
     public function __construct(
-        private ControllerEvent $controllerEvent,
+        private readonly ControllerEvent $controllerEvent,
     ) {
     }
 

@@ -26,8 +26,8 @@ class MergeCollectionListener implements EventSubscriberInterface
      * @param bool $allowDelete Whether values might be removed from the collection
      */
     public function __construct(
-        private bool $allowAdd = false,
-        private bool $allowDelete = false,
+        private readonly bool $allowAdd = false,
+        private readonly bool $allowDelete = false,
     ) {
     }
 

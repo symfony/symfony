@@ -79,16 +79,16 @@ class ReflectionExtractor implements PropertyListExtractorInterface, PropertyNam
         'double' => TypeIdentifier::FLOAT->value,
     ];
 
-    private array $mutatorPrefixes;
-    private array $accessorPrefixes;
-    private array $arrayMutatorPrefixes;
-    private int $methodReflectionFlags;
-    private int $propertyReflectionFlags;
+    private readonly array $mutatorPrefixes;
+    private readonly array $accessorPrefixes;
+    private readonly array $arrayMutatorPrefixes;
+    private readonly int $methodReflectionFlags;
+    private readonly int $propertyReflectionFlags;
     private ?InflectorInterface $inflector {
         get => $this->inflector ??= new EnglishInflector();
     }
-    private array $arrayMutatorPrefixesFirst;
-    private array $arrayMutatorPrefixesLast;
+    private readonly array $arrayMutatorPrefixesFirst;
+    private readonly array $arrayMutatorPrefixesLast;
     private TypeResolverInterface $typeResolver {
         get => $this->typeResolver ??= self::createTypeResolver();
     }
@@ -114,10 +114,10 @@ class ReflectionExtractor implements PropertyListExtractorInterface, PropertyNam
         ?array $mutatorPrefixes = null,
         ?array $accessorPrefixes = null,
         ?array $arrayMutatorPrefixes = null,
-        private bool $enableConstructorExtraction = true,
+        private readonly bool $enableConstructorExtraction = true,
         int $accessFlags = self::ALLOW_PUBLIC,
         ?InflectorInterface $inflector = null,
-        private int $magicMethodsFlags = self::ALLOW_MAGIC_GET | self::ALLOW_MAGIC_SET,
+        private readonly int $magicMethodsFlags = self::ALLOW_MAGIC_GET | self::ALLOW_MAGIC_SET,
     ) {
         $this->mutatorPrefixes = $mutatorPrefixes ?? self::$defaultMutatorPrefixes;
         $this->accessorPrefixes = $accessorPrefixes ?? self::$defaultAccessorPrefixes;

@@ -37,8 +37,8 @@ use Symfony\Component\Security\Http\SecurityRequestAttributes;
 class HttpBasicAuthenticator implements AuthenticatorInterface, AuthenticationEntryPointInterface
 {
     public function __construct(
-        private string $realmName,
-        private UserProviderInterface $userProvider,
+        private readonly string $realmName,
+        private readonly UserProviderInterface $userProvider,
         private ?LoggerInterface $logger = null,
     ) {
     }

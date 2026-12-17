@@ -71,7 +71,7 @@ class ServerParamsTest extends TestCase
 
 class DummyServerParams extends ServerParams
 {
-    private string $size;
+    private readonly string $size;
 
     public function __construct($size)
     {

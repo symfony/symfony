@@ -22,7 +22,7 @@ class FileLocatorFileNotFoundException extends \InvalidArgumentException
         string $message = '',
         int $code = 0,
         ?\Throwable $previous = null,
-        private array $paths = [],
+        private readonly array $paths = [],
     ) {
         parent::__construct($message, $code, $previous);
     }

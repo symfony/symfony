@@ -24,7 +24,7 @@ class IOException extends \RuntimeException implements IOExceptionInterface
         string $message,
         int $code = 0,
         ?\Throwable $previous = null,
-        private ?string $path = null,
+        private readonly ?string $path = null,
     ) {
         parent::__construct($message, $code, $previous);
     }

@@ -41,7 +41,7 @@ final class DomVisitor
      *
      * @var array<string, array<string, string>>
      */
-    private array $forcedAttributes;
+    private readonly array $forcedAttributes;
 
     /**
      * Registry of attributes sanitizers indexed by element name and attribute name for
@@ -60,7 +60,7 @@ final class DomVisitor
      */
     public function __construct(
         private HtmlSanitizerConfig $config,
-        private array $elementsConfig,
+        private readonly array $elementsConfig,
     ) {
         $this->forcedAttributes = $config->getForcedAttributes();
 

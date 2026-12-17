@@ -27,8 +27,8 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 final class PostalApiTransport extends AbstractApiTransport
 {
     public function __construct(
-        #[\SensitiveParameter] private string $apiToken,
-        private string $hostName,
+        #[\SensitiveParameter] private readonly string $apiToken,
+        private readonly string $hostName,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
         ?LoggerInterface $logger = null,

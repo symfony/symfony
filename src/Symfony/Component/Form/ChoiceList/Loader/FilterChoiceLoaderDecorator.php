@@ -18,8 +18,8 @@ namespace Symfony\Component\Form\ChoiceList\Loader;
  */
 class FilterChoiceLoaderDecorator extends AbstractChoiceLoader
 {
-    private ChoiceLoaderInterface $decoratedLoader;
-    private \Closure $filter;
+    private readonly ChoiceLoaderInterface $decoratedLoader;
+    private readonly \Closure $filter;
 
     public function __construct(ChoiceLoaderInterface $loader, callable $filter)
     {

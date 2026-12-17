@@ -30,7 +30,7 @@ class PhpFilesAdapter extends AbstractAdapter implements PruneableInterface
         doDelete as private doCommonDelete;
     }
 
-    private \Closure $includeHandler;
+    private readonly \Closure $includeHandler;
     private array $values = [];
     private array $files = [];
 
@@ -49,7 +49,7 @@ class PhpFilesAdapter extends AbstractAdapter implements PruneableInterface
         string $namespace = '',
         int $defaultLifetime = 0,
         ?string $directory = null,
-        private bool $appendOnly = false,
+        private readonly bool $appendOnly = false,
     ) {
         self::$startTime ??= $_SERVER['REQUEST_TIME'] ?? time();
         parent::__construct('', $defaultLifetime);

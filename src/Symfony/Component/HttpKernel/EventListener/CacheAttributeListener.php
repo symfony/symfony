@@ -242,7 +242,7 @@ class CacheAttributeListener implements EventSubscriberInterface
 
         // Check if cache-control directive was set manually in cacheControl (not auto computed)
         $hasCacheControlDirective ??= new class($response->headers) extends HeaderBag {
-            public function __construct(private parent $headerBag)
+            public function __construct(private readonly parent $headerBag)
             {
             }
 

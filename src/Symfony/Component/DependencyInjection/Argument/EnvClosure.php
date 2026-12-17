@@ -21,7 +21,7 @@ use Symfony\Component\DependencyInjection\Exception\EnvNotFoundException;
 class EnvClosure implements \Stringable
 {
     public function __construct(
-        private \Closure $closure,
+        private readonly \Closure $closure,
         private mixed $default = null,
     ) {
     }

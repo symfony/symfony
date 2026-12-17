@@ -56,7 +56,7 @@ final class PhpGenerator
     private bool $isBufferDefined = true;
 
     public function __construct(
-        private ContainerInterface $transformers,
+        private readonly ContainerInterface $transformers,
     ) {
     }
 

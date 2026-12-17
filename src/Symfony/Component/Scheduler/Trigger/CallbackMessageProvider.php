@@ -15,12 +15,12 @@ use Symfony\Component\Scheduler\Generator\MessageContext;
 
 final class CallbackMessageProvider implements MessageProviderInterface, \Stringable
 {
-    private \Closure $callback;
+    private readonly \Closure $callback;
 
     /**
      * @param callable(MessageContext): iterable<object> $callback
      */
-    public function __construct(callable $callback, private string $id = '', private string $description = '')
+    public function __construct(callable $callback, private string $id = '', private readonly string $description = '')
     {
         $this->callback = $callback(...);
     }

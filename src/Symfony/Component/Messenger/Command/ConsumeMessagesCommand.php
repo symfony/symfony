@@ -54,17 +54,17 @@ class ConsumeMessagesCommand extends Command implements SignalableCommandInterfa
     private ?Worker $worker = null;
 
     public function __construct(
-        private RoutableMessageBus $routableBus,
-        private ContainerInterface $receiverLocator,
-        private EventDispatcherInterface&ListenerIntrospectionInterface $eventDispatcher,
+        private readonly RoutableMessageBus $routableBus,
+        private readonly ContainerInterface $receiverLocator,
+        private readonly EventDispatcherInterface&ListenerIntrospectionInterface $eventDispatcher,
         private ?LoggerInterface $logger = null,
-        private array $receiverNames = [],
-        private ?ResetServicesListener $resetServicesListener = null,
-        private array $busIds = [],
-        private ?ContainerInterface $rateLimiterLocator = null,
-        private ?array $signals = null,
-        private string $console = '',
-        private ?ContainerInterface $cooldownStrategyLocator = null,
+        private readonly array $receiverNames = [],
+        private readonly ?ResetServicesListener $resetServicesListener = null,
+        private readonly array $busIds = [],
+        private readonly ?ContainerInterface $rateLimiterLocator = null,
+        private readonly ?array $signals = null,
+        private readonly string $console = '',
+        private readonly ?ContainerInterface $cooldownStrategyLocator = null,
     ) {
         parent::__construct();
     }

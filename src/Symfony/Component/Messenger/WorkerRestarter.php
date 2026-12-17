@@ -23,7 +23,7 @@ use Symfony\Component\Messenger\Exception\RuntimeException;
 final class WorkerRestarter
 {
     public function __construct(
-        private CacheItemPoolInterface $restartSignalCachePool,
+        private readonly CacheItemPoolInterface $restartSignalCachePool,
     ) {
     }
 

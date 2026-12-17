@@ -24,7 +24,7 @@ class CustomAuthenticationFailureHandler implements AuthenticationFailureHandler
      * @param array $options Options for processing a successful authentication attempt
      */
     public function __construct(
-        private AuthenticationFailureHandlerInterface $handler,
+        private readonly AuthenticationFailureHandlerInterface $handler,
         private array $options,
     ) {
     }

@@ -25,8 +25,8 @@ final class CsrfRuntime
      * @param array<string, mixed> $csrfFieldAttr The HTML attributes of the hidden field that contains the CSRF token
      */
     public function __construct(
-        private CsrfTokenManagerInterface $csrfTokenManager,
-        private array $csrfFieldAttr = [],
+        private readonly CsrfTokenManagerInterface $csrfTokenManager,
+        private readonly array $csrfFieldAttr = [],
     ) {
     }
 

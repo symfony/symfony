@@ -25,7 +25,7 @@ class CheckArgumentsValidityPass extends AbstractRecursivePass
     protected bool $skipScalars = true;
 
     public function __construct(
-        private bool $throwExceptions = true,
+        private readonly bool $throwExceptions = true,
     ) {
     }
 

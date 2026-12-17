@@ -30,7 +30,7 @@ class FirewallMap implements FirewallMapInterface
 
     public function __construct(
         private ContainerInterface $container,
-        private iterable $map,
+        private readonly iterable $map,
     ) {
     }
 

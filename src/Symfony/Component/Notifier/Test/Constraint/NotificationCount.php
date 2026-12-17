@@ -20,9 +20,9 @@ use Symfony\Component\Notifier\Event\NotificationEvents;
 final class NotificationCount extends Constraint
 {
     public function __construct(
-        private int $expectedValue,
+        private readonly int $expectedValue,
         private ?string $transport = null,
-        private bool $queued = false,
+        private readonly bool $queued = false,
     ) {
     }
 

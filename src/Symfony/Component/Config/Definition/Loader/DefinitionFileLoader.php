@@ -27,7 +27,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 class DefinitionFileLoader extends FileLoader
 {
     public function __construct(
-        private TreeBuilder $treeBuilder,
+        private readonly TreeBuilder $treeBuilder,
         FileLocatorInterface $locator,
         private ?ContainerBuilder $container = null,
     ) {

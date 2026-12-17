@@ -715,8 +715,8 @@ final class NestingVoter extends Voter
     public AccessDecisionManagerInterface $decisionManager;
 
     public function __construct(
-        private string $attribute,
-        private \Closure $vote,
+        private readonly string $attribute,
+        private readonly \Closure $vote,
     ) {
     }
 

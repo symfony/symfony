@@ -22,7 +22,7 @@ use Symfony\Contracts\EventDispatcher\Event;
 class AuthenticationEvent extends Event
 {
     public function __construct(
-        private TokenInterface $token,
+        private readonly TokenInterface $token,
     ) {
     }
 

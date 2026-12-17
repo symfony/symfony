@@ -35,7 +35,7 @@ class InstanceofConfigurator extends AbstractServiceConfigurator
         ServicesConfigurator $parent,
         Definition $definition,
         string $id,
-        private ?string $path = null,
+        private readonly ?string $path = null,
     ) {
         parent::__construct($parent, $definition, $id, []);
     }

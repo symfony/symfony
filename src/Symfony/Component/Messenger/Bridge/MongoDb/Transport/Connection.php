@@ -40,7 +40,7 @@ class Connection
         'redeliver_timeout' => 3600,
     ];
 
-    private string $uniqueId;
+    private readonly string $uniqueId;
 
     public function __construct(
         private readonly Collection $collection,

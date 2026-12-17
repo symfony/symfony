@@ -20,7 +20,7 @@ final class MongoDbReceivedStamp implements NonSendableStampInterface
 {
     public function __construct(
         private string $id,
-        private ?string $queueName = null,
+        private readonly ?string $queueName = null,
     ) {
     }
 

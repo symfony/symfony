@@ -45,7 +45,7 @@ class SettingsListWidget extends AbstractWidget implements FocusableInterface, P
      */
     public function __construct(
         private array $items,
-        private int $maxVisible = 10,
+        private readonly int $maxVisible = 10,
         ?Keybindings $keybindings = null,
     ) {
         if (null !== $keybindings) {

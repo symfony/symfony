@@ -240,7 +240,7 @@ class AzureKeyVaultTest extends TestCase
     {
         $transportError = new TransportException('Token endpoint unavailable.');
         $provider = new class($transportError) implements TokenProviderInterface {
-            public function __construct(private TransportException $error)
+            public function __construct(private readonly TransportException $error)
             {
             }
 
@@ -434,7 +434,7 @@ class AzureKeyVaultTest extends TestCase
         $provider = new class($error) implements TokenProviderInterface {
             private bool $issued = false;
 
-            public function __construct(private RuntimeException $error)
+            public function __construct(private readonly RuntimeException $error)
             {
             }
 
@@ -483,7 +483,7 @@ class AzureKeyVaultTest extends TestCase
         $provider = new class($transportError) implements TokenProviderInterface {
             private bool $issued = false;
 
-            public function __construct(private TransportException $error)
+            public function __construct(private readonly TransportException $error)
             {
             }
 

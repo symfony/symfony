@@ -44,7 +44,7 @@ final class AccessDecisionManager implements AccessDecisionManagerInterface
      * @param iterable<mixed, VoterInterface> $voters An array or an iterator of VoterInterface instances
      */
     public function __construct(
-        private iterable $voters = [],
+        private readonly iterable $voters = [],
         ?AccessDecisionStrategyInterface $strategy = null,
     ) {
         $this->strategy = $strategy ?? new AffirmativeStrategy();

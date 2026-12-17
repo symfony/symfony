@@ -23,9 +23,9 @@ use Symfony\Component\TypeInfo\Type\CollectionType;
 final class CollectionNode implements DataModelNodeInterface
 {
     public function __construct(
-        private string $accessor,
-        private CollectionType $type,
-        private DataModelNodeInterface $item,
+        private readonly string $accessor,
+        private readonly CollectionType $type,
+        private readonly DataModelNodeInterface $item,
         private DataModelNodeInterface $key,
     ) {
     }

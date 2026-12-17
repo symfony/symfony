@@ -20,7 +20,7 @@ use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
  */
 class EnumNode extends ScalarNode
 {
-    private array $values;
+    private readonly array $values;
     private ?string $enumFqcn = null;
 
     /**

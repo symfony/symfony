@@ -31,7 +31,7 @@ class FormTypeValidatorExtension extends BaseValidatorExtension
     private readonly ViolationMapperInterface $violationMapper;
 
     public function __construct(
-        private ValidatorInterface $validator,
+        private readonly ValidatorInterface $validator,
         bool|ViolationMapperInterface|null $violationMapper = null,
         ?FormRendererInterface $formRenderer = null,
         ?TranslatorInterface $translator = null,

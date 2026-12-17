@@ -25,8 +25,8 @@ class BatchSendFailedException extends RuntimeException
      * @param non-empty-array<\Throwable> $exceptions The exceptions that prevented sending the other envelopes, by their key in the batch
      */
     public function __construct(
-        private array $envelopes,
-        private array $exceptions,
+        private readonly array $envelopes,
+        private readonly array $exceptions,
     ) {
         $exception = $exceptions[array_key_first($exceptions)];
         $count = \count($exceptions);

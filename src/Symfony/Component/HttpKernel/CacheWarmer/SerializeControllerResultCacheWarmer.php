@@ -31,7 +31,7 @@ final class SerializeControllerResultCacheWarmer extends AbstractPhpFileCacheWar
      * @param string             $phpArrayFile The PHP file where the types are cached
      */
     public function __construct(
-        private array $controllers,
+        private readonly array $controllers,
         string $phpArrayFile,
         private ?TypeResolverInterface $typeResolver = null,
     ) {

@@ -40,8 +40,8 @@ final class DecodeFailedMessageMiddleware implements MiddlewareInterface
      * @param string[]|null $failureTransportNames The names of the failure transports, or null to trust the SentToFailureTransportStamp of messages received from any transport
      */
     public function __construct(
-        private ContainerInterface $serializerLocator,
-        private ?array $failureTransportNames = null,
+        private readonly ContainerInterface $serializerLocator,
+        private readonly ?array $failureTransportNames = null,
     ) {
     }
 

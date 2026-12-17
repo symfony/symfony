@@ -21,8 +21,8 @@ use Symfony\Component\JsonPath\JsonPath;
 class JsonPathNotSame extends Constraint
 {
     public function __construct(
-        private JsonPath|string $jsonPath,
-        private string $json,
+        private readonly JsonPath|string $jsonPath,
+        private readonly string $json,
     ) {
     }
 

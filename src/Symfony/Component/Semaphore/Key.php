@@ -28,9 +28,9 @@ final class Key
     private ?string $unserializableOwner = null;
 
     public function __construct(
-        private string $resource,
-        private int $limit,
-        private int $weight = 1,
+        private readonly string $resource,
+        private readonly int $limit,
+        private readonly int $weight = 1,
     ) {
         if (1 > $limit) {
             throw new InvalidArgumentException("The limit ($limit) should be greater than 0.");

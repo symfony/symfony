@@ -34,9 +34,9 @@ final class ValidatorCacheWarmer extends AbstractPhpFileCacheWarmer
      * @param iterable<iterable<class-string>> $classProviders
      */
     public function __construct(
-        private ValidatorBuilder $validatorBuilder,
+        private readonly ValidatorBuilder $validatorBuilder,
         string $phpArrayFile,
-        private iterable $classProviders = [],
+        private readonly iterable $classProviders = [],
     ) {
         parent::__construct($phpArrayFile);
     }

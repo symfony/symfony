@@ -43,7 +43,7 @@ class CacheClearCommand extends Command
     private Filesystem $filesystem;
 
     public function __construct(
-        private CacheClearerInterface $cacheClearer,
+        private readonly CacheClearerInterface $cacheClearer,
         ?Filesystem $filesystem = null,
     ) {
         parent::__construct();

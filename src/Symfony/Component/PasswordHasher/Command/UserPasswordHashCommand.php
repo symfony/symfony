@@ -40,7 +40,7 @@ use Symfony\Component\PasswordHasher\LegacyPasswordHasherInterface;
 class UserPasswordHashCommand extends Command
 {
     public function __construct(
-        private PasswordHasherFactoryInterface $hasherFactory,
+        private readonly PasswordHasherFactoryInterface $hasherFactory,
         private array $userClasses = [],
     ) {
         parent::__construct();

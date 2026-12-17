@@ -33,10 +33,10 @@ final class SmsboxTransport extends AbstractTransport
     protected const HOST = 'api.smsbox.pro';
 
     public function __construct(
-        #[\SensitiveParameter] private string $apiKey,
-        private Mode $mode,
+        #[\SensitiveParameter] private readonly string $apiKey,
+        private readonly Mode $mode,
         private Strategy $strategy,
-        private ?string $sender,
+        private readonly ?string $sender,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

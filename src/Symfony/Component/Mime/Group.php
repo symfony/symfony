@@ -39,7 +39,7 @@ use Symfony\Component\Mime\Exception\InvalidArgumentException;
 final class Group
 {
     private string $name;
-    private array $addresses;
+    private readonly array $addresses;
 
     /**
      * @param array<Address|string> $addresses

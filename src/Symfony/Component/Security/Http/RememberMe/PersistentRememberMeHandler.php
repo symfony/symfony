@@ -42,7 +42,7 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
      */
     private const DIGEST_SEPARATOR = '.';
 
-    private PropertyAccessorInterface $propertyAccessor;
+    private readonly PropertyAccessorInterface $propertyAccessor;
 
     /**
      * @param array|null  $signatureProperties Properties of the User; the stored token is invalidated when these properties change.
@@ -50,15 +50,15 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
      * @param string|null $realm               The users the user provider loads, like its service id; tokens stored for another realm or without one are refused
      */
     public function __construct(
-        private TokenProviderInterface $tokenProvider,
+        private readonly TokenProviderInterface $tokenProvider,
         UserProviderInterface $userProvider,
         RequestStack $requestStack,
         array $options,
         ?LoggerInterface $logger = null,
         private ?TokenVerifierInterface $tokenVerifier = null,
-        private ?array $signatureProperties = null,
+        private readonly ?array $signatureProperties = null,
         ?PropertyAccessorInterface $propertyAccessor = null,
-        private ?string $realm = null,
+        private readonly ?string $realm = null,
     ) {
         parent::__construct($userProvider, $requestStack, $options, $logger);
 

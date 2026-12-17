@@ -210,7 +210,7 @@ class DoctrineInboxIntegrationTestSender implements SenderInterface
     public int $failures = 0;
 
     public function __construct(
-        private SenderInterface $sender,
+        private readonly SenderInterface $sender,
     ) {
     }
 

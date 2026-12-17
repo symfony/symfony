@@ -29,8 +29,8 @@ final class MailjetTransport extends AbstractTransport
     protected const HOST = 'api.mailjet.com';
 
     public function __construct(
-        #[\SensitiveParameter] private string $authToken,
-        private string $from,
+        #[\SensitiveParameter] private readonly string $authToken,
+        private readonly string $from,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

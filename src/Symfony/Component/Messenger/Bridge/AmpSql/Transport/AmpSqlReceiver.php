@@ -24,7 +24,7 @@ final class AmpSqlReceiver implements ListableReceiverInterface, MessageCountAwa
 {
     public function __construct(
         private Connection $connection,
-        private SerializerInterface $serializer,
+        private readonly SerializerInterface $serializer,
     ) {
     }
 

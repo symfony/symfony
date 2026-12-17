@@ -20,7 +20,7 @@ use Symfony\Component\Form\Exception\TransformationFailedException;
 class StringToFloatTransformer implements DataTransformerInterface
 {
     public function __construct(
-        private ?int $scale = null,
+        private readonly ?int $scale = null,
     ) {
     }
 

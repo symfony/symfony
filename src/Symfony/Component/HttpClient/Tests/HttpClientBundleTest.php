@@ -313,7 +313,7 @@ class TestHttpClientKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }
@@ -372,7 +372,7 @@ class TestTracedClientsCompilerPassKernel extends AbstractKernel
     /** @var list<string> */
     public array $tracedClients = [];
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }
@@ -390,7 +390,7 @@ class TestTracedClientsCompilerPassKernel extends AbstractKernel
     protected function build(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new class($this) implements CompilerPassInterface {
-            public function __construct(private TestTracedClientsCompilerPassKernel $kernel)
+            public function __construct(private readonly TestTracedClientsCompilerPassKernel $kernel)
             {
             }
 
@@ -414,7 +414,7 @@ class ShutdownHttpClientKernel extends AbstractKernel
     use KernelTrait;
     use TestServerPortTrait;
 
-    public function __construct(private string $dir)
+    public function __construct(private readonly string $dir)
     {
         parent::__construct('shutdown', true);
     }

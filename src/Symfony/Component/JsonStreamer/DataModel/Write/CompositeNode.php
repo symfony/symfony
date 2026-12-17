@@ -37,13 +37,13 @@ final class CompositeNode implements DataModelNodeInterface
     /**
      * @var list<DataModelNodeInterface>
      */
-    private array $nodes;
+    private readonly array $nodes;
 
     /**
      * @param list<DataModelNodeInterface> $nodes
      */
     public function __construct(
-        private string $accessor,
+        private readonly string $accessor,
         array $nodes,
     ) {
         if (\count($nodes) < 2) {

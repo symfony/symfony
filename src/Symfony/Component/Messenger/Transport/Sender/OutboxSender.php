@@ -36,11 +36,11 @@ final class OutboxSender implements BatchSenderInterface
      * @param string|null $failureTransportName The name of the failure transport of the outbox transport
      */
     public function __construct(
-        private SenderInterface $target,
-        private SenderInterface $outbox,
-        private string $targetName,
-        private string $outboxName,
-        private ?string $failureTransportName = null,
+        private readonly SenderInterface $target,
+        private readonly SenderInterface $outbox,
+        private readonly string $targetName,
+        private readonly string $outboxName,
+        private readonly ?string $failureTransportName = null,
     ) {
     }
 

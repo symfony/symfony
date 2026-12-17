@@ -39,10 +39,10 @@ use Symfony\Component\VarDumper\Server\DumpServer;
 class ServerDumpCommand extends Command
 {
     /** @var DumpDescriptorInterface[] */
-    private array $descriptors;
+    private readonly array $descriptors;
 
     public function __construct(
-        private DumpServer $server,
+        private readonly DumpServer $server,
         array $descriptors = [],
     ) {
         $this->descriptors = $descriptors + [

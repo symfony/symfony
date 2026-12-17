@@ -134,7 +134,7 @@ class ExtensionDependency
 class ExtensionWithDependency extends AbstractExtension
 {
     public function __construct(
-        private ExtensionDependency $dependency,
+        private readonly ExtensionDependency $dependency,
     ) {
     }
 
@@ -152,7 +152,7 @@ class ExtensionWithDependency extends AbstractExtension
 class AttributeExtensionWithDependency extends AbstractExtension
 {
     public function __construct(
-        private ExtensionDependency $dependency,
+        private readonly ExtensionDependency $dependency,
     ) {
     }
 
@@ -171,7 +171,7 @@ class AttributeExtensionWithDependency extends AbstractExtension
 class DelegatingAttributeExtensionWithDependency extends AbstractExtension
 {
     public function __construct(
-        private ExtensionDependency $dependency,
+        private readonly ExtensionDependency $dependency,
     ) {
     }
 
@@ -191,7 +191,7 @@ if (!(new \ReflectionClass(AttributeExtension::class))->isFinal()) {
     class AttributeExtensionSubclassWithDependency extends AttributeExtension
     {
         public function __construct(
-            private ExtensionDependency $dependency,
+            private readonly ExtensionDependency $dependency,
         ) {
         }
 

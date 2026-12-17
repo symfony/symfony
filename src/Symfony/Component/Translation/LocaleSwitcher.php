@@ -29,7 +29,7 @@ class LocaleSwitcher implements LocaleAwareInterface
     public function __construct(
         private string $locale,
         private iterable $localeAwareServices,
-        private ?RequestContext $requestContext = null,
+        private readonly ?RequestContext $requestContext = null,
     ) {
         $this->defaultLocale = $locale;
     }

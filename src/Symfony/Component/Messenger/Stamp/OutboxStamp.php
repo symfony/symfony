@@ -20,8 +20,8 @@ final class OutboxStamp implements StampInterface
      * @param array<class-string<SenderStampInterface>, string> $senderStamps The sender stamps of the message, serialized and base64-encoded by class
      */
     public function __construct(
-        private string $transportName,
-        private array $senderStamps = [],
+        private readonly string $transportName,
+        private readonly array $senderStamps = [],
     ) {
     }
 

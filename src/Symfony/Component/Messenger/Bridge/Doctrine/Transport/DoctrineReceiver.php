@@ -35,7 +35,7 @@ class DoctrineReceiver implements ListableReceiverInterface, MessageCountAwareIn
     // How long, in seconds, ack() and reject() wait for a lost connection to come back: less than the 10 seconds supervisor gives a worker to stop by default
     private const RECONNECT_TIMEOUT = 5;
     private int $retryingSafetyCounter = 0;
-    private SerializerInterface $serializer;
+    private readonly SerializerInterface $serializer;
 
     public function __construct(
         private Connection $connection,

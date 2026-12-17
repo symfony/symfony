@@ -34,8 +34,8 @@ use Symfony\Contracts\Service\ServiceProviderInterface;
  */
 final class ArgumentResolver implements ArgumentResolverInterface
 {
-    private ArgumentMetadataFactoryInterface $argumentMetadataFactory;
-    private iterable $argumentValueResolvers;
+    private readonly ArgumentMetadataFactoryInterface $argumentMetadataFactory;
+    private readonly iterable $argumentValueResolvers;
 
     /**
      * @param iterable<mixed, ValueResolverInterface> $argumentValueResolvers
@@ -43,7 +43,7 @@ final class ArgumentResolver implements ArgumentResolverInterface
     public function __construct(
         ?ArgumentMetadataFactoryInterface $argumentMetadataFactory = null,
         iterable $argumentValueResolvers = [],
-        private ?ContainerInterface $namedResolvers = null,
+        private readonly ?ContainerInterface $namedResolvers = null,
     ) {
         $this->argumentMetadataFactory = $argumentMetadataFactory ?? new ArgumentMetadataFactory();
         $this->argumentValueResolvers = $argumentValueResolvers ?: self::getDefaultArgumentValueResolvers();

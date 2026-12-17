@@ -55,12 +55,12 @@ final class OidcTokenHandler implements AccessTokenHandlerInterface, ResetInterf
     private bool $enforceEncryption = false;
 
     private bool $enforceKeyUsageVerification = true;
-    private bool $enforceAtJwtType;
+    private readonly bool $enforceAtJwtType;
 
     /**
      * @var list<string>
      */
-    private array $audiences;
+    private readonly array $audiences;
 
     private ?CacheInterface $discoveryCache = null;
     private ?string $oidcConfigurationCacheKey = null;
@@ -98,14 +98,14 @@ final class OidcTokenHandler implements AccessTokenHandlerInterface, ResetInterf
      *                                              in 8.2 and to true as of 9.0.
      */
     public function __construct(
-        private AlgorithmManager $signatureAlgorithm,
-        private ?JWKSet $signatureKeyset,
+        private readonly AlgorithmManager $signatureAlgorithm,
+        private readonly ?JWKSet $signatureKeyset,
         string|array $audience,
-        private array $issuers,
-        private string $claim = 'sub',
+        private readonly array $issuers,
+        private readonly string $claim = 'sub',
         private ?LoggerInterface $logger = null,
         private ?ClockInterface $clock = null,
-        private int $allowedTimeDrift = 0,
+        private readonly int $allowedTimeDrift = 0,
         ?bool $enforceAtJwtType = null,
     ) {
         $audiences = \is_array($audience) ? array_values($audience) : [$audience];

@@ -300,7 +300,7 @@ class LoginThrottlingListenerTest extends TestCase
     {
         $storage = new class implements StorageInterface {
             public int $writes = 0;
-            private InMemoryStorage $storage;
+            private readonly InMemoryStorage $storage;
 
             public function __construct()
             {

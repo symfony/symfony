@@ -30,10 +30,10 @@ final class SendberryTransport extends AbstractTransport
     protected const HOST = 'api.sendberry.com';
 
     public function __construct(
-        private string $username,
-        #[\SensitiveParameter] private string $password,
-        private string $authKey,
-        private string $from,
+        private readonly string $username,
+        #[\SensitiveParameter] private readonly string $password,
+        private readonly string $authKey,
+        private readonly string $from,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

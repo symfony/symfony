@@ -28,8 +28,8 @@ class FirewallContext
      */
     public function __construct(
         private iterable $listeners,
-        private ?ExceptionListener $exceptionListener = null,
-        private ?LogoutListener $logoutListener = null,
+        private readonly ?ExceptionListener $exceptionListener = null,
+        private readonly ?LogoutListener $logoutListener = null,
         private ?FirewallConfig $config = null,
     ) {
     }

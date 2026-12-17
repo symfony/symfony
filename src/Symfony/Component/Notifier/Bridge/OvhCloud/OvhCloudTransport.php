@@ -32,10 +32,10 @@ final class OvhCloudTransport extends AbstractTransport
     private bool $noStopClause = false;
 
     public function __construct(
-        #[\SensitiveParameter] private string $applicationKey,
-        #[\SensitiveParameter] private string $applicationSecret,
-        #[\SensitiveParameter] private string $consumerKey,
-        private string $serviceName,
+        #[\SensitiveParameter] private readonly string $applicationKey,
+        #[\SensitiveParameter] private readonly string $applicationSecret,
+        #[\SensitiveParameter] private readonly string $consumerKey,
+        private readonly string $serviceName,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

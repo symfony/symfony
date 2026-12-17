@@ -145,7 +145,7 @@ class TestConsoleKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir, private bool $manualTags = false)
+    public function __construct(string $env, bool $debug, private readonly string $dir, private readonly bool $manualTags = false)
     {
         parent::__construct($env, $debug);
     }

@@ -25,7 +25,7 @@ class Collection implements CollectionInterface
 
     public function __construct(
         private Connection $connection,
-        private Query $search,
+        private readonly Query $search,
     ) {
     }
 

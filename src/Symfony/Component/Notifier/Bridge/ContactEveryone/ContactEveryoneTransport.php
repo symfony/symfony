@@ -31,9 +31,9 @@ final class ContactEveryoneTransport extends AbstractTransport
     protected const HOST = 'contact-everyone.orange-business.com';
 
     public function __construct(
-        #[\SensitiveParameter] private string $token,
-        private ?string $diffusionName,
-        private ?string $category,
+        #[\SensitiveParameter] private readonly string $token,
+        private readonly ?string $diffusionName,
+        private readonly ?string $category,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

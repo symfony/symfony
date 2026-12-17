@@ -3471,8 +3471,8 @@ class BaseSignableCommand extends Command
     public int $exitCode = 1;
     public array $signalHandlers = [];
     public int $loop = 1000;
-    private bool $emitsSignal;
-    private int $signal;
+    private readonly bool $emitsSignal;
+    private readonly int $signal;
 
     public function __construct(bool $emitsSignal = true, int $signal = \SIGUSR1)
     {
@@ -3538,7 +3538,7 @@ class SignalExitCodeCommand extends BaseSignableCommand
     public int|false|null $previousExitCode = null;
 
     public function __construct(
-        private int $subscribedSignal,
+        private readonly int $subscribedSignal,
     ) {
         parent::__construct(true, $subscribedSignal);
     }
@@ -3659,7 +3659,7 @@ trait SignalableInvokableCommandTrait
 #[AsCommand(name: 'alarm')]
 class AlarmableCommand extends BaseSignableCommand
 {
-    public function __construct(private int $alarmInterval)
+    public function __construct(private readonly int $alarmInterval)
     {
         parent::__construct(false);
     }

@@ -35,7 +35,7 @@ class DebugAutowiringCommand extends ContainerDebugCommand
 {
     public function __construct(
         ?string $name = null,
-        private ?FileLinkFormatter $fileLinkFormatter = null,
+        private readonly ?FileLinkFormatter $fileLinkFormatter = null,
     ) {
         parent::__construct($name);
     }

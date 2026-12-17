@@ -1215,7 +1215,7 @@ class QuestionHelperTest extends AbstractQuestionHelperTestCase
 
 class AutocompleteValues implements \IteratorAggregate
 {
-    private array $values;
+    private readonly array $values;
 
     public function __construct(array $values)
     {

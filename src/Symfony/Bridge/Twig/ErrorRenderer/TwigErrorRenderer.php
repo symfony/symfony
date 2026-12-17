@@ -25,14 +25,14 @@ use Twig\Environment;
  */
 class TwigErrorRenderer implements ErrorRendererInterface
 {
-    private HtmlErrorRenderer $fallbackErrorRenderer;
-    private \Closure|bool $debug;
+    private readonly HtmlErrorRenderer $fallbackErrorRenderer;
+    private readonly \Closure|bool $debug;
 
     /**
      * @param bool|callable $debug The debugging mode as a boolean or a callable that should return it
      */
     public function __construct(
-        private Environment $twig,
+        private readonly Environment $twig,
         ?HtmlErrorRenderer $fallbackErrorRenderer = null,
         bool|callable $debug = false,
     ) {

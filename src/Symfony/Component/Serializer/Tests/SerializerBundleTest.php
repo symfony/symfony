@@ -528,7 +528,7 @@ class TestShutdownSerializerKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(private string $dir)
+    public function __construct(private readonly string $dir)
     {
         parent::__construct('test', false);
     }

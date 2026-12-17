@@ -22,7 +22,7 @@ use Symfony\Component\Form\AbstractExtension;
 class DataCollectorExtension extends AbstractExtension
 {
     public function __construct(
-        private FormDataCollectorInterface $dataCollector,
+        private readonly FormDataCollectorInterface $dataCollector,
     ) {
     }
 

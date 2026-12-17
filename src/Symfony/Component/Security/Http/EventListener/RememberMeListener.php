@@ -35,7 +35,7 @@ use Symfony\Component\Security\Http\RememberMe\RememberMeHandlerInterface;
 class RememberMeListener implements EventSubscriberInterface
 {
     public function __construct(
-        private RememberMeHandlerInterface $rememberMeHandler,
+        private readonly RememberMeHandlerInterface $rememberMeHandler,
         private ?LoggerInterface $logger = null,
     ) {
     }

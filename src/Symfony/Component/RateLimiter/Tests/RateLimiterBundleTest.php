@@ -102,7 +102,7 @@ class TestRateLimiterKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir, private bool $withLock = false)
+    public function __construct(string $env, bool $debug, private readonly string $dir, private readonly bool $withLock = false)
     {
         parent::__construct($env, $debug);
     }

@@ -305,7 +305,7 @@ class InteropSerializerTest extends TestCase
         $seen = new \ArrayObject();
         $serializer = new InteropSerializer(Serializer::create(), null, [new class($seen) implements StampHeaderMapperInterface {
             public function __construct(
-                private \ArrayObject $seen,
+                private readonly \ArrayObject $seen,
             ) {
             }
 
@@ -351,8 +351,8 @@ class InteropSerializerTest extends TestCase
         return new class($headers, $stamps, $received) implements StampHeaderMapperInterface {
             public function __construct(
                 private array $headers,
-                private array $stamps,
-                private ?\ArrayObject $received,
+                private readonly array $stamps,
+                private readonly ?\ArrayObject $received,
             ) {
             }
 

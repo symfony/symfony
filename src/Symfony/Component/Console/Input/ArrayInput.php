@@ -32,7 +32,7 @@ class ArrayInput extends Input
     private array $unparsedParameters = [];
 
     public function __construct(
-        private array $parameters,
+        private readonly array $parameters,
         ?InputDefinition $definition = null,
     ) {
         parent::__construct($definition);

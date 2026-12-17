@@ -22,8 +22,8 @@ use Symfony\Component\RateLimiter\Storage\StorageInterface;
 final class RateLimiterBuilder
 {
     public function __construct(
-        private StorageInterface $storage,
-        private ?LockFactory $lockFactory = null,
+        private readonly StorageInterface $storage,
+        private readonly ?LockFactory $lockFactory = null,
     ) {
     }
 

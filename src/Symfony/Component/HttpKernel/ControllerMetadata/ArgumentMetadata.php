@@ -25,13 +25,13 @@ class ArgumentMetadata
      */
     public function __construct(
         private string $name,
-        private ?string $type,
-        private bool $isVariadic,
-        private bool $hasDefaultValue,
-        private mixed $defaultValue,
+        private readonly ?string $type,
+        private readonly bool $isVariadic,
+        private readonly bool $hasDefaultValue,
+        private readonly mixed $defaultValue,
         private bool $isNullable = false,
         private array $attributes = [],
-        private string $controllerName = 'n/a',
+        private readonly string $controllerName = 'n/a',
     ) {
         $this->isNullable = $isNullable || null === $type || ($hasDefaultValue && null === $defaultValue);
     }

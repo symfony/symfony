@@ -25,7 +25,7 @@ class ParseException extends RuntimeException
      * @param string|null $parsedFile The file name where the error occurred
      */
     public function __construct(
-        private string $rawMessage,
+        private readonly string $rawMessage,
         private int $parsedLine = -1,
         private ?string $snippet = null,
         private ?string $parsedFile = null,

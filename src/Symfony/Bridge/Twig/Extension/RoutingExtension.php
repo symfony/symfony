@@ -27,7 +27,7 @@ use Twig\TwigFunction;
 final class RoutingExtension extends AbstractExtension
 {
     public function __construct(
-        private UrlGeneratorInterface $generator,
+        private readonly UrlGeneratorInterface $generator,
     ) {
     }
 

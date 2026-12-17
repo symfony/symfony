@@ -141,7 +141,7 @@ class CacheClearCommandTest extends TestCase
         // dir into place. Without handling, that final rename fails with
         // "Cannot rename because the target ... already exists.".
         $fs = new class($realBuildDir) extends Filesystem {
-            public function __construct(private string $realBuildDir)
+            public function __construct(private readonly string $realBuildDir)
             {
             }
 

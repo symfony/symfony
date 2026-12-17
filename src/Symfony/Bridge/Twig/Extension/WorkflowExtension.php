@@ -27,7 +27,7 @@ use Twig\TwigFunction;
 final class WorkflowExtension extends AbstractExtension
 {
     public function __construct(
-        private Registry $workflowRegistry,
+        private readonly Registry $workflowRegistry,
     ) {
     }
 

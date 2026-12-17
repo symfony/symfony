@@ -44,7 +44,7 @@ class DebugCommand extends Command
      * @param array<string, list<array{0: string, 1: string|null}>>          $middleware        Middleware service ids and classes mapped by bus, in the order they are called
      */
     public function __construct(
-        private array $mapping,
+        private readonly array $mapping,
         private readonly array $sendersMap = [],
         private readonly array $senderAliases = [],
         private readonly array $attributeMessages = [],

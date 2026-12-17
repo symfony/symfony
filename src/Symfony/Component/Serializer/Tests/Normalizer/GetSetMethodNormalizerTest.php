@@ -859,8 +859,8 @@ class GetConstructorDummy
 class ImmutableDummy
 {
     public function __construct(
-        private int $x,
-        private int $y,
+        private readonly int $x,
+        private readonly int $y,
     ) {
     }
 
@@ -878,7 +878,7 @@ class ImmutableDummy
 class ImmutablePrivateConstructorDummy
 {
     private function __construct(
-        private int $x,
+        private readonly int $x,
     ) {
     }
 

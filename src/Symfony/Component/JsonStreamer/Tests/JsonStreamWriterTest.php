@@ -743,7 +743,7 @@ class JsonStreamWriterTest extends TestCase
             transformers: [
                 BooleanToStringValueTransformer::class => new class($this) implements PropertyValueTransformerInterface {
                     public function __construct(
-                        private JsonStreamWriterTest $test,
+                        private readonly JsonStreamWriterTest $test,
                     ) {
                     }
 
@@ -1234,7 +1234,7 @@ class JsonStreamWriterTest extends TestCase
         $writer = JsonStreamWriter::create([], $this->streamWritersDir);
         $exception = new \JsonException('Encoding failed: "%s".');
         $data = new class($exception) implements \JsonSerializable {
-            public function __construct(private \JsonException $exception)
+            public function __construct(private readonly \JsonException $exception)
             {
             }
 

@@ -38,9 +38,9 @@ final class NoPrivateNetworkHttpClient implements HttpClientInterface, ShutdownI
     private array $configuredOptions = [];
     private HttpClientInterface $client;
     private ?array $subnets;
-    private array $allowList;
-    private int $ipFlags;
-    private \ArrayObject $dnsCache;
+    private readonly array $allowList;
+    private readonly int $ipFlags;
+    private readonly \ArrayObject $dnsCache;
 
     /**
      * @param string|array|null $subnets   String or array of subnets using CIDR notation that should be considered private.

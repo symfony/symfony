@@ -21,7 +21,7 @@ use Twig\Extension\RuntimeExtensionInterface;
 final class SerializerRuntime implements RuntimeExtensionInterface
 {
     public function __construct(
-        private SerializerInterface|NormalizerInterface $serializer,
+        private readonly SerializerInterface|NormalizerInterface $serializer,
     ) {
     }
 

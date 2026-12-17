@@ -21,8 +21,8 @@ class TranslatableMessage implements TranslatableInterface
 {
     public function __construct(
         private string $message,
-        private array $parameters = [],
-        private ?string $domain = null,
+        private readonly array $parameters = [],
+        private readonly ?string $domain = null,
     ) {
     }
 

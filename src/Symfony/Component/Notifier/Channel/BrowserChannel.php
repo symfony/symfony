@@ -23,8 +23,8 @@ use Symfony\Component\Notifier\Recipient\RecipientInterface;
 final class BrowserChannel implements ChannelInterface
 {
     public function __construct(
-        private RequestStack $stack,
-        private FlashMessageImportanceMapperInterface $mapper = new DefaultFlashMessageImportanceMapper(),
+        private readonly RequestStack $stack,
+        private readonly FlashMessageImportanceMapperInterface $mapper = new DefaultFlashMessageImportanceMapper(),
     ) {
     }
 

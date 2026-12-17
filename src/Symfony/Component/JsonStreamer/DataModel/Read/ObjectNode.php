@@ -29,9 +29,9 @@ final class ObjectNode implements DataModelNodeInterface
      * @param array<string, array{name: string, value: DataModelNodeInterface, accessor: callable(string): string}> $properties
      */
     public function __construct(
-        private ObjectType|GenericType $type,
-        private array $properties,
-        private bool $mock = false,
+        private readonly ObjectType|GenericType $type,
+        private readonly array $properties,
+        private readonly bool $mock = false,
     ) {
     }
 

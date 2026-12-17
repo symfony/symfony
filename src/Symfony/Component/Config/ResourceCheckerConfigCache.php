@@ -23,7 +23,7 @@ use Symfony\Component\Filesystem\Filesystem;
  */
 class ResourceCheckerConfigCache implements ConfigCacheInterface
 {
-    private string $metaFile;
+    private readonly string $metaFile;
     private int $buildTime;
 
     /**

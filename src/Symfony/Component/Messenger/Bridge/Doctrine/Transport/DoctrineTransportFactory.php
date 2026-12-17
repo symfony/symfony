@@ -28,7 +28,7 @@ class DoctrineTransportFactory implements TransportFactoryInterface
 {
     public function __construct(
         private ConnectionRegistry $registry,
-        private ?PostgreSqlNotifyOnIdleListener $notifyOnIdleListener = null,
+        private readonly ?PostgreSqlNotifyOnIdleListener $notifyOnIdleListener = null,
     ) {
     }
 

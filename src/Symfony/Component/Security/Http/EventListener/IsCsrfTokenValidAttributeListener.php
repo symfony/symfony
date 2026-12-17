@@ -30,7 +30,7 @@ final class IsCsrfTokenValidAttributeListener implements EventSubscriberInterfac
 {
     public function __construct(
         private readonly CsrfTokenManagerInterface $csrfTokenManager,
-        private ?ExpressionLanguage $expressionLanguage = null,
+        private readonly ?ExpressionLanguage $expressionLanguage = null,
     ) {
     }
 

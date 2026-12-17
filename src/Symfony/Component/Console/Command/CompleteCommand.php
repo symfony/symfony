@@ -41,7 +41,7 @@ final class CompleteCommand extends Command
 
     private const MINIMUM_COMPLETION_API_VERSION = '1';
 
-    private array $completionOutputs;
+    private readonly array $completionOutputs;
     private ?InputDefinition $fullDefinition = null;
     private bool $isDebug = false;
 

@@ -23,16 +23,16 @@ class_exists(Session::class);
  */
 class SessionFactory implements SessionFactoryInterface
 {
-    private ?\Closure $usageReporter;
+    private readonly ?\Closure $usageReporter;
 
     /**
      * @param (\Closure(): AttributeBagInterface)|null $attributeBagFactory
      */
     public function __construct(
-        private RequestStack $requestStack,
-        private SessionStorageFactoryInterface $storageFactory,
+        private readonly RequestStack $requestStack,
+        private readonly SessionStorageFactoryInterface $storageFactory,
         ?callable $usageReporter = null,
-        private ?\Closure $attributeBagFactory = null,
+        private readonly ?\Closure $attributeBagFactory = null,
     ) {
         $this->usageReporter = null === $usageReporter ? null : $usageReporter(...);
     }

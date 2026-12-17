@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class ResponseHasHeader extends Constraint
 {
     public function __construct(
-        private string $headerName,
+        private readonly string $headerName,
     ) {
     }
 

@@ -128,7 +128,7 @@ class LocaleAwareListenerTest extends TestCase
         $services = new class([$this->localeAwareService]) implements \IteratorAggregate {
             public int $iterations = 0;
 
-            public function __construct(private array $services)
+            public function __construct(private readonly array $services)
             {
             }
 

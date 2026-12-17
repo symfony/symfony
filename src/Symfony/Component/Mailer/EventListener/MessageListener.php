@@ -43,7 +43,7 @@ class MessageListener implements EventSubscriberInterface
 
     public function __construct(
         private ?Headers $headers = null,
-        private ?BodyRendererInterface $renderer = null,
+        private readonly ?BodyRendererInterface $renderer = null,
         array $headerRules = self::DEFAULT_RULES,
     ) {
         foreach ($headerRules as $headerName => $rule) {

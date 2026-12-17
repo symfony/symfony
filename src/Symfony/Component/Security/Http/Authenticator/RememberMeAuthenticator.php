@@ -45,9 +45,9 @@ use Symfony\Component\Security\Http\SecurityRequestAttributes;
 class RememberMeAuthenticator implements InteractiveAuthenticatorInterface
 {
     public function __construct(
-        private RememberMeHandlerInterface $rememberMeHandler,
-        private TokenStorageInterface $tokenStorage,
-        private string $cookieName,
+        private readonly RememberMeHandlerInterface $rememberMeHandler,
+        private readonly TokenStorageInterface $tokenStorage,
+        private readonly string $cookieName,
         private ?LoggerInterface $logger = null,
     ) {
     }

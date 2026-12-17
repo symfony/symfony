@@ -24,8 +24,8 @@ use Symfony\Component\Stopwatch\Stopwatch;
 final class TraceableValueResolver implements ValueResolverInterface
 {
     public function __construct(
-        private ValueResolverInterface $inner,
-        private Stopwatch $stopwatch,
+        private readonly ValueResolverInterface $inner,
+        private readonly Stopwatch $stopwatch,
     ) {
     }
 

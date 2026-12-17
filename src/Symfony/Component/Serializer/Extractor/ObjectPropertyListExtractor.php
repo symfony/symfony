@@ -18,10 +18,10 @@ use Symfony\Component\PropertyInfo\PropertyListExtractorInterface;
  */
 final class ObjectPropertyListExtractor implements ObjectPropertyListExtractorInterface
 {
-    private \Closure $objectClassResolver;
+    private readonly \Closure $objectClassResolver;
 
     public function __construct(
-        private PropertyListExtractorInterface $propertyListExtractor,
+        private readonly PropertyListExtractorInterface $propertyListExtractor,
         ?callable $objectClassResolver = null,
     ) {
         $this->objectClassResolver = ($objectClassResolver ?? 'get_class')(...);

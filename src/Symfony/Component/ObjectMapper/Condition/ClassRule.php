@@ -26,8 +26,8 @@ final class ClassRule implements ClassRuleConditionCallableInterface
      * @param array<class-string>|null $targets
      */
     public function __construct(
-        private array $sources = [],
-        private array $targets = [],
+        private readonly array $sources = [],
+        private readonly array $targets = [],
     ) {
         if (!$this->sources && !$this->targets) {
             throw new InvalidArgumentException('A ClassRule needs a sources list and/or a targets list.');

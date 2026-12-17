@@ -30,9 +30,9 @@ use Symfony\Component\Security\Http\Attribute\IsGrantedContext;
 final class ClosureVoter implements CacheableVoterInterface
 {
     public function __construct(
-        private AuthorizationCheckerInterface $authorizationChecker,
-        private ?AccessDecisionManagerInterface $accessDecisionManager = null,
-        private ?TokenStorageInterface $tokenStorage = null,
+        private readonly AuthorizationCheckerInterface $authorizationChecker,
+        private readonly ?AccessDecisionManagerInterface $accessDecisionManager = null,
+        private readonly ?TokenStorageInterface $tokenStorage = null,
     ) {
     }
 

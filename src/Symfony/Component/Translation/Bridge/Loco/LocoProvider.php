@@ -36,11 +36,11 @@ final class LocoProvider implements ProviderInterface
     private string $endpoint;
     private ?TranslatorBagInterface $translatorBag;
     private ?string $restrictToStatus;
-    private XliffFileDumper $dumper;
+    private readonly XliffFileDumper $dumper;
 
     public function __construct(
         private HttpClientInterface $client,
-        private LoaderInterface $loader,
+        private readonly LoaderInterface $loader,
         private LoggerInterface $logger,
         string $endpoint,
         TranslatorBagInterface|string|null $translatorBag = null,

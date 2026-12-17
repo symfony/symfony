@@ -26,7 +26,7 @@ use Symfony\Component\TypeInfo\TypeResolver\TypeResolverInterface;
 final class PropertyMetadataLoader implements PropertyMetadataLoaderInterface
 {
     public function __construct(
-        private TypeResolverInterface $typeResolver,
+        private readonly TypeResolverInterface $typeResolver,
     ) {
     }
 

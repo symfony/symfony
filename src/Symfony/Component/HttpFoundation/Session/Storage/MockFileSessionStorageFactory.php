@@ -25,9 +25,9 @@ class MockFileSessionStorageFactory implements SessionStorageFactoryInterface
      * @see MockFileSessionStorage constructor.
      */
     public function __construct(
-        private ?string $savePath = null,
+        private readonly ?string $savePath = null,
         private string $name = 'MOCKSESSID',
-        private ?MetadataBag $metaBag = null,
+        private readonly ?MetadataBag $metaBag = null,
     ) {
     }
 

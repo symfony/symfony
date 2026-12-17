@@ -30,7 +30,7 @@ use Symfony\Contracts\Service\ResetInterface;
 class EventDataCollector extends DataCollector implements LateDataCollectorInterface
 {
     /** @var iterable<EventDispatcherInterface> */
-    private iterable $dispatchers;
+    private readonly iterable $dispatchers;
     private ?Request $currentRequest = null;
     // the default value is used by collectors unserialized from a profile, since only their data is serialized
     private string $defaultDispatcher = 'event_dispatcher';
@@ -40,7 +40,7 @@ class EventDataCollector extends DataCollector implements LateDataCollectorInter
      */
     public function __construct(
         iterable|EventDispatcherInterface|null $dispatchers = null,
-        private ?RequestStack $requestStack = null,
+        private readonly ?RequestStack $requestStack = null,
         string $defaultDispatcher = 'event_dispatcher',
     ) {
         $this->defaultDispatcher = $defaultDispatcher;

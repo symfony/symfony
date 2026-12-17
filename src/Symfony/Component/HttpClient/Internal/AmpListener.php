@@ -39,11 +39,11 @@ class AmpListener implements EventListener
      */
     public function __construct(
         array &$info,
-        private array $pinSha256,
-        private \Closure $onProgress,
+        private readonly array $pinSha256,
+        private readonly \Closure $onProgress,
         private &$handle,
-        private float $maxConnectDuration,
-        private DeferredCancellation $canceller,
+        private readonly float $maxConnectDuration,
+        private readonly DeferredCancellation $canceller,
         public ?\Closure $preConnect = null,
     ) {
         $info += [

@@ -29,7 +29,7 @@ final class LocaleFallbackProvider
      * @throws InvalidArgumentException If a locale contains invalid characters
      */
     public function __construct(
-        private array $localeFallbacks = [],
+        private readonly array $localeFallbacks = [],
     ) {
         foreach ($localeFallbacks as $locale) {
             self::validateLocale($locale);

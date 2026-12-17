@@ -26,7 +26,7 @@ use Symfony\Component\VarDumper\Cloner\Data;
 class TranslationDataCollector extends DataCollector implements LateDataCollectorInterface
 {
     public function __construct(
-        private DataCollectorTranslator $translator,
+        private readonly DataCollectorTranslator $translator,
     ) {
     }
 

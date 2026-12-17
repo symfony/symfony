@@ -31,7 +31,7 @@ class LazyFirewallContext extends FirewallContext implements FirewallListenerInt
         ?ExceptionListener $exceptionListener,
         ?LogoutListener $logoutListener,
         ?FirewallConfig $config,
-        private TokenStorage $tokenStorage,
+        private readonly TokenStorage $tokenStorage,
     ) {
         parent::__construct($listeners, $exceptionListener, $logoutListener, $config);
     }

@@ -29,7 +29,7 @@ class DefaultsConfigurator extends AbstractServiceConfigurator
     public function __construct(
         ServicesConfigurator $parent,
         Definition $definition,
-        private ?string $path = null,
+        private readonly ?string $path = null,
     ) {
         parent::__construct($parent, $definition, null, []);
     }

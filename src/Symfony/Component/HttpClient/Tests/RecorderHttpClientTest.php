@@ -424,7 +424,7 @@ class RecorderHttpClientTest extends TestCase
         $config = new class($harFile) implements RecorderConfigurationInterface {
             public RecorderMode $mode = RecorderMode::Passthrough;
 
-            public function __construct(private string $harFilePath)
+            public function __construct(private readonly string $harFilePath)
             {
             }
 
@@ -751,7 +751,7 @@ class RecorderHttpClientTest extends TestCase
         $configuration = new class(RecorderMode::Replay, $this->harFile) implements RecorderConfigurationInterface {
             public array $misses = [];
 
-            public function __construct(private RecorderMode $mode, private string $harFilePath)
+            public function __construct(private readonly RecorderMode $mode, private readonly string $harFilePath)
             {
             }
 

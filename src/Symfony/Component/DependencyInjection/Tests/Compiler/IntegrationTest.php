@@ -1903,7 +1903,7 @@ class DecoratedServiceSubscriber
 
 class DecoratedServiceLocator implements ServiceProviderInterface
 {
-    private ServiceLocator $locator;
+    private readonly ServiceLocator $locator;
 
     public function __construct(ServiceLocator $locator)
     {

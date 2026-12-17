@@ -16,8 +16,8 @@ namespace Symfony\Component\Scheduler\Trigger;
  */
 final class CallbackTrigger implements TriggerInterface
 {
-    private \Closure $callback;
-    private string $description;
+    private readonly \Closure $callback;
+    private readonly string $description;
 
     public function __construct(callable $callback, ?string $description = null)
     {

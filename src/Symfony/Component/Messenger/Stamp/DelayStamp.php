@@ -22,7 +22,7 @@ final class DelayStamp implements StampInterface
      * @param int $delay The delay in milliseconds
      */
     public function __construct(
-        private int $delay,
+        private readonly int $delay,
     ) {
     }
 

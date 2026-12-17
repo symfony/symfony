@@ -34,7 +34,7 @@ class AsyncResponse implements ResponseInterface, StreamableInterface
     private const LAST_CHUNK_YIELDED = 2;
 
     private ?HttpClientInterface $client;
-    private ResponseInterface $response;
+    private readonly ResponseInterface $response;
     private array $info = ['canceled' => false];
     /** @var callable|null */
     private $passthru;

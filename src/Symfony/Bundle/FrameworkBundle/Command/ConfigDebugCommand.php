@@ -43,7 +43,7 @@ use Symfony\Component\Yaml\Yaml;
 class ConfigDebugCommand extends AbstractConfigCommand
 {
     public function __construct(
-        private ?ContainerInterface $envVarProcessors = null,
+        private readonly ?ContainerInterface $envVarProcessors = null,
     ) {
         parent::__construct();
     }

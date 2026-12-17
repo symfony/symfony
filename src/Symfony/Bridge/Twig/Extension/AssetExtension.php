@@ -24,7 +24,7 @@ use Twig\TwigFunction;
 final class AssetExtension extends AbstractExtension
 {
     public function __construct(
-        private Packages $packages,
+        private readonly Packages $packages,
     ) {
     }
 

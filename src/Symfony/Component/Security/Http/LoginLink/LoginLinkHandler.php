@@ -35,9 +35,9 @@ final class LoginLinkHandler implements LoginLinkHandlerInterface
     private array $options;
 
     public function __construct(
-        private UrlGeneratorInterface $urlGenerator,
-        private UserProviderInterface $userProvider,
-        private SignatureHasher $signatureHasher,
+        private readonly UrlGeneratorInterface $urlGenerator,
+        private readonly UserProviderInterface $userProvider,
+        private readonly SignatureHasher $signatureHasher,
         array $options,
         private ?ClockInterface $clock = null,
     ) {

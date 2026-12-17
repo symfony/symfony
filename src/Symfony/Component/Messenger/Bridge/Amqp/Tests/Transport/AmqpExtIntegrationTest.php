@@ -717,7 +717,7 @@ class AmqpExtIntegrationTest extends TestCase
             DummyMessage::class => [static function () { throw new \RuntimeException('Boom.'); }],
         ]))]);
         $locator = static fn (object $service) => new class($service) implements ContainerInterface {
-            public function __construct(private object $service)
+            public function __construct(private readonly object $service)
             {
             }
 

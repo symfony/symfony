@@ -22,7 +22,7 @@ class ValidationFailedException extends RuntimeException
 {
     public function __construct(
         private mixed $value,
-        private ConstraintViolationListInterface $violations,
+        private readonly ConstraintViolationListInterface $violations,
     ) {
         parent::__construct($violations);
     }

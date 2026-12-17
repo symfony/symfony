@@ -22,7 +22,7 @@ use Twig\Template;
  */
 class TwigRendererEngine extends AbstractRendererEngine
 {
-    private bool $useChainLookup;
+    private readonly bool $useChainLookup;
     private Template $template;
 
     /**
@@ -34,7 +34,7 @@ class TwigRendererEngine extends AbstractRendererEngine
 
     public function __construct(
         array $defaultThemes,
-        private Environment $environment,
+        private readonly Environment $environment,
     ) {
         parent::__construct($defaultThemes);
 

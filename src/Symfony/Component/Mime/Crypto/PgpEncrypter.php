@@ -28,7 +28,7 @@ use Symfony\Component\Mime\Part\PgpEncryptedMessagePart;
  */
 final class PgpEncrypter
 {
-    private PgpProcess $pgpProcess;
+    private readonly PgpProcess $pgpProcess;
 
     private readonly bool $hideRecipients;
 

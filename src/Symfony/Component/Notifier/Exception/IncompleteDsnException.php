@@ -18,7 +18,7 @@ class IncompleteDsnException extends InvalidArgumentException
 {
     public function __construct(
         string $message,
-        private ?string $dsn = null,
+        private readonly ?string $dsn = null,
         ?\Throwable $previous = null,
     ) {
         if ($dsn) {

@@ -39,8 +39,8 @@ final class ExpressionLintCommand extends Command
      * @param iterable<string, ExpressionLanguage> $expressionLanguages Indexed by their service id
      */
     public function __construct(
-        private iterable $expressionLanguages,
-        private ExpressionCollector $collector,
+        private readonly iterable $expressionLanguages,
+        private readonly ExpressionCollector $collector,
     ) {
         parent::__construct();
     }

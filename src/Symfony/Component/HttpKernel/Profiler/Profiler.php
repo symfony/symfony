@@ -36,7 +36,7 @@ class Profiler implements ResetInterface
     private bool $initiallyEnabled = true;
 
     public function __construct(
-        private ProfilerStorageInterface $storage,
+        private readonly ProfilerStorageInterface $storage,
         private ?LoggerInterface $logger = null,
         private bool $enabled = true,
     ) {

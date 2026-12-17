@@ -29,9 +29,9 @@ final class AllMySmsTransport extends AbstractTransport
     protected const HOST = 'api.allmysms.com';
 
     public function __construct(
-        private string $login,
-        #[\SensitiveParameter] private string $apiKey,
-        private ?string $from = null,
+        private readonly string $login,
+        #[\SensitiveParameter] private readonly string $apiKey,
+        private readonly ?string $from = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

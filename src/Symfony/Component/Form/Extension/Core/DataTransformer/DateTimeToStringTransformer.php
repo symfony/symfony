@@ -26,7 +26,7 @@ class DateTimeToStringTransformer extends BaseDateTimeTransformer
     /**
      * Format used for generating strings.
      */
-    private string $generateFormat;
+    private readonly string $generateFormat;
 
     /**
      * Format used for parsing strings.

@@ -23,8 +23,8 @@ use Symfony\Component\TypeInfo\Type\CollectionType;
 final class CollectionNode implements DataModelNodeInterface
 {
     public function __construct(
-        private CollectionType $type,
-        private DataModelNodeInterface $item,
+        private readonly CollectionType $type,
+        private readonly DataModelNodeInterface $item,
     ) {
     }
 

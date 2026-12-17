@@ -40,7 +40,7 @@ abstract class AbstractTransport implements TransportInterface
     private ?RateLimiterFactoryInterface $rateLimiterFactory = null;
 
     public function __construct(
-        private ?EventDispatcherInterface $dispatcher = null,
+        private readonly ?EventDispatcherInterface $dispatcher = null,
         ?LoggerInterface $logger = null,
     ) {
         $this->logger = $logger ?? new NullLogger();

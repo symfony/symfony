@@ -34,10 +34,10 @@ use Symfony\Component\Messenger\Transport\TransportInterface;
 class SyncTransportFactory implements TransportFactoryInterface
 {
     public function __construct(
-        private MessageBusInterface $messageBus,
-        private ?ContainerInterface $retryStrategyLocator = null,
-        private ?ContainerInterface $failureSenderLocator = null,
-        private ?EventDispatcherInterface $eventDispatcher = null,
+        private readonly MessageBusInterface $messageBus,
+        private readonly ?ContainerInterface $retryStrategyLocator = null,
+        private readonly ?ContainerInterface $failureSenderLocator = null,
+        private readonly ?EventDispatcherInterface $eventDispatcher = null,
         private ?LoggerInterface $logger = null,
     ) {
     }

@@ -25,7 +25,7 @@ use Symfony\Component\PropertyAccess\PropertyPath;
 class PasswordTypePasswordHasherExtension extends AbstractTypeExtension
 {
     public function __construct(
-        private PasswordHasherListener $passwordHasherListener,
+        private readonly PasswordHasherListener $passwordHasherListener,
     ) {
     }
 

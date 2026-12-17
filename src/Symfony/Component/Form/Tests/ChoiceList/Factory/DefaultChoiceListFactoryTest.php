@@ -1149,7 +1149,7 @@ class DefaultChoiceListFactoryTest extends TestCase
 
 class DefaultChoiceListFactoryTest_Castable
 {
-    private string $property;
+    private readonly string $property;
 
     public function __construct($property)
     {

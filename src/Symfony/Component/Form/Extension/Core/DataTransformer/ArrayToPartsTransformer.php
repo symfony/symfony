@@ -22,7 +22,7 @@ use Symfony\Component\Form\Exception\TransformationFailedException;
 class ArrayToPartsTransformer implements DataTransformerInterface
 {
     public function __construct(
-        private array $partMapping,
+        private readonly array $partMapping,
     ) {
     }
 

@@ -31,8 +31,8 @@ class FileLinkFormatter
      */
     public function __construct(
         string|array|null $fileLinkFormat = null,
-        private ?RequestStack $requestStack = null,
-        private ?string $baseDir = null,
+        private readonly ?RequestStack $requestStack = null,
+        private readonly ?string $baseDir = null,
         private string|\Closure|null $urlFormat = null,
     ) {
         $fileLinkFormat ??= $_ENV['SYMFONY_IDE'] ?? $_SERVER['SYMFONY_IDE'] ?? '';

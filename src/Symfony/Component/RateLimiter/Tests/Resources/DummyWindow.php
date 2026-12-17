@@ -16,7 +16,7 @@ use Symfony\Component\RateLimiter\LimiterStateInterface;
 class DummyWindow implements LimiterStateInterface
 {
     private string $id;
-    private ?int $expirationTime;
+    private readonly ?int $expirationTime;
 
     public function __construct(string $id = 'test', ?int $expirationTime = 10)
     {

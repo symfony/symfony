@@ -30,7 +30,7 @@ final class ExpoTransport extends AbstractTransport
     protected const HOST = 'exp.host/--/api/v2/push/send';
 
     public function __construct(
-        #[\SensitiveParameter] private ?string $token = null,
+        #[\SensitiveParameter] private readonly ?string $token = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

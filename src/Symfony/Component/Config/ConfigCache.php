@@ -35,7 +35,7 @@ class ConfigCache extends ResourceCheckerConfigCache
      */
     public function __construct(
         string $file,
-        private bool $debug,
+        private readonly bool $debug,
         ?string $metaFile = null,
         ?array $skippedResourceTypes = null,
     ) {

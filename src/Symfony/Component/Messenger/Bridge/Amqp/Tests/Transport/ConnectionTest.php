@@ -2085,9 +2085,9 @@ class TestAmqpFactory extends AmqpFactory
 {
     public function __construct(
         private \AMQPConnection $connection,
-        private \AMQPChannel $channel,
-        private \AMQPQueue $queue,
-        private \AMQPExchange $exchange,
+        private readonly \AMQPChannel $channel,
+        private readonly \AMQPQueue $queue,
+        private readonly \AMQPExchange $exchange,
     ) {
     }
 

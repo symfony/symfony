@@ -17,8 +17,8 @@ namespace Symfony\Component\Security\Http\LoginLink;
 class LoginLinkDetails
 {
     public function __construct(
-        private string $url,
-        private \DateTimeImmutable $expiresAt,
+        private readonly string $url,
+        private readonly \DateTimeImmutable $expiresAt,
     ) {
     }
 

@@ -26,7 +26,7 @@ abstract class AbstractRememberMeHandler implements RememberMeHandlerInterface
     protected array $options;
 
     public function __construct(
-        private UserProviderInterface $userProvider,
+        private readonly UserProviderInterface $userProvider,
         protected RequestStack $requestStack,
         array $options = [],
         protected ?LoggerInterface $logger = null,

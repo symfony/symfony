@@ -37,7 +37,7 @@ class TranslationLintCommand extends Command
     private SymfonyStyle $io;
 
     public function __construct(
-        private TranslatorInterface&TranslatorBagInterface $translator,
+        private readonly TranslatorInterface&TranslatorBagInterface $translator,
         private array $enabledLocales = [],
     ) {
         $this->enabledLocales = array_filter($enabledLocales);

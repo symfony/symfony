@@ -21,12 +21,12 @@ use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
  */
 final class ReverseContainer
 {
-    private \Closure $getServiceId;
+    private readonly \Closure $getServiceId;
 
     public function __construct(
-        private Container $serviceContainer,
-        private ContainerInterface $reversibleLocator,
-        private string $tagName = 'container.reversible',
+        private readonly Container $serviceContainer,
+        private readonly ContainerInterface $reversibleLocator,
+        private readonly string $tagName = 'container.reversible',
     ) {
         $this->getServiceId = \Closure::bind(fn (object $service): ?string => array_search($service, $this->services, true) ?: array_search($service, $this->privates, true) ?: null, $serviceContainer, Container::class);
     }

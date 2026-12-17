@@ -62,7 +62,7 @@ class Workflow implements WorkflowInterface
         WorkflowEvents::ANNOUNCE,
     ];
 
-    private MarkingStoreInterface $markingStore;
+    private readonly MarkingStoreInterface $markingStore;
 
     /**
      * @param string[]|null $eventsToDispatch Controls which {@see WorkflowEvents} are dispatched:
@@ -78,9 +78,9 @@ class Workflow implements WorkflowInterface
      *                                        an {@see InvalidArgumentException}.
      */
     public function __construct(
-        private Definition $definition,
+        private readonly Definition $definition,
         ?MarkingStoreInterface $markingStore = null,
-        private ?EventDispatcherInterface $dispatcher = null,
+        private readonly ?EventDispatcherInterface $dispatcher = null,
         private string $name = 'unnamed',
         private ?array $eventsToDispatch = null,
     ) {

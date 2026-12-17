@@ -34,8 +34,8 @@ class MailgunHttpTransport extends AbstractHttpTransport
 
     public function __construct(
         #[\SensitiveParameter] private string $key,
-        private string $domain,
-        private ?string $region = null,
+        private readonly string $domain,
+        private readonly ?string $region = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
         ?LoggerInterface $logger = null,

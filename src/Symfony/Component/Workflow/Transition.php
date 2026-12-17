@@ -20,12 +20,12 @@ class Transition
     /**
      * @var Arc[]
      */
-    private array $fromArcs;
+    private readonly array $fromArcs;
 
     /**
      * @var Arc[]
      */
-    private array $toArcs;
+    private readonly array $toArcs;
 
     /**
      * @param string|string[]|Arc[] $froms

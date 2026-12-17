@@ -18,7 +18,7 @@ trait FunctionsLocatorTrait
     private function createFunctionsLocator(array $functions): ContainerInterface
     {
         return new class($functions) implements ContainerInterface {
-            public function __construct(private array $functions)
+            public function __construct(private readonly array $functions)
             {
             }
 

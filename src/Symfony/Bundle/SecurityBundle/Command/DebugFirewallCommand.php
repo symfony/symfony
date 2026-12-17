@@ -40,9 +40,9 @@ final class DebugFirewallCommand extends Command
      */
     public function __construct(
         private array $firewallNames,
-        private ContainerInterface $contexts,
-        private ContainerInterface $eventDispatchers,
-        private array $authenticators,
+        private readonly ContainerInterface $contexts,
+        private readonly ContainerInterface $eventDispatchers,
+        private readonly array $authenticators,
     ) {
         parent::__construct();
     }

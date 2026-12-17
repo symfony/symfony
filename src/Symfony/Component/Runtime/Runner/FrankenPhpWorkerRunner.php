@@ -39,7 +39,7 @@ class FrankenPhpWorkerRunner implements RunnerInterface
 {
     public function __construct(
         private HttpKernelInterface|Response $application,
-        private int $loopMax,
+        private readonly int $loopMax,
     ) {
     }
 

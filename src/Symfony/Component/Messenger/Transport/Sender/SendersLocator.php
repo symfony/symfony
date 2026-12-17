@@ -32,8 +32,8 @@ class SendersLocator implements SendersLocatorInterface
      * @param ContainerInterface          $sendersLocator Locator of senders, keyed by sender alias
      */
     public function __construct(
-        private array $sendersMap,
-        private ContainerInterface $sendersLocator,
+        private readonly array $sendersMap,
+        private readonly ContainerInterface $sendersLocator,
     ) {
     }
 

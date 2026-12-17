@@ -32,7 +32,7 @@ class FromCallableConfigurator extends AbstractServiceConfigurator
     public const FACTORY = 'services';
 
     public function __construct(
-        private ServiceConfigurator $serviceConfigurator,
+        private readonly ServiceConfigurator $serviceConfigurator,
         Definition $definition,
     ) {
         parent::__construct($serviceConfigurator->parent, $definition, $serviceConfigurator->id);

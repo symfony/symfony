@@ -24,7 +24,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 abstract class OutputStyle implements OutputInterface, StyleInterface
 {
     public function __construct(
-        private OutputInterface $output,
+        private readonly OutputInterface $output,
     ) {
     }
 

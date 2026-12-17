@@ -26,7 +26,7 @@ class DkimSignedMessageListener implements EventSubscriberInterface
     public const PRIORITY = -228;
 
     public function __construct(
-        private DkimSigner $signer,
+        private readonly DkimSigner $signer,
     ) {
     }
 

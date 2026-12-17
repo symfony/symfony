@@ -28,8 +28,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 final class InfobipTransport extends AbstractTransport
 {
     public function __construct(
-        #[\SensitiveParameter] private string $authToken,
-        private string $from,
+        #[\SensitiveParameter] private readonly string $authToken,
+        private readonly string $from,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

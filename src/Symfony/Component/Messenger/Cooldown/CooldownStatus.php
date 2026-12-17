@@ -17,8 +17,8 @@ namespace Symfony\Component\Messenger\Cooldown;
 final class CooldownStatus
 {
     private function __construct(
-        private bool $coolingDown,
-        private ?\DateTimeImmutable $end = null,
+        private readonly bool $coolingDown,
+        private readonly ?\DateTimeImmutable $end = null,
     ) {
     }
 

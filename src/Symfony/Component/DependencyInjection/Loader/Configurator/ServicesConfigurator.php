@@ -29,14 +29,14 @@ class ServicesConfigurator extends AbstractConfigurator
 
     private Definition $defaults;
     private array $instanceof;
-    private string $anonymousHash;
+    private readonly string $anonymousHash;
     private int $anonymousCount;
 
     public function __construct(
         private ContainerBuilder $container,
-        private PhpFileLoader $loader,
+        private readonly PhpFileLoader $loader,
         array &$instanceof,
-        private ?string $path = null,
+        private readonly ?string $path = null,
         int &$anonymousCount = 0,
     ) {
         $this->defaults = new Definition();

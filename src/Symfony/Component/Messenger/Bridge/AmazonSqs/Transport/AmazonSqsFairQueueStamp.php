@@ -16,7 +16,7 @@ use Symfony\Component\Messenger\Stamp\SenderStampInterface;
 final class AmazonSqsFairQueueStamp implements SenderStampInterface
 {
     public function __construct(
-        private string $messageGroupId,
+        private readonly string $messageGroupId,
     ) {
     }
 

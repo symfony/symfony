@@ -28,7 +28,7 @@ final class ProfilerExtension extends BaseProfilerExtension
 
     public function __construct(
         Profile $profile,
-        private ?Stopwatch $stopwatch = null,
+        private readonly ?Stopwatch $stopwatch = null,
     ) {
         parent::__construct($profile);
 

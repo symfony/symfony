@@ -19,7 +19,7 @@ final class BlockedNode implements NodeInterface
     private array $children = [];
 
     public function __construct(
-        private NodeInterface $parentNode,
+        private readonly NodeInterface $parentNode,
     ) {
     }
 

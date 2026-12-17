@@ -42,9 +42,9 @@ class EditorWidget extends AbstractWidget implements FocusableInterface, Vertica
     use FocusableTrait;
     use KeybindingsTrait;
 
-    private EditorDocument $document;
-    private EditorViewport $viewport;
-    private EditorRenderer $editorRenderer;
+    private readonly EditorDocument $document;
+    private readonly EditorViewport $viewport;
+    private readonly EditorRenderer $editorRenderer;
     private int $minVisibleLines = 0;
     private ?int $maxVisibleLines = null;
     private bool $verticallyExpanded = false;

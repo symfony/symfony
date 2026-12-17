@@ -126,8 +126,8 @@ final class FlowContextMiddleware implements MiddlewareInterface
             private bool $tracking = false;
 
             public function __construct(
-                private StackInterface $stack,
-                private \Closure $track,
+                private readonly StackInterface $stack,
+                private readonly \Closure $track,
             ) {
             }
 

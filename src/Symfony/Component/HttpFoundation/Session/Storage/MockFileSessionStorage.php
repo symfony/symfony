@@ -25,7 +25,7 @@ namespace Symfony\Component\HttpFoundation\Session\Storage;
  */
 class MockFileSessionStorage extends MockArraySessionStorage
 {
-    private string $savePath;
+    private readonly string $savePath;
 
     /**
      * @param string|null $savePath Path of directory to save session files

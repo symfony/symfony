@@ -31,10 +31,10 @@ use Symfony\Component\Mime\MimeTypes;
  */
 class UploadedFile extends File
 {
-    private string $originalName;
-    private string $mimeType;
-    private int $error;
-    private string $originalPath;
+    private readonly string $originalName;
+    private readonly string $mimeType;
+    private readonly int $error;
+    private readonly string $originalPath;
 
     /**
      * Accepts the information of the uploaded file as provided by the PHP global $_FILES.
@@ -65,7 +65,7 @@ class UploadedFile extends File
         string $originalName,
         ?string $mimeType = null,
         ?int $error = null,
-        private bool $test = false,
+        private readonly bool $test = false,
     ) {
         $this->originalName = $this->getName($originalName);
         $this->originalPath = strtr($originalName, '\\', '/');

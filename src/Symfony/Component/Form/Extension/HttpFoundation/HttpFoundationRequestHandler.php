@@ -30,7 +30,7 @@ use Symfony\Component\HttpFoundation\Request;
  */
 class HttpFoundationRequestHandler implements RequestHandlerInterface
 {
-    private ServerParams $serverParams;
+    private readonly ServerParams $serverParams;
 
     public function __construct(?ServerParams $serverParams = null)
     {

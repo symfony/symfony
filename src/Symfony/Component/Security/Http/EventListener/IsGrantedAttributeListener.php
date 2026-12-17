@@ -42,8 +42,8 @@ class IsGrantedAttributeListener implements EventSubscriberInterface
      */
     public function __construct(
         private readonly AuthorizationCheckerInterface $authChecker,
-        private ?ExpressionLanguage $expressionLanguage = null,
-        private ?\Closure $mapRequestPayload = null,
+        private readonly ?ExpressionLanguage $expressionLanguage = null,
+        private readonly ?\Closure $mapRequestPayload = null,
     ) {
     }
 

@@ -37,9 +37,9 @@ final class AzureApiTransport extends AbstractApiTransport
      */
     public function __construct(
         #[\SensitiveParameter] private string $key,
-        private string $resourceName,
-        private bool $disableTracking = false,
-        private string $apiVersion = '2023-03-31',
+        private readonly string $resourceName,
+        private readonly bool $disableTracking = false,
+        private readonly string $apiVersion = '2023-03-31',
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
         ?LoggerInterface $logger = null,

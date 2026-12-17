@@ -38,11 +38,11 @@ class UnixPipes extends AbstractPipes
     private array $watchers = [];
 
     public function __construct(
-        private ?bool $ttyMode,
-        private bool $ptyMode,
+        private readonly ?bool $ttyMode,
+        private readonly bool $ptyMode,
         mixed $input,
-        private bool $haveReadSupport,
-        private bool $stdioInherited = false,
+        private readonly bool $haveReadSupport,
+        private readonly bool $stdioInherited = false,
     ) {
         parent::__construct($input);
     }

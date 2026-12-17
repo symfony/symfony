@@ -53,14 +53,14 @@ class TranslationDebugCommand extends Command
      * @param \Closure():KernelInterface|KernelInterface $kernel
      */
     public function __construct(
-        private \Closure|KernelInterface $kernel,
-        private TranslatorInterface $translator,
-        private TranslationReaderInterface $reader,
-        private ExtractorInterface $extractor,
-        private ?string $defaultTransPath = null,
-        private ?string $defaultViewsPath = null,
-        private array $transPaths = [],
-        private array $codePaths = [],
+        private readonly \Closure|KernelInterface $kernel,
+        private readonly TranslatorInterface $translator,
+        private readonly TranslationReaderInterface $reader,
+        private readonly ExtractorInterface $extractor,
+        private readonly ?string $defaultTransPath = null,
+        private readonly ?string $defaultViewsPath = null,
+        private readonly array $transPaths = [],
+        private readonly array $codePaths = [],
         private array $enabledLocales = [],
     ) {
         $this->enabledLocales = array_filter($enabledLocales);

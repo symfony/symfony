@@ -29,7 +29,7 @@ final class InputFile extends \SplFileInfo
     private static bool $shutdownRegistered = false;
 
     private ?string $mimeType = null;
-    private bool $isTempFile;
+    private readonly bool $isTempFile;
 
     public function __construct(
         string $path,

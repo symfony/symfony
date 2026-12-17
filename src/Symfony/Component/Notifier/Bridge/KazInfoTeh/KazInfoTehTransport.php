@@ -31,9 +31,9 @@ class KazInfoTehTransport extends AbstractTransport
     protected const SSL = false;
 
     public function __construct(
-        private string $username,
-        #[\SensitiveParameter] private string $password,
-        private string $sender,
+        private readonly string $username,
+        #[\SensitiveParameter] private readonly string $password,
+        private readonly string $sender,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

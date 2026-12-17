@@ -33,7 +33,7 @@ class AddBehaviorDescribingTagsPass implements CompilerPassInterface
      * @param list<string> $tags
      */
     public function __construct(
-        private array $tags = [],
+        private readonly array $tags = [],
     ) {
     }
 

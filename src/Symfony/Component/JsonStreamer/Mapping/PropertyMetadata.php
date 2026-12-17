@@ -25,8 +25,8 @@ final class PropertyMetadata
      */
     public function __construct(
         private ?string $name,
-        private Type $type,
-        private array $valueTransformers = [],
+        private readonly Type $type,
+        private readonly array $valueTransformers = [],
     ) {
     }
 

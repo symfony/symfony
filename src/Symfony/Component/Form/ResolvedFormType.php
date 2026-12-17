@@ -30,7 +30,7 @@ class ResolvedFormType implements ResolvedFormTypeInterface
     /**
      * @var FormTypeExtensionInterface[]
      */
-    private array $typeExtensions;
+    private readonly array $typeExtensions;
 
     private OptionsResolver $optionsResolver;
 
@@ -38,7 +38,7 @@ class ResolvedFormType implements ResolvedFormTypeInterface
      * @param FormTypeExtensionInterface[] $typeExtensions
      */
     public function __construct(
-        private FormTypeInterface $innerType,
+        private readonly FormTypeInterface $innerType,
         array $typeExtensions = [],
         private ?ResolvedFormTypeInterface $parent = null,
     ) {

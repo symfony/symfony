@@ -30,7 +30,7 @@ final class LokaliseProviderFactory extends AbstractProviderFactory
         private HttpClientInterface $client,
         private LoggerInterface $logger,
         private string $defaultLocale,
-        private LoaderInterface $loader,
+        private readonly LoaderInterface $loader,
     ) {
     }
 

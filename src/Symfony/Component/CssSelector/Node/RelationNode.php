@@ -27,8 +27,8 @@ class RelationNode extends AbstractNode
      * @param list<array{0: string, 1: NodeInterface}> $arguments
      */
     public function __construct(
-        private NodeInterface $selector,
-        private array $arguments,
+        private readonly NodeInterface $selector,
+        private readonly array $arguments,
     ) {
     }
 

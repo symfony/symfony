@@ -26,7 +26,7 @@ class MessageLoggerListener implements EventSubscriberInterface, ResetInterface
     private MessageEvents $events;
 
     public function __construct(
-        private ?\Closure $disabled = null,
+        private readonly ?\Closure $disabled = null,
     ) {
         $this->events = new MessageEvents();
     }

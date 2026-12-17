@@ -21,7 +21,7 @@ final class ClassRuleList implements ClassRuleConditionCallableInterface
     /**
      * @param non-empty-array<ClassRule|SourceClass|TargetClass> $rules
      */
-    public function __construct(private array $rules)
+    public function __construct(private readonly array $rules)
     {
         if (!$this->rules) {
             throw new InvalidArgumentException('A ClassRuleList needs at least one rule.');

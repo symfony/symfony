@@ -358,7 +358,7 @@ class MergeExtensionConfigurationParameterBag extends EnvPlaceholderParameterBag
  */
 class MergeExtensionConfigurationContainerBuilder extends ContainerBuilder
 {
-    private string $extensionClass;
+    private readonly string $extensionClass;
 
     public function __construct(ExtensionInterface $extension, ?ParameterBagInterface $parameterBag = null)
     {

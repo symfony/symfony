@@ -71,7 +71,7 @@ abstract class CompoundConstraintTestCase extends TestCase
         $context = $this->createContext();
 
         $validator->validateInContext($this->validatedValue, new class($constraints) extends Compound {
-            public function __construct(private array $testedConstraints)
+            public function __construct(private readonly array $testedConstraints)
             {
                 parent::__construct();
             }

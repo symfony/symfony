@@ -68,12 +68,12 @@ final class SameOriginCsrfTokenManager implements CsrfTokenManagerInterface
      * @param string[]      $tokenIds
      */
     public function __construct(
-        private RequestStack $requestStack,
+        private readonly RequestStack $requestStack,
         private ?LoggerInterface $logger = null,
-        private ?CsrfTokenManagerInterface $fallbackCsrfTokenManager = null,
+        private readonly ?CsrfTokenManagerInterface $fallbackCsrfTokenManager = null,
         private array $tokenIds = [],
-        private int $checkHeader = self::CHECK_NO_HEADER,
-        private string $cookieName = 'csrf-token',
+        private readonly int $checkHeader = self::CHECK_NO_HEADER,
+        private readonly string $cookieName = 'csrf-token',
     ) {
         if (!$cookieName) {
             throw new \InvalidArgumentException('The cookie name cannot be empty.');

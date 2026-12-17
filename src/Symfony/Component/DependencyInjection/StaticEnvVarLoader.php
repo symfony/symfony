@@ -15,7 +15,7 @@ class StaticEnvVarLoader implements EnvVarLoaderInterface
 {
     private array $envVars;
 
-    public function __construct(private EnvVarLoaderInterface $envVarLoader)
+    public function __construct(private readonly EnvVarLoaderInterface $envVarLoader)
     {
     }
 

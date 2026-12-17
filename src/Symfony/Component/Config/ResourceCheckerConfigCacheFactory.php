@@ -23,7 +23,7 @@ class ResourceCheckerConfigCacheFactory implements ConfigCacheFactoryInterface
      * @param iterable<int, ResourceCheckerInterface> $resourceCheckers
      */
     public function __construct(
-        private iterable $resourceCheckers = [],
+        private readonly iterable $resourceCheckers = [],
     ) {
     }
 

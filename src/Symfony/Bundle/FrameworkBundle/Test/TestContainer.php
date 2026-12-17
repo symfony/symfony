@@ -39,13 +39,13 @@ class TestContainer extends Container
      * @param array<string, list<string>> $stateMethods The methods given by the "kernel.test_state" tag, by service id
      */
     public function __construct(
-        private KernelInterface $kernel,
-        private string $privateServicesLocatorId,
-        private array $renamedIds = [],
-        private array $nonSharedServices = [],
-        private iterable $keptServices = [],
-        private array $stateMethods = [],
-        private array $privateServiceIds = [],
+        private readonly KernelInterface $kernel,
+        private readonly string $privateServicesLocatorId,
+        private readonly array $renamedIds = [],
+        private readonly array $nonSharedServices = [],
+        private readonly iterable $keptServices = [],
+        private readonly array $stateMethods = [],
+        private readonly array $privateServiceIds = [],
     ) {
     }
 

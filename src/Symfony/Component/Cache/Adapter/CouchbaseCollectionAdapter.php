@@ -29,7 +29,7 @@ class CouchbaseCollectionAdapter extends AbstractAdapter
 {
     private const MAX_KEY_LENGTH = 250;
 
-    private MarshallerInterface $marshaller;
+    private readonly MarshallerInterface $marshaller;
 
     public function __construct(
         private Collection $connection,

@@ -19,7 +19,7 @@ use Symfony\Contracts\EventDispatcher\Event;
 class FormEvent extends Event
 {
     public function __construct(
-        private FormInterface $form,
+        private readonly FormInterface $form,
         protected mixed $data,
     ) {
     }

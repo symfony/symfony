@@ -51,7 +51,7 @@ class Question
      *                                             Object defaults set on InputArgument/InputOption are not propagated here.
      */
     public function __construct(
-        private string $question,
+        private readonly string $question,
         private string|bool|int|float|null $default = null,
     ) {
     }

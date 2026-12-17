@@ -32,7 +32,7 @@ final class SendMessageToTransportsEvent
      */
     public function __construct(
         private Envelope $envelope,
-        private array $senders,
+        private readonly array $senders,
     ) {
     }
 

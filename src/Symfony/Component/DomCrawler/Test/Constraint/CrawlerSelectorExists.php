@@ -19,8 +19,8 @@ final class CrawlerSelectorExists extends Constraint
     public private(set) ?Crawler $selection = null;
 
     public function __construct(
-        private string $selector,
-        private bool $keepSelection = false,
+        private readonly string $selector,
+        private readonly bool $keepSelection = false,
     ) {
     }
 

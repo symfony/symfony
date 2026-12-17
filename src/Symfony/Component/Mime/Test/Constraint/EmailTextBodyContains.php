@@ -18,7 +18,7 @@ use Symfony\Component\Mime\RawMessage;
 final class EmailTextBodyContains extends Constraint
 {
     public function __construct(
-        private string $expectedText,
+        private readonly string $expectedText,
     ) {
     }
 

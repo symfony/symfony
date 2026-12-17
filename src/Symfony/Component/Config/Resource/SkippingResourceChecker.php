@@ -15,7 +15,7 @@ use Symfony\Component\Config\ResourceCheckerInterface;
 
 class SkippingResourceChecker implements ResourceCheckerInterface
 {
-    private array $skippedResourceTypes;
+    private readonly array $skippedResourceTypes;
 
     /**
      * @param class-string<ResourceInterface>[] $skippedResourceTypes

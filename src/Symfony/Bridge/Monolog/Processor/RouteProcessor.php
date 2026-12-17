@@ -32,7 +32,7 @@ class RouteProcessor implements EventSubscriberInterface, ResetInterface, Resett
     private array $routeData = [];
 
     public function __construct(
-        private bool $includeParams = true,
+        private readonly bool $includeParams = true,
     ) {
         $this->reset();
     }

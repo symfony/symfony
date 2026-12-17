@@ -27,7 +27,7 @@ class EnvClosureArgument implements ArgumentInterface
     public function __construct(
         private string $value,
         mixed $default = null,
-        private bool $stringable = false,
+        private readonly bool $stringable = false,
     ) {
         if ($stringable && !\is_string($default ?? '')) {
             throw new InvalidArgumentException('The default value of a stringable EnvClosureArgument must be a string or null.');

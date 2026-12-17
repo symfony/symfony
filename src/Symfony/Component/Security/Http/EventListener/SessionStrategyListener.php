@@ -28,7 +28,7 @@ use Symfony\Component\Security\Http\Session\SessionAuthenticationStrategyInterfa
 class SessionStrategyListener implements EventSubscriberInterface
 {
     public function __construct(
-        private SessionAuthenticationStrategyInterface $sessionAuthenticationStrategy,
+        private readonly SessionAuthenticationStrategyInterface $sessionAuthenticationStrategy,
     ) {
     }
 

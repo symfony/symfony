@@ -29,8 +29,8 @@ final class SlackTransport extends AbstractTransport
     protected const HOST = 'slack.com';
 
     public function __construct(
-        #[\SensitiveParameter] private string $accessToken,
-        private ?string $channel = null,
+        #[\SensitiveParameter] private readonly string $accessToken,
+        private readonly ?string $channel = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

@@ -64,7 +64,7 @@ final class HarFile
      */
     public function __construct(
         private array $har,
-        private ?string $path = null,
+        private readonly ?string $path = null,
     ) {
     }
 

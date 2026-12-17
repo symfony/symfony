@@ -22,8 +22,8 @@ use Symfony\Component\Messenger\Cooldown\CooldownStatus;
 final class WorkerTransportCoolingDownEvent
 {
     public function __construct(
-        private string $transportName,
-        private CooldownStatus $status,
+        private readonly string $transportName,
+        private readonly CooldownStatus $status,
     ) {
     }
 

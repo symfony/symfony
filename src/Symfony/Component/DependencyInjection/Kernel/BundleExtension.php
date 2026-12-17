@@ -30,8 +30,8 @@ class BundleExtension extends Extension implements PrependExtensionInterface
     use ExtensionTrait;
 
     public function __construct(
-        private ConfigurableExtensionInterface $subject,
-        private string $alias,
+        private readonly ConfigurableExtensionInterface $subject,
+        private readonly string $alias,
     ) {
     }
 

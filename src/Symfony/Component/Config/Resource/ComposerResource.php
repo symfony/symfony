@@ -20,7 +20,7 @@ namespace Symfony\Component\Config\Resource;
  */
 class ComposerResource implements SelfCheckingResourceInterface
 {
-    private array $vendors;
+    private readonly array $vendors;
 
     private static array $runtimeVendors;
 

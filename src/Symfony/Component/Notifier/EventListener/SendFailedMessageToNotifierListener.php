@@ -26,7 +26,7 @@ use Symfony\Component\Notifier\NotifierInterface;
 class SendFailedMessageToNotifierListener implements EventSubscriberInterface
 {
     public function __construct(
-        private NotifierInterface $notifier,
+        private readonly NotifierInterface $notifier,
     ) {
     }
 

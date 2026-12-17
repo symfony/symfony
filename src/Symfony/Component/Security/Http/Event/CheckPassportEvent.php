@@ -28,8 +28,8 @@ use Symfony\Contracts\EventDispatcher\Event;
 class CheckPassportEvent extends Event
 {
     public function __construct(
-        private AuthenticatorInterface $authenticator,
-        private Passport $passport,
+        private readonly AuthenticatorInterface $authenticator,
+        private readonly Passport $passport,
     ) {
     }
 

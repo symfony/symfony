@@ -111,7 +111,7 @@ final class Transport
      */
     public function __construct(
         private iterable $factories,
-        private ?ContainerInterface $rateLimiterLocator = null,
+        private readonly ?ContainerInterface $rateLimiterLocator = null,
     ) {
     }
 

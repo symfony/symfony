@@ -39,13 +39,13 @@ final class JiraTransport extends AbstractTransport
     private const string API_VERSION = '3';
 
     public function __construct(
-        #[\SensitiveParameter] private string $cloudId,
-        #[\SensitiveParameter] private string $token,
-        private ?string $email = null,
+        #[\SensitiveParameter] private readonly string $cloudId,
+        #[\SensitiveParameter] private readonly string $token,
+        private readonly ?string $email = null,
         private ?string $projectId = null,
-        private ?string $projectKey = null,
-        private ?string $issueTypeId = null,
-        private ?string $issueTypeName = null,
+        private readonly ?string $projectKey = null,
+        private readonly ?string $issueTypeId = null,
+        private readonly ?string $issueTypeName = null,
         private ?LoggerInterface $logger = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,

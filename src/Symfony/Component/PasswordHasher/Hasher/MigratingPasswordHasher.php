@@ -24,10 +24,10 @@ use Symfony\Component\PasswordHasher\PasswordHasherInterface;
  */
 final class MigratingPasswordHasher implements PasswordHasherInterface
 {
-    private array $extraHashers;
+    private readonly array $extraHashers;
 
     public function __construct(
-        private PasswordHasherInterface $bestHasher,
+        private readonly PasswordHasherInterface $bestHasher,
         PasswordHasherInterface ...$extraHashers,
     ) {
         $this->extraHashers = $extraHashers;

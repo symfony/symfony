@@ -20,7 +20,7 @@ use Symfony\Component\Workflow\WorkflowInterface;
 final class InstanceOfSupportStrategy implements WorkflowSupportStrategyInterface
 {
     public function __construct(
-        private string $className,
+        private readonly string $className,
     ) {
     }
 

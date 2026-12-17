@@ -24,7 +24,7 @@ abstract class AbstractPhpFileCacheWarmer implements CacheWarmerInterface
      * @param string $phpArrayFile The PHP file where metadata are cached
      */
     public function __construct(
-        private string $phpArrayFile,
+        private readonly string $phpArrayFile,
     ) {
     }
 

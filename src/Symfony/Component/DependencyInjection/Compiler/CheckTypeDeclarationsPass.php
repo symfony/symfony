@@ -73,8 +73,8 @@ final class CheckTypeDeclarationsPass extends AbstractRecursivePass
      * @param array $skippedIds An array indexed by the service ids to skip
      */
     public function __construct(
-        private bool $autoload = false,
-        private array $skippedIds = [],
+        private readonly bool $autoload = false,
+        private readonly array $skippedIds = [],
     ) {
     }
 

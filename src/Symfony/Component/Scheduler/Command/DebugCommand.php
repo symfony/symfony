@@ -33,9 +33,9 @@ use Symfony\Contracts\Service\ServiceProviderInterface;
 #[AsCommand(name: 'debug:scheduler', description: 'List schedules and their recurring messages')]
 final class DebugCommand extends Command
 {
-    private array $scheduleNames;
+    private readonly array $scheduleNames;
 
-    public function __construct(private ServiceProviderInterface $schedules, private ?ClockInterface $clock = null)
+    public function __construct(private readonly ServiceProviderInterface $schedules, private ?ClockInterface $clock = null)
     {
         $this->scheduleNames = array_keys($this->schedules->getProvidedServices());
 

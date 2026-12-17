@@ -25,8 +25,8 @@ final class Texter implements TexterInterface
 {
     public function __construct(
         private TransportInterface $transport,
-        private ?MessageBusInterface $bus = null,
-        private ?EventDispatcherInterface $dispatcher = null,
+        private readonly ?MessageBusInterface $bus = null,
+        private readonly ?EventDispatcherInterface $dispatcher = null,
     ) {
     }
 

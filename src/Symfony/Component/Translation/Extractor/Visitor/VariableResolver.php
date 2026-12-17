@@ -26,7 +26,7 @@ final class VariableResolver extends NodeVisitorAbstract
 {
     public const ASSIGNED_VALUES = 'assignedValues';
 
-    private NodeFinder $finder;
+    private readonly NodeFinder $finder;
 
     /**
      * @var list<array<string, list<Node\Expr|Node\Param>>>

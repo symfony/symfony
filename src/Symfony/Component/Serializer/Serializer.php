@@ -90,8 +90,8 @@ class Serializer implements SerializerInterface, NormalizerInterface, Denormaliz
      * @param string|null                                      $sharedCacheKey Serializers created with the same key and normalizers of the same classes share which normalizers support which types
      */
     public function __construct(
-        private array $normalizers = [],
-        private array $encoders = [],
+        private readonly array $normalizers = [],
+        private readonly array $encoders = [],
         private array $defaultContext = [],
         private ?string $sharedCacheKey = null,
     ) {

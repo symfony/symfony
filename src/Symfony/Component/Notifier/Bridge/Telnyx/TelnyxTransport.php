@@ -30,9 +30,9 @@ final class TelnyxTransport extends AbstractTransport
     protected const HOST = 'api.telnyx.com';
 
     public function __construct(
-        #[\SensitiveParameter] private string $apiKey,
-        private string $from,
-        private ?string $messagingProfileId,
+        #[\SensitiveParameter] private readonly string $apiKey,
+        private readonly string $from,
+        private readonly ?string $messagingProfileId,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

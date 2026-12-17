@@ -28,7 +28,7 @@ use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 final class DispatchOnFailureListener implements EventSubscriberInterface
 {
     public function __construct(
-        private MessageBusInterface $bus,
+        private readonly MessageBusInterface $bus,
         private ?LoggerInterface $logger = null,
     ) {
     }

@@ -33,11 +33,11 @@ final class LinkedInTransport extends AbstractTransport
     protected const HOST = 'api.linkedin.com';
 
     public function __construct(
-        #[\SensitiveParameter] private string $authToken,
-        private string $accountId,
+        #[\SensitiveParameter] private readonly string $authToken,
+        private readonly string $accountId,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
-        private LinkedInAuthorType $authorType = LinkedInAuthorType::Person,
+        private readonly LinkedInAuthorType $authorType = LinkedInAuthorType::Person,
     ) {
         parent::__construct($client, $dispatcher);
     }

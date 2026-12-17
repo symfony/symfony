@@ -45,7 +45,7 @@ class LazyChoiceList implements ChoiceListInterface
      *                             If null, choices are cast to strings.
      */
     public function __construct(
-        private ChoiceLoaderInterface $loader,
+        private readonly ChoiceLoaderInterface $loader,
         ?callable $value = null,
     ) {
         $this->value = null === $value ? null : $value(...);

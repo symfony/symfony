@@ -25,8 +25,8 @@ class ConsoleEvent extends Event
 {
     public function __construct(
         protected ?Command $command,
-        private InputInterface $input,
-        private OutputInterface $output,
+        private readonly InputInterface $input,
+        private readonly OutputInterface $output,
     ) {
     }
 

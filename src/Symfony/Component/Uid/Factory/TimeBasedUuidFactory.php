@@ -24,7 +24,7 @@ class TimeBasedUuidFactory
      */
     public function __construct(
         private string $class,
-        private ?Uuid $node = null,
+        private readonly ?Uuid $node = null,
     ) {
     }
 

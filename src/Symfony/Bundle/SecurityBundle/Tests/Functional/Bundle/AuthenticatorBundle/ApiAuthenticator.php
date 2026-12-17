@@ -25,7 +25,7 @@ use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPasspor
 
 class ApiAuthenticator extends AbstractAuthenticator
 {
-    private bool $selfLoadingUser;
+    private readonly bool $selfLoadingUser;
 
     public function __construct(bool $selfLoadingUser = false)
     {

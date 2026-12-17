@@ -21,7 +21,7 @@ use Symfony\Component\Form\Exception\TransformationFailedException;
  */
 class MoneyToLocalizedStringTransformer extends NumberToLocalizedStringTransformer
 {
-    private int $divisor;
+    private readonly int $divisor;
 
     public function __construct(
         ?int $scale = 2,

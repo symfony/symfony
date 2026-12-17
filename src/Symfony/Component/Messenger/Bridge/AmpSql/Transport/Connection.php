@@ -44,9 +44,9 @@ final class Connection
     private const LISTING_BATCH_SIZE = 100;
 
     private bool $autoSetup;
-    private string $queueName;
-    private int $redeliverTimeout;
-    private string $tableName;
+    private readonly string $queueName;
+    private readonly int $redeliverTimeout;
+    private readonly string $tableName;
     private bool $versionValidated = false;
     private ?SqlConnection $connection = null;
     private ?Future $closing = null;
@@ -57,7 +57,7 @@ final class Connection
      */
     public function __construct(
         private \Closure $connectionFactory,
-        private BackendInterface $backend,
+        private readonly BackendInterface $backend,
         array $configuration = [],
     ) {
         $configuration = array_replace(self::DEFAULT_OPTIONS, $configuration);

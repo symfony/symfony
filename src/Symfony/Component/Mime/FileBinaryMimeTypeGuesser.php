@@ -30,7 +30,7 @@ class FileBinaryMimeTypeGuesser implements MimeTypeGuesserInterface
      * @param string $cmd The command to run to get the MIME type of a file
      */
     public function __construct(
-        private string $cmd = 'file -b --mime -- %s 2>/dev/null',
+        private readonly string $cmd = 'file -b --mime -- %s 2>/dev/null',
     ) {
     }
 

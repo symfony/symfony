@@ -18,7 +18,7 @@ use Symfony\Component\Security\Core\User\UserProviderInterface;
 
 class UserChangingUserProvider implements UserProviderInterface
 {
-    private InMemoryUserProvider $inner;
+    private readonly InMemoryUserProvider $inner;
 
     public static bool $changePassword = false;
 

@@ -32,7 +32,7 @@ class MemcachedAdapter extends AbstractAdapter
     private const RESERVED_PSR6 = '@()\{}/';
     private const MAX_KEY_LENGTH = 250;
 
-    private MarshallerInterface $marshaller;
+    private readonly MarshallerInterface $marshaller;
     private \Memcached $client;
     private \Memcached $lazyClient;
 

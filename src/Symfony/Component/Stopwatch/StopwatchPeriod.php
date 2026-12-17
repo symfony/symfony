@@ -18,9 +18,9 @@ namespace Symfony\Component\Stopwatch;
  */
 class StopwatchPeriod
 {
-    private int|float $start;
-    private int|float $end;
-    private int $memory;
+    private readonly int|float $start;
+    private readonly int|float $end;
+    private readonly int $memory;
 
     /**
      * @param int|float $start         The relative time of the start of the period (in milliseconds)

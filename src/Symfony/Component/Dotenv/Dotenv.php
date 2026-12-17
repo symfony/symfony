@@ -45,8 +45,8 @@ final class Dotenv
     private static array $checkedVars = [];
 
     public function __construct(
-        private string $envKey = 'APP_ENV',
-        private string $debugKey = 'APP_DEBUG',
+        private readonly string $envKey = 'APP_ENV',
+        private readonly string $debugKey = 'APP_DEBUG',
     ) {
     }
 

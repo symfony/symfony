@@ -115,7 +115,7 @@ class RemoveMissingDependenciesPassTest extends TestCase
         new PhpFileLoader($container, new FileLocator(__DIR__.'/Fixtures'))->load('messenger.php');
 
         $configurePass = new class($configure) implements CompilerPassInterface {
-            public function __construct(private ?\Closure $configure)
+            public function __construct(private readonly ?\Closure $configure)
             {
             }
 

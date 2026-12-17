@@ -307,7 +307,7 @@ class ExpressionLanguageTest extends TestCase
     public static function shortCircuitProviderEvaluate()
     {
         $object = new class(static::fail(...)) {
-            private \Closure $fail;
+            private readonly \Closure $fail;
 
             public function __construct(\Closure $fail)
             {

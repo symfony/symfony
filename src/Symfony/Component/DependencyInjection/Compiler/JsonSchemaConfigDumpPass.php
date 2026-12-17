@@ -22,8 +22,8 @@ use Symfony\Component\Yaml\Yaml;
 class JsonSchemaConfigDumpPass implements CompilerPassInterface
 {
     public function __construct(
-        private string $schemaFile,
-        private ExtensionConfigTrees $configTrees,
+        private readonly string $schemaFile,
+        private readonly ExtensionConfigTrees $configTrees,
     ) {
     }
 

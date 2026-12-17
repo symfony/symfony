@@ -93,7 +93,7 @@ class MailerTest extends TestCase
         $dispatcher->addListener(MessageEvent::class, static fn () => throw new \RuntimeException('Should never be called.'));
 
         $transport = new class($dispatcher, $this) extends AbstractTransport {
-            public function __construct(EventDispatcherInterface $dispatcher, private TestCase $test)
+            public function __construct(EventDispatcherInterface $dispatcher, private readonly TestCase $test)
             {
                 parent::__construct($dispatcher);
             }

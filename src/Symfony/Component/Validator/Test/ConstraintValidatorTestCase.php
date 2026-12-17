@@ -353,8 +353,8 @@ final class ConstraintViolationAssertion
     public function __construct(
         private ExecutionContextInterface $context,
         private string $message,
-        private ?Constraint $constraint = null,
-        private array $assertions = [],
+        private readonly ?Constraint $constraint = null,
+        private readonly array $assertions = [],
     ) {
     }
 

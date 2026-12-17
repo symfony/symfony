@@ -22,7 +22,7 @@ use Symfony\Component\Form\Exception\TransformationFailedException;
 class ValueToDuplicatesTransformer implements DataTransformerInterface
 {
     public function __construct(
-        private array $keys,
+        private readonly array $keys,
     ) {
     }
 

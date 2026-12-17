@@ -23,8 +23,8 @@ use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 class UserPasswordValidator extends ConstraintValidator
 {
     public function __construct(
-        private TokenStorageInterface $tokenStorage,
-        private PasswordHasherFactoryInterface $hasherFactory,
+        private readonly TokenStorageInterface $tokenStorage,
+        private readonly PasswordHasherFactoryInterface $hasherFactory,
     ) {
     }
 

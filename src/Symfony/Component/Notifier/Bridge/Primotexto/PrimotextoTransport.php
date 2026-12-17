@@ -30,8 +30,8 @@ final class PrimotextoTransport extends AbstractTransport
 
     public function __construct(
         #[\SensitiveParameter]
-        private string $apiKey,
-        private ?string $from = null,
+        private readonly string $apiKey,
+        private readonly ?string $from = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

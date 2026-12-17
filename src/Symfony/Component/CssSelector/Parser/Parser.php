@@ -34,7 +34,7 @@ class Parser implements ParserInterface
     // PHP frees nested nodes recursively, so a selector with too many parts can overflow the C stack
     private const MAX_PARTS = 512;
 
-    private Tokenizer $tokenizer;
+    private readonly Tokenizer $tokenizer;
     private int $hasNestingDepth = 0;
     private int $nestingDepth = 0;
     private int $parts = 0;

@@ -28,8 +28,8 @@ class ResolveParameterPlaceHoldersPass extends AbstractRecursivePass
     private ParameterBagInterface $bag;
 
     public function __construct(
-        private bool $resolveArrays = true,
-        private bool $throwOnResolveException = true,
+        private readonly bool $resolveArrays = true,
+        private readonly bool $throwOnResolveException = true,
     ) {
     }
 

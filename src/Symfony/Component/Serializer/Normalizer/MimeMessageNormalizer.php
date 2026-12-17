@@ -33,8 +33,8 @@ use Symfony\Component\Serializer\SerializerInterface;
 final class MimeMessageNormalizer implements NormalizerInterface, DenormalizerInterface, SerializerAwareInterface
 {
     private NormalizerInterface&DenormalizerInterface $serializer;
-    private array $headerClassMap;
-    private \ReflectionProperty $headersProperty;
+    private readonly array $headerClassMap;
+    private readonly \ReflectionProperty $headersProperty;
 
     public function __construct(private readonly PropertyNormalizer $normalizer)
     {

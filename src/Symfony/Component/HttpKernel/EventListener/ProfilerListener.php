@@ -49,12 +49,12 @@ class ProfilerListener implements EventSubscriberInterface
      * @param array<int, list<string>> $excludedHttpCodes Maps HTTP status codes to regular expressions restricting each exclusion to matching path infos; an empty list excludes every response having that status code
      */
     public function __construct(
-        private Profiler $profiler,
-        private RequestStack $requestStack,
+        private readonly Profiler $profiler,
+        private readonly RequestStack $requestStack,
         private ?RequestMatcherInterface $matcher = null,
-        private bool $onlyException = false,
-        private bool $onlyMainRequests = false,
-        private ?string $collectParameter = null,
+        private readonly bool $onlyException = false,
+        private readonly bool $onlyMainRequests = false,
+        private readonly ?string $collectParameter = null,
         array $excludedPaths = [],
         array $excludedHttpCodes = [],
     ) {

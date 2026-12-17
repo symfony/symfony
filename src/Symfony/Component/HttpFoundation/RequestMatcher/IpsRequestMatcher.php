@@ -22,7 +22,7 @@ use Symfony\Component\HttpFoundation\RequestMatcherInterface;
  */
 class IpsRequestMatcher implements RequestMatcherInterface
 {
-    private array $ips;
+    private readonly array $ips;
 
     /**
      * @param string[]|string $ips A specific IP address or a range specified using IP/netmask like 192.168.1.0/24

@@ -28,8 +28,8 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
 class ResolvedTypeDataCollectorProxy implements ResolvedFormTypeInterface
 {
     public function __construct(
-        private ResolvedFormTypeInterface $proxiedType,
-        private FormDataCollectorInterface $dataCollector,
+        private readonly ResolvedFormTypeInterface $proxiedType,
+        private readonly FormDataCollectorInterface $dataCollector,
     ) {
     }
 

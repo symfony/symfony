@@ -37,11 +37,11 @@ final class FirebaseTransport extends AbstractTransport
     private int $jwtExpiresAt = 0;
 
     public function __construct(
-        #[\SensitiveParameter] private string $token,
+        #[\SensitiveParameter] private readonly string $token,
         #[\SensitiveParameter] private string $projectId = '',
-        #[\SensitiveParameter] private string $clientEmail = '',
-        #[\SensitiveParameter] private string $privateKeyId = '',
-        #[\SensitiveParameter] private string $privateKey = '',
+        #[\SensitiveParameter] private readonly string $clientEmail = '',
+        #[\SensitiveParameter] private readonly string $privateKeyId = '',
+        #[\SensitiveParameter] private readonly string $privateKey = '',
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

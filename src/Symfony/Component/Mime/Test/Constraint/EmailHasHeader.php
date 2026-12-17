@@ -17,7 +17,7 @@ use Symfony\Component\Mime\RawMessage;
 final class EmailHasHeader extends Constraint
 {
     public function __construct(
-        private string $headerName,
+        private readonly string $headerName,
     ) {
     }
 

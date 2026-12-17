@@ -979,7 +979,7 @@ class LockAttributeListenerTest extends TestCase
         $valueResolver = new class(fn () => $this->isLocked('foo')) implements ValueResolverInterface {
             public ?bool $locked = null;
 
-            public function __construct(private \Closure $isLocked)
+            public function __construct(private readonly \Closure $isLocked)
             {
             }
 

@@ -28,9 +28,9 @@ class AddEventAliasesPass implements CompilerPassInterface
      * @param list<string>          $noPreloadEvents
      */
     public function __construct(
-        private array $eventAliases = [],
-        private array $hotPathEvents = [],
-        private array $noPreloadEvents = [],
+        private readonly array $eventAliases = [],
+        private readonly array $hotPathEvents = [],
+        private readonly array $noPreloadEvents = [],
     ) {
     }
 

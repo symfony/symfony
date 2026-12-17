@@ -27,7 +27,7 @@ class TypeGuess extends Guess
      *                           is correct
      */
     public function __construct(
-        private string $type,
+        private readonly string $type,
         private array $options,
         int $confidence,
     ) {

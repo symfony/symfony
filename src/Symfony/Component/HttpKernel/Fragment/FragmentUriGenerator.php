@@ -26,10 +26,10 @@ use Symfony\Component\HttpKernel\Controller\ControllerReference;
 final class FragmentUriGenerator implements FragmentUriGeneratorInterface
 {
     public function __construct(
-        private string $fragmentPath,
-        private ?UriSigner $signer = null,
-        private ?RequestStack $requestStack = null,
-        private \DateTimeInterface|\DateInterval|int $expiration = new \DateInterval('P5Y'),
+        private readonly string $fragmentPath,
+        private readonly ?UriSigner $signer = null,
+        private readonly ?RequestStack $requestStack = null,
+        private readonly \DateTimeInterface|\DateInterval|int $expiration = new \DateInterval('P5Y'),
     ) {
     }
 

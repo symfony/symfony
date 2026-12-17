@@ -26,13 +26,13 @@ use Twig\Environment;
  */
 final class BodyRenderer implements BodyRendererInterface
 {
-    private HtmlToTextConverterInterface $converter;
+    private readonly HtmlToTextConverterInterface $converter;
 
     public function __construct(
-        private Environment $twig,
+        private readonly Environment $twig,
         private array $context = [],
         ?HtmlToTextConverterInterface $converter = null,
-        private ?LocaleSwitcher $localeSwitcher = null,
+        private readonly ?LocaleSwitcher $localeSwitcher = null,
     ) {
         $this->converter = $converter ?: (interface_exists(HtmlConverterInterface::class) ? new LeagueHtmlToMarkdownConverter() : new DefaultHtmlToTextConverter());
     }

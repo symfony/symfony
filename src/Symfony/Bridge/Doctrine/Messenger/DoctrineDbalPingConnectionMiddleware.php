@@ -26,7 +26,7 @@ use Symfony\Component\Messenger\Stamp\ConsumedByWorkerStamp;
 class DoctrineDbalPingConnectionMiddleware extends AbstractDoctrineDbalMiddleware
 {
     /** @var list<string> */
-    private array $connectionNames;
+    private readonly array $connectionNames;
 
     /**
      * @param list<string>|string $connectionNames or none to ping them all

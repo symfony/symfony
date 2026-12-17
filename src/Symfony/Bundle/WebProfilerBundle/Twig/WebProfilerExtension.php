@@ -35,7 +35,7 @@ use Twig\TwigFunction;
  */
 class WebProfilerExtension extends ProfilerExtension
 {
-    private HtmlDumper $dumper;
+    private readonly HtmlDumper $dumper;
 
     /**
      * @var resource

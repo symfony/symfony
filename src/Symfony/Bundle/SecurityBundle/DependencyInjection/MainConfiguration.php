@@ -44,7 +44,7 @@ class MainConfiguration implements ConfigurationInterface
      */
     public function __construct(
         private array $factories,
-        private array $userProviderFactories,
+        private readonly array $userProviderFactories,
     ) {
     }
 

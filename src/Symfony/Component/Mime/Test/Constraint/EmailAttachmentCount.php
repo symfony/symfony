@@ -18,7 +18,7 @@ use Symfony\Component\Mime\RawMessage;
 final class EmailAttachmentCount extends Constraint
 {
     public function __construct(
-        private int $expectedValue,
+        private readonly int $expectedValue,
     ) {
     }
 

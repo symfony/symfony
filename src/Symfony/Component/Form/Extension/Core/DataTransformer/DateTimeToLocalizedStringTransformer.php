@@ -39,8 +39,8 @@ class DateTimeToLocalizedStringTransformer extends BaseDateTimeTransformer
     /** @var array<class-string, bool> */
     private static array $canShareFormatters = [];
 
-    private int $dateFormat;
-    private int $timeFormat;
+    private readonly int $dateFormat;
+    private readonly int $timeFormat;
 
     /**
      * @see BaseDateTimeTransformer::formats for available format options
@@ -59,7 +59,7 @@ class DateTimeToLocalizedStringTransformer extends BaseDateTimeTransformer
         ?string $outputTimezone = null,
         ?int $dateFormat = null,
         ?int $timeFormat = null,
-        private int|\IntlCalendar $calendar = \IntlDateFormatter::GREGORIAN,
+        private readonly int|\IntlCalendar $calendar = \IntlDateFormatter::GREGORIAN,
         private ?string $pattern = null,
     ) {
         parent::__construct($inputTimezone, $outputTimezone);

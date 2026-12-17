@@ -47,8 +47,8 @@ class MermaidDumper implements DumperInterface
     private int $linkCount = 0;
 
     public function __construct(
-        private string $transitionType,
-        private string $direction = self::DIRECTION_LEFT_TO_RIGHT,
+        private readonly string $transitionType,
+        private readonly string $direction = self::DIRECTION_LEFT_TO_RIGHT,
     ) {
         $this->validateDirection($direction);
         $this->validateTransitionType($transitionType);

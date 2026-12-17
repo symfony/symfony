@@ -30,7 +30,7 @@ class WebProfilerBundleKernel extends Kernel
     use MicroKernelTrait;
 
     public function __construct(
-        private bool $interceptRedirects = false,
+        private readonly bool $interceptRedirects = false,
     ) {
         parent::__construct('test', false);
     }

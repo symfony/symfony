@@ -25,8 +25,8 @@ use Symfony\Component\TypeInfo\Type\BackedEnumType;
 final class BackedEnumNode implements DataModelNodeInterface
 {
     public function __construct(
-        private string $accessor,
-        private BackedEnumType $type,
+        private readonly string $accessor,
+        private readonly BackedEnumType $type,
     ) {
     }
 

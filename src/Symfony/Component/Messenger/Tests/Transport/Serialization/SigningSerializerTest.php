@@ -915,7 +915,7 @@ class SigningSerializerTest extends TestCase
         $exception = new \RuntimeException('Cannot fetch the key.', 123);
         $inner = new class($exception) implements SerializerInterface {
             public function __construct(
-                private \Throwable $exception,
+                private readonly \Throwable $exception,
             ) {
             }
 
@@ -1627,7 +1627,7 @@ class SigningSerializerTest extends TestCase
     {
         $inner = new class($encoded) implements SerializerInterface {
             public function __construct(
-                private array $encoded,
+                private readonly array $encoded,
             ) {
             }
 
@@ -1649,7 +1649,7 @@ class SigningSerializerTest extends TestCase
     {
         $inner = new class($encoded) implements SerializerInterface {
             public function __construct(
-                private array $encoded,
+                private readonly array $encoded,
             ) {
             }
 
@@ -1671,7 +1671,7 @@ class SigningSerializerTest extends TestCase
     {
         return new class($typeToClassMap, $headers) implements SerializerInterface, MessageTypeAwareSerializerInterface {
             public ?array $decodedHeaders = null;
-            private Serializer $serializer;
+            private readonly Serializer $serializer;
 
             public function __construct(
                 array $typeToClassMap,
@@ -1706,7 +1706,7 @@ class SigningSerializerTest extends TestCase
     {
         return new class($exception) implements SerializerInterface {
             public function __construct(
-                private \Throwable $exception,
+                private readonly \Throwable $exception,
             ) {
             }
 

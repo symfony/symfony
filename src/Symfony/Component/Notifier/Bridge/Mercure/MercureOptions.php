@@ -18,7 +18,7 @@ use Symfony\Component\Notifier\Message\MessageOptionsInterface;
  */
 final class MercureOptions implements MessageOptionsInterface
 {
-    private ?array $topics;
+    private readonly ?array $topics;
 
     /**
      * @param string|string[]|null $topics
@@ -42,8 +42,8 @@ final class MercureOptions implements MessageOptionsInterface
         string|array|null $topics = null,
         private bool $private = false,
         private ?string $id = null,
-        private ?string $type = null,
-        private ?int $retry = null,
+        private readonly ?string $type = null,
+        private readonly ?int $retry = null,
         private ?array $content = null,
     ) {
         $this->topics = null !== $topics ? (array) $topics : null;

@@ -26,7 +26,7 @@ class SmimeSignedMessageListener implements EventSubscriberInterface
     public const PRIORITY = -128;
 
     public function __construct(
-        private SMimeSigner $signer,
+        private readonly SMimeSigner $signer,
     ) {
     }
 

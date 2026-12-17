@@ -40,7 +40,7 @@ class FocusManager
     /** @var array<int, FocusableInterface&AbstractWidget> */
     private array $focusables = [];
 
-    private Keybindings $keybindings;
+    private readonly Keybindings $keybindings;
 
     /**
      * @internal constructed by the framework; access via {@see WidgetContext::getFocusManager()}
@@ -48,7 +48,7 @@ class FocusManager
     public function __construct(
         private readonly RenderRequestorInterface $renderRequestor,
         ?Keybindings $keybindings = null,
-        private ?EventDispatcherInterface $eventDispatcher = null,
+        private readonly ?EventDispatcherInterface $eventDispatcher = null,
     ) {
         $bindings = array_merge(self::DEFAULT_BINDINGS, $keybindings?->all() ?? []);
         $this->keybindings = new Keybindings($bindings, $keybindings?->getParser());

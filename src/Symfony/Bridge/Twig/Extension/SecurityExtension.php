@@ -35,9 +35,9 @@ final class SecurityExtension extends AbstractExtension
      * @param array<string, mixed> $csrfFieldAttr The HTML attributes of the hidden field that contains the CSRF token
      */
     public function __construct(
-        private ?AuthorizationCheckerInterface $securityChecker = null,
-        private ?ImpersonateUrlGenerator $impersonateUrlGenerator = null,
-        private array $csrfFieldAttr = [],
+        private readonly ?AuthorizationCheckerInterface $securityChecker = null,
+        private readonly ?ImpersonateUrlGenerator $impersonateUrlGenerator = null,
+        private readonly array $csrfFieldAttr = [],
     ) {
     }
 

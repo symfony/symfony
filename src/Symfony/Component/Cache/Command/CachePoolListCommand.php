@@ -29,7 +29,7 @@ final class CachePoolListCommand extends Command
      * @param string[] $poolNames
      */
     public function __construct(
-        private array $poolNames,
+        private readonly array $poolNames,
     ) {
         parent::__construct();
     }

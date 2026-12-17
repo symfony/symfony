@@ -24,7 +24,7 @@ use Symfony\Component\Tui\Exception\InvalidArgumentException;
  */
 final class PeriodicStepper
 {
-    private FixedStepAccumulator $accumulator;
+    private readonly FixedStepAccumulator $accumulator;
     private LoopClock $clock;
 
     public function __construct(

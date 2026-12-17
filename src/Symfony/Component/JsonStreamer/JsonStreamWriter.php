@@ -57,7 +57,7 @@ use Symfony\Component\Uid\Uuid;
  */
 final class JsonStreamWriter implements StreamWriterInterface
 {
-    private StreamWriterGenerator $streamWriterGenerator;
+    private readonly StreamWriterGenerator $streamWriterGenerator;
 
     /**
      * @var array<string, callable>
@@ -68,7 +68,7 @@ final class JsonStreamWriter implements StreamWriterInterface
      * @param Options $defaultOptions
      */
     public function __construct(
-        private ContainerInterface $transformers,
+        private readonly ContainerInterface $transformers,
         PropertyMetadataLoaderInterface $propertyMetadataLoader,
         string $streamWritersDir,
         ?ConfigCacheFactoryInterface $configCacheFactory = null,
@@ -92,7 +92,7 @@ final class JsonStreamWriter implements StreamWriterInterface
              * @param \Traversable<string> $chunks
              */
             public function __construct(
-                private \Traversable $chunks,
+                private readonly \Traversable $chunks,
             ) {
             }
 
@@ -131,7 +131,7 @@ final class JsonStreamWriter implements StreamWriterInterface
 
         $transformersContainer = new class($transformers) implements ContainerInterface {
             public function __construct(
-                private array $transformers,
+                private readonly array $transformers,
             ) {
             }
 

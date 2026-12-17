@@ -23,7 +23,7 @@ use Symfony\Component\Console\Completion\CompletionSuggestions;
 class CommandCompletionTester
 {
     public function __construct(
-        private Command $command,
+        private readonly Command $command,
     ) {
     }
 

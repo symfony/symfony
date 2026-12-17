@@ -24,7 +24,7 @@ use Twig\TokenParser\TokenParserInterface;
 final class StopwatchExtension extends AbstractExtension
 {
     public function __construct(
-        private ?Stopwatch $stopwatch = null,
+        private readonly ?Stopwatch $stopwatch = null,
         private bool $enabled = true,
     ) {
     }

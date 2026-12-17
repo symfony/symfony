@@ -98,7 +98,7 @@ class EnvelopeEncrypterTest extends TestCase
         $resolving = new class implements DataKeyGeneratorInterface {
             public const string ARN = 'arn:aws:kms:eu-west-1:111122223333:key/1234abcd';
 
-            private InMemoryKms $inner;
+            private readonly InMemoryKms $inner;
 
             public function __construct()
             {

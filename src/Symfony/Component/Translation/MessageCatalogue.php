@@ -29,7 +29,7 @@ class MessageCatalogue implements MessageCatalogueInterface, MetadataAwareInterf
      * @param array $messages An array of messages classified by domain
      */
     public function __construct(
-        private string $locale,
+        private readonly string $locale,
         private array $messages = [],
     ) {
     }

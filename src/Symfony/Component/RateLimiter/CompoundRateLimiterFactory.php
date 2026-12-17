@@ -22,8 +22,8 @@ final class CompoundRateLimiterFactory implements RateLimiterFactoryInterface
      *                                                                               instead of the key passed to create()
      */
     public function __construct(
-        private iterable $rateLimiterFactories,
-        private array $keys = [],
+        private readonly iterable $rateLimiterFactories,
+        private readonly array $keys = [],
     ) {
     }
 

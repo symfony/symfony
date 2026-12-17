@@ -97,9 +97,9 @@ class HttpCache implements HttpKernelInterface, TerminableInterface
      *                            (see RFC 5861).
      */
     public function __construct(
-        private HttpKernelInterface $kernel,
+        private readonly HttpKernelInterface $kernel,
         private StoreInterface $store,
-        private ?SurrogateInterface $surrogate = null,
+        private readonly ?SurrogateInterface $surrogate = null,
         array $options = [],
     ) {
         // needed in case there is a fatal error because the backend is too slow to respond

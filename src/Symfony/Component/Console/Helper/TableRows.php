@@ -17,7 +17,7 @@ namespace Symfony\Component\Console\Helper;
 class TableRows implements \IteratorAggregate
 {
     public function __construct(
-        private \Closure $generator,
+        private readonly \Closure $generator,
     ) {
     }
 

@@ -28,7 +28,7 @@ use Symfony\Component\Messenger\Transport\TransportInterface;
  */
 class RedisTransport implements TransportInterface, BatchSenderInterface, KeepaliveReceiverInterface, SetupableTransportInterface, CloseableTransportInterface, MessageCountAwareInterface, ListableReceiverInterface
 {
-    private SerializerInterface $serializer;
+    private readonly SerializerInterface $serializer;
     private RedisReceiver $receiver;
     private RedisSender $sender;
 

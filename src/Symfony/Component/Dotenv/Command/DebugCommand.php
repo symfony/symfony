@@ -31,8 +31,8 @@ use Symfony\Component\Dotenv\Dotenv;
 final class DebugCommand extends Command
 {
     public function __construct(
-        private string $kernelEnvironment,
-        private string $projectDir,
+        private readonly string $kernelEnvironment,
+        private readonly string $projectDir,
     ) {
         parent::__construct();
     }

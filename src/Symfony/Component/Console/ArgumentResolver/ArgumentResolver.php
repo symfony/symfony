@@ -52,8 +52,8 @@ final class ArgumentResolver implements ArgumentResolverInterface
      * @param iterable<mixed, ValueResolverInterface> $argumentValueResolvers
      */
     public function __construct(
-        private iterable $argumentValueResolvers = [],
-        private ?ContainerInterface $namedResolvers = null,
+        private readonly iterable $argumentValueResolvers = [],
+        private readonly ?ContainerInterface $namedResolvers = null,
     ) {
     }
 

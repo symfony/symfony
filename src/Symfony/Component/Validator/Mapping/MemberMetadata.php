@@ -31,7 +31,7 @@ abstract class MemberMetadata extends GenericMetadata implements PropertyMetadat
 {
     private string $class;
     private string $name;
-    private string $property;
+    private readonly string $property;
 
     /**
      * @var \ReflectionMethod[]|\ReflectionProperty[]

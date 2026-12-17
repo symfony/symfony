@@ -41,7 +41,7 @@ class MailerTest extends AbstractWebTestCase
         $logger = self::getContainer()->get('logger');
 
         $testTransport = new class($eventDispatcher, $logger, $onDoSend) extends AbstractTransport {
-            private \Closure $onDoSend;
+            private readonly \Closure $onDoSend;
 
             public function __construct(EventDispatcherInterface $eventDispatcher, LoggerInterface $logger, \Closure $onDoSend)
             {

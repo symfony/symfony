@@ -25,8 +25,8 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 class TraceableVoter implements CacheableVoterInterface
 {
     public function __construct(
-        private VoterInterface $voter,
-        private EventDispatcherInterface $eventDispatcher,
+        private readonly VoterInterface $voter,
+        private readonly EventDispatcherInterface $eventDispatcher,
     ) {
     }
 

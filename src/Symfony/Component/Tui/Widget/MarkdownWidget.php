@@ -62,8 +62,8 @@ class MarkdownWidget extends AbstractWidget
     /** A longer word, like a URL, is cut rather than taking the width of the other columns of a table. */
     private const int MAX_UNBROKEN_WORD_WIDTH = 30;
 
-    private MarkdownParser $parser;
-    private Highlighter $highlighter;
+    private readonly MarkdownParser $parser;
+    private readonly Highlighter $highlighter;
 
     /**
      * ANSI codes to restore the context's style after inline style overrides.

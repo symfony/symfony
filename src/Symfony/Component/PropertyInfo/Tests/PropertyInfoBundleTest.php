@@ -163,7 +163,7 @@ class TestPropertyInfoKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir, private bool $withCacheSystem = false, private ?array $typeInfoAliases = null)
+    public function __construct(string $env, bool $debug, private readonly string $dir, private readonly bool $withCacheSystem = false, private readonly ?array $typeInfoAliases = null)
     {
         parent::__construct($env, $debug);
     }

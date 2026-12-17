@@ -32,7 +32,7 @@ final class NtfyTransport extends AbstractTransport
     private ?string $password = null;
 
     public function __construct(
-        private string $topic,
+        private readonly string $topic,
         bool $ssl = true,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,

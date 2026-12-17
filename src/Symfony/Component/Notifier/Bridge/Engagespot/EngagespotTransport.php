@@ -30,8 +30,8 @@ final class EngagespotTransport extends AbstractTransport
     protected const HOST = 'api.engagespot.co/2/campaigns';
 
     public function __construct(
-        #[\SensitiveParameter] private string $apiKey,
-        private string $campaignName,
+        #[\SensitiveParameter] private readonly string $apiKey,
+        private readonly string $campaignName,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

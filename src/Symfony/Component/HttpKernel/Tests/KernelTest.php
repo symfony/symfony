@@ -1418,8 +1418,8 @@ class FragmentHandlingKernel implements HttpKernelInterface
 class FragmentRenderingHttpCache implements HttpKernelInterface
 {
     public function __construct(
-        private KernelInterface $kernel,
-        private string $trackedServiceId = 'one',
+        private readonly KernelInterface $kernel,
+        private readonly string $trackedServiceId = 'one',
     ) {
     }
 
@@ -1463,7 +1463,7 @@ class KernelForTest extends Kernel
         string $environment,
         bool $debug,
         private readonly bool $fakeContainer = true,
-        private array $registeredBundles = [],
+        private readonly array $registeredBundles = [],
     ) {
         parent::__construct($environment, $debug);
     }

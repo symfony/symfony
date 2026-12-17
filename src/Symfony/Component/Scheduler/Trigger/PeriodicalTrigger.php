@@ -18,7 +18,7 @@ class PeriodicalTrigger implements StatefulTriggerInterface
 {
     private float $intervalInSeconds = 0.0;
     private ?\DateTimeImmutable $from;
-    private \DateTimeImmutable $until;
+    private readonly \DateTimeImmutable $until;
     private \DatePeriod $period;
     private string $description;
     private string $scheduleBounds = '';

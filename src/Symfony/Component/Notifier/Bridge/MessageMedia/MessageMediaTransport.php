@@ -30,9 +30,9 @@ final class MessageMediaTransport extends AbstractTransport
     protected const HOST = 'api.messagemedia.com';
 
     public function __construct(
-        #[\SensitiveParameter] private string $apiKey,
-        #[\SensitiveParameter] private string $apiSecret,
-        private ?string $from = null,
+        #[\SensitiveParameter] private readonly string $apiKey,
+        #[\SensitiveParameter] private readonly string $apiSecret,
+        private readonly ?string $from = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

@@ -71,17 +71,17 @@ class Connection
     private \Redis|Relay|\RedisCluster|null $redis = null;
     private \Closure $redisInitializer;
     private string $stream;
-    private string $queue;
+    private readonly string $queue;
     private string $group;
-    private string $consumer;
+    private readonly string $consumer;
     private bool $autoSetup;
-    private bool $recreateMissingGroup;
-    private int $maxEntries;
-    private int $redeliverTimeout;
+    private readonly bool $recreateMissingGroup;
+    private readonly int $maxEntries;
+    private readonly int $redeliverTimeout;
     private float $nextClaim = 0.0;
-    private float $claimInterval;
-    private bool $deleteAfterAck;
-    private bool $deleteAfterReject;
+    private readonly float $claimInterval;
+    private readonly bool $deleteAfterAck;
+    private readonly bool $deleteAfterReject;
     private ?string $lastPendingMessageId = '0';
     /** @var array<string, true> */
     private array $inflightIds = [];

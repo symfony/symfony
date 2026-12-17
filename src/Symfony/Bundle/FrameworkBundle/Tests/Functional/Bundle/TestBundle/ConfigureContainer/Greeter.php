@@ -14,7 +14,7 @@ namespace Symfony\Bundle\FrameworkBundle\Tests\Functional\Bundle\TestBundle\Conf
 class Greeter
 {
     public function __construct(
-        private string $greeting = 'real',
+        private readonly string $greeting = 'real',
     ) {
     }
 

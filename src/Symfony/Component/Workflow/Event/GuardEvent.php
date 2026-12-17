@@ -31,7 +31,7 @@ final class GuardEvent extends Event
         getNameForTransition as public getName;
     }
 
-    private TransitionBlockerList $transitionBlockerList;
+    private readonly TransitionBlockerList $transitionBlockerList;
 
     /**
      * @param T $subject

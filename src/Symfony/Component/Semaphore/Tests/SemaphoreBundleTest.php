@@ -112,7 +112,7 @@ class TestSemaphoreKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir)
+    public function __construct(string $env, bool $debug, private readonly string $dir)
     {
         parent::__construct($env, $debug);
     }
@@ -141,7 +141,7 @@ class ShutdownSemaphoreKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(private string $dir)
+    public function __construct(private readonly string $dir)
     {
         parent::__construct('shutdown', true);
     }

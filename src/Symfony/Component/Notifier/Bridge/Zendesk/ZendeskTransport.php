@@ -27,8 +27,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 final class ZendeskTransport extends AbstractTransport
 {
     public function __construct(
-        private string $email,
-        #[\SensitiveParameter] private string $token,
+        private readonly string $email,
+        #[\SensitiveParameter] private readonly string $token,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

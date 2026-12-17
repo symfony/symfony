@@ -35,8 +35,8 @@ final class EntityValueResolver implements ValueResolverInterface
 
     public function __construct(
         private ManagerRegistry $registry,
-        private ?ExpressionLanguage $expressionLanguage = null,
-        private MapEntity $defaults = new MapEntity(),
+        private readonly ?ExpressionLanguage $expressionLanguage = null,
+        private readonly MapEntity $defaults = new MapEntity(),
         /** @var array<class-string, class-string> */
         private readonly array $typeAliases = [],
         private readonly ?TokenStorageInterface $tokenStorage = null,

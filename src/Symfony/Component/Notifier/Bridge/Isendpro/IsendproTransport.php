@@ -27,10 +27,10 @@ final class IsendproTransport extends AbstractTransport
     protected const HOST = 'apirest.isendpro.com';
 
     public function __construct(
-        #[\SensitiveParameter] private string $keyid,
-        private ?string $from = null,
-        private bool $noStop = false,
-        private bool $sandbox = false,
+        #[\SensitiveParameter] private readonly string $keyid,
+        private readonly ?string $from = null,
+        private readonly bool $noStop = false,
+        private readonly bool $sandbox = false,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

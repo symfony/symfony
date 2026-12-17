@@ -38,7 +38,7 @@ use Symfony\Component\Messenger\Stamp\DeduplicateStamp;
  */
 final class ReleaseDeduplicationLockOnFailureListener implements EventSubscriberInterface
 {
-    public function __construct(private LockFactory $lockFactory)
+    public function __construct(private readonly LockFactory $lockFactory)
     {
     }
 

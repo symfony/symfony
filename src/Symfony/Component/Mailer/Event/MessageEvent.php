@@ -33,7 +33,7 @@ final class MessageEvent extends Event
         private RawMessage $message,
         private Envelope $envelope,
         private string $transport,
-        private bool $queued = false,
+        private readonly bool $queued = false,
     ) {
     }
 

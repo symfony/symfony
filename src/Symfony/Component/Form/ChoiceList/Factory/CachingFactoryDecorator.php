@@ -59,7 +59,7 @@ class CachingFactoryDecorator implements ChoiceListFactoryInterface, ResetInterf
     }
 
     public function __construct(
-        private ChoiceListFactoryInterface $decoratedFactory,
+        private readonly ChoiceListFactoryInterface $decoratedFactory,
     ) {
         $this->views = new \WeakMap();
     }

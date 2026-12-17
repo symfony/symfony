@@ -21,15 +21,15 @@ final class PseudoLocalizationTranslator implements TranslatorInterface, Transla
 {
     private const EXPANSION_CHARACTER = '~';
 
-    private bool $accents;
+    private readonly bool $accents;
     private float $expansionFactor;
-    private bool $brackets;
+    private readonly bool $brackets;
     private bool $parseHTML;
 
     /**
      * @var string[]
      */
-    private array $localizableHTMLAttributes;
+    private readonly array $localizableHTMLAttributes;
 
     /**
      * Available options:

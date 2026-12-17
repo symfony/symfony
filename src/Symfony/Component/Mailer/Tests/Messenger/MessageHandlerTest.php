@@ -29,7 +29,7 @@ class MessageHandlerTest extends TestCase
     {
         $exception = new RateLimitExceededException(new RateLimit(0, new \DateTimeImmutable('+30 seconds'), false, 2));
         $transport = new class($exception) implements TransportInterface {
-            public function __construct(private RateLimitExceededException $exception)
+            public function __construct(private readonly RateLimitExceededException $exception)
             {
             }
 

@@ -20,7 +20,7 @@ use Symfony\Component\Serializer\SerializerInterface;
  */
 final class JsonBodyConfigurator implements RequestConfiguratorInterface
 {
-    private PayloadSerializerInterface $payloadSerializer;
+    private readonly PayloadSerializerInterface $payloadSerializer;
 
     public function __construct(
         SerializerInterface|PayloadSerializerInterface $payloadSerializer,

@@ -24,7 +24,7 @@ class TokenStream
 
     public function __construct(
         private array $tokens,
-        private string $expression = '',
+        private readonly string $expression = '',
     ) {
         $this->current = $tokens[0];
     }

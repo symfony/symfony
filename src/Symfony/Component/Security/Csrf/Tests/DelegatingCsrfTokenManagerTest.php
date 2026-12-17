@@ -63,7 +63,7 @@ class DelegatingCsrfTokenManagerTest extends TestCase
     private function createLocator(array $managers): ContainerInterface
     {
         return new class($managers) implements ContainerInterface {
-            public function __construct(private array $managers)
+            public function __construct(private readonly array $managers)
             {
             }
 

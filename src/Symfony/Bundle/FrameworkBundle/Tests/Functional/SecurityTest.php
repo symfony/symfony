@@ -121,7 +121,7 @@ class SecurityTestUserWithUnserializableField implements UserInterface
 {
     public \SplFileInfo $file;
 
-    public function __construct(private string $username, private array $roles = [])
+    public function __construct(private readonly string $username, private readonly array $roles = [])
     {
         $this->file = new \SplFileInfo(__FILE__);
     }

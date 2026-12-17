@@ -17,9 +17,9 @@ use Symfony\Component\Mailer\Event\MessageEvents;
 final class EmailCount extends Constraint
 {
     public function __construct(
-        private int $expectedValue,
+        private readonly int $expectedValue,
         private ?string $transport = null,
-        private bool $queued = false,
+        private readonly bool $queued = false,
     ) {
     }
 

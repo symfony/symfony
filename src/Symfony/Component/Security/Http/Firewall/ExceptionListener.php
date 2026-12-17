@@ -52,16 +52,16 @@ class ExceptionListener
     use TargetPathTrait;
 
     public function __construct(
-        private TokenStorageInterface $tokenStorage,
-        private AuthenticationTrustResolverInterface $authenticationTrustResolver,
-        private HttpUtils $httpUtils,
-        private string $firewallName,
-        private ?AuthenticationEntryPointInterface $authenticationEntryPoint = null,
-        private ?string $errorPage = null,
-        private ?AccessDeniedHandlerInterface $accessDeniedHandler = null,
+        private readonly TokenStorageInterface $tokenStorage,
+        private readonly AuthenticationTrustResolverInterface $authenticationTrustResolver,
+        private readonly HttpUtils $httpUtils,
+        private readonly string $firewallName,
+        private readonly ?AuthenticationEntryPointInterface $authenticationEntryPoint = null,
+        private readonly ?string $errorPage = null,
+        private readonly ?AccessDeniedHandlerInterface $accessDeniedHandler = null,
         private ?LoggerInterface $logger = null,
-        private bool $stateless = false,
-        private ?ReAuthenticationEntryPointInterface $reAuthenticationEntryPoint = null,
+        private readonly bool $stateless = false,
+        private readonly ?ReAuthenticationEntryPointInterface $reAuthenticationEntryPoint = null,
     ) {
     }
 

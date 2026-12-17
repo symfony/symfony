@@ -34,7 +34,7 @@ class EmailValidator extends ConstraintValidator
         Email::VALIDATION_MODE_HTML5_ALLOW_NO_TLD => self::PATTERN_HTML5_ALLOW_NO_TLD,
     ];
 
-    private string $defaultMode;
+    private readonly string $defaultMode;
 
     public function __construct(string $defaultMode = Email::VALIDATION_MODE_HTML5)
     {

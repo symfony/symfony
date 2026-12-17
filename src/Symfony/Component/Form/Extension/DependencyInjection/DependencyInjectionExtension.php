@@ -28,9 +28,9 @@ class DependencyInjectionExtension implements FormExtensionInterface
      * @param array<string, iterable<FormTypeExtensionInterface>> $typeExtensionServices
      */
     public function __construct(
-        private ContainerInterface $typeContainer,
-        private array $typeExtensionServices,
-        private iterable $guesserServices,
+        private readonly ContainerInterface $typeContainer,
+        private readonly array $typeExtensionServices,
+        private readonly iterable $guesserServices,
     ) {
     }
 

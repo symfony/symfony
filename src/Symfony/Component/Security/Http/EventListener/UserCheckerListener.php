@@ -37,9 +37,9 @@ class UserCheckerListener implements EventSubscriberInterface
      * @param bool                                $hashLdapPasswords Whether to also hash the password of LDAP logins, as needed when some users are not checked by the LDAP server
      */
     public function __construct(
-        private UserCheckerInterface $userChecker,
-        private ?PasswordHasherFactoryInterface $hasherFactory = null,
-        private bool $hashLdapPasswords = false,
+        private readonly UserCheckerInterface $userChecker,
+        private readonly ?PasswordHasherFactoryInterface $hasherFactory = null,
+        private readonly bool $hashLdapPasswords = false,
     ) {
     }
 

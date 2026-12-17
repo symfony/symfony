@@ -25,7 +25,7 @@ use Symfony\Component\Security\Core\Event\VoteEvent;
 class VoteListener implements EventSubscriberInterface
 {
     public function __construct(
-        private TraceableAccessDecisionManager $traceableAccessDecisionManager,
+        private readonly TraceableAccessDecisionManager $traceableAccessDecisionManager,
     ) {
     }
 

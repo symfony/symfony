@@ -184,7 +184,7 @@ class HtmlTranslatorTest extends TestCase
     {
         $translator = new class($this->createTranslator()) implements TranslatorInterface {
             public function __construct(
-                private TranslatorInterface $translator,
+                private readonly TranslatorInterface $translator,
             ) {
             }
 

@@ -25,7 +25,7 @@ use Symfony\Component\HttpClient\Recorder\RecorderMode;
  */
 final class RecorderSubscriber implements PreparationStartedSubscriber
 {
-    private RecorderMode $mode;
+    private readonly RecorderMode $mode;
     private ?string $currentTest = null;
 
     /**
@@ -33,7 +33,7 @@ final class RecorderSubscriber implements PreparationStartedSubscriber
      * @param string      $recorder  The value of the SYMFONY_HTTP_RECORDER env var
      */
     public function __construct(
-        private AttributeReader $reader,
+        private readonly AttributeReader $reader,
         private ?string $directory = null,
         string $recorder = '',
     ) {

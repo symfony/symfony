@@ -28,8 +28,8 @@ final class LogoutUrlExtension extends AbstractExtension
      * @param array<string, mixed> $csrfFieldAttr The HTML attributes of the hidden field that contains the CSRF token
      */
     public function __construct(
-        private LogoutUrlGenerator $generator,
-        private array $csrfFieldAttr = [],
+        private readonly LogoutUrlGenerator $generator,
+        private readonly array $csrfFieldAttr = [],
     ) {
     }
 

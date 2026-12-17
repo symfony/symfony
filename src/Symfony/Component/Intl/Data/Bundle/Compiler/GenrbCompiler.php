@@ -22,7 +22,7 @@ use Symfony\Component\Intl\Exception\RuntimeException;
  */
 class GenrbCompiler implements BundleCompilerInterface
 {
-    private string $genrb;
+    private readonly string $genrb;
 
     /**
      * Creates a new compiler based on the "genrb" executable.

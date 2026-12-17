@@ -42,7 +42,7 @@ final class Node implements NodeInterface
 
     public function __construct(
         private NodeInterface $parent,
-        private string $tagName,
+        private readonly string $tagName,
     ) {
     }
 

@@ -38,14 +38,14 @@ class XliffLintCommand extends Command
 {
     private string $format;
     private bool $displayCorrectFiles;
-    private ?\Closure $directoryIteratorProvider;
-    private ?\Closure $isReadableProvider;
+    private readonly ?\Closure $directoryIteratorProvider;
+    private readonly ?\Closure $isReadableProvider;
 
     public function __construct(
         ?string $name = null,
         ?callable $directoryIteratorProvider = null,
         ?callable $isReadableProvider = null,
-        private bool $requireStrictFileNames = true,
+        private readonly bool $requireStrictFileNames = true,
     ) {
         parent::__construct($name);
 

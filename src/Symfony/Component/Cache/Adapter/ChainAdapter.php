@@ -38,7 +38,7 @@ class ChainAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
     use ContractsTrait;
 
     private array $adapters = [];
-    private int $adapterCount;
+    private readonly int $adapterCount;
 
     private static \Closure $syncItem;
     private static \Closure $setExpiryMetadata;
@@ -49,7 +49,7 @@ class ChainAdapter implements AdapterInterface, CacheInterface, NamespacedPoolIn
      */
     public function __construct(
         array $adapters,
-        private int $defaultLifetime = 0,
+        private readonly int $defaultLifetime = 0,
     ) {
         if (!$adapters) {
             throw new InvalidArgumentException('At least one adapter must be specified.');

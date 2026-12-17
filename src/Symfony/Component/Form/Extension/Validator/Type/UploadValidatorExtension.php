@@ -24,8 +24,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 class UploadValidatorExtension extends AbstractTypeExtension
 {
     public function __construct(
-        private TranslatorInterface $translator,
-        private ?string $translationDomain = null,
+        private readonly TranslatorInterface $translator,
+        private readonly ?string $translationDomain = null,
     ) {
     }
 

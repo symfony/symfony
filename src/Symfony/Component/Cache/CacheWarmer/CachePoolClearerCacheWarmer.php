@@ -29,8 +29,8 @@ final class CachePoolClearerCacheWarmer implements CacheWarmerInterface
      * @param string[] $pools
      */
     public function __construct(
-        private Psr6CacheClearer $poolClearer,
-        private array $pools = [],
+        private readonly Psr6CacheClearer $poolClearer,
+        private readonly array $pools = [],
     ) {
     }
 

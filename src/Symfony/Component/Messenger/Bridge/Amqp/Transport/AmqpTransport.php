@@ -27,7 +27,7 @@ use Symfony\Component\Messenger\Transport\TransportInterface;
  */
 class AmqpTransport implements QueueReceiverInterface, TransportInterface, BatchSenderInterface, SetupableTransportInterface, CloseableTransportInterface, ConnectionKeepaliveReceiverInterface, MessageCountAwareInterface
 {
-    private SerializerInterface $serializer;
+    private readonly SerializerInterface $serializer;
     private AmqpReceiver $receiver;
     private AmqpSender $sender;
 

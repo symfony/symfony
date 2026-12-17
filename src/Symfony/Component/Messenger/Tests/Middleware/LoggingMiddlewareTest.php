@@ -84,7 +84,7 @@ class LoggingMiddlewareTest extends MiddlewareTestCase
     public static function provideDurationAndMemoryUsageByStack(): iterable
     {
         $nextMiddleware = static fn (ClockInterface $clock, int $durationInSeconds): MiddlewareInterface => new class($clock, $durationInSeconds) implements MiddlewareInterface {
-            public function __construct(private ClockInterface $clock, private int $durationInSeconds)
+            public function __construct(private ClockInterface $clock, private readonly int $durationInSeconds)
             {
             }
 
@@ -129,7 +129,7 @@ class LoggingMiddlewareTest extends MiddlewareTestCase
         $sender->expects($this->once())->method('send')->willReturnArgument(0);
 
         $sendersLocator = new class($sender) implements SendersLocatorInterface {
-            public function __construct(private SenderInterface $sender)
+            public function __construct(private readonly SenderInterface $sender)
             {
             }
 

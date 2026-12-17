@@ -26,9 +26,9 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
 class ErrorController
 {
     public function __construct(
-        private HttpKernelInterface $kernel,
+        private readonly HttpKernelInterface $kernel,
         private string|object|array|null $controller,
-        private ErrorRendererInterface $errorRenderer,
+        private readonly ErrorRendererInterface $errorRenderer,
     ) {
     }
 

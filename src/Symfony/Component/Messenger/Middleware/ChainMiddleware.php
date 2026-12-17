@@ -49,8 +49,8 @@ use Symfony\Component\Messenger\Transport\Sender\SendersLocatorInterface;
 final class ChainMiddleware implements MiddlewareInterface
 {
     public function __construct(
-        private MessageBusInterface $bus,
-        private SendersLocatorInterface $sendersLocator,
+        private readonly MessageBusInterface $bus,
+        private readonly SendersLocatorInterface $sendersLocator,
     ) {
     }
 

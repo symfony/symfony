@@ -20,7 +20,7 @@ namespace Symfony\Component\Yaml\Tag;
 final class TaggedValue
 {
     public function __construct(
-        private string $tag,
+        private readonly string $tag,
         private mixed $value,
     ) {
     }

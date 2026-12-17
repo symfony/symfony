@@ -72,7 +72,7 @@ class DoctrineOutboxIntegrationTest extends TestCase
         $this->target = new InMemoryTransport();
 
         $senders = new class(['orders' => new OutboxSender($this->target, $this->outbox, 'orders', 'outbox')]) implements ContainerInterface {
-            public function __construct(private array $senders)
+            public function __construct(private readonly array $senders)
             {
             }
 

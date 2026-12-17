@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 class TestStateController
 {
     public function __construct(
-        private TestStateService $service,
+        private readonly TestStateService $service,
     ) {
     }
 

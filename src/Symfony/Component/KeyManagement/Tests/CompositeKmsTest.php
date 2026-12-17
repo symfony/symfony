@@ -373,7 +373,7 @@ class CompositeKmsTest extends TestCase
         $member = new class(new InMemoryKms('member')) implements DataKeyGeneratorInterface, DecrypterInterface, EncrypterInterface {
             public ?\Closure $onDecrypt = null;
 
-            public function __construct(private InMemoryKms $inner)
+            public function __construct(private readonly InMemoryKms $inner)
             {
             }
 

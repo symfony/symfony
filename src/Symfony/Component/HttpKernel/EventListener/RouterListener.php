@@ -58,11 +58,11 @@ class RouterListener implements EventSubscriberInterface
      */
     public function __construct(
         private UrlMatcherInterface|RequestMatcherInterface $matcher,
-        private RequestStack $requestStack,
+        private readonly RequestStack $requestStack,
         ?RequestContext $context = null,
         private ?LoggerInterface $logger = null,
-        private ?string $projectDir = null,
-        private bool $debug = true,
+        private readonly ?string $projectDir = null,
+        private readonly bool $debug = true,
     ) {
         if (null === $context && !$matcher instanceof RequestContextAwareInterface) {
             throw new \InvalidArgumentException('You must either pass a RequestContext or the matcher must implement RequestContextAwareInterface.');

@@ -37,8 +37,8 @@ class FragmentListener implements EventSubscriberInterface
      * @param string $fragmentPath The path that triggers this listener
      */
     public function __construct(
-        private UriSigner $signer,
-        private string $fragmentPath = '/_fragment',
+        private readonly UriSigner $signer,
+        private readonly string $fragmentPath = '/_fragment',
     ) {
     }
 

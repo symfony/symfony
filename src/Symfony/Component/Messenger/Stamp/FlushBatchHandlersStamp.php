@@ -17,7 +17,7 @@ namespace Symfony\Component\Messenger\Stamp;
 final class FlushBatchHandlersStamp implements NonSendableStampInterface
 {
     public function __construct(
-        private bool $force,
+        private readonly bool $force,
     ) {
     }
 

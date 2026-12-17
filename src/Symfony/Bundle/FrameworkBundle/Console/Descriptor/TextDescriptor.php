@@ -54,7 +54,7 @@ class TextDescriptor extends Descriptor
     ];
 
     public function __construct(
-        private ?FileLinkFormatter $fileLinkFormatter = null,
+        private readonly ?FileLinkFormatter $fileLinkFormatter = null,
     ) {
     }
 

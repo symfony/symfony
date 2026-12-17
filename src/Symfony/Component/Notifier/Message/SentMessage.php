@@ -22,9 +22,9 @@ class SentMessage
      * @param array $info attaches any Transport-related information to the sent message
      */
     public function __construct(
-        private MessageInterface $original,
+        private readonly MessageInterface $original,
         private string $transport,
-        private array $info = [],
+        private readonly array $info = [],
     ) {
     }
 

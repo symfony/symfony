@@ -22,7 +22,7 @@ class TransportException extends RuntimeException implements TransportExceptionI
 
     public function __construct(
         string $message,
-        private ResponseInterface $response,
+        private readonly ResponseInterface $response,
         int $code = 0,
         ?\Throwable $previous = null,
     ) {

@@ -61,8 +61,8 @@ class SelectListWidget extends AbstractWidget implements FocusableInterface, Ver
      */
     public function __construct(
         private array $items,
-        private int $maxVisible = 5,
-        private bool $multiselect = false,
+        private readonly int $maxVisible = 5,
+        private readonly bool $multiselect = false,
         ?Keybindings $keybindings = null,
     ) {
         $this->resetFilteredItems();

@@ -24,7 +24,7 @@ class BufferedBundleReader implements BundleReaderInterface
     private RingBuffer $buffer;
 
     public function __construct(
-        private BundleReaderInterface $reader,
+        private readonly BundleReaderInterface $reader,
         int $bufferSize,
     ) {
         $this->buffer = new RingBuffer($bufferSize);

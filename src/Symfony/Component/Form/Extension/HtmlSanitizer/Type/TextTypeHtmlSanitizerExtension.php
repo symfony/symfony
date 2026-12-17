@@ -25,8 +25,8 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
 class TextTypeHtmlSanitizerExtension extends AbstractTypeExtension
 {
     public function __construct(
-        private ContainerInterface $sanitizers,
-        private string $defaultSanitizer = 'default',
+        private readonly ContainerInterface $sanitizers,
+        private readonly string $defaultSanitizer = 'default',
     ) {
     }
 

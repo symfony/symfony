@@ -196,7 +196,7 @@ class TraceableFirewallListenerTest extends TestCase
         $listener = new class($supports) extends AbstractListener {
             public int $calls = 0;
 
-            public function __construct(private ?bool $supports)
+            public function __construct(private readonly ?bool $supports)
             {
             }
 

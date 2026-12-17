@@ -51,7 +51,7 @@ class AsyncDecoratorTraitTest extends NativeHttpClientTest
 
             public function __construct(
                 HttpClientInterface $client,
-                private ?\Closure $chunkFilter = null,
+                private readonly ?\Closure $chunkFilter = null,
             ) {
                 $this->client = $client;
             }

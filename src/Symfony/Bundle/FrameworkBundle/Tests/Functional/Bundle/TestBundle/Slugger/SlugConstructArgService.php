@@ -15,7 +15,7 @@ use Symfony\Component\String\Slugger\SluggerInterface;
 
 class SlugConstructArgService
 {
-    private SluggerInterface $slugger;
+    private readonly SluggerInterface $slugger;
 
     public function __construct(SluggerInterface $slugger)
     {

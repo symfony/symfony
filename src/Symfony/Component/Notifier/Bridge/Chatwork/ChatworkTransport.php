@@ -29,8 +29,8 @@ class ChatworkTransport extends AbstractTransport
     protected const HOST = 'api.chatwork.com';
 
     public function __construct(
-        #[\SensitiveParameter] private string $apiToken,
-        private string $roomId,
+        #[\SensitiveParameter] private readonly string $apiToken,
+        private readonly string $roomId,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

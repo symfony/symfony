@@ -22,7 +22,7 @@ class ControllerArgumentsMetadata extends ControllerMetadata
 {
     public function __construct(
         ControllerEvent $controllerEvent,
-        private ControllerArgumentsEvent $controllerArgumentsEvent,
+        private readonly ControllerArgumentsEvent $controllerArgumentsEvent,
     ) {
         parent::__construct($controllerEvent);
     }

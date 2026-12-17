@@ -22,7 +22,7 @@ use Symfony\Component\Form\Extension\PasswordHasher\EventListener\PasswordHasher
 class PasswordHasherExtension extends AbstractExtension
 {
     public function __construct(
-        private PasswordHasherListener $passwordHasherListener,
+        private readonly PasswordHasherListener $passwordHasherListener,
     ) {
     }
 

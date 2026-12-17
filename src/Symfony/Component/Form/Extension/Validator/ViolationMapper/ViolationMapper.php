@@ -35,8 +35,8 @@ class ViolationMapper implements ViolationMapperInterface
     private array $children = [];
 
     public function __construct(
-        private ?FormRendererInterface $formRenderer = null,
-        private ?TranslatorInterface $translator = null,
+        private readonly ?FormRendererInterface $formRenderer = null,
+        private readonly ?TranslatorInterface $translator = null,
     ) {
     }
 

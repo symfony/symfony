@@ -29,7 +29,7 @@ use Symfony\Contracts\Translation\TranslatableInterface;
 
 class FormType extends BaseType
 {
-    private DataMapper $dataMapper;
+    private readonly DataMapper $dataMapper;
 
     public function __construct(?PropertyAccessorInterface $propertyAccessor = null)
     {

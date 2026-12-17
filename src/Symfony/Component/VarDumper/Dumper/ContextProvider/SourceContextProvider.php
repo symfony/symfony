@@ -26,10 +26,10 @@ use Twig\Template;
 final class SourceContextProvider implements ContextProviderInterface
 {
     public function __construct(
-        private ?string $charset = null,
-        private ?string $projectDir = null,
-        private ?FileLinkFormatter $fileLinkFormatter = null,
-        private int $limit = 9,
+        private readonly ?string $charset = null,
+        private readonly ?string $projectDir = null,
+        private readonly ?FileLinkFormatter $fileLinkFormatter = null,
+        private readonly int $limit = 9,
     ) {
     }
 

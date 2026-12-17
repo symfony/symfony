@@ -38,9 +38,9 @@ final class ExpressionCollector
      * @param array<string, array<string, array{list<string>|null, list<string>}>>              $expressions More expressions, mapped to the variables they can read and to where they are listed, indexed by the id of the expression language that evaluates them
      */
     public function __construct(
-        private array $controllers,
+        private readonly array $controllers,
         private array $attributes = [],
-        private array $expressions = [],
+        private readonly array $expressions = [],
     ) {
     }
 

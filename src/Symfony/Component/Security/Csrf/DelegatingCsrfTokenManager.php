@@ -27,8 +27,8 @@ final class DelegatingCsrfTokenManager implements CsrfTokenManagerInterface
      * @param ContainerInterface $csrfTokenManagers Locator of CsrfTokenManagerInterface instances, keyed by token id
      */
     public function __construct(
-        private CsrfTokenManagerInterface $fallbackCsrfTokenManager,
-        private ContainerInterface $csrfTokenManagers,
+        private readonly CsrfTokenManagerInterface $fallbackCsrfTokenManager,
+        private readonly ContainerInterface $csrfTokenManagers,
     ) {
     }
 

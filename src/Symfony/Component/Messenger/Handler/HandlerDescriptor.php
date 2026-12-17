@@ -21,7 +21,7 @@ use Symfony\Component\Messenger\Stamp\StampInterface;
  */
 final class HandlerDescriptor
 {
-    private \Closure $handler;
+    private readonly \Closure $handler;
     private string $name;
     private ?BatchHandlerInterface $batchHandler = null;
 

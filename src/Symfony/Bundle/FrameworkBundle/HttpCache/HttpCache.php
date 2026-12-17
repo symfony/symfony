@@ -38,7 +38,7 @@ class HttpCache extends BaseHttpCache
     public function __construct(
         protected KernelInterface $kernel,
         string|StoreInterface|null $cache = null,
-        private ?SurrogateInterface $surrogate = null,
+        private readonly ?SurrogateInterface $surrogate = null,
         ?array $options = null,
     ) {
         $this->options = $options ?? [];

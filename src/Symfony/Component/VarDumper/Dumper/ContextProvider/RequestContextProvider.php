@@ -22,10 +22,10 @@ use Symfony\Component\VarDumper\Cloner\VarCloner;
  */
 final class RequestContextProvider implements ContextProviderInterface
 {
-    private VarCloner $cloner;
+    private readonly VarCloner $cloner;
 
     public function __construct(
-        private RequestStack $requestStack,
+        private readonly RequestStack $requestStack,
     ) {
         $this->cloner = new VarCloner();
         $this->cloner->setMaxItems(0);

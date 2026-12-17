@@ -31,14 +31,14 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  */
 class EmailChannel implements ChannelInterface
 {
-    private string|Address|null $from;
+    private readonly string|Address|null $from;
 
     public function __construct(
         private ?TransportInterface $transport = null,
-        private ?MessageBusInterface $bus = null,
+        private readonly ?MessageBusInterface $bus = null,
         ?string $from = null,
-        private ?Envelope $envelope = null,
-        private ?EventDispatcherInterface $dispatcher = null,
+        private readonly ?Envelope $envelope = null,
+        private readonly ?EventDispatcherInterface $dispatcher = null,
     ) {
         if (null === $transport && null === $bus) {
             throw new LogicException(\sprintf('"%s" needs a Transport or a Bus but both cannot be "null".', static::class));

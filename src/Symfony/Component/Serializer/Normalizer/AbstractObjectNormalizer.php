@@ -159,7 +159,7 @@ abstract class AbstractObjectNormalizer extends AbstractNormalizer
     public function __construct(
         ?ClassMetadataFactoryInterface $classMetadataFactory = null,
         ?NameConverterInterface $nameConverter = null,
-        private ?PropertyTypeExtractorInterface $propertyTypeExtractor = null,
+        private readonly ?PropertyTypeExtractorInterface $propertyTypeExtractor = null,
         ?ClassDiscriminatorResolverInterface $classDiscriminatorResolver = null,
         ?callable $objectClassResolver = null,
         array $defaultContext = [],

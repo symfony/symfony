@@ -53,8 +53,8 @@ final class TelegramTransport extends AbstractTransport
     private const SPOILER_MEDIA_TYPES = ['photo', 'video', 'animation'];
 
     public function __construct(
-        #[\SensitiveParameter] private string $token,
-        private ?string $chatChannel = null,
+        #[\SensitiveParameter] private readonly string $token,
+        private readonly ?string $chatChannel = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
         bool $disableHttps = false,

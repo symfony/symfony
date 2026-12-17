@@ -24,7 +24,7 @@ class NotificationLoggerListener implements EventSubscriberInterface, ResetInter
     private NotificationEvents $events;
 
     public function __construct(
-        private ?\Closure $disabled = null,
+        private readonly ?\Closure $disabled = null,
     ) {
         $this->events = new NotificationEvents();
     }

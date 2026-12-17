@@ -23,7 +23,7 @@ class Compiler implements ResetInterface
     private string $source = '';
 
     public function __construct(
-        private array $functions,
+        private readonly array $functions,
     ) {
     }
 

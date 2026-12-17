@@ -227,8 +227,8 @@ class TimezoneType extends AbstractType
             private ?array $aliases = null;
 
             public function __construct(
-                private ChoiceLoaderInterface $loader,
-                private \Closure $identifiers,
+                private readonly ChoiceLoaderInterface $loader,
+                private readonly \Closure $identifiers,
             ) {
             }
 

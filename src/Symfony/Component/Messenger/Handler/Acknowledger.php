@@ -31,10 +31,10 @@ class Acknowledger
      * @param \Closure():bool|null                       $deferFlush Asks to flush the batch handler in a dispatch of its own, and returns false when it should flush the batch now
      */
     public function __construct(
-        private string $handlerClass,
+        private readonly string $handlerClass,
         ?\Closure $ack = null,
         ?ClockInterface $clock = null,
-        private ?\Closure $deferFlush = null,
+        private readonly ?\Closure $deferFlush = null,
     ) {
         $this->clock = $clock ?? Clock::get();
         $this->ack = $ack ?? static function () {};

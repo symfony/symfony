@@ -21,7 +21,7 @@ use Symfony\Component\Cache\Exception\InvalidArgumentException;
  */
 class SodiumMarshaller implements MarshallerInterface
 {
-    private MarshallerInterface $marshaller;
+    private readonly MarshallerInterface $marshaller;
 
     /**
      * @param string[] $decryptionKeys The key at index "0" is required and is used to decrypt and encrypt values;
@@ -29,7 +29,7 @@ class SodiumMarshaller implements MarshallerInterface
      *                                 each key must be generated using sodium_crypto_box_keypair()
      */
     public function __construct(
-        private array $decryptionKeys,
+        private readonly array $decryptionKeys,
         ?MarshallerInterface $marshaller = null,
     ) {
         if (!self::isSupported()) {

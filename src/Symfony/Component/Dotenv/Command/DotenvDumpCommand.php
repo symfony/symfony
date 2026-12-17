@@ -36,8 +36,8 @@ use Symfony\Component\Dotenv\Dotenv;
 final class DotenvDumpCommand extends Command
 {
     public function __construct(
-        private string $projectDir,
-        private ?string $defaultEnv = null,
+        private readonly string $projectDir,
+        private readonly ?string $defaultEnv = null,
     ) {
         parent::__construct();
     }

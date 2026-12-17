@@ -56,7 +56,7 @@ class StreamedJsonResponse extends StreamedResponse
         private readonly iterable $data,
         int $status = 200,
         array $headers = [],
-        private int $encodingOptions = JsonResponse::DEFAULT_ENCODING_OPTIONS,
+        private readonly int $encodingOptions = JsonResponse::DEFAULT_ENCODING_OPTIONS,
     ) {
         parent::__construct($this->stream(...), $status, $headers);
 

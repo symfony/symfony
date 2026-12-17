@@ -29,8 +29,8 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 class InlineFragmentRenderer extends RoutableFragmentRenderer
 {
     public function __construct(
-        private HttpKernelInterface $kernel,
-        private ?EventDispatcherInterface $dispatcher = null,
+        private readonly HttpKernelInterface $kernel,
+        private readonly ?EventDispatcherInterface $dispatcher = null,
         private ?LoggerInterface $logger = null,
     ) {
     }

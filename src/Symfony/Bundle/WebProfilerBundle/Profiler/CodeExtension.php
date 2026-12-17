@@ -25,12 +25,12 @@ use Twig\TwigFilter;
  */
 final class CodeExtension extends AbstractExtension
 {
-    private string|FileLinkFormatter|array|false $fileLinkFormat;
+    private readonly string|FileLinkFormatter|array|false $fileLinkFormat;
 
     public function __construct(
         string|FileLinkFormatter $fileLinkFormat,
         private string $projectDir,
-        private string $charset,
+        private readonly string $charset,
     ) {
         $this->fileLinkFormat = $fileLinkFormat ?: \ini_get('xdebug.file_link_format') ?: get_cfg_var('xdebug.file_link_format');
         $this->projectDir = str_replace('\\', '/', $projectDir).'/';

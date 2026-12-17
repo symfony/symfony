@@ -42,10 +42,10 @@ final class FailedMessageRepository
         /**
          * @var ServiceProviderInterface<ReceiverInterface>
          */
-        private ServiceProviderInterface $failureTransports,
-        private ?string $globalFailureTransportName = null,
-        private ?PhpSerializer $phpSerializer = null,
-        private ?MessageBusInterface $messageBus = null,
+        private readonly ServiceProviderInterface $failureTransports,
+        private readonly ?string $globalFailureTransportName = null,
+        private readonly ?PhpSerializer $phpSerializer = null,
+        private readonly ?MessageBusInterface $messageBus = null,
     ) {
     }
 

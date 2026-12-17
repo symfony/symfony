@@ -27,8 +27,8 @@ final class MessageSentToTransportsEvent
      * @param array<string, SenderInterface> $senders
      */
     public function __construct(
-        private Envelope $envelope,
-        private array $senders,
+        private readonly Envelope $envelope,
+        private readonly array $senders,
     ) {
     }
 

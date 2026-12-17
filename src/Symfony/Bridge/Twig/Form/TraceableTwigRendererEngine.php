@@ -31,8 +31,8 @@ final class TraceableTwigRendererEngine implements FormRendererEngineInterface, 
     private array $stack = [];
 
     public function __construct(
-        private FormRendererEngineInterface $engine,
-        private FormDataCollectorInterface $dataCollector,
+        private readonly FormRendererEngineInterface $engine,
+        private readonly FormDataCollectorInterface $dataCollector,
     ) {
     }
 

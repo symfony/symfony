@@ -24,8 +24,8 @@ class ImportMapVersionChecker
     private readonly HttpClientInterface $httpClient;
 
     public function __construct(
-        private ImportMapConfigReader $importMapConfigReader,
-        private RemotePackageDownloader $packageDownloader,
+        private readonly ImportMapConfigReader $importMapConfigReader,
+        private readonly RemotePackageDownloader $packageDownloader,
         ?HttpClientInterface $httpClient = null,
     ) {
         $this->httpClient = new BatchHttpClient($httpClient ?? HttpClient::create());

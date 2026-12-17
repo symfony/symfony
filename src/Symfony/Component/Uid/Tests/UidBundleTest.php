@@ -121,7 +121,7 @@ class TestUidKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir, private array $config, private ?string $secret)
+    public function __construct(string $env, bool $debug, private readonly string $dir, private array $config, private readonly ?string $secret)
     {
         parent::__construct($env, $debug);
     }

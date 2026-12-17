@@ -23,7 +23,7 @@ final class CombinedOutput implements OutputInterface
      * @param OutputInterface[] $outputs
      */
     public function __construct(
-        private array $outputs,
+        private readonly array $outputs,
     ) {
         if (!$outputs) {
             throw new LogicException('Expected at least one output.');

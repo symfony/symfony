@@ -38,9 +38,9 @@ final class CheckRefreshedUserEvent extends Event
     private ?AuthenticationException $exception = null;
 
     public function __construct(
-        private TokenInterface $token,
-        private UserInterface $originalUser,
-        private UserInterface $refreshedUser,
+        private readonly TokenInterface $token,
+        private readonly UserInterface $originalUser,
+        private readonly UserInterface $refreshedUser,
         private bool $userChanged = false,
     ) {
     }

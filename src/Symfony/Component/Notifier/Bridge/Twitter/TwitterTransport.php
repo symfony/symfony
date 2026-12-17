@@ -37,10 +37,10 @@ final class TwitterTransport extends AbstractTransport
     private static string $nonce;
 
     public function __construct(
-        #[\SensitiveParameter] private string $apiKey,
-        #[\SensitiveParameter] private string $apiSecret,
-        #[\SensitiveParameter] private string $accessToken,
-        #[\SensitiveParameter] private string $accessSecret,
+        #[\SensitiveParameter] private readonly string $apiKey,
+        #[\SensitiveParameter] private readonly string $apiSecret,
+        #[\SensitiveParameter] private readonly string $accessToken,
+        #[\SensitiveParameter] private readonly string $accessSecret,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

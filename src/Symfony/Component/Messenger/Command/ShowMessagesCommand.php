@@ -39,9 +39,9 @@ use Symfony\Component\Messenger\Transport\Serialization\PhpSerializer;
 class ShowMessagesCommand extends Command
 {
     public function __construct(
-        private ContainerInterface $receiverLocator,
-        private array $receiverNames = [],
-        private ?PhpSerializer $phpSerializer = null,
+        private readonly ContainerInterface $receiverLocator,
+        private readonly array $receiverNames = [],
+        private readonly ?PhpSerializer $phpSerializer = null,
     ) {
         parent::__construct();
     }

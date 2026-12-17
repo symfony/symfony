@@ -34,11 +34,11 @@ class RouterController
      * @param ExpressionFunctionProviderInterface[] $expressionLanguageProviders
      */
     public function __construct(
-        private ?Profiler $profiler,
-        private Environment $twig,
+        private readonly ?Profiler $profiler,
+        private readonly Environment $twig,
         private ?UrlMatcherInterface $matcher = null,
         private ?RouteCollection $routes = null,
-        private iterable $expressionLanguageProviders = [],
+        private readonly iterable $expressionLanguageProviders = [],
     ) {
         if ($this->matcher instanceof RouterInterface) {
             $this->routes ??= $this->matcher->getRouteCollection();

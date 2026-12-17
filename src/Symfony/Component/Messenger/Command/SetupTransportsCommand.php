@@ -32,9 +32,9 @@ class SetupTransportsCommand extends Command
      * @param ContainerInterface|null $inboxLocator The inboxes, by name of the transport they record the messages of
      */
     public function __construct(
-        private ContainerInterface $transportLocator,
-        private array $transportNames = [],
-        private ?ContainerInterface $inboxLocator = null,
+        private readonly ContainerInterface $transportLocator,
+        private readonly array $transportNames = [],
+        private readonly ?ContainerInterface $inboxLocator = null,
     ) {
         parent::__construct();
     }

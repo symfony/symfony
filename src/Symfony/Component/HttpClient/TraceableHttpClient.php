@@ -29,8 +29,8 @@ final class TraceableHttpClient implements HttpClientInterface, ShutdownInterfac
 
     public function __construct(
         private HttpClientInterface $client,
-        private ?Stopwatch $stopwatch = null,
-        private ?\Closure $disabled = null,
+        private readonly ?Stopwatch $stopwatch = null,
+        private readonly ?\Closure $disabled = null,
     ) {
         $this->tracedRequests = new \ArrayObject();
     }

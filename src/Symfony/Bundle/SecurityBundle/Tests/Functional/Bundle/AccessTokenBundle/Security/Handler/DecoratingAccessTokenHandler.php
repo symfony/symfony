@@ -18,7 +18,7 @@ use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 final class DecoratingAccessTokenHandler implements AccessTokenHandlerInterface
 {
     public function __construct(
-        private AccessTokenHandlerInterface $inner,
+        private readonly AccessTokenHandlerInterface $inner,
     ) {
     }
 

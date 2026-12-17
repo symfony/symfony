@@ -25,8 +25,8 @@ class SplFileInfo extends \SplFileInfo
      */
     public function __construct(
         string $file,
-        private string $relativePath,
-        private string $relativePathname,
+        private readonly string $relativePath,
+        private readonly string $relativePathname,
     ) {
         parent::__construct($file);
     }

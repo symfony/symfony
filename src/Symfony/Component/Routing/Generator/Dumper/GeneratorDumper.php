@@ -21,7 +21,7 @@ use Symfony\Component\Routing\RouteCollection;
 abstract class GeneratorDumper implements GeneratorDumperInterface
 {
     public function __construct(
-        private RouteCollection $routes,
+        private readonly RouteCollection $routes,
     ) {
     }
 

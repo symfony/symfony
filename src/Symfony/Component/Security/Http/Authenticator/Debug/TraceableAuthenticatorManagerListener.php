@@ -26,7 +26,7 @@ final class TraceableAuthenticatorManagerListener extends AbstractListener imple
 {
     private array $authenticators = [];
 
-    public function __construct(private AuthenticatorManagerListener $authenticationManagerListener)
+    public function __construct(private readonly AuthenticatorManagerListener $authenticationManagerListener)
     {
     }
 

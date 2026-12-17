@@ -22,8 +22,8 @@ use Twig\TwigFilter;
 final class HtmlSanitizerExtension extends AbstractExtension
 {
     public function __construct(
-        private ContainerInterface $sanitizers,
-        private string $defaultSanitizer = 'default',
+        private readonly ContainerInterface $sanitizers,
+        private readonly string $defaultSanitizer = 'default',
     ) {
     }
 

@@ -20,7 +20,7 @@ class MockAbstractRequestRateLimiter extends AbstractRequestRateLimiter
     /**
      * @var LimiterInterface[]
      */
-    private array $limiters;
+    private readonly array $limiters;
 
     public function __construct(array $limiters)
     {

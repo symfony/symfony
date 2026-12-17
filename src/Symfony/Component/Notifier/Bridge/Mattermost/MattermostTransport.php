@@ -27,9 +27,9 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 final class MattermostTransport extends AbstractTransport
 {
     public function __construct(
-        #[\SensitiveParameter] private string $token,
-        private string $channel,
-        private ?string $path = null,
+        #[\SensitiveParameter] private readonly string $token,
+        private readonly string $channel,
+        private readonly ?string $path = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

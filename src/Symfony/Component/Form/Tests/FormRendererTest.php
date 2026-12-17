@@ -266,7 +266,7 @@ class FormRendererTest extends TestCase
     private function renderWidgets(array $blocks, array ...$blockPrefixes): array
     {
         $engine = new class($blocks) extends AbstractRendererEngine {
-            public function __construct(private array $blocks)
+            public function __construct(private readonly array $blocks)
             {
                 parent::__construct();
             }

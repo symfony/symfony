@@ -36,8 +36,8 @@ final class TeeTerminal implements TerminalInterface
      * @param TerminalInterface $secondary Additional terminal that receives writes
      */
     public function __construct(
-        private TerminalInterface $primary,
-        private TerminalInterface $secondary,
+        private readonly TerminalInterface $primary,
+        private readonly TerminalInterface $secondary,
     ) {
     }
 

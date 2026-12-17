@@ -25,7 +25,7 @@ class FlashBag implements FlashBagInterface
      * @param string $storageKey The key used to store flashes in the session
      */
     public function __construct(
-        private string $storageKey = '_symfony_flashes',
+        private readonly string $storageKey = '_symfony_flashes',
     ) {
     }
 

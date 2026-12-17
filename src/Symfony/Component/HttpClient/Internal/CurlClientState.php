@@ -46,8 +46,8 @@ final class CurlClientState extends ClientState
     public static array $curlVersion;
 
     public function __construct(
-        private int $maxHostConnections,
-        private int $maxPendingPushes,
+        private readonly int $maxHostConnections,
+        private readonly int $maxPendingPushes,
     ) {
         self::$curlVersion ??= curl_version();
         $this->dnsCache = new DnsCache();

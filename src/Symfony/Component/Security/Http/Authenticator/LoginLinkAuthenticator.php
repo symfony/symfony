@@ -35,10 +35,10 @@ final class LoginLinkAuthenticator extends AbstractAuthenticator implements Inte
     private array $options;
 
     public function __construct(
-        private LoginLinkHandlerInterface $loginLinkHandler,
-        private HttpUtils $httpUtils,
-        private AuthenticationSuccessHandlerInterface $successHandler,
-        private AuthenticationFailureHandlerInterface $failureHandler,
+        private readonly LoginLinkHandlerInterface $loginLinkHandler,
+        private readonly HttpUtils $httpUtils,
+        private readonly AuthenticationSuccessHandlerInterface $successHandler,
+        private readonly AuthenticationFailureHandlerInterface $failureHandler,
         array $options,
     ) {
         $this->options = $options + ['check_post_only' => false];

@@ -27,7 +27,7 @@ abstract class AbstractPipes implements PipesInterface
     private $input;
     private bool $blocked = true;
     private ?string $lastError = null;
-    private bool $hasInput;
+    private readonly bool $hasInput;
 
     /**
      * @param resource|string|\Iterator|null $input

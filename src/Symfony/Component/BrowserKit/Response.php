@@ -30,7 +30,7 @@ final class Response
      */
     public function __construct(
         private string $content = '',
-        private int $status = 200,
+        private readonly int $status = 200,
         private array $headers = [],
     ) {
     }

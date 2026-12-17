@@ -30,7 +30,7 @@ class CommandTester
 {
     use TesterTrait;
 
-    private Command $command;
+    private readonly Command $command;
     private OutputFormatterInterface $outputFormatter;
 
     /**

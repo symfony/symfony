@@ -28,7 +28,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 class BoundsType extends AbstractType
 {
     public function __construct(
-        private ?TranslatorInterface $translator = null,
+        private readonly ?TranslatorInterface $translator = null,
     ) {
     }
 

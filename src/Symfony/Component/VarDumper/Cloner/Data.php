@@ -19,7 +19,7 @@ use Symfony\Component\VarDumper\Dumper\ContextProvider\SourceContextProvider;
  */
 class Data implements \ArrayAccess, \Countable, \IteratorAggregate, \Stringable
 {
-    private array $data;
+    private readonly array $data;
     private int $position = 0;
     private int|string $key = 0;
     private int $maxDepth = 20;

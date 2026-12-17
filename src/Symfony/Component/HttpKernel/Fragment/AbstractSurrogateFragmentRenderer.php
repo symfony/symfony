@@ -31,9 +31,9 @@ abstract class AbstractSurrogateFragmentRenderer extends RoutableFragmentRendere
      * @param FragmentRendererInterface $inlineStrategy The inline strategy to use when the surrogate is not supported
      */
     public function __construct(
-        private ?SurrogateInterface $surrogate,
-        private FragmentRendererInterface $inlineStrategy,
-        private ?UriSigner $signer = null,
+        private readonly ?SurrogateInterface $surrogate,
+        private readonly FragmentRendererInterface $inlineStrategy,
+        private readonly ?UriSigner $signer = null,
     ) {
     }
 

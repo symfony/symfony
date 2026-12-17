@@ -90,8 +90,8 @@ namespace MongoDB\BSON {
             public const TYPE_GENERIC = 0;
 
             public function __construct(
-                private string $data = '',
-                private int $type = self::TYPE_GENERIC,
+                private readonly string $data = '',
+                private readonly int $type = self::TYPE_GENERIC,
             ) {
             }
 
@@ -132,8 +132,8 @@ namespace MongoDB\BSON {
         class Regex
         {
             public function __construct(
-                private string $pattern,
-                private string $flags = '',
+                private readonly string $pattern,
+                private readonly string $flags = '',
             ) {
             }
 

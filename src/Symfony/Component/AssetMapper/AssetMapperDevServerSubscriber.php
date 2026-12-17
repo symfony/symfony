@@ -105,7 +105,7 @@ final class AssetMapperDevServerSubscriber implements EventSubscriberInterface
     /**
      * @var array<string, string>
      */
-    private array $extensionsMap;
+    private readonly array $extensionsMap;
 
     /**
      * @param array<string, string> $extensionsMap

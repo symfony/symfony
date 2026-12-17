@@ -25,7 +25,7 @@ class StopWorkerOnFailureLimitListener implements EventSubscriberInterface
     private int $failedMessages = 0;
 
     public function __construct(
-        private int $maximumNumberOfFailures,
+        private readonly int $maximumNumberOfFailures,
         private ?LoggerInterface $logger = null,
     ) {
         if ($maximumNumberOfFailures <= 0) {

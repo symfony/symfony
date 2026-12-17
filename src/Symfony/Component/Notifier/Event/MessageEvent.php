@@ -21,7 +21,7 @@ final class MessageEvent extends Event
 {
     public function __construct(
         private MessageInterface $message,
-        private bool $queued = false,
+        private readonly bool $queued = false,
     ) {
     }
 

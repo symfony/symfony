@@ -21,9 +21,9 @@ use Symfony\Component\Messenger\Worker;
 final class WorkerStartedEvent
 {
     public function __construct(
-        private Worker $worker,
-        private ?float $deadline = null,
-        private int $idleTimeout = 1000000,
+        private readonly Worker $worker,
+        private readonly ?float $deadline = null,
+        private readonly int $idleTimeout = 1000000,
     ) {
     }
 

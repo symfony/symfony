@@ -18,7 +18,7 @@ class UnexpectedValueException extends UnexpectedTypeException
 {
     public function __construct(
         mixed $value,
-        private string $expectedType,
+        private readonly string $expectedType,
     ) {
         parent::__construct($value, $expectedType);
     }

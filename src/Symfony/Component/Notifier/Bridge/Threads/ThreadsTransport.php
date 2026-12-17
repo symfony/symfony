@@ -43,9 +43,9 @@ final class ThreadsTransport extends AbstractTransport
     public const POLL_DELAY_SECONDS = 2;
 
     public function __construct(
-        #[\SensitiveParameter] private string $accessToken,
-        private string $userId,
-        private string $apiVersion,
+        #[\SensitiveParameter] private readonly string $accessToken,
+        private readonly string $userId,
+        private readonly string $apiVersion,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
         private int $pollAttempts = self::POLL_ATTEMPTS,

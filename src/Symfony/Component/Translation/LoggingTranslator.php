@@ -21,7 +21,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 class LoggingTranslator implements TranslatorInterface, TranslatorBagInterface, LocaleAwareInterface
 {
     public function __construct(
-        private TranslatorInterface&TranslatorBagInterface&LocaleAwareInterface $translator,
+        private readonly TranslatorInterface&TranslatorBagInterface&LocaleAwareInterface $translator,
         private LoggerInterface $logger,
     ) {
     }

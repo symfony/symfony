@@ -17,9 +17,9 @@ namespace Symfony\Component\Dotenv\Exception;
 final class FormatExceptionContext
 {
     public function __construct(
-        private string $data,
-        private string $path,
-        private int $lineno,
+        private readonly string $data,
+        private readonly string $path,
+        private readonly int $lineno,
         private int $cursor,
     ) {
     }

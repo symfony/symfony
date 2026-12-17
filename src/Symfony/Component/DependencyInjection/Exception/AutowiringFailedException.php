@@ -19,7 +19,7 @@ class AutowiringFailedException extends RuntimeException
     private ?\Closure $messageCallback = null;
 
     public function __construct(
-        private string $serviceId,
+        private readonly string $serviceId,
         string|\Closure $message = '',
         int $code = 0,
         ?\Throwable $previous = null,

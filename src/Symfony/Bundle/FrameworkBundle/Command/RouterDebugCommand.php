@@ -42,8 +42,8 @@ class RouterDebugCommand extends Command
     private const SORT_COLUMNS = ['name', 'path', 'method', 'scheme', 'host'];
 
     public function __construct(
-        private RouterInterface $router,
-        private ?FileLinkFormatter $fileLinkFormatter = null,
+        private readonly RouterInterface $router,
+        private readonly ?FileLinkFormatter $fileLinkFormatter = null,
     ) {
         parent::__construct();
     }

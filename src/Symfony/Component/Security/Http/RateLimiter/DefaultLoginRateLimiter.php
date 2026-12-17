@@ -39,9 +39,9 @@ final class DefaultLoginRateLimiter extends AbstractRequestRateLimiter
      * @param non-empty-string $secret A secret to use for hashing the IP address and username
      */
     public function __construct(
-        private RateLimiterFactory $globalFactory,
-        private RateLimiterFactory $localFactory,
-        #[\SensitiveParameter] private string $secret,
+        private readonly RateLimiterFactory $globalFactory,
+        private readonly RateLimiterFactory $localFactory,
+        #[\SensitiveParameter] private readonly string $secret,
     ) {
         if (!$secret) {
             throw new InvalidArgumentException('A non-empty secret is required.');

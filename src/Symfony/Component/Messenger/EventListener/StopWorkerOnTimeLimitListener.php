@@ -30,7 +30,7 @@ class StopWorkerOnTimeLimitListener implements EventSubscriberInterface
     private float $endTime = 0;
 
     public function __construct(
-        private int $timeLimitInSeconds,
+        private readonly int $timeLimitInSeconds,
         private ?LoggerInterface $logger = null,
     ) {
         if ($timeLimitInSeconds <= 0) {

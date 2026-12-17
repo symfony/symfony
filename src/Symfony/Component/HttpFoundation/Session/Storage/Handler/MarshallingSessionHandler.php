@@ -19,8 +19,8 @@ use Symfony\Component\Cache\Marshaller\MarshallerInterface;
 class MarshallingSessionHandler implements \SessionHandlerInterface, \SessionUpdateTimestampHandlerInterface, ClearableSessionHandlerInterface
 {
     public function __construct(
-        private AbstractSessionHandler $handler,
-        private MarshallerInterface $marshaller,
+        private readonly AbstractSessionHandler $handler,
+        private readonly MarshallerInterface $marshaller,
     ) {
     }
 

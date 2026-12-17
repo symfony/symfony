@@ -31,8 +31,8 @@ use Symfony\Component\TypeInfo\Type;
  */
 final class StreamerCacheWarmer implements CacheWarmerInterface
 {
-    private StreamWriterGenerator $streamWriterGenerator;
-    private StreamReaderGenerator $streamReaderGenerator;
+    private readonly StreamWriterGenerator $streamWriterGenerator;
+    private readonly StreamReaderGenerator $streamReaderGenerator;
     private LoggerInterface $logger;
 
     /**
@@ -40,7 +40,7 @@ final class StreamerCacheWarmer implements CacheWarmerInterface
      * @param array<string, mixed>                                    $defaultOptions
      */
     public function __construct(
-        private iterable $streamable,
+        private readonly iterable $streamable,
         PropertyMetadataLoaderInterface $streamWriterPropertyMetadataLoader,
         PropertyMetadataLoaderInterface $streamReaderPropertyMetadataLoader,
         string $streamWritersDir,

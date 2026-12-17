@@ -34,7 +34,7 @@ final class LazyCommand extends Command
         string $description,
         bool $isHidden,
         \Closure $commandFactory,
-        private ?bool $isEnabled = true,
+        private readonly ?bool $isEnabled = true,
     ) {
         $this->setName($name)
             ->setAliases($aliases)

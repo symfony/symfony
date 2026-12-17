@@ -23,8 +23,8 @@ use Symfony\Component\HttpKernel\Fragment\FragmentUriGeneratorInterface;
 final class HttpKernelRuntime
 {
     public function __construct(
-        private FragmentHandler $handler,
-        private ?FragmentUriGeneratorInterface $fragmentUriGenerator = null,
+        private readonly FragmentHandler $handler,
+        private readonly ?FragmentUriGeneratorInterface $fragmentUriGenerator = null,
     ) {
     }
 

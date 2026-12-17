@@ -20,7 +20,7 @@ use Symfony\Component\Intl\Exception\RuntimeException;
 final class GitRepository
 {
     public function __construct(
-        private string $path,
+        private readonly string $path,
     ) {
         $this->getUrl();
     }

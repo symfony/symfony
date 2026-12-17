@@ -35,8 +35,8 @@ class Section
      * @param bool       $morePrecision If true, time is stored as float to keep the original microsecond precision
      */
     public function __construct(
-        private ?float $origin = null,
-        private bool $morePrecision = false,
+        private readonly ?float $origin = null,
+        private readonly bool $morePrecision = false,
     ) {
     }
 

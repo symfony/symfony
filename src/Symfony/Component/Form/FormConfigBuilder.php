@@ -49,7 +49,7 @@ class FormConfigBuilder implements FormConfigBuilderInterface
     private mixed $emptyData = null;
     private array $attributes = [];
     private mixed $data = null;
-    private ?string $dataClass;
+    private readonly ?string $dataClass;
     private bool $dataLocked = false;
     private FormFactoryInterface $formFactory;
     private string $action = '';

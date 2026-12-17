@@ -31,7 +31,7 @@ use Symfony\Component\CssSelector\Parser\ParserInterface;
  */
 class Translator implements TranslatorInterface
 {
-    private ParserInterface $mainParser;
+    private readonly ParserInterface $mainParser;
 
     /**
      * @var ParserInterface[]

@@ -30,8 +30,8 @@ final class ConsoleCommandProcessor implements EventSubscriberInterface, ResetIn
     private array $commandDataStack = [];
 
     public function __construct(
-        private bool $includeArguments = true,
-        private bool $includeOptions = false,
+        private readonly bool $includeArguments = true,
+        private readonly bool $includeOptions = false,
     ) {
     }
 

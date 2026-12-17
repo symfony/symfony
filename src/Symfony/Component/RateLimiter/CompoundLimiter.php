@@ -22,7 +22,7 @@ final class CompoundLimiter implements LimiterInterface
      * @param LimiterInterface[] $limiters
      */
     public function __construct(
-        private array $limiters,
+        private readonly array $limiters,
     ) {
         if (!$limiters) {
             throw new \LogicException(\sprintf('"%s::%s()" require at least one limiter.', self::class, __METHOD__));

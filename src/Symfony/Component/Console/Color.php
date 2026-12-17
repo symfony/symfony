@@ -49,8 +49,8 @@ final class Color
         'conceal' => ['set' => 8, 'unset' => 28],
     ];
 
-    private string $foreground;
-    private string $background;
+    private readonly string $foreground;
+    private readonly string $background;
     private array $options = [];
     private string $setSequence;
     private string $unsetSequence;

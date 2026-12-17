@@ -48,13 +48,13 @@ class LintCommand extends Command
     private Parser $parser;
     private ?string $format = null;
     private bool $displayCorrectFiles;
-    private ?\Closure $directoryIteratorProvider;
-    private ?\Closure $isReadableProvider;
+    private readonly ?\Closure $directoryIteratorProvider;
+    private readonly ?\Closure $isReadableProvider;
     private ?string $schema = null;
     private bool $checkSchema = false;
     private bool $requireSchema = false;
-    private SchemaResolverInterface $schemaResolver;
-    private SchemaValidatorInterface $schemaValidator;
+    private readonly SchemaResolverInterface $schemaResolver;
+    private readonly SchemaValidatorInterface $schemaValidator;
     private string $baseDir;
 
     /**

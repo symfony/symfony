@@ -39,10 +39,10 @@ class HttpUtils
      * @throws \InvalidArgumentException
      */
     public function __construct(
-        private ?UrlGeneratorInterface $urlGenerator = null,
-        private UrlMatcherInterface|RequestMatcherInterface|null $urlMatcher = null,
-        private ?string $domainRegexp = null,
-        private ?string $secureDomainRegexp = null,
+        private readonly ?UrlGeneratorInterface $urlGenerator = null,
+        private readonly UrlMatcherInterface|RequestMatcherInterface|null $urlMatcher = null,
+        private readonly ?string $domainRegexp = null,
+        private readonly ?string $secureDomainRegexp = null,
     ) {
     }
 

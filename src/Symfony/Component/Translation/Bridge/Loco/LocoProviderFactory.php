@@ -32,7 +32,7 @@ final class LocoProviderFactory extends AbstractProviderFactory
 
     private LoaderInterface $loader;
     private ?TranslatorBagInterface $translatorBag;
-    private XliffFileDumper $dumper;
+    private readonly XliffFileDumper $dumper;
 
     public function __construct(
         private HttpClientInterface $client,

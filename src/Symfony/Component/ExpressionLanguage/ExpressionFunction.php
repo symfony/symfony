@@ -32,8 +32,8 @@ use Symfony\Component\ExpressionLanguage\Exception\InvalidArgumentException;
  */
 class ExpressionFunction
 {
-    private \Closure $compiler;
-    private \Closure $evaluator;
+    private readonly \Closure $compiler;
+    private readonly \Closure $evaluator;
 
     /**
      * @param string   $name      The function name

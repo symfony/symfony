@@ -36,7 +36,7 @@ class FileType extends AbstractType
     ];
 
     public function __construct(
-        private ?TranslatorInterface $translator = null,
+        private readonly ?TranslatorInterface $translator = null,
     ) {
     }
 

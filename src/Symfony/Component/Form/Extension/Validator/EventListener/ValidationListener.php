@@ -32,8 +32,8 @@ class ValidationListener implements EventSubscriberInterface
     }
 
     public function __construct(
-        private ValidatorInterface $validator,
-        private ViolationMapperInterface $violationMapper,
+        private readonly ValidatorInterface $validator,
+        private readonly ViolationMapperInterface $violationMapper,
     ) {
     }
 

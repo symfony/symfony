@@ -859,7 +859,7 @@ class PropertyChildDummy extends PropertyParentDummy
 
 abstract class InheritedPrivatePropertyParent
 {
-    private \DateTimeImmutable $occurredOn;
+    private readonly \DateTimeImmutable $occurredOn;
 
     public function __construct()
     {

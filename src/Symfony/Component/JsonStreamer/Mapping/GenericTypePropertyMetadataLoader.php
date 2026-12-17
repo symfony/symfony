@@ -34,7 +34,7 @@ final class GenericTypePropertyMetadataLoader implements PropertyMetadataLoaderI
 {
     public function __construct(
         private PropertyMetadataLoaderInterface $decorated,
-        private TypeContextFactory $typeContextFactory,
+        private readonly TypeContextFactory $typeContextFactory,
     ) {
     }
 

@@ -20,14 +20,14 @@ final class InMemoryMetadataStore implements MetadataStoreInterface
 {
     use GetMetadataTrait;
 
-    private \SplObjectStorage $transitionsMetadata;
+    private readonly \SplObjectStorage $transitionsMetadata;
 
     /**
      * @param \SplObjectStorage<Transition, array>|null $transitionsMetadata
      */
     public function __construct(
-        private array $workflowMetadata = [],
-        private array $placesMetadata = [],
+        private readonly array $workflowMetadata = [],
+        private readonly array $placesMetadata = [],
         ?\SplObjectStorage $transitionsMetadata = null,
     ) {
         $this->transitionsMetadata = $transitionsMetadata ?? new \SplObjectStorage();

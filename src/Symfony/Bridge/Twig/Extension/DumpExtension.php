@@ -27,7 +27,7 @@ use Twig\TwigFunction;
 final class DumpExtension extends AbstractExtension
 {
     public function __construct(
-        private ClonerInterface $cloner,
+        private readonly ClonerInterface $cloner,
         private ?HtmlDumper $dumper = null,
     ) {
     }

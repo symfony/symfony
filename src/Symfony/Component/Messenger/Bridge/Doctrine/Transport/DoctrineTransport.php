@@ -34,7 +34,7 @@ class DoctrineTransport implements TransportInterface, BatchSenderInterface, Set
 
     public function __construct(
         private Connection $connection,
-        private SerializerInterface $serializer,
+        private readonly SerializerInterface $serializer,
     ) {
     }
 

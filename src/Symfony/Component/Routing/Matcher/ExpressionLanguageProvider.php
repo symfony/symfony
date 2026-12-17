@@ -23,7 +23,7 @@ use Symfony\Contracts\Service\ServiceProviderInterface;
 class ExpressionLanguageProvider implements ExpressionFunctionProviderInterface
 {
     public function __construct(
-        private ServiceProviderInterface $functions,
+        private readonly ServiceProviderInterface $functions,
     ) {
     }
 

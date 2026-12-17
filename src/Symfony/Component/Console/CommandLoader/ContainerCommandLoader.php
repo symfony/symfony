@@ -27,7 +27,7 @@ class ContainerCommandLoader implements CommandLoaderInterface
      */
     public function __construct(
         private ContainerInterface $container,
-        private array $commandMap,
+        private readonly array $commandMap,
     ) {
     }
 

@@ -27,7 +27,7 @@ class ResolveEnvPlaceholdersPass extends AbstractRecursivePass
      *                                 true to resolve to the actual values of the referenced env vars
      */
     public function __construct(
-        private string|bool|null $format = true,
+        private readonly string|bool|null $format = true,
     ) {
     }
 

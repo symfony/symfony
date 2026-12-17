@@ -28,8 +28,8 @@ use Twig\TwigFunction;
 final class HttpFoundationExtension extends AbstractExtension
 {
     public function __construct(
-        private UrlHelper $urlHelper,
-        private ?UriSigner $uriSigner = null,
+        private readonly UrlHelper $urlHelper,
+        private readonly ?UriSigner $uriSigner = null,
     ) {
     }
 

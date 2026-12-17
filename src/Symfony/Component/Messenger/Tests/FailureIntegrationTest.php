@@ -1525,7 +1525,7 @@ class FailureIntegrationTest extends TestCase
         if ($signAll) {
             $encodedEnvelope = (new SigningSerializer(new class($encodedEnvelope) implements SerializerInterface {
                 public function __construct(
-                    private array $encodedEnvelope,
+                    private readonly array $encodedEnvelope,
                 ) {
                 }
 
@@ -1856,7 +1856,7 @@ class DummyFailureTestSenderAndReceiver implements ReceiverInterface, SenderInte
 class SerializingFailureTestSenderAndReceiver implements ReceiverInterface, SenderInterface
 {
     public function __construct(
-        private SerializerInterface $serializer,
+        private readonly SerializerInterface $serializer,
         private array $encodedEnvelopes,
     ) {
     }
@@ -1937,7 +1937,7 @@ class EncryptingFailureTestSerializer implements SerializerInterface
     public ?\Throwable $decodingException = null;
 
     public function __construct(
-        private SerializerInterface $serializer,
+        private readonly SerializerInterface $serializer,
     ) {
     }
 

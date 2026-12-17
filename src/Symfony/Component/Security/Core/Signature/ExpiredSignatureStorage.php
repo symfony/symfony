@@ -20,7 +20,7 @@ final class ExpiredSignatureStorage
 {
     public function __construct(
         private CacheItemPoolInterface $cache,
-        private int $lifetime,
+        private readonly int $lifetime,
     ) {
     }
 

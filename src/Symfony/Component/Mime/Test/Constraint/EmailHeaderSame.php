@@ -18,8 +18,8 @@ use Symfony\Component\Mime\RawMessage;
 final class EmailHeaderSame extends Constraint
 {
     public function __construct(
-        private string $headerName,
-        private string $expectedValue,
+        private readonly string $headerName,
+        private readonly string $expectedValue,
     ) {
     }
 

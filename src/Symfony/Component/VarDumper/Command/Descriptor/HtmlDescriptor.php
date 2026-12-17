@@ -27,7 +27,7 @@ class HtmlDescriptor implements DumpDescriptorInterface
     private bool $initialized = false;
 
     public function __construct(
-        private HtmlDumper $dumper,
+        private readonly HtmlDumper $dumper,
     ) {
     }
 

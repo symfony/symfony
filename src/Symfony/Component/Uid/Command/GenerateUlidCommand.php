@@ -26,7 +26,7 @@ use Symfony\Component\Uid\Factory\UlidFactory;
 class GenerateUlidCommand extends Command
 {
     public function __construct(
-        private UlidFactory $factory = new UlidFactory(),
+        private readonly UlidFactory $factory = new UlidFactory(),
     ) {
         parent::__construct();
     }

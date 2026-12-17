@@ -41,20 +41,20 @@ use Symfony\Component\VarDumper\Cloner\Data;
  */
 class SecurityDataCollector extends DataCollector implements LateDataCollectorInterface
 {
-    private bool $hasVarDumper;
+    private readonly bool $hasVarDumper;
     private ?array $deauthentication = null;
 
     public function __construct(
-        private ?TokenStorageInterface $tokenStorage = null,
-        private ?RoleHierarchyInterface $roleHierarchy = null,
-        private ?LogoutUrlGenerator $logoutUrlGenerator = null,
-        private ?AccessDecisionManagerInterface $accessDecisionManager = null,
-        private ?FirewallMapInterface $firewallMap = null,
-        private ?TraceableFirewallListener $firewall = null,
-        private ?ImpersonateUrlGenerator $impersonateUrlGenerator = null,
-        private MermaidDumper $mermaidDumper = new MermaidDumper(),
-        private ?UrlMatcherInterface $urlMatcher = null,
-        private array $csrfFieldAttr = [],
+        private readonly ?TokenStorageInterface $tokenStorage = null,
+        private readonly ?RoleHierarchyInterface $roleHierarchy = null,
+        private readonly ?LogoutUrlGenerator $logoutUrlGenerator = null,
+        private readonly ?AccessDecisionManagerInterface $accessDecisionManager = null,
+        private readonly ?FirewallMapInterface $firewallMap = null,
+        private readonly ?TraceableFirewallListener $firewall = null,
+        private readonly ?ImpersonateUrlGenerator $impersonateUrlGenerator = null,
+        private readonly MermaidDumper $mermaidDumper = new MermaidDumper(),
+        private readonly ?UrlMatcherInterface $urlMatcher = null,
+        private readonly array $csrfFieldAttr = [],
     ) {
         $this->hasVarDumper = class_exists(ClassStub::class);
     }

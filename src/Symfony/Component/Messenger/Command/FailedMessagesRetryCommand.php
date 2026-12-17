@@ -57,11 +57,11 @@ class FailedMessagesRetryCommand extends AbstractFailedMessagesCommand implement
     public function __construct(
         ?string $globalReceiverName,
         ServiceProviderInterface $failureTransports,
-        private MessageBusInterface $messageBus,
-        private EventDispatcherInterface&ListenerIntrospectionInterface $eventDispatcher,
+        private readonly MessageBusInterface $messageBus,
+        private readonly EventDispatcherInterface&ListenerIntrospectionInterface $eventDispatcher,
         private ?LoggerInterface $logger = null,
         ?PhpSerializer $phpSerializer = null,
-        private ?array $signals = null,
+        private readonly ?array $signals = null,
         ?ClockInterface $clock = null,
     ) {
         parent::__construct($globalReceiverName, $failureTransports, $phpSerializer, $clock);

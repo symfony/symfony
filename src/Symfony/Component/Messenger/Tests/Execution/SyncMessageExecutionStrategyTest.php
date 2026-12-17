@@ -67,7 +67,7 @@ class SyncMessageExecutionStrategyTest extends TestCase
             public ?Envelope $envelope = null;
 
             public function __construct(
-                private string $ack,
+                private readonly string $ack,
             ) {
             }
 

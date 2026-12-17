@@ -19,11 +19,11 @@ use Symfony\Component\RateLimiter\Exception\RateLimitExceededException;
 class RateLimit
 {
     public function __construct(
-        private int $availableTokens,
-        private \DateTimeImmutable $retryAfter,
-        private bool $accepted,
-        private int $limit,
-        private ?\DateTimeImmutable $resetAt = null,
+        private readonly int $availableTokens,
+        private readonly \DateTimeImmutable $retryAfter,
+        private readonly bool $accepted,
+        private readonly int $limit,
+        private readonly ?\DateTimeImmutable $resetAt = null,
     ) {
     }
 

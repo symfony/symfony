@@ -533,7 +533,7 @@ class InMemoryLocator implements ContainerInterface
      * @param array<string, object> $services
      */
     public function __construct(
-        private array $services,
+        private readonly array $services,
     ) {
     }
 

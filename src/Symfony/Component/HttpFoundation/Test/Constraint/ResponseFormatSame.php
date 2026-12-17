@@ -23,8 +23,8 @@ use Symfony\Component\HttpFoundation\Response;
 final class ResponseFormatSame extends Constraint
 {
     public function __construct(
-        private Request $request,
-        private ?string $format,
+        private readonly Request $request,
+        private readonly ?string $format,
         private readonly bool $verbose = true,
     ) {
     }

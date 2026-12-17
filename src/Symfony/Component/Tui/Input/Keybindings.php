@@ -25,9 +25,9 @@ use Symfony\Component\Tui\Exception\InvalidArgumentException;
 final class Keybindings
 {
     /** @var array<string, string[]> */
-    private array $bindings;
+    private readonly array $bindings;
 
-    private KeyParser $parser;
+    private readonly KeyParser $parser;
 
     /**
      * @param array<string, string[]> $bindings

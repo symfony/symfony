@@ -23,7 +23,7 @@ use Symfony\Component\DependencyInjection\Reference;
 class RegisterReverseContainerPass implements CompilerPassInterface
 {
     public function __construct(
-        private bool $beforeRemoving,
+        private readonly bool $beforeRemoving,
     ) {
     }
 

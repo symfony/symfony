@@ -128,7 +128,7 @@ class CountingIterable implements \IteratorAggregate
 {
     public int $iterations = 0;
 
-    public function __construct(private array $values)
+    public function __construct(private readonly array $values)
     {
     }
 

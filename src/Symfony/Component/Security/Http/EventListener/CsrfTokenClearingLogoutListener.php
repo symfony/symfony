@@ -24,7 +24,7 @@ use Symfony\Component\Security\Http\Event\LogoutEvent;
 class CsrfTokenClearingLogoutListener implements EventSubscriberInterface
 {
     public function __construct(
-        private ClearableTokenStorageInterface $csrfTokenStorage,
+        private readonly ClearableTokenStorageInterface $csrfTokenStorage,
     ) {
     }
 

@@ -29,8 +29,8 @@ final class OidcAuthorizationRequestEvent extends Event
      *                                      starting from the configured ones
      */
     public function __construct(
-        private Request $request,
-        private string $firewallName,
+        private readonly Request $request,
+        private readonly string $firewallName,
         private array $params,
     ) {
     }

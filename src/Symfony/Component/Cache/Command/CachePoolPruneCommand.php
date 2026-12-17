@@ -30,7 +30,7 @@ final class CachePoolPruneCommand extends Command
      * @param iterable<mixed, PruneableInterface> $pools
      */
     public function __construct(
-        private iterable $pools,
+        private readonly iterable $pools,
     ) {
         parent::__construct();
     }

@@ -51,7 +51,7 @@ class AuthenticatedVoter implements CacheableVoterInterface
     ];
 
     public function __construct(
-        private AuthenticationTrustResolverInterface $authenticationTrustResolver,
+        private readonly AuthenticationTrustResolverInterface $authenticationTrustResolver,
     ) {
     }
 

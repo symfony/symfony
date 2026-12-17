@@ -31,9 +31,9 @@ class FunctionNode extends AbstractNode
      * @param Token[] $arguments
      */
     public function __construct(
-        private NodeInterface $selector,
+        private readonly NodeInterface $selector,
         string $name,
-        private array $arguments = [],
+        private readonly array $arguments = [],
     ) {
         $this->name = strtolower($name);
     }

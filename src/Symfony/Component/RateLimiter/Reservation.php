@@ -20,8 +20,8 @@ final class Reservation
      * @param float $timeToAct Unix timestamp in seconds when this reservation should act
      */
     public function __construct(
-        private float $timeToAct,
-        private RateLimit $rateLimit,
+        private readonly float $timeToAct,
+        private readonly RateLimit $rateLimit,
     ) {
     }
 

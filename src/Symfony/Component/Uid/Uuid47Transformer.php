@@ -41,7 +41,7 @@ use Symfony\Component\Uid\Exception\LogicException;
  */
 class Uuid47Transformer
 {
-    private string $secret;
+    private readonly string $secret;
 
     /**
      * @param string $secret A binary and high-entropy secret of at least 16 bytes

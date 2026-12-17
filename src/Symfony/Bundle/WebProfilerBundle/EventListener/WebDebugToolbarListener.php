@@ -47,14 +47,14 @@ class WebDebugToolbarListener implements EventSubscriberInterface
     public const ENABLED = 2;
 
     public function __construct(
-        private Environment $twig,
-        private bool $interceptRedirects = false,
+        private readonly Environment $twig,
+        private readonly bool $interceptRedirects = false,
         private int $mode = self::ENABLED,
-        private ?UrlGeneratorInterface $urlGenerator = null,
-        private string $excludedAjaxPaths = '^/bundles|^/_wdt',
-        private ?ContentSecurityPolicyHandler $cspHandler = null,
-        private ?DumpDataCollector $dumpDataCollector = null,
-        private bool $ajaxReplace = false,
+        private readonly ?UrlGeneratorInterface $urlGenerator = null,
+        private readonly string $excludedAjaxPaths = '^/bundles|^/_wdt',
+        private readonly ?ContentSecurityPolicyHandler $cspHandler = null,
+        private readonly ?DumpDataCollector $dumpDataCollector = null,
+        private readonly bool $ajaxReplace = false,
     ) {
     }
 

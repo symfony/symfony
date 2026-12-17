@@ -21,8 +21,8 @@ use Symfony\Component\Messenger\Envelope;
 final class SyncMessageRetryingEvent
 {
     public function __construct(
-        private Envelope $envelope,
-        private string $transportName,
+        private readonly Envelope $envelope,
+        private readonly string $transportName,
     ) {
     }
 

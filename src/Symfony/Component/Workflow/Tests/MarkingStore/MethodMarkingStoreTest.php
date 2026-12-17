@@ -214,7 +214,7 @@ class MethodMarkingStoreTest extends TestCase
     private function createValueObject(string $markingValue): object
     {
         return new class($markingValue) {
-            private string $markingValue;
+            private readonly string $markingValue;
 
             public function __construct(string $markingValue)
             {

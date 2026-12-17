@@ -25,7 +25,7 @@ use Symfony\Component\Form\FormBuilderInterface;
  */
 class DataCollectorTypeExtension extends AbstractTypeExtension
 {
-    private DataCollectorListener $listener;
+    private readonly DataCollectorListener $listener;
 
     public function __construct(FormDataCollectorInterface $dataCollector)
     {

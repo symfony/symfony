@@ -22,8 +22,8 @@ use Symfony\Contracts\EventDispatcher\ListenerIntrospectionInterface;
  */
 final class WrappedListener
 {
-    private string|array|object $listener;
-    private ?\Closure $optimizedListener;
+    private readonly string|array|object $listener;
+    private readonly ?\Closure $optimizedListener;
     private string $name;
     private bool $called = false;
     private bool $stoppedPropagation = false;
@@ -35,8 +35,8 @@ final class WrappedListener
     public function __construct(
         callable|array $listener,
         ?string $name,
-        private Stopwatch $stopwatch,
-        private ?ListenerIntrospectionInterface $dispatcher = null,
+        private readonly Stopwatch $stopwatch,
+        private readonly ?ListenerIntrospectionInterface $dispatcher = null,
         private ?int $priority = null,
     ) {
         $this->listener = $listener;

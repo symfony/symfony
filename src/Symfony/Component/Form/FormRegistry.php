@@ -44,7 +44,7 @@ class FormRegistry implements FormRegistryInterface
      */
     public function __construct(
         array $extensions,
-        private ResolvedFormTypeFactoryInterface $resolvedTypeFactory,
+        private readonly ResolvedFormTypeFactoryInterface $resolvedTypeFactory,
     ) {
         foreach ($extensions as $extension) {
             if (!$extension instanceof FormExtensionInterface) {

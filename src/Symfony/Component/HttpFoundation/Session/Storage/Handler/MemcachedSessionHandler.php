@@ -46,7 +46,7 @@ class MemcachedSessionHandler extends AbstractSessionHandler
      * @throws \InvalidArgumentException When unsupported options are passed
      */
     public function __construct(
-        private \Memcached $memcached,
+        private readonly \Memcached $memcached,
         array $options = [],
     ) {
         if ($diff = array_diff(array_keys($options), ['prefix', 'expiretime', 'ttl'])) {

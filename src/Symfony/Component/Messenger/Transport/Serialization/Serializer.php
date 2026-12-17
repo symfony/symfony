@@ -55,8 +55,8 @@ class Serializer implements SerializerInterface, MessageTypeAwareSerializerInter
         XmlEncoder::LOAD_OPTIONS => true,
     ];
 
-    private SymfonySerializerInterface $serializer;
-    private array $stampContext;
+    private readonly SymfonySerializerInterface $serializer;
+    private readonly array $stampContext;
     private static \WeakMap $decoders;
 
     /**
@@ -72,9 +72,9 @@ class Serializer implements SerializerInterface, MessageTypeAwareSerializerInter
      */
     public function __construct(
         ?SymfonySerializerInterface $serializer = null,
-        private string $format = 'json',
+        private readonly string $format = 'json',
         private array $context = [],
-        private array $typeToClassMap = [],
+        private readonly array $typeToClassMap = [],
     ) {
         $this->serializer = $serializer ?? self::create()->serializer;
         $this->context += [self::MESSENGER_SERIALIZATION_CONTEXT => true];

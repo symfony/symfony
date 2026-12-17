@@ -23,8 +23,8 @@ class StopwatchEvent
      */
     private array $periods = [];
 
-    private float $origin;
-    private string $category;
+    private readonly float $origin;
+    private readonly string $category;
 
     /**
      * @var float[]
@@ -42,7 +42,7 @@ class StopwatchEvent
     public function __construct(
         float $origin,
         ?string $category = null,
-        private bool $morePrecision = false,
+        private readonly bool $morePrecision = false,
         ?string $name = null,
     ) {
         $this->origin = $this->formatTime($origin);

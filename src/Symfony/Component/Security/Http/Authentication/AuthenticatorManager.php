@@ -52,10 +52,10 @@ class AuthenticatorManager implements AuthenticatorManagerInterface, UserAuthent
      * @param string[]                                $requiredBadges
      */
     public function __construct(
-        private iterable $authenticators,
-        private TokenStorageInterface $tokenStorage,
-        private EventDispatcherInterface $eventDispatcher,
-        private string $firewallName,
+        private readonly iterable $authenticators,
+        private readonly TokenStorageInterface $tokenStorage,
+        private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly string $firewallName,
         private ?LoggerInterface $logger = null,
         private ExposeSecurityLevel|bool $exposeSecurityErrors = ExposeSecurityLevel::None,
         private array|ExposeSecurityLevel $requiredBadges = [],

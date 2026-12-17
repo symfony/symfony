@@ -27,7 +27,7 @@ class StopWorkerOnRestartSignalListener implements EventSubscriberInterface
     private float $workerStartedAt = 0;
 
     public function __construct(
-        private CacheItemPoolInterface $cachePool,
+        private readonly CacheItemPoolInterface $cachePool,
         private ?LoggerInterface $logger = null,
     ) {
     }

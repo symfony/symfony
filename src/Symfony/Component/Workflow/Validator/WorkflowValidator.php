@@ -21,7 +21,7 @@ use Symfony\Component\Workflow\Exception\InvalidDefinitionException;
 class WorkflowValidator implements DefinitionValidatorInterface
 {
     public function __construct(
-        private bool $singlePlace = false,
+        private readonly bool $singlePlace = false,
     ) {
     }
 

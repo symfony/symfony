@@ -3837,7 +3837,7 @@ class DummyWithArrayObject
 
 class SerializerCollectionDummy implements SerializerInterface, DenormalizerInterface
 {
-    private array $normalizers;
+    private readonly array $normalizers;
 
     /**
      * @param DenormalizerInterface[] $normalizers
@@ -4174,7 +4174,7 @@ class DummyEntity
 class DummyWithMixedConstructorParamAndEntityGetter
 {
     public function __construct(
-        private mixed $entity = null,
+        private readonly mixed $entity = null,
     ) {
     }
 
@@ -4765,7 +4765,7 @@ class RestrictedDiscriminatorChild extends RestrictedDiscriminatorBase
 
     public function __construct(
         #[Ignore]
-        private string $secret = 'default',
+        private readonly string $secret = 'default',
     ) {
     }
 
@@ -4977,7 +4977,7 @@ abstract class NestedConstructorDiscriminatorMiddle extends NestedConstructorDis
 class NestedConstructorDiscriminatorLeaf extends NestedConstructorDiscriminatorMiddle
 {
     public function __construct(
-        private string $type,
+        private readonly string $type,
         #[Groups(['write'])]
         private string $name = '',
     ) {

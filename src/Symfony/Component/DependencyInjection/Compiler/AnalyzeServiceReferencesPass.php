@@ -47,8 +47,8 @@ class AnalyzeServiceReferencesPass extends AbstractRecursivePass
      * @param bool $onlyConstructorArguments Sets this Service Reference pass to ignore method calls
      */
     public function __construct(
-        private bool $onlyConstructorArguments = false,
-        private bool $hasProxyDumper = true,
+        private readonly bool $onlyConstructorArguments = false,
+        private readonly bool $hasProxyDumper = true,
     ) {
         $this->enableExpressionProcessing();
     }

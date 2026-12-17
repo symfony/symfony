@@ -288,13 +288,13 @@ class SecurityTest extends AbstractWebTestCase
 
 final class UserWithoutEquatable implements UserInterface, PasswordAuthenticatedUserInterface
 {
-    private ?string $username;
-    private ?string $password;
+    private readonly ?string $username;
+    private readonly ?string $password;
     private bool $enabled;
-    private bool $accountNonExpired;
-    private bool $credentialsNonExpired;
-    private bool $accountNonLocked;
-    private array $roles;
+    private readonly bool $accountNonExpired;
+    private readonly bool $credentialsNonExpired;
+    private readonly bool $accountNonLocked;
+    private readonly array $roles;
 
     public function __construct(?string $username, ?string $password, array $roles = [], bool $enabled = true, bool $userNonExpired = true, bool $credentialsNonExpired = true, bool $userNonLocked = true)
     {
@@ -367,7 +367,7 @@ class ForceLoginController
     public string $authenticator = 'form_login';
     public ?string $firewallName = null;
 
-    public function __construct(private Security $security)
+    public function __construct(private readonly Security $security)
     {
     }
 
@@ -384,7 +384,7 @@ class LogoutController
 {
     public bool $checkCsrf = false;
 
-    public function __construct(private Security $security)
+    public function __construct(private readonly Security $security)
     {
     }
 

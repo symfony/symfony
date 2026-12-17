@@ -31,7 +31,7 @@ class PasswordHasherListener implements ResetInterface
     private array $passwords = [];
 
     public function __construct(
-        private UserPasswordHasherInterface $passwordHasher,
+        private readonly UserPasswordHasherInterface $passwordHasher,
         private ?PropertyAccessorInterface $propertyAccessor = null,
     ) {
         $this->propertyAccessor ??= PropertyAccess::createPropertyAccessor();

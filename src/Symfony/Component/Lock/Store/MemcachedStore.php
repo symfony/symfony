@@ -37,7 +37,7 @@ class MemcachedStore implements PersistingStoreInterface
      * @param int $initialTtl the expiration delay of locks in seconds
      */
     public function __construct(
-        private \Memcached $memcached,
+        private readonly \Memcached $memcached,
         private int $initialTtl = 300,
     ) {
         if (!static::isSupported()) {

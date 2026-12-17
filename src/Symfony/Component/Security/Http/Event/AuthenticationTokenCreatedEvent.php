@@ -24,7 +24,7 @@ class AuthenticationTokenCreatedEvent extends Event
 {
     public function __construct(
         private TokenInterface $token,
-        private Passport $passport,
+        private readonly Passport $passport,
     ) {
     }
 

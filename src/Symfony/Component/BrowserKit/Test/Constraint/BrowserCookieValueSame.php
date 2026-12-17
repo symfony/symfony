@@ -19,9 +19,9 @@ final class BrowserCookieValueSame extends Constraint
     public function __construct(
         private string $name,
         private string $value,
-        private bool $raw = false,
-        private string $path = '/',
-        private ?string $domain = null,
+        private readonly bool $raw = false,
+        private readonly string $path = '/',
+        private readonly ?string $domain = null,
     ) {
     }
 

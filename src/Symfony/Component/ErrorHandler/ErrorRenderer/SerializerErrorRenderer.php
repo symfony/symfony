@@ -24,9 +24,9 @@ use Symfony\Component\Serializer\SerializerInterface;
  */
 class SerializerErrorRenderer implements ErrorRendererInterface
 {
-    private string|\Closure $format;
-    private ErrorRendererInterface $fallbackErrorRenderer;
-    private bool|\Closure $debug;
+    private readonly string|\Closure $format;
+    private readonly ErrorRendererInterface $fallbackErrorRenderer;
+    private readonly bool|\Closure $debug;
 
     /**
      * @param string|callable(FlattenException): string $format The format as a string or a callable that should return it
@@ -34,7 +34,7 @@ class SerializerErrorRenderer implements ErrorRendererInterface
      * @param bool|callable                             $debug  The debugging mode as a boolean or a callable that should return it
      */
     public function __construct(
-        private SerializerInterface $serializer,
+        private readonly SerializerInterface $serializer,
         string|callable $format,
         ?ErrorRendererInterface $fallbackErrorRenderer = null,
         bool|callable $debug = false,

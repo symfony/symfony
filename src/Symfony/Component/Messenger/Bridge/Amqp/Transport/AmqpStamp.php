@@ -22,8 +22,8 @@ final class AmqpStamp implements SenderStampInterface
     private bool $isRetryAttempt = false;
 
     public function __construct(
-        private ?string $routingKey = null,
-        private int $flags = \AMQP_NOPARAM,
+        private readonly ?string $routingKey = null,
+        private readonly int $flags = \AMQP_NOPARAM,
         private array $attributes = [],
     ) {
     }

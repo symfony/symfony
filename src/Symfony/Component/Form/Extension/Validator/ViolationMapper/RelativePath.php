@@ -20,7 +20,7 @@ use Symfony\Component\PropertyAccess\PropertyPath;
 class RelativePath extends PropertyPath
 {
     public function __construct(
-        private FormInterface $root,
+        private readonly FormInterface $root,
         string $propertyPath,
     ) {
         parent::__construct($propertyPath);

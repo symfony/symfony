@@ -29,7 +29,7 @@ class ApplicationTester
     use TesterTrait;
 
     public function __construct(
-        private Application $application,
+        private readonly Application $application,
     ) {
     }
 

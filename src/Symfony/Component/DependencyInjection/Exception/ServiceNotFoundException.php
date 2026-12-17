@@ -22,9 +22,9 @@ class ServiceNotFoundException extends InvalidArgumentException implements NotFo
 {
     public function __construct(
         private string $id,
-        private ?string $sourceId = null,
+        private readonly ?string $sourceId = null,
         ?\Throwable $previous = null,
-        private array $alternatives = [],
+        private readonly array $alternatives = [],
         ?string $msg = null,
     ) {
         if (null !== $msg) {

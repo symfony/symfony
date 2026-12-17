@@ -28,7 +28,7 @@ use MongoDB\Driver\Query;
  */
 class MongoDbSessionHandler extends AbstractSessionHandler implements ClearableSessionHandlerInterface
 {
-    private Manager $manager;
+    private readonly Manager $manager;
     private string $namespace;
     private array $options;
     private int|\Closure|null $ttl;

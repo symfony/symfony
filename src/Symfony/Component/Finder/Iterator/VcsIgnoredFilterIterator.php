@@ -18,8 +18,8 @@ use Symfony\Component\Finder\Gitignore;
  */
 final class VcsIgnoredFilterIterator extends \FilterIterator
 {
-    private string $searchDir;
-    private string $realSearchDir;
+    private readonly string $searchDir;
+    private readonly string $realSearchDir;
     private string $baseDir;
     private ?string $gitInfoExcludeFile = null;
 

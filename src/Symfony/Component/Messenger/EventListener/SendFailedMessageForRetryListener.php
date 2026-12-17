@@ -34,11 +34,11 @@ use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
 class SendFailedMessageForRetryListener implements EventSubscriberInterface
 {
     public function __construct(
-        private ContainerInterface $sendersLocator,
-        private ContainerInterface $retryStrategyLocator,
+        private readonly ContainerInterface $sendersLocator,
+        private readonly ContainerInterface $retryStrategyLocator,
         private ?LoggerInterface $logger = null,
-        private ?EventDispatcherInterface $eventDispatcher = null,
-        private int $historySize = 10,
+        private readonly ?EventDispatcherInterface $eventDispatcher = null,
+        private readonly int $historySize = 10,
     ) {
     }
 

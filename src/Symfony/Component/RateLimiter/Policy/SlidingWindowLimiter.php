@@ -39,7 +39,7 @@ final class SlidingWindowLimiter implements LimiterInterface
 
     public function __construct(
         string $id,
-        private int $limit,
+        private readonly int $limit,
         \DateInterval $interval,
         StorageInterface $storage,
         ?LockInterface $lock = null,

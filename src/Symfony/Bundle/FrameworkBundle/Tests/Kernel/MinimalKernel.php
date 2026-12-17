@@ -18,7 +18,7 @@ abstract class MinimalKernel extends Kernel
 {
     use MicroKernelTrait;
 
-    private string $cacheDir;
+    private readonly string $cacheDir;
 
     public function __construct(string $cacheDir)
     {

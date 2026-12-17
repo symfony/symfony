@@ -32,7 +32,7 @@ class ProxyAdapter implements AdapterInterface, NamespacedPoolInterface, CacheIn
     private string $namespace = '';
     private int $namespaceLen;
     private string $poolHash;
-    private int $defaultLifetime;
+    private readonly int $defaultLifetime;
 
     private static \Closure $createCacheItem;
     private static \Closure $setInnerItem;

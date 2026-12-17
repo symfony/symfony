@@ -29,8 +29,8 @@ class AuthenticationTrustResolver implements AuthenticationTrustResolverInterfac
      * @param int $veryRecentAuthenticationLifetime Number of seconds during which it counts as very recent
      */
     public function __construct(
-        private int $recentAuthenticationLifetime = 2 * 3600,
-        private int $veryRecentAuthenticationLifetime = 5 * 60,
+        private readonly int $recentAuthenticationLifetime = 2 * 3600,
+        private readonly int $veryRecentAuthenticationLifetime = 5 * 60,
         private ?ClockInterface $clock = null,
     ) {
     }

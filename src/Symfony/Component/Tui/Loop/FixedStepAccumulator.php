@@ -28,7 +28,7 @@ final class FixedStepAccumulator
 
     public function __construct(
         private float $stepsPerSecond,
-        private int $maxStepsPerUpdate = 5,
+        private readonly int $maxStepsPerUpdate = 5,
     ) {
         if ($stepsPerSecond <= 0.0) {
             throw new InvalidArgumentException(\sprintf('Steps per second must be greater than 0, got "%s".', $stepsPerSecond));

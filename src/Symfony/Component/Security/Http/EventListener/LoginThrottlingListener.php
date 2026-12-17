@@ -38,10 +38,10 @@ final class LoginThrottlingListener implements EventSubscriberInterface
      *                        in an untouched window doesn't write to the storage of the limiter.
      */
     public function __construct(
-        private RequestStack $requestStack,
-        private RequestRateLimiterInterface $limiter,
-        private ?string $limiterName = null,
-        private bool $stateless = true,
+        private readonly RequestStack $requestStack,
+        private readonly RequestRateLimiterInterface $limiter,
+        private readonly ?string $limiterName = null,
+        private readonly bool $stateless = true,
     ) {
     }
 

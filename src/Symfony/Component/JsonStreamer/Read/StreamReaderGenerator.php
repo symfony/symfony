@@ -48,13 +48,13 @@ final class StreamReaderGenerator
     private const MAX_GENERIC_DEPTH = 512;
     private const MAX_GENERIC_TYPE_LENGTH = 65536;
 
-    private StreamerDumper $dumper;
+    private readonly StreamerDumper $dumper;
     private ?PhpGenerator $phpGenerator = null;
 
     public function __construct(
-        private PropertyMetadataLoaderInterface $propertyMetadataLoader,
-        private ContainerInterface $transformers,
-        private string $streamReadersDir,
+        private readonly PropertyMetadataLoaderInterface $propertyMetadataLoader,
+        private readonly ContainerInterface $transformers,
+        private readonly string $streamReadersDir,
         ?ConfigCacheFactoryInterface $cacheFactory = null,
     ) {
         $this->dumper = new StreamerDumper($propertyMetadataLoader, $streamReadersDir, $cacheFactory);

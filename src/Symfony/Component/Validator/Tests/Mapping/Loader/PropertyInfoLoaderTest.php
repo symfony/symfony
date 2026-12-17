@@ -464,7 +464,7 @@ class PropertyInfoLoaderTest extends TestCase
         $propertyListExtractor->method('getProperties')->willReturn(['scalar']);
 
         $propertyTypeExtractor = new class($type) implements PropertyTypeExtractorInterface {
-            public function __construct(private Type $type)
+            public function __construct(private readonly Type $type)
             {
             }
 

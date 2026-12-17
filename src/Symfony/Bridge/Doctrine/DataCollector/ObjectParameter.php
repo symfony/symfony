@@ -13,7 +13,7 @@ namespace Symfony\Bridge\Doctrine\DataCollector;
 
 final class ObjectParameter
 {
-    private bool $stringable;
+    private readonly bool $stringable;
     private string $class;
 
     public function __construct(

@@ -23,7 +23,7 @@ class TranslationProviderCollectionFactory
      */
     public function __construct(
         private iterable $factories,
-        private array $enabledLocales,
+        private readonly array $enabledLocales,
     ) {
     }
 

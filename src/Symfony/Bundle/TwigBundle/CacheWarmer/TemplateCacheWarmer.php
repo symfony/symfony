@@ -33,7 +33,7 @@ final class TemplateCacheWarmer implements CacheWarmerInterface, ServiceSubscrib
      */
     public function __construct(
         private ContainerInterface $container,
-        private iterable $iterator,
+        private readonly iterable $iterator,
         private ?CacheInterface $cache = null,
     ) {
     }

@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 class ConfigureContainerController
 {
     public function __construct(
-        private Greeter $greeter,
+        private readonly Greeter $greeter,
     ) {
     }
 

@@ -121,7 +121,7 @@ class TraceableMiddlewareTest extends MiddlewareTestCase
             public int $calls = 0;
 
             public function __construct(
-                private Stopwatch $stopwatch,
+                private readonly Stopwatch $stopwatch,
             ) {
             }
 

@@ -60,15 +60,15 @@ use Symfony\Component\Tui\Widget\WidgetTree;
  */
 class Tui implements RenderRequestorInterface, TickRuntimeInterface
 {
-    private ContainerWidget $root;
-    private Keybindings $keybindings;
-    private Renderer $renderer;
-    private ScreenWriter $screenWriter;
-    private WidgetTree $widgetTree;
-    private FocusManager $focusManager;
-    private TickScheduler $tickScheduler;
-    private AdaptativeTicker $adaptativeTicker;
-    private EventDispatcherInterface $eventDispatcher;
+    private readonly ContainerWidget $root;
+    private readonly Keybindings $keybindings;
+    private readonly Renderer $renderer;
+    private readonly ScreenWriter $screenWriter;
+    private readonly WidgetTree $widgetTree;
+    private readonly FocusManager $focusManager;
+    private readonly TickScheduler $tickScheduler;
+    private readonly AdaptativeTicker $adaptativeTicker;
+    private readonly EventDispatcherInterface $eventDispatcher;
     private readonly TerminalInterface $terminal;
 
     /** @var (\Closure(TickEvent): mixed)|null */

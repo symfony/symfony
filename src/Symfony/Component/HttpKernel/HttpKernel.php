@@ -55,7 +55,7 @@ class_exists(KernelEvents::class);
 class HttpKernel implements HttpKernelInterface, TerminableInterface
 {
     protected RequestStack $requestStack;
-    private ArgumentResolverInterface $argumentResolver;
+    private readonly ArgumentResolverInterface $argumentResolver;
     private bool $terminating = false;
     private ?\WeakReference $terminateException = null;
 
@@ -64,7 +64,7 @@ class HttpKernel implements HttpKernelInterface, TerminableInterface
         protected ControllerResolverInterface $resolver,
         ?RequestStack $requestStack = null,
         ?ArgumentResolverInterface $argumentResolver = null,
-        private bool $handleAllThrowables = false,
+        private readonly bool $handleAllThrowables = false,
     ) {
         $this->requestStack = $requestStack ?? new RequestStack();
         $this->argumentResolver = $argumentResolver ?? new ArgumentResolver();

@@ -31,9 +31,9 @@ final class SmscTransport extends AbstractTransport
     protected const HOST = 'smsc.ru';
 
     public function __construct(
-        private string $login,
-        #[\SensitiveParameter] private string $password,
-        private string $from,
+        private readonly string $login,
+        #[\SensitiveParameter] private readonly string $password,
+        private readonly string $from,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

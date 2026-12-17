@@ -1223,7 +1223,7 @@ class HandleMessageMiddlewareTest extends MiddlewareTestCase
             private bool $failed = false;
 
             public function __construct(
-                private int $batchSize,
+                private readonly int $batchSize,
             ) {
             }
 

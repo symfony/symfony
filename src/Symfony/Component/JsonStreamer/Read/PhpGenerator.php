@@ -41,7 +41,7 @@ final class PhpGenerator
     use PhpGeneratorTrait;
 
     public function __construct(
-        private ContainerInterface $transformers,
+        private readonly ContainerInterface $transformers,
     ) {
     }
 

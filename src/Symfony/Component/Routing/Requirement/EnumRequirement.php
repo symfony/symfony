@@ -15,7 +15,7 @@ use Symfony\Component\Routing\Exception\InvalidArgumentException;
 
 final class EnumRequirement implements \Stringable
 {
-    private string $requirement;
+    private readonly string $requirement;
 
     /**
      * @template T of \BackedEnum

@@ -36,13 +36,13 @@ use Symfony\Component\Form\FormTypeInterface;
 class DebugCommand extends Command
 {
     public function __construct(
-        private FormRegistryInterface $formRegistry,
+        private readonly FormRegistryInterface $formRegistry,
         private array $namespaces = ['Symfony\Component\Form\Extension\Core\Type'],
-        private array $types = [],
-        private array $extensions = [],
-        private array $guessers = [],
-        private ?FileLinkFormatter $fileLinkFormatter = null,
-        private array $dataClassTypes = [],
+        private readonly array $types = [],
+        private readonly array $extensions = [],
+        private readonly array $guessers = [],
+        private readonly ?FileLinkFormatter $fileLinkFormatter = null,
+        private readonly array $dataClassTypes = [],
     ) {
         parent::__construct();
     }

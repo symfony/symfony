@@ -24,7 +24,7 @@ use Symfony\Component\Messenger\Stamp\ConsumedByWorkerStamp;
 class DoctrineDbalCloseConnectionMiddleware extends AbstractDoctrineDbalMiddleware
 {
     /** @var list<string> */
-    private array $connectionNames;
+    private readonly array $connectionNames;
 
     /**
      * @param list<string>|string $connectionNames or none to close them all

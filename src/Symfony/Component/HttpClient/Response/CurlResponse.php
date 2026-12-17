@@ -51,7 +51,7 @@ final class CurlResponse implements ResponseInterface, StreamableInterface
         ?callable $resolveRedirect = null,
         ?int $curlVersion = null,
         ?string $originalUrl = null,
-        private ?string $ntlmOriginKey = null,
+        private readonly ?string $ntlmOriginKey = null,
     ) {
         if ($ch instanceof \CurlHandle) {
             $this->handle = $ch;

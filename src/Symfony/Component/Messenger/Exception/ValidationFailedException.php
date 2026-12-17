@@ -22,8 +22,8 @@ class ValidationFailedException extends RuntimeException implements EnvelopeAwar
     use EnvelopeAwareExceptionTrait;
 
     public function __construct(
-        private object $violatingMessage,
-        private ConstraintViolationListInterface $violations,
+        private readonly object $violatingMessage,
+        private readonly ConstraintViolationListInterface $violations,
         ?Envelope $envelope = null,
     ) {
         $this->envelope = $envelope;

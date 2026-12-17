@@ -31,7 +31,7 @@ class CookieClearingLogoutListener implements EventSubscriberInterface
      * @param array $cookies An array of cookies (keys are names, values contain path and domain) to unset
      */
     public function __construct(
-        private array $cookies,
+        private readonly array $cookies,
     ) {
         $this->pendingRequests = new \WeakMap();
     }

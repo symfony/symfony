@@ -30,7 +30,7 @@ use Symfony\Component\VarDumper\Caster\ClassStub;
 final class WrappedLazyListener extends AbstractListener
 {
     private ?Response $response = null;
-    private FirewallListenerInterface $listener;
+    private readonly FirewallListenerInterface $listener;
     private ?float $time = null;
     private ClassStub $stub;
 

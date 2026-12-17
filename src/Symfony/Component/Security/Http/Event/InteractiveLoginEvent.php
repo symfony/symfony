@@ -21,8 +21,8 @@ use Symfony\Contracts\EventDispatcher\Event;
 final class InteractiveLoginEvent extends Event
 {
     public function __construct(
-        private Request $request,
-        private TokenInterface $authenticationToken,
+        private readonly Request $request,
+        private readonly TokenInterface $authenticationToken,
     ) {
     }
 

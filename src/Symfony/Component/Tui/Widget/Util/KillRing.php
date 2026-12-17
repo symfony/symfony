@@ -33,7 +33,7 @@ class KillRing
     private ?array $lastYank = null;
 
     public function __construct(
-        private int $maxEntries = 50,
+        private readonly int $maxEntries = 50,
     ) {
     }
 

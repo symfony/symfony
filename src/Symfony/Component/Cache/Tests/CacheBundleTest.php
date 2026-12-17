@@ -178,7 +178,7 @@ class TestCacheKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(string $env, bool $debug, private string $dir, private array $config, private array $extraBundles = [])
+    public function __construct(string $env, bool $debug, private readonly string $dir, private array $config, private readonly array $extraBundles = [])
     {
         parent::__construct($env, $debug);
     }
@@ -211,7 +211,7 @@ class ShutdownCacheKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(private string $dir)
+    public function __construct(private readonly string $dir)
     {
         parent::__construct('shutdown', true);
     }

@@ -55,7 +55,7 @@ use Symfony\Contracts\Translation\TranslatorTrait;
 
 class ChoiceType extends AbstractType
 {
-    private ChoiceListFactoryInterface $choiceListFactory;
+    private readonly ChoiceListFactoryInterface $choiceListFactory;
 
     /**
      * @var \WeakMap<ChoiceListView, array<string, array{array<array-key, ChoiceGroupView|ChoiceView>, array<array-key, ChoiceGroupView|ChoiceView>}>>|null
@@ -64,7 +64,7 @@ class ChoiceType extends AbstractType
 
     public function __construct(
         ?ChoiceListFactoryInterface $choiceListFactory = null,
-        private ?TranslatorInterface $translator = null,
+        private readonly ?TranslatorInterface $translator = null,
     ) {
         $this->choiceListFactory = $choiceListFactory ?? new CachingFactoryDecorator(
             new PropertyAccessDecorator(

@@ -42,7 +42,7 @@ class Firewall implements EventSubscriberInterface, ResetInterface
      * @param EventDispatcherInterface|null $dispatcher Passing a dispatcher is deprecated since Symfony 8.2
      */
     public function __construct(
-        private FirewallMapInterface $map,
+        private readonly FirewallMapInterface $map,
         ?EventDispatcherInterface $dispatcher = null,
     ) {
         if (null !== $dispatcher) {

@@ -22,8 +22,8 @@ class RememberMeDetails
     public const COOKIE_DELIMITER = ':';
 
     public function __construct(
-        private string $userIdentifier,
-        private int $expires,
+        private readonly string $userIdentifier,
+        private readonly int $expires,
         private string $value,
     ) {
     }

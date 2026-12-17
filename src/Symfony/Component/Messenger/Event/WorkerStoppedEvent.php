@@ -21,7 +21,7 @@ use Symfony\Component\Messenger\Worker;
 final class WorkerStoppedEvent
 {
     public function __construct(
-        private Worker $worker,
+        private readonly Worker $worker,
     ) {
     }
 

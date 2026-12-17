@@ -34,14 +34,14 @@ use Symfony\Contracts\Service\ResetInterface;
  */
 class AmazonSqsTransport implements TransportInterface, BatchSenderInterface, KeepaliveReceiverInterface, SetupableTransportInterface, CloseableTransportInterface, MessageCountAwareInterface, ResetInterface
 {
-    private SerializerInterface $serializer;
+    private readonly SerializerInterface $serializer;
 
     public function __construct(
         private Connection $connection,
         ?SerializerInterface $serializer = null,
         private (ReceiverInterface&MessageCountAwareInterface)|null $receiver = null,
         private ?SenderInterface $sender = null,
-        private bool $handleRetries = true,
+        private readonly bool $handleRetries = true,
         private ?LoggerInterface $logger = null,
     ) {
         $this->serializer = $serializer ?? new PhpSerializer();

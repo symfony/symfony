@@ -37,7 +37,7 @@ class CamelCaseToSnakeCaseNameConverter implements NameConverterInterface
      */
     public function __construct(
         private ?array $attributes = null,
-        private bool $lowerCamelCase = true,
+        private readonly bool $lowerCamelCase = true,
     ) {
     }
 

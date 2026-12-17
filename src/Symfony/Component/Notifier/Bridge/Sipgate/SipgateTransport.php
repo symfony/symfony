@@ -29,9 +29,9 @@ final class SipgateTransport extends AbstractTransport
     protected const HOST = 'api.sipgate.com';
 
     public function __construct(
-        private string $tokenId,
-        #[\SensitiveParameter] private string $token,
-        private ?string $senderId = null,
+        private readonly string $tokenId,
+        #[\SensitiveParameter] private readonly string $token,
+        private readonly ?string $senderId = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

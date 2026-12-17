@@ -52,12 +52,12 @@ class DynamoDbStore implements PersistingStoreInterface
     ];
 
     private DynamoDbClient $client;
-    private string $tableName;
-    private string $idAttr;
-    private string $tokenAttr;
-    private string $expirationAttr;
-    private int $readCapacityUnits;
-    private int $writeCapacityUnits;
+    private readonly string $tableName;
+    private readonly string $idAttr;
+    private readonly string $tokenAttr;
+    private readonly string $expirationAttr;
+    private readonly int $readCapacityUnits;
+    private readonly int $writeCapacityUnits;
 
     public function __construct(
         #[\SensitiveParameter] DynamoDbClient|string $clientOrDsn,

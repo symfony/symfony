@@ -18,8 +18,8 @@ namespace Symfony\Component\Clock;
  */
 final class MonotonicClock implements ClockInterface
 {
-    private int $sOffset;
-    private int $usOffset;
+    private readonly int $sOffset;
+    private readonly int $usOffset;
     private \DateTimeZone $timezone;
 
     /**

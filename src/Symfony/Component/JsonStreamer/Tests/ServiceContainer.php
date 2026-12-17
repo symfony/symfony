@@ -22,7 +22,7 @@ class ServiceContainer implements ContainerInterface
      * @param array<string, mixed> $services
      */
     public function __construct(
-        private array $services = [],
+        private readonly array $services = [],
     ) {
     }
 

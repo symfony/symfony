@@ -30,9 +30,9 @@ class LogoutUrlGenerator implements ResetInterface
     private ?string $currentFirewallContext = null;
 
     public function __construct(
-        private ?RequestStack $requestStack = null,
-        private ?UrlGeneratorInterface $router = null,
-        private ?TokenStorageInterface $tokenStorage = null,
+        private readonly ?RequestStack $requestStack = null,
+        private readonly ?UrlGeneratorInterface $router = null,
+        private readonly ?TokenStorageInterface $tokenStorage = null,
     ) {
     }
 

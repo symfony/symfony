@@ -37,8 +37,8 @@ class RouterMatchCommand extends Command
      * @param iterable<mixed, ExpressionFunctionProviderInterface> $expressionLanguageProviders
      */
     public function __construct(
-        private RouterInterface $router,
-        private iterable $expressionLanguageProviders = [],
+        private readonly RouterInterface $router,
+        private readonly iterable $expressionLanguageProviders = [],
     ) {
         parent::__construct();
     }

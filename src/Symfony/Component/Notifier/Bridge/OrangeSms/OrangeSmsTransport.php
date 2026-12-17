@@ -25,10 +25,10 @@ final class OrangeSmsTransport extends AbstractTransport
     protected const HOST = 'api.orange.com';
 
     public function __construct(
-        private string $clientID,
-        #[\SensitiveParameter] private string $clientSecret,
-        private string $from,
-        private ?string $senderName = null,
+        private readonly string $clientID,
+        #[\SensitiveParameter] private readonly string $clientSecret,
+        private readonly string $from,
+        private readonly ?string $senderName = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

@@ -28,10 +28,10 @@ use Symfony\Component\Security\Http\AccessMapInterface;
 class ChannelListener extends AbstractListener
 {
     public function __construct(
-        private AccessMapInterface $map,
+        private readonly AccessMapInterface $map,
         private ?LoggerInterface $logger = null,
-        private int $httpPort = 80,
-        private int $httpsPort = 443,
+        private readonly int $httpPort = 80,
+        private readonly int $httpsPort = 443,
     ) {
     }
 

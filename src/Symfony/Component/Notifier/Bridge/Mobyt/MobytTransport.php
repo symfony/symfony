@@ -28,12 +28,12 @@ final class MobytTransport extends AbstractTransport
 {
     protected const HOST = 'app.mobyt.fr';
 
-    private string $typeQuality;
+    private readonly string $typeQuality;
 
     public function __construct(
-        private string $accountSid,
-        #[\SensitiveParameter] private string $authToken,
-        private string $from,
+        private readonly string $accountSid,
+        #[\SensitiveParameter] private readonly string $authToken,
+        private readonly string $from,
         ?string $typeQuality = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,

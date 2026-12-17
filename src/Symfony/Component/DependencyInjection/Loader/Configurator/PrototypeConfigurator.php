@@ -46,9 +46,9 @@ class PrototypeConfigurator extends AbstractServiceConfigurator
         private PhpFileLoader $loader,
         Definition $defaults,
         string $namespace,
-        private string $resource,
-        private bool $allowParent,
-        private ?string $path = null,
+        private readonly string $resource,
+        private readonly bool $allowParent,
+        private readonly ?string $path = null,
     ) {
         $definition = new Definition();
         $definition->setPublic($defaults->isPublic());

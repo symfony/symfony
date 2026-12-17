@@ -37,8 +37,8 @@ final class HttplugWaitLoop
     public function __construct(
         private HttpClientInterface $client,
         private ?\SplObjectStorage $promisePool,
-        private ResponseFactoryInterface $responseFactory,
-        private StreamFactoryInterface $streamFactory,
+        private readonly ResponseFactoryInterface $responseFactory,
+        private readonly StreamFactoryInterface $streamFactory,
     ) {
     }
 

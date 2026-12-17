@@ -45,8 +45,8 @@ class Logger extends AbstractLogger implements DebugLoggerInterface
         LogLevel::EMERGENCY => 600,
     ];
 
-    private int $minLevelIndex;
-    private \Closure $formatter;
+    private readonly int $minLevelIndex;
+    private readonly \Closure $formatter;
     private bool $debug = false;
     private array $logs = [];
     private array $errorCount = [];

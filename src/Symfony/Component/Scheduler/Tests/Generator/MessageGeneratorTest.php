@@ -114,7 +114,7 @@ class MessageGeneratorTest extends TestCase
         }
 
         $scheduleProvider = new class($schedule) implements ScheduleProviderInterface {
-            private Schedule $schedule;
+            private readonly Schedule $schedule;
 
             public function __construct(array $schedule)
             {

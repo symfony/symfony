@@ -24,7 +24,7 @@ use Twig\Environment;
 final class WrappedTemplatedEmail
 {
     public function __construct(
-        private Environment $twig,
+        private readonly Environment $twig,
         private TemplatedEmail $message,
     ) {
     }

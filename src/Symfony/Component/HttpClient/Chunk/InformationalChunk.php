@@ -18,7 +18,7 @@ namespace Symfony\Component\HttpClient\Chunk;
  */
 class InformationalChunk extends DataChunk
 {
-    private array $status;
+    private readonly array $status;
 
     public function __construct(int $statusCode, array $headers)
     {

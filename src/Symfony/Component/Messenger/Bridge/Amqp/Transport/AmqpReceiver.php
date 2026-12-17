@@ -29,7 +29,7 @@ use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
  */
 class AmqpReceiver implements QueueReceiverInterface, ConnectionKeepaliveReceiverInterface, MessageCountAwareInterface
 {
-    private SerializerInterface $serializer;
+    private readonly SerializerInterface $serializer;
     private ?string $lastQueueName = null;
 
     public function __construct(

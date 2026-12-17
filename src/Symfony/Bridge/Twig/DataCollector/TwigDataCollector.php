@@ -32,7 +32,7 @@ class TwigDataCollector extends DataCollector implements LateDataCollectorInterf
 
     public function __construct(
         private Profile $profile,
-        private ?Environment $twig = null,
+        private readonly ?Environment $twig = null,
     ) {
     }
 

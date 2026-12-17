@@ -87,8 +87,8 @@ class PhpConfigReferenceDumpPass implements CompilerPassInterface
         PHPDOC;
 
     public function __construct(
-        private string $referenceFile,
-        private ExtensionConfigTrees $configTrees,
+        private readonly string $referenceFile,
+        private readonly ExtensionConfigTrees $configTrees,
     ) {
     }
 

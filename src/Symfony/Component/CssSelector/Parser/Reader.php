@@ -25,7 +25,7 @@ class Reader
 {
     private static array $anchoredPatterns = [];
 
-    private int $length;
+    private readonly int $length;
     private int $position = 0;
 
     public function __construct(

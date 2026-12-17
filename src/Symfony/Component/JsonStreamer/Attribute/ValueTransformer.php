@@ -23,8 +23,8 @@ use Symfony\Component\JsonStreamer\Transformer\PropertyValueTransformerInterface
 #[\Attribute(\Attribute::TARGET_PROPERTY)]
 class ValueTransformer
 {
-    private \Closure|string|null $streamToNative;
-    private \Closure|string|null $nativeToStream;
+    private readonly \Closure|string|null $streamToNative;
+    private readonly \Closure|string|null $nativeToStream;
 
     /**
      * @param (callable(mixed, array<string, mixed>=): mixed)|string|null $streamToNative

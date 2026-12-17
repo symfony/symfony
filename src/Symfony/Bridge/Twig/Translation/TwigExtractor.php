@@ -39,7 +39,7 @@ class TwigExtractor extends AbstractFileExtractor implements ExtractorInterface
     private string $prefix = '';
 
     public function __construct(
-        private Environment $twig,
+        private readonly Environment $twig,
     ) {
     }
 

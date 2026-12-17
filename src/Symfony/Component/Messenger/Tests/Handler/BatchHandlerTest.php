@@ -108,10 +108,10 @@ class BatchHandlerTestHandler implements BatchHandlerInterface
     use BatchHandlerTrait;
 
     public function __construct(
-        private ?\Throwable $error = null,
-        private ?\Throwable $processError = null,
-        private int $acksBeforeProcessError = 0,
-        private int $batchSize = 10,
+        private readonly ?\Throwable $error = null,
+        private readonly ?\Throwable $processError = null,
+        private readonly int $acksBeforeProcessError = 0,
+        private readonly int $batchSize = 10,
     ) {
     }
 

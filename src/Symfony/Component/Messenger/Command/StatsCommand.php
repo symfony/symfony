@@ -32,8 +32,8 @@ use Symfony\Component\Messenger\Transport\Receiver\MessageCountAwareInterface;
 class StatsCommand extends Command
 {
     public function __construct(
-        private ContainerInterface $transportLocator,
-        private array $transportNames = [],
+        private readonly ContainerInterface $transportLocator,
+        private readonly array $transportNames = [],
     ) {
         parent::__construct();
     }

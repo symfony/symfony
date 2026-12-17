@@ -33,7 +33,7 @@ class TaggedIteratorArgument extends IteratorArgument
      * @param bool        $excludeSelf    Whether to automatically exclude the referencing service from the iterator
      */
     public function __construct(
-        private string $tag,
+        private readonly string $tag,
         ?string $indexAttribute = null,
         bool|string|null $needsIndexes = false,
         array|bool $exclude = [],

@@ -185,7 +185,7 @@ class ChoiceTypeSortChoicesTest extends TypeTestCase
         $translator = new class($this->translator) implements TranslatorInterface {
             public int $calls = 0;
 
-            public function __construct(private TranslatorInterface $translator)
+            public function __construct(private readonly TranslatorInterface $translator)
             {
             }
 

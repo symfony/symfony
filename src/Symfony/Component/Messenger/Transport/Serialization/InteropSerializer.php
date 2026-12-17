@@ -41,9 +41,9 @@ final class InteropSerializer implements SerializerInterface, MessageTypeAwareSe
      * @param iterable<StampHeaderMapperInterface>                                                  $stampHeaderMappers The mappers between stamps and plain headers, the first one that maps a header or a stamp class wins
      */
     public function __construct(
-        private SerializerInterface $inner,
-        private string|\Closure|null $messageType = null,
-        private iterable $stampHeaderMappers = [new IdentityStampHeaderMapper()],
+        private readonly SerializerInterface $inner,
+        private readonly string|\Closure|null $messageType = null,
+        private readonly iterable $stampHeaderMappers = [new IdentityStampHeaderMapper()],
     ) {
     }
 

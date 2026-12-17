@@ -16,8 +16,8 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
 require __DIR__.'/autoload.php';
 
 return static fn (array $context) => new class($context['APP_ENV'], $context['SOME_VAR']) implements HttpKernelInterface {
-    private string $env;
-    private string $var;
+    private readonly string $env;
+    private readonly string $var;
 
     public function __construct(string $env, string $var)
     {

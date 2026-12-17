@@ -19,7 +19,7 @@ namespace Symfony\Component\EventDispatcher;
 class ImmutableEventDispatcher implements EventDispatcherInterface
 {
     public function __construct(
-        private EventDispatcherInterface $dispatcher,
+        private readonly EventDispatcherInterface $dispatcher,
     ) {
     }
 

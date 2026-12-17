@@ -38,9 +38,9 @@ class JsonManifestVersionStrategy implements VersionStrategyInterface
      * @param bool   $strictMode   Throws an exception for unknown paths
      */
     public function __construct(
-        private string $manifestPath,
+        private readonly string $manifestPath,
         private ?HttpClientInterface $httpClient = null,
-        private bool $strictMode = false,
+        private readonly bool $strictMode = false,
     ) {
         if (null === $this->httpClient && ($scheme = parse_url($this->manifestPath, \PHP_URL_SCHEME)) && str_starts_with($scheme, 'http')) {
             throw new LogicException(\sprintf('The "%s" class needs an HTTP client to use a remote manifest. Try running "composer require symfony/http-client".', self::class));

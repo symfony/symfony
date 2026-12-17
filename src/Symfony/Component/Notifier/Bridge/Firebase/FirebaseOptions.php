@@ -25,7 +25,7 @@ class FirebaseOptions implements MessageOptionsInterface
      * @param array<string, string> $data arbitrary meta-data (both keys and values must be a string)
      */
     public function __construct(
-        private string $target,
+        private readonly string $target,
         protected array $options = [],
         array $data = [],
         protected TargetType $targetType = TargetType::Topic,

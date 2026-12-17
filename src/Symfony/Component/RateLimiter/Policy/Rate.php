@@ -27,8 +27,8 @@ final class Rate
     private const MAX_SECONDS = 2147483647;
 
     public function __construct(
-        private \DateInterval $refillTime,
-        private int $refillAmount = 1,
+        private readonly \DateInterval $refillTime,
+        private readonly int $refillAmount = 1,
     ) {
         if (TimeUtil::dateIntervalToSeconds($refillTime) < 1) {
             throw new InvalidIntervalException('The refill interval must be at least one second.');

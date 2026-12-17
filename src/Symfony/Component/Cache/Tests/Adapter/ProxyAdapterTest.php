@@ -73,7 +73,7 @@ class ProxyAdapterTest extends AdapterTestCase
 
 class TestingArrayAdapter extends ArrayAdapter
 {
-    private CacheItemInterface $item;
+    private readonly CacheItemInterface $item;
 
     public function __construct(CacheItemInterface $item)
     {

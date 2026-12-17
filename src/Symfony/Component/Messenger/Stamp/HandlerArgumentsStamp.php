@@ -17,7 +17,7 @@ namespace Symfony\Component\Messenger\Stamp;
 final class HandlerArgumentsStamp implements NonSendableStampInterface
 {
     public function __construct(
-        private array $additionalArguments,
+        private readonly array $additionalArguments,
     ) {
     }
 

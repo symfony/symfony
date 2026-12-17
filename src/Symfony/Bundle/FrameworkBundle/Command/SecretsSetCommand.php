@@ -34,8 +34,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 final class SecretsSetCommand extends Command
 {
     public function __construct(
-        private AbstractVault $vault,
-        private ?AbstractVault $localVault = null,
+        private readonly AbstractVault $vault,
+        private readonly ?AbstractVault $localVault = null,
     ) {
         parent::__construct();
     }

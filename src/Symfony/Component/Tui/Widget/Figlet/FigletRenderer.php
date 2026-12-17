@@ -35,7 +35,7 @@ use Symfony\Component\Tui\Style\Color;
 final class FigletRenderer
 {
     public function __construct(
-        private FigletFont $font,
+        private readonly FigletFont $font,
     ) {
     }
 

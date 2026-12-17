@@ -21,7 +21,7 @@ use Symfony\Contracts\HttpClient\ChunkInterface;
 class DataChunk implements ChunkInterface
 {
     public function __construct(
-        private int $offset = 0,
+        private readonly int $offset = 0,
         private string $content = '',
     ) {
     }

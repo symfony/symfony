@@ -23,7 +23,7 @@ use Symfony\Component\Security\Core\Role\RoleHierarchyInterface;
 class RoleHierarchyVoter extends RoleVoter
 {
     public function __construct(
-        private RoleHierarchyInterface $roleHierarchy,
+        private readonly RoleHierarchyInterface $roleHierarchy,
         string $prefix = 'ROLE_',
     ) {
         parent::__construct($prefix);

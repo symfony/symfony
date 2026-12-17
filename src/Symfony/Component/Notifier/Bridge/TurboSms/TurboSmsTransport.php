@@ -35,8 +35,8 @@ final class TurboSmsTransport extends AbstractTransport
     private const SENDER_LIMIT = 20;
 
     public function __construct(
-        #[\SensitiveParameter] private string $authToken,
-        private string $from,
+        #[\SensitiveParameter] private readonly string $authToken,
+        private readonly string $from,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

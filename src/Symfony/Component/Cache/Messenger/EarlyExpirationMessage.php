@@ -107,9 +107,9 @@ final class EarlyExpirationMessage
     }
 
     private function __construct(
-        private CacheItem $item,
+        private readonly CacheItem $item,
         private string $pool,
-        private string|array $callback,
+        private readonly string|array $callback,
     ) {
     }
 }

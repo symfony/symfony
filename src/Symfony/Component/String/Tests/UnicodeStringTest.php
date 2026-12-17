@@ -83,7 +83,7 @@ class UnicodeStringTest extends AbstractUnicodeTestCase
         yield 'array' => ['abc', $nfc.'abc', [$nfd]];
 
         yield 'stringable' => ['abc', $nfc.'abc', new class($nfd) implements \Stringable {
-            public function __construct(private string $s)
+            public function __construct(private readonly string $s)
             {
             }
 

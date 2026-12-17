@@ -52,7 +52,7 @@ class PlantUmlDumper implements DumperInterface
     ];
 
     public function __construct(
-        private string $transitionType,
+        private readonly string $transitionType,
     ) {
         if (!\in_array($transitionType, self::TRANSITION_TYPES, true)) {
             throw new \InvalidArgumentException("Transition type '$transitionType' does not exist.");

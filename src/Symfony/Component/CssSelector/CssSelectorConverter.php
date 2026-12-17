@@ -39,7 +39,7 @@ class CssSelectorConverter
      * @param bool $html Whether HTML support should be enabled. Disable it for XML documents
      */
     public function __construct(
-        private bool $html = true,
+        private readonly bool $html = true,
     ) {
         if ($html) {
             $this->cache = &self::$htmlCache;

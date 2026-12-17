@@ -23,14 +23,14 @@ class RouterContextStamp implements StampInterface
      * @param array<string, bool|float|int|string|null> $parameters
      */
     public function __construct(
-        private string $baseUrl,
-        private string $method,
-        private string $host,
-        private string $scheme,
-        private int $httpPort,
-        private int $httpsPort,
-        private string $pathInfo,
-        private string $queryString,
+        private readonly string $baseUrl,
+        private readonly string $method,
+        private readonly string $host,
+        private readonly string $scheme,
+        private readonly int $httpPort,
+        private readonly int $httpsPort,
+        private readonly string $pathInfo,
+        private readonly string $queryString,
         array $parameters = [],
     ) {
         $this->parameters = $parameters;

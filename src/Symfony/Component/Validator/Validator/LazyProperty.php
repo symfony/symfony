@@ -19,7 +19,7 @@ namespace Symfony\Component\Validator\Validator;
 class LazyProperty
 {
     public function __construct(
-        private \Closure $propertyValueCallback,
+        private readonly \Closure $propertyValueCallback,
     ) {
     }
 

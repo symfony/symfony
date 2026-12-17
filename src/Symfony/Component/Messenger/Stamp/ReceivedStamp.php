@@ -26,7 +26,7 @@ use Symfony\Component\Messenger\Middleware\SendMessageMiddleware;
 final class ReceivedStamp implements NonSendableStampInterface
 {
     public function __construct(
-        private string $transportName,
+        private readonly string $transportName,
     ) {
     }
 

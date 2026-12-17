@@ -22,7 +22,7 @@ final class ValidationStamp implements StampInterface
      * @param string[]|GroupSequence $groups
      */
     public function __construct(
-        private array|GroupSequence $groups,
+        private readonly array|GroupSequence $groups,
     ) {
     }
 

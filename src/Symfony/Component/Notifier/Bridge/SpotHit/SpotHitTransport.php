@@ -37,8 +37,8 @@ final class SpotHitTransport extends AbstractTransport
     private ?int $smsLongNBr = null;
 
     public function __construct(
-        #[\SensitiveParameter] private string $token,
-        private ?string $from = null,
+        #[\SensitiveParameter] private readonly string $token,
+        private readonly ?string $from = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

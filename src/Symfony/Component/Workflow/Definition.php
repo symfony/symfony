@@ -25,7 +25,7 @@ final class Definition
     private array $places = [];
     private array $transitions = [];
     private array $initialPlaces = [];
-    private MetadataStoreInterface $metadataStore;
+    private readonly MetadataStoreInterface $metadataStore;
 
     /**
      * @param string[]             $places

@@ -35,7 +35,7 @@ final class CompiledEventDispatcher implements EventDispatcherInterface
      */
     public function __construct(
         private array $listeners,
-        private ContainerInterface $locator,
+        private readonly ContainerInterface $locator,
     ) {
     }
 

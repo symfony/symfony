@@ -948,7 +948,7 @@ class DummySymfonySerializerInvalidConstructor
 }
 class DummyMessageWithPrivateConstructorProperty
 {
-    public function __construct(private string $secret)
+    public function __construct(private readonly string $secret)
     {
     }
 }

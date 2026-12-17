@@ -23,8 +23,8 @@ use Symfony\Component\Messenger\Middleware\SendMessageMiddleware;
 final class SentStamp implements NonSendableStampInterface
 {
     public function __construct(
-        private string $senderClass,
-        private ?string $senderAlias = null,
+        private readonly string $senderClass,
+        private readonly ?string $senderAlias = null,
     ) {
     }
 

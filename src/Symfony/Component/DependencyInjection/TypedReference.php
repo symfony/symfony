@@ -29,7 +29,7 @@ class TypedReference extends Reference
      */
     public function __construct(
         string $id,
-        private string $type,
+        private readonly string $type,
         int $invalidBehavior = ContainerInterface::EXCEPTION_ON_INVALID_REFERENCE,
         ?string $name = null,
         private array $attributes = [],

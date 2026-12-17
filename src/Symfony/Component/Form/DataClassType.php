@@ -31,10 +31,10 @@ final class DataClassType extends AbstractType
      * @param array<string, mixed>                                          $options
      */
     public function __construct(
-        private string $dataClass,
+        private readonly string $dataClass,
         private string $parent,
-        private string $blockPrefix,
-        private array $fields,
+        private readonly string $blockPrefix,
+        private readonly array $fields,
         private array $options,
     ) {
     }

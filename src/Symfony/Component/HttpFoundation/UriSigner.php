@@ -30,8 +30,8 @@ class UriSigner
     private const STATUS_MISSING = 3;
     private const STATUS_EXPIRED = 4;
 
-    private array $secrets;
-    private ?\DateInterval $defaultExpiration;
+    private readonly array $secrets;
+    private readonly ?\DateInterval $defaultExpiration;
 
     /**
      * @param string|non-empty-list<string> $secret              The secret, or a list of secrets to rotate it: the first one signs, all of them verify
@@ -41,8 +41,8 @@ class UriSigner
      */
     public function __construct(
         #[\SensitiveParameter] string|array $secret,
-        private string $hashParameter = '_hash',
-        private string $expirationParameter = '_expiration',
+        private readonly string $hashParameter = '_hash',
+        private readonly string $expirationParameter = '_expiration',
         private ?ClockInterface $clock = null,
         \DateInterval|int|null $defaultExpiration = null,
     ) {

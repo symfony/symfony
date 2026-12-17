@@ -24,7 +24,7 @@ namespace Symfony\Component\CssSelector\Node;
 class HashNode extends AbstractNode
 {
     public function __construct(
-        private NodeInterface $selector,
+        private readonly NodeInterface $selector,
         private string $id,
     ) {
     }

@@ -27,10 +27,10 @@ final class EsendexTransport extends AbstractTransport
     protected const HOST = 'api.esendex.com';
 
     public function __construct(
-        private string $email,
-        #[\SensitiveParameter] private string $password,
-        private string $accountReference,
-        private string $from,
+        private readonly string $email,
+        #[\SensitiveParameter] private readonly string $password,
+        private readonly string $accountReference,
+        private readonly string $from,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

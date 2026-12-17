@@ -22,7 +22,7 @@ use Symfony\Component\Messenger\Stamp\DelayStamp;
 class MessengerController
 {
     public function __construct(
-        private MessageBusInterface $bus,
+        private readonly MessageBusInterface $bus,
     ) {
     }
 

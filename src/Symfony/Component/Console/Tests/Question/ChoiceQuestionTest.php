@@ -183,7 +183,7 @@ class ChoiceQuestionTest extends TestCase
 
 class StringChoice
 {
-    private string $string;
+    private readonly string $string;
 
     public function __construct(string $string)
     {

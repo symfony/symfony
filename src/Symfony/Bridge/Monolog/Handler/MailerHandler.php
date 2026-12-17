@@ -27,7 +27,7 @@ final class MailerHandler extends AbstractProcessingHandler
 {
     public const TRUNCATION_MARKER = '[...]';
 
-    private \Closure|Email $messageTemplate;
+    private readonly \Closure|Email $messageTemplate;
 
     /**
      * @param int<0, max> $subjectMaxLength The maximum number of characters of the formatted subject;
@@ -37,11 +37,11 @@ final class MailerHandler extends AbstractProcessingHandler
      *                                      resulting subject never exceeds $subjectMaxLength characters.
      */
     public function __construct(
-        private MailerInterface $mailer,
+        private readonly MailerInterface $mailer,
         callable|Email $messageTemplate,
         string|int|Level $level = Level::Debug,
         bool $bubble = true,
-        private int $subjectMaxLength = 200,
+        private readonly int $subjectMaxLength = 200,
     ) {
         if ($subjectMaxLength < 0 || (0 < $subjectMaxLength && $subjectMaxLength < \strlen(self::TRUNCATION_MARKER))) {
             throw new \InvalidArgumentException(\sprintf('The "$subjectMaxLength" argument must be 0 (to disable truncation) or at least %d (the length of the "%s" marker).', \strlen(self::TRUNCATION_MARKER), self::TRUNCATION_MARKER));

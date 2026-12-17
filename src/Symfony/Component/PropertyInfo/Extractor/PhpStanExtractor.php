@@ -49,16 +49,16 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
     private PhpDocParser $phpDocParser;
     private Lexer $lexer;
 
-    private StringTypeResolver $stringTypeResolver;
-    private TypeContextFactory $typeContextFactory;
+    private readonly StringTypeResolver $stringTypeResolver;
+    private readonly TypeContextFactory $typeContextFactory;
 
     /** @var array<string, array{PhpDocNode|null, int|null, string|null, string|null, string|null}> */
     private array $docBlocks = [];
     /** @var array<string, array{PhpDocNode, string, string|null}|false> */
     private array $constructorDocBlocks = [];
-    private array $mutatorPrefixes;
-    private array $accessorPrefixes;
-    private array $arrayMutatorPrefixes;
+    private readonly array $mutatorPrefixes;
+    private readonly array $accessorPrefixes;
+    private readonly array $arrayMutatorPrefixes;
 
     /** @var array<string, TypeContext> */
     private array $contexts = [];
@@ -68,7 +68,7 @@ final class PhpStanExtractor implements PropertyDescriptionExtractorInterface, P
      * @param list<string>|null $accessorPrefixes
      * @param list<string>|null $arrayMutatorPrefixes
      */
-    public function __construct(?array $mutatorPrefixes = null, ?array $accessorPrefixes = null, ?array $arrayMutatorPrefixes = null, private bool $allowPrivateAccess = true, ?StringTypeResolver $stringTypeResolver = null, ?TypeContextFactory $typeContextFactory = null)
+    public function __construct(?array $mutatorPrefixes = null, ?array $accessorPrefixes = null, ?array $arrayMutatorPrefixes = null, private readonly bool $allowPrivateAccess = true, ?StringTypeResolver $stringTypeResolver = null, ?TypeContextFactory $typeContextFactory = null)
     {
         if (!class_exists(ContextFactory::class)) {
             throw new \LogicException(\sprintf('Unable to use the "%s" class as the "phpdocumentor/type-resolver" package is not installed. Try running composer require "phpdocumentor/type-resolver".', __CLASS__));

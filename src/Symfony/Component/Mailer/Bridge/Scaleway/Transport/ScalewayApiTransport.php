@@ -30,8 +30,8 @@ final class ScalewayApiTransport extends AbstractApiTransport
 
     public function __construct(
         private string $projectId,
-        #[\SensitiveParameter] private string $token,
-        private ?string $region = null,
+        #[\SensitiveParameter] private readonly string $token,
+        private readonly ?string $region = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
         ?LoggerInterface $logger = null,

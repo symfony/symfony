@@ -42,10 +42,10 @@ class TraceableEventDispatcher implements EventDispatcherInterface, ResetInterfa
     private int $currentRequestHash = 0;
 
     public function __construct(
-        private EventDispatcherInterface $dispatcher,
+        private readonly EventDispatcherInterface $dispatcher,
         protected Stopwatch $stopwatch,
         protected ?LoggerInterface $logger = null,
-        private ?RequestStack $requestStack = null,
+        private readonly ?RequestStack $requestStack = null,
         protected readonly ?\Closure $disabled = null,
     ) {
     }

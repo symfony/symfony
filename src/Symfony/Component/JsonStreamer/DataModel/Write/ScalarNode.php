@@ -25,8 +25,8 @@ use Symfony\Component\TypeInfo\Type\BuiltinType;
 final class ScalarNode implements DataModelNodeInterface
 {
     public function __construct(
-        private string $accessor,
-        private BuiltinType $type,
+        private readonly string $accessor,
+        private readonly BuiltinType $type,
     ) {
     }
 

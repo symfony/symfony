@@ -20,7 +20,7 @@ class HttpTransportException extends TransportException
 {
     public function __construct(
         string $message,
-        private ResponseInterface $response,
+        private readonly ResponseInterface $response,
         int $code = 0,
         ?\Throwable $previous = null,
     ) {

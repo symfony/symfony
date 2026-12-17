@@ -469,8 +469,8 @@ class EncryptedTypeTest extends TestCase
     {
         return new class($target, $this->envelopes) implements EnvelopeEncrypterInterface, EnvelopeDecrypterInterface {
             public function __construct(
-                private EnvelopeEncrypterInterface&EnvelopeDecrypterInterface $target,
-                private EnvelopeDecrypterInterface $legacy,
+                private readonly EnvelopeEncrypterInterface&EnvelopeDecrypterInterface $target,
+                private readonly EnvelopeDecrypterInterface $legacy,
             ) {
             }
 
@@ -490,8 +490,8 @@ class EncryptedTypeTest extends TestCase
     {
         return new class($inner, $own, $seen) implements EnvelopeEncrypterInterface, EnvelopeDecrypterInterface {
             public function __construct(
-                private EnvelopeEncrypterInterface&EnvelopeDecrypterInterface $inner,
-                private string $own,
+                private readonly EnvelopeEncrypterInterface&EnvelopeDecrypterInterface $inner,
+                private readonly string $own,
                 private array &$seen,
             ) {
             }

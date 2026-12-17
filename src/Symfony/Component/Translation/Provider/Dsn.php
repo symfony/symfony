@@ -20,14 +20,14 @@ use Symfony\Component\Translation\Exception\MissingRequiredOptionException;
  */
 final class Dsn
 {
-    private ?string $scheme;
-    private ?string $host;
-    private ?string $user;
-    private ?string $password;
-    private ?int $port;
-    private ?string $path;
+    private readonly ?string $scheme;
+    private readonly ?string $host;
+    private readonly ?string $user;
+    private readonly ?string $password;
+    private readonly ?int $port;
+    private readonly ?string $path;
     private array $options = [];
-    private string $originalDsn;
+    private readonly string $originalDsn;
 
     public function __construct(#[\SensitiveParameter] string $dsn)
     {

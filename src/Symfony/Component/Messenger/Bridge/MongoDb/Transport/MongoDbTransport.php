@@ -31,7 +31,7 @@ class MongoDbTransport implements TransportInterface, BatchSenderInterface, Setu
 
     public function __construct(
         private Connection $connection,
-        private SerializerInterface $serializer,
+        private readonly SerializerInterface $serializer,
     ) {
     }
 

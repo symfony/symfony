@@ -33,7 +33,7 @@ class SortableIterator implements \IteratorAggregate
     public const SORT_BY_SIZE = 10;
 
     /** @var \Traversable<string, \SplFileInfo> */
-    private \Traversable $iterator;
+    private readonly \Traversable $iterator;
     private \Closure|int $sort;
     /** @var array<int, string> */
     private array $sortKeys = [];

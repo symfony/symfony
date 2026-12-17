@@ -30,9 +30,9 @@ use Symfony\Component\HttpKernel\KernelEvents;
  */
 class DebugHandlersListener implements EventSubscriberInterface
 {
-    private string|object|null $earlyHandler;
+    private readonly string|object|null $earlyHandler;
     private ?\Closure $exceptionHandler;
-    private bool|\Closure $webMode;
+    private readonly bool|\Closure $webMode;
     private bool $firstCall = true;
     private bool $hasTerminatedWithException = false;
     private ?\WeakReference $configuredErrorHandler = null;

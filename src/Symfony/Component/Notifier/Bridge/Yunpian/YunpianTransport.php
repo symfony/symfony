@@ -30,7 +30,7 @@ class YunpianTransport extends AbstractTransport
     protected const HOST = 'sms.yunpian.com';
 
     public function __construct(
-        #[\SensitiveParameter] private string $apiKey,
+        #[\SensitiveParameter] private readonly string $apiKey,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

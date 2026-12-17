@@ -333,7 +333,7 @@ final class AesGcmSivTest extends TestCase
     private static function client(\Closure $handler): RequestClientInterface
     {
         return new class($handler) implements RequestClientInterface {
-            public function __construct(private \Closure $handler)
+            public function __construct(private readonly \Closure $handler)
             {
             }
 

@@ -24,7 +24,7 @@ use Symfony\Component\Messenger\Transport\TransportInterface;
  */
 class BeanstalkdTransport implements TransportInterface, KeepaliveReceiverInterface, MessageCountAwareInterface, CloseableTransportInterface
 {
-    private SerializerInterface $serializer;
+    private readonly SerializerInterface $serializer;
     private BeanstalkdReceiver $receiver;
     private BeanstalkdSender $sender;
 

@@ -27,7 +27,7 @@ class ErrorChunk implements ChunkInterface
     private ?\Throwable $error = null;
 
     public function __construct(
-        private int $offset,
+        private readonly int $offset,
         \Throwable|string $error,
     ) {
         if (\is_string($error)) {

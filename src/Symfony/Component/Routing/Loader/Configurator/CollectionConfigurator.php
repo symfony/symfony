@@ -30,8 +30,8 @@ class CollectionConfigurator
     public function __construct(
         private RouteCollection $parent,
         string $name,
-        private ?self $parentConfigurator = null, // for GC control
-        private ?array $parentPrefixes = null,
+        private readonly ?self $parentConfigurator = null, // for GC control
+        private readonly ?array $parentPrefixes = null,
     ) {
         $this->name = $name;
         $this->collection = new RouteCollection();

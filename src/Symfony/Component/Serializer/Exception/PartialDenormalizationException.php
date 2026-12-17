@@ -23,8 +23,8 @@ class PartialDenormalizationException extends UnexpectedValueException
      * @param ExtraAttributesException[]      $extraAttributesErrors
      */
     public function __construct(
-        private mixed $data,
-        private array $notNormalizableErrors,
+        private readonly mixed $data,
+        private readonly array $notNormalizableErrors,
         array $extraAttributesErrors = [],
     ) {
         if ($extraAttributes = array_merge(...array_map(static fn (ExtraAttributesException $error) => $error->getExtraAttributes(), array_values($extraAttributesErrors)))) {

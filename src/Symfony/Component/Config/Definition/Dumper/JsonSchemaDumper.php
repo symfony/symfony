@@ -52,7 +52,7 @@ final class JsonSchemaDumper
         'object_null' => ['type' => ['object', 'array', 'null'], 'maxItems' => 0],
     ];
 
-    private array $typeDefs;
+    private readonly array $typeDefs;
     private bool $inListItem = false;
 
     /**

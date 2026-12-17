@@ -29,7 +29,7 @@ final class CommandChain
      * @param list<array{Command, InputInterface}> $levels
      */
     public function __construct(
-        private array $levels,
+        private readonly array $levels,
     ) {
     }
 

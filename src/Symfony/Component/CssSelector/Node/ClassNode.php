@@ -24,7 +24,7 @@ namespace Symfony\Component\CssSelector\Node;
 class ClassNode extends AbstractNode
 {
     public function __construct(
-        private NodeInterface $selector,
+        private readonly NodeInterface $selector,
         private string $name,
     ) {
     }

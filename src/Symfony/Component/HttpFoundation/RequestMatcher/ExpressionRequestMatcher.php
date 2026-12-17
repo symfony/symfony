@@ -24,8 +24,8 @@ use Symfony\Component\HttpFoundation\RequestMatcherInterface;
 class ExpressionRequestMatcher implements RequestMatcherInterface
 {
     public function __construct(
-        private ExpressionLanguage $language,
-        private Expression|string $expression,
+        private readonly ExpressionLanguage $language,
+        private readonly Expression|string $expression,
     ) {
     }
 

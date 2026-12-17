@@ -66,8 +66,8 @@ class AddFifoStampTest extends MiddlewareTestCase
 class WithMessageDeduplicationIdAndMessageGroupIdMessage implements MessageDeduplicationAwareInterface, MessageGroupAwareInterface
 {
     public function __construct(
-        private string $messageGroupId,
-        private string $messageDeduplicationId,
+        private readonly string $messageGroupId,
+        private readonly string $messageDeduplicationId,
     ) {
     }
 
@@ -85,7 +85,7 @@ class WithMessageDeduplicationIdAndMessageGroupIdMessage implements MessageDedup
 class WithMessageDeduplicationIdMessage implements MessageDeduplicationAwareInterface
 {
     public function __construct(
-        private string $messageDeduplicationId,
+        private readonly string $messageDeduplicationId,
     ) {
     }
 
@@ -98,7 +98,7 @@ class WithMessageDeduplicationIdMessage implements MessageDeduplicationAwareInte
 class WithMessageGroupIdMessage implements MessageGroupAwareInterface
 {
     public function __construct(
-        private string $messageGroupId,
+        private readonly string $messageGroupId,
     ) {
     }
 

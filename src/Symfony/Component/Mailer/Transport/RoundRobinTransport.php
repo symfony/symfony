@@ -38,8 +38,8 @@ class RoundRobinTransport implements TransportInterface
      * @param TransportInterface[] $transports
      */
     public function __construct(
-        private array $transports,
-        private int $retryPeriod = 60,
+        private readonly array $transports,
+        private readonly int $retryPeriod = 60,
         private LoggerInterface $logger = new NullLogger(),
     ) {
         if (!$transports) {

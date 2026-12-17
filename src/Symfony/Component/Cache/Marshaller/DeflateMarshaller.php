@@ -26,8 +26,8 @@ class DeflateMarshaller implements MarshallerInterface
      * @param int                 $compressionLevel -1 for zlib's default, 0 for no compression, or 1 to 9
      */
     public function __construct(
-        private MarshallerInterface $marshaller,
-        private int $compressionLevel = -1,
+        private readonly MarshallerInterface $marshaller,
+        private readonly int $compressionLevel = -1,
     ) {
         if (!\function_exists('gzdeflate')) {
             throw new CacheException('The "zlib" PHP extension is not loaded.');

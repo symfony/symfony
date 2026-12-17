@@ -26,8 +26,8 @@ class CacheTokenVerifier implements TokenVerifierInterface
      */
     public function __construct(
         private CacheItemPoolInterface $cache,
-        private int $outdatedTokenTtl = 60,
-        private string $cacheKeyPrefix = 'rememberme-stale-',
+        private readonly int $outdatedTokenTtl = 60,
+        private readonly string $cacheKeyPrefix = 'rememberme-stale-',
     ) {
     }
 

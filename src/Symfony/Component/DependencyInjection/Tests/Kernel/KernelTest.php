@@ -262,7 +262,7 @@ class TestKernel extends AbstractKernel
 {
     use KernelTrait;
 
-    public function __construct(private string $projectDir)
+    public function __construct(private readonly string $projectDir)
     {
         parent::__construct('test', false);
     }

@@ -22,9 +22,9 @@ class FileQuestion extends Question
 {
     public function __construct(
         string $question,
-        private bool $allowPaste = true,
-        private bool $allowPath = true,
-        private bool $multiple = false,
+        private readonly bool $allowPaste = true,
+        private readonly bool $allowPath = true,
+        private readonly bool $multiple = false,
     ) {
         parent::__construct($question);
 

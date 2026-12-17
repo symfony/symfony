@@ -232,7 +232,7 @@ class TraceableMessageBusTest extends TestCase
         $traceableBus = new TraceableMessageBus(new MessageBus());
         $bus = new class($traceableBus) implements MessageBusInterface {
             public function __construct(
-                private MessageBusInterface $bus,
+                private readonly MessageBusInterface $bus,
             ) {
             }
 

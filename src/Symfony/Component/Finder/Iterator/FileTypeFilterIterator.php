@@ -29,7 +29,7 @@ class FileTypeFilterIterator extends \FilterIterator
      */
     public function __construct(
         \Iterator $iterator,
-        private int $mode,
+        private readonly int $mode,
     ) {
         parent::__construct($iterator);
     }

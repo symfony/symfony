@@ -24,7 +24,7 @@ class QueryParameterRequestMatcher implements RequestMatcherInterface
     /**
      * @var string[]
      */
-    private array $parameters;
+    private readonly array $parameters;
 
     /**
      * @param string[]|string $parameters A parameter or a list of parameters

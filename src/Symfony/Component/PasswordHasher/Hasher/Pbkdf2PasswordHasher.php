@@ -41,10 +41,10 @@ final class Pbkdf2PasswordHasher implements LegacyPasswordHasherInterface
      * @param int    $length             Length of derived key to create
      */
     public function __construct(
-        private string $algorithm = 'sha512',
-        private bool $encodeHashAsBase64 = true,
-        private int $iterations = 1000,
-        private int $length = 40,
+        private readonly string $algorithm = 'sha512',
+        private readonly bool $encodeHashAsBase64 = true,
+        private readonly int $iterations = 1000,
+        private readonly int $length = 40,
     ) {
         try {
             $this->encodedLength = \strlen($this->hash('', 'salt'));

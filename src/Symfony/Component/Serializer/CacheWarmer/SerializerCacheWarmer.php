@@ -36,10 +36,10 @@ final class SerializerCacheWarmer extends AbstractPhpFileCacheWarmer
      * @param iterable<iterable<class-string>> $classProviders
      */
     public function __construct(
-        private array $loaders,
+        private readonly array $loaders,
         string $phpArrayFile,
-        private iterable $classProviders = [],
-        private ?CacheItemPoolInterface $fallbackPool = null,
+        private readonly iterable $classProviders = [],
+        private readonly ?CacheItemPoolInterface $fallbackPool = null,
     ) {
         parent::__construct($phpArrayFile);
     }

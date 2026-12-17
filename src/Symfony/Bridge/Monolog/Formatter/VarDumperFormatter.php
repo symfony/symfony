@@ -20,7 +20,7 @@ use Symfony\Component\VarDumper\Cloner\VarCloner;
  */
 final class VarDumperFormatter implements FormatterInterface
 {
-    private VarCloner $cloner;
+    private readonly VarCloner $cloner;
 
     public function __construct(?VarCloner $cloner = null)
     {

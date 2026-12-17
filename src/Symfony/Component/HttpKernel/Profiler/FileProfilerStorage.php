@@ -21,7 +21,7 @@ class FileProfilerStorage implements ProfilerStorageInterface
     /**
      * Folder where profiler data are stored.
      */
-    private string $folder;
+    private readonly string $folder;
 
     /**
      * Constructs the file storage using a "dsn-like" path.

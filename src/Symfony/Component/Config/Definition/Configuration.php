@@ -25,9 +25,9 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 class Configuration implements ConfigurationInterface
 {
     public function __construct(
-        private ConfigurableInterface $subject,
+        private readonly ConfigurableInterface $subject,
         private ?ContainerBuilder $container,
-        private string $alias,
+        private readonly string $alias,
     ) {
     }
 

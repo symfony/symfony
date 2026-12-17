@@ -222,8 +222,8 @@ trait MessengerAssertionsTrait
              * @param non-empty-list<InMemoryTransport> $transports
              */
             public function __construct(
-                private array $transports,
-                private bool $skipFailedMessages,
+                private readonly array $transports,
+                private readonly bool $skipFailedMessages,
             ) {
                 $this->origins = new \WeakMap();
             }

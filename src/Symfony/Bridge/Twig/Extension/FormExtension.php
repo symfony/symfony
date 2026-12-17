@@ -35,7 +35,7 @@ use Twig\TwigTest;
 final class FormExtension extends AbstractExtension
 {
     public function __construct(
-        private ?TranslatorInterface $translator = null,
+        private readonly ?TranslatorInterface $translator = null,
     ) {
     }
 

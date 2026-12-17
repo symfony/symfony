@@ -24,7 +24,7 @@ use Psr\Http\Message\ResponseInterface as Psr7ResponseInterface;
 final class HttplugPromise implements HttplugPromiseInterface
 {
     public function __construct(
-        private GuzzlePromiseInterface $promise,
+        private readonly GuzzlePromiseInterface $promise,
     ) {
     }
 

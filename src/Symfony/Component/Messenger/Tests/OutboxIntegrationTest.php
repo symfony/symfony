@@ -283,7 +283,7 @@ class OutboxTestBatchSender implements BatchSenderInterface
     public array $batches = [];
 
     public function __construct(
-        private SenderInterface $outbox,
+        private readonly SenderInterface $outbox,
     ) {
     }
 
@@ -305,7 +305,7 @@ class OutboxTestTargetSender implements SenderInterface
     public int $failures = 0;
 
     public function __construct(
-        private SenderInterface $target,
+        private readonly SenderInterface $target,
     ) {
     }
 

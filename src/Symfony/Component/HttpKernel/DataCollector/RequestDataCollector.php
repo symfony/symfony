@@ -44,7 +44,7 @@ class RequestDataCollector extends DataCollector implements EventSubscriberInter
     private ?Request $request = null;
 
     public function __construct(
-        private ?RequestStack $requestStack = null,
+        private readonly ?RequestStack $requestStack = null,
     ) {
         $this->controllers = new \SplObjectStorage();
         $this->sessionData = new \SplObjectStorage();

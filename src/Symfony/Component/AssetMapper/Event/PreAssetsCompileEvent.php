@@ -22,7 +22,7 @@ use Symfony\Contracts\EventDispatcher\Event;
 class PreAssetsCompileEvent extends Event
 {
     public function __construct(
-        private OutputInterface $output,
+        private readonly OutputInterface $output,
     ) {
     }
 

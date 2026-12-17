@@ -20,7 +20,7 @@ namespace Symfony\Component\Config\Resource;
  */
 class DirectoryResource implements SelfCheckingResourceInterface
 {
-    private string $resource;
+    private readonly string $resource;
     private ?string $hash = null;
 
     /**

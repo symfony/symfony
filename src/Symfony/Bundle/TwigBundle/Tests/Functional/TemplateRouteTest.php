@@ -76,7 +76,7 @@ class TemplateRouteTest extends TestCase
 class TemplateRouteKernel extends Kernel
 {
     public function __construct(
-        private string $routingFile,
+        private readonly string $routingFile,
     ) {
         parent::__construct(pathinfo($routingFile, \PATHINFO_FILENAME), false);
     }

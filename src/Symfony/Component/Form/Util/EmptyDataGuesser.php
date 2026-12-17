@@ -24,7 +24,7 @@ use Symfony\Component\PropertyInfo\PropertyWriteInfo;
  */
 final class EmptyDataGuesser
 {
-    private ReflectionExtractor $writeInfoExtractor;
+    private readonly ReflectionExtractor $writeInfoExtractor;
 
     /** @var array<string, string|bool|null> */
     private array $guesses = [];

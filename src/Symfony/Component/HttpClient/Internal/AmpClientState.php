@@ -58,12 +58,12 @@ final class AmpClientState extends ClientState
     public array $pausedResponses = [];
     public array $streamingResponses = [];
 
-    private \Closure $clientConfigurator;
+    private readonly \Closure $clientConfigurator;
 
     public function __construct(
         ?callable $clientConfigurator,
-        private int $maxHostConnections,
-        private int $maxPendingPushes,
+        private readonly int $maxHostConnections,
+        private readonly int $maxPendingPushes,
         private ?LoggerInterface &$logger,
     ) {
         $clientConfigurator ??= static fn (PooledHttpClient $client) => new InterceptedHttpClient($client, new RetryRequests(2), []);
@@ -243,11 +243,11 @@ final class AmpClientState extends ClientState
 
         $maxHostConnections = 0 < $this->maxHostConnections ? $this->maxHostConnections : \PHP_INT_MAX;
         $pool = new class($createConnector, $handleConnector, $context) implements ConnectionFactory {
-            private DefaultConnectionFactory $factory;
+            private readonly DefaultConnectionFactory $factory;
 
             public function __construct(
-                private \Closure $createConnector,
-                private SocketConnector $handleConnector,
+                private readonly \Closure $createConnector,
+                private readonly SocketConnector $handleConnector,
                 private ConnectContext $context,
             ) {
                 $this->factory = new DefaultConnectionFactory($createConnector($handleConnector), $context);

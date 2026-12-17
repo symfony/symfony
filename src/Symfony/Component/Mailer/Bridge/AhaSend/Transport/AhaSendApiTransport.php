@@ -36,12 +36,12 @@ final class AhaSendApiTransport extends AbstractApiTransport
 {
     private const HOST = 'api.ahasend.com';
 
-    private bool $legacy;
+    private readonly bool $legacy;
 
     public function __construct(
         #[\SensitiveParameter] private readonly string $apiKey,
         ?HttpClientInterface $client = null,
-        private ?EventDispatcherInterface $dispatcher = null,
+        private readonly ?EventDispatcherInterface $dispatcher = null,
         ?LoggerInterface $logger = null,
         private readonly ?string $accountId = null,
     ) {

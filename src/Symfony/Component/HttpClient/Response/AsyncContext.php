@@ -40,7 +40,7 @@ final class AsyncContext
         ResponseInterface &$response,
         array &$info,
         private $content,
-        private int $offset,
+        private readonly int $offset,
         float &$maxDurationExpiry = 0.0,
     ) {
         $this->passthru = &$passthru;

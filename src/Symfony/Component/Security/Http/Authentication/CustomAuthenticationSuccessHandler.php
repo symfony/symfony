@@ -24,9 +24,9 @@ class CustomAuthenticationSuccessHandler implements AuthenticationSuccessHandler
      * @param array $options Options for processing a successful authentication attempt
      */
     public function __construct(
-        private AuthenticationSuccessHandlerInterface $handler,
+        private readonly AuthenticationSuccessHandlerInterface $handler,
         private array $options,
-        private string $firewallName,
+        private readonly string $firewallName,
     ) {
     }
 

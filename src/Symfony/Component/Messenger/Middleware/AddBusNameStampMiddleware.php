@@ -22,7 +22,7 @@ use Symfony\Component\Messenger\Stamp\BusNameStamp;
 class AddBusNameStampMiddleware implements MiddlewareInterface
 {
     public function __construct(
-        private string $busName,
+        private readonly string $busName,
     ) {
     }
 

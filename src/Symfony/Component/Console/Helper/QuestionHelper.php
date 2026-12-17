@@ -44,7 +44,7 @@ class QuestionHelper extends Helper
     private static bool $stdinIsInteractive;
 
     public function __construct(
-        private ?EventDispatcherInterface $dispatcher = null,
+        private readonly ?EventDispatcherInterface $dispatcher = null,
     ) {
     }
 

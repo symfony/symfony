@@ -63,7 +63,7 @@ class RecordingTransport implements TransportInterface
     public array $sent = [];
 
     public function __construct(
-        private ?\Throwable $failure = null,
+        private readonly ?\Throwable $failure = null,
     ) {
     }
 

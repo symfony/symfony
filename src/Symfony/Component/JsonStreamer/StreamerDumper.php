@@ -39,9 +39,9 @@ final class StreamerDumper
     private ?Filesystem $fs = null;
 
     public function __construct(
-        private PropertyMetadataLoaderInterface $propertyMetadataLoader,
-        private string $cacheDir,
-        private ?ConfigCacheFactoryInterface $cacheFactory = null,
+        private readonly PropertyMetadataLoaderInterface $propertyMetadataLoader,
+        private readonly string $cacheDir,
+        private readonly ?ConfigCacheFactoryInterface $cacheFactory = null,
     ) {
     }
 

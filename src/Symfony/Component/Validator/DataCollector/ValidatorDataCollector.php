@@ -30,7 +30,7 @@ use Symfony\Component\VarDumper\Cloner\Stub;
 class ValidatorDataCollector extends DataCollector implements LateDataCollectorInterface
 {
     public function __construct(
-        private TraceableValidator $validator,
+        private readonly TraceableValidator $validator,
     ) {
         $this->reset();
     }

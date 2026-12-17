@@ -28,9 +28,9 @@ final class TypeInfoFormTypeGuesserCacheWarmer extends AbstractPhpFileCacheWarme
      * @param string                            $phpArrayFile The PHP file where the guesses are cached
      */
     public function __construct(
-        private array $fields,
+        private readonly array $fields,
         string $phpArrayFile,
-        private ?TypeResolverInterface $typeResolver = null,
+        private readonly ?TypeResolverInterface $typeResolver = null,
     ) {
         parent::__construct($phpArrayFile);
     }

@@ -37,7 +37,7 @@ abstract class AbstractTransport implements TransportInterface
 
     public function __construct(
         protected ?HttpClientInterface $client = null,
-        private ?EventDispatcherInterface $dispatcher = null,
+        private readonly ?EventDispatcherInterface $dispatcher = null,
     ) {
         if (null === $client) {
             if (!class_exists(HttpClient::class)) {

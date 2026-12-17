@@ -35,9 +35,9 @@ final class TranslationPullCommand extends Command
     use TranslationTrait;
 
     public function __construct(
-        private TranslationProviderCollection $providerCollection,
-        private TranslationWriterInterface $writer,
-        private TranslationReaderInterface $reader,
+        private readonly TranslationProviderCollection $providerCollection,
+        private readonly TranslationWriterInterface $writer,
+        private readonly TranslationReaderInterface $reader,
         private string $defaultLocale,
         private array $transPaths = [],
         private array $enabledLocales = [],

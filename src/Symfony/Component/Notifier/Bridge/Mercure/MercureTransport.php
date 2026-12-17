@@ -30,14 +30,14 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final class MercureTransport extends AbstractTransport
 {
-    private string|array $topics;
+    private readonly string|array $topics;
 
     /**
      * @param string|string[]|null $topics
      */
     public function __construct(
-        private HubInterface $hub,
-        private string $hubId,
+        private readonly HubInterface $hub,
+        private readonly string $hubId,
         string|array|null $topics = null,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,

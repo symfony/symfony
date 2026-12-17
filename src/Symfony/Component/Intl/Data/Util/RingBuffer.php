@@ -38,7 +38,7 @@ class RingBuffer implements \ArrayAccess
     private int $cursor = 0;
 
     public function __construct(
-        private int $size,
+        private readonly int $size,
     ) {
     }
 

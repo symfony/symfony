@@ -42,7 +42,7 @@ final class BatchCollector implements MessageBusInterface
     private array $pending = [];
 
     public function __construct(
-        private MessageBusInterface $bus,
+        private readonly MessageBusInterface $bus,
     ) {
     }
 

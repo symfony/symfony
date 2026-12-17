@@ -31,9 +31,9 @@ final class WhatsAppTransport extends AbstractTransport
     protected const HOST = 'graph.facebook.com';
 
     public function __construct(
-        #[\SensitiveParameter] private string $accessToken,
-        private string $phoneNumberId,
-        private string $apiVersion,
+        #[\SensitiveParameter] private readonly string $accessToken,
+        private readonly string $phoneNumberId,
+        private readonly string $apiVersion,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

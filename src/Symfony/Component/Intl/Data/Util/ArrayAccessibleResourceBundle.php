@@ -26,7 +26,7 @@ use Symfony\Component\Intl\Exception\BadMethodCallException;
 class ArrayAccessibleResourceBundle implements \ArrayAccess, \IteratorAggregate, \Countable
 {
     public function __construct(
-        private \ResourceBundle $bundleImpl,
+        private readonly \ResourceBundle $bundleImpl,
     ) {
     }
 

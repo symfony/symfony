@@ -19,10 +19,10 @@ use Symfony\Component\Messenger\Envelope;
  */
 final class RedeliveryStamp implements StampInterface
 {
-    private \DateTimeInterface $redeliveredAt;
+    private readonly \DateTimeInterface $redeliveredAt;
 
     public function __construct(
-        private int $retryCount,
+        private readonly int $retryCount,
         ?\DateTimeInterface $redeliveredAt = null,
     ) {
         $this->redeliveredAt = $redeliveredAt ?? Clock::get()->now();

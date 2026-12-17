@@ -23,7 +23,7 @@ use Symfony\Contracts\Service\ServiceSubscriberInterface;
 class ReflectionClassResource implements SelfCheckingResourceInterface
 {
     private array $files = [];
-    private string $className;
+    private readonly string $className;
     private array $excludedVendors = [];
     private string $hash;
 

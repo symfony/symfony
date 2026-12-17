@@ -24,7 +24,7 @@ class ChainAccessor implements DataAccessorInterface
      * @param DataAccessorInterface[]|iterable $accessors
      */
     public function __construct(
-        private iterable $accessors,
+        private readonly iterable $accessors,
     ) {
     }
 

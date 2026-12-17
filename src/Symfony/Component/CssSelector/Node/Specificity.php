@@ -31,8 +31,8 @@ class Specificity
 
     public function __construct(
         private int $a,
-        private int $b,
-        private int $c,
+        private readonly int $b,
+        private readonly int $c,
     ) {
     }
 

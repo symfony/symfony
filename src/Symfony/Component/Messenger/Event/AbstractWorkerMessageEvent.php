@@ -18,7 +18,7 @@ abstract class AbstractWorkerMessageEvent
 {
     public function __construct(
         private Envelope $envelope,
-        private string $receiverName,
+        private readonly string $receiverName,
     ) {
     }
 

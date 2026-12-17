@@ -29,8 +29,8 @@ final class SmsProximaTransport extends AbstractTransport
     protected const HOST = 'sms-proxima.com';
 
     public function __construct(
-        #[\SensitiveParameter] private string $token,
-        private string $from,
+        #[\SensitiveParameter] private readonly string $token,
+        private readonly string $from,
         ?HttpClientInterface $client = null,
         ?EventDispatcherInterface $dispatcher = null,
     ) {

@@ -33,7 +33,7 @@ final class ExtensionConfigTrees implements CompilerPassInterface
      * @param array<class-string, array<string, bool>> $bundlesDefinition
      */
     public function __construct(
-        private array $bundlesDefinition,
+        private readonly array $bundlesDefinition,
     ) {
     }
 

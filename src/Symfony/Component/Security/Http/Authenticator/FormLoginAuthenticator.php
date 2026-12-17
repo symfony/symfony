@@ -48,10 +48,10 @@ class FormLoginAuthenticator extends AbstractLoginFormAuthenticator implements R
     private HttpKernelInterface $httpKernel;
 
     public function __construct(
-        private HttpUtils $httpUtils,
-        private UserProviderInterface $userProvider,
-        private AuthenticationSuccessHandlerInterface $successHandler,
-        private AuthenticationFailureHandlerInterface $failureHandler,
+        private readonly HttpUtils $httpUtils,
+        private readonly UserProviderInterface $userProvider,
+        private readonly AuthenticationSuccessHandlerInterface $successHandler,
+        private readonly AuthenticationFailureHandlerInterface $failureHandler,
         array $options,
     ) {
         $this->options = array_merge([

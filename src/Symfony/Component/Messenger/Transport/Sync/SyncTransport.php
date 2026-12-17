@@ -53,10 +53,10 @@ use Symfony\Component\Messenger\Transport\TransportInterface;
 class SyncTransport implements TransportInterface
 {
     public function __construct(
-        private MessageBusInterface $messageBus,
-        private ?RetryStrategyInterface $retryStrategy = null,
-        private ?SenderInterface $failureSender = null,
-        private ?EventDispatcherInterface $eventDispatcher = null,
+        private readonly MessageBusInterface $messageBus,
+        private readonly ?RetryStrategyInterface $retryStrategy = null,
+        private readonly ?SenderInterface $failureSender = null,
+        private readonly ?EventDispatcherInterface $eventDispatcher = null,
         private ?LoggerInterface $logger = null,
     ) {
     }

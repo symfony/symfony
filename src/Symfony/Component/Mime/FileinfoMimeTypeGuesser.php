@@ -33,7 +33,7 @@ class FileinfoMimeTypeGuesser implements MimeTypeGuesserInterface
      * @see https://php.net/finfo-open
      */
     public function __construct(
-        private ?string $magicFile = null,
+        private readonly ?string $magicFile = null,
     ) {
     }
 

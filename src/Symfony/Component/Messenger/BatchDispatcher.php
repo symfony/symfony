@@ -26,7 +26,7 @@ use Symfony\Component\Messenger\Transport\Sender\BatchCollector;
 final class BatchDispatcher
 {
     public function __construct(
-        private MessageBusInterface $bus,
+        private readonly MessageBusInterface $bus,
     ) {
     }
 

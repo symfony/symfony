@@ -28,8 +28,8 @@ final class CompiledExpressionLanguage extends ExpressionLanguage
      * @param string|null $compiledExpressionsFile A file generated with dumpCompiled()
      */
     public function __construct(
-        private ExpressionLanguage $expressionLanguage,
-        private ?string $compiledExpressionsFile = null,
+        private readonly ExpressionLanguage $expressionLanguage,
+        private readonly ?string $compiledExpressionsFile = null,
     ) {
         // the parent constructor is not called: every method delegates to the decorated expression language
     }

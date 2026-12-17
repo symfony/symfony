@@ -38,7 +38,7 @@ class EnvelopeListener implements EventSubscriberInterface
     public function __construct(
         Address|string|null $sender = null,
         ?array $recipients = null,
-        private array $allowedRecipients = [],
+        private readonly array $allowedRecipients = [],
     ) {
         if (null !== $sender) {
             $this->sender = Address::create($sender);

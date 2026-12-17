@@ -16,7 +16,7 @@ namespace Symfony\Component\Scheduler\Trigger;
  */
 abstract class AbstractDecoratedTrigger implements StatefulTriggerInterface
 {
-    public function __construct(private TriggerInterface $inner)
+    public function __construct(private readonly TriggerInterface $inner)
     {
     }
 

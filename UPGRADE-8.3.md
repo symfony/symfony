@@ -167,6 +167,19 @@ JsonStreamer
    Before, one of the two properties was ignored.
    Give each property its own streamed name, or make the property that must not be streamed non-public
 
+KeyManagement
+-------------
+
+ * [BC BREAK] The HashiCorp Vault bridge now sends AAD as Vault's `associated_data` parameter and no longer sends a `context`.
+   If your Transit keys were created with `derived=true`, add the `derived` option to the DSN to keep the previous behavior.
+   This includes the keys that Vault created on their first `encrypt` call (upsert), since the bridge always sent a `context`.
+   Without the option, encrypting with such a key fails with a "missing 'context' for key derivation" error and decrypting throws a `DecryptionFailedException`:
+
+   ```diff
+   -hashicorp-vault-transit://token@vault.example.com:8200/v1/
+   +hashicorp-vault-transit://token@vault.example.com:8200/v1/?derived=1
+   ```
+
 Lock
 ----
 

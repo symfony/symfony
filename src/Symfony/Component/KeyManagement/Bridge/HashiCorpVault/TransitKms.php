@@ -38,11 +38,12 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
  * The token is then invalidated and the request is retried once with a new one.
  * Other 403s, like a policy that lacks a capability, are not retried since a new token would not fix them.
  *
- * AAD is prefixed with {@see self::CONTEXT_PREFIX} and passed as Vault's `context` parameter (HKDF input).
- * Nonempty AAD is refused for keys not created with `derived=true`, since Vault silently ignores the context on those.
+ * AAD is passed as Vault's `associated_data` parameter, which needs Vault 1.13 or later.
+ * No `context` is sent, so keys created with `derived=true` need the `$derivedKeys` argument.
  *
+ * With `$derivedKeys`, AAD is prefixed with {@see self::CONTEXT_PREFIX} and passed as Vault's `context` parameter (HKDF input) instead.
+ * Nonempty AAD is then refused for keys not created with `derived=true`, since Vault silently ignores the context on those.
  * Every request has a nonempty context, as required by derived keys, and different AAD bytes always produce different contexts.
- * A derived key is therefore usable when the caller passes no AAD.
  * With `convergent_encryption=true`, equal plaintexts with the same AAD produce equal ciphertexts.
  * See the bridge README for migration guidance and the security differences from AEAD AAD.
  *
@@ -71,19 +72,23 @@ final class TransitKms implements DecrypterInterface, EncrypterInterface, DataKe
      */
     private array $keyIsDerived = [];
 
+    /**
+     * @param bool $derivedKeys Whether the keys were created with `derived=true`
+     */
     public function __construct(
         private readonly HttpClientInterface $client,
         private readonly TokenProviderInterface $tokens,
         private readonly string $mountPoint = 'transit',
         private readonly ?string $namespace = null,
+        private readonly bool $derivedKeys = false,
     ) {
     }
 
     public function encrypt(string $keyId, #[\SensitiveParameter] string $plaintext, string $aad = ''): Ciphertext
     {
-        $body = ['plaintext' => base64_encode($plaintext), 'context' => base64_encode($this->contextFor($keyId, $aad, false))];
+        $body = ['plaintext' => base64_encode($plaintext)] + $this->aadParameters($keyId, $aad, false);
 
-        $data = $this->request('POST', \sprintf('%s/encrypt/%s', self::encodePath($this->mountPoint), rawurlencode($keyId)), $body, $keyId);
+        $data = $this->request('POST', \sprintf('%s/encrypt/%s', self::encodePath($this->mountPoint), rawurlencode($keyId)), $body, $keyId, false, isset($body['associated_data']));
 
         if (!isset($data['ciphertext']) || !\is_string($data['ciphertext'])) {
             throw new RuntimeException('Vault returned a malformed response (missing "ciphertext").');
@@ -94,9 +99,9 @@ final class TransitKms implements DecrypterInterface, EncrypterInterface, DataKe
 
     public function decrypt(Ciphertext $ciphertext, string $aad = ''): string
     {
-        $body = ['ciphertext' => $ciphertext->blob, 'context' => base64_encode($this->contextFor($ciphertext->keyId, $aad, true))];
+        $body = ['ciphertext' => $ciphertext->blob] + $this->aadParameters($ciphertext->keyId, $aad, true);
 
-        $data = $this->request('POST', \sprintf('%s/decrypt/%s', self::encodePath($this->mountPoint), rawurlencode($ciphertext->keyId)), $body, $ciphertext->keyId, true);
+        $data = $this->request('POST', \sprintf('%s/decrypt/%s', self::encodePath($this->mountPoint), rawurlencode($ciphertext->keyId)), $body, $ciphertext->keyId, true, isset($body['associated_data']));
 
         if (!isset($data['plaintext']) || !\is_string($data['plaintext'])) {
             throw new RuntimeException('Vault returned a malformed response (missing "plaintext").');
@@ -117,7 +122,14 @@ final class TransitKms implements DecrypterInterface, EncrypterInterface, DataKe
             throw new InvalidArgumentException(\sprintf('Vault Transit can only generate data keys of 16, 32 or 64 bytes, %d given.', $length));
         }
 
-        $body = ['bits' => $bits, 'context' => base64_encode($this->contextFor($keyId, $aad, false))];
+        if (!$this->derivedKeys && '' !== $aad) {
+            // Vault ignores `associated_data` on its `datakey` endpoints
+            $dataKey = random_bytes($length);
+
+            return new DataKey($dataKey, $this->encrypt($keyId, $dataKey, $aad));
+        }
+
+        $body = ['bits' => $bits] + $this->aadParameters($keyId, $aad, false);
 
         $data = $this->request('POST', \sprintf('%s/datakey/plaintext/%s', self::encodePath($this->mountPoint), rawurlencode($keyId)), $body, $keyId);
 
@@ -141,6 +153,21 @@ final class TransitKms implements DecrypterInterface, EncrypterInterface, DataKe
     public function unwrapDataKey(Ciphertext $wrapped, string $aad = ''): DataKey
     {
         return new DataKey($this->decrypt($wrapped, $aad), $wrapped);
+    }
+
+    /**
+     * AAD is sent as `associated_data`. A derived key requires a `context` on every request, so AAD is sent there instead:
+     * a convergent key derives its nonce from the context, so two AADs under one context would share a nonce.
+     *
+     * @return array{context?: string, associated_data?: string}
+     */
+    private function aadParameters(string $keyId, string $aad, bool $treatClientErrorAsDecryptionFailure): array
+    {
+        if ($this->derivedKeys) {
+            return ['context' => base64_encode($this->contextFor($keyId, $aad, $treatClientErrorAsDecryptionFailure))];
+        }
+
+        return '' === $aad ? [] : ['associated_data' => base64_encode($aad)];
     }
 
     private function contextFor(string $keyId, string $aad, bool $treatClientErrorAsDecryptionFailure): string
@@ -173,7 +200,7 @@ final class TransitKms implements DecrypterInterface, EncrypterInterface, DataKe
      *
      * @return array<string, mixed> The `data` field of the Vault response
      */
-    private function request(string $method, string $path, array $body, string $keyId, bool $treatClientErrorAsDecryptionFailure = false): array
+    private function request(string $method, string $path, array $body, string $keyId, bool $treatClientErrorAsDecryptionFailure = false, bool $refuseIgnoredParameters = false): array
     {
         $token = $this->getToken();
         $response = $this->send($method, $path, $body, $token);
@@ -228,6 +255,11 @@ final class TransitKms implements DecrypterInterface, EncrypterInterface, DataKe
             throw new RuntimeException(\sprintf('Vault returned a non-JSON response (HTTP %d) for "%s".', $status, $response->getInfo('url')), 0, $e);
         } catch (TransportExceptionInterface $e) {
             throw new RuntimeException(\sprintf('Failed to read the Vault response (HTTP %d) for "%s".', $status, $response->getInfo('url')), 0, $e);
+        }
+
+        if ($refuseIgnoredParameters && \is_array($payload['warnings'] ?? null) && str_contains($warnings = implode('; ', array_filter($payload['warnings'], \is_string(...))), 'associated_data')) {
+            // Vault 1.12 ignores `associated_data` and reports it in a warning
+            throw new UnsupportedOperationException(\sprintf('Vault ignored the "associated_data" parameter, so AAD cannot be enforced for key "%s": "%s".', $keyId, $warnings));
         }
 
         if (!\is_array($payload['data'] ?? null)) {

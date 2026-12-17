@@ -79,13 +79,14 @@ DSN scheme
 ----------
 
 ```
-hashicorp-vault-transit://<token>@<host>[:<port>][/<path>][?mount=<mount>&namespace=<ns>&timeout=<seconds>&max_duration=<seconds>]
+hashicorp-vault-transit://<token>@<host>[:<port>][/<path>][?mount=<mount>&namespace=<ns>&derived=1&timeout=<seconds>&max_duration=<seconds>]
 ```
 
 The HTTP base URI is built from `<host>[:<port>]<path>`; if `<path>` is empty
 it defaults to `/v1/`. The Vault token is taken from the user component of
 the DSN. Default mount point is `transit`. The `namespace` option maps to
-Vault's `X-Vault-Namespace` header (Vault Enterprise multi-tenancy).
+Vault's `X-Vault-Namespace` header (Vault Enterprise multi-tenancy). Set the
+`derived` option when the keys were created with `derived=true`.
 
 The `timeout` (idle timeout) and `max_duration` (whole request) options set
 the HTTP client's timeouts. When the factory is given no client, it builds one
@@ -104,7 +105,32 @@ hashicorp-vault-transit://s.token@vault.example.com:8200/v1/?mount=transit&names
 AAD support
 -----------
 
-The bridge passes `base64_encode("symfony/key-management/hashicorp-vault/transit/v1\0".$aad)` as Vault's `context` parameter for every request.
+The bridge passes the AAD as Vault's
+[`associated_data`](https://developer.hashicorp.com/vault/api-docs/secret/transit#associated_data)
+parameter, which requires Vault 1.13 or later and an AEAD key type. Older
+versions ignore the parameter: the bridge throws an
+`UnsupportedOperationException` when Vault reports it in a warning, which
+Vault 1.10 does not.
+
+Vault ignores `associated_data` on its `datakey` endpoints. When an AAD is
+passed, `generateDataKey()` generates the data key locally with
+`random_bytes()` and wraps it through the `encrypt` endpoint.
+
+AAD is treated as opaque bytes; if you have structured data, serialize it
+(e.g. canonical JSON with sorted keys) yourself and pass the resulting string.
+
+Derived keys
+------------
+
+Keys created with `derived=true` require a `context` on every request. To use
+them, set the `derived` DSN option, or the `$derivedKeys` argument of
+`TransitKms`:
+
+```
+hashicorp-vault-transit://s.token@vault.example.com:8200/v1/?derived=1
+```
+
+The bridge then passes `base64_encode("symfony/key-management/hashicorp-vault/transit/v1\0".$aad)` as Vault's `context` parameter for every request, instead of `associated_data`.
 This framing keeps arbitrary binary AAD distinct, including an empty AAD.
 Vault uses the context as HKDF input for keys created with `derived=true`.
 Vault silently ignores the context on non-derived keys.
@@ -120,11 +146,10 @@ Grant `read` on `<mount>/keys/*` too:
 path "transit/encrypt/*"           { capabilities = ["update"] }
 path "transit/decrypt/*"           { capabilities = ["update"] }
 path "transit/datakey/plaintext/*" { capabilities = ["update"] }
-# only needed when AAD is used, to tell derived keys from non-derived ones
+# only needed when AAD is used with derived keys
 path "transit/keys/*"              { capabilities = ["read"] }
 ```
 
-Derived keys require a nonempty context.
 The framing supplies a nonempty context even when the caller passes no AAD.
 The key configuration is read only for nonempty AAD, so the `read` permission above stays optional.
 With `convergent_encryption=true`, equal plaintexts with the same AAD produce equal ciphertexts.
@@ -132,10 +157,8 @@ Different AAD values create different convergence scopes.
 
 Note that Vault's `context` is a key-derivation input, not authenticated data
 in the AEAD sense. The practical effect is similar (different context →
-unable to decrypt) but the security model differs slightly from backends like
-AWS KMS, where `EncryptionContext` is integrity-protected. AAD is treated as
-opaque bytes; if you have structured data, serialize it (e.g. canonical JSON
-with sorted keys) yourself and pass the resulting string.
+unable to decrypt) but the security model differs slightly from
+`associated_data`.
 
 Migrating derived keys
 ----------------------

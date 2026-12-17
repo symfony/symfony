@@ -48,11 +48,11 @@ class TransitKmsTest extends TestCase
         [$method, $url, $body, $headers] = $captured;
         $this->assertSame('POST', $method);
         $this->assertSame('https://vault.local/v1/transit/encrypt/app', $url);
-        $this->assertSame(['plaintext' => base64_encode('hello'), 'context' => base64_encode("symfony/key-management/hashicorp-vault/transit/v1\0")], $body);
+        $this->assertSame(['plaintext' => base64_encode('hello')], $body);
         $this->assertContains('X-Vault-Token: s.token', $headers);
     }
 
-    public function testEncryptPrefixesAadBeforeEncodingTheContext()
+    public function testEncryptPrefixesAadBeforeEncodingTheContextOfADerivedKey()
     {
         $captured = null;
         $client = new MockHttpClient(static function ($m, $u, $o) use (&$captured) {
@@ -64,15 +64,15 @@ class TransitKmsTest extends TestCase
             return new MockResponse(json_encode(['data' => ['ciphertext' => 'vault:v1:x']]));
         }, 'https://vault.local/v1/');
 
-        (new TransitKms($client, new StaticTokenProvider('t')))->encrypt('app', 'hello', 'opaque-aad');
+        (new TransitKms($client, new StaticTokenProvider('t'), 'transit', null, true))->encrypt('app', 'hello', 'opaque-aad');
 
         $this->assertSame(base64_encode("symfony/key-management/hashicorp-vault/transit/v1\0opaque-aad"), $captured['context']);
     }
 
     #[DataProvider('provideDifferentAadValues')]
-    public function testDecryptionRequiresTheSameAad(string $aad, string $otherAad)
+    public function testDecryptionRequiresTheSameAad(string $aad, string $otherAad, bool $derivedKeys)
     {
-        $kms = $this->contextBoundKms();
+        $kms = $this->aadBoundKms($derivedKeys);
         $ciphertext = $kms->encrypt('app', 'hello', $aad);
 
         $this->assertSame('hello', $kms->decrypt($ciphertext, $aad));
@@ -82,9 +82,9 @@ class TransitKmsTest extends TestCase
     }
 
     #[DataProvider('provideDifferentAadValues')]
-    public function testUnwrappingRequiresTheSameAad(string $aad, string $otherAad)
+    public function testUnwrappingRequiresTheSameAad(string $aad, string $otherAad, bool $derivedKeys)
     {
-        $kms = $this->contextBoundKms();
+        $kms = $this->aadBoundKms($derivedKeys);
         $dataKey = $kms->generateDataKey('app', 32, $aad);
 
         $this->assertSame(
@@ -101,14 +101,88 @@ class TransitKmsTest extends TestCase
         $label = 'symfony/key-management/hashicorp-vault/transit/v1';
         $prefix = $label."\0";
 
-        yield 'fallback to empty' => [$label, ''];
-        yield 'empty to fallback' => ['', $label];
-        yield 'prefix to empty' => [$prefix, ''];
-        yield 'empty to prefix' => ['', $prefix];
-        yield 'binary to prefix' => ["\0\xFF", $prefix."\0\xFF"];
-        yield 'prefix to binary' => [$prefix."\0\xFF", "\0\xFF"];
-        yield 'NUL suffix' => ['tenant', "tenant\0"];
-        yield 'zero to empty' => ['0', ''];
+        foreach ([false, true] as $derivedKeys) {
+            $suffix = $derivedKeys ? ' with derived keys' : '';
+
+            yield 'fallback to empty'.$suffix => [$label, '', $derivedKeys];
+            yield 'empty to fallback'.$suffix => ['', $label, $derivedKeys];
+            yield 'prefix to empty'.$suffix => [$prefix, '', $derivedKeys];
+            yield 'empty to prefix'.$suffix => ['', $prefix, $derivedKeys];
+            yield 'binary to prefix'.$suffix => ["\0\xFF", $prefix."\0\xFF", $derivedKeys];
+            yield 'prefix to binary'.$suffix => [$prefix."\0\xFF", "\0\xFF", $derivedKeys];
+            yield 'NUL suffix'.$suffix => ['tenant', "tenant\0", $derivedKeys];
+            yield 'zero to empty'.$suffix => ['0', '', $derivedKeys];
+        }
+    }
+
+    public function testAadIsSentAsAssociatedDataWithoutReadingTheKey()
+    {
+        $requests = [];
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests): MockResponse {
+            $requests[] = [$method, $url, json_decode($options['body'], true)];
+
+            return new MockResponse(json_encode(['data' => ['ciphertext' => 'vault:v1:x', 'plaintext' => base64_encode('hello')]]));
+        }, 'https://vault.local/v1/');
+
+        $kms = new TransitKms($client, new StaticTokenProvider('t'));
+        $kms->decrypt($kms->encrypt('app', 'hello', 'opaque-aad'), 'opaque-aad');
+
+        $this->assertSame([
+            ['POST', 'https://vault.local/v1/transit/encrypt/app', ['plaintext' => base64_encode('hello'), 'associated_data' => base64_encode('opaque-aad')]],
+            ['POST', 'https://vault.local/v1/transit/decrypt/app', ['ciphertext' => 'vault:v1:x', 'associated_data' => base64_encode('opaque-aad')]],
+        ], $requests);
+    }
+
+    public function testGenerateDataKeyWithAadWrapsALocallyGeneratedKey()
+    {
+        $requests = [];
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests): MockResponse {
+            $requests[] = [$url, json_decode($options['body'], true)];
+
+            return new MockResponse(json_encode(['data' => ['ciphertext' => 'vault:v1:wrapped-dek']]));
+        }, 'https://vault.local/v1/');
+
+        $dataKey = (new TransitKms($client, new StaticTokenProvider('t')))->generateDataKey('app', 32, 'tenant-a');
+
+        $this->assertCount(1, $requests, 'Vault ignores "associated_data" on its "datakey" endpoints.');
+        [$url, $body] = $requests[0];
+        $this->assertSame('https://vault.local/v1/transit/encrypt/app', $url);
+        $this->assertSame(base64_encode('tenant-a'), $body['associated_data']);
+        $this->assertSame('vault:v1:wrapped-dek', $dataKey->wrapped->blob);
+
+        $key = $dataKey->use(static fn (string $key): string => $key);
+        $this->assertSame(32, \strlen($key));
+        $this->assertSame(base64_encode($key), $body['plaintext']);
+    }
+
+    #[DataProvider('provideOperationsWithAad')]
+    public function testAnIgnoredAadIsRefused(\Closure $operation)
+    {
+        $client = new MockHttpClient(static fn (): MockResponse => new MockResponse(json_encode([
+            'warnings' => ['Endpoint ignored these unrecognized parameters: [associated_data]'],
+            'data' => ['ciphertext' => 'vault:v1:x', 'plaintext' => base64_encode('hello')],
+        ])), 'https://vault.local/v1/');
+
+        $this->expectException(UnsupportedOperationException::class);
+        $this->expectExceptionMessage('associated_data');
+        $operation(new TransitKms($client, new StaticTokenProvider('t')));
+    }
+
+    public static function provideOperationsWithAad(): iterable
+    {
+        yield 'encrypt' => [static fn (TransitKms $kms) => $kms->encrypt('app', 'hello', 'opaque-aad')];
+        yield 'decrypt' => [static fn (TransitKms $kms) => $kms->decrypt(new Ciphertext('vault:v1:x', 'app'), 'opaque-aad')];
+        yield 'generateDataKey' => [static fn (TransitKms $kms) => $kms->generateDataKey('app', 32, 'opaque-aad')];
+    }
+
+    public function testAWarningAboutSomethingElseIsNotAnError()
+    {
+        $client = new MockHttpClient(new MockResponse(json_encode([
+            'warnings' => ['Endpoint ignored these unrecognized parameters: [other]'],
+            'data' => ['ciphertext' => 'vault:v1:x'],
+        ])), 'https://vault.local/v1/');
+
+        $this->assertSame('vault:v1:x', (new TransitKms($client, new StaticTokenProvider('t')))->encrypt('app', 'hello', 'opaque-aad')->blob);
     }
 
     public function testAadOnADerivedKeyIsAcceptedAndTheKeyIsReadOnce()
@@ -126,7 +200,7 @@ class TransitKmsTest extends TestCase
             return new MockResponse(json_encode(['data' => ['ciphertext' => 'vault:v1:x']]));
         }, 'https://vault.local/v1/');
 
-        $kms = new TransitKms($client, new StaticTokenProvider('t'));
+        $kms = new TransitKms($client, new StaticTokenProvider('t'), 'transit', null, true);
         $ciphertext = $kms->encrypt('app', 'hello', 'opaque-aad');
         $kms->decrypt($ciphertext, 'opaque-aad');
 
@@ -137,7 +211,7 @@ class TransitKmsTest extends TestCase
         ], $requests);
     }
 
-    public function testAadOnANonDerivedKeyIsRefused()
+    public function testAadOnANonDerivedKeyIsRefusedWhenKeysAreExpectedToBeDerived()
     {
         $client = new MockHttpClient(
             new MockResponse(json_encode(['data' => ['derived' => false]])),
@@ -146,10 +220,10 @@ class TransitKmsTest extends TestCase
 
         $this->expectException(UnsupportedOperationException::class);
         $this->expectExceptionMessage('derived');
-        (new TransitKms($client, new StaticTokenProvider('t')))->encrypt('app', 'hello', 'opaque-aad');
+        (new TransitKms($client, new StaticTokenProvider('t'), 'transit', null, true))->encrypt('app', 'hello', 'opaque-aad');
     }
 
-    public function testEmptyAadNeverTriggersTheKeyRead()
+    public function testEmptyAadNeverTriggersTheKeyReadOfADerivedKey()
     {
         $urls = [];
         $client = new MockHttpClient(static function ($m, $u) use (&$urls) {
@@ -158,7 +232,7 @@ class TransitKmsTest extends TestCase
             return new MockResponse(json_encode(['data' => ['ciphertext' => 'vault:v1:x']]));
         }, 'https://vault.local/v1/');
 
-        (new TransitKms($client, new StaticTokenProvider('t')))->encrypt('app', 'hello');
+        (new TransitKms($client, new StaticTokenProvider('t'), 'transit', null, true))->encrypt('app', 'hello');
 
         $this->assertSame(['https://vault.local/v1/transit/encrypt/app'], $urls);
     }
@@ -171,7 +245,7 @@ class TransitKmsTest extends TestCase
         );
 
         $this->expectException(KeyNotFoundException::class);
-        (new TransitKms($client, new StaticTokenProvider('t')))->encrypt('missing', 'hello', 'opaque-aad');
+        (new TransitKms($client, new StaticTokenProvider('t'), 'transit', null, true))->encrypt('missing', 'hello', 'opaque-aad');
     }
 
     public function testUnknownKeyOnTheAadCheckStaysMaskedOnDecrypt()
@@ -182,7 +256,7 @@ class TransitKmsTest extends TestCase
         );
 
         $this->expectException(DecryptionFailedException::class);
-        (new TransitKms($client, new StaticTokenProvider('t')))->decrypt(new Ciphertext('vault:v1:x', 'missing'), 'opaque-aad');
+        (new TransitKms($client, new StaticTokenProvider('t'), 'transit', null, true))->decrypt(new Ciphertext('vault:v1:x', 'missing'), 'opaque-aad');
     }
 
     public function testDecryptDecodesPlaintext()
@@ -326,7 +400,7 @@ class TransitKmsTest extends TestCase
 
         [$url, $body] = $captured;
         $this->assertSame('https://vault.local/v1/transit/datakey/plaintext/app', $url);
-        $this->assertSame(['bits' => 256, 'context' => base64_encode("symfony/key-management/hashicorp-vault/transit/v1\0")], $body);
+        $this->assertSame(['bits' => 256], $body);
         $this->assertSame('vault:v1:wrapped-dek', $dataKey->wrapped->blob);
 
         $extracted = $dataKey->use(static fn (string $p): string => $p);
@@ -345,7 +419,7 @@ class TransitKmsTest extends TestCase
             ]]));
         }, 'https://vault.local/v1/');
 
-        $kms = new TransitKms($client, new StaticTokenProvider('t'));
+        $kms = new TransitKms($client, new StaticTokenProvider('t'), 'transit', null, true);
         $kms->encrypt('app', 'hello');
         $kms->decrypt(new Ciphertext('vault:v1:wrapped', 'app'));
         $kms->generateDataKey('app', 32);
@@ -370,7 +444,7 @@ class TransitKmsTest extends TestCase
             ]]));
         }, 'https://vault.local/v1/');
 
-        $kms = new TransitKms($client, new StaticTokenProvider('t'));
+        $kms = new TransitKms($client, new StaticTokenProvider('t'), 'transit', null, true);
         $kms->unwrapDataKey($kms->generateDataKey('app', 32)->wrapped);
 
         $this->assertCount(2, $requests, 'the key configuration is not read, so no policy has to grant it.');
@@ -399,7 +473,7 @@ class TransitKmsTest extends TestCase
             ]]));
         }, 'https://vault.local/v1/');
 
-        $kms = new TransitKms($client, new StaticTokenProvider('t'));
+        $kms = new TransitKms($client, new StaticTokenProvider('t'), 'transit', null, true);
         $kms->unwrapDataKey($kms->generateDataKey('app', 32, '0')->wrapped, '0');
 
         $this->assertSame([base64_encode("symfony/key-management/hashicorp-vault/transit/v1\0".'0'), base64_encode("symfony/key-management/hashicorp-vault/transit/v1\0".'0')], $contexts, 'an AAD of "0" is not an absent one.');
@@ -424,7 +498,7 @@ class TransitKmsTest extends TestCase
             ]]));
         }, 'https://vault.local/v1/');
 
-        $kms = new TransitKms($client, new StaticTokenProvider('t'));
+        $kms = new TransitKms($client, new StaticTokenProvider('t'), 'transit', null, true);
         $kms->unwrapDataKey($kms->generateDataKey('app', 32, 'tenant-a')->wrapped, 'tenant-a');
 
         $this->assertSame([base64_encode("symfony/key-management/hashicorp-vault/transit/v1\0tenant-a"), base64_encode("symfony/key-management/hashicorp-vault/transit/v1\0tenant-a")], $contexts);
@@ -477,7 +551,7 @@ class TransitKmsTest extends TestCase
 
         $wrapped = (new TransitKms($client, new StaticTokenProvider('t')))->wrapDataKey('app', str_repeat("\xCC", 32));
 
-        $this->assertSame(['https://vault.local/v1/transit/encrypt/app', ['plaintext' => base64_encode(str_repeat("\xCC", 32)), 'context' => base64_encode("symfony/key-management/hashicorp-vault/transit/v1\0")]], $captured);
+        $this->assertSame(['https://vault.local/v1/transit/encrypt/app', ['plaintext' => base64_encode(str_repeat("\xCC", 32))]], $captured);
         $this->assertSame('vault:v1:wrapped', $wrapped->blob);
         $this->assertSame('app', $wrapped->keyId);
     }
@@ -627,7 +701,7 @@ class TransitKmsTest extends TestCase
         ], 'https://vault.local/v1/');
 
         try {
-            (new TransitKms($client, $tokens))->encrypt('app', 'hello', 'opaque-aad');
+            (new TransitKms($client, $tokens, 'transit', null, true))->encrypt('app', 'hello', 'opaque-aad');
             $this->fail('The 403 should be reported.');
         } catch (RuntimeException $e) {
             $this->assertStringContainsString('HTTP 403', $e->getMessage());
@@ -702,7 +776,7 @@ class TransitKmsTest extends TestCase
         ], 'https://vault.local/v1/');
 
         $this->expectException(UnsupportedOperationException::class);
-        (new TransitKms($client, $tokens))->encrypt('app', 'hello', 'opaque-aad');
+        (new TransitKms($client, $tokens, 'transit', null, true))->encrypt('app', 'hello', 'opaque-aad');
     }
 
     public function testRefreshFailurePropagatesAndCancelsTheResponse()
@@ -765,7 +839,7 @@ class TransitKmsTest extends TestCase
         (new TransitKms(new MockHttpClient([], 'https://vault.local/v1/'), $tokens))->encrypt('app', 'hello');
     }
 
-    private function contextBoundKms(): TransitKms
+    private function aadBoundKms(bool $derivedKeys): TransitKms
     {
         $ciphertexts = [];
         $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$ciphertexts): MockResponse {
@@ -775,21 +849,21 @@ class TransitKmsTest extends TestCase
 
             $body = json_decode($options['body'], true);
             if (str_contains($url, '/decrypt/')) {
-                [$context, $plaintext] = $ciphertexts[$body['ciphertext']];
+                [$aad, $plaintext] = $ciphertexts[$body['ciphertext']];
 
-                return $context === $body['context']
+                return $aad === ($body['context'] ?? $body['associated_data'] ?? null)
                     ? new MockResponse(json_encode(['data' => ['plaintext' => $plaintext]]))
                     : new MockResponse('{"errors":["cipher: message authentication failed"]}', ['http_code' => 400]);
             }
 
             $ciphertext = 'vault:v1:'.\count($ciphertexts);
             $plaintext = $body['plaintext'] ?? base64_encode(str_repeat("\xAA", intdiv($body['bits'], 8)));
-            $ciphertexts[$ciphertext] = [$body['context'], $plaintext];
+            $ciphertexts[$ciphertext] = [$body['context'] ?? $body['associated_data'] ?? null, $plaintext];
 
             return new MockResponse(json_encode(['data' => ['ciphertext' => $ciphertext, 'plaintext' => $plaintext]]));
         }, 'https://vault.local/v1/');
 
-        return new TransitKms($client, new StaticTokenProvider('t'));
+        return new TransitKms($client, new StaticTokenProvider('t'), 'transit', null, $derivedKeys);
     }
 
     /**

@@ -1293,6 +1293,34 @@ abstract class HttpClientTestCase extends BaseHttpClientTestCase
         $this->assertSame('/', $body['REQUEST_URI']);
     }
 
+    #[TestWith(['PUT', 301])]
+    #[TestWith(['PUT', 302])]
+    #[TestWith(['PUT', 307])]
+    #[TestWith(['PUT', 308])]
+    #[TestWith(['PATCH', 301])]
+    #[TestWith(['PATCH', 302])]
+    #[TestWith(['DELETE', 301])]
+    #[TestWith(['DELETE', 302])]
+    public function testBodyIsKeptWhenRedirectingNonPostRequests(string $method, int $status)
+    {
+        $p = TestHttpServer::start(self::port(8067));
+
+        try {
+            $client = $this->getHttpClient(__FUNCTION__);
+
+            $response = $client->request($method, 'http://localhost:'.self::port().'/custom?status='.$status.'&headers[]=Location%3A%20%2Fpost', [
+                'json' => ['abc' => 'def'],
+            ]);
+            $body = $response->toArray();
+        } finally {
+            $p->stop();
+        }
+
+        $this->assertSame($method, $body['REQUEST_METHOD']);
+        $this->assertSame('def', $body['abc'] ?? null);
+        $this->assertSame('application/json', $body['content-type']);
+    }
+
     public function testCrossOriginRedirectsCanBeDisabled()
     {
         $this->markTestSkipped('The "follow_cross_origin_redirects" option is not supported in this version of the HttpClient component.');

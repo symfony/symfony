@@ -11,7 +11,10 @@
 
 namespace Symfony\Component\Cache\Tests\Adapter;
 
+use Psr\Cache\InvalidArgumentException;
+use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\Cache\CacheItem;
+use Symfony\Component\Cache\Psr16Cache;
 
 /**
  * Common assertions for TagAware adapters.
@@ -82,6 +85,28 @@ trait TagAwareTestTrait
         $foo = $pool->getItem('foo');
 
         $this->assertTrue($foo->isHit());
+    }
+
+    public function testKeysCannotOverwriteTags()
+    {
+        $pool = $this->createCachePool();
+        $pool->save($pool->getItem('foo')->set('Foo')->tag('bar'));
+        $psr16 = new Psr16Cache($pool);
+        $psr16->get('baz');
+
+        foreach (['bar'.TagAwareAdapter::TAGS_PREFIX, TagAwareAdapter::TAGS_PREFIX.'bar', "\0tags\0foo"] as $key) {
+            try {
+                $pool->save($pool->getItem($key)->set([]));
+            } catch (InvalidArgumentException $e) {
+            }
+            try {
+                $psr16->set($key, []);
+            } catch (InvalidArgumentException $e) {
+            }
+        }
+
+        $pool->invalidateTags(['bar']);
+        $this->assertFalse($pool->getItem('foo')->isHit());
     }
 
     public function testTagsAreCleanedOnSave()

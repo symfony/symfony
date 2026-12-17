@@ -44,6 +44,19 @@ class SessionLogoutListenerTest extends TestCase
         $sessionLogoutListener->onLogout(new LogoutEvent($request, null));
     }
 
+    public function testOnLogoutMigratesTheSessionWhenItIsNotInvalidated()
+    {
+        $session = $this->createMock(Session::class);
+        $session->expects($this->never())->method('invalidate');
+        $session->expects($this->once())->method('migrate')->with(true);
+
+        $request = new Request();
+        $request->setSession($session);
+
+        $sessionLogoutListener = new SessionLogoutListener(false);
+        $sessionLogoutListener->onLogout(new LogoutEvent($request, null));
+    }
+
     public function testOnLogoutIfHasSession()
     {
         $session = $this->createMock(Session::class);

@@ -90,7 +90,7 @@ final class DkimSigner
         }
 
         // one more time than they occur, so that adding one breaks the signature (RFC 6376, section 8.15)
-        foreach (['Content-Type', 'Content-Transfer-Encoding'] as $name) {
+        foreach (['Content-Type', 'Content-Transfer-Encoding', 'From', 'Subject', 'To', 'Cc', 'Reply-To'] as $name) {
             if (!isset($headersToIgnore[strtolower($name)])) {
                 $signedHeaderNames[] = $name;
             }

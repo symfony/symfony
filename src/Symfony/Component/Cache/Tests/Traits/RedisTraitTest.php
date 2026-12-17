@@ -13,6 +13,7 @@ namespace Symfony\Component\Cache\Tests\Traits;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Exception\InvalidArgumentException;
+use Symfony\Component\Cache\Tests\Fixtures\RedisClusterSpy;
 use Symfony\Component\Cache\Traits\RedisTrait;
 
 /**
@@ -47,6 +48,26 @@ class RedisTraitTest extends TestCase
         $connection = $mock::createConnection($dsn);
 
         self::assertInstanceOf($expectedClass, $connection);
+    }
+
+    public function testTlsHostPrefixEnablesTlsForAllConnections()
+    {
+        $mock = new class () {
+            use RedisTrait;
+        };
+
+        $redis = $mock::createConnection('redis:?host[tls://h1]&host[h2:6380]&host[/foo:]');
+        $this->assertInstanceOf(\RedisArray::class, $redis);
+        $this->assertSame(['tls://h1:6379', 'tls://h2:6380', '/foo'], $redis->_hosts());
+        @$redis = null; // some versions of phpredis connect on destruct, let's silence the warning
+
+        if (!\defined('Redis::SCAN_PREFIX')) {
+            return;
+        }
+
+        $redis = $mock::createConnection('redis:?host[h1:7000]&host[ssl://h2:7001]&redis_cluster=1', ['class' => RedisClusterSpy::class, 'lazy' => false]);
+        $this->assertSame(['tls://h1:7000', 'tls://h2:7001'], $redis->seeds);
+        $this->assertSame([], $redis->context);
     }
 
     public function testUrlDecodeParameters()

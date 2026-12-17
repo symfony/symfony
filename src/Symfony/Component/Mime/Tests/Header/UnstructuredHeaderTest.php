@@ -309,4 +309,17 @@ class UnstructuredHeaderTest extends TestCase
         $this->assertLessThan(1, microtime(true) - $start);
         $this->assertSame($value, $body);
     }
+
+    public function testManyWordsWithoutLineLengthLimit()
+    {
+        $value = rtrim(str_repeat('a ', 256000));
+        $header = new UnstructuredHeader('Subject', $value);
+        $header->setMaxLineLength(\PHP_INT_MAX);
+
+        $start = microtime(true);
+        $string = $header->toString();
+
+        $this->assertLessThan(1, microtime(true) - $start);
+        $this->assertSame('Subject: '.$value, $string);
+    }
 }

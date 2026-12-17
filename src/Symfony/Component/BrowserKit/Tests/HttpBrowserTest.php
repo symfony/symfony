@@ -11,6 +11,7 @@
 
 namespace Symfony\Component\BrowserKit\Tests;
 
+use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\BrowserKit\CookieJar;
 use Symfony\Component\BrowserKit\History;
 use Symfony\Component\BrowserKit\HttpBrowser;
@@ -411,6 +412,58 @@ class HttpBrowserTest extends AbstractBrowserTest
         $browser->request('GET', 'http://example.org/');
 
         $this->assertTrue($credentials['http://example.org/']);
+    }
+
+    /**
+     * @dataProvider provideServerCredentials
+     */
+    public function testRedirectToAnotherOriginDropsTheCredentialsOfTheBrowser(string $serverParameter, string $header)
+    {
+        $locations = ['http://example.org/a', '/b', 'http://example.com/c', null];
+        $credentials = [];
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$locations, &$credentials, $header) {
+            $credentials[$url] = (bool) ($options['normalized_headers'][$header] ?? []);
+            $location = array_shift($locations);
+
+            return new MockResponse('', $location ? ['http_code' => 302, 'response_headers' => ['Location: '.$location]] : []);
+        });
+
+        $browser = new HttpBrowser($client);
+        $browser->setServerParameter($serverParameter, 'foo');
+        $browser->request('GET', 'http://example.com/');
+        $browser->request('GET', 'http://example.org/');
+
+        $this->assertSame([
+            'http://example.com/' => true,
+            'http://example.org/a' => false,
+            'http://example.org/b' => false,
+            'http://example.com/c' => true,
+            'http://example.org/' => true,
+        ], $credentials);
+    }
+
+    public static function provideServerCredentials(): iterable
+    {
+        yield 'Authorization' => ['HTTP_AUTHORIZATION', 'authorization'];
+        yield 'Cookie' => ['HTTP_COOKIE', 'cookie'];
+    }
+
+    public function testRedirectToAnotherOriginSendsTheCookiesOfTheJarForThatOrigin()
+    {
+        $cookies = [];
+        $client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$cookies) {
+            $cookies[$url] = $options['normalized_headers']['cookie'] ?? [];
+
+            return new MockResponse('', 'http://example.com/' === $url ? ['http_code' => 302, 'response_headers' => ['Location: http://example.org/']] : []);
+        });
+
+        $browser = new HttpBrowser($client);
+        $browser->setServerParameter('HTTP_COOKIE', 'foo=bar');
+        $browser->getCookieJar()->set(new Cookie('baz', 'qux', null, '/', 'example.org'));
+        $browser->request('GET', 'http://example.com/');
+
+        $this->assertSame(['cookie: foo=bar'], $cookies['http://example.com/']);
+        $this->assertSame(['cookie: baz=qux'], $cookies['http://example.org/']);
     }
 
     private function uploadFile(string $data): string

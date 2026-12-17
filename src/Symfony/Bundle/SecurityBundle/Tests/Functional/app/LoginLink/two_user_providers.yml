@@ -1,0 +1,35 @@
+imports:
+    - { resource: ./../config/framework.yml }
+
+security:
+    providers:
+        admins:
+            memory:
+                users:
+                    weaverryan: { password: foo, roles: [ROLE_ADMIN] }
+        customers:
+            memory:
+                users:
+                    weaverryan: { password: foo, roles: [ROLE_USER] }
+
+    firewalls:
+        admin:
+            pattern: ^/admin
+            provider: admins
+            login_link:
+                check_route: admin_login_link_check
+                signature_properties: ['password']
+        main:
+            pattern: ^/
+            provider: customers
+            login_link:
+                check_route: login_link_check
+                signature_properties: ['password']
+
+    access_control:
+        - { path: ^/admin/account, roles: ROLE_ADMIN }
+
+services:
+    login_link_handler:
+        alias: 'Symfony\Component\Security\Http\LoginLink\LoginLinkHandlerInterface'
+        public: true

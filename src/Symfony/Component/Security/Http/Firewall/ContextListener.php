@@ -54,6 +54,8 @@ class ContextListener extends AbstractListener
     private bool $registered = false;
     private AuthenticationTrustResolverInterface $trustResolver;
     private ?\Closure $sessionTrackerEnabler;
+    private ?TokenInterface $tokenFromSession = null;
+    private ?string $tokenSessionId = null;
 
     /**
      * @param iterable<mixed, UserProviderInterface> $userProviders
@@ -91,6 +93,7 @@ class ContextListener extends AbstractListener
 
         $request = $event->getRequest();
         $session = $request->hasPreviousSession() ? $request->getSession() : null;
+        $this->tokenFromSession = $this->tokenSessionId = null;
 
         $request->attributes->set('_security_firewall_run', $this->sessionKey);
 
@@ -148,6 +151,11 @@ class ContextListener extends AbstractListener
             ($this->sessionTrackerEnabler)();
         }
 
+        if (null !== $token) {
+            $this->tokenFromSession = $token;
+            $this->tokenSessionId = $session->getId();
+        }
+
         $this->tokenStorage->setToken($token);
     }
 
@@ -173,10 +181,17 @@ class ContextListener extends AbstractListener
         $usageIndexValue = $session instanceof Session ? $usageIndexReference = &$session->getUsageIndex() : null;
         $usageIndexReference = \PHP_INT_MIN;
         $token = $this->tokenStorage->getToken();
+        $tokenFromSession = $this->tokenFromSession;
+        $tokenSessionId = $this->tokenSessionId;
+        $this->tokenFromSession = $this->tokenSessionId = null;
 
         if (!$this->trustResolver->isAuthenticated($token)) {
             if ($request->hasPreviousSession()) {
                 $session->remove($this->sessionKey);
+            }
+        } elseif ($token === $tokenFromSession && !$session->has($this->sessionKey) && $session->getId() !== $tokenSessionId) {
+            if (null !== $this->logger) {
+                $this->logger->debug('Did not store the security token in the session because the session it was read from has been destroyed.', ['key' => $this->sessionKey]);
             }
         } else {
             if ($user = $token?->getUser()) {

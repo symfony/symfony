@@ -166,6 +166,24 @@ class UrlGenerator implements UrlGeneratorInterface, ConfigurableRequirementsInt
             throw new MissingMandatoryParametersException($name, array_keys($diff));
         }
 
+        foreach (array_intersect_key($mergedParams, $variables) as $varName => $value) {
+            if (null === $value || \is_scalar($value) || (\is_object($value) && method_exists($value, '__toString'))) {
+                continue;
+            }
+
+            $message = 'Parameter "{parameter}" for route "{route}" must be a string ("{given}" given) to generate a corresponding URL.';
+
+            if ($this->strictRequirements) {
+                throw new InvalidParameterException(strtr($message, ['{parameter}' => $varName, '{route}' => $name, '{given}' => get_debug_type($value)]));
+            }
+
+            if ($this->logger) {
+                $this->logger->error($message, ['parameter' => $varName, 'route' => $name, 'given' => get_debug_type($value)]);
+            }
+
+            return '';
+        }
+
         $url = '';
         $optional = true;
         $message = 'Parameter "{parameter}" for route "{route}" must match "{expected}" ("{given}" given) to generate a corresponding URL.';

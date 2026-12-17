@@ -218,6 +218,8 @@ class ConsoleFormatter implements FormatterInterface
 
     private static function escape(string $value): string
     {
-        return OutputFormatter::escape(preg_replace('/[\x00-\x08\x0B-\x1F\x7F]|\xC2[\x80-\x9F]/', '', $value));
+        // \xC2 followed by C0 controls and [\x80-\x9F] is removed at once, so that removing the C0 controls cannot create a C1 control
+        // A trailing \xC2 is removed too, so that what follows it cannot complete a C1 control, for example after an empty placeholder
+        return OutputFormatter::escape(rtrim(preg_replace('/\xC2(?:[\x00-\x08\x0B-\x1F\x7F]*+[\x80-\x9F])++|[\x00-\x08\x0B-\x1F\x7F]/', '', $value), "\xC2"));
     }
 }

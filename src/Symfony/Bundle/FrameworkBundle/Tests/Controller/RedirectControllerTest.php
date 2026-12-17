@@ -484,6 +484,36 @@ class RedirectControllerTest extends TestCase
     }
 
     /**
+     * @dataProvider provideKeptQueryParamsThatCannotGenerateAUrl
+     */
+    public function testKeptQueryParamsThatCannotGenerateAUrl(string $queryString, ?bool $strictRequirements)
+    {
+        $routes = new RouteCollection();
+        $routes->add('target', new Route('/post/{id}', [], ['id' => '\\d+']));
+
+        $generator = new UrlGenerator($routes, new RequestContext('', 'GET', 'www.example.com'));
+        $generator->setStrictRequirements($strictRequirements);
+
+        $request = $this->createRequestObject('http', 'www.example.com', 80, '', $queryString);
+        $request->attributes->set('_route_params', []);
+
+        $controller = new RedirectController(new RedirectControllerRouter($generator));
+
+        try {
+            $controller->redirectAction($request, 'target', false, false, false, true);
+            $this->fail('An HttpException should be thrown.');
+        } catch (HttpException $e) {
+            $this->assertSame(404, $e->getStatusCode());
+        }
+    }
+
+    public static function provideKeptQueryParamsThatCannotGenerateAUrl(): iterable
+    {
+        yield 'requirement, strict' => ['id=abc', true];
+        yield 'requirement, lax' => ['id=abc', false];
+    }
+
+    /**
      * @dataProvider provideKeptQueryParamsFillingThePath
      */
     public function testKeptQueryParamsStillFillThePath(string $path, array $defaults, array $requirements, string $queryString, string $expectedUrl)

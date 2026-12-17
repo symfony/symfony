@@ -171,6 +171,77 @@ class DoctrineDbalAdapterTest extends AdapterTestCase
 
     #[RequiresPhpExtension('pdo_pgsql')]
     #[Group('integration')]
+    public function testClearInsidePostgreSQLTransactionDoesNotBlockOtherConnections()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $config = new Configuration();
+        $config->setSchemaManagerFactory(new DefaultSchemaManagerFactory());
+        $params = ['driver' => 'pdo_pgsql', 'host' => $host, 'user' => 'postgres', 'password' => 'password'];
+        $conn = DriverManager::getConnection($params, $config);
+
+        try {
+            $pool = new DoctrineDbalAdapter($conn);
+            $pool->createTable();
+            $pool->save($pool->getItem('key')->set('value'));
+
+            $other = DriverManager::getConnection($params, $config);
+            $other->executeStatement("SET statement_timeout = '1s'");
+            $otherPool = new DoctrineDbalAdapter($other);
+
+            $conn->beginTransaction();
+            $this->assertTrue($pool->clear());
+            $this->assertTrue($otherPool->hasItem('key'));
+        } finally {
+            if ($conn->isTransactionActive()) {
+                $conn->rollBack();
+            }
+            $conn->executeStatement('DROP TABLE IF EXISTS cache_items');
+        }
+    }
+
+    #[RequiresPhpExtension('pdo_mysql')]
+    #[Group('integration')]
+    public function testClearKeepsTheMySQLTransactionOpen()
+    {
+        if (!$host = getenv('MYSQL_HOST')) {
+            $this->markTestSkipped('Missing MYSQL_HOST env variable');
+        }
+
+        $user = getenv('MYSQL_USERNAME') ?: 'root';
+        $password = getenv('MYSQL_PASSWORD') ?: '';
+        $root = new \PDO('mysql:host='.$host, $user, $password);
+        $root->exec('CREATE DATABASE IF NOT EXISTS symfony_cache_test');
+        $config = new Configuration();
+        $config->setSchemaManagerFactory(new DefaultSchemaManagerFactory());
+        $conn = DriverManager::getConnection(['driver' => 'pdo_mysql', 'host' => $host, 'user' => $user, 'password' => $password, 'dbname' => 'symfony_cache_test'], $config);
+
+        try {
+            $conn->executeStatement('CREATE TABLE orders (id INT PRIMARY KEY) ENGINE = InnoDB');
+            $pool = new DoctrineDbalAdapter($conn);
+            $pool->createTable();
+            $pool->save($pool->getItem('key')->set('value'));
+
+            $conn->beginTransaction();
+            $conn->executeStatement('INSERT INTO orders VALUES (1)');
+            $this->assertTrue($pool->clear());
+            $this->assertFalse($pool->hasItem('key'));
+            $conn->rollBack();
+
+            $this->assertSame(0, (int) $conn->fetchOne('SELECT COUNT(*) FROM orders'));
+            $this->assertTrue($pool->hasItem('key'));
+        } finally {
+            if ($conn->isTransactionActive()) {
+                $conn->rollBack();
+            }
+            $root->exec('DROP DATABASE IF EXISTS symfony_cache_test');
+        }
+    }
+
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
     public function testLifetimeEndingAfter2038WithPostgreSQL()
     {
         if (!$host = getenv('POSTGRES_HOST')) {

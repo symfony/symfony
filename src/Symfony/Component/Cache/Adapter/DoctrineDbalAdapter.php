@@ -216,7 +216,12 @@ class DoctrineDbalAdapter extends AbstractAdapter implements PruneableInterface
     protected function doClear(string $namespace): bool
     {
         if ('' === $namespace) {
-            $sql = $this->conn->getDatabasePlatform()->getTruncateTableSQL($this->table);
+            // In a transaction, TRUNCATE would commit it on MySQL, or lock the table until its end on PostgreSQL
+            if ($this->conn->isTransactionActive()) {
+                $sql = "DELETE FROM $this->table";
+            } else {
+                $sql = $this->conn->getDatabasePlatform()->getTruncateTableSQL($this->table);
+            }
             $params = [];
         } else {
             // SQL Server also treats [ as a wildcard, while Oracle rejects an escape character followed by it

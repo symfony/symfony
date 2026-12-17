@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-17T17:26:13Z
+
+I pushed a small simplification. Padding the cloned string removes the need for the `ignoreCase` check, since the clone is already normalized.

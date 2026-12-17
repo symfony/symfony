@@ -74,7 +74,7 @@ final class RocketChatTransport extends AbstractTransport
         }
 
         if (200 !== $statusCode) {
-            throw new TransportException(\sprintf('Unable to post the RocketChat message: "%s".', $content), $response);
+            throw new TransportException(\sprintf('Unable to post the RocketChat message: %s.', $content), $response);
         }
 
         try {
@@ -84,7 +84,7 @@ final class RocketChatTransport extends AbstractTransport
         }
 
         if (!$result['success']) {
-            throw new TransportException(\sprintf('Unable to post the RocketChat message: "%s".', $result['error']), $response);
+            throw new TransportException(\sprintf('Unable to post the RocketChat message: %s.', $result['error']), $response);
         }
 
         $sentMessage = new SentMessage($message, (string) $this);

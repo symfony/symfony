@@ -74,7 +74,7 @@ final class VonageTransport extends AbstractTransport
 
         foreach ($result['messages'] as $msg) {
             if ($msg['status'] ?? false) {
-                throw new TransportException('Unable to send the SMS: '.$msg['error-text'].\sprintf(' (code "%s").', $msg['status']), $response);
+                throw new TransportException('Unable to send the SMS: '.$msg['error-text'].\sprintf(' (code %s).', $msg['status']), $response);
             }
         }
 

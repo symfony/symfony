@@ -73,7 +73,7 @@ final class SinchTransport extends AbstractTransport
         if (201 !== $statusCode) {
             $error = $response->toArray(false);
 
-            throw new TransportException(\sprintf('Unable to send the SMS: "%s" (%s).', $error['text'], $error['code']), $response);
+            throw new TransportException(\sprintf('Unable to send the SMS: %s (%s).', $error['text'], $error['code']), $response);
         }
 
         $success = $response->toArray(false);

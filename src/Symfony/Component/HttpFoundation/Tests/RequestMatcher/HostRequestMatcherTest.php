@@ -52,7 +52,7 @@ class HostRequestMatcherTest extends TestCase
 
         try {
             $this->expectException(BadRequestException::class);
-            $this->expectExceptionMessage('Cannot match the host of the request against "^([\w-]+\.)*internal\.example$": "');
+            $this->expectExceptionMessage('Cannot match the host of the request against "^([\w-]+\.)*internal\.example$": ');
 
             $matcher->matches($request);
         } finally {

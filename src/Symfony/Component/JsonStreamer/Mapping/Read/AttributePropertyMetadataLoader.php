@@ -96,7 +96,7 @@ final class AttributePropertyMetadataLoader implements PropertyMetadataLoaderInt
             try {
                 $type = $this->typeResolver->resolve($parameterReflection);
             } catch (TypeInfoExceptionInterface $e) {
-                throw new UnsupportedException(\sprintf('Cannot resolve the type of "%s::$%s" from its streamToNative callable: "%s"', $className, $initialName, $e->getMessage()), 0, $e);
+                throw new UnsupportedException(\sprintf('Cannot resolve the type of "%s::$%s" from its streamToNative callable: %s', $className, $initialName, $e->getMessage()), 0, $e);
             }
 
             $result[$streamedName] = $initialMetadata

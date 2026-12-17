@@ -66,7 +66,7 @@ class AttributesRequestMatcherTest extends TestCase
 
         try {
             $this->expectException(BadRequestException::class);
-            $this->expectExceptionMessage('Cannot match the "slug" attribute of the request against "^\w+(-\w+)*$": "');
+            $this->expectExceptionMessage('Cannot match the "slug" attribute of the request against "^\w+(-\w+)*$": ');
 
             $matcher->matches($request);
         } finally {

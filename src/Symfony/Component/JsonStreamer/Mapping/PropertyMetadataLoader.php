@@ -50,7 +50,7 @@ final class PropertyMetadataLoader implements PropertyMetadataLoaderInterface
             try {
                 $type = $this->typeResolver->resolve($reflectionProperty);
             } catch (TypeInfoExceptionInterface $e) {
-                throw new UnsupportedException(\sprintf('Cannot resolve the type of "%s::$%s": "%s"', $className, $name, $e->getMessage()), 0, $e);
+                throw new UnsupportedException(\sprintf('Cannot resolve the type of "%s::$%s": %s', $className, $name, $e->getMessage()), 0, $e);
             }
 
             $result[$streamedName] = new PropertyMetadata($name, $type);

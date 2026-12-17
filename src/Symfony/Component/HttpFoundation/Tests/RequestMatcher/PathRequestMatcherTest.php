@@ -83,7 +83,7 @@ class PathRequestMatcherTest extends TestCase
 
         try {
             $this->expectException(BadRequestException::class);
-            $this->expectExceptionMessage('Cannot match the path of the request against "^/reports/\d+/\w+(-\w+)*$": "');
+            $this->expectExceptionMessage('Cannot match the path of the request against "^/reports/\d+/\w+(-\w+)*$": ');
 
             $matcher->matches($request);
         } finally {

@@ -75,7 +75,7 @@ final class MattermostTransport extends AbstractTransport
         if (201 !== $statusCode) {
             $result = $response->toArray(false);
 
-            throw new TransportException(\sprintf('Unable to post the Mattermost message: "%s" (%s).', $result['message'], $result['id']), $response);
+            throw new TransportException(\sprintf('Unable to post the Mattermost message: %s (%s).', $result['message'], $result['id']), $response);
         }
 
         $success = $response->toArray(false);

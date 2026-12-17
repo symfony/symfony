@@ -40,7 +40,7 @@ class AttributesRequestMatcher implements RequestMatcherInterface
             if (!$match = preg_match('{'.$regexp.'}sD', $attribute)) {
                 // PCRE gives up on a subject that exhausts its limits, e.g. a long value: reading this as "no match" would skip the rule
                 if (false === $match && \in_array(preg_last_error(), [\PREG_BACKTRACK_LIMIT_ERROR, \PREG_RECURSION_LIMIT_ERROR, \PREG_JIT_STACKLIMIT_ERROR], true)) {
-                    throw new BadRequestException(\sprintf('Cannot match the "%s" attribute of the request against "%s": "%s".', $key, $regexp, preg_last_error_msg()));
+                    throw new BadRequestException(\sprintf('Cannot match the "%s" attribute of the request against "%s": %s.', $key, $regexp, preg_last_error_msg()));
                 }
 
                 return false;

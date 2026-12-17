@@ -104,8 +104,8 @@ abstract class AbstractHeader implements HeaderInterface
         // Treat token as exactly what was given
         $phraseStr = $string;
 
-        // If it's not valid
-        if (!preg_match(self::PHRASE_REGEX, $phraseStr)) {
+        // If it's not valid, or has many parentheses (without its JIT, PCRE can exhaust the stack on nested comments)
+        if (100 < substr_count($phraseStr, '(') || !preg_match(self::PHRASE_REGEX, $phraseStr)) {
             // .. but it is just ascii text, try escaping some characters
             // and make it a quoted-string
             if (preg_match('/^[\x00-\x08\x0B\x0C\x0E-\x7F]*$/D', $phraseStr)) {

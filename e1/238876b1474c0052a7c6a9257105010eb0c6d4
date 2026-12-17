@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-17T17:22:55Z
+
+I removed the added test. The test passes without the change too. It would also lock in that ArrayAdapter yields a repeated key twice, while FilesystemAdapter and TagAwareAdapter yield that key once. The existing `getItems()` tests already fail when a key is skipped or yielded twice.

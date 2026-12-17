@@ -40,7 +40,6 @@ final class TerminalInputHelper
     private string $initialState = '';
     private int $signalToKill = 0;
     private array $signalHandlers = [];
-    private array $targetSignals = [];
     private bool $withStty;
 
     /**
@@ -110,49 +109,52 @@ final class TerminalInputHelper
             pcntl_signal($signal, $originalHandler);
         }
         $this->signalHandlers = [];
-        $this->targetSignals = [];
     }
 
     private function createSignalHandlers(): void
     {
-        if (!\function_exists('pcntl_async_signals') || !\function_exists('pcntl_signal')) {
+        if (!\function_exists('pcntl_async_signals') || !\function_exists('pcntl_signal') || !\function_exists('pcntl_signal_get_handler')) {
             return;
         }
 
-        pcntl_async_signals(true);
-        $this->targetSignals = [\SIGINT, \SIGQUIT, \SIGTERM];
+        $handler = function ($signal) {
+            // Save current state, then restore to initial state. The original signal
+            // handler is about to run, so fall back to "stty sane" if the exact restore
+            // is rejected by "stty" (see the same fallback in finish()), to make sure it
+            // runs with a usable terminal.
+            $currentState = shell_exec('stty -g');
+            shell_exec('stty '.$this->initialState.' 2>/dev/null || stty sane');
+            $originalHandler = $this->signalHandlers[$signal];
 
-        foreach ($this->targetSignals as $signal) {
+            if (\is_callable($originalHandler)) {
+                $originalHandler($signal);
+                // Handler did not exit, so restore to current state
+                shell_exec('stty '.$currentState);
+
+                return;
+            }
+
+            // Not a callable, so SIG_DFL or SIG_IGN
+            if (\SIG_DFL === $originalHandler) {
+                $this->signalToKill = $signal;
+            }
+        };
+
+        foreach ([\SIGINT, \SIGQUIT, \SIGTERM] as $signal) {
             $this->signalHandlers[$signal] = pcntl_signal_get_handler($signal);
+            if (!@pcntl_signal($signal, $handler)) {
+                unset($this->signalHandlers[$signal]);
+            }
+        }
 
-            pcntl_signal($signal, function ($signal) {
-                // Save current state, then restore to initial state. The original signal
-                // handler is about to run, so fall back to "stty sane" if the exact restore
-                // is rejected by "stty" (see the same fallback in finish()), to make sure it
-                // runs with a usable terminal.
-                $currentState = shell_exec('stty -g');
-                shell_exec('stty '.$this->initialState.' 2>/dev/null || stty sane');
-                $originalHandler = $this->signalHandlers[$signal];
-
-                if (\is_callable($originalHandler)) {
-                    $originalHandler($signal);
-                    // Handler did not exit, so restore to current state
-                    shell_exec('stty '.$currentState);
-
-                    return;
-                }
-
-                // Not a callable, so SIG_DFL or SIG_IGN
-                if (\SIG_DFL === $originalHandler) {
-                    $this->signalToKill = $signal;
-                }
-            });
+        if ($this->signalHandlers) {
+            pcntl_async_signals(true);
         }
     }
 
     private function checkForKillSignal(): void
     {
-        if (\in_array($this->signalToKill, $this->targetSignals, true)) {
+        if (isset($this->signalHandlers[$this->signalToKill])) {
             // Try posix_kill
             if (\function_exists('posix_kill')) {
                 pcntl_signal($this->signalToKill, \SIG_DFL);

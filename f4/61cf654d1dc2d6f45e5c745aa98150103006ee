@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-16T15:28:42Z
+
+I pushed a second commit. It also removes a trailing `\xC2`, so that an empty placeholder can't join it with a `\x9B` that follows.

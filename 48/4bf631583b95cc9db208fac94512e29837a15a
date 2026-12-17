@@ -1,0 +1,5 @@
+---------------------------------------------------------------------------
+
+by nicolas-grekas at 2026-12-17T17:26:11Z
+
+I moved two assertions into `testIsValidWithMaxUuid` and removed the other new ones. `testIsValidWithVariousFormat` already covers the combined formats.

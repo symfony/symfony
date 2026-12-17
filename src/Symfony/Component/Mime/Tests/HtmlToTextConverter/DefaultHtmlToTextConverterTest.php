@@ -23,6 +23,18 @@ class DefaultHtmlToTextConverterTest extends TestCase
         $this->assertSame('HTML', $converter->convert('<head><meta charset="utf-8"></head><b>HTML</b><style>css</style>', 'UTF-8'));
     }
 
+    public function testConvertWithManyUnclosedTags()
+    {
+        $converter = new DefaultHtmlToTextConverter();
+        $html = str_repeat('<style>', 40000).'<head>head</head><b>HTML</b>';
+
+        $start = microtime(true);
+        $text = $converter->convert($html, 'UTF-8');
+
+        $this->assertLessThan(1, microtime(true) - $start);
+        $this->assertSame('HTML', $text);
+    }
+
     public function testConvertDecodesEntities()
     {
         $converter = new DefaultHtmlToTextConverter();

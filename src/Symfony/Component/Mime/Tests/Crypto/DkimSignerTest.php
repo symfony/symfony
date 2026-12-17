@@ -71,22 +71,22 @@ class DkimSignerTest extends TestCase
     {
         yield 'simple/simple' => [
             1591597074, DkimSigner::CANON_SIMPLE, DkimSigner::CANON_SIMPLE,
-            'v=1; q=dns/txt; a=rsa-sha256; bh=JC6qmm3afMaxL3Rm1YHxrzIpqiUuB7aAarWMcZfuca4=; d=testdkim.symfony.net; h=From: To: Subject: Date: MIME-Version: Content-Type: Content-Transfer-Encoding: Content-Type: Content-Transfer-Encoding; i=@testdkim.symfony.net; s=sf; t=1591597074; c=simple/simple; b=XCIqHw49/65DYpQFcZEPuZg+wLnZXCM1coa42GTy3VQcwmBUU0+bG2yZf6VwvN7zW3rv8FK1I QPx3LBqkoNYrPcVoqTQyXZW77IdWRO63X31YeTfAVydUp1bNVp9DR+yAAAfv6g5Mkv4hTvIyB yxQfLBBbWul+uOVEAvJYUcty8=',
+            'v=1; q=dns/txt; a=rsa-sha256; bh=JC6qmm3afMaxL3Rm1YHxrzIpqiUuB7aAarWMcZfuca4=; d=testdkim.symfony.net; h=From: To: Subject: Date: MIME-Version: Content-Type: Content-Transfer-Encoding: Content-Type: Content-Transfer-Encoding: From: Subject: To: Cc: Reply-To; i=@testdkim.symfony.net; s=sf; t=1591597074; c=simple/simple; b=RMZZfoGcDOcLbOx9MQdykQBEoOGAnapXF/UMdM/bRjYyf9/e7nWXsAbTE+6h5j6gwCtT6gz4v sD/v6OVm4Xbwlm2DWXRiSWTbDqyMkGEBCbU8S8/BpqNlrZd9ZLJAxnnfFQCCvNPy1H/z4JIxk sDmIae7Kex/DCR9lJctt0evvg=',
         ];
 
         yield 'relaxed/simple' => [
             1591597424, DkimSigner::CANON_RELAXED, DkimSigner::CANON_SIMPLE,
-            'v=1; q=dns/txt; a=rsa-sha256; bh=JC6qmm3afMaxL3Rm1YHxrzIpqiUuB7aAarWMcZfuca4=; d=testdkim.symfony.net; h=From: To: Subject: Date: MIME-Version: Content-Type: Content-Transfer-Encoding: Content-Type: Content-Transfer-Encoding; i=@testdkim.symfony.net; s=sf; t=1591597424; c=simple/relaxed; b=JjnOoA/d/35gr8ZTTs+aVEjuez/2q3DTg+f6WbwRm2WlwVk9Vz3VzcyziR6i89zZoZ4pasyQS qJIzOq73ABj7AYZwTkJ/sj4XhyurSUsS8+jMns1hbxnZVVqFikrOYs26pBPgVIRM6BQBjH3Bd qhS148t2hHok1kpKx1nU6RpYY=',
+            'v=1; q=dns/txt; a=rsa-sha256; bh=JC6qmm3afMaxL3Rm1YHxrzIpqiUuB7aAarWMcZfuca4=; d=testdkim.symfony.net; h=From: To: Subject: Date: MIME-Version: Content-Type: Content-Transfer-Encoding: Content-Type: Content-Transfer-Encoding: From: Subject: To: Cc: Reply-To; i=@testdkim.symfony.net; s=sf; t=1591597424; c=simple/relaxed; b=Bf2WEBctEfGl+ZOXs9dHzpoCcQowdbWHZTg8dhsZyuKtwJdsfBVLKXzSGaivPyYNDD37vH3fd JnmCyhteJvlHm4VwJ95+CFRQYoeTSMQ4tfO2uiwIY6ZX43sJq9qQRga9LMEyVD9hdQ1ArZDBF AUteqr/tYOz+iJgUVXBXkh1zo=',
         ];
 
         yield 'relaxed/relaxed' => [
             1591597493, DkimSigner::CANON_RELAXED, DkimSigner::CANON_RELAXED,
-            'v=1; q=dns/txt; a=rsa-sha256; bh=JC6qmm3afMaxL3Rm1YHxrzIpqiUuB7aAarWMcZfuca4=; d=testdkim.symfony.net; h=From: To: Subject: Date: MIME-Version: Content-Type: Content-Transfer-Encoding: Content-Type: Content-Transfer-Encoding; i=@testdkim.symfony.net; s=sf; t=1591597493; c=relaxed/relaxed; b=Q85Q49voK8LrOhgqOFMKmdFQKTczlNkJXqWAiOaVg43Ht4jnsaMtLPYUPUKhp6+mAxJCtcML8 p4CLgM2r2xmL134R08Guj67F9ce+pfHggyHMlq0XJfij0B0KxgNXezr/D88IacuDWsr5Fc1gH DcR1S7GUxTI720ceEW1H57gSA=',
+            'v=1; q=dns/txt; a=rsa-sha256; bh=JC6qmm3afMaxL3Rm1YHxrzIpqiUuB7aAarWMcZfuca4=; d=testdkim.symfony.net; h=From: To: Subject: Date: MIME-Version: Content-Type: Content-Transfer-Encoding: Content-Type: Content-Transfer-Encoding: From: Subject: To: Cc: Reply-To; i=@testdkim.symfony.net; s=sf; t=1591597493; c=relaxed/relaxed; b=MAHfBv8KjsPI163pop92CklpLcWngP6IErJCI2m+jRhmTyDn33zfSGRFYcbjeKQ/BwEcy7tfh lY8KeI5It1XME+fQB/R58jGNVxtEWM+6WgoBnro1WaXy5Jan4/ABPQUnn2NjnihzY1AjL2OQY 3G5n0Nd6g/zGVQOP48gDUjAhQ=',
         ];
 
         yield 'simple/relaxed' => [
             1591597612, DkimSigner::CANON_SIMPLE, DkimSigner::CANON_RELAXED,
-            'v=1; q=dns/txt; a=rsa-sha256; bh=JC6qmm3afMaxL3Rm1YHxrzIpqiUuB7aAarWMcZfuca4=; d=testdkim.symfony.net; h=From: To: Subject: Date: MIME-Version: Content-Type: Content-Transfer-Encoding: Content-Type: Content-Transfer-Encoding; i=@testdkim.symfony.net; s=sf; t=1591597612; c=relaxed/simple; b=pu2QXY9LiVrvhTo9ICk+PM4Ta0L9hxMpK3ouR9z4TJADnTvhovX+JeV12aSeHORpHZAT7hk2m 9hf3ieg1cHRwYiYqmT0Wz0cIYeeLAu4a60Uerurc/zPS6D6HDyk0APZmuyrvz5YVgZmpytdxr eRGJATGJJdHl1nLUZ7maXGqBs=',
+            'v=1; q=dns/txt; a=rsa-sha256; bh=JC6qmm3afMaxL3Rm1YHxrzIpqiUuB7aAarWMcZfuca4=; d=testdkim.symfony.net; h=From: To: Subject: Date: MIME-Version: Content-Type: Content-Transfer-Encoding: Content-Type: Content-Transfer-Encoding: From: Subject: To: Cc: Reply-To; i=@testdkim.symfony.net; s=sf; t=1591597612; c=relaxed/simple; b=Y5F0AN/Aoo4sCGm0kbdtw9DP1VzfiYIu8cPv0f+u0zB3EFQXjFiTLpOhzukAETzJvFjzR3mLv m+9/oFkgX69eQdxBRcT+al/2r7rWGegoH9vIkXEu5HNYGYg6/hL0utdRYlp1UgrsQgf9FODq8 Cje4qo4Qz5p1Ardm6vTLLK4MA=',
         ];
     }
 
@@ -127,6 +127,32 @@ class DkimSignerTest extends TestCase
         }];
     }
 
+    #[DataProvider('getAddedHeaders')]
+    public function testSignHeadersOneMoreTimeThanTheyOccur(string $addedHeaders)
+    {
+        $message = (new Email())
+            ->from('fabien@testdkim.symfony.net')
+            ->to('fabien.potencier@gmail.com')
+            ->replyTo('support@testdkim.symfony.net')
+            ->subject('New comment')
+            ->text('Some body');
+        $signer = new DkimSigner(self::$pk, 'testdkim.symfony.net', 'sf');
+
+        $email = $signer->sign($message)->toString();
+
+        $this->assertTrue(self::isSignatureValid($email));
+        $this->assertFalse(self::isSignatureValid($addedHeaders.$email));
+    }
+
+    public static function getAddedHeaders()
+    {
+        yield 'From' => ["From: attacker@example.com\r\n"];
+        yield 'Subject' => ["Subject: Urgent\r\n"];
+        yield 'To' => ["To: victim@example.com\r\n"];
+        yield 'Cc' => ["Cc: victim@example.com\r\n"];
+        yield 'Reply-To' => ["Reply-To: attacker@example.com\r\n"];
+    }
+
     public function testSignHeadersOfAMultipartBody()
     {
         $message = (new Email())
@@ -153,7 +179,7 @@ class DkimSignerTest extends TestCase
 
         $signedMessage = $signer->sign($message, ['headers_to_ignore' => ['Content-Type', 'Content-Transfer-Encoding']]);
 
-        $this->assertStringContainsString(' h=From: To: MIME-Version: Date: Message-ID;', $signedMessage->getHeaders()->get('DKIM-Signature')->getBody());
+        $this->assertStringContainsString(' h=From: To: MIME-Version: Date: Message-ID: From: Subject: To: Cc: Reply-To;', $signedMessage->getHeaders()->get('DKIM-Signature')->getBody());
     }
 
     public function testSignWithUnsupportedAlgorithm()

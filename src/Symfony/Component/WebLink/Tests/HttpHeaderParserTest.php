@@ -190,5 +190,30 @@ class HttpHeaderParserTest extends TestCase
             ['alternate'],
             [],
         ];
+
+        yield 'extended_attribute_before_rel' => [
+            '</foo>; title*=UTF-8\'de\'n%c3%a4chstes%20Kapitel; rel="next"',
+            ['next'],
+            ['title*' => 'UTF-8\'de\'n%c3%a4chstes%20Kapitel'],
+        ];
+
+        yield 'attribute_names_with_token_characters' => [
+            '</foo>; rel="next"; ext.name=a; x~y="b"; title*=UTF-8\'\'c',
+            ['next'],
+            ['ext.name' => 'a', 'x~y' => 'b', 'title*' => 'UTF-8\'\'c'],
+        ];
+    }
+
+    public function testParseExtendedAttributesOfSeveralLinks()
+    {
+        $links = (new HttpHeaderParser())->parse('</TheBook/chapter2>; rel="previous"; title*=UTF-8\'de\'letztes%20Kapitel, </TheBook/chapter4>; rel="next"; title*=UTF-8\'de\'n%c3%a4chstes%20Kapitel')->getLinks();
+
+        self::assertCount(2, $links);
+        self::assertSame('/TheBook/chapter2', $links[0]->getHref());
+        self::assertSame(['previous'], $links[0]->getRels());
+        self::assertSame(['title*' => 'UTF-8\'de\'letztes%20Kapitel'], $links[0]->getAttributes());
+        self::assertSame('/TheBook/chapter4', $links[1]->getHref());
+        self::assertSame(['next'], $links[1]->getRels());
+        self::assertSame(['title*' => 'UTF-8\'de\'n%c3%a4chstes%20Kapitel'], $links[1]->getAttributes());
     }
 }

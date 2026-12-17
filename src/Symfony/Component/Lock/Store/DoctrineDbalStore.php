@@ -174,11 +174,11 @@ class DoctrineDbalStore implements PersistingStoreInterface
         ];
 
         try {
-            $rows = (int) $this->conn->executeStatement($sql, $params, $types);
+            $rows = $this->executeInSavepoint($sql, $params, $types);
         } catch (TableNotFoundException) {
             // PostgreSQL supports DDL inside a transaction, so we can always create the table.
             $this->createTable();
-            $rows = (int) $this->conn->executeStatement($sql, $params, $types);
+            $rows = $this->executeInSavepoint($sql, $params, $types);
         }
 
         if (0 === $rows) {
@@ -360,5 +360,29 @@ class DoctrineDbalStore implements PersistingStoreInterface
             $platform instanceof SQLServerPlatform => true,
             default => false,
         };
+    }
+
+    /**
+     * Runs the statement in a savepoint when a transaction is active, since a failed statement aborts the whole transaction on PostgreSQL.
+     */
+    private function executeInSavepoint(string $sql, array $params, array $types): int
+    {
+        if (!$this->conn->isTransactionActive()) {
+            return (int) $this->conn->executeStatement($sql, $params, $types);
+        }
+
+        $this->conn->createSavepoint('lock_save');
+
+        try {
+            $rows = (int) $this->conn->executeStatement($sql, $params, $types);
+        } catch (\Throwable $e) {
+            $this->conn->rollbackSavepoint('lock_save');
+
+            throw $e;
+        }
+
+        $this->conn->releaseSavepoint('lock_save');
+
+        return $rows;
     }
 }

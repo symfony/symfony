@@ -101,9 +101,12 @@ class SluggerTest extends TestCase
         $slugger = new AsciiSlugger(null, function ($s, $locale) {
             $this->assertSame('foo', $locale);
 
-            return str_replace('❤️', 'love', $s);
+            return str_replace(['❤️', '@'], ['love', ' àt '], $s);
         });
 
         $this->assertSame('love', (string) $slugger->slug('❤️', '-', 'foo'));
+        $this->assertSame('foo-at-bar', (string) $slugger->slug('foo@bar', '-', 'foo'));
+        $this->assertSame('foo-at-bar-e', (string) $slugger->slug('foo@bar é', '-', 'foo'));
+        $this->assertSame('e-foo-at-bar', (string) $slugger->slug('é foo@bar', '-', 'foo'));
     }
 }

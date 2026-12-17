@@ -142,6 +142,32 @@ class InlineTest extends TestCase
         Inline::parse('!php/object !php/enum Symfony\Component\Yaml\Tests\Fixtures\FooUnitEnum', Yaml::PARSE_OBJECT | Yaml::PARSE_CONSTANT);
     }
 
+    #[DataProvider('getQuotedPhpTagArgumentsFollowedByUnexpectedCharacters')]
+    public function testParseQuotedPhpTagArgumentFollowedByUnexpectedCharacters(string $yaml)
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage('Unexpected characters near " bar"');
+
+        Inline::parse($yaml, Yaml::PARSE_CONSTANT | Yaml::PARSE_OBJECT);
+    }
+
+    public static function getQuotedPhpTagArgumentsFollowedByUnexpectedCharacters(): iterable
+    {
+        yield 'constant' => ['!php/const "PHP_INT_MAX" bar'];
+        yield 'constant in a sequence' => ["[!php/const 'PHP_INT_MAX' bar]"];
+        yield 'constant as a mapping key' => ['{!php/const "PHP_INT_MAX" bar: foo}'];
+        yield 'enum' => ["!php/enum 'Symfony\Component\Yaml\Tests\Fixtures\FooUnitEnum::BAR' bar"];
+        yield 'object' => ["!php/object 'O:8:\"stdClass\":0:{}' bar"];
+    }
+
+    public function testParseQuotedScalarFollowedByZero()
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage('Unexpected characters near "0"');
+
+        Inline::parse('"foo"0');
+    }
+
     #[DataProvider('getTestsForDump')]
     public function testDump($yaml, $value, $parseFlags = 0)
     {
@@ -309,6 +335,24 @@ class InlineTest extends TestCase
             'list-in-map' => ['{ key: [*var] }', ['key' => ['var-value']]],
             'map-in-map' => ['{ foo: { bar: *var } }', ['foo' => ['bar' => 'var-value']]],
             'map-followed-by-a-comment' => ['{ key: *var  # comment }', ['key' => 'var-value']],
+        ];
+    }
+
+    #[DataProvider('getDataForParseReferencesToStringsContainingAColon')]
+    public function testParseReferencesToStringsContainingAColon($yaml, $expected)
+    {
+        $references = ['var' => 'foo: bar'];
+        $this->assertSame($expected, Inline::parse($yaml, 0, $references));
+    }
+
+    public static function getDataForParseReferencesToStringsContainingAColon()
+    {
+        return [
+            'list' => ['[ *var ]', ['foo: bar']],
+            'list-with-other-items' => ['[ baz, *var, qux: quux ]', ['baz', 'foo: bar', ['qux' => 'quux']]],
+            'list-in-list' => ['[[ *var ]]', [['foo: bar']]],
+            'embedded-mapping-in-list' => ['[ key: *var ]', [['key' => 'foo: bar']]],
+            'anchor-in-the-same-list' => ['[ &anchor "baz: qux", *anchor ]', ['baz: qux', 'baz: qux']],
         ];
     }
 
@@ -915,6 +959,7 @@ class InlineTest extends TestCase
         yield 'containing spaces' => ['!!binary tr ue', base64_decode('true')];
         yield 'quoted' => ['!!binary "null"', base64_decode('null')];
         yield 'in a sequence' => ['[!!binary true, !!binary null]', [base64_decode('true'), base64_decode('null')]];
+        yield 'containing a colon in a sequence' => ['[!!binary Zm9vOiBiYXI=]', ['foo: bar']];
         yield 'in a mapping' => ['{ a: !!binary 0x10 }', ['a' => base64_decode('0x10')]];
         yield 'as a mapping key' => ['{ !!binary true: a }', [base64_decode('true') => 'a']];
     }

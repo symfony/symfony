@@ -26,4 +26,11 @@ class MoFileDumperTest extends TestCase
 
         $this->assertStringEqualsFile(__DIR__.'/../Fixtures/resources.mo', $dumper->formatCatalogue($catalogue, 'messages'));
     }
+
+    public function testEmptyLastTranslationIsNullTerminated()
+    {
+        $catalogue = new MessageCatalogue('en', ['messages' => ['first' => 'First', 'last' => '']]);
+
+        $this->assertStringEndsWith("First\0\0", (new MoFileDumper())->formatCatalogue($catalogue, 'messages'));
+    }
 }

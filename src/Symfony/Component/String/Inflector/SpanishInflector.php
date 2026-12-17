@@ -77,7 +77,7 @@ final class SpanishInflector implements InflectorInterface
         '/.*(piés)$/i',
     ];
 
-    private const UNINFLECTED = '/^(lunes|martes|miércoles|jueves|viernes|análisis|torax|yo|pies)$/i';
+    private const UNINFLECTED = '/^(lunes|martes|miércoles|jueves|viernes|análisis|tórax|yo|pies)$/i';
 
     public function singularize(string $plural): array
     {

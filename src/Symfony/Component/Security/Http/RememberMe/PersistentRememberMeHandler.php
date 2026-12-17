@@ -116,16 +116,19 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
             throw new AuthenticationException('The cookie has expired.');
         }
 
+        // Token providers may store a transformed value: the digest is then read from the cookie value that was verified
+        $digest = self::getDigest($token->getTokenValue()) ?? self::getDigest($tokenValue) ?? '';
+
         return parent::consumeRememberMeCookie(new RememberMeDetails(
             $token->getUserIdentifier(),
             $expires,
-            $token->getLastUsed()->getTimestamp().':'.$series.':'.$token->getTokenValue().':'.(method_exists($token, 'getClass') ? $token->getClass(false) : ''),
+            $token->getLastUsed()->getTimestamp().':'.$series.':'.$digest.':'.$token->getTokenValue().':'.(method_exists($token, 'getClass') ? $token->getClass(false) : ''),
         ));
     }
 
     public function processRememberMe(RememberMeDetails $rememberMeDetails, UserInterface $user): void
     {
-        [$lastUsed, $series, $tokenValue, $class] = explode(':', $rememberMeDetails->getValue(), 4);
+        [$lastUsed, $series, $tokenDigest, $tokenValue, $class] = explode(':', $rememberMeDetails->getValue(), 5);
         if (method_exists(PersistentToken::class, 'getClass')) {
             $token = new PersistentToken($class, $rememberMeDetails->getUserIdentifier(), $series, $tokenValue, new \DateTimeImmutable('@'.$lastUsed), false);
         } else {
@@ -136,6 +139,8 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
         $storedDigest = false === ($i = strpos($tokenValue, self::DIGEST_SEPARATOR)) ? null : substr($tokenValue, $i + 1);
 
         if (null !== $this->realm) {
+            $storedDigest = '' === $tokenDigest ? null : $tokenDigest;
+
             // a token bound to the realm before its user had signature properties is still valid
             if (null === $storedDigest || (!hash_equals($storedDigest, $digest) && !hash_equals($storedDigest, $this->hashRealm()))) {
                 throw new AuthenticationException('The cookie\'s hash is invalid.');
@@ -200,6 +205,16 @@ final class PersistentRememberMeHandler extends AbstractRememberMeHandler
         }
 
         return strtr(base64_encode(substr(hash('sha256', 'realm-properties:'.$realm.':'.$properties, true), 0, 24)), '+/', '-_');
+    }
+
+    /**
+     * Returns the digest of a token value that has the format written by this class, or null for any other value.
+     *
+     * The digest is empty when the value was written without one.
+     */
+    private static function getDigest(string $tokenValue): ?string
+    {
+        return preg_match('{^[A-Za-z0-9_-]{44}(?:\.([A-Za-z0-9_-]{32}))?$}D', $tokenValue, $matches) ? $matches[1] ?? '' : null;
     }
 
     private function hashRealm(): string

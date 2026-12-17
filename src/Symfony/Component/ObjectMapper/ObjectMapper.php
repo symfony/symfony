@@ -128,11 +128,11 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         $sourceArguments = [];
         $mergedIntoTarget = false;
         $targetConstructor = $targetRefl->getConstructor();
-        $promotedNames = [];
+        $propertyParameters = [];
         if (!$mappingToObject || $constructTarget) {
             foreach ($targetConstructor?->getParameters() ?? [] as $parameter) {
-                if ($map?->transform && $parameter->isPromoted()) {
-                    $promotedNames[] = $parameter->name;
+                if ($map?->transform && ($parameter->isPromoted() || $this->hasPropertyOfTheSameType($targetRefl, $parameter))) {
+                    $propertyParameters[] = $parameter->name;
 
                     continue;
                 }
@@ -149,7 +149,7 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
                 if ($this->isReadable($source, $parameterName)) {
                     $ctorArguments[$parameterName] = $this->getRawValue($source, $parameterName);
-                    $sourceArguments[$parameterName] = true;
+                    $sourceArguments[$parameterName] = $parameter;
                 } elseif ($parameter->isDefaultValueAvailable()) {
                     $ctorArguments[$parameterName] = $parameter->getDefaultValue();
                 } else {
@@ -298,12 +298,21 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
             }
         }
 
-        foreach ($promotedNames as $propertyName) {
+        foreach ($sourceArguments as $propertyName => $parameter) {
+            if (!$map?->transform && \array_key_exists($propertyName, $ctorArguments) && !isset($explicitTargets[$propertyName]) && !isset($mappedProperties[$propertyName]) && !\array_key_exists($propertyName, $implicitValues)
+                && ($parameter->isPromoted() || $this->hasPropertyOfTheSameType($targetRefl, $parameter))
+            ) {
+                $ctorArguments[$propertyName] = $this->getSourceValue($source, $mappedTarget, $ctorArguments[$propertyName], $objectMap, $readMetadataFromTarget ? null : $this->getSameNameTargetMapping($mappedTarget, $propertyName), $propertyName);
+            }
+        }
+
+        foreach ($propertyParameters as $propertyName) {
             if (!isset($explicitTargets[$propertyName]) && !isset($rejectedTargets[$propertyName]) && !isset($mappedProperties[$propertyName]) && !\array_key_exists($propertyName, $implicitValues)
                 && ($this->propertyAccessor ? $this->propertyAccessor->isWritable($mappedTarget, $propertyName) : $this->propertyIsMappable($targetRefl, $mappedTarget, $propertyName))
                 && $this->isReadable($source, $propertyName)
             ) {
-                $this->storeValue($propertyName, $mapToProperties, $ctorArguments, $this->getRawValue($source, $propertyName));
+                $value = $this->getSourceValue($source, $mappedTarget, $this->getRawValue($source, $propertyName), $objectMap, $readMetadataFromTarget ? null : $this->getSameNameTargetMapping($mappedTarget, $propertyName), $propertyName);
+                $this->storeValue($propertyName, $mapToProperties, $ctorArguments, $value);
             }
         }
 
@@ -838,5 +847,24 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
         } while ($class = $class->getParentClass());
 
         return true;
+    }
+
+    /**
+     * Returns whether the target declares a property with the name and type of the parameter, or the nullable version of that type.
+     */
+    private function hasPropertyOfTheSameType(\ReflectionClass $targetRefl, \ReflectionParameter $parameter): bool
+    {
+        if (!$parameter->hasType() || !$property = $this->getPropertyFromHierarchy($targetRefl, $parameter->name)) {
+            return false;
+        }
+
+        $parameterType = $parameter->getType();
+        $propertyType = $property->getType();
+
+        if ($parameterType instanceof \ReflectionNamedType && $propertyType instanceof \ReflectionNamedType) {
+            return $parameterType->getName() === $propertyType->getName() && (!$parameterType->allowsNull() || $propertyType->allowsNull());
+        }
+
+        return (string) $parameterType === (string) $propertyType;
     }
 }

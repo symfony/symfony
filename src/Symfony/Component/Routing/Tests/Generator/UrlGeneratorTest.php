@@ -989,6 +989,42 @@ class UrlGeneratorTest extends TestCase
         $this->assertSame('', $generator->generate('test', ['tenant' => 'evil%2Ecom#'], UrlGeneratorInterface::ABSOLUTE_URL));
     }
 
+    #[DataProvider('provideRoutesWithAPlaceholder')]
+    public function testParameterThatIsNotAString(Route $route)
+    {
+        $routes = $this->getRoutes('test', $route);
+
+        $this->expectException(InvalidParameterException::class);
+        $this->expectExceptionMessage('Parameter "foo" for route "test" must be a string ("array" given) to generate a corresponding URL.');
+        $this->getGenerator($routes)->generate('test', ['foo' => ['evil.example']], UrlGeneratorInterface::ABSOLUTE_URL);
+    }
+
+    public static function provideRoutesWithAPlaceholder()
+    {
+        yield 'host' => [new Route('/about', [], [], [], '{foo}')];
+        yield 'path' => [new Route('/about/{foo}')];
+    }
+
+    #[DataProvider('provideNonStrictRequirements')]
+    public function testParameterThatIsNotAStringInNonStrictMode(?bool $strictRequirements)
+    {
+        $routes = $this->getRoutes('test', new Route('/about', [], [], [], '{foo}'));
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())
+            ->method('error');
+        $generator = $this->getGenerator($routes, [], $logger);
+        $generator->setStrictRequirements($strictRequirements);
+
+        $this->assertSame('', $generator->generate('test', ['foo' => ['evil.example']], UrlGeneratorInterface::ABSOLUTE_URL));
+    }
+
+    public function testStringableParameters()
+    {
+        $routes = $this->getRoutes('test', new Route('/about/{foo}', [], [], [], '{bar}.example.com'));
+
+        $this->assertSame('http://bar.example.com/app.php/about/bar', $this->getGenerator($routes)->generate('test', ['foo' => new StringableObject(), 'bar' => new StringableObjectWithPublicProperty()], UrlGeneratorInterface::ABSOLUTE_URL));
+    }
+
     public function testHostParameterWithValidCharacters()
     {
         $routes = $this->getRoutes('test', new Route('/dashboard', [], ['tenant' => '.+'], [], '{tenant}.example.com'));

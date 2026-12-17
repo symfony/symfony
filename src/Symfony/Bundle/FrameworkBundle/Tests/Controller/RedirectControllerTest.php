@@ -459,6 +459,34 @@ class RedirectControllerTest extends TestCase
         $controller->redirectAction($request, 'target', false, false, false, true);
     }
 
+    #[DataProvider('provideKeptQueryParamsThatCannotGenerateAUrl')]
+    public function testKeptQueryParamsThatCannotGenerateAUrl(string $queryString, ?bool $strictRequirements)
+    {
+        $routes = new RouteCollection();
+        $routes->add('target', new Route('/post/{id}', [], ['id' => '\\d+']));
+
+        $generator = new UrlGenerator($routes, new RequestContext('', 'GET', 'www.example.com'));
+        $generator->setStrictRequirements($strictRequirements);
+
+        $request = $this->createRequestObject('http', 'www.example.com', 80, '', $queryString);
+        $request->attributes->set('_route_params', []);
+
+        $controller = new RedirectController(new RedirectControllerRouter($generator));
+
+        try {
+            $controller->redirectAction($request, 'target', false, false, false, true);
+            $this->fail('An HttpException should be thrown.');
+        } catch (HttpException $e) {
+            $this->assertSame(404, $e->getStatusCode());
+        }
+    }
+
+    public static function provideKeptQueryParamsThatCannotGenerateAUrl(): iterable
+    {
+        yield 'requirement, strict' => ['id=abc', true];
+        yield 'requirement, lax' => ['id=abc', false];
+    }
+
     #[DataProvider('provideKeptQueryParamsFillingThePath')]
     public function testKeptQueryParamsStillFillThePath(string $path, array $defaults, array $requirements, string $queryString, string $expectedUrl)
     {
@@ -538,6 +566,22 @@ class RedirectControllerTest extends TestCase
         $controller = new RedirectController(new RedirectControllerRouter($generator));
 
         $this->assertRedirectUrl($controller->redirectAction($request, 'target', false, false, false, true), 'http://shop.example.com/shop?utm_source=mail');
+    }
+
+    public function testKeptQueryParamsCannotChooseTheHostWithBytesParseUrlReplaces()
+    {
+        $generator = $this->createStub(UrlGeneratorInterface::class);
+        $generator->method('generate')->willReturnCallback(function (string $name, array $parameters) {
+            return 'http://m.'.($parameters['domain'] ?? 'example.com').'/';
+        });
+
+        // parse_url() replaces control characters with "_", and more bytes depending on the locale
+        $request = $this->createRequestObject('http', 'www.example.com', 80, '', 'domain=attacker.test%09');
+        $request->attributes->set('_route_params', []);
+
+        $controller = new RedirectController($generator);
+
+        $this->assertRedirectUrl($controller->redirectAction($request, 'target', false, false, false, true), 'http://m.example.com/');
     }
 
     public function testMissingPathOrRouteParameter()

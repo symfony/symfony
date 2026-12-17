@@ -33,6 +33,19 @@ class PhpFilesAdapterTest extends AdapterTestCase
         (new Filesystem())->remove(sys_get_temp_dir().'/symfony-cache');
     }
 
+    public function testKeysWithTheSameXxh128HashDoNotShareTheirFile()
+    {
+        $prefix = str_repeat('-', 64 - \strlen(PhpFilesAdapter::class));
+        $key1 = $prefix."\x7c\x01\x81\x2c\1\0\0\0".str_repeat('-', 56)."\xde\xd4\x6d\xe9\2\0\0\0".str_repeat('-', 184);
+        $key2 = $prefix."\x7c\x01\x81\x2c\2\0\0\0".str_repeat('-', 56)."\xde\xd4\x6d\xe9\1\0\0\0".str_repeat('-', 184);
+        $this->assertSame(hash('xxh128', PhpFilesAdapter::class.$key1), hash('xxh128', PhpFilesAdapter::class.$key2));
+
+        $cache = new PhpFilesAdapter();
+        $cache->save($cache->getItem($key1)->set('value 1'));
+
+        $this->assertFalse($cache->getItem($key2)->isHit());
+    }
+
     protected function isPruned(CacheItemPoolInterface $cache, string $name): bool
     {
         $getFileMethod = (new \ReflectionObject($cache))->getMethod('getFile');

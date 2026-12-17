@@ -120,4 +120,12 @@ class MailboxHeaderTest extends TestCase
         $this->assertLessThan(1, microtime(true) - $start);
         $this->assertSame('"'.$name.'" <fabien@symfony.com>', $body);
     }
+
+    public function testDisplayNameWithManyNestedCommentsIsQuoted()
+    {
+        $name = 'a'.str_repeat('(', 10000).str_repeat(')', 10000);
+        $header = new MailboxHeader('Sender', new Address('fabien@symfony.com', $name));
+
+        $this->assertSame('"'.$name.'" <fabien@symfony.com>', $header->getBodyAsString());
+    }
 }

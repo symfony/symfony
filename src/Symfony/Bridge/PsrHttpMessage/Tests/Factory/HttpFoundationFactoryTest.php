@@ -140,6 +140,19 @@ class HttpFoundationFactoryTest extends TestCase
         yield [['X-Forwarded-For' => ['203.0.113.9'], 'X_Forwarded_For' => ['127.0.0.1']], ['203.0.113.9'], ['HTTP_X_FORWARDED_FOR' => '127.0.0.1']];
     }
 
+    public function testCreateRequestIgnoresContentHeaderNamesWithUnderscoresInServerParams()
+    {
+        $headers = ['Content-Type' => ['text/plain'], 'Content_Type' => ['application/json'], 'Content_Length' => ['999']];
+        $serverRequest = new ServerRequest('1.1', $headers, new Stream(), '/', 'POST', null, ['CONTENT_TYPE' => 'application/json', 'CONTENT_LENGTH' => '999']);
+
+        $request = $this->factory->createRequest($serverRequest);
+
+        $this->assertSame('text/plain', $request->headers->get('Content-Type'));
+        $this->assertNull($request->headers->get('Content-Length'));
+        $this->assertFalse($request->server->has('CONTENT_TYPE'));
+        $this->assertFalse($request->server->has('CONTENT_LENGTH'));
+    }
+
     public function testCreateRequestWithStreamedBody()
     {
         $serverRequest = new ServerRequest(
@@ -256,6 +269,34 @@ class HttpFoundationFactoryTest extends TestCase
         $this->assertEquals('txt', $symfonyUploadedFile->getClientOriginalExtension());
         $this->assertEquals('text/plain', $symfonyUploadedFile->getClientMimeType());
         $this->assertEquals('An uploaded file.', file_get_contents($this->tmpDir.'/'.$filename));
+    }
+
+    public function testCreateRequestRemovesTheTemporaryFilesOfUploads()
+    {
+        $psr17Factory = new Psr17Factory();
+        $uploadedFile = $psr17Factory->createUploadedFile($psr17Factory->createStream('An uploaded file.'), 17, \UPLOAD_ERR_OK, 'myfile.txt', 'text/plain');
+        $serverRequest = $psr17Factory->createServerRequest('POST', 'http://localhost/')->withUploadedFiles(['file' => $uploadedFile]);
+
+        $request = $this->factory->createRequest($serverRequest);
+        $path = $request->files->get('file')->getPathname();
+
+        $this->assertSame('An uploaded file.', file_get_contents($path));
+
+        unset($request);
+
+        $this->assertFileDoesNotExist($path);
+    }
+
+    public function testCreateUploadedFileKeepsTheMovedFile()
+    {
+        $uploadedFile = $this->createUploadedFile('An uploaded file.', \UPLOAD_ERR_OK, 'myfile.txt', 'text/plain');
+        $symfonyUploadedFile = $this->callCreateUploadedFile($uploadedFile);
+        $target = $symfonyUploadedFile->move($this->tmpDir, uniqid('', true));
+
+        unset($symfonyUploadedFile);
+
+        $this->assertSame('An uploaded file.', file_get_contents($target));
+        unlink($target);
     }
 
     public function testCreateUploadedFileWithError()

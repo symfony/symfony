@@ -258,6 +258,7 @@ trait AbstractAdapterTrait
         $this->rootNamespace ??= $this->namespace;
 
         $clone = clone $this;
+        $clone->deferred = [];
         $clone->namespace .= CacheItem::validateKey($namespace).static::NS_SEPARATOR;
 
         return $clone;
@@ -380,13 +381,13 @@ trait AbstractAdapterTrait
                 return $id;
             }
 
-            // Use xxh128 to favor speed over security, which is not an issue here
-            $this->ids[$key] = $id = substr_replace(base64_encode(hash('xxh128', $key, true)), static::NS_SEPARATOR, -(\strlen($this->namespaceVersion) + 2));
+            // The hash must resist collisions, or two keys could share the same id
+            $this->ids[$key] = $id = substr_replace(base64_encode(substr(hash('sha256', $key, true), 0, 16)), static::NS_SEPARATOR, -(\strlen($this->namespaceVersion) + 2));
         }
         $id = $namespace.$id;
 
         if (null !== $this->maxIdLength && \strlen($id) > $this->maxIdLength) {
-            return base64_encode(hash('xxh128', $id, true));
+            return base64_encode(substr(hash('sha256', $id, true), 0, 16));
         }
 
         return $id;

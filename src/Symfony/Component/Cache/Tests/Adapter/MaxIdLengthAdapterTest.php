@@ -22,7 +22,7 @@ class MaxIdLengthAdapterTest extends TestCase
     {
         $cache = new class extends MaxIdLengthAdapter {
             private static $series = [
-                ['----------:z5XrNUPebf0nPxQwjc6C1A:'],
+                ['----------:0GTYWa9n4ed8vqNlOT2iEg:'],
                 ['----------:---------------------------------------'],
             ];
 

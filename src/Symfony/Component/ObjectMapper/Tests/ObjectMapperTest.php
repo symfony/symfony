@@ -121,16 +121,21 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\FalseCondition\Source as False
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Flatten\TargetUser;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Flatten\User;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\Flatten\UserProfile;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\Address as GetterOnlySourceAddress;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\AnonymousPerson as GetterOnlySourceAnonymousPerson;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\Card as GetterOnlySourceCard;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\ChildPerson as GetterOnlySourceChildPerson;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\Contact as GetterOnlySourceContact;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\DeliverySource as GetterOnlySourceDeliverySource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\MagicAccount as GetterOnlySourceMagicAccount;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\NamedPerson as GetterOnlySourceNamedPerson;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\NonPromotedShopper as GetterOnlySourceNonPromotedShopper;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\Owner as GetterOnlySourceOwner;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\Person as GetterOnlySourcePerson;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\SecretContact as GetterOnlySourceSecretContact;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\SecretPerson as GetterOnlySourceSecretPerson;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\Shopper as GetterOnlySourceShopper;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\ShopperWithTransform as GetterOnlySourceShopperWithTransform;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\UninitializedPerson as GetterOnlySourceUninitializedPerson;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\GetterOnlySource\UnsavedAccount as GetterOnlySourceUnsavedAccount;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\HydrateObject\SourceOnly;
@@ -273,6 +278,8 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedConstructorWithMetadat
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\Event as PromotedPropertiesWithInstanceHookEvent;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\EventSource as PromotedPropertiesWithInstanceHookEventSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\PlainSource as PromotedPropertiesWithInstanceHookPlainSource;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\Profile as PromotedPropertiesWithInstanceHookProfile;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\ProfileSource as PromotedPropertiesWithInstanceHookProfileSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\Source as PromotedPropertiesWithInstanceHookSource;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\Target as PromotedPropertiesWithInstanceHookTarget;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\PromotedPropertiesWithInstanceHook\TargetReturnedAsIs as PromotedPropertiesWithInstanceHookTargetReturnedAsIs;
@@ -667,13 +674,30 @@ final class ObjectMapperTest extends TestCase
     }
 
     #[DataProvider('provideAccessor')]
-    public function testConstructorParameterThatIsNotPromotedIsLeftToTheClassTransform(?PropertyAccessorInterface $accessor)
+    public function testConstructorParameterOfAnotherTypeThanItsPropertyIsLeftToTheClassTransform(?PropertyAccessorInterface $accessor)
     {
         $event = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PromotedPropertiesWithInstanceHookEventSource());
 
         $this->assertInstanceOf(PromotedPropertiesWithInstanceHookEvent::class, $event);
         $this->assertSame('2026-01-01', $event->startsAt->format('Y-m-d'));
         $this->assertSame('Launch', $event->title);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testConstructorParameterOfTheSameTypeAsItsPropertyIsMappedOnATargetCreatedByAClassTransform(?PropertyAccessorInterface $accessor)
+    {
+        $profile = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PromotedPropertiesWithInstanceHookProfileSource());
+
+        $this->assertInstanceOf(PromotedPropertiesWithInstanceHookProfile::class, $profile);
+        $this->assertSame('Ana', $profile->fullName);
+    }
+
+    #[DataProvider('provideAccessor')]
+    public function testNullableConstructorParameterOfANonNullablePropertyIsLeftToTheClassTransform(?PropertyAccessorInterface $accessor)
+    {
+        $profile = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), $accessor))->map(new PromotedPropertiesWithInstanceHookProfileSource());
+
+        $this->assertSame('none', $profile->nickname);
     }
 
     public function testPromotedPropertyWithASetterIsMappedOnATargetCreatedByAClassTransform()
@@ -742,6 +766,30 @@ final class ObjectMapperTest extends TestCase
         $card = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor()))->map(new GetterOnlySourceOwner(), GetterOnlySourceCard::class);
 
         $this->assertInstanceOf(GetterOnlySourceContact::class, $card->contact);
+    }
+
+    #[DataProvider('provideSourcesWithGetterValues')]
+    public function testGetterValueOfTheSourceIsMappedLikeADeclaredProperty(object $source)
+    {
+        $customer = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor()))->map($source);
+
+        $this->assertInstanceOf(GetterOnlySourceAddress::class, $customer->address);
+        $this->assertSame('Paris', $customer->address->city);
+        $this->assertSame('ANA', $customer->name);
+    }
+
+    public static function provideSourcesWithGetterValues(): iterable
+    {
+        yield 'constructor' => [new GetterOnlySourceShopper()];
+        yield 'class transform' => [new GetterOnlySourceShopperWithTransform()];
+        yield 'non-promoted constructor parameters' => [new GetterOnlySourceNonPromotedShopper()];
+    }
+
+    public function testGetterValueOfTheSourceIsPassedAsIsToAConstructorParameterOfAnotherTypeThanItsProperty()
+    {
+        $delivery = (new ObjectMapper(new ReflectionObjectMapperMetadataFactory(), PropertyAccess::createPropertyAccessor()))->map(new GetterOnlySourceDeliverySource());
+
+        $this->assertSame('Paris', $delivery->address->city);
     }
 
     #[DataProvider('provideAccessor')]

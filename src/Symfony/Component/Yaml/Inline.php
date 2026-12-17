@@ -93,7 +93,7 @@ class Inline
         }
 
         // some comments are allowed at the end
-        if (preg_replace('/\s*#.*$/A', '', substr($value, $i))) {
+        if ('' !== preg_replace('/\s*#.*$/A', '', substr($value, $i))) {
             throw new ParseException(\sprintf('Unexpected characters near "%s".', substr($value, $i)), self::$parsedLineNumber + 1, $value, self::$parsedFilename);
         }
 
@@ -307,17 +307,20 @@ class Inline
             // "normal" string
             $isQuoted = false;
 
+            // the quoted value of a built-in tag can contain delimiters and comment characters
+            $quotedLength = $evaluate && '!' === $scalar[$i] && Parser::preg_match('/![^ \t\n\[\]{},]++[ \t]++'.self::REGEX_QUOTED_STRING.'/A', $scalar, $match, 0, $i) ? \strlen($match[0]) : 0;
+
             if (!$delimiters) {
                 $output = substr($scalar, $i);
                 $i += \strlen($output);
 
                 // remove comments
-                if (Parser::preg_match('/(?<![ \t])[ \t]++#/', $output, $match, \PREG_OFFSET_CAPTURE)) {
+                if (Parser::preg_match('/(?<![ \t])[ \t]++#/', $output, $match, \PREG_OFFSET_CAPTURE, $quotedLength)) {
                     $output = substr($output, 0, $match[0][1]);
                 }
             } elseif (\strlen($characters = implode('', $delimiters)) === \count($delimiters)) {
                 // the scalar ends at the first delimiter, which must come before any new line
-                $length = strcspn($scalar, $characters."\n", $i);
+                $length = $quotedLength + strcspn($scalar, $characters."\n", $i + $quotedLength);
 
                 if (!isset($scalar[$i + $length]) || !str_contains($characters, $scalar[$i + $length])) {
                     throw new ParseException(\sprintf('Malformed inline YAML string: "%s".', $scalar), self::$parsedLineNumber + 1, null, self::$parsedFilename);
@@ -454,7 +457,7 @@ class Inline
                         }
 
                         // the value can be an array if a reference has been resolved to an array var
-                        if (\is_string($value) && !$isQuoted && str_contains($value, ': ')) {
+                        if (\is_string($value) && !$isQuoted && str_contains($value, ': ') && str_contains(substr($sequence, $offset, $i - $offset), ': ')) {
                             // embedded mapping, whose value can be a collection that spans several scalars
                             $value = '{'.$value;
 
@@ -853,6 +856,9 @@ class Inline
             case 'false' === $scalarLower:
                 return false;
             case '!' === $scalar[0]:
+                // a tag can be separated from its value by several spaces or tabs
+                $scalar = preg_replace('/^(![^ \t]*+)[ \t]++/', '$1 ', $scalar);
+
                 switch (true) {
                     case '!!str' === $scalar:
                     case '!!binary' === $scalar:
@@ -879,7 +885,12 @@ class Inline
                                 throw new ParseException('Missing value for tag "!php/object".', self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
                             }
 
-                            $serialized = self::parseScalar(substr($scalar, 12));
+                            $i = 12;
+                            $serialized = self::parseScalar($scalar, 0, null, $i);
+
+                            if (isset($scalar[$i])) {
+                                throw new ParseException(\sprintf('Unexpected characters near "%s".', substr($scalar, $i)), self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
+                            }
 
                             if (!\is_scalar($serialized ?? '') && !$serialized instanceof \Stringable) {
                                 throw new ParseException(\sprintf('The "!php/object" tag only supports a string value, got "%s".', get_debug_type($serialized)), self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
@@ -899,8 +910,12 @@ class Inline
                                 throw new ParseException('Missing value for tag "!php/const".', self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
                             }
 
-                            $i = 0;
-                            $const = self::parseScalar(substr($scalar, 11), 0, null, $i, false);
+                            $i = 11;
+                            $const = self::parseScalar($scalar, 0, null, $i, false);
+
+                            if (isset($scalar[$i])) {
+                                throw new ParseException(\sprintf('Unexpected characters near "%s".', substr($scalar, $i)), self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
+                            }
 
                             if (!\is_scalar($const ?? '') && !$const instanceof \Stringable) {
                                 throw new ParseException(\sprintf('The "!php/const" tag only supports a string value, got "%s".', get_debug_type($const)), self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
@@ -925,8 +940,12 @@ class Inline
                                 throw new ParseException('Missing value for tag "!php/enum".', self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
                             }
 
-                            $i = 0;
-                            $enumName = self::parseScalar(substr($scalar, 10), 0, null, $i, false);
+                            $i = 10;
+                            $enumName = self::parseScalar($scalar, 0, null, $i, false);
+
+                            if (isset($scalar[$i])) {
+                                throw new ParseException(\sprintf('Unexpected characters near "%s".', substr($scalar, $i)), self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
+                            }
 
                             if (!\is_scalar($enumName ?? '') && !$enumName instanceof \Stringable) {
                                 throw new ParseException(\sprintf('The "!php/enum" tag only supports a string value, got "%s".', get_debug_type($enumName)), self::$parsedLineNumber + 1, $scalar, self::$parsedFilename);
@@ -1070,7 +1089,7 @@ class Inline
         $tag = substr($value, $i + 1, $tagLength);
 
         $nextOffset = $i + $tagLength + 1;
-        $nextOffset += strspn($value, ' ', $nextOffset);
+        $nextOffset += strspn($value, " \t", $nextOffset);
 
         if ('' === $tag && (!isset($value[$nextOffset]) || \in_array($value[$nextOffset], [']', '}', ','], true))) {
             throw new ParseException('Using the unquoted scalar value "!" is not supported. You must quote it.', self::$parsedLineNumber + 1, $value, self::$parsedFilename);

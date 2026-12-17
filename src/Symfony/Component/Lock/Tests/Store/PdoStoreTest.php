@@ -130,6 +130,38 @@ class PdoStoreTest extends AbstractStoreTestCase
 
     #[RequiresPhpExtension('pdo_pgsql')]
     #[Group('integration')]
+    public function testSaveCreatesTheTableInsidePostgresTransaction()
+    {
+        if (!$host = getenv('POSTGRES_HOST')) {
+            $this->markTestSkipped('Missing POSTGRES_HOST env variable');
+        }
+
+        $dsn = 'pgsql:host='.$host.';user=postgres;password=password';
+        $pdo = new \PDO($dsn);
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $pdo->exec('DROP TABLE IF EXISTS lock_keys');
+
+        try {
+            $store = new PdoStore($pdo);
+
+            $pdo->beginTransaction();
+            $key = new Key(uniqid(__METHOD__, true));
+            $store->save($key);
+            $this->assertTrue($store->exists($key));
+            $this->assertSame('alive', $pdo->query("SELECT 'alive'")->fetchColumn());
+            $pdo->commit();
+
+            $this->assertTrue($store->exists($key));
+        } finally {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $pdo->exec('DROP TABLE IF EXISTS lock_keys');
+        }
+    }
+
+    #[RequiresPhpExtension('pdo_pgsql')]
+    #[Group('integration')]
     public function testSaveDoesNotAbortSurroundingPostgresTransactionOnLockContention()
     {
         if (!$host = getenv('POSTGRES_HOST')) {

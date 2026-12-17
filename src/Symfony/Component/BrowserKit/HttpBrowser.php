@@ -136,6 +136,9 @@ class HttpBrowser extends AbstractBrowser
                 $headers[$key] = $value;
             }
         }
+        if ($this->isCrossOriginRedirect()) {
+            unset($headers['authorization'], $headers['cookie']);
+        }
         $cookies = [];
         foreach ($this->getCookieJar()->allRawValues($request->getUri()) as $name => $value) {
             $cookies[] = $name.'='.$value;

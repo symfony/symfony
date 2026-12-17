@@ -120,6 +120,7 @@ class SpanishInflectorTest extends TestCase
             ['rodapiés'],
             ['reposapiés'],
             ['miércoles'],
+            ['tórax'],
             ['pies'],
         ];
     }

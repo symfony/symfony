@@ -21,6 +21,7 @@ use Symfony\Component\PropertyAccess\PropertyAccessorInterface;
 use Symfony\Component\Security\Core\Authentication\RememberMe\CacheTokenVerifier;
 use Symfony\Component\Security\Core\Authentication\RememberMe\InMemoryTokenProvider;
 use Symfony\Component\Security\Core\Authentication\RememberMe\PersistentToken;
+use Symfony\Component\Security\Core\Authentication\RememberMe\PersistentTokenInterface;
 use Symfony\Component\Security\Core\Authentication\RememberMe\TokenProviderInterface;
 use Symfony\Component\Security\Core\Authentication\RememberMe\TokenVerifierInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
@@ -42,6 +43,7 @@ class PersistentRememberMeHandlerTest extends TestCase
     private Request $request;
     private string $password;
     private string $email;
+    private ?PersistentTokenInterface $storedToken = null;
 
     protected function setUp(): void
     {
@@ -583,14 +585,52 @@ class PersistentRememberMeHandlerTest extends TestCase
 
     public function testConsumeRememberMeCookieBoundToTheRealmOnly()
     {
-        $realmDigest = strtr(base64_encode(substr(hash('sha256', 'realm:'.base64_encode('customers'), true), 0, 24)), '+/', '-_');
-        $value = 'tokenvalue.'.$realmDigest;
+        $value = str_repeat('a', 44).'.'.$this->hashRealm('customers');
         $this->tokenProvider->createNewToken(self::createPersistentToken('wouter', 'series1', $value, new \DateTimeImmutable()));
 
         $user = $this->createHandler(null, $this->createChangingUserProvider(), null, null, 'customers')->consumeRememberMeCookie(new RememberMeDetails('wouter', 360, 'series1:'.$value));
 
         $this->assertSame('wouter', $user->getUserIdentifier());
         $this->assertNotSame($value, $this->tokenProvider->loadTokenBySeries('series1')->getTokenValue());
+    }
+
+    public function testPreviousValueOfARealmOnlyTokenRejectsChangedSignatureProperties()
+    {
+        $verifier = new CacheTokenVerifier(new ArrayAdapter());
+        $this->createHandler([], $this->userProvider, $verifier, null, 'customers')->createRememberMeCookie(new InMemoryUser('wouter', $this->password));
+
+        [$series, $tokenValue] = $this->readCookieValue();
+        $rememberMeDetails = new RememberMeDetails('wouter', 360, $series.':'.$tokenValue);
+
+        $handler = $this->createHandler(['password'], $this->createChangingUserProvider(), $verifier, null, 'customers');
+        $handler->consumeRememberMeCookie($rememberMeDetails);
+
+        $this->password = 'changed';
+
+        $this->expectException(AuthenticationException::class);
+        $this->expectExceptionMessage('The cookie\'s hash is invalid.');
+        $handler->consumeRememberMeCookie($rememberMeDetails);
+    }
+
+    public function testPreviousValueOfARealmOnlyTokenIsNotRotatedAgain()
+    {
+        $verifier = new CacheTokenVerifier(new ArrayAdapter());
+        $this->createHandler([], $this->userProvider, $verifier, null, 'customers')->createRememberMeCookie(new InMemoryUser('wouter', $this->password));
+
+        [$series, $tokenValue] = $this->readCookieValue();
+        $rememberMeDetails = new RememberMeDetails('wouter', 360, $series.':'.$tokenValue);
+
+        $handler = $this->createHandler(['password'], $this->createChangingUserProvider(), $verifier, null, 'customers');
+        $handler->consumeRememberMeCookie($rememberMeDetails);
+
+        $rotatedValue = $this->tokenProvider->loadTokenBySeries($series)->getTokenValue();
+        $this->assertNotSame($tokenValue, $rotatedValue);
+
+        // concurrent requests still carry the previous token value
+        $this->assertSame('wouter', $handler->consumeRememberMeCookie($rememberMeDetails)->getUserIdentifier());
+        $this->assertSame('wouter', $handler->consumeRememberMeCookie($rememberMeDetails)->getUserIdentifier());
+
+        $this->assertSame($rotatedValue, $this->tokenProvider->loadTokenBySeries($series)->getTokenValue());
     }
 
     private function createSignedHandler(?TokenVerifierInterface $tokenVerifier = null): PersistentRememberMeHandler
@@ -634,5 +674,78 @@ class PersistentRememberMeHandlerTest extends TestCase
         }
 
         return new PersistentToken($userIdentifier, $series, $tokenValue, $lastUsed);
+    }
+
+    public function testConsumeRememberMeCookieWithATokenProviderThatStoresATransformedValue()
+    {
+        $handler = $this->createHandlerWithATokenProviderThatStoresHashes('users');
+        $handler->createRememberMeCookie(new InMemoryUser('wouter', null));
+
+        $rememberMeDetails = RememberMeDetails::fromRawCookie($this->request->attributes->get(ResponseListener::COOKIE_ATTR_NAME)->getValue());
+
+        $this->assertSame('wouter', $handler->consumeRememberMeCookie($rememberMeDetails)->getUserIdentifier());
+    }
+
+    public function testConsumeRememberMeCookieOfAnotherRealmWithATokenProviderThatStoresATransformedValue()
+    {
+        $handler = $this->createHandlerWithATokenProviderThatStoresHashes('users');
+        $handler->createRememberMeCookie(new InMemoryUser('wouter', null));
+
+        $rememberMeDetails = RememberMeDetails::fromRawCookie($this->request->attributes->get(ResponseListener::COOKIE_ATTR_NAME)->getValue());
+
+        $handler = $this->createHandlerWithATokenProviderThatStoresHashes('admins');
+
+        $this->expectException(AuthenticationException::class);
+        $this->expectExceptionMessage('The cookie\'s hash is invalid.');
+        $handler->consumeRememberMeCookie($rememberMeDetails);
+    }
+
+    public function testConsumeRememberMeCookieWithADigestAppendedToAValueThatIsHashedInPart()
+    {
+        $handler = $this->createHandlerWithATokenProviderThatStoresHashes('admins', 72);
+        $tokenValue = base64_encode(random_bytes(64));
+        $handler->getTokenProvider()->createNewToken(self::createPersistentToken('wouter', 'series1', $tokenValue, new \DateTimeImmutable('-10 min')));
+
+        $this->expectException(AuthenticationException::class);
+        $this->expectExceptionMessage('The cookie\'s hash is invalid.');
+        $handler->consumeRememberMeCookie(new RememberMeDetails('wouter', 360, 'series1:'.$tokenValue.'.'.$this->hashRealm('admins')));
+    }
+
+    public function testConsumeRememberMeCookieWithADigestAppendedToAValueStoredWithoutRealm()
+    {
+        $tokenProvider = new InMemoryTokenProvider();
+        $tokenValue = strtr(base64_encode(random_bytes(33)), '+/', '-_');
+        $tokenProvider->createNewToken(self::createPersistentToken('wouter', 'series1', $tokenValue, new \DateTimeImmutable('-10 min')));
+
+        $verifier = $this->createStub(TokenVerifierInterface::class);
+        $verifier->method('verifyToken')->willReturn(true);
+        $handler = new PersistentRememberMeHandler($tokenProvider, $this->userProvider, $this->requestStack, [], null, $verifier, null, null, 'users');
+
+        $this->expectException(AuthenticationException::class);
+        $this->expectExceptionMessage('The cookie\'s hash is invalid.');
+        $handler->consumeRememberMeCookie(new RememberMeDetails('wouter', 360, 'series1:'.$tokenValue.'.'.$this->hashRealm('users')));
+    }
+
+    private function createHandlerWithATokenProviderThatStoresHashes(string $realm, int $hashedLength = \PHP_INT_MAX): PersistentRememberMeHandler
+    {
+        $tokenProvider = $this->createStub(TokenProviderInterface::class);
+        $tokenProvider->method('createNewToken')->willReturnCallback(function (PersistentTokenInterface $token) use ($hashedLength) {
+            $this->storedToken = self::createPersistentToken($token->getUserIdentifier(), $token->getSeries(), hash('sha256', substr($token->getTokenValue(), 0, $hashedLength)), \DateTimeImmutable::createFromInterface($token->getLastUsed()));
+        });
+        $tokenProvider->method('loadTokenBySeries')->willReturnCallback(function () {
+            return $this->storedToken;
+        });
+
+        $verifier = $this->createStub(TokenVerifierInterface::class);
+        $verifier->method('verifyToken')->willReturnCallback(static function (PersistentTokenInterface $token, string $tokenValue) use ($hashedLength) {
+            return hash_equals($token->getTokenValue(), hash('sha256', substr($tokenValue, 0, $hashedLength)));
+        });
+
+        return new PersistentRememberMeHandler($tokenProvider, $this->userProvider, $this->requestStack, [], null, $verifier, null, null, $realm);
+    }
+
+    private function hashRealm(string $realm): string
+    {
+        return strtr(base64_encode(substr(hash('sha256', 'realm:'.base64_encode($realm), true), 0, 24)), '+/', '-_');
     }
 }

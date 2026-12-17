@@ -14,10 +14,12 @@ namespace Symfony\Component\ErrorHandler\Tests\Command;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\TwigBundle\Tests\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\DependencyInjection\ServicesResetterInterface;
 use Symfony\Component\ErrorHandler\Command\ErrorDumpCommand;
 use Symfony\Component\ErrorHandler\ErrorRenderer\ErrorRendererInterface;
 use Symfony\Component\ErrorHandler\Exception\FlattenException;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpKernel\DependencyInjection\ServicesResetterInterface as LegacyServicesResetterInterface;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\WebpackEncoreBundle\Asset\EntrypointLookupInterface;
@@ -78,6 +80,38 @@ class ErrorDumpCommandTest extends TestCase
 
         $this->assertFileDoesNotExist($this->tmpDir.\DIRECTORY_SEPARATOR.'test.html');
         $this->assertFileExists($this->tmpDir.\DIRECTORY_SEPARATOR.'404.html');
+    }
+
+    public function testServicesAreResetBeforeEachPage()
+    {
+        $resets = 0;
+        $servicesResetter = $this->createMock(interface_exists(ServicesResetterInterface::class) ? ServicesResetterInterface::class : LegacyServicesResetterInterface::class);
+        $servicesResetter->expects($this->exactly(2))
+            ->method('reset')
+            ->willReturnCallback(static function () use (&$resets) {
+                ++$resets;
+            });
+
+        $errorRenderer = $this->createStub(ErrorRendererInterface::class);
+        $errorRenderer
+            ->method('render')
+            ->willReturnCallback(static function (HttpException $e) use (&$resets) {
+                $exception = FlattenException::createFromThrowable($e);
+                $exception->setAsString(\sprintf('<html><body>Error %s after %d resets</body></html>', $e->getStatusCode(), $resets));
+
+                return $exception;
+            })
+        ;
+
+        $command = new ErrorDumpCommand(new Filesystem(), $errorRenderer, null, $servicesResetter);
+        $tester = new CommandTester($command);
+        $tester->execute([
+            'path' => $this->tmpDir,
+            'status-codes' => ['400', '500'],
+        ]);
+
+        $this->assertStringContainsString('Error 400 after 1 resets', file_get_contents($this->tmpDir.\DIRECTORY_SEPARATOR.'400.html'));
+        $this->assertStringContainsString('Error 500 after 2 resets', file_get_contents($this->tmpDir.\DIRECTORY_SEPARATOR.'500.html'));
     }
 
     private function getCommandTester(KernelInterface $kernel): CommandTester

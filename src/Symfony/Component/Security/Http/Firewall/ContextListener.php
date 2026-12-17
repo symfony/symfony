@@ -56,6 +56,8 @@ class ContextListener extends AbstractListener
     private $trustResolver;
     private $rememberMeServices;
     private $sessionTrackerEnabler;
+    private $tokenFromSession;
+    private $tokenSessionId;
 
     /**
      * @param iterable<mixed, UserProviderInterface> $userProviders
@@ -96,6 +98,7 @@ class ContextListener extends AbstractListener
 
         $request = $event->getRequest();
         $session = $request->hasPreviousSession() && $request->hasSession() ? $request->getSession() : null;
+        $this->tokenFromSession = $this->tokenSessionId = null;
 
         $request->attributes->set('_security_firewall_run', $this->sessionKey);
 
@@ -161,6 +164,11 @@ class ContextListener extends AbstractListener
             ($this->sessionTrackerEnabler)();
         }
 
+        if (null !== $token) {
+            $this->tokenFromSession = $token;
+            $this->tokenSessionId = $session->getId();
+        }
+
         $this->tokenStorage->setToken($token);
     }
 
@@ -187,12 +195,19 @@ class ContextListener extends AbstractListener
         $sessionId = $session->getId();
         $usageIndexValue = $session instanceof Session ? $usageIndexReference = &$session->getUsageIndex() : null;
         $token = $this->tokenStorage->getToken();
+        $tokenFromSession = $this->tokenFromSession;
+        $tokenSessionId = $this->tokenSessionId;
+        $this->tokenFromSession = $this->tokenSessionId = null;
 
         // @deprecated always use isAuthenticated() in 6.0
         $notAuthenticated = method_exists($this->trustResolver, 'isAuthenticated') ? !$this->trustResolver->isAuthenticated($token) : (null === $token || $this->trustResolver->isAnonymous($token));
         if ($notAuthenticated) {
             if ($request->hasPreviousSession()) {
                 $session->remove($this->sessionKey);
+            }
+        } elseif ($token === $tokenFromSession && !$session->has($this->sessionKey) && $session->getId() !== $tokenSessionId) {
+            if (null !== $this->logger) {
+                $this->logger->debug('Did not store the security token in the session because the session it was read from has been destroyed.', ['key' => $this->sessionKey]);
             }
         } else {
             $session->set($this->sessionKey, serialize($token));

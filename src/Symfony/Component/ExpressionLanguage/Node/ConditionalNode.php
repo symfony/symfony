@@ -69,4 +69,21 @@ class ConditionalNode extends Node
 
         return ['(', $this->nodes['expr1'], ' ? ', $this->nodes['expr2'], ' : ', $this->nodes['expr3'], ')'];
     }
+
+    public function __toString()
+    {
+        if ($this->nodes['expr1'] !== $this->nodes['expr2']) {
+            return parent::__toString();
+        }
+
+        // "a ?: b" uses the node of "a" twice, print it once
+        $nodes = $this->nodes;
+        unset($this->nodes['expr2']);
+
+        try {
+            return parent::__toString();
+        } finally {
+            $this->nodes = $nodes;
+        }
+    }
 }

@@ -812,6 +812,27 @@ class AbstractBrowserTest extends TestCase
         ];
     }
 
+    #[DataProvider('provideStatusCodesForMetaRefresh')]
+    public function testFollowMetaRefreshDropsPostMethod(int $statusCode)
+    {
+        $client = $this->getBrowser();
+        $client->followMetaRefresh();
+        $client->setNextResponse(new Response('<html><head><meta http-equiv="refresh" content="0;URL=http://www.example.org/redirected"/></head></html>', $statusCode));
+        $client->request('POST', 'http://www.example.com/foo/foobar', ['foo' => 'bar'], ['myfile.foo' => 'baz'], [], 'foobarbaz');
+
+        $this->assertSame('http://www.example.org/redirected', $client->getRequest()->getUri());
+        $this->assertSame('GET', $client->getRequest()->getMethod());
+        $this->assertEmpty($client->getRequest()->getParameters());
+        $this->assertEmpty($client->getRequest()->getFiles());
+        $this->assertEmpty($client->getRequest()->getContent());
+    }
+
+    public static function provideStatusCodesForMetaRefresh(): iterable
+    {
+        yield [200];
+        yield [307];
+    }
+
     public function testBack()
     {
         $client = $this->getBrowser();

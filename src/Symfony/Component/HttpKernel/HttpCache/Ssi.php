@@ -53,22 +53,22 @@ class Ssi extends AbstractSurrogate
         // we don't use a proper XML parser here as we can have SSI tags in a plain text response
         [$content, $cdata] = self::maskCdataSections($response->getContent());
         $boundary = self::generateBodyEvalBoundary();
-        $chunks = preg_split('#<!--\#include\s+(.*?)\s*-->#', $content, -1, \PREG_SPLIT_DELIM_CAPTURE);
+        $chunks = preg_split('#(<!--\#include\s+(.*?)\s*-->)#', $content, -1, \PREG_SPLIT_DELIM_CAPTURE);
 
         $i = 1;
         while (isset($chunks[$i])) {
             $options = [];
-            preg_match_all('/(virtual)="([^"]*?)"/', $chunks[$i], $matches, \PREG_SET_ORDER);
+            preg_match_all('/(virtual)="([^"]*?)"/', $chunks[$i + 1], $matches, \PREG_SET_ORDER);
             foreach ($matches as $set) {
                 $options[$set[1]] = $set[2];
             }
 
-            if (!isset($options['virtual'])) {
-                throw new \RuntimeException('Unable to process an SSI tag without a "virtual" attribute.');
+            // a tag without a readable "virtual" attribute, like one printed in a JSON string, is left as is
+            if (isset($options['virtual'])) {
+                $chunks[$i] = $boundary.$options['virtual']."\n\n\n";
             }
-
-            $chunks[$i] = $boundary.$options['virtual']."\n\n\n";
-            $i += 2;
+            $chunks[$i + 1] = '';
+            $i += 3;
         }
         $content = $boundary.strtr(implode('', $chunks), $cdata).$boundary;
 

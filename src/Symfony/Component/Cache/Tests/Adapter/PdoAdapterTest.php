@@ -53,6 +53,18 @@ class PdoAdapterTest extends AdapterTestCase
         self::assertInstanceOf(\PDO::class, AbstractAdapter::createConnection('sqlite:'.self::$dbFile, ['lazy' => false]));
     }
 
+    public function testLongKeysWithTheSameXxh128HashDoNotCollide()
+    {
+        $key1 = "\xb8\xfe\x6c\x39\1\0\0\0".str_repeat('-', 56)."\x7c\x01\x81\x2c\2\0\0\0".str_repeat('-', 184);
+        $key2 = "\xb8\xfe\x6c\x39\2\0\0\0".str_repeat('-', 56)."\x7c\x01\x81\x2c\1\0\0\0".str_repeat('-', 184);
+        $this->assertSame(hash('xxh128', $key1), hash('xxh128', $key2));
+
+        $cache = $this->createCachePool();
+        $cache->save($cache->getItem($key1)->set('value 1'));
+
+        $this->assertFalse($cache->getItem($key2)->isHit());
+    }
+
     public function testCleanupExpiredItems()
     {
         $pdo = new \PDO('sqlite:'.self::$dbFile);

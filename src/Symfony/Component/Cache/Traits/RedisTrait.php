@@ -146,6 +146,12 @@ trait RedisTrait
                 if (!\is_array($hosts = $query['host'])) {
                     throw new InvalidArgumentException('Invalid Redis DSN: query parameter "host" must be an array.');
                 }
+                if (preg_grep('#^(?:tls|ssl)://#i', array_keys($hosts))) {
+                    // a host written as "tls://host:port" asks for TLS on all connections, like "rediss:"
+                    $tls = true;
+                    $tcpScheme = 'tls';
+                    $hosts = array_combine(preg_replace('#^(?:tls|ssl)://#i', '', array_keys($hosts)), $hosts);
+                }
                 foreach ($hosts as $host => $parameters) {
                     if (\is_int($host)) {
                         throw new InvalidArgumentException('Invalid Redis DSN: query parameter "host" must list hosts as keys, like "host[hostname:port]".');

@@ -227,6 +227,35 @@ class XmlUtilsTest extends TestCase
         XmlUtils::loadFile(__DIR__.'/../Fixtures/Util/valid.xml', __DIR__.'/../Fixtures/Util/schema.xsd');
     }
 
+    #[DataProvider('provideDocumentsWithDocType')]
+    public function testParseRefusesDocumentTypesBeforeLoadingThem(string $content)
+    {
+        $this->expectException(XmlParsingException::class);
+        $this->expectExceptionMessageMatches('/^Document types are not allowed\.$/');
+
+        XmlUtils::parse($content);
+    }
+
+    public static function provideDocumentsWithDocType(): iterable
+    {
+        $xml = '<!DOCTYPE root [<!BOGUS>]><root/>';
+
+        yield 'without declaration' => [$xml];
+        yield 'after prolog content' => ["\xEF\xBB\xBF".'<?xml version="1.0"?><!-- comment --><?example value?>'.$xml];
+
+        $document = '<?xml version="1.0" encoding="UTF-16"?>'.$xml;
+
+        yield 'UTF-16LE with BOM' => ["\xFF\xFE".pack('v*', ...unpack('C*', $document))];
+        yield 'UTF-16BE with declaration' => [pack('n*', ...unpack('C*', $document))];
+    }
+
+    public function testParseAllowsDocumentTypesInText()
+    {
+        $dom = XmlUtils::parse('<!-- <!DOCTYPE root> --><root><![CDATA[<!DOCTYPE root>]]></root>');
+
+        $this->assertSame('<!DOCTYPE root>', $dom->documentElement->textContent);
+    }
+
     public function testParseDoesNotResolveExternalEntities()
     {
         // the target is not well-formed on its own, so expanding it would abort the parsing

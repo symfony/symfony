@@ -269,6 +269,9 @@ class Connection
                 if (!isset($hostParams['host'])) {
                     throw new InvalidArgumentException('Missing host in DSN, it must be defined when using Redis Cluster.');
                 }
+                if ($hostParams['scheme'] !== $params['scheme']) {
+                    throw new InvalidArgumentException('All the URLs of a Redis Cluster DSN must use the same scheme.');
+                }
                 if ($tls) {
                     $hostParams['host'] = 'tls://'.$hostParams['host'];
                 }

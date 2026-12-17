@@ -504,7 +504,7 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
     {
         $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\ChoiceType', '&a', [
             'choices' => ['Choice&A' => '&a', 'Choice&B' => '&b', 'Choice&C' => '&c'],
-            'choice_label' => static function ($choice, $label, $value): false|string {
+            'choice_label' => static function ($choice, $label, $value): string|false {
                 if ('&b' === $choice) {
                     return false;
                 }
@@ -580,7 +580,7 @@ class FormExtensionDaisyUi5LayoutTest extends AbstractDivLayoutTestCase
     {
         $form = $this->factory->createNamed('name', 'Symfony\Component\Form\Extension\Core\Type\ChoiceType', ['&a'], [
             'choices' => ['Choice&A' => '&a', 'Choice&B' => '&b', 'Choice&C' => '&c'],
-            'choice_label' => static function ($choice, $label, $value): false|string {
+            'choice_label' => static function ($choice, $label, $value): string|false {
                 if ('&b' === $choice) {
                     return false;
                 }

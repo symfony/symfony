@@ -69,7 +69,7 @@ class LokaliseProviderFactoryTest extends AbstractProviderFactoryTestCase
     public function testApiTokenIsNotSentToTheDownloadUrl()
     {
         $apiTokens = [];
-        $httpClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$apiTokens): JsonMockResponse|MockResponse {
+        $httpClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$apiTokens): MockResponse {
             $apiTokens[$url] = $options['normalized_headers']['x-api-token'][0] ?? null;
 
             return match ($url) {

@@ -1380,7 +1380,7 @@ class OidcTokenHandlerTest extends TestCase
         // the options are asserted after the call: the handler turns every exception the
         // response factory raises into a BadCredentialsException, a failed assertion included
         $jwksOptions = [];
-        $httpClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$jwksOptions): JsonMockResponse|MockResponse {
+        $httpClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$jwksOptions): MockResponse {
             if (str_ends_with($url, '/.well-known/openid-configuration')) {
                 return new JsonMockResponse(['jwks_uri' => 'https://www.example.com/jwks.json']);
             }

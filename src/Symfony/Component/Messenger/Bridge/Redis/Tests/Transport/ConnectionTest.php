@@ -1194,7 +1194,7 @@ class ConnectionTest extends TestCase
         $redis->method('getLastError')->willReturnCallback(static function () use (&$groupExists) {
             return $groupExists ? null : "NOGROUP No such key 'queue' or consumer group 'symfony' in XREADGROUP with GROUP option";
         });
-        $redis->method('xreadgroup')->willReturnCallback(static function ($group, $consumer, $streams) use (&$groupExists): false|array {
+        $redis->method('xreadgroup')->willReturnCallback(static function ($group, $consumer, $streams) use (&$groupExists): array|false {
             if (!$groupExists) {
                 return false;
             }

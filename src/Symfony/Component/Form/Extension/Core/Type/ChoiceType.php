@@ -340,7 +340,7 @@ class ChoiceType extends AbstractType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $emptyData = static function (Options $options): array|string|null {
+        $emptyData = static function (Options $options): string|array|null {
             if ($options['expanded'] && !$options['multiple']) {
                 return null;
             }
@@ -383,7 +383,7 @@ class ChoiceType extends AbstractType
             return $choiceTranslationDomain;
         };
 
-        $choiceLoaderNormalizer = static function (Options $options, ?ChoiceLoaderInterface $choiceLoader): ChoiceLoaderInterface|LazyChoiceLoader|null {
+        $choiceLoaderNormalizer = static function (Options $options, ?ChoiceLoaderInterface $choiceLoader): ?ChoiceLoaderInterface {
             if (!$options['choice_lazy']) {
                 return $choiceLoader;
             }

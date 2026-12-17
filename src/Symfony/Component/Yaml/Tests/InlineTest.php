@@ -135,6 +135,32 @@ class InlineTest extends TestCase
         Inline::parse('!php/enum SomeEnum::Foo', Yaml::PARSE_EXCEPTION_ON_INVALID_TYPE);
     }
 
+    #[DataProvider('getQuotedPhpTagArgumentsFollowedByUnexpectedCharacters')]
+    public function testParseQuotedPhpTagArgumentFollowedByUnexpectedCharacters(string $yaml)
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage('Unexpected characters near " bar"');
+
+        Inline::parse($yaml, Yaml::PARSE_CONSTANT | Yaml::PARSE_OBJECT);
+    }
+
+    public static function getQuotedPhpTagArgumentsFollowedByUnexpectedCharacters(): iterable
+    {
+        yield 'constant' => ['!php/const "PHP_INT_MAX" bar'];
+        yield 'constant in a sequence' => ["[!php/const 'PHP_INT_MAX' bar]"];
+        yield 'constant as a mapping key' => ['{!php/const "PHP_INT_MAX" bar: foo}'];
+        yield 'enum' => ["!php/enum 'Symfony\Component\Yaml\Tests\Fixtures\FooUnitEnum::BAR' bar"];
+        yield 'object' => ["!php/object 'O:8:\"stdClass\":0:{}' bar"];
+    }
+
+    public function testParseQuotedScalarFollowedByZero()
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage('Unexpected characters near "0"');
+
+        Inline::parse('"foo"0');
+    }
+
     #[DataProvider('getTestsForDump')]
     public function testDump($yaml, $value, $parseFlags = 0)
     {

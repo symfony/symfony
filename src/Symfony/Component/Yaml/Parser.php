@@ -479,7 +479,16 @@ class Parser
                 }
 
                 try {
-                    $value = Inline::parse($this->lexInlineQuotedString(), $flags, $this->refs, $this->state);
+                    $cursor = 0;
+                    $value = Inline::parse($this->lexInlineQuotedString($cursor), $flags, $this->refs, $this->state);
+
+                    do {
+                        if ('' !== preg_replace('/\s*(#.*)?$/A', '', $rest = substr($this->currentLine, $cursor))) {
+                            throw new ParseException(\sprintf('Unexpected characters near "%s".', $rest));
+                        }
+
+                        $cursor = 0;
+                    } while ($this->moveToNextLine());
 
                     return null !== $tag ? new TaggedValue($tag, $value) : $value;
                 } catch (ParseException $e) {
@@ -1166,7 +1175,7 @@ class Parser
                     $cursor = \strlen(rtrim($this->currentLine)) - \strlen(rtrim($value)) + \strlen($tag);
                     $parsedValue = Inline::parse($tag.$this->lexInlineQuotedString($cursor), $flags, $this->refs, $this->state);
 
-                    if (isset($this->currentLine[$cursor]) && preg_replace('/\s*(#.*)?$/A', '', substr($this->currentLine, $cursor))) {
+                    if (isset($this->currentLine[$cursor]) && '' !== preg_replace('/\s*(#.*)?$/A', '', substr($this->currentLine, $cursor))) {
                         throw new ParseException(\sprintf('Unexpected characters near "%s".', substr($this->currentLine, $cursor)));
                     }
 

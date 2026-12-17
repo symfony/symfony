@@ -1871,6 +1871,40 @@ class ParserTest extends TestCase
         $this->assertSame(['foo' => 'bar baz foobar foo', 'bar' => 'baz'], $this->parser->parse($yaml));
     }
 
+    #[DataProvider('quotedScalarsFollowedByUnexpectedCharactersProvider')]
+    public function testQuotedScalarFollowedByUnexpectedCharacters(string $yaml, string $expectedMessage)
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        $this->parser->parse($yaml);
+    }
+
+    public static function quotedScalarsFollowedByUnexpectedCharactersProvider(): iterable
+    {
+        yield 'same line' => ['"foo" bar', 'Unexpected characters near " bar" at line 1 (near ""foo" bar").'];
+        yield 'single quoted' => ["'foo' bar", 'Unexpected characters near " bar" at line 1 (near "\'foo\' bar").'];
+        yield 'next line' => ["\"foo\"\nbar: baz", 'Unexpected characters near "bar: baz" at line 2 (near "bar: baz").'];
+        yield 'nested block' => ["key:\n  'foo'\n  bar: baz", 'Unexpected characters near "bar: baz" at line 3 (near "bar: baz").'];
+        yield 'multi-line quoted scalar' => ["key:\n  \"foo\n  bar\" baz", 'Unexpected characters near " baz" at line 3 (near "bar" baz").'];
+        yield 'zero' => ['"foo"0', 'Unexpected characters near "0" at line 1 (near ""foo"0").'];
+        yield 'zero in a mapping' => ['key: "foo"0', 'Unexpected characters near "0" at line 1 (near "key: "foo"0").'];
+    }
+
+    #[DataProvider('quotedScalarsFollowedByCommentsProvider')]
+    public function testQuotedScalarFollowedByComments(string $yaml, string|array $expected)
+    {
+        $this->assertSame($expected, $this->parser->parse($yaml));
+    }
+
+    public static function quotedScalarsFollowedByCommentsProvider(): iterable
+    {
+        yield 'comments' => ["\"foo\" # bar\n# baz\n", 'foo'];
+        yield 'nested block' => ["key:\n  'foo' # bar\n\n  # baz\nqux: quux", ['key' => 'foo', 'qux' => 'quux']];
+        yield 'multi-line quoted scalar' => ["key:\n  \"foo\n  bar\" # baz\nqux: quux", ['key' => 'foo bar', 'qux' => 'quux']];
+        yield 'blank line with a tab' => ["key:\n  \"foo\"\n  \t\nqux: quux", ['key' => 'foo', 'qux' => 'quux']];
+    }
+
     public function testMultiLineQuotedStringWithTrailingBackslash()
     {
         $yaml = <<<YAML

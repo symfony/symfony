@@ -281,7 +281,7 @@ class Tui implements RenderRequestorInterface, TickRuntimeInterface
         }
 
         $this->ticking = true;
-        $now = microtime(true);
+        $now = hrtime(true) / 1e9;
         $deltaTime = null === $this->lastTickAt ? 0.0 : max(0.0, $now - $this->lastTickAt);
         $this->lastTickAt = $now;
         $revisionBeforeTick = $this->root->getRenderRevision();

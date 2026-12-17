@@ -40,8 +40,6 @@ class DoctrineDbalAdapter extends AbstractAdapter implements PruneableInterface
 {
     private const MAX_KEY_LENGTH = 255;
 
-    private static int $savepointCounter = 0;
-
     private MarshallerInterface $marshaller;
     private Connection $conn;
     private bool $closeOnShutdown = false;
@@ -180,7 +178,7 @@ class DoctrineDbalAdapter extends AbstractAdapter implements PruneableInterface
         }
 
         try {
-            $this->getConnection()->executeStatement($deleteSql, $params, $paramTypes);
+            $this->executeInSavepoint(fn () => $this->getConnection()->executeStatement($deleteSql, $params, $paramTypes));
         } catch (TableNotFoundException) {
         }
 
@@ -205,13 +203,13 @@ class DoctrineDbalAdapter extends AbstractAdapter implements PruneableInterface
         $expired = [];
 
         $sql = "SELECT $this->idCol, CASE WHEN $this->lifetimeCol IS NULL OR ".$this->compareLifetime('>')." THEN $this->dataCol ELSE NULL END FROM $this->table WHERE $this->idCol IN (?)";
-        $result = $this->getConnection()->executeQuery($sql, [
+        $result = $this->executeInSavepoint(fn () => $this->getConnection()->executeQuery($sql, [
             $now,
             $ids,
         ], [
             ParameterType::INTEGER,
             ArrayParameterType::STRING,
-        ])->iterateNumeric();
+        ])->fetchAllNumeric());
 
         foreach ($result as $row) {
             if (null === $row[1]) {
@@ -223,34 +221,39 @@ class DoctrineDbalAdapter extends AbstractAdapter implements PruneableInterface
 
         if ($expired) {
             $sql = "DELETE FROM $this->table WHERE ".$this->compareLifetime('<=')." AND $this->idCol IN (?)";
-            $this->conn->executeStatement($sql, [
+            $this->executeInSavepoint(fn () => $this->getConnection()->executeStatement($sql, [
                 $now,
                 $expired,
             ], [
                 ParameterType::INTEGER,
                 ArrayParameterType::STRING,
-            ]);
+            ]));
         }
     }
 
     protected function doHave(string $id): bool
     {
         $sql = "SELECT 1 FROM $this->table WHERE $this->idCol = ? AND ($this->lifetimeCol IS NULL OR ".$this->compareLifetime('>').')';
-        $result = $this->getConnection()->executeQuery($sql, [
+        $result = $this->executeInSavepoint(fn () => $this->getConnection()->executeQuery($sql, [
             $id,
             time(),
         ], [
             ParameterType::STRING,
             ParameterType::INTEGER,
-        ]);
+        ])->fetchOne());
 
-        return (bool) $result->fetchOne();
+        return (bool) $result;
     }
 
     protected function doClear(string $namespace): bool
     {
         if ('' === $namespace) {
-            $sql = $this->getConnection()->getDatabasePlatform()->getTruncateTableSQL($this->table);
+            // In a transaction, TRUNCATE would commit it on MySQL, or lock the table until its end on PostgreSQL
+            if ($this->getConnection()->isTransactionActive()) {
+                $sql = "DELETE FROM $this->table";
+            } else {
+                $sql = $this->getConnection()->getDatabasePlatform()->getTruncateTableSQL($this->table);
+            }
             $params = [];
         } else {
             // SQL Server also treats [ as a wildcard, while Oracle rejects an escape character followed by it
@@ -260,7 +263,7 @@ class DoctrineDbalAdapter extends AbstractAdapter implements PruneableInterface
         }
 
         try {
-            $this->getConnection()->executeStatement($sql, $params);
+            $this->executeInSavepoint(fn () => $this->getConnection()->executeStatement($sql, $params));
         } catch (TableNotFoundException) {
         }
 
@@ -271,7 +274,7 @@ class DoctrineDbalAdapter extends AbstractAdapter implements PruneableInterface
     {
         $sql = "DELETE FROM $this->table WHERE $this->idCol IN (?)";
         try {
-            $this->getConnection()->executeStatement($sql, [array_values($ids)], [ArrayParameterType::STRING]);
+            $this->executeInSavepoint(fn () => $this->getConnection()->executeStatement($sql, [array_values($ids)], [ArrayParameterType::STRING]));
         } catch (TableNotFoundException) {
         }
 
@@ -284,22 +287,15 @@ class DoctrineDbalAdapter extends AbstractAdapter implements PruneableInterface
             return $failed;
         }
 
-        if ($this->getConnection()->isTransactionActive() && $this->getConnection()->getDatabasePlatform()->supportsSavepoints()) {
-            $savepoint = 'cache_save_'.++self::$savepointCounter;
-            try {
-                $this->conn->createSavepoint($savepoint);
-                $failed = $this->doSaveInner($values, $lifetime, $failed);
-                $this->conn->releaseSavepoint($savepoint);
-
-                return $failed;
-            } catch (\Throwable $e) {
-                $this->conn->rollbackSavepoint($savepoint);
-
-                throw $e;
+        try {
+            return $this->executeInSavepoint(fn () => $this->doSaveInner($values, $lifetime, $failed));
+        } catch (TableNotFoundException) {
+            if (!$this->getConnection()->isTransactionActive() || \in_array($this->getPlatformName(), ['pgsql', 'sqlite', 'sqlsrv'], true)) {
+                $this->createTable();
             }
-        }
 
-        return $this->doSaveInner($values, $lifetime, $failed);
+            return $this->executeInSavepoint(fn () => $this->doSaveInner($values, $lifetime, $failed));
+        }
     }
 
     private function doSaveInner(array $values, int $lifetime, array $failed): array|bool
@@ -338,14 +334,7 @@ class DoctrineDbalAdapter extends AbstractAdapter implements PruneableInterface
 
         $now = time();
         $lifetime = $lifetime ?: null;
-        try {
-            $stmt = $this->conn->prepare($sql);
-        } catch (TableNotFoundException) {
-            if (!$this->conn->isTransactionActive() || \in_array($platformName, ['pgsql', 'sqlite', 'sqlsrv'], true)) {
-                $this->createTable();
-            }
-            $stmt = $this->conn->prepare($sql);
-        }
+        $stmt = $this->conn->prepare($sql);
 
         if ('sqlsrv' === $platformName || 'oci' === $platformName) {
             $bind = static function ($id, $data) use ($stmt) {
@@ -383,14 +372,7 @@ class DoctrineDbalAdapter extends AbstractAdapter implements PruneableInterface
 
         foreach ($values as $id => $data) {
             $bind($id, $data);
-            try {
-                $rowCount = $stmt->executeStatement();
-            } catch (TableNotFoundException) {
-                if (!$this->conn->isTransactionActive() || \in_array($platformName, ['pgsql', 'sqlite', 'sqlsrv'], true)) {
-                    $this->createTable();
-                }
-                $rowCount = $stmt->executeStatement();
-            }
+            $rowCount = $stmt->executeStatement();
             if (null === $platformName && 0 === $rowCount) {
                 try {
                     $insertStmt->executeStatement();
@@ -507,5 +489,31 @@ class DoctrineDbalAdapter extends AbstractAdapter implements PruneableInterface
         $table->addColumn($this->timeCol, 'bigint', ['unsigned' => true]);
 
         $table->addPrimaryKeyConstraint(new PrimaryKeyConstraint(null, [new UnqualifiedName(Identifier::unquoted($this->idCol))], true));
+    }
+
+    /**
+     * Runs the callback in a savepoint when a transaction is active, since a failed statement aborts the whole transaction on PostgreSQL.
+     */
+    private function executeInSavepoint(\Closure $execute): mixed
+    {
+        $conn = $this->getConnection();
+
+        if ('pgsql' !== $this->getPlatformName() || !$conn->isTransactionActive()) {
+            return $execute();
+        }
+
+        $conn->createSavepoint('cache_save');
+
+        try {
+            $result = $execute();
+        } catch (\Throwable $e) {
+            $conn->rollbackSavepoint('cache_save');
+
+            throw $e;
+        }
+
+        $conn->releaseSavepoint('cache_save');
+
+        return $result;
     }
 }

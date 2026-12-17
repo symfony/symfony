@@ -545,6 +545,45 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         }
     }
 
+    public function testRedirectsOfStreamBodiesAreLeftToTheDecorator()
+    {
+        $requests = [];
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$options['max_redirects'], $options['extra']['pre_connect_max_redirects'] ?? null];
+
+            return new MockResponse('', ['http_code' => 307, 'redirect_url' => 'https://104.26.14.7/']);
+        });
+
+        foreach ([[$mockClient, ['max_redirects' => 2]], [$mockClient->withOptions(['max_redirects' => 2]), []]] as [$client, $options]) {
+            $requests = [];
+            $options['body'] = fopen('php://temp', 'r+');
+            fwrite($options['body'], 'foo=bar');
+            rewind($options['body']);
+
+            $client = new NoPrivateNetworkHttpClient($client);
+            $this->assertSame(307, $client->request('POST', 'https://104.26.14.6/', $options)->getStatusCode());
+            $this->assertSame([[0, null], [0, 0], [0, 0]], $requests);
+        }
+    }
+
+    public function testRedirectsAreLeftToTheDecoratorWhenOnlyIpv6SubnetsAreGiven()
+    {
+        if (!\defined('STREAM_PF_INET6')) {
+            $this->markTestSkipped('IPv6 is not supported.');
+        }
+
+        $requests = [];
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$options['max_redirects'], $options['extra']['pre_connect_max_redirects'] ?? null];
+
+            return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'http://[2606:4700::6810:e07]/']);
+        });
+
+        $client = new NoPrivateNetworkHttpClient($mockClient, 'fc00::/7');
+        $this->assertSame(302, $client->request('GET', 'http://[2606:4700::6810:e06]/', ['max_redirects' => 2])->getStatusCode());
+        $this->assertSame([[0, null], [0, 0], [0, 0]], $requests);
+    }
+
     #[RequiresPhpExtension('openssl')]
     public function testDecoratedClientAppliesItsDefaultPeerFingerprint()
     {
@@ -599,31 +638,35 @@ class NoPrivateNetworkHttpClientTest extends TestCase
 
     public function testDecoratedClientAppliesItsDefaultMaxRedirects()
     {
-        $requests = 0;
-        $mockClient = new MockHttpClient(function () use (&$requests) {
-            ++$requests;
+        $requests = [];
+        $mockClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$options['max_redirects'], $options['extra']['pre_connect_max_redirects']];
 
             return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']);
         });
 
         $client = new NoPrivateNetworkHttpClient($mockClient->withOptions(['max_redirects' => 0]));
         $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
-        $this->assertSame(1, $requests);
+        $this->assertSame([[0, 0]], $requests);
 
-        $requests = 0;
+        $requests = [];
         $client = new NoPrivateNetworkHttpClient(ScopingHttpClient::forBaseUri($mockClient->withOptions(['max_redirects' => 0]), 'https://104.26.14.6/', ['max_redirects' => 2]));
         $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
-        $this->assertSame(3, $requests);
+        $this->assertSame([[0, 2], [0, 0], [0, 0]], $requests);
 
-        $requests = 0;
+        $requests = [];
         $client = (new NoPrivateNetworkHttpClient($mockClient->withOptions(['max_redirects' => 0])))->withOptions(['max_redirects' => 1]);
         $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
-        $this->assertSame(2, $requests);
+        $this->assertSame([[0, 1], [0, 0]], $requests);
 
-        $requests = 0;
+        $requests = [];
         $client = new NoPrivateNetworkHttpClient($mockClient->withOptions(['max_redirects' => 3]));
         $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/', ['max_redirects' => 1])->getStatusCode());
-        $this->assertSame(2, $requests);
+        $this->assertSame([[0, 1], [0, 0]], $requests);
+
+        $requests = [];
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
+        $this->assertSame([[0, 3], [0, 0], [0, 0], [0, 0]], $requests);
     }
 
     #[RequiresPhpExtension('curl')]
@@ -694,6 +737,121 @@ class NoPrivateNetworkHttpClientTest extends TestCase
         $client = new NoPrivateNetworkHttpClient(new MockHttpClient($responses));
         $response = $client->request('POST', $url, ['headers' => ['foo' => 'bar', 'content-type' => 'application/json']]);
         $this->assertEquals($content, $response->getContent());
+    }
+
+    public function testRedirectsAreReturnedWhenTheyShouldNotBeFollowed()
+    {
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient([
+            new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']),
+            new MockResponse('', ['http_code' => 304]),
+        ]));
+
+        $this->assertSame(302, $client->request('GET', 'https://104.26.14.6/', ['max_redirects' => 0])->getStatusCode());
+        $this->assertSame(304, $client->request('GET', 'https://104.26.14.6/')->getStatusCode());
+    }
+
+    public function testRedirectsFollowedByTheClientAreReturnedAsIs()
+    {
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient(static function (string $method, string $url, array $options) {
+            // Like the transports that support "pre_connect", call it before connecting
+            $options['extra']['pre_connect']('104.26.14.6', '104.26.14.6', 443, $url);
+
+            return new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.8/', 'redirect_count' => 3]);
+        }));
+
+        $response = $client->request('GET', 'https://104.26.14.6/', ['max_redirects' => 3]);
+
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame(3, $response->getInfo('redirect_count'));
+    }
+
+    public function testHostIsCheckedBehindAProxy()
+    {
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient());
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Host "127.0.0.1" is blocked for "http://127.0.0.1/".');
+
+        $client->request('GET', 'http://127.0.0.1/', ['proxy' => 'http://104.26.14.6:3128']);
+    }
+
+    public function testPrivateProxyIsBlocked()
+    {
+        $client = new NoPrivateNetworkHttpClient(new NativeHttpClient());
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Host "127.0.0.1" is blocked for "http://example.com/".');
+
+        $client->request('GET', 'http://example.com/', [
+            'proxy' => 'http://127.0.0.1:'.self::port(),
+            'resolve' => ['example.com' => '104.26.14.6'],
+        ])->getStatusCode();
+    }
+
+    public function testProxyIsCheckedAtRedirects()
+    {
+        TestHttpServer::start();
+        $client = new NoPrivateNetworkHttpClient(new NativeHttpClient(), '127.0.0.2/32');
+
+        $response = $client->request('GET', 'http://127.0.0.1:'.self::port().'/302?location=http://localhost:'.self::port().'/', [
+            'proxy' => 'http://127.0.0.2:'.self::port(),
+            'no_proxy' => '127.0.0.1',
+        ]);
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('Host "127.0.0.2" is blocked for "http://localhost:'.self::port().'/".');
+
+        $response->getStatusCode();
+    }
+
+    public function testRedirectTargetsAreCheckedBehindAProxy()
+    {
+        TestHttpServer::start();
+
+        $clients = ['native' => new NativeHttpClient()];
+        if (\extension_loaded('curl')) {
+            $clients['curl'] = new CurlHttpClient();
+        }
+
+        foreach ($clients as $type => $client) {
+            $client = new NoPrivateNetworkHttpClient($client, '10.0.0.0/8');
+            $options = ['proxy' => 'http://127.0.0.1:'.self::port()];
+
+            $response = $client->request('GET', 'http://localhost:'.self::port().'/302?location=http://127.0.0.1:'.self::port().'/', $options);
+            $this->assertSame(200, $response->getStatusCode(), $type);
+            $this->assertSame(1, $response->getInfo('redirect_count'), $type);
+
+            $response = $client->request('GET', 'http://localhost:'.self::port().'/302?location=http://10.0.0.5:'.self::port().'/', $options);
+
+            try {
+                $response->getStatusCode();
+                $this->fail(\sprintf('%s expected with %s.', TransportException::class, $type));
+            } catch (TransportException $e) {
+                $this->assertSame('Host "10.0.0.5" is blocked for "http://10.0.0.5:'.self::port().'/".', $e->getMessage(), $type);
+            }
+        }
+    }
+
+    #[RequiresPhpExtension('curl')]
+    public function testEmptyProxyIsNoProxyWithCurl()
+    {
+        TestHttpServer::start();
+        $client = new NoPrivateNetworkHttpClient(new CurlHttpClient(), '10.0.0.0/8');
+
+        $response = $client->request('GET', 'http://localhost:'.self::port().'/302?location=http://127.0.0.1:'.self::port().'/', ['proxy' => '']);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(1, $response->getInfo('redirect_count'));
+    }
+
+    public function testIpOfTheProxyIsChecked()
+    {
+        $client = new NoPrivateNetworkHttpClient(new MockHttpClient(new MockResponse('OK', ['primary_ip' => '10.0.0.5'])));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionMessage('IP "10.0.0.5" is blocked for "http://104.26.14.6/".');
+
+        $client->request('GET', 'http://104.26.14.6/', ['proxy' => 'http://10.0.0.5:3128'])->getContent();
     }
 
     private function getMockHttpClient(string $ipAddr, string $content)

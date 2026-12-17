@@ -758,13 +758,20 @@ abstract class HttpClientTestCase extends TestCase
 
     public function testTimeoutOnAccess()
     {
+        $p = TestHttpServer::start(self::port(8067));
+
         $client = $this->getHttpClient(__FUNCTION__);
-        $response = $client->request('GET', 'http://localhost:'.self::port().'/timeout-header', [
+        $response = $client->request('GET', 'http://localhost:'.self::port(8067).'/timeout-header-slow', [
             'timeout' => 0.1,
         ]);
 
         $this->expectException(TransportExceptionInterface::class);
-        $response->getHeaders();
+
+        try {
+            $response->getHeaders();
+        } finally {
+            $p->stop();
+        }
     }
 
     public function testTimeoutIsNotAFatalError()

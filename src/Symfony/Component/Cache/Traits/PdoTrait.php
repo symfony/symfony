@@ -145,14 +145,11 @@ trait PdoTrait
         foreach ($ids as $id) {
             $stmt->bindValue(++$i, $id);
         }
-        $result = $stmt->execute();
+        $result = $this->executeInSavepoint(static function () use ($stmt) {
+            $stmt->execute();
 
-        if (\is_object($result)) {
-            $result = $result->iterateNumeric();
-        } else {
-            $stmt->setFetchMode(\PDO::FETCH_NUM);
-            $result = $stmt;
-        }
+            return $stmt->fetchAll(\PDO::FETCH_NUM);
+        });
 
         foreach ($result as $row) {
             if (null === $row[1]) {
@@ -170,7 +167,7 @@ trait PdoTrait
             foreach ($expired as $id) {
                 $stmt->bindValue(++$i, $id);
             }
-            $stmt->execute();
+            $this->executeInSavepoint($stmt->execute(...));
         }
     }
 
@@ -183,9 +180,12 @@ trait PdoTrait
 
         $stmt->bindValue(':id', $id);
         $stmt->bindValue(':time', time(), \PDO::PARAM_INT);
-        $stmt->execute();
 
-        return (bool) $stmt->fetchColumn();
+        return (bool) $this->executeInSavepoint(static function () use ($stmt) {
+            $stmt->execute();
+
+            return $stmt->fetchColumn();
+        });
     }
 
     protected function doSave(array $values, int $lifetime): array|bool
@@ -292,7 +292,8 @@ trait PdoTrait
         $conn = $this->getConnection();
 
         if ('' === $namespace) {
-            if ('sqlite' === $this->getDriver()) {
+            // In a transaction, TRUNCATE would commit it on MySQL, or lock the table until its end on PostgreSQL
+            if ('sqlite' === $this->getDriver() || $conn->inTransaction()) {
                 $sql = "DELETE FROM $this->table";
             } else {
                 $sql = "TRUNCATE TABLE $this->table";
@@ -307,9 +308,9 @@ trait PdoTrait
 
         try {
             if ($params) {
-                $conn->prepare($sql)->execute($params);
+                $this->executeInSavepoint(static fn () => $conn->prepare($sql)->execute($params));
             } else {
-                $conn->exec($sql);
+                $this->executeInSavepoint(static fn () => $conn->exec($sql));
             }
         } catch (\PDOException) {
         }
@@ -323,7 +324,7 @@ trait PdoTrait
         $sql = "DELETE FROM $this->table WHERE $this->idCol IN ($sql)";
         try {
             $stmt = $this->getConnection()->prepare($sql);
-            $stmt->execute(array_values($ids));
+            $this->executeInSavepoint(static fn () => $stmt->execute(array_values($ids)));
         } catch (\PDOException) {
         }
 
@@ -418,7 +419,7 @@ trait PdoTrait
             $delete->bindValue(':namespace', \sprintf('%s%%', $this->namespace), \PDO::PARAM_STR);
         }
         try {
-            return $delete->execute();
+            return $this->executeInSavepoint($delete->execute(...));
         } catch (\PDOException) {
             return true;
         }
@@ -446,33 +447,31 @@ trait PdoTrait
         $conn = $this->getConnection();
 
         try {
-            $this->executeInSavepoint($statement);
+            $this->executeInSavepoint($statement->execute(...));
         } catch (\PDOException $e) {
             if ($this->isTableMissing($e) && (!$conn->inTransaction() || \in_array($driver, ['pgsql', 'sqlite', 'sqlsrv'], true))) {
                 $createTable();
             }
 
-            $this->executeInSavepoint($statement);
+            $this->executeInSavepoint($statement->execute(...));
         }
     }
 
     /**
-     * Runs the statement in a savepoint when a transaction is active, since a failed statement aborts the whole transaction on PostgreSQL.
+     * Runs the callback in a savepoint when a transaction is active, since a failed statement aborts the whole transaction on PostgreSQL.
      */
-    private function executeInSavepoint(\PDOStatement $stmt): void
+    private function executeInSavepoint(\Closure $execute): mixed
     {
         $conn = $this->getConnection();
 
         if ('pgsql' !== $this->getDriver() || !$conn->inTransaction()) {
-            $stmt->execute();
-
-            return;
+            return $execute();
         }
 
         $conn->exec('SAVEPOINT cache_save');
 
         try {
-            $stmt->execute();
+            $result = $execute();
         } catch (\PDOException $e) {
             $conn->exec('ROLLBACK TO SAVEPOINT cache_save');
 
@@ -480,6 +479,8 @@ trait PdoTrait
         }
 
         $conn->exec('RELEASE SAVEPOINT cache_save');
+
+        return $result;
     }
 
     private static function extractWalOption(string &$dsn): bool

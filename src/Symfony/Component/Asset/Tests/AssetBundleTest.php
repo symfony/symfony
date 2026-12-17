@@ -100,7 +100,7 @@ class AssetBundleTest extends TestCase
         $this->assertUrlPackage($container, $package, ['https://bar2.example.com'], 'SomeVersionScheme', '%%s?version=%%s');
 
         $package = $container->getDefinition((string) $packages['bar_version_strategy']);
-        $this->assertEquals('assets.custom_version_strategy', (string) $package->getArgument(1));
+        $this->assertSame('assets.custom_version_strategy', (string) $package->getArgument(1));
 
         $package = $container->getDefinition((string) $packages['json_manifest_strategy']);
         $versionStrategy = $container->getDefinition((string) $package->getArgument(1));
@@ -139,7 +139,7 @@ class AssetBundleTest extends TestCase
 
         // default package
         $defaultPackage = $container->getDefinition((string) $packages->getArgument(0));
-        $this->assertEquals('assets.custom_version_strategy', (string) $defaultPackage->getArgument(1));
+        $this->assertSame('assets.custom_version_strategy', (string) $defaultPackage->getArgument(1));
     }
 
     private function assertPathPackage(ContainerBuilder $container, ChildDefinition $package, $basePath, $version, $format)
@@ -160,7 +160,7 @@ class AssetBundleTest extends TestCase
     {
         $versionStrategy = $container->getDefinition((string) $reference);
         if (null === $version) {
-            $this->assertEquals('assets.empty_version_strategy', (string) $reference);
+            $this->assertSame('assets.empty_version_strategy', (string) $reference);
         } else {
             $this->assertEquals('assets.static_version_strategy', $versionStrategy->getParent());
             $this->assertEquals($version, $versionStrategy->getArgument(0));

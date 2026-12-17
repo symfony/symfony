@@ -27,6 +27,6 @@ class UsernamePasswordTokenTest extends TestCase
     public function testToString()
     {
         $token = new UsernamePasswordToken(new InMemoryUser('foo', '', ['A', 'B']), 'foo', ['A', 'B']);
-        $this->assertEquals('UsernamePasswordToken(user="foo", roles="A, B")', (string) $token);
+        $this->assertSame('UsernamePasswordToken(user="foo", roles="A, B")', (string) $token);
     }
 }

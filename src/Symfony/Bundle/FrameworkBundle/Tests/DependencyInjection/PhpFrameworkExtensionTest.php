@@ -94,7 +94,7 @@ class PhpFrameworkExtensionTest extends FrameworkExtensionTestCase
         });
 
         $withLock = $container->getDefinition('limiter.with_lock');
-        $this->assertEquals('lock.factory', (string) $withLock->getArgument(2));
+        $this->assertSame('lock.factory', (string) $withLock->getArgument(2));
     }
 
     public function testRateLimiterAutoLockFactoryWithLockDisabled()

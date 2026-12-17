@@ -209,7 +209,7 @@ class AutowirePassTest extends TestCase
         (new AutowirePass())->process($container);
 
         $this->assertCount(2, $container->getDefinition('h')->getArguments());
-        $this->assertEquals('b', (string) $container->getDefinition('h')->getArgument(0));
+        $this->assertSame('b', (string) $container->getDefinition('h')->getArgument(0));
         $this->assertEquals(DInterface::class, (string) $container->getDefinition('h')->getArgument(1));
     }
 

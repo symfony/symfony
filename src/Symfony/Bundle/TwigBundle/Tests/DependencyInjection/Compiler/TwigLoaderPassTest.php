@@ -65,8 +65,8 @@ class TwigLoaderPassTest extends TestCase
         $this->assertCount(2, $calls);
         $this->assertEquals('addLoader', $calls[0][0]);
         $this->assertEquals('addLoader', $calls[1][0]);
-        $this->assertEquals('test_loader_1', (string) $calls[0][1][0]);
-        $this->assertEquals('test_loader_2', (string) $calls[1][1][0]);
+        $this->assertSame('test_loader_1', (string) $calls[0][1][0]);
+        $this->assertSame('test_loader_2', (string) $calls[1][1][0]);
     }
 
     public function testMapperPassWithTwoTaggedLoadersWithPriority()
@@ -84,8 +84,8 @@ class TwigLoaderPassTest extends TestCase
         $this->assertCount(2, $calls);
         $this->assertEquals('addLoader', $calls[0][0]);
         $this->assertEquals('addLoader', $calls[1][0]);
-        $this->assertEquals('test_loader_2', (string) $calls[0][1][0]);
-        $this->assertEquals('test_loader_1', (string) $calls[1][1][0]);
+        $this->assertSame('test_loader_2', (string) $calls[0][1][0]);
+        $this->assertSame('test_loader_1', (string) $calls[1][1][0]);
     }
 
     public function testMapperPassWithZeroTaggedLoaders()

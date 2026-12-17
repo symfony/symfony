@@ -419,7 +419,7 @@ class MessengerBundleExtensionTest extends TestCase
         $container->addCompilerPass(new MessengerPass());
         $container->compile();
 
-        $this->assertEquals('messenger.transport.failure_transport_global', (string) $container->getAlias('messenger.failure_transports.default'));
+        $this->assertSame('messenger.transport.failure_transport_global', (string) $container->getAlias('messenger.failure_transports.default'));
 
         $failureTransport1Definition = $container->getDefinition('messenger.transport.failure_transport_1');
         $failureTransport1Tags = $failureTransport1Definition->getTag('messenger.receiver')[0];

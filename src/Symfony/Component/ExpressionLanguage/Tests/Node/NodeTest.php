@@ -22,7 +22,7 @@ class NodeTest extends TestCase
     {
         $node = new Node([new ConstantNode('foo')]);
 
-        $this->assertEquals(<<<'EOF'
+        $this->assertSame(<<<'EOF'
             Node(
                 ConstantNode(value: 'foo')
             )

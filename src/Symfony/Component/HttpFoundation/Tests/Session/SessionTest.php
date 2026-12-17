@@ -212,7 +212,7 @@ class SessionTest extends TestCase
             ++$i;
         }
 
-        $this->assertEquals(\count($attributes), $i);
+        $this->assertSame(\count($attributes), $i);
     }
 
     public function testGetCount()

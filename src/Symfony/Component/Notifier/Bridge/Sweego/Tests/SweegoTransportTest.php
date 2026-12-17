@@ -97,7 +97,7 @@ final class SweegoTransportTest extends TransportTestCase
 
             $body = json_decode($options['body'], true);
             $this->assertSame('sms', $body['channel']);
-            $this->assertFalse(isset($body['bat']));
+            $this->assertArrayNotHasKey('bat', $body);
             $this->assertTrue($body['shorten_urls']);
             $this->assertFalse($body['shorten_with_protocol']);
 

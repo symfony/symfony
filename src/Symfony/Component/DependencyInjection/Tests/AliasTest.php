@@ -22,7 +22,7 @@ class AliasTest extends TestCase
     {
         $alias = new Alias('foo');
 
-        $this->assertEquals('foo', (string) $alias);
+        $this->assertSame('foo', (string) $alias);
         $this->assertFalse($alias->isPublic());
     }
 
@@ -30,7 +30,7 @@ class AliasTest extends TestCase
     {
         $alias = new Alias('foo', false);
 
-        $this->assertEquals('foo', (string) $alias);
+        $this->assertSame('foo', (string) $alias);
         $this->assertFalse($alias->isPublic());
     }
 
@@ -38,7 +38,7 @@ class AliasTest extends TestCase
     {
         $alias = new Alias('foo', false, false);
 
-        $this->assertEquals('foo', (string) $alias);
+        $this->assertSame('foo', (string) $alias);
         $this->assertFalse($alias->isPublic());
         $this->assertTrue($alias->isPrivate());
     }

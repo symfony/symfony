@@ -1289,7 +1289,7 @@ class FilesystemTest extends FilesystemTestCase
 
         $this->filesystem->remove($link);
 
-        $this->assertTrue(!is_file($link));
+        $this->assertFalse(is_file($link));
     }
 
     public function testLinkIsOverwrittenIfPointsToDifferentTarget()

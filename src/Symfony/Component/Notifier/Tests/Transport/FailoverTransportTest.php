@@ -41,7 +41,7 @@ class FailoverTransportTest extends TestCase
 
         $t = new FailoverTransport([$t1, $t2]);
 
-        $this->assertEquals('t1://local || t2://local', (string) $t);
+        $this->assertSame('t1://local || t2://local', (string) $t);
     }
 
     public function testSendMessageNotSupportedByAnyTransport()

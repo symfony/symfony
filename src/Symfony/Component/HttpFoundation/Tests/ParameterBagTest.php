@@ -519,7 +519,7 @@ class ParameterBagTest extends TestCase
             $this->assertEquals($parameters[$key], $val);
         }
 
-        $this->assertEquals(\count($parameters), $i);
+        $this->assertSame(\count($parameters), $i);
     }
 
     public function testCount()

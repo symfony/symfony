@@ -222,6 +222,6 @@ class EnvPlaceholderParameterBagTest extends TestCase
         $bag = new EnvPlaceholderParameterBag();
         $bag->set('ENUM_VAR', StringBackedEnum::Bar);
         $this->assertInstanceOf(StringBackedEnum::class, $bag->get('ENUM_VAR'));
-        $this->assertEquals(StringBackedEnum::Bar, $bag->get('ENUM_VAR'));
+        $this->assertSame(StringBackedEnum::Bar, $bag->get('ENUM_VAR'));
     }
 }

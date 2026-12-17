@@ -168,7 +168,7 @@ class AttributeBagTest extends TestCase
             ++$i;
         }
 
-        $this->assertEquals(\count($this->array), $i);
+        $this->assertSame(\count($this->array), $i);
     }
 
     public function testCount()

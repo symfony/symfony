@@ -805,10 +805,10 @@ class CountriesWithUserAssignedTest extends ResourceBundleTestCase
         $namesCount = \count(Countries::getNames());
 
         // we compare against our test list to check that optional user assigned is included
-        $this->assertEquals($expected, $namesCount, 'Names count does not match');
-        $this->assertEquals($expected, $alpha2Count, 'Alpha 2 count does not match');
-        $this->assertEquals($expected, $alpha3Count, 'Alpha 3 count does not match');
-        $this->assertEquals($expected, $numericCodesCount, 'Numeric codes count does not match');
+        $this->assertSame($expected, $namesCount, 'Names count does not match');
+        $this->assertSame($expected, $alpha2Count, 'Alpha 2 count does not match');
+        $this->assertSame($expected, $alpha3Count, 'Alpha 3 count does not match');
+        $this->assertSame($expected, $numericCodesCount, 'Numeric codes count does not match');
     }
 
     public function testGetCountryCodes()

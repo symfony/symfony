@@ -324,7 +324,7 @@ class HeaderBagTest extends TestCase
             $this->assertEquals([$headers[$key]], $val);
         }
 
-        $this->assertEquals(\count($headers), $i);
+        $this->assertSame(\count($headers), $i);
     }
 
     public function testCount()

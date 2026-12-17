@@ -36,7 +36,7 @@ class MapperAwareAssetPackageIntegrationTest extends TestCase
     public function testDefaultAssetPackageIsDecorated()
     {
         $packages = $this->kernel->getContainer()->get('public.assets.packages');
-        \assert($packages instanceof Packages);
+        $this->assertInstanceOf(Packages::class, $packages);
         $this->assertSame('/assets/file1-s0Rct6h.css', $packages->getUrl('file1.css'));
         $this->assertSame('/non-existent.css', $packages->getUrl('non-existent.css'));
     }

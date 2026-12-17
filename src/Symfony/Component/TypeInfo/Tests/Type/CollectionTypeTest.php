@@ -91,16 +91,16 @@ class CollectionTypeTest extends TestCase
     public function testToString()
     {
         $type = new CollectionType(Type::builtin(TypeIdentifier::ITERABLE));
-        $this->assertEquals('iterable', (string) $type);
+        $this->assertSame('iterable', (string) $type);
 
         $type = new CollectionType(Type::generic(Type::builtin(TypeIdentifier::ARRAY), Type::bool()));
-        $this->assertEquals('array<bool>', (string) $type);
+        $this->assertSame('array<bool>', (string) $type);
 
         $type = new CollectionType(new GenericType(Type::builtin(TypeIdentifier::ARRAY), Type::string(), Type::bool()));
-        $this->assertEquals('array<string, bool>', (string) $type);
+        $this->assertSame('array<string, bool>', (string) $type);
 
         $type = new CollectionType(Type::generic(Type::builtin(TypeIdentifier::ARRAY), Type::bool()), isList: true);
-        $this->assertEquals('list<bool>', (string) $type);
+        $this->assertSame('list<bool>', (string) $type);
     }
 
     public function testAccepts()

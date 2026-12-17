@@ -41,8 +41,8 @@ class TwigEnvironmentPassTest extends TestCase
         $this->assertCount(2, $calls);
         $this->assertEquals('addExtension', $calls[0][0]);
         $this->assertEquals('addExtension', $calls[1][0]);
-        $this->assertEquals('test_extension_2', (string) $calls[0][1][0]);
-        $this->assertEquals('test_extension_1', (string) $calls[1][1][0]);
+        $this->assertSame('test_extension_2', (string) $calls[0][1][0]);
+        $this->assertSame('test_extension_1', (string) $calls[1][1][0]);
     }
 
     public function testTwigBridgeExtensionsAreRegisteredFirst()

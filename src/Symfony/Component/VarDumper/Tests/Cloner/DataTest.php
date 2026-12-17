@@ -28,11 +28,11 @@ class DataTest extends TestCase
         $this->assertInstanceOf(Data::class, $data);
         $this->assertCount(\count($values), $data);
         $this->assertFalse(isset($data->{0}));
-        $this->assertFalse(isset($data[0]));
+        $this->assertArrayNotHasKey(0, $data);
 
         foreach ($data as $k => $v) {
             $this->assertTrue(isset($data->{$k}));
-            $this->assertTrue(isset($data[$k]));
+            $this->assertArrayHasKey($k, $data);
             $this->assertSame(\gettype($values[$k]), $data->seek($k)->getType());
             $this->assertSame($values[$k], $data->seek($k)->getValue());
             $this->assertSame($values[$k], $data->{$k});

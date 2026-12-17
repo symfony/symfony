@@ -41,10 +41,10 @@ class SmtpTransportTest extends TestCase
     public function testToString()
     {
         $t = new SmtpTransport();
-        $this->assertEquals('smtps://localhost', (string) $t);
+        $this->assertSame('smtps://localhost', (string) $t);
 
         $t = new SmtpTransport((new SocketStream())->setHost('127.0.0.1')->setPort(2525)->disableTls());
-        $this->assertEquals('smtp://127.0.0.1:2525', (string) $t);
+        $this->assertSame('smtp://127.0.0.1:2525', (string) $t);
     }
 
     public function testConnectionIsResetAfterTimeoutToPreventResponseDesync()

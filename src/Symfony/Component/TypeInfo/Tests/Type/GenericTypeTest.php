@@ -30,10 +30,10 @@ class GenericTypeTest extends TestCase
     public function testToString()
     {
         $type = new GenericType(Type::builtin(TypeIdentifier::ARRAY), Type::bool());
-        $this->assertEquals('array<bool>', (string) $type);
+        $this->assertSame('array<bool>', (string) $type);
 
         $type = new GenericType(Type::builtin(TypeIdentifier::ARRAY), Type::string(), Type::bool());
-        $this->assertEquals('array<string, bool>', (string) $type);
+        $this->assertSame('array<string, bool>', (string) $type);
 
         $type = new GenericType(Type::object(self::class), Type::union(Type::bool(), Type::string()), Type::int(), Type::float());
         $this->assertEquals(\sprintf('%s<bool|string, int, float>', self::class), (string) $type);

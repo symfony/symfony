@@ -3589,7 +3589,7 @@ class WorkerTest extends TestCase
         // This should be roughly 4 MB smaller than $before.
         $after = memory_get_peak_usage();
 
-        $this->assertTrue($after < $before);
+        $this->assertLessThan($before, $after);
     }
 
     public function testKeepaliveTracksEachDeliveryOfTheSameEnvelope()

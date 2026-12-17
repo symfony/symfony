@@ -999,7 +999,7 @@ class EmailTest extends TestCase
         $email = new Email();
         $email->attach(file_get_contents(__DIR__.\DIRECTORY_SEPARATOR.'Fixtures'.\DIRECTORY_SEPARATOR.'foo_attachment.txt') ?: '');
 
-        $this->assertTrue(str_contains(serialize($email), 'foo_bar_xyz_123'));
+        $this->assertStringContainsString('foo_bar_xyz_123', serialize($email));
     }
 
     public function testAttachmentBodyIsNotPartOfTheSerializationEmailPayloadWhenUsingAttachFromPathMethod()
@@ -1007,7 +1007,7 @@ class EmailTest extends TestCase
         $email = new Email();
         $email->attachFromPath(__DIR__.\DIRECTORY_SEPARATOR.'Fixtures'.\DIRECTORY_SEPARATOR.'foo_attachment.txt');
 
-        $this->assertFalse(str_contains(serialize($email), 'foo_bar_xyz_123'));
+        $this->assertStringNotContainsString('foo_bar_xyz_123', serialize($email));
     }
 
     public function testEmailsWithAttachmentsWhichAreAFileInstanceCanBeUnserialized()

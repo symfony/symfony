@@ -101,7 +101,7 @@ abstract class HttpClientTestCase extends TestCase
         $headers = $response->getHeaders();
 
         $this->assertSame(['application/json'], $headers['content-type']);
-        $this->assertTrue(0 < $headers['content-length'][0]);
+        $this->assertGreaterThan(0, $headers['content-length'][0]);
 
         $this->assertSame('', $response->getContent());
     }

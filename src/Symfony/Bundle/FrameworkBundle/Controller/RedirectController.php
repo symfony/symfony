@@ -98,7 +98,7 @@ class RedirectController
         // the query string is chosen by the client: it may fill query parameters and path placeholders of the
         // target route, but not its host, which would make the redirection point to a site of its choosing;
         // leaving a parameter out can select another route of the same name, whose host is checked in turn
-        while ($query && null !== ($host = parse_url($url, \PHP_URL_HOST)) && strtolower($host) !== $request->getHost() && $hostParameters = $this->getHostParameters($route, $attributes, $query, $host)) {
+        while ($query && null !== ($host = self::getUrlHost($url)) && strtolower($host) !== $request->getHost() && $hostParameters = $this->getHostParameters($route, $attributes, $query, $host)) {
             $attributes = array_diff_key($attributes, $hostParameters);
             $query = array_diff_key($query, $hostParameters);
             $url = $this->router->generate($route, $attributes, UrlGeneratorInterface::ABSOLUTE_URL);
@@ -154,7 +154,7 @@ class RedirectController
                 }
 
                 if ('' !== $otherUrl) {
-                    $fillsHost = parse_url($otherUrl, \PHP_URL_HOST) !== $host;
+                    $fillsHost = self::getUrlHost($otherUrl) !== $host;
                     break;
                 }
             }
@@ -276,5 +276,19 @@ class RedirectController
         }
 
         throw new \RuntimeException(sprintf('The parameter "path" or "route" is required to configure the redirect action in "%s" routing configuration.', $request->attributes->get('_route')));
+    }
+
+    /**
+     * Returns the host of a generated URL, byte for byte.
+     *
+     * parse_url() is not used because it replaces control characters, and more bytes depending on the locale.
+     */
+    private static function getUrlHost(string $url): ?string
+    {
+        if (!preg_match('#^(?:[a-zA-Z][a-zA-Z0-9+.\-]*+:)?//([^/?\#\\\\]*+)#', $url, $m)) {
+            return null;
+        }
+
+        return preg_replace('/:[0-9]*+$/D', '', $m[1]);
     }
 }

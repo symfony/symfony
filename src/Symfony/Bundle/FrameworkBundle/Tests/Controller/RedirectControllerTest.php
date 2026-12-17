@@ -568,6 +568,22 @@ class RedirectControllerTest extends TestCase
         $this->assertRedirectUrl($controller->redirectAction($request, 'target', false, false, false, true), 'http://shop.example.com/shop?utm_source=mail');
     }
 
+    public function testKeptQueryParamsCannotChooseTheHostWithBytesParseUrlReplaces()
+    {
+        $generator = $this->createStub(UrlGeneratorInterface::class);
+        $generator->method('generate')->willReturnCallback(function (string $name, array $parameters) {
+            return 'http://m.'.($parameters['domain'] ?? 'example.com').'/';
+        });
+
+        // parse_url() replaces control characters with "_", and more bytes depending on the locale
+        $request = $this->createRequestObject('http', 'www.example.com', 80, '', 'domain=attacker.test%09');
+        $request->attributes->set('_route_params', []);
+
+        $controller = new RedirectController($generator);
+
+        $this->assertRedirectUrl($controller->redirectAction($request, 'target', false, false, false, true), 'http://m.example.com/');
+    }
+
     public function testMissingPathOrRouteParameter()
     {
         $this->expectException(\RuntimeException::class);

@@ -120,6 +120,30 @@ class CurlHttpClientTest extends HttpClientTestCase
         ]);
     }
 
+    public function testOverridingProtocolsUsingCurlOptions()
+    {
+        if (!\defined('CURLOPT_PROTOCOLS_STR')) {
+            $this->markTestSkipped('CURLOPT_PROTOCOLS_STR requires PHP 8.3 and curl 7.85.');
+        }
+
+        $httpClient = $this->getHttpClient(__FUNCTION__);
+
+        foreach (['CURLOPT_PROTOCOLS_STR', 'CURLOPT_REDIR_PROTOCOLS_STR'] as $option) {
+            try {
+                $httpClient->request('GET', 'http://localhost:8057/', [
+                    'extra' => [
+                        'curl' => [
+                            \constant($option) => 'all',
+                        ],
+                    ],
+                ]);
+                $this->fail(sprintf('"%s" should be rejected.', $option));
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame(sprintf('Cannot set "%s" with "extra.curl".', $option), $e->getMessage());
+            }
+        }
+    }
+
     public function testOverridingHttpMethodUsingCurlOptions()
     {
         $httpClient = $this->getHttpClient(__FUNCTION__);

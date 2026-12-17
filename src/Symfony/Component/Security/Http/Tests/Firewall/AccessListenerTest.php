@@ -11,7 +11,6 @@
 
 namespace Symfony\Component\Security\Http\Tests\Firewall;
 
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\HttpFoundation\Request;
@@ -196,34 +195,23 @@ class AccessListenerTest extends TestCase
         $listener->authenticate(new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST));
     }
 
-    #[DataProvider('providePublicAccessRequestModes')]
-    public function testPublicAccessSkipsTokenStorageAndDecisionManager(bool $lazy)
+    public function testEagerPublicAccessSkipsTokenStorageAndDecisionManager()
     {
-        $tokenStorage = $this->createMock(TokenStorageInterface::class);
-        $tokenStorage->expects($this->never())->method('getToken');
-
-        $accessDecisionManager = $this->createMock(AccessDecisionManagerInterface::class);
-        $accessDecisionManager->expects($this->never())->method('decide');
-
         $request = new Request();
-        $accessMap = $this->createMock(AccessMapInterface::class);
-        $accessMap->expects($this->once())
-            ->method('getPatterns')
-            ->with($request)
-            ->willReturn([[AuthenticatedVoter::PUBLIC_ACCESS], null])
-        ;
+        $listener = $this->createPublicAccessListener($request);
 
-        $listener = new AccessListener($tokenStorage, $accessDecisionManager, $accessMap);
+        $this->assertNull($listener->supports($request));
+        $listener->authenticate(new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST));
+    }
+
+    public function testLazyPublicAccessSkipsTokenStorageAndDecisionManager()
+    {
+        $request = new Request();
+        $listener = $this->createPublicAccessListener($request);
         $event = new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
 
         $this->assertNull($listener->supports($request));
-        $listener->authenticate($lazy ? new LazyResponseEvent($event) : $event);
-    }
-
-    public static function providePublicAccessRequestModes(): iterable
-    {
-        yield 'eager' => [false];
-        yield 'lazy' => [true];
+        $listener->authenticate(new LazyResponseEvent($event));
     }
 
     public function testConstructWithTrueExceptionOnNoToken()
@@ -236,5 +224,23 @@ class AccessListenerTest extends TestCase
         );
 
         new AccessListener($tokenStorage, $this->createStub(AccessDecisionManagerInterface::class), new AccessMap(), true);
+    }
+
+    private function createPublicAccessListener(Request $request): AccessListener
+    {
+        $tokenStorage = $this->createMock(TokenStorageInterface::class);
+        $tokenStorage->expects($this->never())->method('getToken');
+
+        $accessDecisionManager = $this->createMock(AccessDecisionManagerInterface::class);
+        $accessDecisionManager->expects($this->never())->method('decide');
+
+        $accessMap = $this->createMock(AccessMapInterface::class);
+        $accessMap->expects($this->once())
+            ->method('getPatterns')
+            ->with($request)
+            ->willReturn([[AuthenticatedVoter::PUBLIC_ACCESS], null])
+        ;
+
+        return new AccessListener($tokenStorage, $accessDecisionManager, $accessMap);
     }
 }

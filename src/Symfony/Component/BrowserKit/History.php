@@ -37,7 +37,10 @@ class History
      */
     public function add(Request $request): void
     {
-        $this->stack = \array_slice($this->stack, 0, $this->position + 1);
+        if ($this->position + 1 < \count($this->stack)) {
+            $this->stack = \array_slice($this->stack, 0, $this->position + 1);
+        }
+
         $this->stack[] = clone $request;
         $this->position = \count($this->stack) - 1;
     }

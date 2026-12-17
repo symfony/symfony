@@ -189,6 +189,66 @@ class ProcessTest extends TestCase
         unlink($marker);
     }
 
+    public function testWaitUntilSeesOutputReadByStart()
+    {
+        $marker = tempnam(sys_get_temp_dir(), 'sf_process_');
+        unlink($marker);
+
+        // start() launches the process, iterates over the input, then reads the output: have some output written in between
+        $input = (static function () use ($marker) {
+            yield '';
+
+            $limit = microtime(true) + 30;
+            while (!is_file($marker) && microtime(true) < $limit) {
+                usleep(10000);
+            }
+        })();
+
+        $p = $this->getProcessForCode('echo "ready"; touch(getenv("MARKER")); sleep(1);', null, ['MARKER' => $marker], $input);
+        $startOutput = '';
+        $p->start(static function (string $type, string $output) use (&$startOutput): void {
+            $startOutput .= $output;
+        });
+        $this->assertFileExists($marker);
+        $this->assertSame('ready', $startOutput);
+
+        $waitUntilOutput = '';
+        $this->assertTrue($p->waitUntil(static function (string $type, string $output) use (&$waitUntilOutput): bool {
+            return str_contains($waitUntilOutput .= $output, 'ready');
+        }));
+        $this->assertSame('ready', $waitUntilOutput);
+        $this->assertSame('ready', $startOutput);
+        $this->assertSame('ready', $p->getOutput());
+
+        $p->stop();
+        // touch() creates the file before setting its times, so removing the file in between can fail
+        unlink($marker);
+    }
+
+    public function testWaitUntilAfterWaitDoesNotSeeOutputReadByStart()
+    {
+        $marker = tempnam(sys_get_temp_dir(), 'sf_process_');
+        unlink($marker);
+
+        $input = (static function () use ($marker) {
+            yield '';
+
+            $limit = microtime(true) + 30;
+            while (!is_file($marker) && microtime(true) < $limit) {
+                usleep(10000);
+            }
+        })();
+
+        $p = $this->getProcessForCode('echo "ready"; touch(getenv("MARKER"));', null, ['MARKER' => $marker], $input);
+        $p->start();
+        $p->wait();
+
+        $this->assertSame('ready', $p->getOutput());
+        $this->assertFalse($p->waitUntil(static fn (): bool => true));
+
+        unlink($marker);
+    }
+
     public function testWaitUntilSeesOutputWrittenWhileItsCallbackRuns()
     {
         $p = $this->getProcessForCode('echo "first"; usleep(500000); echo "second"; sleep(1);');

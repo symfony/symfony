@@ -78,6 +78,22 @@ class DatePointTest extends TestCase
         }
     }
 
+    #[TestWith(['Europe/Paris', '2016-10-30', '02:30'])]
+    #[TestWith(['Australia/Sydney', '2016-04-03', '02:30'])]
+    #[TestWith(['America/New_York', '2016-11-06', '01:30'])]
+    public function testNativeClockGivesSameResultAsReferenceDateInFallBackHour(string $timezone, string $day, string $time)
+    {
+        Clock::set(new NativeClock());
+        $timezone = new \DateTimeZone($timezone);
+
+        // a date relative to today that falls in the repeated hour of a past fall-back day
+        $datetime = \sprintf('-%d days %s', (new \DateTimeImmutable($day, $timezone))->diff(new \DateTimeImmutable('today', $timezone))->days, $time);
+
+        $expected = new DatePoint($datetime, $timezone, new \DateTimeImmutable('now', $timezone));
+
+        $this->assertSame($expected->format('Y-m-d H:i:sP'), (new DatePoint($datetime, $timezone))->format('Y-m-d H:i:sP'));
+    }
+
     public function testEmptyStringIsRejectedWithNativeClock()
     {
         Clock::set(new NativeClock());
@@ -284,5 +300,14 @@ class DatePointTest extends TestCase
         $date = new DatePoint($datetime, $timezone, null !== $reference ? new \DateTimeImmutable($reference, $timezone) : null);
 
         $this->assertSame($expected, $date->format('Y-m-d H:i:s.u'));
+    }
+
+    #[TestWith(['3000-01-01 00:00:00.000000', '3000-01-01'])]
+    #[TestWith(['1800-01-01 00:00:00.000000', '1800-01-01'])]
+    public function testDatesOutsideThe32BitTimestampRangeWithNativeClock(string $expected, string $datetime)
+    {
+        Clock::set(new NativeClock('UTC'));
+
+        $this->assertSame($expected, (new DatePoint($datetime))->format('Y-m-d H:i:s.u'));
     }
 }

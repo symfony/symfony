@@ -126,7 +126,7 @@
                 <source>This value is not a valid option.</source>
                 <target>ค่านี้ไม่ใช่ตัวเลือกที่ถูกต้อง</target>
             </trans-unit>
-            <trans-unit id="127" resname="Please select a valid range.">
+            <trans-unit id="127" resname="Please choose a valid range.">
                 <source>This value is not a valid range.</source>
                 <target>ค่านี้ไม่ใช่ช่วงที่ถูกต้อง</target>
             </trans-unit>
@@ -141,6 +141,10 @@
             <trans-unit id="130">
                 <source>The lower bound must not be greater than the upper bound.</source>
                 <target>ขอบเขตล่างต้องไม่มากกว่าขอบเขตบน</target>
+            </trans-unit>
+            <trans-unit id="131" resname="Please enter a valid ULID.">
+                <source>This value is not a valid ULID.</source>
+                <target>ค่านี้ไม่ใช่ ULID ที่ถูกต้อง</target>
             </trans-unit>
         </body>
     </file>

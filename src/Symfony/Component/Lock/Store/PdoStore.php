@@ -144,36 +144,18 @@ class PdoStore implements PersistingStoreInterface
             ." ON CONFLICT ($this->idCol) DO UPDATE SET $this->tokenCol = EXCLUDED.$this->tokenCol, $this->expirationCol = EXCLUDED.$this->expirationCol"
             ." WHERE $this->table.$this->tokenCol = EXCLUDED.$this->tokenCol OR $this->table.$this->expirationCol <= $now";
 
-        $conn = $this->getConnection();
         $id = $this->getHashedKey($key);
         $token = $this->getUniqueToken($key);
 
         try {
-            $stmt = $conn->prepare($sql);
+            $stmt = $this->executeInSavepoint($sql, $id, $token);
         } catch (\PDOException $e) {
             if (!$this->isTableMissing($e)) {
                 throw $e;
             }
             // PostgreSQL supports DDL inside a transaction, so we can always create the table.
             $this->createTable();
-            $stmt = $conn->prepare($sql);
-        }
-
-        $stmt->bindValue(':id', $id);
-        $stmt->bindValue(':token', $token);
-
-        try {
-            $stmt->execute();
-        } catch (\PDOException $e) {
-            // Emulated prepares surface 42P01 at execute() time.
-            if (!$this->isTableMissing($e)) {
-                throw $e;
-            }
-            $this->createTable();
-            $stmt = $conn->prepare($sql);
-            $stmt->bindValue(':id', $id);
-            $stmt->bindValue(':token', $token);
-            $stmt->execute();
+            $stmt = $this->executeInSavepoint($sql, $id, $token);
         }
 
         if (0 === $stmt->rowCount()) {
@@ -319,5 +301,36 @@ class PdoStore implements PersistingStoreInterface
             'mysql' => 1146 === $code,
             default => false,
         };
+    }
+
+    /**
+     * Runs the statement in a savepoint when a transaction is active, since a failed statement aborts the whole transaction on PostgreSQL.
+     */
+    private function executeInSavepoint(string $sql, string $id, string $token): \PDOStatement
+    {
+        $conn = $this->getConnection();
+
+        if ($savepoint = $conn->inTransaction()) {
+            $conn->exec('SAVEPOINT lock_save');
+        }
+
+        try {
+            $stmt = $conn->prepare($sql);
+            $stmt->bindValue(':id', $id);
+            $stmt->bindValue(':token', $token);
+            $stmt->execute();
+        } catch (\PDOException $e) {
+            if ($savepoint) {
+                $conn->exec('ROLLBACK TO SAVEPOINT lock_save');
+            }
+
+            throw $e;
+        }
+
+        if ($savepoint) {
+            $conn->exec('RELEASE SAVEPOINT lock_save');
+        }
+
+        return $stmt;
     }
 }

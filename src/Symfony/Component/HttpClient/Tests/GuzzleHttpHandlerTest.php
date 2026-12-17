@@ -321,6 +321,194 @@ class GuzzleHttpHandlerTest extends TestCase
         $this->assertSame('no-proxy.com,internal.net', $spy->options['no_proxy']);
     }
 
+    public function testDefaultAllowRedirectsLetTheClientFollowRedirects()
+    {
+        [$handler, $spy] = $this->makeHandler();
+
+        $handler(new Request('GET', 'https://example.com/'), [
+            'allow_redirects' => ['max' => 5, 'protocols' => ['http', 'https'], 'strict' => false, 'referer' => false, 'track_redirects' => false],
+            'protocols' => ['http', 'https'],
+        ])->wait();
+
+        $this->assertSame(5, $spy->options['max_redirects']);
+    }
+
+    #[DataProvider('provideHandlerStacks')]
+    public function testAllowRedirectsSubOptionsAreHonored(bool $withStack)
+    {
+        $requests = [];
+        $handler = new GuzzleHttpHandler(new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests) {
+            $requests[] = [$method, $url, $options['max_redirects'], $options['normalized_headers']['referer'][0] ?? null];
+
+            return match ($url) {
+                'https://example.com/' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: /next']]),
+                default => new MockResponse('ok'),
+            };
+        }));
+        $guzzle = new Client(['handler' => $withStack ? HandlerStack::create($handler) : $handler]);
+
+        $redirects = [];
+        $response = $guzzle->post('https://example.com/', ['body' => 'data', 'allow_redirects' => [
+            'strict' => true,
+            'referer' => true,
+            'track_redirects' => true,
+            'on_redirect' => static function ($request, $response, $uri) use (&$redirects) {
+                $redirects[] = (string) $uri;
+            },
+        ]]);
+
+        $this->assertSame('ok', (string) $response->getBody());
+        $this->assertSame(['https://example.com/next'], $redirects);
+        $this->assertSame(['https://example.com/next'], $response->getHeader('X-Guzzle-Redirect-History'));
+        $this->assertSame([
+            ['POST', 'https://example.com/', 0, null],
+            ['POST', 'https://example.com/next', 0, 'Referer: https://example.com/'],
+        ], $requests);
+    }
+
+    #[DataProvider('provideHandlerStacks')]
+    public function testRedirectToAProtocolThatIsNotAllowedIsRejected(bool $withStack)
+    {
+        [$handler, $spy] = $this->makeHandler(static fn (string $method, string $url) => match ($url) {
+            'https://example.com/' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: http://example.com/next']]),
+            default => new MockResponse('ok'),
+        });
+        $guzzle = new Client(['handler' => $withStack ? HandlerStack::create($handler) : $handler]);
+
+        try {
+            $guzzle->get('https://example.com/', ['allow_redirects' => ['protocols' => ['https']]]);
+            $this->fail('The redirect to http should be rejected.');
+        } catch (RequestException $e) {
+            $this->assertStringContainsString('does not use one of the allowed redirect protocols', $e->getMessage());
+        }
+
+        $this->assertSame('https://example.com/', $spy->url);
+        $this->assertSame(0, $spy->options['max_redirects']);
+    }
+
+    public static function provideHandlerStacks(): iterable
+    {
+        yield 'handler' => [false];
+        yield 'handler stack' => [true];
+    }
+
+    public function testProtocolsOptionIsHonored()
+    {
+        [$handler, $spy] = $this->makeHandler(static fn (string $method, string $url) => match ($url) {
+            'https://example.com/' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: http://example.com/next']]),
+            default => new MockResponse('ok'),
+        });
+        $guzzle = new Client(['handler' => $handler]);
+
+        try {
+            $guzzle->get('http://example.com/', ['protocols' => ['https']]);
+            $this->fail('The request to http should be rejected.');
+        } catch (RequestException $e) {
+            $this->assertSame('The scheme "http" is not allowed by the "protocols" or "curl" request options.', $e->getMessage());
+        }
+        $this->assertNull($spy->url);
+
+        try {
+            $guzzle->get('https://example.com/', ['protocols' => ['https']]);
+            $this->fail('The redirect to http should be rejected.');
+        } catch (RequestException $e) {
+            $this->assertSame('The scheme "http" is not allowed by the "protocols" or "curl" request options.', $e->getMessage());
+        }
+        $this->assertSame('https://example.com/', $spy->url);
+        $this->assertSame(0, $spy->options['max_redirects']);
+    }
+
+    #[RequiresPhpExtension('curl')]
+    public function testCurlOptProtocolsAreHonored()
+    {
+        $curlOptions = [[\CURLOPT_PROTOCOLS => \CURLPROTO_HTTPS]];
+        if (\defined('CURLOPT_PROTOCOLS_STR')) {
+            $curlOptions[] = [\CURLOPT_PROTOCOLS_STR => 'HTTPS'];
+        }
+
+        foreach ($curlOptions as $curl) {
+            [$handler, $spy] = $this->makeHandler(static fn (string $method, string $url) => match ($url) {
+                'https://example.com/' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: http://example.com/next']]),
+                default => new MockResponse('ok'),
+            });
+            $guzzle = new Client(['handler' => $handler]);
+
+            try {
+                $guzzle->get('http://example.com/', ['curl' => $curl]);
+                $this->fail('The request to http should be rejected.');
+            } catch (RequestException $e) {
+                $this->assertSame('The scheme "http" is not allowed by the "protocols" or "curl" request options.', $e->getMessage());
+            }
+            $this->assertNull($spy->url);
+
+            try {
+                $guzzle->get('https://example.com/', ['curl' => $curl]);
+                $this->fail('The redirect to http should be rejected.');
+            } catch (RequestException $e) {
+                $this->assertSame('The scheme "http" is not allowed by the "protocols" or "curl" request options.', $e->getMessage());
+            }
+            $this->assertSame('https://example.com/', $spy->url);
+            $this->assertSame(0, $spy->options['max_redirects']);
+            $this->assertNull($spy->options['extra']['curl'] ?? null);
+        }
+
+        [$handler, $spy] = $this->makeHandler();
+        $handler(new Request('GET', 'https://example.com/'), ['allow_redirects' => ['max' => 5], 'curl' => [\CURLOPT_PROTOCOLS => \CURLPROTO_HTTP | \CURLPROTO_HTTPS]])->wait();
+
+        $this->assertSame(5, $spy->options['max_redirects']);
+    }
+
+    #[RequiresPhpExtension('curl')]
+    public function testCurlOptRedirProtocolsAreHonored()
+    {
+        $curlOptions = [[\CURLOPT_REDIR_PROTOCOLS => \CURLPROTO_HTTPS]];
+        if (\defined('CURLOPT_REDIR_PROTOCOLS_STR')) {
+            $curlOptions[] = [\CURLOPT_REDIR_PROTOCOLS_STR => 'HTTPS'];
+        }
+
+        foreach ($curlOptions as $curl) {
+            [$handler, $spy] = $this->makeHandler(static fn (string $method, string $url) => match ($url) {
+                'https://example.com/' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: http://example.com/next']]),
+                'https://example.com/secure' => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: https://example.com/next']]),
+                default => new MockResponse('ok'),
+            });
+            $guzzle = new Client(['handler' => $handler]);
+
+            try {
+                $guzzle->get('https://example.com/', ['curl' => $curl]);
+                $this->fail('The redirect to http should be rejected.');
+            } catch (RequestException $e) {
+                $this->assertSame('The scheme "http" is not allowed by the "protocols" or "curl" request options.', $e->getMessage());
+            }
+            $this->assertSame('https://example.com/', $spy->url);
+            $this->assertSame(0, $spy->options['max_redirects']);
+            $this->assertNull($spy->options['extra']['curl'] ?? null);
+
+            $this->assertSame('ok', (string) $guzzle->get('https://example.com/secure', ['curl' => $curl])->getBody());
+            $this->assertSame('https://example.com/next', $spy->url);
+
+            $this->assertSame('ok', (string) $guzzle->get('http://example.com/', ['curl' => $curl])->getBody());
+            $this->assertSame('http://example.com/', $spy->url);
+        }
+
+        [$handler, $spy] = $this->makeHandler();
+        $handler(new Request('GET', 'https://example.com/'), ['allow_redirects' => ['max' => 5], 'curl' => [\CURLOPT_REDIR_PROTOCOLS => \CURLPROTO_HTTP | \CURLPROTO_HTTPS]])->wait();
+
+        $this->assertSame(5, $spy->options['max_redirects']);
+    }
+
+    #[RequiresPhpExtension('curl')]
+    public function testRestrictedProtocolsWithoutAllowRedirectsDisableRedirects()
+    {
+        foreach ([['protocols' => ['https']], ['curl' => [\CURLOPT_PROTOCOLS => \CURLPROTO_HTTPS]], ['curl' => [\CURLOPT_REDIR_PROTOCOLS => \CURLPROTO_HTTPS]]] as $options) {
+            [$handler, $spy] = $this->makeHandler();
+
+            $handler(new Request('GET', 'https://example.com/'), $options)->wait();
+
+            $this->assertSame(0, $spy->options['max_redirects']);
+        }
+    }
+
     public function testAllowRedirectsFalseSetsMaxRedirectsZero()
     {
         [$handler, $spy] = $this->makeHandler();
@@ -885,6 +1073,16 @@ class GuzzleHttpHandlerTest extends TestCase
         $handler(new Request('GET', 'https://example.com/'), ['allow_redirects' => ['max' => 3], 'curl' => [\CURLOPT_MAXREDIRS => -1]])->wait();
 
         $this->assertSame(3, $spy->options['max_redirects']);
+    }
+
+    #[RequiresPhpExtension('curl')]
+    public function testCurlOptMaxRedirsDoesNotTakeRedirectsAwayFromGuzzle()
+    {
+        [$handler, $spy] = $this->makeHandler();
+
+        $handler(new Request('GET', 'https://example.com/'), ['allow_redirects' => ['referer' => true], 'curl' => [\CURLOPT_MAXREDIRS => 3]])->wait();
+
+        $this->assertSame(0, $spy->options['max_redirects']);
     }
 
     #[RequiresPhpExtension('curl')]

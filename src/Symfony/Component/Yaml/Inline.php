@@ -450,7 +450,7 @@ class Inline
                         }
 
                         // the value can be an array if a reference has been resolved to an array var
-                        if (\is_string($value) && !$isQuoted && str_contains($value, ': ')) {
+                        if (\is_string($value) && !$isQuoted && str_contains($value, ': ') && str_contains(substr($sequence, $offset, $i - $offset), ': ')) {
                             // embedded mapping, whose value can be a collection that spans several scalars
                             $value = '{'.$value;
 

@@ -305,6 +305,24 @@ class InlineTest extends TestCase
         ];
     }
 
+    #[DataProvider('getDataForParseReferencesToStringsContainingAColon')]
+    public function testParseReferencesToStringsContainingAColon($yaml, $expected)
+    {
+        $references = ['var' => 'foo: bar'];
+        $this->assertSame($expected, Inline::parse($yaml, 0, $references));
+    }
+
+    public static function getDataForParseReferencesToStringsContainingAColon()
+    {
+        return [
+            'list' => ['[ *var ]', ['foo: bar']],
+            'list-with-other-items' => ['[ baz, *var, qux: quux ]', ['baz', 'foo: bar', ['qux' => 'quux']]],
+            'list-in-list' => ['[[ *var ]]', [['foo: bar']]],
+            'embedded-mapping-in-list' => ['[ key: *var ]', [['key' => 'foo: bar']]],
+            'anchor-in-the-same-list' => ['[ &anchor "baz: qux", *anchor ]', ['baz: qux', 'baz: qux']],
+        ];
+    }
+
     public function testParseMapReferenceInSequence()
     {
         $foo = [
@@ -906,6 +924,7 @@ class InlineTest extends TestCase
         yield 'containing spaces' => ['!!binary tr ue', base64_decode('true')];
         yield 'quoted' => ['!!binary "null"', base64_decode('null')];
         yield 'in a sequence' => ['[!!binary true, !!binary null]', [base64_decode('true'), base64_decode('null')]];
+        yield 'containing a colon in a sequence' => ['[!!binary Zm9vOiBiYXI=]', ['foo: bar']];
         yield 'in a mapping' => ['{ a: !!binary 0x10 }', ['a' => base64_decode('0x10')]];
         yield 'as a mapping key' => ['{ !!binary true: a }', [base64_decode('true') => 'a']];
     }

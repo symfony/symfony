@@ -617,6 +617,35 @@ b'])]
         $this->assertNull($request->getFormat('application/vnd.foo.api;version=a'));
     }
 
+    public function testGetFormatReturnsTheLastFormatRegisteredForAMimeType()
+    {
+        $request = new Request();
+        $this->assertSame('json', $request->getFormat('application/json'));
+
+        $request->setFormat('custom', ['Application/JSON', 'text/x-custom']);
+        $this->assertSame('custom', $request->getFormat('application/json'));
+        $this->assertSame('custom', $request->getFormat('application/json; charset=utf-8'));
+        $this->assertSame('json', $request->getFormat('application/x-json'));
+    }
+
+    public function testGetFormatUsesTheFormatsOfChildClasses()
+    {
+        $this->assertSame('json', (new Request())->getFormat('application/json'));
+
+        $request = new class extends Request {
+            protected static ?array $formats = null;
+
+            protected static function initializeFormats(): void
+            {
+                static::$formats = ['custom' => ['application/json']];
+            }
+        };
+        $this->assertSame('custom', $request->getFormat('application/json'));
+        $this->assertNull($request->getFormat('text/html'));
+
+        $this->assertSame('json', (new Request())->getFormat('application/json'));
+    }
+
     public static function getFormatToMimeTypeMapProvider()
     {
         return [

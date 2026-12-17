@@ -322,10 +322,9 @@ class OutputFormatter implements WrappableOutputFormatterInterface
 
         $lines = explode("\n", $text);
 
-        foreach ($lines as $i => $line) {
-            $lineLength = array_sum($this->getWidths($line)) ?: Helper::length(str_contains($line, "\e") ? preg_replace(self::ANSI_REGEX, '', $line) : $line);
-            $currentLineLength = 0 === $i ? $currentLineLength + $lineLength : $lineLength;
-        }
+        $line = $lines[array_key_last($lines)];
+        $lineLength = array_sum($this->getWidths($line)) ?: Helper::length(str_contains($line, "\e") ? preg_replace(self::ANSI_REGEX, '', $line) : $line);
+        $currentLineLength = 1 === \count($lines) ? $currentLineLength + $lineLength : $lineLength;
 
         foreach ($lines as $i => $line) {
             $lines[$i] = $this->isDecorated() ? $this->styleStack->getCurrent()->apply($line) : $line;

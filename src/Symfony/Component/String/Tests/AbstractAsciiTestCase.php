@@ -107,6 +107,9 @@ abstract class AbstractAsciiTestCase extends TestCase
     public static function wordwrapProvider()
     {
         return [
+            ["foo\nbar#\nbaz", 'foo bar#baz', 4, "\n", true],
+            ["foo\nbar#baz", 'foo bar#baz', 4, "\n"],
+            ["foo\nbar\n", "foo bar\n", 4, "\n", true],
             [
                 'Lo-re-m-Ip-su-m',
                 'Lorem Ipsum',

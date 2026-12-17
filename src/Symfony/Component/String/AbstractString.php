@@ -695,6 +695,13 @@ abstract class AbstractString implements \Stringable, \JsonSerializable
 
     public function wordwrap(int $width = 75, string $break = "\n", bool $cut = false): static
     {
+        if ("\n" === $break && '' !== $this->string && !preg_match('/[\r\n\x80-\xFF]/', $this->string)) {
+            $str = clone $this;
+            $str->string = wordwrap($this->string, $width, $break, $cut);
+
+            return $str;
+        }
+
         $lines = '' !== $break ? $this->split($break) : [clone $this];
         $chars = [];
         $mask = '';
